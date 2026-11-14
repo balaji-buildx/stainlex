@@ -13,11 +13,11 @@ export const pythonLowerBoundPattern = />=\s*3\.(\d+)/;
 /** A response property that reads as `.name`. */
 export const pythonIdentifierPattern = /^[A-Za-z_]\w*$/;
 
-/** The variable a README example assigns its result to when the slot's `assign_to` names none. */
-export const defaultPythonResultName = 'response';
+/** The variable the raw-response example keeps the parsed object in when the slot's `assign_to` names none. */
+export const defaultParsedResultName = 'result';
 
-/** The variable the pagination example calls each item when the slot's `assign_to` names none. */
-export const defaultPythonItemName = 'item';
+/** The indent of a Python block: a call's arguments, a function or loop body. */
+export const pythonIndent = '    ';
 
 /** One minute in milliseconds, the unit `O README.md:170@b90fe1f` words the default timeout in. */
 export const millisecondsPerMinute = 60_000;

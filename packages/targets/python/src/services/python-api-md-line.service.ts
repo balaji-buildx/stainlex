@@ -3,6 +3,7 @@ import {
   isPositionalArgument,
   type ISdkModel,
   ResponseKind,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IApiMdMethodOwner, UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -12,7 +13,11 @@ import { pythonTarget } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
-/** What a method that returns no declared model resolves to, by response kind, UNCONFIRMED: no pinned SDK's `api.md` shows these for the stock runtime. */
+/**
+ * What a method that returns no declared model resolves to, by response kind: a binary body is
+ * `BinaryAPIResponse` (`A api.md:541@40155da`) and a text body `str` (`L api.md:312@a345491`), both
+ * unlinked.
+ */
 const bodyResponseNames: ReadonlyMap<ResponseKind, string> = new Map([
   [ResponseKind.binary, 'BinaryAPIResponse'],
   [ResponseKind.text, 'str'],
@@ -26,10 +31,12 @@ const bodyResponseNames: ReadonlyMap<ResponseKind, string> = new Map([
  * The form is the observed one (`O api.md:1-27,60-62@b90fe1f`, `I api.md:1-12@12b6674`): a fenced
  * `from <package>.types import ...`, and one line per method that titles the HTTP verb and path,
  * links the resource file and the `**params` and return types' files. The path arguments are
- * positional (`O api.md:20@b90fe1f`) and the other arguments travel as `**params`. A page of the
- * return type (`SyncPage[...]`, `P api.md:97@03b3ec4`) is refused, because the skeleton writes no
- * paginated method; so is the import wrapping of a long `Types:` line, which breaks at 100
- * characters (UNCONFIRMED: `P api.md@03b3ec4` wraps at 108 or more and never at 99 or fewer).
+ * positional (`O api.md:20@b90fe1f`) and the other arguments travel as `**params`. A paginated
+ * method returns its sync page class of the item, linked to the item's file
+ * (`SyncCursorPage[Account]`, `L api.md:41@a345491`; `SyncPage[Peer]`, `H api.md:42@9be4f05`).
+ * A method that streams only when a param says so is shown by its non-streaming response, as A
+ * shows `messages.create`; the writer refuses a stream no param switches on, so none reaches
+ * here. A long `Types:` import is wrapped at `apiMdImportLineLimit`.
  */
 export class PythonApiMdLineService {
   /**
@@ -76,7 +83,6 @@ export class PythonApiMdLineService {
    * @param owner - the client path to the method and the file that holds it.
    * @param model - the SDK model.
    * @returns the line.
-   * @throws UnwritableSdkModelException, as an internal guard, for a paginated method.
    */
   renderMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
     const positional = method.parameters
@@ -96,8 +102,8 @@ export class PythonApiMdLineService {
   }
 
   /**
-   * Writes what a method resolves to: a declared model, linked to its file; a stream; the binary or
-   * text body; or `None`.
+   * Writes what a method resolves to: a page of its item, the binary or text body, or a declared
+   * model, each model linked to its file; `None` for a response that is no model.
    *
    * @param method - the method.
    * @param model - the SDK model.
@@ -105,41 +111,43 @@ export class PythonApiMdLineService {
    */
   private renderReturnType(method: IMethodModel, model: ISdkModel): string {
     if (method.pagination !== null) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        `method ${method.name}`,
-        'api.md names no page class: the skeleton writes no paginated method',
-      );
+      const { itemType, schemeName } = method.pagination;
+      const pageClass = `Sync${this.pythonNamingService.toTypeName(schemeName, model.casing)}`;
+      return this.renderModelLink(itemType, model, (name) => `${pageClass}[${name}]`);
     }
-    const { streaming } = method;
-    if (streaming !== null && streaming.paramDiscriminator === null) {
-      return `Stream[${streaming.eventTypeName ?? 'object'}]`;
-    }
-    return bodyResponseNames.get(method.responseKind) ?? this.renderModelReturnType(method, model);
+    return (
+      bodyResponseNames.get(method.responseKind) ??
+      this.renderModelLink(method.responseType, model, (name) => name)
+    );
   }
 
   /**
-   * Writes a declared model, linked to its file, or `None` for a response that is no model.
+   * Writes a declared model as a link to its file, wrapped by the caller's form.
    *
-   * @param method - the method.
+   * @param reference - the type reference: a model, or anything else, which has no file.
    * @param model - the SDK model.
-   * @returns the model's name, as the HTML of the line.
+   * @param toText - writes the link's text from the model's name, such as `SyncPage[Peer]`.
+   * @returns the link, or `None` for a reference that is no model, or the bare text for a model
+   *   the writer does not write.
    */
-  private renderModelReturnType(method: IMethodModel, model: ISdkModel): string {
-    const { responseType } = method;
-    if (responseType?.kind !== TypeReferenceKind.model) {
+  private renderModelLink(
+    reference: TypeReference | null,
+    model: ISdkModel,
+    toText: (name: string) => string,
+  ): string {
+    if (reference?.kind !== TypeReferenceKind.model) {
       return 'None';
     }
     const definition = this.pythonLayoutService
       .listWrittenModels(model)
-      .find(({ name }) => name === responseType.name);
+      .find(({ name }) => name === reference.name);
     if (definition === undefined) {
-      return responseType.name;
+      return toText(reference.name);
     }
     const filePath = this.pythonLayoutService.toModuleFilePath(
       model,
       this.pythonLayoutService.toModelModulePath(definition),
     );
-    return `<a href="./${filePath}">${responseType.name}</a>`;
+    return `<a href="./${filePath}">${toText(reference.name)}</a>`;
   }
 }

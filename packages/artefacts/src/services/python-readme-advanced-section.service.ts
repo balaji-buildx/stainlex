@@ -1,5 +1,6 @@
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import { defaultParsedResultName, pythonIndent } from '../constants/python-readme.constant.js';
 import type {
   IReadmeSectionSource,
   ReadmeSectionBuilders,
@@ -9,9 +10,6 @@ import type { PythonReadmeSnippetService } from './python-readme-snippet.service
 
 /** The heading of the group of sections about using the client beyond its methods. */
 const advancedHeading = '## Advanced';
-
-/** The indent of a statement inside a block. */
-const blockIndent = '    ';
 
 /**
  * Writes the Python README's Advanced sections, Versioning and Requirements (F34).
@@ -97,7 +95,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
       `The "raw" Response object can be accessed by prefixing \`.with_raw_response.\` to any HTTP method call${slotCall === null ? '.' : ', e.g.,'}`,
     ];
     if (slotCall !== null) {
-      const parsed = slotCall.example.assignTo ?? 'result';
+      const parsed = slotCall.example.assignTo ?? defaultParsedResultName;
       const call = snippet.renderCallVia(model, slotCall, {});
       lines.push(
         snippet.fenceAs('py', [
@@ -123,10 +121,10 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
       lines.push(
         snippet.fence([
           `with ${snippet.renderCallVia(model, slotCall, { accessor: 'with_streaming_response' })} as response:`,
-          `${blockIndent}print(response.headers.get("X-My-Header"))`,
+          `${pythonIndent}print(response.headers.get("X-My-Header"))`,
           '',
-          `${blockIndent}for line in response.iter_lines():`,
-          `${blockIndent}${blockIndent}print(line)`,
+          `${pythonIndent}for line in response.iter_lines():`,
+          `${pythonIndent}${pythonIndent}print(line)`,
         ]),
       );
     }
@@ -187,12 +185,12 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
         `from ${packageName} import ${className}, DefaultHttpxClient`,
         '',
         `${model.readme.clientVariableName} = ${className}(`,
-        `${blockIndent}# Or use the \`${model.client.environmentVariablePrefix}_BASE_URL\` env var`,
-        `${blockIndent}base_url="http://my.test.server.example.com:8083",`,
-        `${blockIndent}http_client=DefaultHttpxClient(`,
-        `${blockIndent}${blockIndent}proxy="http://my.test.proxy.example.com",`,
-        `${blockIndent}${blockIndent}transport=httpx.HTTPTransport(local_address="0.0.0.0"),`,
-        `${blockIndent}),`,
+        `${pythonIndent}# Or use the \`${model.client.environmentVariablePrefix}_BASE_URL\` env var`,
+        `${pythonIndent}base_url="http://my.test.server.example.com:8083",`,
+        `${pythonIndent}http_client=DefaultHttpxClient(`,
+        `${pythonIndent}${pythonIndent}proxy="http://my.test.proxy.example.com",`,
+        `${pythonIndent}${pythonIndent}transport=httpx.HTTPTransport(local_address="0.0.0.0"),`,
+        `${pythonIndent}),`,
         ')',
       ]),
       'You can also customize the client on a per-request basis by using `with_options()`:',

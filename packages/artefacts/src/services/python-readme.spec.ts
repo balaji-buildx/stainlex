@@ -118,3 +118,33 @@ describe('the Python README and api.md', () => {
     );
   });
 });
+
+describe('the Python api.md of a paginated SDK', () => {
+  const { pythonWriter } = createTestPythonModule();
+  const { apiMdFileService } = createArtefactsModule(
+    pythonWriter.languageProfile,
+    new SpecPointerService(),
+  );
+
+  it("shows a paginated method's page of its item, linked to the item's file (L api.md:41@a345491)", async () => {
+    const basic = withPythonPackages(await buildConformanceFixtureModel('basic'));
+    expect(apiMdFileService.build(basic).content).toContain(
+      '- <code title="get /accounts">client.accounts.<a href="./src/acme/resources/accounts.py">list</a>(\\*\\*<a href="src/acme/types/account_list_params.py">params</a>) -> <a href="./src/acme/types/account.py">SyncCursorPage[Account]</a></code>',
+    );
+  });
+
+  it('keeps the three comment lines the pagination example has in L and H', async () => {
+    const { readmeFileService } = createArtefactsModule(
+      pythonWriter.languageProfile,
+      new SpecPointerService(),
+    );
+    const readme = readmeFileService.build(
+      withPythonPackages(await buildFixtureModel(readmeDirectory, ['python'])),
+    );
+    expect(readme.content).toContain('# Automatically fetches more pages as needed.');
+    expect(readme.content).toContain('    # Do something with ');
+    expect(readme.content).toContain(
+      '# Iterate through items across all pages, issuing requests as needed.',
+    );
+  });
+});

@@ -96,7 +96,7 @@ export class ApiMdFileService {
       .listWrittenResources(model)
       .filter((location, _index, locations) => this.isDocumented(location, locations))
       .map((location) => ({
-        heading: this.languageProfile.toTypeName(location.names.at(-1) ?? '', model.casing),
+        heading: this.languageProfile.toTypeName(location.resource.name, model.casing),
         depth: location.names.length,
         typeLines: this.languageProfile.renderApiMdTypes(
           location.filePath,

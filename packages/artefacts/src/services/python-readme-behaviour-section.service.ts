@@ -1,10 +1,11 @@
 import { hasPaginatedMethod } from '@stainlex/sdk-model';
 import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import { defaultItemName } from '../constants/readme-example-names.constant.js';
 import {
-  defaultPythonItemName,
   millisecondsPerMinute,
   millisecondsPerSecond,
+  pythonIndent,
 } from '../constants/python-readme.constant.js';
 import { defaultReadmeUploadPath } from '../constants/readme-file-upload.constant.js';
 import type {
@@ -16,20 +17,17 @@ import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 import type { PythonReadmeSnippetService } from './python-readme-snippet.service.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 
-/** The indent of a statement inside a block. */
-const blockIndent = '    ';
-
 /**
  * Writes the Python README's sections about calling methods: nested params, pagination, file
  * uploads, errors, retries and timeouts (F34).
  *
  * @remarks
  * The error, retry and timeout texts are O's (`O README.md:108-195@b90fe1f`) with the SDK's names
- * and defaults substituted. Nested params follow I (`I README.md:139-159@12b6674`); pagination and
- * file uploads follow openai-python, the only pinned Python SDK with either
- * (`P README.md:427-536@03b3ec4`), UNCONFIRMED for a Stainless README that has all of them.
- * Pagination shows only the two loops, because the page accessors P shows beyond them are
- * scheme-specific. A section with a call is written without one when the SDK has no such example,
+ * and defaults substituted. Nested params follow I (`I README.md:139-159@12b6674`; L words it
+ * differently, `L README.md:189-209@a345491`). Pagination follows L and H, which write it alike
+ * (`L README.md:126-165@a345491`, `H README.md:118-187@9be4f05`), and file uploads follow H
+ * word for word (`H README.md:189-207@9be4f05`). Pagination shows only the two loops, because the
+ * page accessors L and H show beyond them read scheme fields (`.data`, `.starting_after`). A section with a call is written without one when the SDK has no such example,
  * because inventing a call would mean inventing its arguments. The error section does not show
  * `errors.example_properties`, because O's example shows no error body.
  */
@@ -173,16 +171,16 @@ export class PythonReadmeBehaviourSectionService implements IReadmeSectionSource
           snippet.renderClientWithOptions(model, []),
           '',
           'try:',
-          `${blockIndent}${snippet.renderCallVia(model, slotCall, {})}`,
+          `${pythonIndent}${snippet.renderCallVia(model, slotCall, {})}`,
           `except ${packageName}.APIConnectionError as e:`,
-          `${blockIndent}print("The server could not be reached")`,
-          `${blockIndent}print(e.__cause__)  # an underlying Exception, likely raised within httpx.`,
+          `${pythonIndent}print("The server could not be reached")`,
+          `${pythonIndent}print(e.__cause__)  # an underlying Exception, likely raised within httpx.`,
           `except ${packageName}.RateLimitError as e:`,
-          `${blockIndent}print("A 429 status code was received; we should back off a bit.")`,
+          `${pythonIndent}print("A 429 status code was received; we should back off a bit.")`,
           `except ${packageName}.APIStatusError as e:`,
-          `${blockIndent}print("Another non-200-range status code was received")`,
-          `${blockIndent}print(e.status_code)`,
-          `${blockIndent}print(e.response)`,
+          `${pythonIndent}print("Another non-200-range status code was received")`,
+          `${pythonIndent}print(e.status_code)`,
+          `${pythonIndent}print(e.response)`,
         ]),
       );
     }
@@ -267,7 +265,7 @@ export class PythonReadmeBehaviourSectionService implements IReadmeSectionSource
         '',
         '# More granular control:',
         `${variable} = ${className}(`,
-        `${blockIndent}timeout=httpx.Timeout(60.0, read=5.0, write=10.0, connect=2.0),`,
+        `${pythonIndent}timeout=httpx.Timeout(60.0, read=5.0, write=10.0, connect=2.0),`,
         ')',
         ...(slotCall === null
           ? []
@@ -296,17 +294,21 @@ export class PythonReadmeBehaviourSectionService implements IReadmeSectionSource
   ): string {
     const snippet = this.pythonReadmeSnippetService;
     const { model, packageName } = context;
-    const item = slotCall.example.assignTo ?? defaultPythonItemName;
+    const item = slotCall.example.assignTo ?? defaultItemName;
     const call = snippet.renderCallVia(model, slotCall, {});
     const head = isAsync
       ? this.languageProfile.renderAsyncIteration(item, call)
       : this.languageProfile.renderIteration(item, call);
-    const body = [
-      `all_${item}s = []`,
-      head,
-      `${blockIndent}all_${item}s.append(${item})`,
-      `print(all_${item}s)`,
-    ];
+    const loopComment = isAsync
+      ? '# Iterate through items across all pages, issuing requests as needed.'
+      : '# Automatically fetches more pages as needed.';
+    const loopBody = isAsync
+      ? [`${pythonIndent}all_${item}s.append(${item})`]
+      : [
+          `${pythonIndent}# Do something with ${item} here`,
+          `${pythonIndent}all_${item}s.append(${item})`,
+        ];
+    const body = [`all_${item}s = []`, loopComment, head, ...loopBody, `print(all_${item}s)`];
     const className = snippet.toClientClassName(model, isAsync);
     const construction = `${model.readme.clientVariableName} = ${className}()`;
     return snippet.fence(
@@ -319,7 +321,7 @@ export class PythonReadmeBehaviourSectionService implements IReadmeSectionSource
             '',
             '',
             'async def main() -> None:',
-            ...body.map((line) => `${blockIndent}${line}`),
+            ...body.map((line) => `${pythonIndent}${line}`),
             '',
             '',
             'asyncio.run(main())',

@@ -2,21 +2,19 @@ import type { ReadmeExampleSlotName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
+import { defaultResultName } from '../constants/readme-example-names.constant.js';
 import { closingFence, openingFence } from '../constants/readme-fence.constant.js';
 import {
-  defaultPythonResultName,
   defaultPythonVersion,
   pythonAsyncClientPrefix,
   pythonIdentifierPattern,
+  pythonIndent,
   pythonLowerBoundPattern,
 } from '../constants/python-readme.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IPythonCallVia } from '../interfaces/i-python-call-via.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
-
-/** The indent of an argument inside a call's parentheses. */
-const argumentIndent = '    ';
 
 /**
  * Builds the pieces the Python README's sections are made of: the client's construction in the
@@ -141,7 +139,7 @@ export class PythonReadmeSnippetService {
     const head = `${model.readme.clientVariableName} = ${this.toClientClassName(model, false)}(`;
     return lines.length === 0
       ? `${head})`
-      : [head, ...lines.map((line) => `${argumentIndent}${line}`), ')'].join('\n');
+      : [head, ...lines.map((line) => `${pythonIndent}${line}`), ')'].join('\n');
   }
 
   /**
@@ -195,7 +193,7 @@ export class PythonReadmeSnippetService {
    * @param isAwaited - whether the call is awaited, as in the async client.
    */
   renderResultLines(slotCall: IReadmeSlotCall, isAwaited: boolean): string[] {
-    const result = slotCall.example.assignTo ?? defaultPythonResultName;
+    const result = slotCall.example.assignTo ?? defaultResultName;
     const call = this.readmeSnippetService.renderCall(slotCall.call);
     const property = slotCall.example.responseProperty;
     const printed =

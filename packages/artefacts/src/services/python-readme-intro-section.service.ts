@@ -1,5 +1,6 @@
 import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import { pythonIndent } from '../constants/python-readme.constant.js';
 import type {
   IReadmeSectionSource,
   ReadmeSectionBuilders,
@@ -10,9 +11,6 @@ import type { ReadmeSectionService } from './readme-section.service.js';
 
 /** The sentence that points to the full API, as O writes it under Documentation and Usage. */
 const apiMdSentence = 'The full API of this library can be found in [api.md](api.md).';
-
-/** The indent of a statement inside a function. */
-const bodyIndent = '    ';
 
 /**
  * Writes the Python README's opening sections: the title, the documentation link, installation,
@@ -164,7 +162,7 @@ export class PythonReadmeIntroSectionService implements IReadmeSectionSource {
         '',
         '',
         'async def main() -> None:',
-        ...callLines.map((line) => `${bodyIndent}${line}`),
+        ...callLines.map((line) => `${pythonIndent}${line}`),
         '',
         '',
         'asyncio.run(main())',
@@ -186,8 +184,8 @@ export class PythonReadmeIntroSectionService implements IReadmeSectionSource {
         '',
         '',
         'async def main() -> None:',
-        ...this.buildAiohttpClientLines(context, asyncName).map((line) => `${bodyIndent}${line}`),
-        ...callLines.map((line) => `${bodyIndent}${bodyIndent}${line}`),
+        ...this.buildAiohttpClientLines(context, asyncName).map((line) => `${pythonIndent}${line}`),
+        ...callLines.map((line) => `${pythonIndent}${pythonIndent}${line}`),
         '',
         '',
         'asyncio.run(main())',
@@ -223,12 +221,12 @@ export class PythonReadmeIntroSectionService implements IReadmeSectionSource {
       .listRequiredOptions(model)
       .map(
         ({ name, valueSource, comment }) =>
-          `${bodyIndent}${name}=${valueSource},${comment === null ? '' : `  # ${comment}`}`,
+          `${pythonIndent}${name}=${valueSource},${comment === null ? '' : `  # ${comment}`}`,
       );
     return [
       `async with ${asyncName}(`,
       ...options,
-      `${bodyIndent}http_client=DefaultAioHttpClient(),`,
+      `${pythonIndent}http_client=DefaultAioHttpClient(),`,
       `) as ${model.readme.clientVariableName}:`,
     ];
   }

@@ -74,9 +74,9 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /**
    * The README's sections, in the order of O's headings (`O README.md@b90fe1f`; topic 14 of
-   * `python-output-observed-v1-2.md`). The conditional ones sit where I and P place them:
-   * nested params and pagination after the types (`I README.md:139@12b6674`, `P README.md:427-519@03b3ec4`),
-   * file uploads after them. Streaming is left out, because the profile lists no streaming method,
+   * `python-output-observed-v1-2.md`). The conditional ones sit where I, L and H place
+   * them: pagination, nested params and file uploads after the types (`I README.md:139@12b6674`,
+   * `L README.md:126,189@a345491`, `H README.md:118,189@9be4f05`). Streaming is left out, because the profile lists no streaming method,
    * and Contributing, because it links a `CONTRIBUTING.md` Python does not write yet.
    */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = pythonReadmeSectionPlan;
@@ -176,8 +176,9 @@ export class PythonLanguageProfile implements ILanguageProfile {
   }
 
   /**
-   * Not yet listed (task 422): the writer now writes a webhooks resource (task 416), but the README
-   * and `api.md` listing of its methods goes through this profile and is task 422's.
+   * Not yet listed: the writer writes a webhooks resource (task 416), but the README and `api.md`
+   * listing of its methods goes through this profile and is a later task's (L's README has a
+   * `## Webhooks` section, `L README.md:212@a345491`).
    */
   listWrittenWebhookMethods(): IWebhookUnwrapMethodModel[] {
     return [];

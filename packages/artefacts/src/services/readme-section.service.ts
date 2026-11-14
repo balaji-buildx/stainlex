@@ -1,6 +1,7 @@
 import { hasPaginatedMethod } from '@stainlex/sdk-model';
 import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import { defaultItemName, defaultResultName } from '../constants/readme-example-names.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import {
   type IReadmeSectionSource,
@@ -8,12 +9,6 @@ import {
 } from '../interfaces/i-readme-section-builders.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
-
-/** The variable a README example assigns its result to when the slot's `assign_to` names none. */
-const defaultResultName = 'response';
-
-/** The variable the pagination example calls each item when the slot's `assign_to` names none. */
-const defaultItemName = 'item';
 
 /** A property name that reads as `.name`; any other reads as `['name']`. */
 const identifierPattern = /^[A-Za-z_$][\w$]*$/;
