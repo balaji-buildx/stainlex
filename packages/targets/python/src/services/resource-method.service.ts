@@ -350,7 +350,7 @@ export class ResourceMethodService {
 
   /**
    * The arguments a paginated call ends with: the item model, then the HTTP method when it is not a
-   * GET (`OA resources/vector_stores/vector_stores.py:416-417@03b3ec4`).
+   * GET (`H resources/workspaces/peers/peers.py:171-172@9be4f05`).
    */
   private listPageArguments(parts: IResourceMethodParts, page: IResourcePageParts): string[] {
     const method = parts.verb === '_get' ? [] : [`method=${JSON.stringify(parts.verb.slice(1))}`];

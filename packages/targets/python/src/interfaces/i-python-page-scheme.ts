@@ -14,7 +14,10 @@ export interface IPythonPageScheme {
   kind: PaginationKind;
   /** The Python name of the field holding the items. */
   itemsName: string;
-  /** How many of {@link fields} the items field follows, so the class keeps the config order. */
+  /**
+   * How many of {@link fields} the items field follows, so the class keeps the config order (observed
+   * in H alone: A's and L's configs are not pinned).
+   */
   itemsPosition: number;
   /** The page's other fields, in config order. */
   fields: readonly IPythonField[];

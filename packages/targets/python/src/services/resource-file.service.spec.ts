@@ -164,7 +164,7 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(content).toMatchSnapshot('basic resources/accounts.py');
   });
 
-  it('writes a paginated POST as OA vector_stores.py:396-418 shows: body= before options=, then method="post"', async () => {
+  it('writes a paginated POST as H peers.py:154-173 shows: body= before options=, then method="post"', async () => {
     const content = await writeResource(
       pagination,
       requireResource(pagination, 'charges', ['search']),

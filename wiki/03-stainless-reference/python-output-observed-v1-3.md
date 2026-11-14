@@ -383,13 +383,14 @@ Read from the pinned cache (`pnpm reference:fetch`, which now includes these thr
 - H has no `has_next_page` override. Its `next_page_info` reads `self.page`, treats `None` as 1, returns `None` once
   `self.pages` is reached, and otherwise asks for `PageInfo(params={"page": current_page + 1})` (`:27-37`). Its list methods
   POST with `body=` and `query=` both, then `method="post"` (`H resources/workspaces/peers/peers.py:154-173@9be4f05`).
-- OA (`openai-python` 2.54.0, `03b3ec4`) has a `pagination.py` with four schemes:
+- A lead only, never evidence (ON-66: openai-python 2.54.0 is Castiron): OA (`03b3ec4`) has a `pagination.py` with four
+  schemes:
   - `SyncPage`, a page with no next page and an extra `object` field;
   - `SyncCursorPage`, which reads the last item's `id` into `after`;
   - `SyncConversationCursorPage`, which reads `last_id`;
   - `SyncNextCursorPage`, which reads `next`.
 
   None of them is an offset, `cursor_url`, top-level-array or `continue_on_empty_items` page.
-- The paginated method shape is the same across A, OA and H: the async twin is a plain `def` that returns an `AsyncPaginator`
-  and calls the sync `maybe_transform` (`A resources/models.py:220-283@40155da`; OA
-  `resources/vector_stores/vector_stores.py:396-418@03b3ec4`).
+- The paginated method shape is the same in A and H: the async twin is a plain `def` that returns an `AsyncPaginator` and
+  calls the sync `maybe_transform` (`A resources/models.py:220-283@40155da`; `H resources/workspaces/peers/peers.py:524,537,570-576@9be4f05`).
+  A POST passes `model=` and then `method="post"` (`H peers.py:171-172`).

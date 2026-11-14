@@ -3640,8 +3640,9 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
 **Update 2026-11-14 (M5 task 434, Python).** Paginated methods are written, and `page_number` joins the written kinds.
 - **Methods.** A paginated method returns `Sync<Page>[Item]` through `self._get_api_list(path, page=..., [body=...,]
   options=..., model=Item)`, adding `method="post"` for a POST. Its async twin is a plain `def` with no `await`, which returns
-  `AsyncPaginator[Item, Async<Page>[Item]]` (A `resources/models.py:89-152,220-283@40155da`; OA
-  `resources/vector_stores/vector_stores.py:396-418@03b3ec4`; H `resources/workspaces/peers/peers.py:154-173@9be4f05`).
+  `AsyncPaginator[Item, Async<Page>[Item]]` (A `resources/models.py:89-152,220-283@40155da`; H
+  `resources/workspaces/peers/peers.py:154-173,524,537,570-576@9be4f05`, with `model=` and `method="post"` at `:171-172`).
+  openai-python 2.54.0 shows the same shape but is Castiron, a lead only (ON-66).
   - A method whose scheme is refused is still written. The scheme's own `pagination[<i>]` refusal blocks the SDK, so there is
     no second refusal at the method.
   - Refused: a paginated stream, a body or response that is not JSON, a verb other than GET or POST, and an item that is not a
@@ -3652,7 +3653,8 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   Paging stops once the total page count field is reached. A scheme without either field has no observed page and is
   refused, since H never reads the page from the request.
   - The fixture's `numbered_page` has no current page field, so it stays refused.
-  - The page's fields now follow config order around the items field, as H puts `total` before `items`.
+  - The page's fields now follow config order around the items field, as H puts `total` before `items`. This is observed in
+    H alone, since A's and L's configs are not pinned.
 - **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
   - `cursor_url`;
   - `offset`;
@@ -3660,7 +3662,8 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   - `continue_on_empty_items`;
   - a `page_number` scheme with no current page or total page count field.
 
-  A, L, OA and H show none of these. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
+  The Stainless-bannered `pagination.py` files of A, L and H show none of these. openai-python 2.54.0's (a lead only, ON-66)
+  shows none either. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
   requests, and that check is pytest, not the conformance runner.
 
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->

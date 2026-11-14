@@ -17,7 +17,7 @@ import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js'
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
-/** The HTTP methods a pinned SDK pages: GET (A) and POST (OA, H). */
+/** The HTTP methods a pinned SDK pages: GET (A) and POST (H). */
 const pagedHttpMethods: ReadonlySet<HttpMethod> = new Set([HttpMethod.get, HttpMethod.post]);
 
 /**
@@ -28,12 +28,12 @@ const pagedHttpMethods: ReadonlySet<HttpMethod> = new Set([HttpMethod.get, HttpM
  * The shapes are the observed ones:
  * - the sync method returns `Sync<Page>[Item]`; the async twin is a plain `def` (no `await`, the sync
  *   `maybe_transform`) returning `AsyncPaginator[Item, Async<Page>[Item]]`
- *   (`A resources/models.py:89-152,220-283@40155da`);
+ *   (`A resources/models.py:89-152,220-283@40155da`; `H resources/workspaces/peers/peers.py:154-173,524,537,570-576@9be4f05`);
  * - the page class is named by the scheme as `pagination.py` names it, and imported from it
  *   (`A resources/models.py:16-17@40155da`);
  * - the call passes `page=` after the path, `body=` before `options=`, `model=` with the item, and
- *   `method="post"` last for a POST (`OA resources/vector_stores/vector_stores.py:396-418@03b3ec4`,
- *   `H resources/workspaces/peers/peers.py:154-173@9be4f05`).
+ *   `method="post"` last for a POST (`H resources/workspaces/peers/peers.py:154-173@9be4f05`, the
+ *   item and the method at `:171-172`).
  *
  * A method whose scheme the writer refuses is still read: the scheme's own refusal, at
  * `pagination[<i>]`, refuses the SDK. Refused (`Unsupported/NotYetWritten`), as no pinned SDK shows

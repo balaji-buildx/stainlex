@@ -31,7 +31,8 @@ function indent(lines: readonly string[]): string[] {
  * - a class extending `BaseSyncPage[_T]` (`BaseAsyncPage`), `BasePage[_T]` and `Generic[_T]`, with the
  *   items field `data: List[_T]` among the scheme's other fields in config order, the others written
  *   as a model's are (`A pagination.py:13-18,50-55@40155da`; `L pagination.py:18-21@a345491`;
- *   `H pagination.py:13-18@9be4f05`, where `total` precedes `items` as in its config);
+ *   `H pagination.py:13-18@9be4f05`, where `total` precedes `items` as in its config); that the
+ *   order follows the config is observed in H alone, as A's and L's configs are not pinned;
  * - `_get_page_items` returning the items, or `[]` when there are none
  *   (`A pagination.py:20-24@40155da`);
  * - a `has_next_page` override only when the scheme has that field: a field that may be missing is
