@@ -76,6 +76,7 @@ describe('PythonNamingService (M5a task 408)', () => {
   it('gives a model named after a keyword the Python/NameNotAllowed note, and no other', () => {
     expect(pythonNamingService.findNameNote('None', '#/components/schemas/None')).toEqual({
       code: 'Python/NameNotAllowed',
+      severity: 'note',
       specPointer: '#/components/schemas/None',
       description: 'model None: the name is a Python keyword',
     });

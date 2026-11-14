@@ -12,7 +12,7 @@ import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import { isWritablePythonName } from './python-identifier.constant.js';
 
 /**
- * What the skeleton refuses about a client option: it writes only a string credential of a security
+ * What the writer refuses about a client option: it writes only a string credential of a security
  * scheme, read from the argument or else its environment variable (task 414: any credential role,
  * required or not).
  */
@@ -29,7 +29,7 @@ export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
 ];
 
 /**
- * What the skeleton refuses about a security scheme: a digest scheme, which no Python SDK shows and
+ * What the writer refuses about a security scheme: a digest scheme, which no Python SDK shows and
  * F11 skips on every target (`Security/DigestAuthNotSupported`), and an API key in a cookie, which
  * F11 leaves to phase 2.
  */
@@ -61,7 +61,7 @@ export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionM
 ];
 
 /**
- * What the skeleton refuses about a top-level resource: anything but HTTP methods and, in a
+ * What the writer refuses about a top-level resource: anything but HTTP methods and, in a
  * resource of its own, one webhook-unwrap method. A WebSocket method and the webhook shapes are
  * `WebhookScopeService`'s (task 416).
  */

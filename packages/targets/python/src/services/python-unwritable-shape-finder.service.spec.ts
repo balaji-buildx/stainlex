@@ -1,0 +1,491 @@
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  HttpMethod,
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  ParameterLocation,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
+import {
+  createTestPythonModule,
+  skeletonFixtureDirectory,
+  withPythonPackage,
+} from './python-fixture.spec-support.js';
+
+/** The full conformance `client-core` fixture, which the skeleton cannot write. */
+const clientCoreDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
+);
+
+/** The conformance fixtures, one SDK each. */
+const conformanceFixturesDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/', import.meta.url),
+);
+
+/**
+ * What the writer refuses of each conformance fixture SDK today (task 417), exactly: a new refusal
+ * or a lost one fails. Each is tagged by why it stands:
+ * - 416: the webhook and WebSocket shapes task 416 refused, which design §5 re-owns (phase 3);
+ * - finding: a shape M5a does not write that design §5 does not re-own, reported in the task 417
+ *   report and kept refused rather than widened (P1). The `link_page`, `offset_page` and
+ *   `numbered_page` refusals are findings too: §5 re-owns the page *names* beyond the
+ *   configured-scheme rule, not the page behaviour these refusals are about.
+ */
+const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
+  auth: [
+    // finding
+    'method records.list: a response that is not a declared model',
+    'method records.search: a response that is not a declared model',
+  ],
+  'auth-legacy': [],
+  'auth-oauth': [],
+  'auth-shared-header': [
+    // finding
+    'security scheme SecondAuth: it writes the authorization header another scheme writes',
+  ],
+  // finding
+  basic: ['method accounts.list: pagination'],
+  browser: [],
+  'browser-dangerous-allow': [],
+  'client-core': [
+    // finding, every one
+    'the client: server variables',
+    'client option acme_version: not a credential',
+    'client option acme_version: a default value',
+    'client option acme_version: sent beside its scheme',
+    'client option region: not a credential',
+    'client option region: a server variable',
+    'client option region: a default value',
+    'resource cards: default headers',
+    'method cards.list: a response that is not a declared model',
+    'method cards.export: request defaults',
+  ],
+  'client-quiet': [
+    // finding, every one
+    'the client: server variables',
+    'client option acme_version: not a credential',
+    'client option acme_version: a default value',
+    'client option acme_version: sent beside its scheme',
+    'client option region: not a credential',
+    'client option region: a server variable',
+    'client option region: a default value',
+    'resource cards: default headers',
+    'method cards.list: a response that is not a declared model',
+    'method cards.export: request defaults',
+  ],
+  pagination: [
+    // finding, every one
+    'pagination scheme link_page: the cursor_url kind, which no observed page covers',
+    'pagination scheme offset_page: the offset kind, which no observed page covers',
+    'pagination scheme numbered_page: the page_number kind, which no observed page covers',
+    'pagination scheme single_page: response field items is the whole body',
+    'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
+    'method cards.list: pagination',
+    'method accounts.list: pagination',
+    'method transfers.list: pagination',
+    'method payouts.list: pagination',
+    'method invoices.list: pagination',
+    'method events.list: pagination',
+    'method charges.search: pagination',
+    'method refunds.list: pagination',
+  ],
+  // finding
+  'pagination-single': ['method cards.list_cards: pagination'],
+  serialisation: [
+    // finding
+    'method items.issue: an x-stainless-const value',
+    'method items.trace: parameter x-trace-id: a header parameter',
+  ],
+  'serialisation-repeat-dots': [
+    // finding
+    'method items.issue: an x-stainless-const value',
+    'method items.trace: parameter x-trace-id: a header parameter',
+  ],
+  // finding
+  streaming: ['method batches.results: a JSON Lines stream (task 407)'],
+  'streaming-default': [
+    // finding
+    'method events.tail: a stream no param switches on',
+    'method batches.export: a JSON Lines stream (task 407)',
+  ],
+  // finding
+  'streaming-handlers': ['method events.stream: a stream no param switches on'],
+  uploads: [
+    // finding
+    'method forms.submit: a formUrlEncoded request body, which no pinned Python SDK shows',
+  ],
+  'uploads-repeat': [
+    // finding
+    'method forms.submit: a formUrlEncoded request body, which no pinned Python SDK shows',
+  ],
+  webhooks: [
+    // 416
+    'resource webhooks: more than one webhook-unwrap method',
+    'resource webhooks: targets.python.options.standardwebhooks_extra_name is not set, and its default is UNCONFIRMED',
+  ],
+  websocket: [
+    // 416
+    'websocket method realtime.connect: not written yet, no observed Python SDK is a generic instance',
+  ],
+  'websocket-header-key': [
+    // 416
+    'websocket method realtime.connect: not written yet, no observed Python SDK is a generic instance',
+  ],
+};
+
+/** The fixtures whose refusals task 416 owns, each owned by phase 3. */
+const phase3Fixtures: readonly string[] = ['webhooks', 'websocket', 'websocket-header-key'];
+
+/** Lists the descriptions of the shapes the writer finds. */
+function describeShapes(model: ISdkModel): string[] {
+  return createTestPythonModule()
+    .pythonWriter.inspect(model)
+    .shapes.map(({ description }) => description);
+}
+
+/** The skeleton model with the cards resource's one method changed. */
+function withMethod(model: ISdkModel, change: Partial<IMethodModel>): ISdkModel {
+  const [cards] = model.resources;
+  if (cards === undefined) {
+    throw new Error('the skeleton fixture has a cards resource');
+  }
+  const methods = cards.methods.map((method) => ({ ...method, ...change }));
+  return { ...model, resources: [{ ...cards, methods }] };
+}
+
+/** The skeleton model with its one model changed. */
+function withModel(model: ISdkModel, change: Partial<IModelDefinition>): ISdkModel {
+  return { ...model, models: model.models.map((definition) => ({ ...definition, ...change })) };
+}
+
+describe('PythonUnwritableShapeFinder', () => {
+  let skeletonModel: ISdkModel;
+  let clientCoreModel: ISdkModel;
+  let scratchDirectory: string;
+
+  beforeAll(async () => {
+    skeletonModel = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-python-scope-'));
+    cpSync(clientCoreDirectory, scratchDirectory, { recursive: true });
+    const configPath = join(scratchDirectory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, 'utf8').replace(
+        /targets:\n/,
+        'targets:\n  python: { package_name: acme }\n',
+      ),
+    );
+    clientCoreModel = await buildFixtureModel(scratchDirectory, ['python']);
+  });
+
+  afterAll(() => {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  });
+
+  it('refuses everything of the full client-core fixture the writer does not write', () => {
+    const shapes = createTestPythonModule().pythonWriter.inspect(clientCoreModel).shapes;
+
+    expect(shapes.every(({ kind }) => kind === UnwritableShapeKind.notYetWritten)).toBe(true);
+    expect(shapes.every(({ owner }) => owner === 'F22 (M5)')).toBe(true);
+    expect(shapes.map(({ description }) => description)).toEqual(
+      expect.arrayContaining([
+        'the client: server variables',
+        'client option acme_version: not a credential',
+        'client option acme_version: a default value',
+        'client option region: a server variable',
+        'resource cards: default headers',
+        'method cards.list: a response that is not a declared model',
+        'method cards.export: request defaults',
+      ]),
+    );
+  });
+
+  it('locates a client setting at its config key and a method at its spec node', () => {
+    const shapes = createTestPythonModule().pythonWriter.inspect(clientCoreModel).shapes;
+    const serverVariables = shapes.find(({ description }) =>
+      description.endsWith('server variables'),
+    );
+    const list = shapes.find(({ description }) => description.startsWith('method cards.list'));
+
+    expect(serverVariables).toMatchObject({
+      configKeyPath: 'environments',
+      specPointer: null,
+    });
+    expect(list?.specPointer).toBe('/paths/~1cards/get');
+    expect(list?.configKeyPath).toBeNull();
+  });
+
+  it('refuses a model without a package name, alone, at targets.python', () => {
+    const shapes = createTestPythonModule().pythonWriter.inspect({
+      ...skeletonModel,
+      pythonTarget: { target: 'python' },
+    }).shapes;
+
+    expect(shapes).toEqual([
+      expect.objectContaining({
+        description: 'the package: targets.python.package_name is not set',
+        configKeyPath: 'targets.python',
+      }),
+    ]);
+  });
+
+  it('refuses a package name Python cannot import as it is', () => {
+    expect(
+      describeShapes({
+        ...skeletonModel,
+        pythonTarget: { target: 'python', packageName: 'acme-sdk' },
+      }),
+    ).toEqual(['package acme-sdk: a name that is no snake_case Python identifier']);
+  });
+
+  it('refuses a verb the resource base does not bind, an alias or a keyword name; writes the bound verbs (task 410)', () => {
+    expect(describeShapes(withMethod(skeletonModel, { httpMethod: HttpMethod.head }))).toEqual([
+      'method cards.retrieve: the HTTP verb head, which the resource base does not bind',
+    ]);
+    expect(describeShapes(withMethod(skeletonModel, { httpMethod: HttpMethod.delete }))).toEqual(
+      [],
+    );
+    expect(describeShapes(withMethod(skeletonModel, { aliasOf: 'get' }))).toEqual([
+      'method cards.retrieve: an alias',
+    ]);
+    expect(describeShapes(withMethod(skeletonModel, { name: 'import' }))).toEqual([
+      'method cards.import: a name that is no snake_case Python identifier',
+    ]);
+  });
+
+  it('no longer refuses "parameters other than string path parameters" (task 410): the method and params writers are run instead', () => {
+    const [retrieve] = skeletonModel.resources[0]?.methods ?? [];
+    const [cardId] = retrieve?.parameters ?? [];
+    if (cardId === undefined) {
+      throw new Error('cards.retrieve has a card_id parameter');
+    }
+    const traceHeader = {
+      ...cardId,
+      name: 'x_trace',
+      wireName: 'X-Trace',
+      location: ParameterLocation.header,
+      isPositional: false,
+    };
+
+    expect(
+      describeShapes(withMethod(skeletonModel, { parameters: [{ ...cardId, name: 'class' }] })),
+    ).toEqual([
+      'method cards.retrieve: parameter card_id: a name that is no snake_case Python identifier',
+    ]);
+    expect(
+      describeShapes(withMethod(skeletonModel, { parameters: [cardId, traceHeader] })),
+    ).toEqual(['method cards.retrieve: parameter X-Trace: a header parameter']);
+    expect(
+      describeShapes(
+        withMethod(skeletonModel, {
+          parameters: [
+            cardId,
+            { ...traceHeader, wireName: 'trace', name: 'trace', location: ParameterLocation.query },
+          ],
+          paramsTypeName: 'CardRetrieveParams',
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      describeShapes(
+        withMethod(skeletonModel, { paramsTypeName: 'CardRetrieveParams', isBodySpread: true }),
+      ),
+    ).toEqual(['method cards.retrieve: a body spread over its variants']);
+  });
+
+  it('no longer refuses a nullable, camelCase or excluded field, which task 409 writes; still refuses what no SDK shows', () => {
+    const [card] = skeletonModel.models;
+    const [id] = card?.properties ?? [];
+    if (id === undefined) {
+      throw new Error('Card has an id field');
+    }
+    const nullableId = {
+      ...id,
+      wireName: 'cardId',
+      type: {
+        kind: TypeReferenceKind.primitive,
+        primitive: PrimitiveKind.string,
+        format: null,
+        constraints: null,
+        isNullable: true,
+        isRecursionCut: false,
+      },
+    } as const;
+    const excludedId = { ...id, excludedTargets: ['python'] };
+    const dateId = { ...id, type: { ...nullableId.type, isNullable: false, format: 'date' } };
+
+    expect(describeShapes(withModel(skeletonModel, { properties: [nullableId] }))).toEqual([]);
+    expect(describeShapes(withModel(skeletonModel, { properties: [excludedId] }))).toEqual([]);
+    expect(describeShapes(withModel(skeletonModel, { properties: [dateId] }))).toEqual([
+      'model Card: a string of the date format',
+    ]);
+    expect(
+      describeShapes(withModel(skeletonModel, { additionalProperties: nullableId.type })),
+    ).toEqual(['model Card: additional properties']);
+  });
+
+  it('writes an optional credential (task 414), refuses a client with no environment, and writes a second environment', () => {
+    const [apiKey] = skeletonModel.client.options;
+    const [production] = skeletonModel.client.environments;
+    if (apiKey === undefined || production === undefined) {
+      throw new Error('the skeleton fixture has an api_key option and one environment');
+    }
+
+    expect(
+      describeShapes({
+        ...skeletonModel,
+        client: {
+          ...skeletonModel.client,
+          environments: [production, { name: 'sandbox', baseUrl: 'https://sandbox.invalid' }],
+        },
+      }),
+    ).toEqual([]);
+
+    expect(
+      describeShapes({
+        ...skeletonModel,
+        client: {
+          ...skeletonModel.client,
+          options: [{ ...apiKey, isRequired: false }],
+          environments: [],
+        },
+      }),
+    ).toEqual(['the client: no environment']);
+  });
+
+  it('refuses each conformance fixture SDK exactly as recorded: 416 refusals and the findings, no other', async () => {
+    const fixtureNames = readdirSync(conformanceFixturesDirectory);
+    const refusals = await Promise.all(
+      fixtureNames.map(async (name) => {
+        const model = withPythonPackage(await buildConformanceFixtureModel(name), 'acme');
+        const { shapes } = createTestPythonModule().pythonWriter.inspect(model);
+        const owner = phase3Fixtures.includes(name)
+          ? 'phase 3, re-check on new evidence'
+          : 'F22 (M5)';
+        expect(shapes.filter((shape) => shape.owner !== owner)).toEqual([]);
+        return [name, shapes.map(({ description }) => description)];
+      }),
+    );
+
+    expect(Object.fromEntries(refusals)).toEqual(refusalsByFixture);
+  });
+
+  it('raises Python/RequestParamShadowsDefault for a param named timeout, at the param, and refuses its method', () => {
+    const [retrieve] = skeletonModel.resources[0]?.methods ?? [];
+    const [cardId] = retrieve?.parameters ?? [];
+    if (cardId === undefined) {
+      throw new Error('cards.retrieve has a card_id parameter');
+    }
+    const timeout = {
+      ...cardId,
+      name: 'timeout',
+      wireName: 'timeout',
+      location: ParameterLocation.query,
+      isPositional: false,
+      specPointer: '/paths/~1cards~1{card_id}/get/parameters/1',
+    };
+    const model = withMethod(skeletonModel, {
+      parameters: [cardId, timeout],
+      paramsTypeName: 'CardRetrieveParams',
+    });
+
+    const { shapes, warnings } = createTestPythonModule().pythonWriter.inspect(model);
+
+    expect(shapes.map(({ description }) => description)).toEqual([
+      'method cards.retrieve: parameter timeout: the name of the request option timeout',
+    ]);
+    expect(warnings.filter(({ code }) => code.startsWith('Python/'))).toEqual([
+      {
+        code: 'Python/RequestParamShadowsDefault',
+        severity: 'error',
+        specPointer: '/paths/~1cards~1{card_id}/get/parameters/1',
+        description:
+          'method cards.retrieve: parameter timeout shadows the request option timeout, and the rule Stainless renames it by is UNCONFIRMED',
+      },
+    ]);
+  });
+
+  it('treats idempotency_key as a request option only of a method that takes one', () => {
+    const [retrieve] = skeletonModel.resources[0]?.methods ?? [];
+    const [cardId] = retrieve?.parameters ?? [];
+    if (cardId === undefined) {
+      throw new Error('cards.retrieve has a card_id parameter');
+    }
+    const idempotencyKey = {
+      ...cardId,
+      name: 'idempotency_key',
+      wireName: 'idempotency_key',
+      location: ParameterLocation.body,
+      isPositional: false,
+    };
+    const withIdempotencyHeader = (model: ISdkModel): ISdkModel => ({
+      ...model,
+      client: { ...model.client, idempotencyHeader: 'Idempotency-Key' },
+    });
+    const change = { parameters: [cardId, idempotencyKey], paramsTypeName: 'CardRetrieveParams' };
+    const findCodes = (model: ISdkModel): string[] =>
+      createTestPythonModule()
+        .pythonWriter.inspect(model)
+        .warnings.map(({ code }) => code)
+        .filter((code) => code.startsWith('Python/'));
+
+    expect(
+      findCodes(
+        withIdempotencyHeader(
+          withMethod(skeletonModel, { ...change, httpMethod: HttpMethod.post }),
+        ),
+      ),
+    ).toEqual(['Python/RequestParamShadowsDefault']);
+    expect(findCodes(withIdempotencyHeader(withMethod(skeletonModel, change)))).toEqual([]);
+  });
+
+  it('raises the Python/NameNotAllowed Note for a model named None and refuses the model', () => {
+    const { shapes, warnings } = createTestPythonModule().pythonWriter.inspect(
+      withModel(skeletonModel, { name: 'None', specPointer: '/components/schemas/None' }),
+    );
+
+    expect(shapes.map(({ description }) => description)).toContain(
+      'model None: a Python keyword, whose renaming rule is UNCONFIRMED',
+    );
+    expect(warnings.filter(({ code }) => code.startsWith('Python/'))).toEqual([
+      {
+        code: 'Python/NameNotAllowed',
+        severity: 'note',
+        specPointer: '/components/schemas/None',
+        description: 'model None: the name is a Python keyword',
+      },
+    ]);
+  });
+
+  it('warns once per behaviour the writer always leaves out, with its owner (ON-25)', () => {
+    const { warnings } = createTestPythonModule().pythonWriter.inspect(skeletonModel);
+
+    expect(warnings).toEqual(
+      ['the docstrings of the models, the params and their fields'].map((behaviour) => ({
+        code: 'Unsupported/BehaviourNotWritten',
+        specPointer: null,
+        description: `it does not write ${behaviour} yet (F22 (M5))`,
+      })),
+    );
+  });
+
+  it('warns of the omitted behaviours even beside a refused shape', () => {
+    const { shapes, warnings } = createTestPythonModule().pythonWriter.inspect({
+      ...skeletonModel,
+      pythonTarget: { target: 'python' },
+    });
+
+    expect(shapes).toHaveLength(1);
+    expect(warnings).toHaveLength(1);
+  });
+});

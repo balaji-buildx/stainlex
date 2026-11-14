@@ -12,6 +12,7 @@ import { isWritablePythonName } from '../constants/python-identifier.constant.js
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { findShadowingParameter } from '../constants/request-options.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
@@ -61,7 +62,8 @@ const nameSeparatorPattern = /[.-]/;
  * a declared JSON model, a binary response or a text response; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
- * as it is, or a wire name with a dot or a hyphen; query and body parameters together; and the streams
+ * as it is, or a wire name with a dot or a hyphen; a name a request option has (task 417); query and
+ * body parameters together; and the streams
  * `ResourceStreamPartsService` refuses.
  */
 export class ResourceMethodPartsService {
@@ -101,6 +103,7 @@ export class ResourceMethodPartsService {
       ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
     );
     parameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
+    this.assertNoShadowingParameter(method, context, scope);
     const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
     if (keywordArguments.length > 0 && paramsModulePath === null) {
@@ -177,6 +180,26 @@ export class ResourceMethodPartsService {
     const refusal = refusals.find(([isRefused]) => isRefused);
     if (refusal !== undefined) {
       this.refuse(scope, `parameter ${parameter.wireName}: ${refusal[1]}`);
+    }
+  }
+
+  /**
+   * Refuses a method with a parameter named after a request option (`findShadowingParameter`),
+   * which `Python/RequestParamShadowsDefault` reports beside the refusal (task 417).
+   *
+   * @throws UnwritableSdkModelException for such a method.
+   */
+  private assertNoShadowingParameter(
+    method: IMethodModel,
+    context: IResourceMethodContext,
+    scope: IPythonTypeScope,
+  ): void {
+    const parameter = findShadowingParameter(method, context.hasIdempotencyHeader);
+    if (parameter !== null) {
+      this.refuse(
+        scope,
+        `parameter ${parameter.wireName}: the name of the request option ${parameter.name}`,
+      );
     }
   }
 

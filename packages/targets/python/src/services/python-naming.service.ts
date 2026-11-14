@@ -1,5 +1,9 @@
 import type { ICasingModel, INestedTypeNameModel, ModelNamingService } from '@stainlex/sdk-model';
-import { type ITargetWarning, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  DiagnosticSeverity,
+  type ITargetWarning,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -202,9 +206,8 @@ export class PythonNamingService {
    * The trigger is the catalogue's one line, "A name is not allowed in Python"; which names Stainless
    * counts beyond keywords is UNCONFIRMED.
    *
-   * The finding is catalogued as a Note, but `ITargetWarning` carries no severity and core raises
-   * every one at Warning, so the writer's inspection (task 417) needs that one field before it can
-   * raise it as catalogued.
+   * The finding is raised as catalogued, a Note, and the model is refused beside it because its
+   * renaming rule is UNCONFIRMED (`PythonUnwritableShapeFinder`, task 417).
    *
    * @param typeName - a declared model's PascalCase name.
    * @param specPointer - the JSON pointer of the model's spec node, or `null`.
@@ -214,6 +217,7 @@ export class PythonNamingService {
     return reservedTypeNames.includes(typeName)
       ? {
           code: nameNotAllowedCode,
+          severity: DiagnosticSeverity.note,
           specPointer,
           description: `model ${typeName}: the name is a Python keyword`,
         }

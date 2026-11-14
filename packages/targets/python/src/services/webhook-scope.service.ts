@@ -12,7 +12,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
-import { resourceScopeRules } from '../constants/skeleton-scope-rules.constant.js';
+import { resourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { IWebhookScopeParts } from '../interfaces/i-webhook-scope-parts.js';
@@ -144,7 +144,7 @@ export class WebhookScopeService {
   /** Describes one refused shape, owned by phase 3. */
   private toShape(subject: IShapeSubject, reason: string): IUnwritableShape {
     return {
-      kind: UnwritableShapeKind.outsideSkeleton,
+      kind: UnwritableShapeKind.notYetWritten,
       specPointer: subject.specPointer,
       configKeyPath: subject.configKeyPath,
       owner: pythonPhase3Owner,

@@ -1,3 +1,6 @@
+// Re-exported so a target, which may import only the SDK model and the writer kit, can give a
+// finding its catalogued severity (`ITargetWarning.severity`).
+export { DiagnosticSeverity } from '@stainlex/diagnostics';
 export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
 export {
   singleConformanceBuildVariants,

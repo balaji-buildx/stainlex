@@ -69,7 +69,9 @@ export class TargetBuildService {
   /**
    * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
    * it cannot write yet, so `lint` and `build` agree (design §3C). A target with no shape also has
-   * its Warnings reported, at Warning severity (D4); a blocked target's are not, as it is not written.
+   * its findings reported, each at its own severity, else at Warning (D4); a blocked target has only
+   * its Notes and Errors reported, which explain its shapes (`Go/NameNotAllowed`), as it is not
+   * written (task 417).
    *
    * @param model - the SDK model.
    * @param sources - the enabled targets, and the spec and config that locate each finding.
@@ -103,16 +105,20 @@ export class TargetBuildService {
             ),
           );
         }
+        const reportedWarnings = warnings.filter(
+          ({ severity = DiagnosticSeverity.warning }) =>
+            shapes.length === 0 || severity !== DiagnosticSeverity.warning,
+        );
+        for (const warning of reportedWarnings) {
+          collector.add(
+            this.parts.targetFindingMapperService.toTargetWarningDiagnostic(
+              writer,
+              warning,
+              sources,
+            ),
+          );
+        }
         if (shapes.length === 0) {
-          for (const warning of warnings) {
-            collector.add(
-              this.parts.targetFindingMapperService.toTargetWarningDiagnostic(
-                writer,
-                warning,
-                sources,
-              ),
-            );
-          }
           for (const name of unemittedConstants) {
             collector.add(
               this.parts.targetFindingMapperService.toConstantNotEmittedDiagnostic(

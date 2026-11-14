@@ -8,6 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type ITargetInspection,
+  type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
   UnwritableShapeKind,
@@ -15,6 +16,7 @@ import {
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonSkeletonOwner } from '../constants/python-target.constant.js';
+import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
   behaviourNotWrittenCode,
@@ -25,7 +27,7 @@ import {
   optionScopeRules,
   resourceScopeRules,
   webhookKeyOptionScopeRules,
-} from '../constants/skeleton-scope-rules.constant.js';
+} from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
@@ -33,19 +35,29 @@ import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 
 /**
- * Finds every shape of the SDK model the Python walking skeleton does not write (M4 task 325), so
- * each is reported as `Unsupported/NotYetWritten` and the target is not built rather than written
- * without it (P1, design §3C).
+ * Finds every shape of the SDK model the Python writer does not write (M5a task 417, replacing the
+ * walking skeleton's scope check of M4 task 325), so each is reported as `Unsupported/NotYetWritten`
+ * and the target is not built rather than written without it (P1, design §3C), and raises the
+ * catalogued `Python/*` codes whose trigger the diagnostics catalogue documents.
  *
  * @remarks
- * The skeleton writes one subset: a client behind one or more environments and its credentials (bearer, basic,
- * API keys in a header or the query, OAuth2 client credentials; task 414),
- * top-level resources of the methods `ResourceMethodService` writes, and
- * declared models. Everything else is refused here, one shape per subject and reason, with the kind
- * `outsideSkeleton` and the owner F22 (M5). The checks are allow-lists: a field the skeleton does not
- * know of is refused through the subject that holds it, never passed over.
+ * - The writer writes a client behind one or more environments and its credentials (bearer, basic,
+ *   API keys in a header or the query, OAuth2 client credentials; task 414), top-level resources of
+ *   the methods `ResourceMethodService` writes, the pagination schemes `PaginationSchemeService`
+ *   reads, the webhooks `WebhookScopeService` admits (task 416), and declared models. Everything else
+ *   is refused here, one shape per subject and reason, with the kind `notYetWritten`. The checks are
+ *   allow-lists: a field the writer does not know of is refused through the subject that holds it,
+ *   never passed over. A writer service's refusal keeps that service's own reason, so what is
+ *   refused is exactly what the writer would throw on.
+ * - The owner is F22 (M5) for a shape M5a still has to write, and phase 3 for what design §5
+ *   re-owns (the webhook and WebSocket shapes, `WebhookScopeService`).
+ * - `Python/NameNotAllowed` (Note) for a model named `False`, `None` or `True`, refused beside it
+ *   because its renaming rule is UNCONFIRMED; `Python/RequestParamShadowsDefault` (Error) for a
+ *   parameter named after a request option, refused beside it by `ResourceMethodPartsService`
+ *   because the renaming rule is UNCONFIRMED. The other `Python/*` codes have no documented trigger
+ *   and stay unraised.
  */
-export class PythonSkeletonScopeService {
+export class PythonUnwritableShapeFinder {
   /**
    * @param parts - the layout and naming, and the model, params and method writers it runs.
    */
@@ -56,9 +68,11 @@ export class PythonSkeletonScopeService {
    *
    * @param model - the SDK model.
    * @returns the refused shapes, the package first (alone, when it has none), then the client, the
-   *   resources and their methods in config order, then the models; and one
-   *   `Unsupported/BehaviourNotWritten` Warning per behaviour the skeleton always leaves out
-   *   (`skeletonOmittedBehaviours`, ruling ON-25).
+   *   resources and their methods in config order, then the models; and the findings: one
+   *   `Unsupported/BehaviourNotWritten` Warning per behaviour the writer always leaves out
+   *   (`skeletonOmittedBehaviours`, ruling ON-25), then the `Python/NameNotAllowed` Notes in model
+   *   order, then the `Python/RequestParamShadowsDefault` Errors in method order. A package shape
+   *   comes with the behaviour Warnings alone, as nothing is located without the package.
    */
   inspect(model: ISdkModel): ITargetInspection {
     const warnings = skeletonOmittedBehaviours.map((description) => ({
@@ -77,7 +91,11 @@ export class PythonSkeletonScopeService {
         ...this.findResourceShapes(model),
         ...this.findModelShapes(model),
       ],
-      warnings,
+      warnings: [
+        ...warnings,
+        ...this.listNameNotes(model),
+        ...this.listShadowingParameterErrors(model),
+      ],
     };
   }
 
@@ -95,7 +113,7 @@ export class PythonSkeletonScopeService {
     return [this.toShape(subject, 'a name that is no snake_case Python identifier')];
   }
 
-  /** Refuses the client settings, options and security schemes the skeleton does not write. */
+  /** Refuses the client settings, options and security schemes the writer does not write. */
   private findClientShapes(model: ISdkModel): IUnwritableShape[] {
     const { client } = model;
     const keyOptionNames = listWebhookKeyOptionNames(model);
@@ -117,7 +135,7 @@ export class PythonSkeletonScopeService {
     ];
   }
 
-  /** Refuses the client-wide settings the skeleton does not write, each at its config key. */
+  /** Refuses the client-wide settings the writer does not write, each at its config key. */
   private findClientSettingShapes(model: ISdkModel, client: IClientModel): IUnwritableShape[] {
     const settingRules: ReadonlyArray<[boolean, string, string]> = [
       [client.environments.length === 0, 'no environment', 'environments'],
@@ -164,7 +182,7 @@ export class PythonSkeletonScopeService {
     });
   }
 
-  /** Refuses the resources and methods the skeleton does not write. */
+  /** Refuses the resources and methods the writer does not write. */
   private findResourceShapes(model: ISdkModel): IUnwritableShape[] {
     const context: IMethodScopeContext = {
       modelsByName: this.parts.modelFileService.mapModelsByName(model),
@@ -259,7 +277,8 @@ export class PythonSkeletonScopeService {
   }
 
   /**
-   * Refuses the models the writer cannot write, and a model whose file another already takes.
+   * Refuses the models the writer cannot write, a model named after a keyword
+   * (`PythonNamingService.findNameNote`), and a model whose file another already takes.
    *
    * @remarks
    * Each model is written, side by side as its `wireUse` asks, by `ModelFileService`; the reason of
@@ -281,8 +300,12 @@ export class PythonSkeletonScopeService {
           this.parts.pythonNamingService.toModuleName(definition.name),
       );
       const reasons = this.findUnwritableReasons(definition, modelsByName);
+      const nameNote = this.parts.pythonNamingService.findNameNote(definition.name, null);
       return [
         ...reasons.map((reason) => this.toShape(subject, reason)),
+        ...(nameNote === null
+          ? []
+          : [this.toShape(subject, 'a Python keyword, whose renaming rule is UNCONFIRMED')]),
         ...(firstIndex === index ? [] : [this.toShape(subject, 'a module name another model has')]),
       ];
     });
@@ -318,6 +341,40 @@ export class PythonSkeletonScopeService {
   }
 
   /**
+   * Lists the `Python/NameNotAllowed` Notes of the written models, each beside its model's refusal.
+   *
+   * @param model - the SDK model.
+   * @returns the Notes, in model order.
+   */
+  private listNameNotes(model: ISdkModel): ITargetWarning[] {
+    return [...this.parts.modelFileService.mapModelsByName(model).values()].flatMap(
+      ({ name, specPointer }) => {
+        const note = this.parts.pythonNamingService.findNameNote(name, specPointer);
+        return note === null ? [] : [note];
+      },
+    );
+  }
+
+  /**
+   * Lists the `Python/RequestParamShadowsDefault` Errors of the written methods: one per method with
+   * a parameter named after a request option (`findShadowingParameterError`), located at the parameter,
+   * each beside its method's refusal.
+   *
+   * @param model - the SDK model.
+   * @returns the Errors, in resource and method order.
+   */
+  private listShadowingParameterErrors(model: ISdkModel): ITargetWarning[] {
+    const { pythonLayoutService } = this.parts;
+    const hasIdempotencyHeader = model.client.idempotencyHeader !== null;
+    return pythonLayoutService.listWrittenResources(model).flatMap(({ resource }) =>
+      pythonLayoutService.listWrittenMethods(resource.methods).flatMap((method) => {
+        const error = findShadowingParameterError(resource.name, method, hasIdempotencyHeader);
+        return error === null ? [] : [error];
+      }),
+    );
+  }
+
+  /**
    * Applies one subject's rules.
    *
    * @returns one shape per rule that refuses the subject, in rule order.
@@ -340,7 +397,7 @@ export class PythonSkeletonScopeService {
   /** Describes one refused shape. */
   private toShape(subject: IShapeSubject, reason: string): IUnwritableShape {
     return {
-      kind: UnwritableShapeKind.outsideSkeleton,
+      kind: UnwritableShapeKind.notYetWritten,
       specPointer: subject.specPointer,
       configKeyPath: subject.configKeyPath,
       owner: pythonSkeletonOwner,

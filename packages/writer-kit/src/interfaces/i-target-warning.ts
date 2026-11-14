@@ -1,16 +1,27 @@
+import type { DiagnosticSeverity } from '@stainlex/diagnostics';
+
 /**
- * A Warning a target writer raises about what it writes, found before anything is written, beside
+ * A finding a target writer raises about what it writes, found before anything is written, beside
  * the shapes it cannot write (`IUnwritableShape`).
  *
  * @remarks
- * Unlike a shape, a warning never stops the target from being built: core raises it at Warning
- * severity and builds the target as usual. Today the only code is the stainlex-only
- * `Test/ValueOmitted` (F35, D4): a test value with no valid derivation was left out of a test, or
- * the test was generated as skipped.
+ * Unlike a shape, a finding never stops the target from being built: core raises it at its
+ * `severity`, Warning when it carries none, and builds the target as usual. Core raises a Warning
+ * only for a target with no shape, as a blocked target is not written; a Note or an Error is raised
+ * beside the shapes too, because a catalogued code such as `Go/NameNotAllowed` (Note) or
+ * `Python/RequestParamShadowsDefault` (Error) always comes with the shape it explains (task 417). An
+ * Error therefore pairs with a shape, which is what stops the target. Codes include the
+ * stainlex-only `Test/ValueOmitted` (F35, D4): a test value with no valid derivation was left out of
+ * a test, or the test was generated as skipped.
  */
 export interface ITargetWarning {
   /** The catalogued diagnostic code, for example `Test/ValueOmitted`. */
   code: string;
+  /**
+   * The catalogued severity the code is raised at, which the diagnostics catalogue must allow for
+   * it, or absent for a Warning.
+   */
+  severity?: DiagnosticSeverity;
   /** The JSON pointer of the spec node it comes from, which locates the finding, or `null`. */
   specPointer: string | null;
   /** What happened, naming its subject, for example `method pets.create: tag … is left out`. */

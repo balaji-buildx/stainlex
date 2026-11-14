@@ -27,7 +27,7 @@ import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
-import { PythonSkeletonScopeService } from './services/python-skeleton-scope.service.js';
+import { PythonUnwritableShapeFinder } from './services/python-unwritable-shape-finder.service.js';
 import { PythonVersionRangeService } from './services/python-version-range.service.js';
 import { PythonWriter } from './services/python.writer.js';
 import { RepositoryToolingFileService } from './services/repository-tooling-file.service.js';
@@ -71,7 +71,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
-      pythonSkeletonScopeService: new PythonSkeletonScopeService({
+      pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
         pythonLayoutService,
         pythonNamingService,
         modelFileService,

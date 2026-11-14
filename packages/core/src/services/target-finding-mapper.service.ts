@@ -21,8 +21,8 @@ export class TargetFindingMapperService {
   constructor(private readonly specPointerService: SpecPointerService) {}
 
   /**
-   * Describes one Warning a writer raises at Warning severity, located at its spec node, else at
-   * `targets.<target>`.
+   * Describes one finding a writer raises, at the severity it carries, else at Warning, located at
+   * its spec node, else at `targets.<target>`.
    */
   toTargetWarningDiagnostic(
     writer: ITargetWriter,
@@ -33,7 +33,7 @@ export class TargetFindingMapperService {
     const { target } = writer;
     return {
       code: warning.code,
-      severity: DiagnosticSeverity.warning,
+      severity: warning.severity ?? DiagnosticSeverity.warning,
       message: `The ${target} target: ${warning.description}.`,
       location:
         warning.specPointer === null

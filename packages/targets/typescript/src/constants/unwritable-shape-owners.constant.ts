@@ -67,9 +67,10 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (phase 2)',
   [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (phase 2)',
   [UnwritableShapeKind.paramVariantTypeNameClash]: 'F7 (phase 2)',
-  // Never raised by TypeScript: the Python skeleton's kind (M4 task 325), named here because the
-  // table covers every kind.
+  // Never raised by TypeScript: the skeleton kind (M4 task 325) and the Python writer's kind (M5a
+  // task 417), named here because the table covers every kind.
   [UnwritableShapeKind.outsideSkeleton]: 'F22 (M5)',
+  [UnwritableShapeKind.notYetWritten]: 'F22 (M5)',
 };
 
 /**

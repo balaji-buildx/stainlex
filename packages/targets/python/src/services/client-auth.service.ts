@@ -12,7 +12,7 @@ import {
   listRequiredRoles,
   resolveSchemeHeaderName,
 } from '../constants/auth-scheme-shapes.constant.js';
-import { schemeScopeRules } from '../constants/skeleton-scope-rules.constant.js';
+import { schemeScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import type { IAuthSchemeRefusal } from '../interfaces/i-auth-scheme-refusal.js';
 import type { IClientAuthScheme } from '../interfaces/i-client-auth-scheme.js';
 import type { PythonNamingService } from './python-naming.service.js';

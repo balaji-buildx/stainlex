@@ -8,7 +8,7 @@ import type { WebhookScopeService } from '../services/webhook-scope.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
 
 /**
- * The services `PythonSkeletonScopeService` is built from: the layout and naming, and the writers
+ * The services `PythonUnwritableShapeFinder` is built from: the layout and naming, and the writers
  * it runs, so a shape a writer cannot write is refused by that writer, not by a second list of
  * rules.
  */

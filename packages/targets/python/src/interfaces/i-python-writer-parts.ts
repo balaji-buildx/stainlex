@@ -7,7 +7,7 @@ import type { ParamsFileService } from '../services/params-file.service.js';
 import type { PyprojectFileService } from '../services/pyproject-file.service.js';
 import type { PythonScriptsService } from '../services/python-scripts.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
-import type { PythonSkeletonScopeService } from '../services/python-skeleton-scope.service.js';
+import type { PythonUnwritableShapeFinder } from '../services/python-unwritable-shape-finder.service.js';
 import type { RepositoryToolingFileService } from '../services/repository-tooling-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
@@ -21,8 +21,8 @@ import type { TypesIndexService } from '../services/types-index.service.js';
 export interface IPythonWriterParts {
   /** Names the package and lists what is written. */
   pythonLayoutService: PythonLayoutService;
-  /** Lists the shapes the skeleton refuses. */
-  pythonSkeletonScopeService: PythonSkeletonScopeService;
+  /** Lists the shapes the writer refuses, and its catalogued findings. */
+  pythonUnwritableShapeFinder: PythonUnwritableShapeFinder;
   /** Writes `_client.py`. */
   clientFileService: ClientFileService;
   /** Writes the package's `__init__`, version and constants modules. */

@@ -1,6 +1,7 @@
 import { type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
+import { requestOptionNames } from '../constants/request-options.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -41,8 +42,7 @@ const tailImports: readonly IPythonImport[] = [
 ];
 
 /** The request options every call passes (`O resources/agency.py:70-72@b90fe1f`). */
-const requestOptionArguments =
-  'extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout';
+const requestOptionArguments = requestOptionNames.map((name) => `${name}=${name}`).join(', ');
 
 /**
  * Writes one method of a resource class, sync or async, as a class member.

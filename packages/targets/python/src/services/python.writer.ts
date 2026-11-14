@@ -23,7 +23,7 @@ const pythonSourceSuffix = '.py';
 
 /**
  * Writes the Python walking skeleton (M4 task 325): a synchronous client for the subset of the SDK
- * model `PythonSkeletonScopeService` admits, shaped like a Stainless Python SDK (F22).
+ * model `PythonUnwritableShapeFinder` admits, shaped like a Stainless Python SDK (F22).
  *
  * @remarks
  * - The output is `pyproject.toml`, the tooling files beside it (`.python-version`, `Brewfile` and, in
@@ -78,7 +78,7 @@ export class PythonWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.pythonSkeletonScopeService.inspect(model);
+    return this.parts.pythonUnwritableShapeFinder.inspect(model);
   }
 
   /**
