@@ -1,0 +1,18 @@
+{
+  "tests": {
+    "repository": "openai/openai-python",
+    "commit": "5e36cd326fa2ebe00260386e7a27fe1c8c02d4fd",
+    "cacheDirectory": "openai-python-2.53.0-source",
+    "include": ["^src/openai/_client[.]py$", "^src/openai/resources/beta/assistants[.]py$"],
+    "files": [
+      {
+        "path": "src/openai/_client.py",
+        "sha256": "532a82686174a0b9e9ed8ece9c3de3f8891dd319a4839802c06f7a6e4d8799f4"
+      },
+      {
+        "path": "src/openai/resources/beta/assistants.py",
+        "sha256": "a148eba77d549cc0f35f9aa77fb6cfc03abd8e207ffd9cc3b071f8209e52947a"
+      }
+    ]
+  }
+}

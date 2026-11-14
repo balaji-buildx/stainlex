@@ -27,6 +27,7 @@ import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
+import { PythonModelShapeFinder } from './services/python-model-shape-finder.service.js';
 import { PythonUnwritableShapeFinder } from './services/python-unwritable-shape-finder.service.js';
 import { PythonVersionRangeService } from './services/python-version-range.service.js';
 import { PythonWriter } from './services/python.writer.js';
@@ -74,8 +75,8 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       pythonLayoutService,
       pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
         pythonLayoutService,
-        pythonNamingService,
         modelFileService,
+        pythonModelShapeFinder: new PythonModelShapeFinder(modelFileService, pythonNamingService),
         paramsFileService,
         resourceMethodService,
         paginationSchemeService,

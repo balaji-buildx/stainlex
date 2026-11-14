@@ -8,20 +8,41 @@ import {
   PrimitiveKind,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
+import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import { isWritablePythonName } from './python-identifier.constant.js';
+import { pythonSkeletonOwner } from './python-target.constant.js';
+
+/**
+ * Describes one shape M5a has still to write: kind `notYetWritten`, owner F22 (M5), located where its
+ * subject is (`PythonUnwritableShapeFinder`, `PythonModelShapeFinder`).
+ *
+ * @param subject - what the shape is about, and where.
+ * @param reason - why it is refused.
+ * @returns the shape, described `<subject>: <reason>`.
+ */
+export function toNotYetWrittenShape(subject: IShapeSubject, reason: string): IUnwritableShape {
+  return {
+    kind: UnwritableShapeKind.notYetWritten,
+    specPointer: subject.specPointer,
+    configKeyPath: subject.configKeyPath,
+    owner: pythonSkeletonOwner,
+    description: `${subject.description}: ${reason}`,
+  };
+}
 
 /**
  * What the writer refuses about a client option: it writes a string option read from the argument or
  * else its environment variable, a credential of a security scheme (task 414: any credential role,
  * required or not) or an option of no scheme, which `send_in_header` may send in a header on every
- * request (task 435; `OA _client.py:113-114,235-241,537-544@03b3ec4`).
+ * request (task 435; `P _client.py:113-114,235-241,537-544@5e36cd3`, openai-python v2.53.0, ON-66).
  *
  * @remarks
  * Re-owned on F22 by task 435, no pinned Python SDK showing them: a server variable (no `{var}` in a
  * pinned environment URL), a default value (no pinned client falls back to a literal), a credential
- * also sent beside its scheme, and a value sent as a query, body or path parameter.
+ * also sent beside its scheme, and an option of no scheme sent as a query, body or path parameter.
  */
 export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
   { reason: 'not a string', isRefused: (option) => option.type !== PrimitiveKind.string },
@@ -33,8 +54,10 @@ export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
   },
   {
     reason: 'sent outside a header',
-    isRefused: ({ transport }) =>
-      transport !== null && transport.location !== OptionTransportLocation.header,
+    isRefused: ({ securitySchemeName, transport }) =>
+      securitySchemeName === null &&
+      transport !== null &&
+      transport.location !== OptionTransportLocation.header,
   },
   {
     reason: 'a name that is no snake_case Python identifier',

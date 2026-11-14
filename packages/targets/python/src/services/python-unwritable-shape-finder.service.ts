@@ -2,10 +2,8 @@ import {
   type IClientModel,
   type IHeaderEntryModel,
   type IMethodModel,
-  type IModelDefinition,
   type IResourceModel,
   type ISdkModel,
-  ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
@@ -13,11 +11,9 @@ import {
   type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
-  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
-import { pythonSkeletonOwner } from '../constants/python-target.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
@@ -28,9 +24,9 @@ import {
   methodScopeRules,
   optionScopeRules,
   resourceScopeRules,
+  toNotYetWrittenShape,
   webhookKeyOptionScopeRules,
 } from '../constants/unwritable-shape-rules.constant.js';
-import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
@@ -93,11 +89,11 @@ export class PythonUnwritableShapeFinder {
         ...this.findClientShapes(model),
         ...this.findPaginationShapes(model),
         ...this.findResourceShapes(model),
-        ...this.findModelShapes(model),
+        ...this.parts.pythonModelShapeFinder.findShapes(model),
       ],
       warnings: [
         ...warnings,
-        ...this.listNameNotes(model),
+        ...this.parts.pythonModelShapeFinder.listNameNotes(model),
         ...this.listShadowingParameterErrors(model),
       ],
     };
@@ -108,13 +104,13 @@ export class PythonUnwritableShapeFinder {
     const packageName = model.pythonTarget?.packageName;
     if (packageName === undefined) {
       const subject = this.toConfigSubject('the package', 'targets.python');
-      return [this.toShape(subject, 'targets.python.package_name is not set')];
+      return [toNotYetWrittenShape(subject, 'targets.python.package_name is not set')];
     }
     if (isWritablePythonName(packageName)) {
       return [];
     }
     const subject = this.toConfigSubject(`package ${packageName}`, 'targets.python.package_name');
-    return [this.toShape(subject, 'a name that is no snake_case Python identifier')];
+    return [toNotYetWrittenShape(subject, 'a name that is no snake_case Python identifier')];
   }
 
   /** Refuses the client settings, options and security schemes the writer does not write. */
@@ -135,7 +131,7 @@ export class PythonUnwritableShapeFinder {
       ),
       ...this.parts.clientAuthService
         .findUnwritableSchemes(client)
-        .map(({ subject, reason }) => this.toShape(subject, reason)),
+        .map(({ subject, reason }) => toNotYetWrittenShape(subject, reason)),
     ];
   }
 
@@ -158,7 +154,7 @@ export class PythonUnwritableShapeFinder {
     return settingRules
       .filter(([isRefused]) => isRefused)
       .map(([, reason, configKeyPath]) =>
-        this.toShape(this.toConfigSubject('the client', configKeyPath), reason),
+        toNotYetWrittenShape(this.toConfigSubject('the client', configKeyPath), reason),
       );
   }
 
@@ -174,7 +170,7 @@ export class PythonUnwritableShapeFinder {
       } catch (error) {
         if (error instanceof UnwritableSdkModelException) {
           return [
-            this.toShape(
+            toNotYetWrittenShape(
               this.toConfigSubject(`pagination scheme ${scheme.name}`, `pagination[${index}]`),
               error.reason,
             ),
@@ -241,13 +237,13 @@ export class PythonUnwritableShapeFinder {
       ...this.applyRules(methodScopeRules, method, subject),
       ...(isResponseModelWritten
         ? []
-        : [this.toShape(subject, 'a response model excluded from Python')]),
+        : [toNotYetWrittenShape(subject, 'a response model excluded from Python')]),
     ];
     if (shapes.length > 0) {
       return shapes;
     }
     const reason = this.findUnwritableMethodReason(method, context, resource.defaultHeaders);
-    return reason === null ? [] : [this.toShape(subject, reason)];
+    return reason === null ? [] : [toNotYetWrittenShape(subject, reason)];
   }
 
   /**
@@ -277,85 +273,6 @@ export class PythonUnwritableShapeFinder {
       }
       throw error;
     }
-  }
-
-  /**
-   * Refuses the models the writer cannot write, a model named after a keyword
-   * (`PythonNamingService.findNameNote`), and a model whose file another already takes.
-   *
-   * @remarks
-   * Each model is written, side by side as its `wireUse` asks, by `ModelFileService`; the reason of
-   * any `UnwritableSdkModelException` becomes the shape, so what is refused is exactly what the
-   * writer would throw on (task 409).
-   */
-  private findModelShapes(model: ISdkModel): IUnwritableShape[] {
-    const modelsByName = this.parts.modelFileService.mapModelsByName(model);
-    const models = [...modelsByName.values()];
-    return models.flatMap((definition, index) => {
-      const subject: IShapeSubject = {
-        description: `model ${definition.name}`,
-        specPointer: definition.specPointer,
-        configKeyPath: null,
-      };
-      const firstIndex = models.findIndex(
-        ({ name }) =>
-          this.parts.pythonNamingService.toModuleName(name) ===
-          this.parts.pythonNamingService.toModuleName(definition.name),
-      );
-      const reasons = this.findUnwritableReasons(definition, modelsByName);
-      const nameNote = this.parts.pythonNamingService.findNameNote(definition.name, null);
-      return [
-        ...reasons.map((reason) => this.toShape(subject, reason)),
-        ...(nameNote === null
-          ? []
-          : [this.toShape(subject, 'a Python keyword, whose renaming rule is UNCONFIRMED')]),
-        ...(firstIndex === index ? [] : [this.toShape(subject, 'a module name another model has')]),
-      ];
-    });
-  }
-
-  /**
-   * Writes each side of a model the wire uses and collects why it cannot be written.
-   *
-   * @returns the distinct reasons, the response side's first; none when it is written. A side stops
-   *   at its first refusal, so a model with several unwritable shapes reports one per side and run
-   *   (the deleted rule list reported each).
-   */
-  private findUnwritableReasons(
-    definition: IModelDefinition,
-    modelsByName: ReadonlyMap<string, IModelDefinition>,
-  ): string[] {
-    const sides = [
-      ...(definition.wireUse === ModelWireUse.request ? [] : [PythonTypeSide.model]),
-      ...(definition.wireUse === ModelWireUse.response ? [] : [PythonTypeSide.params]),
-    ];
-    const reasons = sides.flatMap((side) => {
-      try {
-        this.parts.modelFileService.buildModelModule(definition, modelsByName, side);
-        return [];
-      } catch (error) {
-        if (error instanceof UnwritableSdkModelException) {
-          return [error.reason];
-        }
-        throw error;
-      }
-    });
-    return [...new Set(reasons)];
-  }
-
-  /**
-   * Lists the `Python/NameNotAllowed` Notes of the written models, each beside its model's refusal.
-   *
-   * @param model - the SDK model.
-   * @returns the Notes, in model order.
-   */
-  private listNameNotes(model: ISdkModel): ITargetWarning[] {
-    return [...this.parts.modelFileService.mapModelsByName(model).values()].flatMap(
-      ({ name, specPointer }) => {
-        const note = this.parts.pythonNamingService.findNameNote(name, specPointer);
-        return note === null ? [] : [note];
-      },
-    );
   }
 
   /**
@@ -389,22 +306,11 @@ export class PythonUnwritableShapeFinder {
   ): IUnwritableShape[] {
     return rules
       .filter((rule) => rule.isRefused(subject))
-      .map(({ reason }) => this.toShape(shapeSubject, reason));
+      .map(({ reason }) => toNotYetWrittenShape(shapeSubject, reason));
   }
 
   /** A subject only the config makes, located at one key. */
   private toConfigSubject(description: string, configKeyPath: string): IShapeSubject {
     return { description, specPointer: null, configKeyPath };
-  }
-
-  /** Describes one refused shape. */
-  private toShape(subject: IShapeSubject, reason: string): IUnwritableShape {
-    return {
-      kind: UnwritableShapeKind.notYetWritten,
-      specPointer: subject.specPointer,
-      configKeyPath: subject.configKeyPath,
-      owner: pythonSkeletonOwner,
-      description: `${subject.description}: ${reason}`,
-    };
   }
 }

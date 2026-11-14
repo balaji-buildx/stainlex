@@ -107,8 +107,14 @@ export class ResourceMethodService {
    *   beats the method's, against F12 contract 2, as the pinned shape does; a fractional second is
    *   written as a decimal (UNCONFIRMED);
    * - its resource's `default_request_options.headers`, merged under every header the method or
-   *   the caller sets, so theirs win (`OA resources/beta/assistants.py:158,213@03b3ec4`, the chain
-   *   `A resources/beta/files.py:215-226@40155da`). Several headers in one line is UNCONFIRMED.
+   *   the caller sets, so theirs win (`P resources/beta/assistants.py:158,213@5e36cd3`, openai-python
+   *   v2.53.0; the chain after an `Accept` line `A resources/beta/files.py:215-226@40155da`).
+   *   Several headers in one line, and the placement after an upload's `Content-Type` line, are
+   *   UNCONFIRMED: A's uploads write the resource header before the body copy
+   *   (`A resources/beta/files.py:322,325,329@40155da`), an order its mutating form forces.
+   *
+   * Both come after the path guards and the upload prelude; for the timeout that placement is
+   * UNCONFIRMED, A's one plain instance having neither.
    */
   private renderRequestDefaults(
     method: IMethodModel,

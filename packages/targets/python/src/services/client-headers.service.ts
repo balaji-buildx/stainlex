@@ -69,7 +69,7 @@ export class ClientHeadersService {
    * (`I _client.py:150-155@12b6674`), left out under `omit_stainless_headers`; then each
    * `client_settings.default_headers` entry, a fixed value (`A _client.py:176-182@40155da`); then each
    * option `send_in_header` sends, an optional one only while it is set
-   * (`OA _client.py:537-544@03b3ec4`); then the caller's own. No pinned SDK has both a fixed header
+   * (`P _client.py:537-544@5e36cd3`, openai-python v2.53.0); then the caller's own. No pinned SDK has both a fixed header
    * and an option's, so their order is UNCONFIRMED, as is a required option's plain `self.x`.
    *
    * @param client - the client model.

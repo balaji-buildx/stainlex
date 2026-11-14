@@ -3,7 +3,7 @@ import type { ModelFileService } from '../services/model-file.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamsFileService } from '../services/params-file.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
-import type { PythonNamingService } from '../services/python-naming.service.js';
+import type { PythonModelShapeFinder } from '../services/python-model-shape-finder.service.js';
 import type { WebhookScopeService } from '../services/webhook-scope.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
 
@@ -15,10 +15,10 @@ import type { ResourceMethodService } from '../services/resource-method.service.
 export interface IPythonScopeParts {
   /** Lists the resources, methods and models the writer writes. */
   pythonLayoutService: PythonLayoutService;
-  /** Names each model's module, to find two that clash. */
-  pythonNamingService: PythonNamingService;
-  /** Writes each model and its params twin. */
+  /** Maps the written models by name, which a method's response must be one of. */
   modelFileService: ModelFileService;
+  /** Refuses the models the writer cannot write, and raises their `Python/NameNotAllowed` Notes. */
+  pythonModelShapeFinder: PythonModelShapeFinder;
   /** Writes each method's params module. */
   paramsFileService: ParamsFileService;
   /** Resolves the client's security schemes, which it refuses when it cannot write one. */

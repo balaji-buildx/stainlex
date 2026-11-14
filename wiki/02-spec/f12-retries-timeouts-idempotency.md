@@ -35,6 +35,9 @@ suggestion (P7).
    - `max_retries: 0` means exactly one attempt.
 2. **Precedence.** A per-request option beats the method's `default_request_options`, which beats a
    constructor option, which beats the config default.
+   **Known divergence (Python):** the observed Python method default applies only while the client keeps
+   the default timeout, so a constructor or `copy` timeout beats it. Reproduced under the Stainless-defined
+   editions ([F20](f20-target-contract.md) divergence table; [F22 client-core notes](f22-python-client-core.md)).
 3. **What is retried.**
    - Connection failures and timeouts are retried.
    - Responses with status 408, 409, 429 or ≥ 500 are retried.

@@ -15,15 +15,17 @@ Dated notes of task 435 ([ON-65](../06-decisions/overnight-decisions-2026-11-13.
 page.
 
 **Update 2026-11-14 (task 435).** The client-core shapes the `client-core` and `client-quiet` fixtures refused. Evidence
-letters: A = anthropic-sdk-python `@40155da`, OA = openai-python 2.54.0 `@03b3ec4`, I = isaacus-python `@12b6674`.
+letters: A = anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3` (pinned as
+`test/reference/openai-python-2.53.0` by this task, ON-66; its two cited files differ from 2.54.0 `@03b3ec4` only in
+line 1, the Castiron banner, so 2.54.0 is a lead only), I = isaacus-python `@12b6674`.
 
 **Written.**
 - **An option of no security scheme.** It is written like a credential (task 414): the attribute, the keyword argument,
-  the read from its `read_env` variable, the constructor docstring line and `copy` (`OA _client.py:113-114,134-135,
-  164-165,235-241,661-662`). OA's own `provider_runtime` condition is OA's code and is not written. A required one
+  the read from its `read_env` variable, the constructor docstring line and `copy` (`P _client.py:113-114,134-135,
+  164-165,235-241,661-662`). P's own `provider_runtime` condition is P's code and is not written. A required one
   raises the credential's "must be set" error; no pinned SDK has a required option of no scheme (UNCONFIRMED).
 - **`send_in_header`.** An option of no scheme is sent in its header from `default_headers`, an optional one only while
-  set: `"H": self.x if self.x is not None else Omit()` (`OA _client.py:537-544`). A required one writes `self.x`
+  set: `"H": self.x if self.x is not None else Omit()` (`P _client.py:537-544`). A required one writes `self.x`
   (UNCONFIRMED).
 - **`client_settings.default_headers`.** Each entry is a fixed value in `default_headers` after `X-Stainless-Async`
   (`A _client.py:176-182`, whose `anthropic-version` is the one pinned instance; that it comes from this key is
@@ -31,15 +33,21 @@ letters: A = anthropic-sdk-python `@40155da`, OA = openai-python 2.54.0 `@03b3ec
   `omit_stainless_headers` both stay and only `X-Stainless-Async` goes.
 - **A resource's `default_request_options.headers`.** Each method of the resource writes
   `extra_headers = {"X-Cards": "1", **(extra_headers or {})}` before its call, after the path guards and after its own
-  `Accept` or `Content-Type` line, so the method's and the caller's headers win (`OA resources/beta/assistants.py:158,213`;
-  the chain is `A resources/beta/files.py:215-226`). A streaming method writes it in its implementation. Several
-  headers share one line (UNCONFIRMED).
+  `Accept` line, so the method's and the caller's headers win (`P resources/beta/assistants.py:158,213`; the chain
+  after an `Accept` line is `A resources/beta/files.py:215-226`). After an upload's `Content-Type` line the placement
+  is UNCONFIRMED: A's uploads in a resource with a default header write it before the body copy
+  (`A resources/beta/files.py:322` then `:325,329`), an order its mutating `extra_headers["Content-Type"] = ...` form
+  forces; the merge form written here sends the same headers for distinct names. A streaming method writes it in its
+  implementation. Several headers share one line (UNCONFIRMED). A webhooks resource's headers are accepted and never
+  sent, as its unwrap method sends no request.
 - **A method's `default_request_options.timeout`.** In seconds, taken only while neither the call nor the client sets
   a timeout: `if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT: timeout = 2`
   (`A resources/completions.py:387-388`, imports `:13,17`). **Divergence from [F12](f12-retries-timeouts-idempotency.md)
   contract 2:** a client constructed (or copied) with its own timeout keeps it over the method's, where the contract has
   the method win. The pinned shape is kept verbatim rather than adjusted. Scenario `f12-acceptance-6` builds its client
-  with the default timeout, so it is not affected. A fractional second is written as a decimal (UNCONFIRMED).
+  with the default timeout, so it is not affected. The divergence is on the [F20](f20-target-contract.md) table and
+  on F12 contract 2. Its placement after the path guards and any `Accept` or upload line is UNCONFIRMED (A's one
+  plain instance has neither), and a fractional second is written as a decimal (UNCONFIRMED).
 
 **Still refused, re-owned on F22 (no pinned Python SDK shows them).** Each stays `Unsupported/NotYetWritten`, owner
 F22 (M5):
@@ -52,7 +60,9 @@ F22 (M5):
   `make_request_options` takes no `max_retries`.
 
 So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values, beside
-task 436's `cards.list` response. Their scenarios therefore need `notWritten` exceptions for these reasons at gate 425.
+task 436's `cards.list` response. The `notWritten` rows for these reasons move explicitly to gate 425 (controller
+ruling on task 435's fix round): a dated note on 425 lets it split a shared fixture along shape lines, which decides
+the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md), task 425).
 
 Specs: `client-headers.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
 `python-client-core.process.spec.ts` (on the wire, both Pydantic majors).
