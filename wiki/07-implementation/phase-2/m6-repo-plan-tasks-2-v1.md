@@ -95,6 +95,7 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
 - **Commit:** `feat(release): commit messages from the SDK-model diff`. **Depends on:** 542, 543, 571.
 
 ### Task 575: the release PR (L)
+- **Dated 2026-11-14 (controller, from the 575 review).** A title version equal to the current version is refused (`Release/TitleVersionInvalid`): "above" means strictly above. 575 renders the release branch's files; committing them is 591's.
 - **Files.** `packages/release/src/services/release-pull-request.service.ts`; honour `codeflow.reviewers`.
 - **Behaviour.** From `next` to the release branch; reuse an existing `release-please--branches--*` branch, else the
   pattern from 551; title and header from the config; body = the changelog section, then each detected break with its
