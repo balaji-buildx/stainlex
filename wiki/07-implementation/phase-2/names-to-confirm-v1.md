@@ -1,7 +1,7 @@
 ---
 title: Phase 2 names to confirm (v1) — every proposed name still awaiting the user
 version: 1
-status: compiled 2026-11-14 from the SDD ledgers and task reports; awaiting review
+status: compiled 2026-11-14 from the SDD ledgers and task reports, refreshed 2026-11-14 against integration tip `d7b73108` (and `3908c972` for task 625); awaiting review
 milestone: M4–M7
 ---
 
@@ -20,6 +20,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
   `ILanguageProfile`, `Toolchain/NotFound`, `reference-sdks-v1.md`, the two seed tools, `check:matrix`,
   `test/reference/`) are confirmed and left out.
 - Names a later task removed or renamed are left out; only the live name appears.
+- A task not yet on the integration tip keeps its proposed names, taken from its report and lane commit: 421 (`p2-lane-b`), 424 (merge held on the 404 seeds), 436 (`p2-lane-m`), 437 (`p2-lane-e`), 438 (`p2-lane-a`), the executable flag (`p2-lane-k`) and 585 (not created). They are checked again when the task merges.
 - One row is one name or one tightly related family. Private helpers inside one file are one row per task, because
   the user is not asked to rename a private helper by itself; the task report has each helper.
 - Test-only spec files and fixtures are left out unless a report asked for confirmation of them.
@@ -32,7 +33,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | Name | Kind | Task | Alt. | Purpose |
 |---|---|---|---|---|
 | `reference-fetcher.ts`, `fetch-reference.ts`, `pnpm reference:fetch` | file, script | 302 | none | The pinned-fixture fetch tool and its command |
-| `IReferenceFixture`, `ReferenceHashMismatchException`, `fetchPinnedFile`, `fetchFixture`, `pinFixtureFiles`, `downloadBytes`, `isReferenceFixture` | interface, class, methods | 302 | none | Fixture pinning and the hash check |
+| `IReferenceFixture`, `ReferenceHashMismatchException`, `fetchPinnedFile`, `fetchFixture`, `pinSourceFiles`, `downloadBytes`, `isReferenceFixture` | interface, class, methods | 302 | none | Fixture pinning and the hash check |
 | `ExternalToolchainKind`, `IExternalToolchain`, `externalToolchains` | type, interface, constant | 313 | none | Toolchains found on the host rather than built |
 | `resolveRunExecutable`, `conformance-runner.toolchain.spec.ts` | method, file | 315 | none | Pick the executable a conformance run launches |
 | `IWrittenResource` | interface | 316 | `IResourcePlacement`, `IResourceFileLocation` | A resource a target writes, and where |
@@ -40,9 +41,9 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `toMemberName`, `toArgumentName`, `toClientOptionName` | methods | 316 | one `toIdentifierName` | Casing split by role, since Go and Python differ by role |
 | `toTypeName` | method | 316 | `toClassName` | Replaces `toPascalCase` |
 | `toScalarLiteral` | method | 316, 317 | `renderLiteral`, `toLiteral` | Scalar literal rendering without clashing with the README service |
-| `sourceCommentMarker`, `clientMethodsFilePath` | profile members | 316 | `commentMarker`, `topLevelFilePath` | Name the value, not the TypeScript file |
+| `clientMethodsFilePath` | profile member | 316 | `topLevelFilePath` | Name the value, not the TypeScript file; the comment marker is no longer a profile member |
 | `isStreamedResponseKind`, `findResponseBodyTypeName` | methods | 316 | `isStreamedResponse`, `resolveBodyTypeName` | Profile queries on a response |
-| `buildFileHeaderBlock` | method | 316 | `buildCommentBlock` | The profile's file-header builder |
+| `buildCommentBlock`, `buildSourceFileHeader` | functions (writer-kit) | 316 | none | The shared file-header builder; it replaced the profile method `buildFileHeaderBlock`, and `buildCommentBlock` was the alternative offered |
 | `createTypeScriptWriter`, `src/test-support/` | function, folder | 318 | none | Test-only entry that artefacts specs may import |
 | `IConfiguredTargetModel`, `IGoOptionsModel`, `licenseClassifier` | interfaces, field | 320 | none | A sibling base without `packageName`; Go option types; the Python licence option |
 | `ITargetWriter.buildCheckConfigFiles` | method | 319 | `listCheckConfigFiles`, `buildCheckOnlyConfigs` | Writer hook for check-only config files |
@@ -53,13 +54,13 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `test-support-folder-note-v1.md` | wiki file | 319 | `code-conventions-v2.md` | One-row note on the test-support folder |
 | `RuffFormatter`, `FormatterFailedException`, `ruffSettings`, `importSortRuleCode`, `IRuff*Settings` | class, exception, constants | 325 | none | The Python formatter and its settings |
 | `createPythonModule`, `IPythonModule`, `IPythonWriterParts`, `PythonWriter`, `PythonLanguageProfile`, `PythonConformanceDriver` | Python target core | 325 | none | The Python target skeleton, mirroring the TypeScript one |
-| `PythonLayoutService`, `PythonSkeletonScopeService`, `IScopeRule`, `IShapeSubject`, `IMethodScopeContext` | services, interfaces | 325 | none | What the Python skeleton writes and refuses |
+| `PythonLayoutService`, `IScopeRule`, `IShapeSubject`, `IMethodScopeContext` | services, interfaces | 325 | none | What the Python skeleton writes and refuses |
 | `UnwritableShapeKind.outsideSkeleton`, `pythonSkeletonOwner`, `isWritablePythonName`, `toModuleName`, `findScalarAnnotation` | enum member, constant, functions | 325 | none | Skeleton scope and naming helpers |
 | `initialSdkVersion`, `codeFenceLanguage`, `renderClientConstruction`, `renderEnvironmentRead`, `renderParamsObject`, `renderIteration`, `IRenderedArgument` | writer-kit helpers | 325 | none | Shared README and example rendering |
 | `createTargetModules`, `ITargetModules` | function, interface | 325 | none | Core wiring of the target modules |
-| `@stainlex/target-go`, `TargetReleaseState` (`shipped`, `preview`), `IBuildRequest.previewTargets` | package, type, field | 326 | none | The Go package; which targets are shipped or preview |
+| `@stainlex/target-go`, `TargetReleaseState` (`shipped`, `preview`) | package, type | 326 | none | The Go package; which targets are shipped or preview |
 | `ToolchainKind.builtBinary`, `UnresolvableToolchainException` | enum member, exception | 326 | none | Toolchain built from source; its failure |
-| `UnwritableShapeKind.unwrittenFeature`, `ScenarioSelectionService` | enum member, service | 326 | none | A feature not written yet; picks scenarios per target |
+| `ScenarioSelectionService` | service | 326 | none | Picks scenarios per target |
 | `goSdkDirectoryName` (`sdk-go`), `// stainlex:slot <name>`, `stainlex.invalid/runtime`, `stainlexsdk`, `StainlexClient` | constant, marker, placeholders | 326 | none | Go skeleton directory, slot marker and placeholders |
 | `pnpm check:toolchains` | command | 327 | `pnpm toolchains` | Probe the host toolchains |
 | `STAINLEX_MATRIX_PYTHON`, `STAINLEX_MATRIX_PYDANTIC`, `STAINLEX_MATRIX_GO` | env vars | 327 | `STAINLEX_PYTHON_VERSION`, `STAINLEX_PYDANTIC_MAJOR` (task 426) | Pick the matrix leg; follows `STAINLEX_MATRIX_NODE<major>` |
@@ -73,24 +74,23 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `ConformanceFixtureService`, `TargetExceptionService` | services | 401 | none | Fixture loading; per-target scenario exceptions |
 | `ScenarioOutcomeKind`, `TargetExceptionKind`, `ITargetException`, `ILoadedScenario.fixtureEditions` | enums, interfaces, field | 401 | none | Outcome and exception vocabulary for the conformance runner |
 | `scenarioVerdicts` (words `DIVERGENCE`, `NOT-APPLICABLE`, `NOT-WRITTEN`, `EXCEPTED`) | constant, strings | 401 | none | The verdict words the report prints |
-| `isFixtureSkipped`, `isRefusalExpected`, `toExceptedResult`, `checkStaleException`, `findTargetException`, `defaultBuildVariant` | methods, constant | 401 | none | Apply an exception to a scenario result |
+| `isFixtureSkipped`, `isRefusalExpected`, `toExceptedResult`, `failStaleException`, `findTargetException` | methods | 401 | none | Apply an exception to a scenario result |
 | `IConformanceReport.exceptedRows`, `IPreparedFixtures`, `coveringScenarioOutcomes`, `compileOutputLimitChars` | field, interface, constants | 401 | none | Report and limit plumbing |
 | `listExceptedRows`, `assertFixturesIsolated` | methods | 401 | none | Exceptions listing; fixture isolation guard |
 | `IToolEnvironmentVariable`, `IConformanceBuildVariant`, `targetOptions` | interfaces, field | 402 | none | Build variants and tool environment of a conformance run |
 | `singleConformanceRunVariants`, `singleConformanceBuildVariants`, `IBuildVariantRun`, `IScenarioVariantRun`, `IFixturePreparation` | constants, interfaces | 402 | none | Variants of a run |
-| `toToolEnvironment`, `assertBuildVariantsBuilt`, `isShadowing`, `writeFixtureSources`, `fixtureConfigName`, `stainlessWorkspaceFileName`, staging folder `source/` | methods, constants | 402 | none | Fixture staging helpers; Go's one build variant is named `default`, not `v1` |
+| `toToolEnvironment`, `assertVariantsNamed`, `assertVariantBuilt`, `isShadowing`, `writeFixtureSources`, `fixtureConfigName`, `stainlessWorkspaceFileName`, staging folder `source/` | methods, constants | 402 | none | Fixture staging helpers; Go's one build variant is named `default`, not `v1` |
 | `pythonRuntimeProvenance`, `STAINLEX_ENV_PREFIX`, `readRuntimeFiles(packageName, environmentVariablePrefix)` | constants, function | 405 | none | Python runtime provenance and package-name substitution |
 | `RuntimeAdmissionClause`, `IRuntimeProvenanceEntry` (moved to writer-kit) | type, interface | 405 | none | Shared with Go; names unchanged, new package |
-| `defaultConnectionLimits` | constant | 406 | none | Package-file connection limits |
+| `renderConnectionLimits` | method | 406 | none | Package-file connection limits (`DEFAULT_CONNECTION_LIMITS`) |
 | `RuntimeTemplateService`, `StreamingHandlerRenderService`, `RuntimeTemplateSlot` | services, enum | 407 | none | Slotted Python runtime templates and streaming handlers |
 | `RuntimeTemplateSlotFault`, `RuntimeTemplateSlotException`, `IRuntimeSlotFill`, `IRuntimeTemplateFiles`, `banneredTemplateNames` | exception, interfaces, constant | 407 | none | Slot fill errors and the bannered/slotted split |
 | `readJsonLinesFiles`, `isJsonLinesMethod`, `hasJsonLinesMethod` | methods | 407 | none | JSON Lines runtime selection |
-| `PythonNamingService`, `toAsyncResourceClassName`, `findNameNote`, `IPythonNameNote` | service, methods, interface | 408 | none | Python naming and its Name Notes |
+| `PythonNamingService`, `toAsyncResourceClassName`, `findNameNote` | service, methods | 408 | none | Python naming and its Name Notes (the finding is an `ITargetWarning`) |
 | `PythonTypeSide` (`model`, `params`; `argument` in 410) | enum | 409, 410 | none | Which side of a type is being written |
 | `PythonAnnotationService`, `PythonClassService`, `TypesModuleService`, `ITypesFileParts` | services, interface | 409 | none | Annotations, classes and the types module |
-| `IPythonModuleBody`, `IPythonModuleSource`, `IPythonCodeBlock`, `listModelsByName` | interfaces, method | 409 | none | Module body shapes; model ordering |
+| `IPythonModuleBody`, `IPythonModuleSource`, `IPythonCodeBlock`, `mapModelsByName` | interfaces, method | 409 | none | Module body shapes; model ordering |
 | `toParamTypeName`, `toStreamingSplitNames`, `toNestedTypeName` | methods | 409 | none | Param and nested type naming |
-| `PythonResourceSurface` (`full`, `syncOnly`), `interimResourceSurface`, `interimMethodScopeRules` | enum, constants | 410 | none | Interim resource scope |
 | `ResourceMethodService`, `ResourceMethodPartsService`, `ResourceStreamPartsService`, `ResourceWrapperService` | services | 410 | none | Resource method, stream and wrapper rendering |
 | `IResourceClassNames`, `toResourceClassNames`, `IResourceMethodParts`, `IResourceStreamParts`, `IResourceStreamSource`, `IResourceMethodContext`, `IPythonArgument`, `IResourceFileParts`, `IPythonScopeParts` | interfaces, function | 410 | none | Resource file shapes |
 | `requireWrittenPurposes` | method | 412 | none | Guard that every page purpose is written |
@@ -98,7 +98,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `ClientConstructorService`, `ClientCopyService`, `ClientEnvironmentService` | services | 411 | none | Client constructor, copy and environments |
 | `PaginationSchemeService`, `PaginationFileService`, `IPythonPageScheme`, `IPythonPageCursor`, `IPageKindPurposes` | services, interfaces | 412 | none | Page classes; names derive via `toTypeName` (`SyncCursorIDPage`, item protocol `CursorIDPageItem`) |
 | `UploadBodyService`, `IUploadBodyParts`, `IUploadBodySource`, `IBodyResponseParts`, `IMethodBodySource`, `IResourceWrapperMethod`, `IWrapperKind`, `wrapperKinds` | service, interfaces, constant | 413 | none | Upload bodies and wrapper kinds |
-| `ClientAuthService`, `ClientSecurityService`, `IClientServices`, `IClientAuthScheme`, `IAuthSchemeRefusal`, `IEndpointPattern` | services, interfaces | 414 | none | Auth and per-endpoint security |
+| `ClientAuthService`, `ClientSecurityService`, `IClientServices`, `IClientAuthScheme`, `IAuthSchemeRefusal` | services, interfaces | 414 | none | Auth and per-endpoint security |
 | `auth-scheme-shapes.constant.ts`, `schemeScopeRules`, `readOAuthFiles`, `runtime/oauth/_oauth.py` | files, constant, method | 414 | none | Auth scheme shapes and the OAuth runtime |
 | `ClientHeadersService` | service | 415 | none | Custom, idempotency and omitted headers |
 | `IStreamingLoopDialect`, `sseLoopDialect`, `jsonLinesLoopDialect`, `RuntimeTemplateSlot.jsonlLineHandlers` | interface, constants, slot | 415 | none | One streaming loop for SSE and JSON Lines |
@@ -112,8 +112,12 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `unwritable-shape-rules.constant.ts`, `request-options.constant.ts` (`requestOptionNames`, `findShadowingParameter`) | files, constants | 417 | none | Replaces `skeleton-scope-rules.constant.ts`; request option names |
 | `assertNoShadowingParameter`, `listNameNotes`, `listShadowingParameterErrors` | methods | 417 | none | Shadowing and Name Note listing |
 | `PyprojectFileService`, `RepositoryToolingFileService`, `PythonVersionRangeService` | services | 419 | none | `pyproject.toml`, tooling files, Python version range |
-| `observedPythonMinors`, `observedPythonPins`, `observedRuffTargetFor39`, the `*Lines` and `*Token` constants | constants | 419 | none | Observed-value tables for package files |
+| `observedPythonMinors`, `observedPythonPins`, the `*Lines` and `*Token` constants | constants | 419 | none | Observed-value tables for package files |
 | `PythonScriptsService`, `ICiPackageManagerSteps`, `steadyPackage`, `steadyCommand` | service, interface, constants | 420 | none | The `scripts/` files and CI workflow |
+| `PythonTestFileService`, `PythonMethodTestService`, `PythonTestValueService` | services | 421 | none | Generated Python SDK tests |
+| `ISdkTestFiles`, `ITestFileParts`, `IMethodTestContext`, `IMethodTestScope`, `IPythonTestValueContext`, `IPytestRun` | interfaces | 421 | none | Test file shapes and one pytest run |
+| `runtime/sdk-tests/`, `readTestFiles`, `runGeneratedPytest`, `createRuntimeParts`, `createResourceMethodPartsService` | folder, functions | 421 | none | The runtime tests folder and the helpers that load and run it |
+| `__TEST_OPTION_CONSTANTS__`, `__TEST_OPTION_ARGUMENTS__` | template slots | 421 | none | Option constants and arguments in the generated tests |
 | `ReadmeSectionKind` (writer-kit enum; adds `documentation`, `asyncUsage`, `usingTypes`, `nullOrMissing`, `httpResources`) | enum | 422, 423 | `httpAgent` to `httpClient` | README section vocabulary |
 | `readmeSectionPlan`, `pythonReadmeSectionPlan`, `IReadmeSectionSource`, `ReadmeSectionBuilder`, `ReadmeSectionBuilders`, `IPythonCallVia` | constants, types | 422, 423 | none | Ordered README plan |
 | `PythonReadmeIntroSectionService`, `PythonReadmeBehaviourSectionService`, `PythonReadmeAdvancedSectionService`, `PythonReadmeSnippetService`, `PythonApiMdLineService` | services | 422 | none | Python README and `api.md` |
@@ -129,6 +133,18 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `IResourceMethodContext.resourceHeaders`, `renderRequestDefaults`, `renderDefaultHeaders` | field, methods | 435 | none | Client-core request defaults; the last moved from `ClientFileService` |
 | `pythonImports.isGiven`, `pythonImports.defaultTimeout` | constants | 435 | none | Imports for request defaults |
 | `wiki/02-spec/f22-python-client-core.md` | wiki file | 435 | none | F22 client-core detail page |
+| `findResponseAliasName` (`constants/method-responses.constant.ts`), `PythonLayoutService.toMethodResponseModulePath`, `ModelFileService.buildResponseModules`, `.buildResponseModule`, `ResourceMethodPartsService.toModelResponse` | function, methods | 436 | none | Response alias modules for a list or map response |
+| `isAliasedListItem`, `PythonModelShapeFinder.listResponseAliasModuleNames`, `.isTakenByResponseAlias`, the refusal reason `a module name a response alias has` | private functions, reason | 436 | none | Which list responses become aliases; the module-name collision refusal |
+| `wiki/02-spec/f22-python-responses.md` | wiki file | 436 | none | F22 responses detail page |
+| `ResourceStreamPartsService.findJsonLinesResponse`, `.findJsonLinesRefusal`, `.hasLineRules`, module constant `switchlessRefusal` | methods, constant | 437 | none | JSON Lines method writing and its refusals |
+| `IResourceMethodParts.isJsonLinesStream`, `IResourceMethodContext.streamingHandlers`, `IMethodScopeContext.streamingHandlers`, `pythonImports.jsonlDecoder`, `pythonImports.asyncJsonlDecoder` | fields, constants | 437 | none | JSON Lines stream flag, handler plumbing and decoder imports |
+| `ClientAuthService.mapSharedHeaders`, `ClientSecurityService.renderOmissions`, `.renderSharedHeader` | methods | 438 | none | Shared auth headers and omissions |
+| `withSecuredMethods`, `ISecuredMethod` (`test/i-secured-method.ts`), `wiki/02-spec/f22-python-auth-bodies.md` | test helper, interface, wiki file | 438 | none | Test helper for several security alternatives; F22 auth and bodies detail page |
+| `ITargetException.runVariant`, `ITargetVariantNames`, `IVariantPair`, `IVariantClaim`, `IExceptionScope`, `variantsByTarget` | field, interfaces, parameter | 425 prep | none | A target exception can name one run variant |
+| `pythonRawStreamingSlot`, `ReadmeExampleName`, `listReadmeExampleKeyTokens`, `findReadmeExampleConfig`, `IReadmePythonExampleRequestsConfig` | constant, type, functions, interface | raw-streaming key | none | The Python `raw_streaming_response` README example: key path and config lookup |
+| `IClassifiedError`, `IClientSettingRefusalCheck`, `IFlowOptionNames`, `IModuleImportNames`, `IRefusalCheck`, `IResourceExportedNames`, `ISdkVariant`, `IStatusErrorClass`, `IStreamOverload`, `IWrapperProperty` | interfaces | type sweep | none | Named-field interfaces for the refusal tables and tuple types in the Python target |
+| `IOutputFile.isExecutable`, `IFileSystem.makeExecutable`, `executableMode` | field, method, constant | executable flag | none | An output file can be executable (mode `0o755`), as the Python `scripts/*` are |
+| `f20-target-contract-notes.md`, `f22-python-notes.md` | wiki files | wiki split | none | The F20 and F22 spec pages split under the line budget |
 
 ## M5 Go (plan tasks 440–472)
 
@@ -145,14 +161,14 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `runtimeLayerNames`, `goTestFileSuffix`, `IGoRuntimeFile`, `RuntimeFileInTwoLayersException` | constants, interface, exception | 445, 453 | none | Go runtime layers (now per surface) |
 | `RuntimeAdmissionClause` values `a`, `b`, `c`, `contract`; `goRuntimeProvenance` (surface-keyed, citation key `L`) | enum values, constant | 445, 453 | none | Provenance of runtime files |
 | `buildClientCoreSdkContext` | function | 445 | none | Test-model builder for client core |
-| `goSurfaceTemplateSlots` and the seven slot names (`surface-imports`, `query-encoding`, `surface-functions`, `new-request-config-signature`, `response-body-into-field`, `execute-new-request-signature`, `json-set-signature`) | constant, slots | 453 | none | Per-surface runtime template slots |
+| `goSurfaceTemplateSlots` and the three slot names (`surface-imports`, `query-encoding`, `surface-functions`) | constant, slots | 453 | none | Per-surface runtime template slots |
 | Private Go runtime helpers of 445 and 453 (`sendResult`, `encodeBody`, `appendQuery`, `structDecoder`, `unionDecoder`, `planStructFields` and others) | private functions | 445, 453 | none | Unexported runtime helpers; the reports list each |
 | `V1TypeService`, `V1StructService`, `V1UnionService`, `V1ResourceFileService` (files `v1-*.service.ts`) | services | 454 | none | The v1 surface writers |
 | `IGoTypeContext`, `IGoV1Union`, `IGoV1SharedUnionType`, `IGoShapeFinderParts`, `IGoV1ResourceFileParts`, `GoV1ModelKind`, `goV1SharedUnionTypes` | interfaces, enum, constant | 454 | none | v1 type shapes |
 | `V1TypeService` methods `toResponseType`, `toParamsFieldType`, `toInlineTypeName`, `toUnionName`, `toFieldName`, `toEnumConstantNames`, `resolveModelKind`, `listWrittenVariants`, `findModel`, `isWrittenResponseUnion`, `isWrittenParamUnion`, `isPrimitiveVariant` | methods | 454 | none | v1 type mapping |
 | `renderModel`, `renderParams`, `renderEnum`, `listInlineUnions`, `renderUnion`, `renderModelMarker`, `buildSharedUnionFile`, `listFiles` | methods | 454 | none | v1 struct, union and file rendering |
 | `go-output-observed-v1-4.md` | wiki file | 454 | none | Go v1 observed-output page |
-| `V1ServiceFileService` (`v1-service-file.service.ts`) | service | 455 | `GoV1ServiceFileService` | v1 service files |
+| `GoServiceRenderer` (`go-service-renderer.service.ts`), `IGoSharedServices` | service, interface | 455 | none | The one service renderer for both surfaces; it replaced `V1ServiceFileService` (alternative `GoV1ServiceFileService`) |
 | `renderService`, `listImports`, `toMethodResultType`, `findNameNote`, `listNameNotes`, `toPointerPrefix` | methods | 455 | none | v1 service rendering and Name Notes |
 | `listResponseProperties`, `listRequestProperties`, `IGoV1EnumUse`, `IGoBehaviourWarningParts`, `test/go-tests/` | constants, interfaces, folder | 455 | none | v1 property lists; test support |
 | `GoBehaviourWarningService` | service | 455 | `GoWarningService` | It now lists every `ITargetWarning` inspect raises, so the name may be too narrow |
@@ -171,9 +187,8 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `fillResourceTemplate`, `IEndpointTestFileLayout`, `renderEndpointTestFile` | function, interface, function | 507 | none | Endpoint test file generation |
 | `auth-shared-header` (fixture), `f11-shared-header` (scenario) | fixture, scenario | 508 | none | A header shared by security alternatives |
 | `listSharedHeaderAlternativeShapes`, `listSecurityOperations`, `listWebSocketSecurityAlternatives`, `headerPlacementPrefix` | methods, constant | 508 | none | Shared-header alternatives |
-| `api-key-header.constant.ts` | file | 509 | `api-key-scheme.constant.ts` | API-key header rules |
-| `toApiKeyHeaderName` | function | 509 | `resolveApiKeyHeaderName`, `toCredentialHeaderName` | Header name an API key is sent in |
-| `httpTokenPattern` | constant | 509 | `headerNamePattern` | Valid HTTP token check |
+| `CredentialReferenceService.toApiKeyHeaderName` | method | 509 | `resolveApiKeyHeaderName`, `toCredentialHeaderName` | Header name an API key is sent in |
+| `headerNamePattern` (config; re-exported by sdk-model) | constant | 509 | `httpTokenPattern` | The one valid HTTP header-name check |
 
 ## M6 (tasks 530–599)
 
@@ -193,38 +208,36 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `Stainlex-Conflicting-Path` | trailer | 564 | none | Records a conflicting path on a review commit |
 | `ConflictReviewCloseService`, `ConflictReviewService.closing` | service, property | 564 | none | Closing a resolved review |
 | `markChecked`, `close`, `fetchFastForward`, `assertOnlyPickedCommits`, `isOnRemote`, `openReview` | methods | 564 | none | Review lifecycle |
-| `reviewPicksRef` (`refs/stainlex/review-picks`), `recordPick`, `holdsOnlyCheckedResolutions`, `requireNewestTip`, `findBaselineOf`, `assertReviewIntegrated`, `findRecords` | constant, methods | 564 | none | Record of picked review commits |
+| `reviewPicksRef` (`refs/stainlex/review-picks`), `recordPick`, `requireNewestTip`, `findBaselineOf`, `assertReviewIntegrated`, `findRecords` | constant, methods | 564 | none | Record of picked review commits |
 | `ConflictReviewMismatchReason` (`differentReviews`, `divergedTips`), `ICustomCodeInvariantRequest.isClosingReview`, `reportHeldBack` | enum, field, method | 564 | none | Mismatch reasons; closing invariant; held-back report |
-| `RerereTrainingService` (`train`, `stageReplayedResolutions`) | service | 565 | `RerereService`, `RerereReplayService` | Trains and replays git rerere |
-| `IResolutionMerge` | interface | 565 | `IMergeToReplay`, `IReplayedMerge` | A merge whose resolution is replayed |
-| `replayPick`, `runInSharedClone`, `pickOnto`, `hasTrackedConflicts`, `IScratchCheckout` | methods, interface | 565 | none | Pick with rerere in a scratch clone |
-| `rerereTrainingMergeLimit`, `integratedConfigBranchPrefix`, `rerereOffOptions`, `rerereReplayOptions`, `replayedResolutionPattern`, `userStateOverrides` | constants | 565 | none | Rerere settings and patterns |
-| `isResolutionOf`, `readOpeningMerges`, `readMerge`, `replayInClone`, `isUntouchedSince`, `areConfinedToConflicts`, `isConfinedToConflicts`, `matchesOutsideConflicts`, `splitOutsideConflicts`, `findRunsInOrder` | methods | 565 | none | Replay safety checks |
-| `IReplayGuard`, `acceptReplay`, `IScratchCloneRun`, `IOpeningMerge`, `IResolutionMerge.landing`, `.reviewedPaths`, `MergeChainService.reportReplays` | interfaces, fields, method | 565 | none | Replay guard and reporting |
+| `userStateOverrides` | constant | 565 | none | The git config every command runs with (rerere and auto-gc off, ON-59) |
 | `GithubGitHost`, `GithubApiClient`, `requestReviewers`, `requestOrNull`, `IGithubHostSettings` | classes, methods, interface | 568 | none | GitHub forge adapter |
 | `ConfigBranchService` (`prepare`, `integrate`, `mergeIntoParent`), `ConfigBranchCopyService` (`copy`, `assertNotMerged`) | services | 569 | none | Config branch flow and the copy flow |
-| `GitBranchService.commitSnapshot`, `.mergeTrees`, `.isLinearSince`, `.readGitVersion`, `.listTrailerValues`, `.isValidBranchName` | methods | 569 | `listKeyedLineValues` for `listTrailerValues` | Git plumbing for config branches |
+| `GitBranchService.commitSnapshot`, `.isLinearSince`, `.listTrailerValues`, `.isValidBranchName` | methods | 569 | `listKeyedLineValues` for `listTrailerValues` | Git plumbing for config branches |
 | `MergeChainService.pickQueue`, `IQueuePickOutcome.base`, `.landed`, `ConfigBranchStep`, `IConfigBranchConflict`, `IConfigBranchTips` | method, fields, types | 569 | none | Queue pick outcome and config branch steps |
 | `IConfigBranchRequest`, `IConfigBranchNames`, `ICommitTrailerValue` | interfaces | 569 | none | Config branch inputs |
 | `Stainlex-Config-Branch-Commit` (value `<B> <commit>`) | trailer | 569 | none | Records the config branch commit a copy came from |
-| `codegenBranchPrefix`, `integratedBranchPrefix`, `configBranchTrailerKey`, `configBranchCopyText`, `mergeTreeGitVersion` | constants | 569 | none | Branch prefixes, trailer key, copy subject, minimum git version |
-| `isAbsentEverywhere`, `canFastForward`, `assertPickedWhole`, `traceCopyRecord`, `CustomCodeInvariantService.subtract` (now public) | methods | 569 | none | Copy checks |
+| `codegenBranchPrefix`, `integratedBranchPrefix`, `configBranchTrailerKey`, `configBranchCopyText` | constants | 569 | none | Branch prefixes, trailer key, copy subject |
+| `isAbsentEverywhere`, `canFastForward`, `assertPickedWhole`, `CustomCodeInvariantService.subtract` (now public) | methods | 569 | none | Copy checks |
 | `@stainlex/release` | package | 571 | none | Versions, changelog, release files |
 | `ConventionalCommitService` (`parseMessage`, `listCommitsSince`), `VersionRulesService.resolveNextVersion`, `GitRepositoryService.readCommitMessage` | services, methods | 571 | none | Commit parsing and next version |
 | `GitCommitReaderService`, `listCommitsIncludingMerged`, `observedChangelogCommitTypes` | service, method, constant | 571 | none | Commit reader and observed types |
-| `IVersionRules.prereleaseWord`, `.prereleaseType`, `.changelogCommitTypes`, `VersioningStrategy`, `VersionBump`, `bumpByCommitType` | field, types, function | 571 | none | Version rule model; `prereleaseWord` is stainlex's own field |
+| `IVersionRules.prereleaseType`, `.changelogCommitTypes`, `VersioningStrategy`, `VersionBump` | fields, types | 571 | none | Version rule model |
 | `ReleaseJsonService`, `IReleaseFileFormat`, `IFindingTarget`, `ReleaseExtraFile`, `defaultReleaseFileFormat`, `withVersion`, `findVersion`, `ExtraFilesUpdaterService.update` | services, types, methods | 572 | none | Release files and extra-file version updates |
 | `CommitMessageService.writeMessage`, `IBreakingChangeAcknowledgement`, `ICommitMessageSection` | service, interfaces | 574 | none | Commit messages with breaking-change footers |
 | `ITargetPackageModel.registries`, `IRegistryPublishingModel` | field, interface | 579 | `publishing`, `IPackageRegistryModel` | Registries a package publishes to |
 | `RegistryAuthMethod` (`oidc`, `token`), `npmRegistry`, `IDoctorCheck` | enum, constant, interface | 579 | none | Publish auth; `access-token` and `api-token` both map to `token` |
 | `NpmRegistryPublisher`, `ITargetRegistryPublisher`, `createRegistryPublishers` | class, interface, function | 579 | none | npm publisher and registry |
-| `checkoutActionReference`, `setupNodeActionReference`, `buildNpmPublishScript`, `oidcNpmVersion`, `npmTokenVariable` | constants, function | 579 | none | npm publish workflow pieces |
-| `PypiRegistryPublisher`, `pypiRegistry`, `pypiPublishScript`, `publishUvVersion`, `pypiTokenVariable` | class, constants | 580 | none | PyPI publisher and registry |
+| `observedCheckoutActionReference`, `pinnedCheckoutActionReference`, `observedSetupNodeActionReference`, `pinnedSetupNodeActionReference` (writer-kit), `buildNpmPublishScript`, `publishNpmVersion`, `npmTokenVariable` | constants, function | 579 | none | npm publish workflow pieces |
+| `PypiRegistryPublisher`, `pypiRegistry`, `pypiPublishScript`, `pypiPublishUvVersion`, `pypiTokenVariable` | class, constants | 580 | none | PyPI publisher and registry |
 | `EditionSwitch.pythonUv`, `ITargetEditionDefaults` (`isNullableMapItemsDefault`, `isPythonUvDefault`) | member, interface | 580 | none | uv edition switch |
 | `IPypiPublishConfig`, `IPythonPublishConfig`, `pinnedSetupUvActionReference` | interfaces, constant | 580 | none | PyPI publish config |
 | `ReleaseDoctorService`, `releaseDoctorWorkflowPath`, `releaseDoctorScriptPath`, `buildReleaseDoctorScript`, `toPypiPublishing` | service, constants, methods | 582 | none | The release doctor workflow and script |
-| `hostedStainlessIdentifiers`, `hostedStainlessApiKeyInput`, `hostedStainlessRegistryName` | constants | 585 | none | Hosted-Stainless identifiers (proposed, none created yet) |
+| `hostedStainlessApiKeyInput`, `hostedStainlessRegistryName` | constants | 585 | none | Hosted-Stainless identifiers beside the live `hostedStainlessIdentifiers` (proposed, none created yet) |
 | `ActionInputService`, `ActionMode`, `IActionInputs`, `IActionModeRunner`, `EnvService.resolveProcessEnvironment` | service, enum, interfaces, method | 585 | none | The action's inputs and modes (proposed, none created yet) |
+| `GitlabReviewRequestHost` (`gitlab.review-request-host.ts`), `GitlabApiClient`, `IGitlab*` interfaces (`i-gitlab-*.ts`), `gitlab-api.constant.ts` (`gitlabApiBaseUrl`, `gitlabTokenEnvironmentVariable`, `gitlabNotesPageSize`) | classes, interfaces, file | 593 | none | The GitLab review-request adapter; the GitHub adapter is `GithubGitHost`, so the family differs |
+| `.review-request-host.ts` | file suffix | 593 | none | New `check-file-placement` suffix and conventions row for `IReviewRequestHost` adapters |
+| `ForgeReviewerNotFoundException` | exception | 593 | none | A requested reviewer is not on the forge (exit 2) |
 
 ## M7 (tasks 600–660)
 
@@ -241,7 +254,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `MigrationClassificationService`, `IClassifiedKey`, `MigrationKeyStatus`, `IMigrationKeyMap`, `IHonouredLocalKey` | service, interfaces, enum | 612 | none | Classify Stainless keys for `migrate` |
 | `migration-report.md`, `migration-report.json` | output files | 613 | none | `--out` file names |
 | `MigrationRewriteService`, `MigrationRewriteKind`, `MigrateWriteService`, `appliedRewrites`, `isWrite` | services, enum, fields | 614 | none | `migrate --write` rewrites |
-| `YamlEditService.renameKey`, `stainlexSchemaReference` (`.stainlex/config.schema.json`) | method, constant | 614 | none | Rename a key; the schema path is invented and unconfirmed |
+| `YamlEditService.renameKey` | method | 614 | none | Rename a key |
 | `ExportCheckService`, `IExportCheckRequest`, `IExportCheckParts`, `IExportCheckResult`, `IManualExportItem`, `manualExportItems` | service, interfaces, constant | 615 | none | `migrate --check-export` |
 | `IExportConfigRepository`, `IStainlessRepoOptions`, `IStainlessRepository`, `buildStainlessRepository`, `defaultStainlessRepoOptions` | interfaces, functions | 615 | `IMirrorTarget` for `IExportRepository` | Read the Stainless repository |
 | `listUnintegratedCommits`, `listTags`, `listRootEntries`, `readFileAt` | repository methods | 615 | none | Reads the export check needs |
@@ -272,7 +285,11 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `ISourceSyntax` (`.scriptKind`, `.tokenTable`), `IStringQuote`, `ICommentDelimiters`, `ISourceToken`, `ITokenTable` (`.formattedStringPrefix`) | interfaces | 621 | none | Language-aware cosmetic normaliser |
 | `describeSurfaceChange`, `normaliseCosmetics`, `AdoptionReleasePathService.writeGeneratedVersion`, `decodeStrictly`, `strictUtf8` | functions, methods | 621 | none | Drift helpers; `describeSurfaceChange` moved from core |
 | `publicSurfaceDriftCode`, `parityCheckNumbers`, `scaffoldingPathPrefixes`, `scaffoldingPaths`, `sourceSyntaxByExtension`, `scratchBaselineDirectoryName`, `scratchRegeneratedDirectoryName`, `listedPathLimit`, `typescriptKeptComments`, `parsedSyntax` | constants | 621 | none | Drift tables |
-| `adoption-drift-scanner.ts`, `adoption-drift-text.ts` | files | 621 | none | Drift scanner and text helpers |
+| `adoption-drift-text.ts` | file | 621 | none | Drift text helpers |
+| `AdoptionWorkflowScanService.scan`, `IAdoptionWorkflowScanRequest`, `IAdoptionWorkflowScanParts` | service, interfaces | 625 | none | `adopt` scan of custom workflows for hosted names; the service name is from the brief |
+| `hostedReferenceCode`, `scannedWorkflowDirectory`, `hostedReferenceFix`, `redactedPathSegment` (`<hosted name>`) | constants | 625 | none | Scan settings; the placeholder for a hosted name in a printed path (follow-up `3908c972`) |
+| `GitCloneService.listAddedLines`, `IAddedLine`, private `readWhole`, `readAddedLines`, `hunkNewStartPattern`, `plainDiffOptions` | method, interface, private | 625 | none | The lines a commit adds, with their line numbers |
+| private `namesHostedIdentifier`, `redactPath` | methods | 625 | none | Redact hosted names in a printed path (follow-up `3908c972`) |
 
 ## Diagnostic and error codes
 
@@ -285,7 +302,6 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `Repo/IntegratedBranchStarted` | Note | 564 | none | The integrated branch did not exist and was started at the `generated` tip |
 | `Repo/ConflictPrCloseDeferred` | Note | 564 | none | A resolved review is kept open because the run had no `--push` |
 | `Repo/IntegratedBranchHeldBack` | Note | 564 | none | A paused `--push` run found the local integrated tip is not what `origin` shows |
-| `Repo/ScratchCleanupFailed` | Warning | 565 | none | The scratch clone could not be removed; names the directory to delete |
 | `Repo/ConfigBranchRecordUnreadable` | Warning | 569 | none | A config branch record in a commit could not be read |
 | `Release/ExtraFileNotUpdated` | Warning | 572 | none | An extra file has no version marker, so it is returned unchanged |
 | `inputsUnpinnedCode` | constant | 620 | none | Holds the `Adoption/InputsUnpinned` code (private helpers `areInputsConfirmed`, `suppress`) |
@@ -294,10 +310,9 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `integrationBaseNotFound` | exception code | 558 | none | No integration base for the merge chain |
 | `conflictReviewNotResumable`, `conflictReviewMismatch` | exception codes | 564 | none | A review cannot continue; local and remote reviews differ |
 | `customCommitAfterResolution`, `remoteBranchRewound` | exception codes | 564 | none | Custom commit after a resolution; remote branch moved backwards |
-| `configBranchConflict`, `configBranchRefused` (`.rewritten`, `.notLinear`, `.untraceable`, `.copyBaseConflict`, `.alreadyMerged`, `.invalidName`) | exception codes, reasons | 569 | none | Config branch refusals; each text says to start a new config branch |
-| `gitVersionUnsupported` | exception code | 569 | none | git is too old for `merge-tree` |
-| `scratchCleanupFailed` | exception code | 565 | none | Scratch cleanup failed |
+| `configBranchConflict`, `configBranchRefused` (`.rewritten`, `.notLinear`, `.untraceable`, `.alreadyMerged`, `.invalidName`) | exception codes, reasons | 569 | none | Config branch refusals; each text says to start a new config branch |
 | `forgeTokenMissing`, `forgeRequestFailed` | exception codes | 568 | none | GitHub token missing; request failed |
+| `forgeReviewerNotFound` | exception code | 593 | none | A requested reviewer user name is unknown to the forge (exit 2) |
 | `versionInvalid` | exception code | 571 | none | A version or pre-release is invalid under the strategy |
 | `releaseFileInvalid` | exception code | 572 | none | A release JSON file is not in the expected format |
 | `actionInputInvalid` | exception code | 585 | none | An action input is invalid (class `ActionInputInvalidException`; proposed, not created yet) |
