@@ -69,7 +69,7 @@ are the reserved pool for what task 490 admits.
   `internal/apiform/encoder.go:32-35,178-230`; v2 multipart, task 449). Unmatched: no ledger line for task 449.
 - [ ] F19 default query `style` and `explode`: the v1 enum zero value is comma (LI-GO and OA-GO
   `internal/apiquery/query.go`). Settled in the Go writer: task 453 (the v1 `apiquery` runtime) and task 457 (query settings per struct, comma and
-  brackets by default). Task 453 is complete (`6bc23321` "feat(target-go): the v1 runtime"); 457 is unmatched (no ledger line).
+  brackets by default). Task 453 is complete (`339b595e` "feat(target-go): the v1 runtime"); 457 is unmatched (no ledger line).
 
 ### M5c, TypeScript carry-over
 
