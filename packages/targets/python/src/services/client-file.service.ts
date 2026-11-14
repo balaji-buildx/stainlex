@@ -32,16 +32,15 @@ const statusErrorClasses: ReadonlyArray<[number, string]> = [
  *   (`I _client.py:138-140@12b6674`);
  * - the credentials (`ClientAuthService`: `auth_headers`, the query key, `_validate_headers`) and what
  *   each request does about them (`ClientSecurityService`: per-endpoint selection, the OAuth2
- *   token and its replay), with `default_headers` adding `X-Stainless-Async`
- *   (`I _client.py:150-155@12b6674`);
+ *   token and its replay);
  * - `_make_status_error`, the stock mapper (part 2, topic 9);
  * - the aliases at the end (`I _client.py:588-590@12b6674`).
  *
  * - `with_raw_response` and `with_streaming_response`, and the four wrapper classes behind them
  *   (`ClientWrapperService`).
  *
- * - `_omit_stainless_headers` for `omit_stainless_headers`, and the credential names its logs redact
- *   (`ClientHeadersService`).
+ * - `default_headers`, `_omit_stainless_headers` for `omit_stainless_headers`, and the credential
+ *   names its logs redact (`ClientHeadersService`).
  */
 export class ClientFileService {
   /**
@@ -210,7 +209,7 @@ export class ClientFileService {
       ...this.renderQs(model),
       ...this.renderMultipartArrayFormat(model),
       ...clientAuthService.renderAuthHeaders(client),
-      ...this.renderDefaultHeaders(client, flavour),
+      ...clientHeadersService.renderDefaultHeaders(client, flavour),
       ...clientAuthService.renderDefaultQuery(client),
       ...clientAuthService.renderValidateHeaders(client),
       ...clientSecurityService.renderMembers(client, flavour),
@@ -277,26 +276,6 @@ export class ClientFileService {
       '            else:',
       '                fields[key] = [present, value]',
       '        return fields',
-      '',
-    ];
-  }
-
-  /**
-   * The base headers, then `X-Stainless-Async`, then the caller's own (`I _client.py:150-155@12b6674`);
-   * without `X-Stainless-Async` under `omit_stainless_headers` (`ClientHeadersService`).
-   */
-  private renderDefaultHeaders(client: IClientModel, flavour: IClientFlavour): string[] {
-    return [
-      '    @property',
-      '    @override',
-      '    def default_headers(self) -> dict[str, str | Omit]:',
-      '        return {',
-      '            **super().default_headers,',
-      ...(client.isStainlessHeadersOmitted
-        ? []
-        : [`            "X-Stainless-Async": ${flavour.asyncHeaderValue},`]),
-      '            **self._custom_headers,',
-      '        }',
       '',
     ];
   }

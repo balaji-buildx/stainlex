@@ -44,7 +44,8 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * `deepcopy_with_paths`, `extract_files`, `Mapping`, `cast` and `FileTypes`
  * (`OA resources/files.py:7,14-16@03b3ec4`; OA is openai-python 2.54.0, the newer vintage),
  * a binary response the concrete response classes and the custom wrappers
- * (`A resources/beta/files.py:23-34@40155da`).
+ * (`A resources/beta/files.py:23-34@40155da`). A method timeout adds `is_given` and `DEFAULT_TIMEOUT`
+ * (`A resources/completions.py:13,17@40155da`).
  */
 export const pythonImports = {
   list: toLibraryImport('typing', 'List'),
@@ -121,6 +122,8 @@ export const pythonImports = {
     'async_to_custom_streamed_response_wrapper',
   ),
   makeRequestOptions: toRuntimeImport('_base_client', 'make_request_options'),
+  isGiven: toRuntimeImport('_utils', 'is_given'),
+  defaultTimeout: toRuntimeImport('_constants', 'DEFAULT_TIMEOUT'),
   stream: toRuntimeImport('_streaming', 'Stream'),
   asyncStream: toRuntimeImport('_streaming', 'AsyncStream'),
 } as const satisfies Readonly<Record<string, IPythonImport>>;

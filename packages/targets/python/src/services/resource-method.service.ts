@@ -1,4 +1,4 @@
-import { type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
+import { type IHeaderEntryModel, type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { requestOptionNames } from '../constants/request-options.constant.js';
@@ -94,13 +94,51 @@ export class ResourceMethodService {
    */
   renderMethod(method: IMethodModel, context: IResourceMethodContext): IPythonCodeBlock {
     const parts = this.resourceMethodPartsService.readMethodParts(method, context);
+    const defaults = this.renderRequestDefaults(method, context.resourceHeaders);
     return parts.stream === null
-      ? this.renderPlainMethod(parts)
-      : this.renderStreamingMethod(parts, parts.stream);
+      ? this.renderPlainMethod(parts, defaults)
+      : this.renderStreamingMethod(parts, parts.stream, defaults);
   }
 
-  /** A method that does not stream: its signature, guards and call. */
-  private renderPlainMethod(parts: IResourceMethodParts): IPythonCodeBlock {
+  /**
+   * What the method does before its call about its request defaults (task 435):
+   * - its `default_request_options.timeout`, in seconds, taken while neither the call nor the client
+   *   sets one (`A resources/completions.py:387-388@40155da`). The client's own timeout therefore
+   *   beats the method's, against F12 contract 2, as the pinned shape does; a fractional second is
+   *   written as a decimal (UNCONFIRMED);
+   * - its resource's `default_request_options.headers`, merged under every header the method or
+   *   the caller sets, so theirs win (`OA resources/beta/assistants.py:158,213@03b3ec4`, the chain
+   *   `A resources/beta/files.py:215-226@40155da`). Several headers in one line is UNCONFIRMED.
+   */
+  private renderRequestDefaults(
+    method: IMethodModel,
+    resourceHeaders: readonly IHeaderEntryModel[],
+  ): IPythonCodeBlock {
+    const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
+    const headers = resourceHeaders.map(
+      ({ name, value }) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`,
+    );
+    return {
+      lines: [
+        ...(timeoutMs === null
+          ? []
+          : [
+              '        if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT:',
+              `            timeout = ${timeoutMs / 1000}`,
+            ]),
+        ...(headers.length === 0
+          ? []
+          : [`        extra_headers = {${headers.join(', ')}, **(extra_headers or {})}`]),
+      ],
+      imports: timeoutMs === null ? [] : [pythonImports.isGiven, pythonImports.defaultTimeout],
+    };
+  }
+
+  /** A method that does not stream: its signature, guards, request defaults and call. */
+  private renderPlainMethod(
+    parts: IResourceMethodParts,
+    defaults: IPythonCodeBlock,
+  ): IPythonCodeBlock {
     const transform = this.toTransform(parts, null);
     const call = this.toCall(parts, transform, []);
     return {
@@ -113,12 +151,14 @@ export class ResourceMethodService {
         ),
         ...this.renderGuards(parts),
         ...this.uploadBodyService.renderPrelude(parts),
+        ...defaults.lines,
         `        return ${call}`,
       ],
       imports: [
         ...this.listCommonImports(parts),
         ...transform.imports,
         ...this.uploadBodyService.listImports(parts),
+        ...defaults.imports,
       ],
     };
   }
@@ -127,6 +167,7 @@ export class ResourceMethodService {
   private renderStreamingMethod(
     parts: IResourceMethodParts,
     stream: IResourceStreamParts,
+    defaults: IPythonCodeBlock,
   ): IPythonCodeBlock {
     const streamClass = parts.isAsync ? 'AsyncStream' : 'Stream';
     const streamText = `${streamClass}[${stream.event.text}]`;
@@ -168,11 +209,13 @@ export class ResourceMethodService {
           ),
           unionText,
         ),
+        ...defaults.lines,
         `        return ${call}`,
       ],
       imports: [
         ...this.listCommonImports(parts),
         ...transform.imports,
+        ...defaults.imports,
         pythonImports.overload,
         pythonImports.literal,
         pythonImports.requiredArgs,

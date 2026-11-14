@@ -1,7 +1,9 @@
 import {
   type IClientModel,
+  type IHeaderEntryModel,
   type IMethodModel,
   type IModelDefinition,
+  type IResourceModel,
   type ISdkModel,
   ModelWireUse,
   TypeReferenceKind,
@@ -42,7 +44,8 @@ import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
  *
  * @remarks
  * - The writer writes a client behind one or more environments and its credentials (bearer, basic,
- *   API keys in a header or the query, OAuth2 client credentials; task 414), top-level resources of
+ *   API keys in a header or the query, OAuth2 client credentials; task 414), its other string
+ *   options, default headers and the options sent in a header (task 435), top-level resources of
  *   the methods `ResourceMethodService` writes (paginated ones included, task 434: a method whose
  *   scheme is refused is refused through its scheme alone), the pagination schemes
  *   `PaginationSchemeService` reads, the webhooks `WebhookScopeService` admits (task 416), and declared models. Everything else
@@ -145,7 +148,6 @@ export class PythonUnwritableShapeFinder {
         'server variables',
         'environments',
       ],
-      [client.defaultHeaders.length > 0, 'default headers', 'client_settings.default_headers'],
       [
         this.parts.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
         'client methods',
@@ -213,7 +215,7 @@ export class PythonUnwritableShapeFinder {
         ),
         ...this.parts.pythonLayoutService
           .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.findMethodShapes(resource.name, method, context)),
+          .flatMap((method) => this.findMethodShapes(resource, method, context)),
       ]);
   }
 
@@ -223,12 +225,12 @@ export class PythonUnwritableShapeFinder {
    * 410), so what is refused is exactly what the writer would throw on.
    */
   private findMethodShapes(
-    resourceName: string,
+    resource: IResourceModel,
     method: IMethodModel,
     context: IMethodScopeContext,
   ): IUnwritableShape[] {
     const subject: IShapeSubject = {
-      description: `method ${resourceName}.${method.name}`,
+      description: `method ${resource.name}.${method.name}`,
       specPointer: method.specPointer,
       configKeyPath: null,
     };
@@ -244,31 +246,29 @@ export class PythonUnwritableShapeFinder {
     if (shapes.length > 0) {
       return shapes;
     }
-    const reason = this.findUnwritableMethodReason(method, context);
+    const reason = this.findUnwritableMethodReason(method, context, resource.defaultHeaders);
     return reason === null ? [] : [this.toShape(subject, reason)];
   }
 
   /**
    * Writes a method, sync, and its params module, and says why either cannot be written.
    *
+   * @param resourceHeaders - the headers the method's resource sends on every request.
    * @returns the first reason, or `null` when both are written.
    */
   private findUnwritableMethodReason(
     method: IMethodModel,
     context: IMethodScopeContext,
+    resourceHeaders: readonly IHeaderEntryModel[],
   ): string | null {
-    const { modelsByName, arrayFormat } = context;
     try {
       this.parts.resourceMethodService.renderMethod(method, {
-        modelsByName,
-        arrayFormat,
+        ...context,
         isAsync: false,
-        isPerEndpointSecurity: context.isPerEndpointSecurity,
-        hasIdempotencyHeader: context.hasIdempotencyHeader,
-        casing: context.casing,
+        resourceHeaders,
       });
       if (method.paramsTypeName !== null) {
-        this.parts.paramsFileService.buildParamsModule(method, modelsByName);
+        this.parts.paramsFileService.buildParamsModule(method, context.modelsByName);
       }
       return null;
     } catch (error) {

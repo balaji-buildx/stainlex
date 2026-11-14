@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IResourceModel,
   type ISecuritySchemeModel,
+  OptionTransportLocation,
   ParameterLocation,
   PrimitiveKind,
   SecuritySchemeKind,
@@ -12,16 +13,29 @@ import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import { isWritablePythonName } from './python-identifier.constant.js';
 
 /**
- * What the writer refuses about a client option: it writes only a string credential of a security
- * scheme, read from the argument or else its environment variable (task 414: any credential role,
- * required or not).
+ * What the writer refuses about a client option: it writes a string option read from the argument or
+ * else its environment variable, a credential of a security scheme (task 414: any credential role,
+ * required or not) or an option of no scheme, which `send_in_header` may send in a header on every
+ * request (task 435; `OA _client.py:113-114,235-241,537-544@03b3ec4`).
+ *
+ * @remarks
+ * Re-owned on F22 by task 435, no pinned Python SDK showing them: a server variable (no `{var}` in a
+ * pinned environment URL), a default value (no pinned client falls back to a literal), a credential
+ * also sent beside its scheme, and a value sent as a query, body or path parameter.
  */
 export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
   { reason: 'not a string', isRefused: (option) => option.type !== PrimitiveKind.string },
-  { reason: 'not a credential', isRefused: (option) => option.securitySchemeName === null },
   { reason: 'a server variable', isRefused: (option) => option.serverVariable !== null },
   { reason: 'a default value', isRefused: (option) => option.defaultValue !== null },
-  { reason: 'sent beside its scheme', isRefused: (option) => option.transport !== null },
+  {
+    reason: 'sent beside its scheme',
+    isRefused: (option) => option.securitySchemeName !== null && option.transport !== null,
+  },
+  {
+    reason: 'sent outside a header',
+    isRefused: ({ transport }) =>
+      transport !== null && transport.location !== OptionTransportLocation.header,
+  },
   {
     reason: 'a name that is no snake_case Python identifier',
     isRefused: (option) => !isWritablePythonName(option.name),
@@ -68,7 +82,6 @@ export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionM
 export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
   { reason: 'sub-resources', isRefused: (resource) => resource.subresources.length > 0 },
   { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
-  { reason: 'default headers', isRefused: (resource) => resource.defaultHeaders.length > 0 },
   {
     reason: 'a name that is no snake_case Python identifier',
     isRefused: (resource) => !isWritablePythonName(resource.name),
@@ -76,14 +89,18 @@ export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
 ];
 
 /**
- * What the writer refuses about a method before writing it: an alias, request defaults,
- * an unmodelled shape, or a name Python does not take as it is. Everything else about a method is
+ * What the writer refuses about a method before writing it: an alias, a `max_retries` request
+ * default (task 435: no pinned Python SDK shows one, re-owned on F22), an unmodelled shape, or a name
+ * Python does not take as it is. Everything else about a method is
  * refused by the code that writes it (`ResourceMethodService`, `ParamsFileService`), which the scope
  * check runs (task 410).
  */
 export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
   { reason: 'an alias', isRefused: (method) => method.aliasOf !== null },
-  { reason: 'request defaults', isRefused: (method) => method.requestDefaults !== null },
+  {
+    reason: 'a max_retries request default',
+    isRefused: ({ requestDefaults }) => (requestDefaults?.maxRetries ?? null) !== null,
+  },
   { reason: 'unmodelled shapes', isRefused: (method) => method.unmodelledShapes.length > 0 },
   {
     reason: 'a name that is no snake_case Python identifier',

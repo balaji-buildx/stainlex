@@ -169,6 +169,7 @@ class CardsResource(SyncAPIResource):
     ) -> Card:
         if not card_id:
             raise ValueError(f"Expected a non-empty value for \`card_id\` but received {card_id!r}")
+        extra_headers = {"X-Cards": "1", **(extra_headers or {})}
         return self._get(
             path_template("/cards/{card_id}", card_id=card_id),
             options=make_request_options(
@@ -188,6 +189,7 @@ class CardsResource(SyncAPIResource):
         timeout: float | httpx.Timeout | None | NotGiven = not_given,
         idempotency_key: str | None = None,
     ) -> Card:
+        extra_headers = {"X-Cards": "1", **(extra_headers or {})}
         return self._post(
             "/cards",
             body=maybe_transform({"name": name}, card_create_params.CardCreateParams),
@@ -223,6 +225,7 @@ class AsyncCardsResource(AsyncAPIResource):
     ) -> Card:
         if not card_id:
             raise ValueError(f"Expected a non-empty value for \`card_id\` but received {card_id!r}")
+        extra_headers = {"X-Cards": "1", **(extra_headers or {})}
         return await self._get(
             path_template("/cards/{card_id}", card_id=card_id),
             options=make_request_options(
@@ -242,6 +245,7 @@ class AsyncCardsResource(AsyncAPIResource):
         timeout: float | httpx.Timeout | None | NotGiven = not_given,
         idempotency_key: str | None = None,
     ) -> Card:
+        extra_headers = {"X-Cards": "1", **(extra_headers or {})}
         return await self._post(
             "/cards",
             body=await async_maybe_transform({"name": name}, card_create_params.CardCreateParams),

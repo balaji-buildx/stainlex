@@ -105,6 +105,36 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(content).toMatchSnapshot('client-core resources/cards.py');
   });
 
+  it('writes the resource default header into every method, under the call own, and the method timeout (task 435)', async () => {
+    const content = await writeResource(
+      clientCore,
+      requireResource(clientCore, 'cards', ['retrieve', 'export']),
+    );
+    const headerLine = '        extra_headers = {"X-Cards": "1", **(extra_headers or {})}\n';
+
+    expect(content.split(headerLine)).toHaveLength(5);
+    expect(content).toContain(`{card_id!r}")\n${headerLine}        return self._get(\n`);
+    const timeoutLines =
+      '        if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT:\n            timeout = 2\n';
+    expect(content).toContain(`${timeoutLines}${headerLine}        return await self._get(\n`);
+    expect(content).toContain('from .._constants import DEFAULT_TIMEOUT\n');
+    expect(content).toMatch(/from \.\._utils import [^\n]*is_given/);
+  });
+
+  it('writes the resource default header into a streaming implementation too (task 435)', async () => {
+    const location = requireResource(streaming, 'messages');
+    const content = await writeResource(streaming, {
+      ...location,
+      resource: { ...location.resource, defaultHeaders: [{ name: 'X-Beta', value: 'b' }] },
+    });
+
+    expect(
+      content.split(
+        '        extra_headers = {"X-Beta": "b", **(extra_headers or {})}\n        return ',
+      ),
+    ).toHaveLength(3);
+  });
+
   it('refuses what no pinned SDK shows: a list response, and a JSON Lines stream', () => {
     expect(describeRefusal(clientCore, requireResource(clientCore, 'cards', ['list']))).toBe(
       'method list: a response that is not a declared model',

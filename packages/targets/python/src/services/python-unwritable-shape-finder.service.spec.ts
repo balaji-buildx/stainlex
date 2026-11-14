@@ -8,6 +8,7 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
+  OptionTransportLocation,
   ParameterLocation,
   PrimitiveKind,
   TypeReferenceKind,
@@ -58,30 +59,22 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   browser: [],
   'browser-dangerous-allow': [],
   'client-core': [
-    // finding, every one
+    // finding, every one; task 435 re-owns the first four on F22, no pinned Python SDK shows them
     'the client: server variables',
-    'client option acme_version: not a credential',
     'client option acme_version: a default value',
-    'client option acme_version: sent beside its scheme',
-    'client option region: not a credential',
     'client option region: a server variable',
     'client option region: a default value',
-    'resource cards: default headers',
+    // task 436's
     'method cards.list: a response that is not a declared model',
-    'method cards.export: request defaults',
   ],
   'client-quiet': [
-    // finding, every one
+    // finding, every one; task 435 re-owns the first four on F22, no pinned Python SDK shows them
     'the client: server variables',
-    'client option acme_version: not a credential',
     'client option acme_version: a default value',
-    'client option acme_version: sent beside its scheme',
-    'client option region: not a credential',
     'client option region: a server variable',
     'client option region: a default value',
-    'resource cards: default headers',
+    // task 436's
     'method cards.list: a response that is not a declared model',
-    'method cards.export: request defaults',
   ],
   pagination: [
     // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
@@ -191,12 +184,9 @@ describe('PythonUnwritableShapeFinder', () => {
     expect(shapes.map(({ description }) => description)).toEqual(
       expect.arrayContaining([
         'the client: server variables',
-        'client option acme_version: not a credential',
         'client option acme_version: a default value',
         'client option region: a server variable',
-        'resource cards: default headers',
         'method cards.list: a response that is not a declared model',
-        'method cards.export: request defaults',
       ]),
     );
   });
@@ -352,6 +342,57 @@ describe('PythonUnwritableShapeFinder', () => {
         },
       }),
     ).toEqual(['the client: no environment']);
+  });
+
+  it('writes a non-credential option sent in a header, default headers and a method timeout; refuses what no Python SDK shows (task 435)', () => {
+    const [apiKey] = skeletonModel.client.options;
+    const [cards] = skeletonModel.resources;
+    if (apiKey === undefined || cards === undefined) {
+      throw new Error('the skeleton fixture has an api_key option and a cards resource');
+    }
+    const organization = {
+      ...apiKey,
+      name: 'organization',
+      securitySchemeName: null,
+      credentialRole: null,
+      isRequired: false,
+      transport: { location: OptionTransportLocation.header, name: 'Acme-Organization' },
+    };
+    const written: ISdkModel = withMethod(
+      {
+        ...skeletonModel,
+        client: {
+          ...skeletonModel.client,
+          options: [apiKey, organization],
+          defaultHeaders: [{ name: 'Acme-Version', value: '2024-01-01' }],
+        },
+        resources: [{ ...cards, defaultHeaders: [{ name: 'X-Cards', value: '1' }] }],
+      },
+      { requestDefaults: { timeoutMs: 2000, maxRetries: null } },
+    );
+
+    expect(describeShapes(written)).toEqual([]);
+    expect(
+      describeShapes({
+        ...written,
+        client: {
+          ...written.client,
+          options: [
+            { ...apiKey, transport: { location: OptionTransportLocation.header, name: 'X-Key' } },
+            {
+              ...organization,
+              transport: { location: OptionTransportLocation.query, name: 'organization' },
+            },
+          ],
+        },
+      }),
+    ).toEqual([
+      'client option api_key: sent beside its scheme',
+      'client option organization: sent outside a header',
+    ]);
+    expect(
+      describeShapes(withMethod(written, { requestDefaults: { timeoutMs: null, maxRetries: 0 } })),
+    ).toEqual(['method cards.retrieve: a max_retries request default']);
   });
 
   it('refuses each conformance fixture SDK exactly as recorded: 416 refusals and the findings, no other', async () => {

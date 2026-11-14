@@ -1,4 +1,9 @@
-import type { ArrayFormat, ICasingModel, IModelDefinition } from '@stainlex/sdk-model';
+import type {
+  ArrayFormat,
+  ICasingModel,
+  IHeaderEntryModel,
+  IModelDefinition,
+} from '@stainlex/sdk-model';
 
 /**
  * What writing one method of a resource class reads besides the method.
@@ -16,4 +21,6 @@ export interface IResourceMethodContext {
   hasIdempotencyHeader: boolean;
   /** The SDK model's casing, which names a paginated method's page class as `pagination.py` does. */
   casing: ICasingModel;
+  /** The headers the method's resource sends on every request (`default_request_options.headers`). */
+  resourceHeaders: readonly IHeaderEntryModel[];
 }

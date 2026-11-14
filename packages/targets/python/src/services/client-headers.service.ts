@@ -1,14 +1,15 @@
-import type { IClientModel } from '@stainlex/sdk-model';
+import { type IClientModel, OptionTransportLocation } from '@stainlex/sdk-model';
 
 import {
   authorizationHeaderName,
   resolveSchemeHeaderName,
 } from '../constants/auth-scheme-shapes.constant.js';
+import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
 import type { ClientAuthService } from './client-auth.service.js';
 
 /**
- * Writes what a generated client class does about request headers besides its credentials: the
- * `<PREFIX>_CUSTOM_HEADERS` variable, the idempotency header, `omit_stainless_headers` and the names
+ * Writes what a generated client class does about request headers besides its credentials:
+ * `default_headers`, the `<PREFIX>_CUSTOM_HEADERS` variable, the idempotency header, `omit_stainless_headers` and the names
  * its logs redact.
  *
  * @remarks
@@ -61,6 +62,47 @@ export class ClientHeadersService {
     return client.idempotencyHeader === null
       ? []
       : [`        self._idempotency_header = ${JSON.stringify(client.idempotencyHeader)}`, ''];
+  }
+
+  /**
+   * Writes the `default_headers` property: the base headers, then `X-Stainless-Async`
+   * (`I _client.py:150-155@12b6674`), left out under `omit_stainless_headers`; then each
+   * `client_settings.default_headers` entry, a fixed value (`A _client.py:176-182@40155da`); then each
+   * option `send_in_header` sends, an optional one only while it is set
+   * (`OA _client.py:537-544@03b3ec4`); then the caller's own. No pinned SDK has both a fixed header
+   * and an option's, so their order is UNCONFIRMED, as is a required option's plain `self.x`.
+   *
+   * @param client - the client model.
+   * @param flavour - the class's side of the wire.
+   * @returns the lines, indented as a class member.
+   */
+  renderDefaultHeaders(client: IClientModel, flavour: IClientFlavour): string[] {
+    const optionEntries = client.options.flatMap(({ name, transport, isRequired }) => {
+      if (transport?.location !== OptionTransportLocation.header) {
+        return [];
+      }
+      const value = isRequired
+        ? `self.${name}`
+        : `self.${name} if self.${name} is not None else Omit()`;
+      return [`            ${JSON.stringify(transport.name)}: ${value},`];
+    });
+    return [
+      '    @property',
+      '    @override',
+      '    def default_headers(self) -> dict[str, str | Omit]:',
+      '        return {',
+      '            **super().default_headers,',
+      ...(client.isStainlessHeadersOmitted
+        ? []
+        : [`            "X-Stainless-Async": ${flavour.asyncHeaderValue},`]),
+      ...client.defaultHeaders.map(
+        ({ name, value }) => `            ${JSON.stringify(name)}: ${JSON.stringify(value)},`,
+      ),
+      ...optionEntries,
+      '            **self._custom_headers,',
+      '        }',
+      '',
+    ];
   }
 
   /**

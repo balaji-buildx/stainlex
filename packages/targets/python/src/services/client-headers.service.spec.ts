@@ -1,4 +1,8 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IClientOptionModel,
+  type ISdkModel,
+  OptionTransportLocation,
+} from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -101,6 +105,56 @@ describe('the client headers, idempotency header and log names (M5a task 415)', 
     expect(countOf(client, '    _omit_stainless_headers = True')).toBe(2);
     expect(client).not.toContain('X-Stainless-Async');
     expect(client).toContain('**self._custom_headers,');
+  });
+
+  it('writes the config default headers, then each option sent in a header, in default_headers, under omit_stainless_headers too (task 435)', async () => {
+    const [apiKey] = model.client.options;
+    if (apiKey === undefined) {
+      throw new Error('the skeleton fixture has an api_key option');
+    }
+    const headerOption = (
+      name: string,
+      header: string,
+      isRequired: boolean,
+    ): IClientOptionModel => ({
+      ...apiKey,
+      name,
+      environmentVariable: null,
+      securitySchemeName: null,
+      credentialRole: null,
+      isRequired,
+      transport: { location: OptionTransportLocation.header, name: header },
+    });
+    const withHeaders: ISdkModel = {
+      ...model,
+      client: {
+        ...model.client,
+        isStainlessHeadersOmitted: true,
+        defaultHeaders: [{ name: 'Acme-Version', value: '2024-01-01' }],
+        options: [
+          apiKey,
+          headerOption('organization', 'Acme-Organization', false),
+          headerOption('workspace', 'Acme-Workspace', true),
+        ],
+      },
+    };
+    const client = await writeFileOf(withHeaders, 'src/acme/_client.py');
+
+    expect(
+      countOf(
+        client,
+        [
+          '            **super().default_headers,',
+          '            "Acme-Version": "2024-01-01",',
+          '            "Acme-Organization": self.organization if self.organization is not None else Omit(),',
+          '            "Acme-Workspace": self.workspace,',
+          '            **self._custom_headers,',
+        ].join('\n'),
+      ),
+    ).toBe(2);
+    expect(countOf(client, '    organization: str | None\n')).toBe(2);
+    expect(countOf(client, '        self.workspace = workspace\n')).toBe(2);
+    expect(client).not.toContain('register_credential_names');
   });
 
   it('reads idempotency_key and the omit flag from the real client-quiet config', async () => {
