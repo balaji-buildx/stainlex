@@ -153,6 +153,8 @@ export default tseslint.config(
       // The large-spec benchmark's scratch projects (generated SDKs) and its fetched spec.
       'test/benchmark/.tmp/**',
       'test/benchmark/.cache/**',
+      // The offline seed caches (`pnpm seed:go`, `pnpm seed:python`): third-party toolchains and modules, not ours.
+      '.cache/**',
       // The pinned reference SDKs fetched by `pnpm reference:fetch` (D97): third-party sources, not ours.
       'test/reference/.cache/**',
       // The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
