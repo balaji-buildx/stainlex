@@ -14,8 +14,13 @@ const partSeparator = '\u0000';
  * Within each scope (the file, or a declaration with members), every run of text outside the
  * members that holds more than whitespace is a *statement*, known by its text and how many equal
  * texts come before it in that scope. A member's *segment* is the pair of statements around it: the
- * nearest before and the nearest after (or the scope's edge). A container's own leading and trailing
- * text is its header and footer, governed by the declaration rules, so there it counts as the edge.
+ * nearest before and the nearest after (or the scope's edge). A container's leading gap (its header
+ * and any statements before its first member) and trailing gap (any statements after its last member
+ * and its footer) are statements too, each known by its whole text: the port gives no boundary
+ * between a header and the body statements after it, and treating the gap as one statement is the
+ * only split that can never hide a body statement. The cost: when one side changes a container's
+ * header or footer, a member the other side added beside that edge is refused (a review, never
+ * lost code).
  *
  * The result is accepted only when, in every scope it has:
  * - every member sits in the segment both sides agree on: the side that alone changed it against the
@@ -144,15 +149,13 @@ export class MergeSegmentService {
    *
    * @param node - the scope.
    * @returns one entry per gap: the statement's text and its occurrence among equal texts, or empty
-   *   where the gap is only whitespace or is a container's own leading or trailing text.
+   *   where the gap is only whitespace.
    */
   private readGapStatements(node: IMergeNode): string[] {
-    const isContainer = node.declaration.key !== '';
     const seen = new Map<string, number>();
     return Array.from({ length: node.children.length + 1 }, (_, gap) => {
-      const isEdge = gap === 0 || gap === node.children.length;
       const text = this.outlines.readGapsBetween(node, gap - 1, gap).trim();
-      if (text === '' || (isContainer && isEdge)) {
+      if (text === '') {
         return '';
       }
       const occurrence = seen.get(text) ?? 0;

@@ -248,13 +248,20 @@ describe('AstMergeService: placement', () => {
   });
 
   it('places a member added after a member the skeleton deleted, with nothing between them', () => {
+    const classBase = file('class W {', '  fn a 1', '  fn gone 1', '  fn b 1', '}');
+    const ours = file('class W {', '  fn a 1', '  fn gone 1', '  fn custom 1', '  fn b 1', '}');
+    const theirs = file('class W {', '  fn a 2', '  fn b 1', '}');
+    expect(merge(classBase, ours, theirs)).toMatchObject({
+      verdict: AstMergeVerdict.resolved,
+      merged: file('class W {', '  fn a 2', '  fn custom 1', '  fn b 1', '}'),
+    });
+  });
+
+  it("refuses a member added beside a container's edge when the other side changed the header", () => {
     const classBase = file('class W {', '  fn a 1', '  fn gone 1', '}');
     const ours = file('class W {', '  fn a 1', '  fn gone 1', '  fn custom 1', '}');
     const theirs = file('class W { x', '  fn a 1', '}');
-    expect(merge(classBase, ours, theirs)).toMatchObject({
-      verdict: AstMergeVerdict.resolved,
-      merged: file('class W { x', '  fn a 1', '  fn custom 1', '}'),
-    });
+    expect(merge(classBase, ours, theirs).verdict).toBe(AstMergeVerdict.unsafeResult);
   });
 
   it('leaves a declaration unresolved when the skeleton added a statement where it would go', () => {
@@ -559,6 +566,47 @@ describe('AstMergeService: position relative to statements (re-review R1, R2 and
     );
     expect(verdict).toBe(scenario.verdict);
     expect(merged).toBeNull();
+  });
+
+  it.each([
+    {
+      name: 'H1: the skeleton moves a class-body statement from the header gap to the footer gap',
+      base: ['class W {', '  run attr', '  fn a 1', '  fn b 1', '}'],
+      ours: ['class W {', '  run attr', '  fn a 1', '  fn custom 1', '  fn b 1', '}'],
+      theirs: ['class W {', '  fn a 1', '  fn b 1', '  run attr', '}'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'H1, front: a member added first, with the statement moved to the footer gap',
+      base: ['class W {', '  run attr', '  fn a 1', '}'],
+      ours: ['class W {', '  run attr', '  fn custom 1', '  fn a 1', '}'],
+      theirs: ['class W {', '  fn a 1', '  run attr', '}'],
+      verdict: AstMergeVerdict.conflict,
+    },
+    {
+      name: 'H1, reversed: the skeleton moves a class-body statement from the footer gap to the header gap',
+      base: ['class W {', '  fn a 1', '  fn b 1', '  run attr', '}'],
+      ours: ['class W {', '  fn a 1', '  fn custom 1', '  fn b 1', '  run attr', '}'],
+      theirs: ['class W {', '  run attr', '  fn a 1', '  fn b 1', '}'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+  ])('leaves it unresolved: $name', (scenario) => {
+    const { verdict, merged } = merge(
+      file(...scenario.base),
+      file(...scenario.ours),
+      file(...scenario.theirs),
+    );
+    expect(verdict).toBe(scenario.verdict);
+    expect(merged).toBeNull();
+  });
+
+  it('keeps a class-body statement in the header gap where neither side moved it', () => {
+    const classBase = file('class W {', '  run attr', '  fn a 1', '  fn b 1', '}');
+    const ours = file('class W {', '  run attr', '  fn a 1', '  fn custom 1', '  fn b 1', '}');
+    const theirs = file('class W {', '  run attr', '  fn a 2', '  fn b 1', '}');
+    expect(merge(classBase, ours, theirs).merged).toBe(
+      file('class W {', '  run attr', '  fn a 2', '  fn custom 1', '  fn b 1', '}'),
+    );
   });
 
   it('refuses a file that holds a NUL character', () => {

@@ -79,9 +79,10 @@ class StubParser {
       );
       this.openClass = null;
     } else {
-      this.hasError ||= line.word !== 'fn' || (this.memberIndent ?? line.indent) !== line.indent;
+      this.hasError ||=
+        !['fn', 'run'].includes(line.word) || (this.memberIndent ?? line.indent) !== line.indent;
       this.memberIndent ??= line.indent;
-      this.members.push(declare('fn', line.name, line, line.end));
+      this.members.push(...(line.word === 'fn' ? [declare('fn', line.name, line, line.end)] : []));
     }
   }
 
@@ -112,7 +113,7 @@ class StubParser {
 /**
  * A line-based stub language, so the merge core is tested without a WASM grammar:
  * `import x` and `fn x ...` are top-level declarations; `class X {` opens a class whose lines up to
- * `}` are `fn` members, all at one indentation (as in Python); a line starting `!` is a syntax
+ * `}` are `fn` members or `run` statements, all at one indentation (as in Python); a line starting `!` is a syntax
  * error, as is an unclosed class; any other line is a statement, not a declaration.
  */
 export class StubGrammar implements IMergeGrammar<StubTree> {

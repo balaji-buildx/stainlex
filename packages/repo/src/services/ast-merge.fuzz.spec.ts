@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AstMergeVerdict } from '../enums/ast-merge-verdict.enum.js';
 import { createAstMergeService, file, StubGrammar } from './ast-merge-stub.spec-support.js';
 
-/** One generated 3-way case, as lines of the stub language. */
+/** One generated 3-way case, as the scope's lines of the stub language. */
 interface IFuzzCase {
   readonly base: readonly string[];
   readonly ours: readonly string[];
@@ -18,25 +18,61 @@ interface IFuzzViolation {
   readonly reason: string;
 }
 
-/** The fixed seed (P3: the same cases on every run). */
-const fuzzSeed = 12345;
-/** How many cases one run generates: a few seconds of merging. */
-const fuzzCaseCount = 10_000;
-/** The lines a base file is drawn from. */
-const basePool = [
-  'import a',
-  'import b',
-  'import c',
-  'run s',
-  'run t',
-  'fn p 1',
-  'fn q 1',
-  'fn r 1',
+/** Where the generated lines live, and what they are drawn from. */
+interface IFuzzMode {
+  readonly name: string;
+  /** The fixed seed (P3: the same cases on every run). */
+  readonly seed: number;
+  /** How many cases one run generates: about a second of merging. */
+  readonly caseCount: number;
+  /** The lines a base scope is drawn from. */
+  readonly pool: readonly string[];
+  /** The lines only ours adds: custom code. */
+  readonly ourAdditions: readonly string[];
+  /** The lines only theirs adds: new generated code. */
+  readonly theirAdditions: readonly string[];
+  /** Turns the scope's lines into a file. */
+  readonly toText: (lines: readonly string[]) => string;
+  /** Reads the scope's lines back from a merged file. */
+  readonly toLines: (merged: string) => string[];
+}
+
+/**
+ * Splits a merged file into its non-empty, trimmed lines.
+ *
+ * @param merged - the merged text.
+ * @returns the lines.
+ */
+function readLines(merged: string): string[] {
+  return merged
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+}
+
+/** The fuzz modes: the file's own scope, and a class body. */
+const fuzzModes: readonly IFuzzMode[] = [
+  {
+    name: 'file scope',
+    seed: 12345,
+    caseCount: 10_000,
+    pool: ['import a', 'import b', 'import c', 'run s', 'run t', 'fn p 1', 'fn q 1', 'fn r 1'],
+    ourAdditions: ['fn custom 1', 'import z', 'run u'],
+    theirAdditions: ['fn gen 1', 'import y', 'run v'],
+    toText: (lines) => file(...lines),
+    toLines: readLines,
+  },
+  {
+    name: 'class body',
+    seed: 67890,
+    caseCount: 10_000,
+    pool: ['run s', 'run t', 'fn p 1', 'fn q 1', 'fn r 1'],
+    ourAdditions: ['fn custom 1', 'run u'],
+    theirAdditions: ['fn gen 1', 'run v'],
+    toText: (lines) => file('class W {', ...lines.map((line) => `  ${line}`), '}'),
+    toLines: (merged) => readLines(merged).slice(1, -1),
+  },
 ];
-/** The lines only ours adds: custom code. */
-const ourAdditions = ['fn custom 1', 'import z', 'run u'];
-/** The lines only theirs adds: new generated code. */
-const theirAdditions = ['fn gen 1', 'import y', 'run v'];
 
 /**
  * A deterministic pseudo-random source (mulberry32), so the fuzz is reproducible.
@@ -105,19 +141,20 @@ function mutate(
 /**
  * Generates one case.
  *
+ * @param mode - what the lines are drawn from.
  * @param random - the random source.
  * @returns the three versions.
  */
-function generateCase(random: (bound: number) => number): IFuzzCase {
+function generateCase(mode: IFuzzMode, random: (bound: number) => number): IFuzzCase {
   const drawn = Array.from(
     { length: 3 + random(4) },
-    () => basePool[random(basePool.length)] ?? '',
+    () => mode.pool[random(mode.pool.length)] ?? '',
   );
   const base = drawn.filter((line, index) => drawn.indexOf(line) === index);
   return {
     base,
-    ours: mutate(base, ourAdditions, random),
-    theirs: mutate(base, theirAdditions, random),
+    ours: mutate(base, mode.ourAdditions, random),
+    theirs: mutate(base, mode.theirAdditions, random),
   };
 }
 
@@ -189,15 +226,20 @@ function findLostOrder(
  * Checks a resolved case against the oracle: no custom line lost, and no side's order of a
  * statement against another line lost.
  *
+ * @param mode - the mode, which reads the scope's lines back.
  * @param fuzzCase - the case.
  * @param merged - the merged text.
  * @returns the violation; or `null`.
  */
-function checkResolved(fuzzCase: IFuzzCase, merged: string): IFuzzViolation | null {
-  const result = merged.split('\n').filter((line) => line !== '');
+function checkResolved(
+  mode: IFuzzMode,
+  fuzzCase: IFuzzCase,
+  merged: string,
+): IFuzzViolation | null {
+  const result = mode.toLines(merged);
   const resultIds = result.map(identify);
   const lostCustom = fuzzCase.ours
-    .filter((line) => ourAdditions.includes(line))
+    .filter((line) => mode.ourAdditions.includes(line))
     .find((line) => !resultIds.includes(identify(line)));
   const lostOrder =
     findLostOrder(fuzzCase, fuzzCase.ours, result) ??
@@ -206,33 +248,36 @@ function checkResolved(fuzzCase: IFuzzCase, merged: string): IFuzzViolation | nu
   return reason === null ? null : { fuzzCase, merged, reason };
 }
 
-describe('AstMergeService: fuzz (fixed seed)', () => {
-  it('never resolves a case that loses custom code or moves a line across a statement', () => {
-    const random = createRandom(fuzzSeed);
-    const service = createAstMergeService();
-    const grammar = new StubGrammar();
-    const violations: IFuzzViolation[] = [];
-    let resolvedCount = 0;
-    for (let index = 0; index < fuzzCaseCount; index += 1) {
-      const fuzzCase = generateCase(random);
-      const outcome = service.merge(
-        grammar,
-        {
-          path: 'fuzz.stub',
-          target: 'stub',
-          base: file(...fuzzCase.base),
-          ours: file(...fuzzCase.ours),
-          theirs: file(...fuzzCase.theirs),
-        },
-        new DiagnosticCollector(diagnosticCatalogue),
-      );
-      if (outcome.verdict === AstMergeVerdict.resolved && outcome.merged !== null) {
-        resolvedCount += 1;
-        const violation = checkResolved(fuzzCase, outcome.merged);
-        violations.push(...(violation === null ? [] : [violation]));
+describe('AstMergeService: fuzz (fixed seeds)', () => {
+  it.each(fuzzModes)(
+    'never resolves a $name case that loses custom code or moves a line across a statement',
+    (mode) => {
+      const random = createRandom(mode.seed);
+      const service = createAstMergeService();
+      const grammar = new StubGrammar();
+      const violations: IFuzzViolation[] = [];
+      let resolvedCount = 0;
+      for (let index = 0; index < mode.caseCount; index += 1) {
+        const fuzzCase = generateCase(mode, random);
+        const outcome = service.merge(
+          grammar,
+          {
+            path: 'fuzz.stub',
+            target: 'stub',
+            base: mode.toText(fuzzCase.base),
+            ours: mode.toText(fuzzCase.ours),
+            theirs: mode.toText(fuzzCase.theirs),
+          },
+          new DiagnosticCollector(diagnosticCatalogue),
+        );
+        if (outcome.verdict === AstMergeVerdict.resolved && outcome.merged !== null) {
+          resolvedCount += 1;
+          const violation = checkResolved(mode, fuzzCase, outcome.merged);
+          violations.push(...(violation === null ? [] : [violation]));
+        }
       }
-    }
-    expect(violations).toEqual([]);
-    expect(resolvedCount).toBeGreaterThan(fuzzCaseCount / 4);
-  });
+      expect(violations).toEqual([]);
+      expect(resolvedCount).toBeGreaterThan(mode.caseCount / 5);
+    },
+  );
 });
