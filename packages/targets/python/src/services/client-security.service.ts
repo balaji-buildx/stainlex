@@ -18,8 +18,11 @@ import type { ClientReplayService } from './client-replay.service.js';
  *
  * @remarks
  * No admitted Python source shows either, so the behaviour follows the F11 contract and the shape is
- * private (M5 design §3.0.1, UNCONFIRMED). openai-python 2.54.0 carries a per-request `security`
- * option, but it is Castiron-bannered, so it is a lead and not admitted evidence.
+ * private (M5 design §3.0.1, UNCONFIRMED). The option itself is shown by openai-python 2.53.0: a
+ * per-request `security` (`FinalRequestOptions.security` `P _models.py:933,949@5e36cd3`,
+ * `RequestOptions.security` `P _types.py:128@5e36cd3`, `make_request_options(security=...)`
+ * `P _base_client.py:2095,2122-2123@5e36cd3`). Its value there is a per-scheme boolean dict, not a
+ * list of alternatives, so the alternatives value stays private (UNCONFIRMED).
  * - Contract 5: with per-endpoint security each resource method passes its alternatives as the
  *   request's `security` option (`make_request_options(security=...)`, a private
  *   `FinalRequestOptions` field), and the client sends the first alternative whose credentials are

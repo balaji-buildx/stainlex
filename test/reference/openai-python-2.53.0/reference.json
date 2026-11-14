@@ -23,7 +23,9 @@
       "^src/openai/resources/containers/files/files[.]py$",
       "^src/openai/_utils/_logs[.]py$",
       "^pyproject[.]toml$",
-      "^[.]python-version$"
+      "^[.]python-version$",
+      "^src/openai/_models[.]py$",
+      "^src/openai/_types[.]py$"
     ],
     "files": [
       {
@@ -51,8 +53,16 @@
         "sha256": "d8032cda3acc18a75386e641fe1b57f84512aa2107243fe47e8c8c5b1eaf119b"
       },
       {
+        "path": "src/openai/_models.py",
+        "sha256": "a85b5516d8a03022ee8a615fab432fe0f78b500dc4c35d0707e80626d95c8d46"
+      },
+      {
         "path": "src/openai/_streaming.py",
         "sha256": "3178ebb721f4ff3cda6d479520ba2bddcdc7096e2a99827c6a0bc150fe44534a"
+      },
+      {
+        "path": "src/openai/_types.py",
+        "sha256": "3947cc81519a2390adb44798be0215c86068b99a318e95ef0e2215235323258f"
       },
       {
         "path": "src/openai/_utils/_logs.py",

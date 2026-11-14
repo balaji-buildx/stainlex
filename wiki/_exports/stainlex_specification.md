@@ -6716,8 +6716,8 @@ isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway p
   hook the base client runs once per attempt (`I _base_client.py:915,986@12b6674`), leaves out the credentials the first
   satisfiable alternative does not name. `{}` sends none. With no alternative met, the client raises its error before
   sending. A request with no `security` (a custom `client.get`, a next-page URL) sends every credential set, as contract
-  4 has it. openai-python 2.54.0 shows a per-request `security` option set by its resource methods, but it is
-  Castiron-bannered, so it is a lead only. An earlier version of this task matched the endpoint from the method and URL;
+  4 has it. openai-python 2.53.0 shows the option (`P _models.py:933,949`, `_types.py:128`, `_base_client.py:2095,2122-2123@5e36cd3`) with
+  a per-scheme boolean dict value, so the alternatives value stays private (UNCONFIRMED). An earlier version of this task matched the endpoint from the method and URL;
   it was replaced because an id equal to a literal sibling, an absolute URL and an overlap of equal specificity chose the
   wrong endpoint.
 - **OAuth2 client credentials (contract 6).** `runtime/oauth/_oauth.py`, shipped with the banner and only with a
