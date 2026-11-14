@@ -62,6 +62,25 @@ are the reserved pool for what task 490 admits.
   (CF-PY `_qs.py:26-27`), which contradicts the docs and is UNCONFIRMED. Settled per language in the Python writer:
   task 405 (the `_qs` runtime, all four array formats), task 411 (the `_client` default, where the `qs` default is set)
   and task 432 (the F22 wiki corrections). Task 405 is complete; 411 is not; 432 is unmatched (no ledger line).
+- [x] 434: Python paginated methods and schemes (ON-65; task 434 complete, `1b75349f` "feat(target-python): paginated methods").
+  Five schemes stay refused and re-owned on F22.
+- [x] 435: Python client-core shapes (ON-65; task 435 complete, `b694071a` "feat(target-python): client options, server
+  variables and request defaults"). Server variables and option default values stay refused for want of pinned Python
+  evidence.
+- [ ] 436: Python non-model responses, header params and `x-stainless-const` (ON-65; ledger: dispatched, not complete).
+- [ ] 437: Python JSON Lines and switch-less streams (ON-65; ledger: not complete).
+- [ ] 438: Python form bodies and a shared auth header (ON-65). The ledger says complete (merged `7f567eaf`), but no commit
+  with that subject is on `p2-lane-l`; recheck at the p2-integration tip before ticking.
+- [x] 439: the OA citation sweep (ON-66; task 439 complete, `ed0206a0` "fix(target-python): cite the Stainless-generated
+  openai-python, not the Castiron build"). openai-python v2.53.0 `@5e36cd3` is the pin.
+- [ ] 425 prep, `runVariant` on `ITargetException` (the 424 ruling). `b0aec6f1` "feat(conformance): a target exception can name
+  one run variant" is on the branch; the ledger line is "425-prep: complete", not a "Task N" line, so it is left open here.
+- [ ] Gate 425 may split a shared fixture along shape lines (dated rule from 434/435, `ba9659da`). The split decides which
+  scenarios are listed.
+- [ ] Gate 425 `notWritten` rows for the shape-refused scenarios (ON-65 raises the `notWritten <= 15` bound by exactly the
+  listed rows). 435: about 30 scenarios in client-core and client-quiet, count per fixture at 425. 434: 5 schemes refused,
+  scenario count at 425. 436: scalar list responses, count at 425. 437: switch-less SSE, count at 425. 438: form
+  bodies, count at 425.
 
 ### M5b, Go (F23)
 
