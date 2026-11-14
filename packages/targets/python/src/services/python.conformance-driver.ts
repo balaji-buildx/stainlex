@@ -25,6 +25,7 @@ import {
 import type { IPythonConformanceMethodName } from '../interfaces/i-python-conformance-method-name.js';
 import type { IPythonConformanceNameMap } from '../interfaces/i-python-conformance-name-map.js';
 import type { PythonLayoutService } from './python-layout.service.js';
+import { resolvePythonEnvironment } from '../../../../../tools/lib/python-environment.mjs';
 
 /** This package's `conformance/` folder, which holds the driver scripts, from `src/services/` or `dist/services/`. */
 const defaultScriptDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
@@ -85,9 +86,10 @@ const commonEntryFields = {
  * client.
  *
  * @remarks
- * - The prepare commands create `<root>/.venv` on uv-managed Python 3.14
- *   (`UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`) and install `./sdk` into it offline from the
- *   seeded wheelhouse, `<repo>/.cache/wheelhouse`. They run in the fixture root.
+ * - The prepare commands create `<root>/.venv` on the seeded Python 3.14 (`resolvePythonEnvironment`:
+ *   `UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`, `UV_PYTHON_PREFERENCE=only-managed`, as task
+ *   404's installs) and install `./sdk` into it offline from the seeded wheelhouse,
+ *   `<repo>/.cache/wheelhouse`. They run in the fixture root.
  * - The run command is the venv's Python, a program the prepare commands made (`builtBinary`, ruling
  *   ON-11), with the script and the run variant, `sync` or `async`, before the runner's
  *   `<input.json> <report.json>`.
@@ -128,9 +130,9 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * then `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` into that venv.
    */
   prepareCommands(): readonly IToolCommand[] {
-    const env: IToolEnvironmentVariable[] = [
-      { name: 'UV_PYTHON_INSTALL_DIR', value: join(this.repositoryRoot, '.cache', 'uv-python') },
-    ];
+    const env: IToolEnvironmentVariable[] = Object.entries(
+      resolvePythonEnvironment(this.repositoryRoot),
+    ).map(([name, value]) => ({ name, value }));
     const wheelhouse = join(this.repositoryRoot, '.cache', 'wheelhouse');
     const sdkArgument = `./${pythonSdkDirectoryName}`;
     return [

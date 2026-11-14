@@ -57,9 +57,10 @@ describe('PythonConformanceDriver', () => {
     expect(pythonConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
   });
 
-  it('prepares a uv venv on Python 3.14 and installs the SDK into it offline from the wheelhouse', () => {
+  it('prepares a uv venv on the seeded Python 3.14 and installs the SDK into it offline from the wheelhouse', () => {
     const env = [
       { name: 'UV_PYTHON_INSTALL_DIR', value: join(repositoryRoot, '.cache', 'uv-python') },
+      { name: 'UV_PYTHON_PREFERENCE', value: 'only-managed' },
     ];
 
     expect(pythonConformanceDriver.prepareCommands()).toEqual([

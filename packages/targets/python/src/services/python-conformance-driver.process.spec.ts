@@ -91,6 +91,9 @@ function answer(request: IncomingMessage, response: ServerResponse, seen: ISeenR
  *   either way.
  * - The driver runs with only `ACME_API_KEY` and what Python needs to start in its environment, as
  *   the driver runner isolates it.
+ * - The cases that import the SDK say `under Pydantic v2`, so the prerelease gate in
+ *   `test/python-process.ts` skips them, with its reason, on a prerelease seeded interpreter; the
+ *   stand-in cases import only the driver and always run.
  * - The abort tests wait 1.5 s, not a scenario's 100 ms: the SDK's first request computes its
  *   platform headers, and `platform.platform()` and `distro` take about 180 ms on Windows, so a
  *   100 ms abort can land before any request leaves.
@@ -158,7 +161,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   }
 
   it.each(['sync', 'async'])(
-    '%s: client/f10-acceptance-1-a, a retrieve by keyword with the key read from ACME_API_KEY',
+    '%s: client/f10-acceptance-1-a, a retrieve by keyword with the key read from ACME_API_KEY, under Pydantic v2',
     async (variant) => {
       const before = seen.length;
       const report = await runDriver(variant, [
@@ -179,7 +182,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   );
 
   it.each(['sync', 'async'])(
-    '%s: withResponse, concurrent and a verb helper, then a missing target and an unknown argument',
+    '%s: withResponse, concurrent and a verb helper, then a missing target and an unknown argument, under Pydantic v2',
     async (variant) => {
       const report = await runDriver(variant, [
         { target: 'cards.retrieve', args: { card_id: 'c1' }, mode: 'withResponse' },
@@ -204,7 +207,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   );
 
   it.each(['sync', 'async'])(
-    '%s: an unknown client option is a fault, and no call runs',
+    '%s: an unknown client option is a fault, and no call runs, under Pydantic v2',
     async (variant) => {
       const report = await runDriver(
         variant,
@@ -317,7 +320,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     });
   });
 
-  it('async: abortAfterMs cancels the task, and the outcome is the abort error, not retried', async () => {
+  it('async: abortAfterMs cancels the task, and the outcome is the abort error, not retried, under Pydantic v2', async () => {
     const before = seen.length;
     const report = await runDriver('async', [
       {
@@ -333,7 +336,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     expect(seen.slice(before).map(({ url }) => url)).toEqual(['/cards/hang']);
   });
 
-  it('sync: abortAfterMs closes the client; the SDK raises a connection error, and nothing reaches the server again', async () => {
+  it('sync: abortAfterMs closes the client; the SDK raises a connection error, and nothing reaches the server again, under Pydantic v2', async () => {
     const before = seen.length;
     const report = await runDriver('sync', [
       {

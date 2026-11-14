@@ -1,7 +1,6 @@
 import type {
   IPythonInterpreter,
   IPythonSeedPlan,
-  ISeedEnvironment,
   ISeedHost,
 } from './interfaces/seed-plan.interface.ts';
 
@@ -26,8 +25,7 @@ export function describePrereleaseInterpreter(
   version: string,
 ): string | null;
 
-/** The variables that make uv use only the seeded interpreters. */
-export function resolvePythonEnvironment(repositoryRoot: string): ISeedEnvironment;
+export { resolvePythonEnvironment } from './lib/python-environment.mjs';
 
 /** Plans the seed without running it. */
 export function planPythonSeed(

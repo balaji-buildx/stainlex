@@ -32,7 +32,10 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { interpreterCache, resolvePythonEnvironment } from './lib/python-environment.mjs';
 import { loadPins, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
+
+export { resolvePythonEnvironment };
 
 /** The pnpm script that seeds this cache, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:python';
@@ -60,9 +63,6 @@ const PIP_VERSION = '24.3.1';
 
 /** The wheelhouse, relative to the repository root. */
 const wheelhouseCache = '.cache/wheelhouse';
-
-/** The repo-local `UV_PYTHON_INSTALL_DIR`, relative to the repository root. */
-const interpreterCache = '.cache/uv-python';
 
 /**
  * What decides which wheel files and interpreters the seed fetches, as cache key lines.
@@ -146,20 +146,6 @@ export function computePythonCacheKey(
  */
 function currentHost() {
   return { platform: process.platform, arch: process.arch };
-}
-
-/**
- * The variables that make uv use only the seeded interpreters: the repo-local install directory, and
- * the managed-only preference, so a Python on `PATH` or in uv's user directory is never picked.
- *
- * @param {string} repositoryRoot - the stainlex checkout.
- * @returns {import('./interfaces/seed-plan.interface.ts').ISeedEnvironment} the variables.
- */
-export function resolvePythonEnvironment(repositoryRoot) {
-  return {
-    UV_PYTHON_INSTALL_DIR: join(repositoryRoot, interpreterCache),
-    UV_PYTHON_PREFERENCE: 'only-managed',
-  };
 }
 
 /**
