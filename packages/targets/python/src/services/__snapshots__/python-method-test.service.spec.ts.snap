@@ -34,7 +34,7 @@ class TestCards:
             name="namexxxxxxxx",
             tags=["tags", "tags"],
             metadata={"region": "eu", "note": "note"},
-            limit=0.5,
+            limit=1,
             kind="physical",
             issued_at="2024-01-01T00:00:00Z",
         )
@@ -204,7 +204,7 @@ class TestAsyncCards:
             name="namexxxxxxxx",
             tags=["tags", "tags"],
             metadata={"region": "eu", "note": "note"},
-            limit=0.5,
+            limit=1,
             kind="physical",
             issued_at="2024-01-01T00:00:00Z",
         )

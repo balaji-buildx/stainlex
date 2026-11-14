@@ -79,18 +79,40 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
     expect(cards).toContain('metadata={"region": "eu"},');
     expect(cards).toContain('status="active",');
     expect(cards).toContain('limit=5,');
-    expect(cards).toContain('limit=0.5,');
+    expect(cards).toContain('limit=1,');
     expect(cards).toContain('kind="physical",');
     expect(cards).toContain('def test_method_search_with_all_params(');
     expect(cards).not.toContain('def test_method_remove_with_all_params(');
   });
 
-  it('reports no omission when every method is tested', () => {
+  it('leaves out only what the deriver omits: an optional holder (D4, T15), or a T16 or T17 method', () => {
     const omissions = createTestPythonModule()
       .pythonWriter.inspect(model)
       .warnings.filter(({ code }) => code === 'Test/ValueOmitted');
+    const rules = contentOf(files, 'tests/api_resources/test_rules.py');
 
-    expect(omissions).toEqual([]);
+    expect(omissions.map(({ description }) => description)).toEqual([
+      'parameter weight of method rules.weigh: weight is left out of the Python test with all params, because weight is a oneOf value that may match UnionVariant0, UnionVariant1',
+      'parameter filters of method rules.filter: filters is left out of the Python test with all params, because filters is a list of objects, which a query string cannot encode',
+      'method rules.fail: its Python tests are left out, because the operation is declared with no success response, so no mock answers it',
+      'method rules.public: its Python tests are left out, because the operation is one with no authentication (its only security alternative is {}), while the test client sends credentials',
+    ]);
+    expect(rules).toContain('def test_method_weigh_with_all_params(');
+    expect(rules).not.toContain('weight=');
+    expect(rules).not.toContain('filters=');
+    expect(rules).not.toMatch(/def test_\w+_(fail|public)\(/);
+  });
+
+  it('writes the values the deriver lifted from the fail-safe (task 474)', () => {
+    const rules = contentOf(files, 'tests/api_resources/test_rules.py');
+
+    expect(rules).toContain('code="AAA-00",');
+    expect(rules).toContain('payload="AAAA",');
+    expect(rules).toContain('choice="choice",');
+    expect(rules).toContain('contact={"email": "pat@example.com", "name": "Pat"},');
+    expect(rules).toContain('at="2024-01-01T00:00:00Z",');
+    expect(rules).toContain('prefs={"theme": "theme"},');
+    expect(rules).toMatch(/def test_method_tune\(self[^\n]*\n[^\n]*\n\s+color="color",/);
   });
 
   it('skips every test of a method with a Python skip_test_reason, and all under disable_mock_tests', async () => {
@@ -120,7 +142,7 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
     );
   });
 
-  it('leaves a method needing an underived rule untested, reporting the rule (ON-67)', async () => {
+  it('derives a patterned value, which 421 left untested (ON-67, task 474)', async () => {
     const patternedString: IPrimitiveTypeReference = {
       kind: TypeReferenceKind.primitive,
       primitive: PrimitiveKind.string,
@@ -154,12 +176,11 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
       .pythonWriter.inspect(patterned)
       .warnings.filter(({ code }) => code === 'Test/ValueOmitted');
     const cards = contentOf(await writeSdk(patterned), 'tests/api_resources/test_cards.py');
+    const status = /status="([^"]*)",/.exec(cards)?.[1];
 
-    expect(omissions.map(({ description }) => description)).toEqual([
-      'method cards.search: its Python tests are left out, because the operation is one whose test values need a rule the Python writer does not derive yet (ON-67): status: a pattern',
-    ]);
-    expect(cards).not.toContain('def test_method_search');
-    expect(cards).toContain('def test_method_create');
+    expect(omissions.filter(({ description }) => description.includes('cards.search'))).toEqual([]);
+    expect(cards).toContain('def test_method_search');
+    expect(status).toMatch(/^[a-z]+$/);
   });
 
   it('checks a paginated result against its page class', async () => {
@@ -178,7 +199,7 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
     );
   });
 
-  it('refuses a value sdk-model cut by recursion, through the real pipeline (D1-a, ON-67)', async () => {
+  it('leaves a method untested when a value sdk-model cut by recursion blocks it (D1-a, D4)', async () => {
     const recursive = await buildFixtureModel(recursionCutFixture, ['python']);
     const omissions = createTestPythonModule()
       .pythonWriter.inspect(recursive)
@@ -186,9 +207,7 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
     const items = contentOf(await writeSdk(recursive), 'tests/api_resources/test_items.py');
 
     expect(omissions.map(({ description }) => description)).toEqual([
-      expect.stringMatching(
-        /^method items\.create: its Python tests are left out, because .*\(ON-67\): .*a value cut by recursion \(D1-a\)/,
-      ),
+      'parameter chain of method items.create: its Python tests are left out, because next is a recursive schema cut where it recurs',
     ]);
     expect(items).not.toContain('def test_method_create');
     expect(items).toContain('def test_method_retrieve');

@@ -1,6 +1,10 @@
 # The Python writer's generated-test fixture (M5a task 421 fix round 1): two path parameters, a
 # query with an enum and bounds, a JSON body with an object, an anyOf, a list with minItems and a
 # bounded string, a delete and a no-content archive, so the generated suite's values are checked by Prism.
+# `rules` (task 474) has one method per rule the writer-kit deriver lifted from 421's fail-safe: a
+# pattern, the byte format, an exclusive oneOf, an object example, a date-time example of the wrong
+# shape, an optional field with no valid value (D4), a body and an object with minProperties, a query list of
+# objects (T15), a method with no success response (T16) and one with security [{}] (T17).
 organization: { name: acme }
 environments:
   production: https://production.conformance.invalid
@@ -20,5 +24,19 @@ resources:
       retrieve_card:
         endpoint: get /accounts/{account_id}/cards/{card_id}
         positional_params: [account_id, card_id]
+  rules:
+    models: { contact: Contact }
+    methods:
+      patterned: post /rules/patterned
+      encoded: post /rules/encoded
+      exclusive: post /rules/exclusive
+      contact: post /rules/contacts
+      schedule: post /rules/schedule
+      weigh: post /rules/weigh
+      tune: post /rules/tune
+      prefer: post /rules/prefer
+      filter: get /rules/filter
+      fail: post /rules/fail
+      public: get /rules/public
 targets:
   python: { package_name: acme }

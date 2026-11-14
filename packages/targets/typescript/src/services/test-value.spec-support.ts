@@ -1,23 +1,8 @@
 import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import {
-  FieldSelectionService,
+  createTestValueModule,
   type ITestValueContext,
-  type ITestValueParts,
   type ITestValueTypeReader,
-  ObjectVariantService,
-  PatternCharacterService,
-  PatternValueService,
-  ScalarMatchService,
-  ScalarValueService,
-  TestValueCandidateService,
-  TestValueDeriverService,
-  TestValueEntryService,
-  TestValueFindingService,
-  TestValueListService,
-  TestValueMatchService,
-  TestValueObjectService,
-  TestValueOmissionService,
-  TestValueVariantService,
 } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -44,36 +29,9 @@ export const testComposedTypeService = new ComposedTypeService(
   new ScalarCompositionService(),
 );
 
-const patternValueService = new PatternValueService(new PatternCharacterService());
-const scalarValueService = new ScalarValueService(patternValueService, typescriptTarget);
-
-/** The services a test value is derived with, as `typescript-type.module.ts` builds them. */
-const testValueFindingService = new TestValueFindingService(typescriptTarget);
-const testValueOmissionService = new TestValueOmissionService();
-const testValueMatchService = new TestValueMatchService(
-  new ScalarMatchService(patternValueService),
-);
-export const testValueParts: ITestValueParts = {
-  scalarValueService,
-  testValueFindingService,
-  fieldSelectionService: new FieldSelectionService(),
-  objectVariantService: new ObjectVariantService(),
-  testValueEntryService: new TestValueEntryService(testValueFindingService),
-  testValueVariantService: new TestValueVariantService(
-    testValueMatchService,
-    new TestValueCandidateService(scalarValueService),
-    testValueOmissionService,
-  ),
-  testValueMatchService,
-  testValueOmissionService,
-};
-
-/** The deriver the test-value writer runs. */
-export const testValueDeriverService = new TestValueDeriverService(
-  testValueParts,
-  new TestValueObjectService(testValueParts),
-  new TestValueListService(testValueParts),
-);
+/** The services a test value is derived with, and the deriver, as `typescript-type.module.ts` builds them. */
+export const { parts: testValueParts, testValueDeriverService } =
+  createTestValueModule(typescriptTarget);
 
 /** The test-value writer under test. */
 export const testValueService = new TestValueService(

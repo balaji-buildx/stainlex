@@ -19,12 +19,32 @@ import {
 
 /**
  * The generated-test fixture: two path params, a bounded query with an enum, a JSON body with an
- * object, a union, a list with `minItems` and a bounded string. Prism validates every request
+ * object, a union, a list with `minItems` and a bounded string, and the `rules` resource (task 474). Prism validates every request
  * against it and answers a refused one with 422, so a passing suite proves the derived values.
  */
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/target-python/generated-tests/', import.meta.url),
 );
+
+/**
+ * One test per rule the writer-kit deriver lifted from 421's fail-safe (task 474), each named so a
+ * method left untested cannot pass unseen: a pattern, the byte format, an exclusive oneOf, an object
+ * example, a date-time example of the wrong shape, an optional field with no valid value left out (D4), a
+ * body's and an object's minProperties, and a query list of objects left out of the optional call
+ * (T15). The T16 (`fail`) and T17 (`public`) methods must have no test at all.
+ */
+const liftedRuleTests: readonly string[] = [
+  'test_method_patterned',
+  'test_method_encoded',
+  'test_method_exclusive',
+  'test_method_contact',
+  'test_method_schedule',
+  'test_method_weigh_with_all_params',
+  'test_method_tune',
+  'test_method_tune_with_all_params',
+  'test_method_prefer',
+  'test_method_filter',
+];
 
 describe('the generated Python tests, run offline with pytest against Prism (M5a task 421)', () => {
   let root: string;
@@ -71,9 +91,11 @@ describe('the generated Python tests, run offline with pytest against Prism (M5a
         'test_accounts.py::TestAccounts::test_path_params_retrieve_card[strict] PASSED',
         'test_client.py::TestAcme::test_multipart_repeating_array PASSED',
         'test_client.py::TestAcme::test_binary_content_upload PASSED',
+        ...liftedRuleTests.map((test) => `test_rules.py::TestRules::${test}[strict] PASSED`),
       ]) {
         expect(report).toContain(name);
       }
+      expect(report).not.toMatch(/test_rules\.py::TestRules::test_\w+_(fail|public)\[/);
     },
     installTimeoutMs,
   );

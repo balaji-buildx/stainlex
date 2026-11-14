@@ -27,6 +27,10 @@ export interface ITestValueMatchScope {
    * request, `ITestValueTypeReader.isPropertyWritten`) and no key an object of its own properties
    * alone declares without typed extra properties. The mock accepts both, so only a spec example,
    * written as it is, is judged with `true` (M2c task 138); a derived value never holds such a key.
+   * It holds for Python as for TypeScript (task 474): a test's dict is passed to a params
+   * `TypedDict`, which declares neither key, and the generated `[tool.pyright]` (strict, `tests`
+   * not excluded, as `I pyproject.toml:141-159@12b6674`) checks the tests. Python writes no object
+   * of properties plus a typed map, so the index-signature half never differs.
    */
   isExcessPropertyRefused: boolean;
   /**

@@ -1,6 +1,10 @@
-import { type IMethodModel, type IParameterModel, ResponseKind } from '@stainlex/sdk-model';
+import { type IMethodModel, ResponseKind } from '@stainlex/sdk-model';
+import {
+  type ITargetWarning,
+  type TestValueFindingService,
+  testValueOmittedCode,
+} from '@stainlex/writer-kit';
 
-import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IMethodTestScope } from '../interfaces/i-method-test-scope.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -41,23 +45,71 @@ const mockTestsDisabledReason = 'mock server tests are disabled';
  * `@pytest.mark.skip(reason=...)` above `@parametrize` (`I tests/api_resources/test_embeddings.py:20-21@12b6674`):
  * its `skip_test_reason` for Python, else the `disable_mock_tests` reason.
  *
- * No tests are written for a method whose stream a param switches on, a binary or text response, a
- * raw body argument, a required value with no derivation, or a value needing a rule not derived yet
- * (ON-67) (`findOmission`), and
- * `PythonTestFileService` reports each as `Test/ValueOmitted`.
+ * No tests are written for a method whose stream a param switches on, a binary or text response or
+ * a raw body argument (`findOmission`), or whose call with its required params is blocked by a value
+ * with no valid derivation or an operation no mock passes (`PythonTestArgumentsService`, T11, D4,
+ * T16, T17). A blocked call with all params drops `_with_all_params` alone, and an optional holder
+ * left out of a call drops only that holder. Each is reported as `Test/ValueOmitted`
+ * (`listOmissionWarnings`).
  */
 export class PythonMethodTestService {
   /**
    * @param resourceMethodPartsService - reads the method as its resource module writes it.
    * @param pythonTestArgumentsService - derives and writes each call's arguments.
+   * @param testValueFindingService - words each omission as the Warning `Test/ValueOmitted`.
    */
   constructor(
     private readonly resourceMethodPartsService: ResourceMethodPartsService,
     private readonly pythonTestArgumentsService: PythonTestArgumentsService,
+    private readonly testValueFindingService: TestValueFindingService,
   ) {}
 
   /**
-   * Says why no test is written for a method, worded to follow `is`.
+   * Reports what of a method's tests is left out, as the Warning `Test/ValueOmitted` (F35, D4): all
+   * of them, for a shape `findOmission` names or a blocked call with required params; the test with
+   * all params, for a blocked call with all params; and each optional holder left out of a call.
+   *
+   * @param method - a written method.
+   * @param context - the resource, the client and the method reader's context.
+   * @returns the warnings, each once, at the spec node of the value or the method.
+   */
+  listOmissionWarnings(method: IMethodModel, context: IMethodTestContext): ITargetWarning[] {
+    const shapeReason = this.findOmission(method, context);
+    if (shapeReason !== null) {
+      const subject = `method ${[...context.location.names, method.name].join('.')}`;
+      const description = `${subject}: its Python tests are left out, because the operation is ${shapeReason}`;
+      return [{ code: testValueOmittedCode, specPointer: method.specPointer, description }];
+    }
+    const { testValueFindingService } = this;
+    const requiredCall = this.listCall(method, context, false);
+    if (requiredCall.blocking.length > 0) {
+      return requiredCall.blocking.map((cause) =>
+        testValueFindingService.toOmissionWarning(cause, 'its Python tests are left out'),
+      );
+    }
+    const allCall = this.listCall(method, context, true);
+    const warnings = [
+      ...allCall.blocking.map((cause) =>
+        testValueFindingService.toOmissionWarning(
+          cause,
+          'its Python test with all params is left out',
+        ),
+      ),
+      ...[...requiredCall.leftOut, ...allCall.leftOut].map(({ wireName, cause }) =>
+        testValueFindingService.toOmissionWarning(
+          cause,
+          `${wireName} is left out of the Python test with all params`,
+        ),
+      ),
+    ];
+    return warnings.filter(
+      (warning, index) =>
+        warnings.findIndex(({ description }) => description === warning.description) === index,
+    );
+  }
+
+  /**
+   * Says why no test is written for a method whatever its values, worded to follow `is`.
    *
    * @param method - a written method.
    * @param context - the resource, the client and the method reader's context.
@@ -71,23 +123,9 @@ export class PythonMethodTestService {
     if (parts.bodyResponse !== null && method.responseKind !== ResponseKind.none) {
       return 'a binary or text response, whose observed tests mock the transport with respx, not written yet';
     }
-    if ((parts.upload?.positionalArgument ?? null) !== null) {
-      return 'a raw body argument, for which no observed test shape is pinned';
-    }
-    return this.findValueOmission(method, context);
-  }
-
-  /** Says why the method's values leave it untested: a rule not derived yet, or a required value with none. */
-  private findValueOmission(method: IMethodModel, context: IMethodTestContext): string | null {
-    const requiredCall = this.listCall(method, context, false);
-    const refusal = requiredCall.refusal ?? this.listCall(method, context, true).refusal;
-    if (refusal !== null) {
-      return `one whose test values need a rule the Python writer does not derive yet (ON-67): ${refusal}`;
-    }
-    const { missingRequiredName } = requiredCall;
-    return missingRequiredName === null
+    return (parts.upload?.positionalArgument ?? null) === null
       ? null
-      : `one whose required ${missingRequiredName} has no finite test value`;
+      : 'a raw body argument, for which no observed test shape is pinned';
   }
 
   /**
@@ -97,14 +135,15 @@ export class PythonMethodTestService {
    * @param context - the resource, the client and the method reader's context.
    * @param isAsync - whether the tests are the async class's.
    * @returns the tests, indented as class members, with the imports they need; `null` for a method
-   *   `findOmission` leaves untested.
+   *   `findOmission` leaves untested, or whose call with its required params is blocked.
    */
   renderMethodTests(
     method: IMethodModel,
     context: IMethodTestContext,
     isAsync: boolean,
   ): IPythonCodeBlock | null {
-    if (this.findOmission(method, context) !== null) {
+    const isBlocked = this.listCall(method, context, false).blocking.length > 0;
+    if (this.findOmission(method, context) !== null || isBlocked) {
       return null;
     }
     const parts = this.readParts(method, context, isAsync);
@@ -141,10 +180,7 @@ export class PythonMethodTestService {
     context: IMethodTestContext,
     isAllParams: boolean,
   ): IPythonTestCall {
-    const parameters: IParameterModel[] = method.parameters.filter(
-      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
-    );
-    return this.pythonTestArgumentsService.listArguments(parameters, context, isAllParams);
+    return this.pythonTestArgumentsService.listArguments(method, context, isAllParams);
   }
 
   /** The method's tests, in the observed order: plain, all params, raw, streamed, path params. */
@@ -152,11 +188,10 @@ export class PythonMethodTestService {
     const { pythonTestArgumentsService } = this;
     const requiredCall = this.listCall(method, scope.context, false);
     const required = pythonTestArgumentsService.renderArguments(requiredCall, null);
-    const all = pythonTestArgumentsService.renderArguments(
-      this.listCall(method, scope.context, true),
-      null,
-    );
-    const hasAllParamsTest = all.join('\n') !== required.join('\n');
+    const allCall = this.listCall(method, scope.context, true);
+    const all = pythonTestArgumentsService.renderArguments(allCall, null);
+    const hasAllParamsTest =
+      allCall.blocking.length === 0 && all.join('\n') !== required.join('\n');
     return [
       ...this.renderTest(scope, 'test_method', this.renderPlainBody(scope, required)),
       ...(hasAllParamsTest

@@ -2,25 +2,25 @@ import {
   type IModelDefinition,
   type IParameterModel,
   type IPrimitiveTypeReference,
+  type ISdkModel,
   type IValueConstraintsModel,
   ModelNamingService,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { createTestValueModule, type ITestValueContext } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
-import type { IPythonTestValueContext } from '../interfaces/i-python-test-value-context.js';
 import {
   buildAliasModels,
   skeletonFixtureDirectory,
   toModelReference,
 } from './python-fixture.spec-support.js';
 import { PythonNamingService } from './python-naming.service.js';
-import { PythonScalarValueService } from './python-scalar-value.service.js';
-import { PythonTestExampleService } from './python-test-example.service.js';
 import { PythonTestValueService } from './python-test-value.service.js';
+import { PythonTestValueTypeReader } from './python.test-value-type-reader.js';
 
 /** No constraint at all. */
 const unconstrained: IValueConstraintsModel = {
@@ -49,261 +49,195 @@ function toPrimitive(
   };
 }
 
-describe('PythonTestValueService (M5a task 421)', () => {
-  let service: PythonTestValueService;
-  let context: IPythonTestValueContext;
-  let card: IModelDefinition;
+/** A union of the types given, exclusive or not, with no discriminator. */
+function toUnion(isExclusive: boolean, types: readonly TypeReference[]): TypeReference {
+  return {
+    kind: TypeReferenceKind.union,
+    variants: types.map((type, index) => ({
+      name: `variant_${index}`,
+      type,
+      discriminatorValue: null,
+      reference: null,
+      deprecation: null,
+      excludedTargets: [],
+      namingOverrides: [],
+    })),
+    discriminatorProperty: null,
+    isExclusive,
+    isNullable: false,
+    namingOverrides: [],
+  };
+}
+
+/** What deriving and writing one value gives: its Python text, and the reasons left out or blocking. */
+interface IWrittenOutcome {
+  text: string | null;
+  leftOut: string[];
+  blocking: string[];
+}
+
+describe('PythonTestValueService through the writer-kit deriver (task 474)', () => {
+  const { testValueDeriverService } = createTestValueModule('python');
+  const service = new PythonTestValueService(new PythonNamingService(new ModelNamingService()));
+  let model: ISdkModel;
+  let definitions: Map<string, IModelDefinition>;
 
   beforeAll(async () => {
-    const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
-    const [template] = model.models;
-    const [property] = template?.properties ?? [];
-    if (template === undefined || property === undefined) {
+    const skeleton = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    const [card] = skeleton.models;
+    const [property] = card?.properties ?? [];
+    if (card === undefined || property === undefined) {
       throw new Error('client-core declares Card, with a property');
     }
-    card = template;
-    const selfHolding: IModelDefinition = {
-      ...card,
-      name: 'Node',
-      properties: [
-        { ...property, wireName: 'child', isRequired: true, type: toModelReference('Node') },
-      ],
-    };
-    const pythonScalarValueService = new PythonScalarValueService();
-    service = new PythonTestValueService(
-      new PythonNamingService(new ModelNamingService()),
-      pythonScalarValueService,
-      new PythonTestExampleService(pythonScalarValueService),
-    );
-    const triangle: IModelDefinition = {
-      ...card,
-      name: 'Triangle',
-      properties: [{ ...property, wireName: 'kind', isRequired: false }],
-    };
-    const constrained: IModelDefinition = {
-      ...card,
-      name: 'Constrained',
-      objectConstraints: {
-        minProperties: 1,
-        maxProperties: null,
-        undeclaredRequired: ['secret'],
-        requiredAlternatives: [],
-        forbiddenSets: [],
-        composedRequired: [],
+    const optionalNote = { ...property, wireName: 'note', isRequired: false };
+    const extra: IModelDefinition[] = [
+      {
+        ...card,
+        name: 'Node',
+        properties: [
+          { ...property, wireName: 'label', isRequired: true },
+          { ...property, wireName: 'parent', isRequired: false, type: toModelReference('Node') },
+        ],
       },
-    };
-    context = {
-      modelsByName: new Map(
-        [card, selfHolding, triangle, constrained, ...buildAliasModels(card)].map((definition) => [
-          definition.name,
-          definition,
-        ]),
-      ),
-      isAllParams: false,
-      enteredModels: [],
-      refusals: [],
-      discriminator: null,
-    };
+      {
+        ...card,
+        name: 'Loop',
+        properties: [
+          { ...property, wireName: 'next', isRequired: true, type: toModelReference('Loop') },
+        ],
+      },
+      {
+        ...card,
+        name: 'Prefs',
+        properties: [optionalNote],
+        objectConstraints: {
+          minProperties: 1,
+          maxProperties: null,
+          undeclaredRequired: [],
+          requiredAlternatives: [],
+          forbiddenSets: [],
+          composedRequired: [],
+        },
+      },
+    ];
+    definitions = new Map(
+      [card, ...extra, ...buildAliasModels(card)].map((definition) => [
+        definition.name,
+        definition,
+      ]),
+    );
+    model = { ...skeleton, models: [...definitions.values()] };
   });
 
-  const render = (type: TypeReference, example: string | number | null = null): string | null =>
-    service.renderValue(type, 'field_name', example, { ...context, refusals: [] });
-
-  /** The refusals a value records (ON-67), and the value, which is `null` when any is recorded. */
-  const refuse = (
+  /** Derives, prunes and writes a body value, as a test with or without its optional params. */
+  const write = (
     type: TypeReference,
     example: IParameterModel['example'] = null,
-  ): [string | null, string[]] => {
-    const refusals: string[] = [];
-    return [service.renderValue(type, 'field_name', example, { ...context, refusals }), refusals];
+    includesOptional = false,
+  ): IWrittenOutcome => {
+    const context: ITestValueContext = {
+      includesOptional,
+      model,
+      typeReader: new PythonTestValueTypeReader(definitions),
+      isCoerced: false,
+      modelsInProgress: [],
+      findings: { shapes: [], subject: 'method spec.call', specPointer: null },
+    };
+    const outcome = testValueDeriverService.derivePrunedValue(type, 'field_name', context, example);
+    return {
+      text: outcome.result === null ? null : service.writeValue(outcome.result),
+      leftOut: outcome.leftOut.map(({ wireName }) => wireName),
+      blocking: outcome.blocking.map(({ reason }) => reason),
+    };
   };
 
-  it('fills a model with its required properties, and every property for all params', () => {
-    expect(render(toModelReference('Card'))).toBe('{"id": "id"}');
-    expect(
-      service.renderValue(toModelReference('Card'), 'card', null, {
-        ...context,
-        isAllParams: true,
-      }),
-    ).toBe('{"id": "id", "name": "name"}');
+  it('writes scalars as Python literals, a file as the example bytes, lists and dicts', () => {
+    expect(write(toPrimitive(PrimitiveKind.boolean)).text).toBe('True');
+    expect(write(toPrimitive(PrimitiveKind.file)).text).toBe('b"Example data"');
+    expect(write(toModelReference('Card')).text).toBe('{"id": "id"}');
+    expect(write(toModelReference('Card'), null, true).text).toBe('{"id": "id", "name": "name"}');
+    expect(write(toModelReference('Drawing')).text).toBe('{"shape": {"kind": "circle"}}');
   });
 
-  it('takes an enum alias first member, a union first variant and a constant value', () => {
-    expect(render(toModelReference('Status'))).toBe('"open"');
-    expect(render(toModelReference('Shape'))).toBe('{"kind": "circle"}');
-    expect(render(toModelReference('Drawing'))).toBe('{"shape": {"kind": "circle"}}');
+  it('derives a string its pattern accepts, which 421 refused (ON-67)', () => {
+    const { text } = write(
+      toPrimitive(PrimitiveKind.string, null, { pattern: '^[A-Z]{3}-[0-9]{2}$' }),
+    );
+
+    expect(text).toMatch(/^"[A-Z]{3}-[0-9]{2}"$/);
   });
 
-  it('refuses a required property cut by recursion, never dropping it (ON-67)', () => {
-    const [value, refusals] = refuse(toModelReference('Node'));
+  it('derives base64 for the byte format, which 421 refused (ON-67)', () => {
+    const { text } = write(toPrimitive(PrimitiveKind.string, 'byte'));
 
-    expect(value).toBeNull();
-    expect(refusals).toEqual([
-      'Node: a model that holds itself, cut by recursion',
-      'child: a property with no value',
+    expect(text).toMatch(/^"[A-Za-z0-9+/]+={0,2}"$/);
+  });
+
+  it('derives a oneOf value that matches one variant alone, which 421 refused, and blocks on none (ON-67)', () => {
+    const exclusive = toUnion(true, [
+      toPrimitive(PrimitiveKind.string),
+      toPrimitive(PrimitiveKind.integer),
     ]);
-  });
+    const overlapping = toUnion(true, [
+      toPrimitive(PrimitiveKind.number),
+      toPrimitive(PrimitiveKind.integer),
+    ]);
 
-  it('refuses a value sdk-model cut by recursion, never writing its name (D1-a, ON-67)', () => {
-    const cut: TypeReference = {
-      ...toPrimitive(PrimitiveKind.unknown),
-      isRecursionCut: true,
-    };
-
-    expect(refuse(cut)).toEqual([null, ['field_name: a value cut by recursion (D1-a)']]);
-  });
-
-  it('writes a discriminated variant with its discriminator value, never a derived one', () => {
-    const shapes = (discriminatorValue: string | null): TypeReference => ({
-      kind: TypeReferenceKind.union,
-      variants: [
-        {
-          name: 'Triangle',
-          type: toModelReference('Triangle'),
-          discriminatorValue,
-          reference: null,
-          deprecation: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        },
-      ],
-      discriminatorProperty: 'kind',
-      isExclusive: true,
-      isNullable: false,
-      namingOverrides: [],
+    expect(write(exclusive).text).toBe('"field_name"');
+    expect(write(overlapping)).toEqual({
+      text: null,
+      leftOut: [],
+      blocking: ['a oneOf value that may match variant_0, variant_1'],
     });
-
-    expect(refuse(shapes('triangle'))).toEqual(['{"kind": "triangle"}', []]);
-    expect(refuse(shapes(null))).toEqual([
-      null,
-      ['field_name: a discriminated variant with no discriminator value'],
-    ]);
   });
 
-  it('refuses an object with object constraints, naming them (ON-67, carried to task 474)', () => {
-    expect(refuse(toModelReference('Constrained'))).toEqual([
-      null,
-      ['an object with object constraints (undeclared required properties, a property count)'],
-    ]);
+  it('takes a valid object example, which 421 refused, and derives in place of an invalid one', () => {
+    expect(write(toModelReference('Card'), { id: 'card_1', name: 'Main' }).text).toBe(
+      '{"id": "card_1", "name": "Main"}',
+    );
+    expect(write(toModelReference('Card'), { id: 'card_1', secret: 'x' }).text).toBe(
+      '{"id": "id"}',
+    );
   });
 
-  it('refuses a patterned example and a list example outside its item counts (ON-67)', () => {
-    const patterned = toPrimitive(PrimitiveKind.string, null, { pattern: '^[a-z]+$' });
-    const list: TypeReference = {
-      kind: TypeReferenceKind.array,
-      items: toPrimitive(PrimitiveKind.string),
-      minItems: 2,
-      maxItems: null,
-      isNullable: false,
-      namingOverrides: [],
-    };
+  it('refuses an example of the wrong format shape and derives instead (format checks)', () => {
+    const dateTime = toPrimitive(PrimitiveKind.string, 'date-time');
 
-    expect(refuse(patterned, 'ACTIVE')).toEqual([null, ['field_name: an example of a pattern']]);
-    expect(refuse(list, ['only'])).toEqual([
-      null,
-      ['field_name: a list example the schema refuses'],
-    ]);
-    expect(refuse(list, ['a', 'b'])).toEqual(['["a", "b"]', []]);
+    expect(write(dateTime, 'soon').text).not.toBe('"soon"');
+    expect(write(dateTime, 'soon').text).toBe(write(dateTime).text);
+    expect(write(dateTime, '2025-02-03T04:05:06Z').text).toBe('"2025-02-03T04:05:06Z"');
   });
 
-  it('refuses a string with a pattern (ON-67)', () => {
-    expect(refuse(toPrimitive(PrimitiveKind.string, null, { pattern: '^[a-z]+$' }))).toEqual([
-      null,
-      ['field_name: a pattern'],
-    ]);
+  it('fills an object its minProperties needs, which 421 refused (objectConstraints)', () => {
+    expect(write(toModelReference('Prefs')).text).toBe('{"note": "note"}');
   });
 
-  it('refuses the byte format (ON-67)', () => {
-    expect(refuse(toPrimitive(PrimitiveKind.string, 'byte'))).toEqual([
-      null,
-      ['field_name: the byte format'],
-    ]);
-  });
-
-  it('refuses an exclusive oneOf of several variants, and keeps an anyOf (ON-67)', () => {
-    const union = (isExclusive: boolean): TypeReference => ({
-      kind: TypeReferenceKind.union,
-      variants: [toPrimitive(PrimitiveKind.string), toPrimitive(PrimitiveKind.integer)].map(
-        (type, index) => ({
-          name: `variant_${index}`,
-          type,
-          discriminatorValue: null,
-          reference: null,
-          deprecation: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        }),
-      ),
-      discriminatorProperty: null,
-      isExclusive,
-      isNullable: false,
-      namingOverrides: [],
+  it('leaves an optional self-reference out, keeping the value (D4), and blocks on a required one', () => {
+    expect(write(toModelReference('Node'), null, true)).toEqual({
+      text: '{"label": "label"}',
+      leftOut: ['parent'],
+      blocking: [],
     });
-
-    expect(refuse(union(true))).toEqual([
-      null,
-      ['field_name: a oneOf, which needs oneOf exclusivity'],
-    ]);
-    expect(refuse(union(false))).toEqual(['"field_name"', []]);
+    expect(write(toModelReference('Loop')).text).toBeNull();
+    expect(write(toModelReference('Loop')).blocking).toHaveLength(1);
   });
 
-  it('refuses an object example, which needs object-example validation (ON-67)', () => {
-    expect(refuse(toModelReference('Card'), { id: 'card_1' })).toEqual([
-      null,
-      ['field_name: an object example, which needs object-example validation'],
-    ]);
+  it('blocks on a value sdk-model cut by recursion, never writing its name (D1-a)', () => {
+    const cut: TypeReference = { ...toPrimitive(PrimitiveKind.unknown), isRecursionCut: true };
+
+    expect(write(cut)).toEqual({
+      text: null,
+      leftOut: [],
+      blocking: ['a recursive schema cut where it recurs'],
+    });
   });
 
-  it('writes a format value, pads to minLength and cuts to maxLength', () => {
-    expect(render(toPrimitive(PrimitiveKind.string, 'date-time'))).toBe('"2024-01-01T00:00:00Z"');
-    expect(render(toPrimitive(PrimitiveKind.string, null, { minLength: 12 }))).toBe(
+  it('moves a number into its bounds and pads a string to its minLength', () => {
+    expect(write(toPrimitive(PrimitiveKind.integer, null, { minimum: 5, maximum: 50 })).text).toBe(
+      '5',
+    );
+    expect(write(toPrimitive(PrimitiveKind.string, null, { minLength: 12 })).text).toBe(
       '"field_namexx"',
     );
-    expect(render(toPrimitive(PrimitiveKind.string, null, { maxLength: 3 }))).toBe('"fie"');
-    expect(render(toPrimitive(PrimitiveKind.string, 'uuid', { maxLength: 3 }))).toBeNull();
-  });
-
-  it('moves a number into its bounds, an exclusive bound stepped past', () => {
-    expect(render(toPrimitive(PrimitiveKind.integer, null, { minimum: 5, maximum: 50 }))).toBe('5');
-    expect(render(toPrimitive(PrimitiveKind.integer, null, { maximum: -1 }))).toBe('-1');
-    expect(
-      render(toPrimitive(PrimitiveKind.integer, null, { minimum: 0, isMinimumExclusive: true })),
-    ).toBe('1');
-    expect(
-      render(toPrimitive(PrimitiveKind.number, null, { minimum: 0, isMinimumExclusive: true })),
-    ).toBe('0.5');
-    expect(render(toPrimitive(PrimitiveKind.integer, null, { minimum: 3, maximum: 2 }))).toBeNull();
-  });
-
-  it('gives a list max(1, minItems) items, and none under maxItems 0', () => {
-    const items = toPrimitive(PrimitiveKind.string);
-    const list = (minItems: number | null, maxItems: number | null): TypeReference => ({
-      kind: TypeReferenceKind.array,
-      items,
-      minItems,
-      maxItems,
-      isNullable: false,
-      namingOverrides: [],
-    });
-
-    expect(render(list(null, null))).toBe('["field_name"]');
-    expect(render(list(2, null))).toBe('["field_name", "field_name"]');
-    expect(render(list(null, 0))).toBe('[]');
-  });
-
-  it('takes an example of the kind and within the bounds, and refuses any other (ON-67)', () => {
-    const bounded = toPrimitive(PrimitiveKind.integer, null, { minimum: 5 });
-
-    expect(render(bounded, 7)).toBe('7');
-    expect(refuse(bounded, 1)).toEqual([null, ['field_name: an example the schema refuses']]);
-    expect(refuse(toPrimitive(PrimitiveKind.string), 3)).toEqual([
-      null,
-      ['field_name: an example the schema refuses'],
-    ]);
-  });
-
-  it('writes True for a boolean and the example file for a file', () => {
-    expect(render(toPrimitive(PrimitiveKind.boolean))).toBe('True');
-    expect(render(toPrimitive(PrimitiveKind.file))).toBe('b"Example data"');
   });
 });

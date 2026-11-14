@@ -1,10 +1,12 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
+import { createTestValueModule } from '@stainlex/writer-kit';
 
 import type { IClientServices } from './interfaces/i-client-services.js';
 import type { IPythonScopeParts } from './interfaces/i-python-scope-parts.js';
 import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { IPythonWriterParts } from './interfaces/i-python-writer-parts.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
+import { pythonTarget } from './constants/python-target.constant.js';
 import { ClientAuthService } from './services/client-auth.service.js';
 import { ClientHeadersService } from './services/client-headers.service.js';
 import { ClientConstructorService } from './services/client-constructor.service.js';
@@ -44,9 +46,7 @@ import { WebhookFileService } from './services/webhook-file.service.js';
 import { WebhookScopeService } from './services/webhook-scope.service.js';
 import { UploadBodyService } from './services/upload-body.service.js';
 import { PythonMethodTestService } from './services/python-method-test.service.js';
-import { PythonScalarValueService } from './services/python-scalar-value.service.js';
 import { PythonTestArgumentsService } from './services/python-test-arguments.service.js';
-import { PythonTestExampleService } from './services/python-test-example.service.js';
 import { PythonTestFileService } from './services/python-test-file.service.js';
 import { PythonTestValueService } from './services/python-test-value.service.js';
 import { RuffFormatter } from './services/ruff.formatter.js';
@@ -138,7 +138,8 @@ function createResourceMethodService(parts: ITypesFileParts): ResourceMethodServ
 
 /**
  * Wires the runtime readers and the generated-test writer (task 421), whose templates the runtime
- * reader reads; the test writer has its own method reader and value deriver.
+ * reader reads; the test writer has its own method reader, and the writer-kit test-value deriver
+ * (task 474), whose values it writes as Python.
  *
  * @param parts - the `types/` services, whose layout and naming services it shares.
  * @param modelFileService - maps the written models by name.
@@ -153,6 +154,7 @@ function createRuntimeParts(
   IPythonWriterParts,
   'runtimeFilesService' | 'runtimeTemplateService' | 'pythonTestFileService'
 > {
+  const testValueModule = createTestValueModule(pythonTarget);
   return {
     runtimeFilesService: new RuntimeFilesService(),
     runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
@@ -161,26 +163,15 @@ function createRuntimeParts(
       modelFileService,
       pythonMethodTestService: new PythonMethodTestService(
         createResourceMethodPartsService(parts),
-        new PythonTestArgumentsService(createTestValueService(parts.pythonNamingService)),
+        new PythonTestArgumentsService(
+          testValueModule,
+          new PythonTestValueService(parts.pythonNamingService),
+        ),
+        testValueModule.parts.testValueFindingService,
       ),
       modelNamingService,
     }),
   };
-}
-
-/**
- * Wires the generated tests' value deriver: the scalar rules, shared with its example checks.
- *
- * @param pythonNamingService - names a dict key as the params `TypedDict` declares it.
- * @returns the value deriver.
- */
-function createTestValueService(pythonNamingService: PythonNamingService): PythonTestValueService {
-  const pythonScalarValueService = new PythonScalarValueService();
-  return new PythonTestValueService(
-    pythonNamingService,
-    pythonScalarValueService,
-    new PythonTestExampleService(pythonScalarValueService),
-  );
 }
 
 /**

@@ -1,21 +1,4 @@
-import {
-  FieldSelectionService,
-  type ITestValueParts,
-  ObjectVariantService,
-  PatternCharacterService,
-  PatternValueService,
-  ScalarMatchService,
-  ScalarValueService,
-  TestValueCandidateService,
-  TestValueDeriverService,
-  TestValueEntryService,
-  TestValueFindingService,
-  TestValueListService,
-  TestValueMatchService,
-  TestValueObjectService,
-  TestValueOmissionService,
-  TestValueVariantService,
-} from '@stainlex/writer-kit';
+import { createTestValueModule } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from './constants/typescript-target.constant.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
@@ -68,12 +51,8 @@ export function createTypeServices(
     typePositionService,
     sourceFileRendererService,
   });
-  const testValueParts = createTestValueParts();
-  const testValueDeriverService = new TestValueDeriverService(
-    testValueParts,
-    new TestValueObjectService(testValueParts),
-    new TestValueListService(testValueParts),
-  );
+  const { parts: testValueParts, testValueDeriverService } =
+    createTestValueModule(typescriptTarget);
   const testValueService = new TestValueService(
     testValueParts,
     testValueDeriverService,
@@ -100,36 +79,5 @@ export function createTypeServices(
     ),
     typePositionService,
     composedTypeService,
-  };
-}
-
-/**
- * Wires the writer-kit test-value deriver's services for TypeScript: they derive each value by the
- * same rules for every target, name TypeScript in their exception text, and read TypeScript's types
- * through the context's `TypeScriptTestValueTypeReader` (task 473).
- *
- * @returns the test value parts.
- */
-function createTestValueParts(): ITestValueParts {
-  const patternValueService = new PatternValueService(new PatternCharacterService());
-  const scalarValueService = new ScalarValueService(patternValueService, typescriptTarget);
-  const testValueFindingService = new TestValueFindingService(typescriptTarget);
-  const testValueOmissionService = new TestValueOmissionService();
-  const testValueMatchService = new TestValueMatchService(
-    new ScalarMatchService(patternValueService),
-  );
-  return {
-    scalarValueService,
-    testValueFindingService,
-    fieldSelectionService: new FieldSelectionService(),
-    objectVariantService: new ObjectVariantService(),
-    testValueEntryService: new TestValueEntryService(testValueFindingService),
-    testValueVariantService: new TestValueVariantService(
-      testValueMatchService,
-      new TestValueCandidateService(scalarValueService),
-      testValueOmissionService,
-    ),
-    testValueMatchService,
-    testValueOmissionService,
   };
 }

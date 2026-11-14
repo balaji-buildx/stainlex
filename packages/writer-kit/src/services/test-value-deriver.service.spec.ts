@@ -7,12 +7,13 @@ import { buildFixtureModel } from '../../test/fixture-model.js';
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
-import { buildPlainContext, createTestValueDeriver } from './test-value-deriver.spec-support.js';
+import { createTestValueModule } from '../test-value.module.js';
+import { buildPlainContext } from './test-value-deriver.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/writer-kit/test-value-deriver/', import.meta.url),
 );
-const { parts, testValueDeriverService } = createTestValueDeriver('stub');
+const { parts, testValueDeriverService } = createTestValueModule('stub');
 let model: ISdkModel;
 
 beforeAll(async () => {

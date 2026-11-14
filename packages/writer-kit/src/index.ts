@@ -72,6 +72,7 @@ export type { ITestValueContext } from './interfaces/i-test-value-context.js';
 export type { ITestValueEntry } from './interfaces/i-test-value-entry.js';
 export type { ITestValueFindings } from './interfaces/i-test-value-findings.js';
 export type { ITestValueMatchScope } from './interfaces/i-test-value-match-scope.js';
+export type { ITestValueModule } from './interfaces/i-test-value-module.js';
 export type { ITestValueOmission } from './interfaces/i-test-value-omission.js';
 export type { ITestValueOutcome } from './interfaces/i-test-value-outcome.js';
 export type { ITestValueParts } from './interfaces/i-test-value-parts.js';
@@ -110,4 +111,5 @@ export { TestValueObjectService } from './services/test-value-object.service.js'
 export { TestValueVariantService } from './services/test-value-variant.service.js';
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
+export { createTestValueModule } from './test-value.module.js';
 export { createWriterKitModule } from './writer-kit.module.js';

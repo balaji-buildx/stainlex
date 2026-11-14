@@ -2,25 +2,8 @@ import type { IModelDefinition, IModelTypeReference, ISdkModel } from '@stainlex
 
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITestValueDeriverSetup } from '../interfaces/i-test-value-deriver-setup.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
-import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueTypeReader } from '../ports/test-value-type-reader.port.js';
-import { FieldSelectionService } from './field-selection.service.js';
-import { ObjectVariantService } from './object-variant.service.js';
-import { PatternCharacterService } from './pattern-character.service.js';
-import { PatternValueService } from './pattern-value.service.js';
-import { ScalarMatchService } from './scalar-match.service.js';
-import { ScalarValueService } from './scalar-value.service.js';
-import { TestValueCandidateService } from './test-value-candidate.service.js';
-import { TestValueDeriverService } from './test-value-deriver.service.js';
-import { TestValueEntryService } from './test-value-entry.service.js';
-import { TestValueFindingService } from './test-value-finding.service.js';
-import { TestValueListService } from './test-value-list.service.js';
-import { TestValueMatchService } from './test-value-match.service.js';
-import { TestValueObjectService } from './test-value-object.service.js';
-import { TestValueOmissionService } from './test-value-omission.service.js';
-import { TestValueVariantService } from './test-value-variant.service.js';
 
 /**
  * Reads types as no target writes them, for specs of the test-value deriver: every model under its
@@ -62,42 +45,6 @@ export class PlainTestValueTypeReader implements ITestValueTypeReader {
   resolveScalarComposition(): IScalarComposition | null {
     return null;
   }
-}
-
-/**
- * Wires the test-value deriver as a target does, for a stub target, so a spec reaches every rule.
- *
- * @param target - the stub's target name, which exception text names.
- * @returns the deriver, and the parts it runs.
- */
-export function createTestValueDeriver(target: string): ITestValueDeriverSetup {
-  const patternValueService = new PatternValueService(new PatternCharacterService());
-  const scalarValueService = new ScalarValueService(patternValueService, target);
-  const testValueFindingService = new TestValueFindingService(target);
-  const testValueOmissionService = new TestValueOmissionService();
-  const testValueMatchService = new TestValueMatchService(
-    new ScalarMatchService(patternValueService),
-  );
-  const parts: ITestValueParts = {
-    scalarValueService,
-    testValueFindingService,
-    fieldSelectionService: new FieldSelectionService(),
-    objectVariantService: new ObjectVariantService(),
-    testValueEntryService: new TestValueEntryService(testValueFindingService),
-    testValueVariantService: new TestValueVariantService(
-      testValueMatchService,
-      new TestValueCandidateService(scalarValueService),
-      testValueOmissionService,
-    ),
-    testValueMatchService,
-    testValueOmissionService,
-  };
-  const testValueDeriverService = new TestValueDeriverService(
-    parts,
-    new TestValueObjectService(parts),
-    new TestValueListService(parts),
-  );
-  return { parts, testValueDeriverService };
 }
 
 /**

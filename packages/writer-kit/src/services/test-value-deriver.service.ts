@@ -87,15 +87,21 @@ export class TestValueDeriverService implements ITestValueRenderer {
   /**
    * Derives and prunes a query parameter's value as `derivePrunedValue` does, except that a
    * value holding an object inside a list, at any depth, has no valid derivation (T15): TypeScript's
-   * runtime refuses to encode it (`encodeArrayItem`), and that refusal stays. Python's runtime
-   * bracket-encodes it (`_qs.py`), so for Python the rule may only be conservative, a skipped test and
-   * never a wrong value; task 474 re-confirms it. Whether Stainless leaves such a parameter out of its
-   * tests is UNCONFIRMED.
+   * runtime refuses to encode it (`encodeArrayItem`). Python's runtime sends it, but in no form the
+   * spec's `style: form`, `explode: true` reading takes as a list of objects: `key[sub]=v` under
+   * `repeat`, `key[][sub]=v` under `brackets`, and under `comma` the item's `str()`, a Python dict's
+   * text (`_qs.py:_stringify_array`; the same encoding as `_qs.py:_stringify_item` of the pinned
+   * anthropic-sdk-python 0.90.0 and lithic-python 0.130.0), so the rule holds for Python too (task
+   * 474). How Prism reads the bracketed form is
+   * UNCONFIRMED; the rule only ever skips. Whether Stainless leaves such a parameter out of its tests
+   * is UNCONFIRMED.
    *
    * Under `query_settings.array_format: comma` an example list of several items is not taken: the
    * SDK sends it as `{name}=a,b`, which a mock reading the spec's default `style: form`,
    * `explode: true` takes as the one item `a,b` (Prism 5.16.0 refuses it against an enum with 422;
    * task 138). The value is derived from the type instead, one item, which every format sends alike.
+   * Python's runtime comma-joins the same way (`_qs.py:_stringify_array`, from the same
+   * `query_settings.array_format`, `ClientFileService.renderQs`), so the rule holds for it (task 474).
    * A list whose `minItems` asks for two or more has no valid derivation under `comma` (task 138 fix
    * 3 review): no comma-joined value reaches the mock as more than one item.
    *

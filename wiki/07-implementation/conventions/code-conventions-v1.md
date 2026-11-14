@@ -379,3 +379,14 @@ first fix that had raised the limit to 15 s, which this amendment's rule forbids
 This amends the §1 table; the text above stays as written. A new adapter suffix, `*.test-value-type-reader.ts`, goes
 in `services/`. It holds a target's `ITestValueTypeReader`, the writer-kit port the test-value deriver reads a
 target's types through, for example `typescript.test-value-type-reader.ts`. The placement checker has the row.
+
+## Amendment, 2026-11-14 (M5 task 474)
+
+This amends the 2026-11-06 amendment (M2a foundation task 3); the text above stays as written. A package may export,
+beside its entry `create…Module`, one more `create…Module` from its own `*.module.ts` when the consumers that wire it
+are built before the entry module is. `writer-kit`'s `test-value.module.ts` exports `createTestValueModule(target)`:
+every target's own module wires the test-value deriver through it, and the target modules are the `writers` that
+`createWriterKitModule` takes, so the deriver cannot ride in the entry module. One factory replaces the three copies
+of the wiring that task 473 left (its review, minor 5), and its return type `ITestValueModule` is a production
+interface, replacing the spec-only `ITestValueDeriverSetup` (minor 6). The placement checker already accepts any
+`*.module.ts` at a package root, so it does not change.

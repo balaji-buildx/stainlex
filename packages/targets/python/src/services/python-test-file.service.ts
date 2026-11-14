@@ -1,16 +1,12 @@
 import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
-import {
-  type IOutputFile,
-  type ITargetWarning,
-  type IWrittenResource,
-  testValueOmittedCode,
-} from '@stainlex/writer-kit';
+import type { IOutputFile, ITargetWarning, IWrittenResource } from '@stainlex/writer-kit';
 
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
 import type { ITestFileParts } from '../interfaces/i-test-file-parts.js';
+import { PythonTestValueTypeReader } from './python.test-value-type-reader.js';
 
 /** The templates' slot for the test client's option values, one module constant each. */
 const optionConstantsSlot = /__TEST_OPTION_CONSTANTS__/g;
@@ -75,11 +71,11 @@ export class PythonTestFileService {
   }
 
   /**
-   * Reports each written method no test is written for (`PythonMethodTestService.findOmission`) as
-   * the Warning `Test/ValueOmitted`, so an untested endpoint is never silent (F35, D4).
+   * Reports what of each written method's tests is left out (`PythonMethodTestService.listOmissionWarnings`)
+   * as the Warning `Test/ValueOmitted`, so an untested endpoint or value is never silent (F35, D4).
    *
    * @param model - the SDK model, inside the writer's scope.
-   * @returns one warning per untested method, at its spec node.
+   * @returns the warnings, method by method.
    */
   listOmissionWarnings(model: ISdkModel): ITargetWarning[] {
     const modelsByName = this.parts.modelFileService.mapModelsByName(model);
@@ -87,19 +83,9 @@ export class PythonTestFileService {
       const context = this.toMethodTestContext(model, location, modelsByName);
       return this.parts.pythonLayoutService
         .listWrittenMethods(location.resource.methods)
-        .flatMap((method) => {
-          const reason = this.parts.pythonMethodTestService.findOmission(method, context);
-          const subject = `method ${[...location.names, method.name].join('.')}`;
-          return reason === null
-            ? []
-            : [
-                {
-                  code: testValueOmittedCode,
-                  specPointer: method.specPointer,
-                  description: `${subject}: its Python tests are left out, because the operation is ${reason}`,
-                },
-              ];
-        });
+        .flatMap((method) =>
+          this.parts.pythonMethodTestService.listOmissionWarnings(method, context),
+        );
     });
   }
 
@@ -116,7 +102,8 @@ export class PythonTestFileService {
         location.names.at(-1) ?? '',
         model.casing,
       ),
-      modelsByName,
+      model,
+      typeReader: new PythonTestValueTypeReader(modelsByName),
       isMockTestDisabled: model.testSettings.isMockTestDisabled,
       methodContext: {
         modelsByName,

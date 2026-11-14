@@ -127,3 +127,12 @@ Carried from 421's re-review 1 (rulings under ON-67):
   the other checks;
 - an optional parameter or property with no value refuses the whole method, its plain test included. A model with
   an optional self-reference therefore loses all its tests. Leave the optional holder out instead, as D4 does.
+
+*Done, 2026-11-14.* Python reads its types through `PythonTestValueTypeReader` and writes the deriver's values
+through `PythonTestValueService`; `PythonScalarValueService` and `PythonTestExampleService` are gone. Every
+rule above is lifted. What stays refused is only what the deriver omits: a value with no valid derivation leaves its
+optional holder out (D4), or leaves the method untested when the plain call holds it; a blocked call with all params
+drops only `_with_all_params`; a value the deriver records a finding for counts as one with no derivation, so Python
+keeps building where TypeScript refuses the SDK. Each omission is a `Test/ValueOmitted` warning. The deriver is wired
+once, by `createTestValueModule` (code-conventions amendment of the same date). The `rules` resource of the
+`generated-tests` fixture has one method per rule, and the Prism proof names each one's passing test.
