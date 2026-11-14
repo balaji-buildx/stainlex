@@ -87,8 +87,8 @@ describe('the generated JSON Lines methods, tested offline with pytest (M5 task 
       sdkDirectories.set(fixtureName, sdkDirectory);
     }
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -107,8 +107,8 @@ describe('the generated JSON Lines methods, tested offline with pytest (M5 task 
     ),
   )(
     'reads $fixtureName JSON Lines methods, sync and async, under Pydantic v$pydanticMajor',
-    ({ fixtureName, testFile, testNames, pydanticMajor }) => {
-      const report = runPytest(
+    async ({ fixtureName, testFile, testNames, pydanticMajor }) => {
+      const report = await runPytest(
         pythons.get(pydanticMajor) ?? '',
         sdkDirectories.get(fixtureName) ?? '',
       );

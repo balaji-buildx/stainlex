@@ -4,11 +4,11 @@ import { SpecPointerService } from '@stainlex/openapi';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { createTestPythonModule } from '../../../targets/python/src/services/python-fixture.spec-support.js';
 import {
   buildConformanceFixtureModel,
   buildFixtureModel,
-} from '../../../targets/python/test/fixture-model.js';
+  createTestPythonModule,
+} from '../../../targets/python/src/test-support/readme-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 
 const clientCoreDirectory = fileURLToPath(
