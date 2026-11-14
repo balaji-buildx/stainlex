@@ -215,6 +215,7 @@ step). In M6a, 547 ← 531.
 - **Commit:** `feat(repo): the declaration-level AST merge core`. **Depends on:** 552.
 
 ### Task 561: TypeScript and JavaScript merge (M)
+- **Dated 2026-11-14 (controller, from the 560 review).** 561 also exports `AstMergeService`, its port and request types from `@stainlex/repo`, and wires it into `build --integrate`: once per unmerged path after 558's conflict and before 564's review, with the paths it resolves passed to 559's exemption. Keep a non-ASCII fixture (web-tree-sitter 0.27.1 offsets are UTF-16 code units). Group overloads into one declaration. Retire `tree-sitter-spike.spec.ts` once the grammar specs load the WASM.
 - **Files.** `src/services/typescript.merge-grammar.ts` (new `.merge-grammar.ts` placement row); fixtures under
   `test/fixtures/ast-merge/typescript/` (`base`, `ours`, `theirs`, `expected`).
 - **Tests.** A custom method added in a class beside a generated new method merges; imports union; a generated
@@ -222,10 +223,12 @@ step). In M6a, 547 ← 531.
 - **Commit:** `feat(repo): the TypeScript AST merge`. **Depends on:** 560.
 
 ### Task 562: Python merge (M)
+- **Dated 2026-11-14 (controller, from the 560 review).** No per-line union: two sides adding different names to one `from x import …` line is a conflict, because the merge port has no formatting hook. Group `@overload` stubs with their implementation as one declaration.
 - As 561 for Python (`python.merge-grammar.ts`, decorated definitions keyed with their decorator, `from x import a`
   lines unioned per module). **Commit:** `feat(repo): the Python AST merge`. **Depends on:** 560.
 
 ### Task 563: Go merge (M)
+- **Dated 2026-11-14 (controller, from the 560 review).** The splice does not sort. The merged file goes through the existing `IFormatter` gofmt adapter afterwards. An unused import is a compile error the re-parse cannot see, so the merged file is also vetted (`go vet` through `IToolchain`); a failure is a conflict.
 - As 561 for Go (`go.merge-grammar.ts`, methods keyed by receiver type and name, the import block unioned and
   gofmt-sorted by the splice, checked with task 322's helper). **Commit:** `feat(repo): the Go AST merge`.
   **Depends on:** 560.
