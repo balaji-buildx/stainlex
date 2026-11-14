@@ -1,0 +1,44 @@
+/**
+ * The parts of GitLab's answers the adapter reads, named as its REST documentation names them
+ * (https://docs.gitlab.com/api/merge_requests/, /notes/ and /users/, retrieved 2026-11-14).
+ */
+
+/** A user, as `GET /users?username=` answers and as a merge request lists its reviewers. */
+export interface IGitlabUserPayload {
+  /** The user's identifier. */
+  readonly id: number;
+  /** The user name. */
+  readonly username: string;
+}
+
+/** A merge request, as list, get, create and update answer. */
+export interface IGitlabMergeRequestPayload {
+  /** The identifier within the project; the one the routes take. */
+  readonly iid: number;
+  /** The page a person opens. */
+  readonly web_url: string;
+  /** The branch brought in. */
+  readonly source_branch: string;
+  /** The branch merged into. */
+  readonly target_branch: string;
+  /** The title. */
+  readonly title: string;
+  /** The description; documented as a string, read as `null` when empty (UNCONFIRMED). */
+  readonly description: string | null;
+  /** The reviewers, as user objects. */
+  readonly reviewers: readonly IGitlabUserPayload[];
+}
+
+/** A merge request note, as list, create and modify answer. */
+export interface IGitlabNotePayload {
+  /** The note's identifier. */
+  readonly id: number;
+  /** The text. */
+  readonly body: string;
+}
+
+/** The error body GitLab sends with a failed request; the documented example is `{ "message": ... }`. */
+export interface IGitlabErrorPayload {
+  /** What went wrong. */
+  readonly message?: string;
+}

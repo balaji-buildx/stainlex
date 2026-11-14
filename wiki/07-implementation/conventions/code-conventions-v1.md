@@ -54,6 +54,7 @@ Placement follows from the filename. `tools/check-file-placement.mjs` enforces i
 | `*.file-watcher.ts` | `services/` | an `IFileWatcher` adapter, e.g. `node.file-watcher.ts`: the file-change events behind `lint --watch` |
 | `*.git-host.ts` | `services/` | an `IGitHost` adapter, e.g. `local.git-host.ts`: the forge for a laptop with no forge, M6b |
 | `*.registry-publisher.ts` | `services/` | an `IRegistryPublisher` adapter, e.g. `npm.registry-publisher.ts`: one registry's publish workflow and script, M6b |
+| `*.review-request-host.ts` | `services/` | an `IReviewRequestHost` adapter for a forge that has no release host, e.g. `gitlab.review-request-host.ts`: merge requests, their one marked note and reviewers, M6b |
 | `*.spec-support.ts` | `services/` | a helper shared by several specs, e.g. `acme-fixture.spec-support.ts` |
 | `*.port.ts` | `ports/` | adapter interfaces. The file name is the interface minus `I`, kebab-cased: `ITargetWriter` → `target-writer.port.ts` |
 | `i-*.ts` | `interfaces/` | `I`-prefixed interfaces |

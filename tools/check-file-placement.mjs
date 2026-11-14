@@ -54,7 +54,8 @@ const projectRoot = resolveProjectRoot();
  * `child-process.driver-runner.ts` (core's `IDriverRunner` adapter, M2a) and
  * `typescript.language-profile.ts` (a target's `ILanguageProfile`, M4) and
  * `local.git-host.ts` (the `IGitHost` adapter for a laptop with no forge, M6b) and
- * `npm.registry-publisher.ts` (an `IRegistryPublisher` adapter, M6b task 579).
+ * `npm.registry-publisher.ts` (an `IRegistryPublisher` adapter, M6b task 579) and
+ * `gitlab.review-request-host.ts` (an `IReviewRequestHost` adapter, M6b task 593).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -75,6 +76,7 @@ const folderBySuffix = [
   { suffix: '.language-profile.ts', folder: 'services' },
   { suffix: '.git-host.ts', folder: 'services' },
   { suffix: '.registry-publisher.ts', folder: 'services' },
+  { suffix: '.review-request-host.ts', folder: 'services' },
   { suffix: '.surface-reader.ts', folder: 'services' },
   { suffix: '.compatibility-rules.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
