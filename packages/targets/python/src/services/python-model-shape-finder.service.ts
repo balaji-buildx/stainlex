@@ -1,15 +1,21 @@
-import { type IModelDefinition, type ISdkModel, ModelWireUse } from '@stainlex/sdk-model';
+import {
+  type IModelDefinition,
+  type ISdkModel,
+  ModelWireUse,
+  sharedResourceName,
+} from '@stainlex/sdk-model';
 import {
   type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { findResponseAliasName } from '../constants/method-responses.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
+import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import type { ModelFileService } from './model-file.service.js';
-import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Finds the declared models the Python writer does not write, and raises `Python/NameNotAllowed` for
@@ -19,16 +25,18 @@ import type { PythonNamingService } from './python-naming.service.js';
 export class PythonModelShapeFinder {
   /**
    * @param modelFileService - writes each model and its params twin, and maps the written models.
-   * @param pythonNamingService - names each model's module and finds a keyword name.
+   * @param typesFileParts - its naming service names each model's module and finds a keyword
+   *   name; its layout service lists the written methods, whose response aliases take a module.
    */
   constructor(
     private readonly modelFileService: ModelFileService,
-    private readonly pythonNamingService: PythonNamingService,
+    private readonly typesFileParts: ITypesFileParts,
   ) {}
 
   /**
    * Refuses the models the writer cannot write, a model named after a keyword
-   * (`PythonNamingService.findNameNote`), and a model whose file another already takes.
+   * (`PythonNamingService.findNameNote`), and a model whose file another model or a method's
+   * response alias (task 436) already takes.
    *
    * @remarks
    * Each model is written, side by side as its `wireUse` asks, by `ModelFileService`; the reason of
@@ -41,6 +49,7 @@ export class PythonModelShapeFinder {
   findShapes(model: ISdkModel): IUnwritableShape[] {
     const modelsByName = this.modelFileService.mapModelsByName(model);
     const models = [...modelsByName.values()];
+    const aliasModuleNames = this.listResponseAliasModuleNames(model);
     return models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
         description: `model ${definition.name}`,
@@ -49,11 +58,11 @@ export class PythonModelShapeFinder {
       };
       const firstIndex = models.findIndex(
         ({ name }) =>
-          this.pythonNamingService.toModuleName(name) ===
-          this.pythonNamingService.toModuleName(definition.name),
+          this.typesFileParts.pythonNamingService.toModuleName(name) ===
+          this.typesFileParts.pythonNamingService.toModuleName(definition.name),
       );
       const reasons = this.findUnwritableReasons(definition, modelsByName);
-      const nameNote = this.pythonNamingService.findNameNote(definition.name, null);
+      const nameNote = this.typesFileParts.pythonNamingService.findNameNote(definition.name, null);
       return [
         ...reasons.map((reason) => toNotYetWrittenShape(subject, reason)),
         ...(nameNote === null
@@ -64,8 +73,34 @@ export class PythonModelShapeFinder {
         ...(firstIndex === index
           ? []
           : [toNotYetWrittenShape(subject, 'a module name another model has')]),
+        ...(this.isTakenByResponseAlias(definition, aliasModuleNames)
+          ? [toNotYetWrittenShape(subject, 'a module name a response alias has')]
+          : []),
       ];
     });
+  }
+
+  /** The module names of the written methods' response aliases (`findResponseAliasName`). */
+  private listResponseAliasModuleNames(model: ISdkModel): Set<string> {
+    const { pythonLayoutService } = this.typesFileParts;
+    return new Set(
+      pythonLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ resource }) => pythonLayoutService.listWrittenMethods(resource.methods))
+        .flatMap((method) => findResponseAliasName(method) ?? [])
+        .map((name) => this.typesFileParts.pythonNamingService.toModuleName(name)),
+    );
+  }
+
+  /** Says whether a model's module in `types/` is one a response alias is written in. */
+  private isTakenByResponseAlias(
+    definition: IModelDefinition,
+    aliasModuleNames: ReadonlySet<string>,
+  ): boolean {
+    return (
+      definition.resourcePath[0] !== sharedResourceName &&
+      aliasModuleNames.has(this.typesFileParts.pythonNamingService.toModuleName(definition.name))
+    );
   }
 
   /**
@@ -106,7 +141,7 @@ export class PythonModelShapeFinder {
   listNameNotes(model: ISdkModel): ITargetWarning[] {
     return [...this.modelFileService.mapModelsByName(model).values()].flatMap(
       ({ name, specPointer }) => {
-        const note = this.pythonNamingService.findNameNote(name, specPointer);
+        const note = this.typesFileParts.pythonNamingService.findNameNote(name, specPointer);
         return note === null ? [] : [note];
       },
     );

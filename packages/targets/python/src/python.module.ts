@@ -77,7 +77,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
         pythonLayoutService,
         modelFileService,
-        pythonModelShapeFinder: new PythonModelShapeFinder(modelFileService, pythonNamingService),
+        pythonModelShapeFinder: new PythonModelShapeFinder(modelFileService, typesFileParts),
         paramsFileService,
         resourceMethodService,
         paginationSchemeService,

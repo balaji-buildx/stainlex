@@ -177,7 +177,7 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(schemaless).not.toContain('card_list_response');
   });
 
-  it('refuses what no pinned SDK shows: a scalar or nullable list response', () => {
+  it('refuses what no pinned SDK shows: a scalar, a nullable list or a list of integers; writes a list of strings (lumaai concept_list_response.py:8@6360134)', () => {
     const location = requireResource(clientCore, 'cards', ['list']);
     const [list] = location.resource.methods;
     if (list?.responseType?.kind !== TypeReferenceKind.array) {
@@ -196,6 +196,20 @@ describe('ResourceFileService (M5a task 410)', () => {
     ).toBe('method list: a response that is not a declared model');
     expect(
       describeRefusal(clientCore, withResponse({ ...list.responseType, isNullable: true })),
+    ).toBe('method list: a response that is not a declared model');
+    const listType = list.responseType;
+    const listOf = (items: TypeReference): TypeReference => ({ ...listType, items });
+    expect(
+      describeRefusal(
+        clientCore,
+        withResponse(listOf({ ...unknownType, primitive: PrimitiveKind.string })),
+      ),
+    ).toBe('written');
+    expect(
+      describeRefusal(
+        clientCore,
+        withResponse(listOf({ ...unknownType, primitive: PrimitiveKind.integer })),
+      ),
     ).toBe('method list: a response that is not a declared model');
   });
 
