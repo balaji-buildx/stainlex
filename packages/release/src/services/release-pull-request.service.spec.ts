@@ -259,7 +259,7 @@ describe('ReleasePullRequestService', () => {
     },
   );
 
-  it('keeps an override whose heading is in the body when the marker is deleted, with a Warning', async () => {
+  it('releases the computed version with a Warning when the marker is deleted and the heading kept', async () => {
     await runRelease(sourceAt('1.2.3'));
     await editTitle('release: 3.0.0');
     await runRelease(sourceAt('1.2.3'));
@@ -267,10 +267,35 @@ describe('ReleasePullRequestService', () => {
 
     const version = await runRelease(sourceAt('1.2.3'));
 
-    expect(version).toBe('3.0.0');
+    expect(version).toBe('1.3.0');
+    expect(api.listPulls('o', 'r')[0]?.title).toBe('release: 1.3.0');
     expect(listFindings()).toEqual([markerMissing]);
     expect(collector.list()[0]?.message).toContain('#1');
+    expect(collector.list()[0]?.message).toContain('override, if any, was dropped');
     expect(api.listPulls('o', 'r')[0]?.body).toContain('<!-- stainlex:computed-version 1.3.0 -->');
+  });
+
+  it('keeps an override on a later run while the marker is present', async () => {
+    await runRelease(sourceAt('1.2.3'));
+    await editTitle('release: 3.0.0');
+    await runRelease(sourceAt('1.2.3'));
+
+    const version = await runRelease(
+      sourceAt('1.2.3', { commits: [commit('feat', 'a'), commit('fix', 'b')] }),
+    );
+
+    expect(version).toBe('3.0.0');
+    expect(listFindings()).toEqual([]);
+  });
+
+  it('re-applies an override edited again after the marker was lost', async () => {
+    await runRelease(sourceAt('1.2.3'));
+    await editTitle('release: 3.0.0');
+    await editBody(withoutMarker);
+    await runRelease(sourceAt('1.2.3'));
+    await editTitle('release: 3.0.0');
+
+    expect(await runRelease(sourceAt('1.2.3'))).toBe('3.0.0');
   });
 
   it('drops the override with a Warning when the marker and the heading are both deleted', async () => {
@@ -285,7 +310,7 @@ describe('ReleasePullRequestService', () => {
     expect(listFindings()).toEqual([markerMissing]);
   });
 
-  it('warns rather than silently keeping a stale title when a break lands after the marker is lost', async () => {
+  it('releases a break at its computed version, with a Warning, after the marker is lost', async () => {
     await runRelease(sourceAt('1.3.0'));
     await editBody(withoutMarker);
 
@@ -293,9 +318,9 @@ describe('ReleasePullRequestService', () => {
       sourceAt('1.3.0', { commits: [commit('feat', 'a'), commit('fix', 'b', true)] }),
     );
 
-    expect(version).toBe('1.4.0');
+    expect(version).toBe('2.0.0');
+    expect(api.listPulls('o', 'r')[0]?.title).toBe('release: 2.0.0');
     expect(listFindings()).toEqual([markerMissing]);
-    expect(collector.list()[0]?.message).toContain('released at 1.4.0');
   });
 
   it('recomputes with a Warning when the marker is lost and the title is untouched', async () => {
@@ -318,6 +343,19 @@ describe('ReleasePullRequestService', () => {
       }),
     ]);
     expect(api.listRecordedRequests()).toEqual([]);
+  });
+
+  it('raises Release/ExtraFileNotListed (Note) for a supplied file extra-files does not list', async () => {
+    const extraFiles = [
+      ...sourceAt('1.2.3').extraFiles,
+      { path: 'src/version.ts', content: "export const VERSION = '1.2.3';\n" },
+    ];
+
+    const plan = await service.planPullRequest(sourceAt('1.2.3', { extraFiles }), collector);
+
+    expect(plan?.files.map((file) => file.path)).not.toContain('src/version.ts');
+    expect(listFindings()).toEqual(['Release/ExtraFileNotListed note']);
+    expect(collector.list()[0]?.message).toContain("'src/version.ts'");
   });
 
   it('asks the reviewers again on the next run when the request failed after the PR opened', async () => {

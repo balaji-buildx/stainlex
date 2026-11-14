@@ -30,7 +30,8 @@ export interface IReleasePullRequestSource {
   readonly changelog: string | null;
   /**
    * The current content of each file the config's `extra-files` lists, by its path. A listed file
-   * absent here raises `Release/ExtraFileMissing` (Error) and nothing is planned.
+   * absent here raises `Release/ExtraFileMissing` (Error) and nothing is planned; a file here that
+   * the config does not list raises `Release/ExtraFileNotListed` (Note) and is left out.
    */
   readonly extraFiles: readonly IOutputFile[];
 }

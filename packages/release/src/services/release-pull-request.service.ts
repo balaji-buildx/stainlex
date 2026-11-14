@@ -42,7 +42,8 @@ import type { IVersionRules } from '../interfaces/i-version-rules.js';
  *   version; the branch and body are then rendered at it. The body's last line records the computed
  *   version that decision reads.
  * - **Extra files.** Every file `extra-files` lists must be supplied: a missing one raises
- *   `Release/ExtraFileMissing` (Error) and nothing is planned, so no PR opens with it unbumped.
+ *   `Release/ExtraFileMissing` (Error) and nothing is planned, so no PR opens with it unbumped. A
+ *   supplied file the config does not list raises `Release/ExtraFileNotListed` (Note) and is left out.
  * - **Reviewers.** `codeflow.reviewers` the PR does not already ask are requested on every publish,
  *   so a request that failed after the PR opened is retried by the next run, and a reviewer already
  *   asked is not pinged again. GitHub drops a reviewer from the list once they review, so that
@@ -83,6 +84,7 @@ export class ReleasePullRequestService {
     if (computedVersion === null || this.reportMissingExtraFiles(source, collector) > 0) {
       return null;
     }
+    this.reportUnlistedExtraFiles(source, collector);
     const head = this.resolveHeadBranch(source);
     const openRequest = await this.host.findReviewRequest(head, source.releaseBranch);
     const version =
@@ -166,6 +168,34 @@ export class ReleasePullRequestService {
       });
     }
     return missingPaths.length;
+  }
+
+  /**
+   * Raises `Release/ExtraFileNotListed` (Note) for each supplied file `extra-files` does not list:
+   * it is left out of the release, as the config says.
+   *
+   * @param source - the release source.
+   * @param collector - the run's collector.
+   */
+  private reportUnlistedExtraFiles(
+    source: IReleasePullRequestSource,
+    collector: DiagnosticCollector,
+  ): void {
+    const listedPaths = source.config.extraFiles.map((entry) =>
+      typeof entry === 'string' ? entry : entry.path,
+    );
+    for (const file of source.extraFiles.filter(
+      (supplied) => !listedPaths.includes(supplied.path),
+    )) {
+      collector.add({
+        code: 'Release/ExtraFileNotListed',
+        severity: DiagnosticSeverity.note,
+        message: `'${file.path}' was supplied as an extra file but extra-files does not list it, so its version is left unchanged.`,
+        location: { spec: null, config: null, surface: null },
+        target: null,
+        fix: `List '${file.path}' in extra-files if its version should follow the release.`,
+      });
+    }
   }
 
   /**

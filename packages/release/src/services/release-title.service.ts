@@ -11,9 +11,6 @@ import type { VersionRulesService } from './version-rules.service.js';
 /** The recorded computed version in a body stainlex wrote. */
 const computedVersionPattern = new RegExp(`<!-- ${computedVersionMarker} (\\S+) -->`);
 
-/** A body's first changelog heading, `## <version> (` (release workflow observed, §3). */
-const sectionHeadingPattern = /^## (\S+) \(/m;
-
 /**
  * Writes a release PR's title and decides whether a person's edit to it sets the version (F38
  * "Overrides", [publish docs](https://www.stainless.com/docs/sdks/publish/), retrieved 2026-10-28).
@@ -26,11 +23,11 @@ const sectionHeadingPattern = /^## (\S+) \(/m;
  *   computed version, not the chosen one); anything else raises `Release/TitleVersionInvalid`
  *   (Error) and the computed version is kept. A version equal to the manifest's is refused, as it
  *   was released already.
- * - The line is never guessed. When it is missing, `Release/ComputedVersionMarkerMissing` (Warning)
- *   names the PR and the version is recomputed; the title's version is kept only when it differs
- *   from the computed one and the body's first changelog heading shows that version was rendered
- *   before. So a later break that changes the computed version never ships at a stale title
- *   without that Warning.
+ * - The line is never guessed. When it is missing, the computed version is released and
+ *   `Release/ComputedVersionMarkerMissing` (Warning) names the PR and says any title override was
+ *   dropped. Nothing else in the body can tell a person's edit from stainlex's own earlier render
+ *   (the changelog heading shows either), so a later break always ships at its computed version.
+ *   The run writes the line again, so editing the title again re-applies an override.
  */
 export class ReleaseTitleService {
   /**
@@ -66,41 +63,10 @@ export class ReleaseTitleService {
     const titleVersion = this.readTitleVersion(openRequest.title, context.titlePattern);
     const lastComputed = computedVersionPattern.exec(openRequest.body)?.[1];
     if (lastComputed === undefined) {
-      return this.resolveWithoutMarker(openRequest, titleVersion, context, collector);
-    }
-    if (titleVersion === lastComputed) {
+      this.raiseMarkerMissing(collector, openRequest, context.computedVersion);
       return context.computedVersion;
     }
-    return this.resolveEditedTitle(openRequest.title, titleVersion, context, collector);
-  }
-
-  /**
-   * Decides the version of a PR whose body lost the hidden line, warning that it did.
-   *
-   * @param openRequest - the open release PR.
-   * @param titleVersion - the title's version, or `null` when it does not fit the pattern.
-   * @param context - the resolved inputs.
-   * @param collector - the run's collector.
-   * @returns the title's version when it differs from the computed one, the body's first heading
-   *   carries it, and it is valid and higher; else the computed version.
-   */
-  private resolveWithoutMarker(
-    openRequest: IReviewRequest,
-    titleVersion: string | null,
-    context: IReleaseTitleContext,
-    collector: DiagnosticCollector,
-  ): string {
-    const headingVersion = sectionHeadingPattern.exec(openRequest.body)?.[1];
-    const isKept =
-      titleVersion !== null &&
-      titleVersion !== context.computedVersion &&
-      titleVersion === headingVersion;
-    this.raiseMarkerMissing(
-      collector,
-      openRequest,
-      isKept ? titleVersion : context.computedVersion,
-    );
-    if (!isKept) {
+    if (titleVersion === lastComputed) {
       return context.computedVersion;
     }
     return this.resolveEditedTitle(openRequest.title, titleVersion, context, collector);
@@ -200,21 +166,21 @@ export class ReleaseTitleService {
    *
    * @param collector - the run's collector.
    * @param openRequest - the PR whose body has no hidden line.
-   * @param version - the version this run uses.
+   * @param computedVersion - the version released instead of any override.
    */
   private raiseMarkerMissing(
     collector: DiagnosticCollector,
     openRequest: IReviewRequest,
-    version: string,
+    computedVersion: string,
   ): void {
     const name = `#${openRequest.id}${openRequest.url === null ? '' : ` (${openRequest.url})`}`;
     collector.add({
       code: 'Release/ComputedVersionMarkerMissing',
       severity: DiagnosticSeverity.warning,
-      message: `The release PR ${name} has no '${computedVersionMarker}' line, so an edited title cannot be told apart; it is released at ${version}.`,
+      message: `The release PR ${name} has no '${computedVersionMarker}' line, so an edited title cannot be told apart: the title override, if any, was dropped and the computed version ${computedVersion} is released.`,
       location: { spec: null, config: null, surface: null },
       target: null,
-      fix: `Check that ${version} is the version to release, and edit the title to another version if it is not.`,
+      fix: `Put the '${computedVersionMarker}' line back or edit the title again to re-apply an override.`,
     });
   }
 }
