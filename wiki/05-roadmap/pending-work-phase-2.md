@@ -69,12 +69,12 @@ are the reserved pool for what task 490 admits.
   evidence.
 - [ ] 436: Python non-model responses, header params and `x-stainless-const` (ON-65; ledger: dispatched, not complete).
 - [ ] 437: Python JSON Lines and switch-less streams (ON-65; ledger: not complete).
-- [ ] 438: Python form bodies and a shared auth header (ON-65). The ledger says complete (merged `7f567eaf`), but no commit
-  with that subject is on `p2-lane-l`; recheck at the p2-integration tip before ticking.
+- [x] 438: Python form bodies and a shared auth header (ON-65; `7f567eaf` "feat(target-python): form bodies and a shared auth
+  header" and `8f34251b`, first-wins as in openai-python). Form bodies stay refused; listed for 425.
 - [x] 439: the OA citation sweep (ON-66; task 439 complete, `ed0206a0` "fix(target-python): cite the Stainless-generated
   openai-python, not the Castiron build"). openai-python v2.53.0 `@5e36cd3` is the pin.
-- [ ] 425 prep, `runVariant` on `ITargetException` (the 424 ruling). `b0aec6f1` "feat(conformance): a target exception can name
-  one run variant" is on the branch; the ledger line is "425-prep: complete", not a "Task N" line, so it is left open here.
+- [x] 425 prep, `runVariant` on `ITargetException` (the 424 ruling). `b0aec6f1` "feat(conformance): a target exception can name
+  one run variant" and `e90b418f` (wiki) are on the integration branch.
 - [ ] Gate 425 may split a shared fixture along shape lines (dated rule from 434/435, `ba9659da`). The split decides which
   scenarios are listed.
 - [ ] Gate 425 `notWritten` rows for the shape-refused scenarios (ON-65 raises the `notWritten <= 15` bound by exactly the
