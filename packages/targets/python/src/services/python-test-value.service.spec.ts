@@ -164,19 +164,25 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
     example: IParameterModel['example'] = null,
     includesOptional = false,
   ): IWrittenOutcome => {
+    const reader = new PythonTestValueTypeReader(definitions);
     const context: ITestValueContext = {
       includesOptional,
       model,
-      typeReader: new PythonTestValueTypeReader(definitions),
+      typeReader: reader,
       isCoerced: false,
       modelsInProgress: [],
       findings: { shapes: [], subject: 'method spec.call', specPointer: null },
     };
-    const outcome = testValueDeriverService.derivePrunedValue(type, 'field_name', context, example);
+    const outcome = testValueDeriverService.derivePrunedValue(
+      reader.toWrittenType(type),
+      'field_name',
+      context,
+      example,
+    );
     return {
       text: outcome.result === null ? null : service.writeValue(outcome.result),
       leftOut: outcome.leftOut.map(({ wireName }) => wireName),
-      blocking: outcome.blocking.map(({ reason }) => reason),
+      blocking: outcome.blocking.map((cause) => reader.rewordCause(cause).reason),
     };
   };
 
@@ -255,6 +261,14 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
     }
   });
 
+  it('refuses a date-time example whose hour is past 23, as Prism does (fix round 2, N1)', () => {
+    const dateTime = toPrimitive(PrimitiveKind.string, 'date-time');
+
+    expect(write(dateTime, '2024-01-01T25:00:00Z').text).toBe(write(dateTime).text);
+    expect(write(dateTime, '2024-01-01T24:00:00Z').text).toBe(write(dateTime).text);
+    expect(write(dateTime, '2024-01-01T23:59:59Z').text).toBe('"2024-01-01T23:59:59Z"');
+  });
+
   it('fills an object its minProperties needs, which 421 refused (objectConstraints)', () => {
     expect(write(toModelReference('Prefs')).text).toBe('{"note": "note"}');
   });
@@ -263,7 +277,65 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
     expect(write(toModelReference('Pet')).text).toBe('{"name": "name"}');
     expect(write(toModelReference('Pet'), null, true).text).toBe('{"name": "name"}');
     expect(write(toModelReference('Locked')).text).toBeNull();
-    expect(write(toModelReference('Locked')).blocking).toEqual([expect.stringContaining('token')]);
+    expect(write(toModelReference('Locked')).blocking).toEqual([
+      "an object whose required token Python's params type does not take (excluded from Python, or a union of excluded variants only)",
+    ]);
+  });
+
+  it('words an optional union with no variant Python writes as such (fix round 2, n4)', () => {
+    const excludedOnly = toUnion(false, [toPrimitive(PrimitiveKind.integer)]);
+    const emptied: TypeReference =
+      excludedOnly.kind === TypeReferenceKind.union
+        ? {
+            ...excludedOnly,
+            variants: excludedOnly.variants.map((variant) => ({
+              ...variant,
+              excludedTargets: ['python'],
+            })),
+          }
+        : excludedOnly;
+    const reader = new PythonTestValueTypeReader(definitions);
+    const template = definitions.get('Card')?.properties[0];
+    if (template === undefined) {
+      throw new Error('Card has a property');
+    }
+    const holder: TypeReference = {
+      kind: TypeReferenceKind.object,
+      properties: [
+        { ...template, wireName: 'size', isRequired: false, type: emptied },
+        { ...template, wireName: 'name', isRequired: true },
+      ],
+      additionalProperties: null,
+      isClosed: false,
+      composedModels: [],
+      unmergedTypes: [],
+      objectConstraints: null,
+      isNullable: false,
+      isEmptyObject: false,
+      nestedName: null,
+      hasArraySuffix: false,
+      namingOverrides: [],
+    };
+    const outcome = testValueDeriverService.derivePrunedValue(
+      reader.toWrittenType(holder),
+      'holder',
+      {
+        includesOptional: true,
+        model,
+        typeReader: reader,
+        isCoerced: false,
+        modelsInProgress: [],
+        findings: { shapes: [], subject: 'method spec.call', specPointer: null },
+      },
+      null,
+    );
+
+    expect(outcome.result === null ? null : service.writeValue(outcome.result)).toBe(
+      '{"name": "name"}',
+    );
+    expect(outcome.leftOut.map(({ cause }) => reader.rewordCause(cause).reason)).toEqual([
+      'a union every variant of which is excluded from Python',
+    ]);
   });
 
   it('takes no union variant excluded from Python (fix round 1, L2)', () => {

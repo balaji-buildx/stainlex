@@ -6,9 +6,14 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import type { IScalarComposition, ITestValueTypeReader } from '@stainlex/writer-kit';
+import type {
+  IScalarComposition,
+  ITestOmittedValue,
+  ITestValueTypeReader,
+} from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IPythonTestValueTypeReader } from '../interfaces/i-python-test-value-type-reader.js';
 import type { IPythonWrittenObject } from '../interfaces/i-python-written-object.js';
 
 /** An object's constraints when it states none (as sdk-model's `ObjectConstraintService` reads them). */
@@ -20,6 +25,15 @@ const noObjectConstraints: IObjectConstraintsModel = {
   forbiddenSets: [],
   composedRequired: [],
 };
+
+/**
+ * The deriver's reason for a property with no finite value (`TestValueFindingService.toPropertyValue`),
+ * which an optional union this reader emptied also gets.
+ */
+const noFiniteValueReason = 'a value with no finite value, such as a model that contains itself';
+
+/** The reason an optional union with no variant Python writes is left out for (fix round 2, n4). */
+const emptiedUnionReason = 'a union every variant of which is excluded from Python';
 
 /**
  * Reads Python's request types for the writer-kit test-value deriver (`ITestValueTypeReader`, task
@@ -43,9 +57,15 @@ const noObjectConstraints: IObjectConstraintsModel = {
  * left out rather than sent without it. A `readOnly` field is dropped whether required or not: the
  * mock spec drops it from `required` (T3).
  */
-export class PythonTestValueTypeReader implements ITestValueTypeReader {
+export class PythonTestValueTypeReader implements IPythonTestValueTypeReader {
   /** The definitions as Python writes them, by name, built once each. */
   private readonly writtenDefinitions = new Map<string, IModelDefinition>();
+
+  /** The deriver's reasons for required names this reader moved to `undeclaredRequired`, reworded. */
+  private readonly rewordedReasons = new Map<string, string>();
+
+  /** The optional properties whose union this reader emptied: every variant excluded from Python. */
+  private readonly emptiedUnionNames = new Set<string>();
 
   /**
    * @param modelsByName - the models the Python writer writes, by name
@@ -132,33 +152,73 @@ export class PythonTestValueTypeReader implements ITestValueTypeReader {
   }
 
   /**
+   * Gives a block the deriver words for a shape this reader rewrote its Python reason (fix round
+   * 2, n4): a required name the view moved to `undeclaredRequired` is not missing but excluded
+   * from Python, and an optional union the view emptied has no variant Python writes.
+   *
+   * @param cause - a value with no valid derivation, as the deriver gives it.
+   * @returns the value, reworded when this reader caused it.
+   */
+  rewordCause(cause: ITestOmittedValue): ITestOmittedValue {
+    const reworded = this.rewordedReasons.get(cause.reason);
+    if (reworded !== undefined) {
+      return { ...cause, reason: reworded };
+    }
+    const isEmptiedUnion =
+      cause.reason === noFiniteValueReason && this.emptiedUnionNames.has(cause.name);
+    return isEmptiedUnion ? { ...cause, reason: emptiedUnionReason } : cause;
+  }
+
+  /**
    * An object's properties as its `TypedDict` declares them, each type as Python writes it, and its
-   * constraints with each required property excluded from Python as a required name no property
-   * declares.
+   * constraints with each required property Python does not write (excluded from Python, or a
+   * union of excluded variants only) as a required name no property declares.
    */
   private toWrittenObject(source: IPythonWrittenObject): IPythonWrittenObject {
-    const excludedRequired = source.properties
-      .filter(({ isRequired, isReadOnly, excludedTargets }) => {
-        return isRequired && !isReadOnly && excludedTargets.includes(pythonTarget);
-      })
-      .map(({ wireName }) => wireName);
+    const written = source.properties
+      .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+      .map((property) => ({ ...property, type: this.toWrittenType(property.type) }));
+    const isEmptied = ({ type }: IPropertyModel): boolean =>
+      type.kind === TypeReferenceKind.union && type.variants.length === 0;
+    for (const { wireName } of written.filter(
+      (property) => isEmptied(property) && !property.isRequired,
+    )) {
+      this.emptiedUnionNames.add(wireName);
+    }
+    const unwrittenRequired = [
+      ...source.properties.filter(
+        ({ isRequired, isReadOnly, excludedTargets }) =>
+          isRequired && !isReadOnly && excludedTargets.includes(pythonTarget),
+      ),
+      ...written.filter((property) => property.isRequired && isEmptied(property)),
+    ].map(({ wireName }) => wireName);
     return {
-      properties: source.properties
-        .filter((property) => this.isPropertyWritten(property))
-        .map((property) => ({ ...property, type: this.toWrittenType(property.type) })),
+      properties: written.filter(
+        (property) => !property.isReadOnly && !unwrittenRequired.includes(property.wireName),
+      ),
       objectConstraints:
-        excludedRequired.length === 0
+        unwrittenRequired.length === 0
           ? source.objectConstraints
-          : this.addUndeclaredRequired(source.objectConstraints, excludedRequired),
+          : this.addUndeclaredRequired(source.objectConstraints, unwrittenRequired),
     };
   }
 
-  /** Constraints with more required names no property declares. */
+  /**
+   * Constraints with more required names no property declares, recording the deriver's reason for
+   * them (`FieldSelectionService.applyConstraints`) to reword when the object named none before.
+   */
   private addUndeclaredRequired(
     constraints: IObjectConstraintsModel | null,
     names: readonly string[],
   ): IObjectConstraintsModel {
     const current = constraints ?? noObjectConstraints;
+    if (current.undeclaredRequired.length === 0) {
+      const listed = names.join(', ');
+      this.rewordedReasons.set(
+        `an object whose required ${listed} no property declares`,
+        `an object whose required ${listed} Python's params type does not take (excluded from Python, or a union of excluded variants only)`,
+      );
+    }
     return { ...current, undeclaredRequired: [...current.undeclaredRequired, ...names] };
   }
 }

@@ -105,6 +105,39 @@ describe('TestValueDeriverService through a reader that knows no target (task 47
     ).toMatchObject({ code: testValueOmittedCode });
   });
 
+  it('marks the body fields minProperties needs required in the plain call too (task 474 fix round 2)', () => {
+    const template = findParameter(findMethod('list'), 'label');
+    const optional = (wireName: string): IParameterModel => ({
+      ...template,
+      wireName,
+      name: wireName,
+      isRequired: false,
+      isSoftRequired: false,
+    });
+    const constraints = {
+      minProperties: 1,
+      maxProperties: null,
+      undeclaredRequired: [],
+      requiredAlternatives: [],
+      forbiddenSets: [],
+      composedRequired: [],
+    };
+    const select = (includesOptional: boolean): Array<[string, boolean]> =>
+      testValueDeriverService
+        .selectParamsFields(
+          [optional('first'), optional('second')],
+          constraints,
+          buildPlainContext(model, includesOptional),
+        )
+        .result.map(({ wireName, isRequired }) => [wireName, isRequired]);
+
+    expect(select(false)).toEqual([['first', true]]);
+    expect(select(true)).toEqual([
+      ['first', true],
+      ['second', false],
+    ]);
+  });
+
   it('refuses a query list of objects (T15)', () => {
     const filter = findMethod('filter');
     const { type } = findParameter(filter, 'where');

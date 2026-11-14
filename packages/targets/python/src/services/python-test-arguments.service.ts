@@ -1,5 +1,12 @@
-import { type IMethodModel, type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IParameterModel,
+  ParameterLocation,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import type {
+  ITestOmittedValue,
   ITestValueContext,
   ITestValueModule,
   ITestValueOutcome,
@@ -18,12 +25,13 @@ import type { PythonTestValueService } from './python-test-value.service.js';
  *   context's `PythonTestValueTypeReader`, and written as Python (`PythonTestValueService`); a
  *   query value through `deriveQueryValue` (T15 and the comma-join rule), any other through
  *   `derivePrunedValue`; every parameter but a body field is one the mock coerces (D3 I2);
- * - the body fields are the ones the body's object keywords allow (`selectParamsFields`, T4). In the
- *   call with required params, every body field selected beside the required ones is one
- *   `minProperties` or a required alternative needs, so it is marked required there too: when it
- *   has no valid derivation the call is blocked, never sent below the keyword (fix round 1, L3);
- * - each type is read as Python's params side writes it (`PythonTestValueTypeReader.toWrittenType`),
- *   so no key the params `TypedDict` leaves out is sent (fix round 1, L2);
+ * - the body fields are the ones the body's object keywords allow (`selectParamsFields`, T4), a field
+ *   they need marked required in either call, so one with no valid derivation blocks the call and
+ *   is never left out below the keyword (fix rounds 1 and 2, L3);
+ * - each type is read as Python's params side writes it (`IPythonTestValueTypeReader.toWrittenType`),
+ *   so no key the params `TypedDict` leaves out is sent (fix round 1, L2), and a block that rewrite
+ *   caused gets its Python reason (`rewordCause`, fix round 2, n4); a required parameter excluded
+ *   from Python, which the signature drops, blocks the call (fix round 2, N2);
  * - an operation no test can pass against a mock (T16, T17, a stream, an unserved body) blocks the
  *   call before any value is derived (`findOperationSkip`); the Python runtime adds no reason of
  *   its own;
@@ -81,13 +89,21 @@ export class PythonTestArgumentsService {
     const outcome: ITestValueOutcome<IPythonTestArgument[]> = {
       result: [],
       leftOut: [],
-      blocking: [...selection.blocking],
+      blocking: [...this.listExcludedRequired(method, valueContext), ...selection.blocking],
     };
     for (const parameter of selection.result) {
       this.addArgument(parameter, valueContext, outcome);
     }
-    const { result, leftOut, blocking } = outcome;
-    return { arguments: result, isPositionalKeyword, leftOut, blocking };
+    const { typeReader } = context;
+    return {
+      arguments: outcome.result,
+      isPositionalKeyword,
+      leftOut: outcome.leftOut.map(({ wireName, cause }) => ({
+        wireName,
+        cause: typeReader.rewordCause(cause),
+      })),
+      blocking: outcome.blocking.map((cause) => typeReader.rewordCause(cause)),
+    };
   }
 
   /**
@@ -157,14 +173,11 @@ export class PythonTestArgumentsService {
       method.paramsObjectConstraints,
       context,
     );
-    const bodyFields = context.includesOptional
-      ? bodySelection.result
-      : bodySelection.result.map((parameter) => ({ ...parameter, isRequired: true }));
     const keywords = parameters
       .filter((parameter) => !this.isPositionalPath(parameter))
       .flatMap((parameter) => {
         if (isBody(parameter)) {
-          return bodyFields.filter(({ wireName }) => wireName === parameter.wireName);
+          return bodySelection.result.filter(({ wireName }) => wireName === parameter.wireName);
         }
         return parameter.isRequired || context.includesOptional ? [parameter] : [];
       });
@@ -217,27 +230,66 @@ export class PythonTestArgumentsService {
     const parameterContext = this.locateParameter(parameter, context);
     const shapes = parameterContext.findings?.shapes ?? [];
     const shapeCount = shapes.length;
-    const { testValueDeriverService, parts } = this.testValueModule;
-    const { type, name, example } = parameter;
-    const outcome =
-      parameter.location === ParameterLocation.query
-        ? testValueDeriverService.deriveQueryValue(type, name, parameterContext, example)
-        : testValueDeriverService.derivePrunedValue(type, name, parameterContext, example);
-    const finding = shapes[shapeCount];
+    const outcome = this.deriveOutcome(parameter, parameterContext);
+    const findingDescription = shapes[shapeCount]?.description ?? null;
     const hasValue = outcome.result !== null || outcome.blocking.length > 0;
-    if (finding === undefined && hasValue) {
+    if (findingDescription === null && hasValue) {
       return outcome;
     }
-    const reason =
-      finding === undefined
-        ? 'a type with no finite value'
-        : `a value no test can send (${finding.description})`;
-    const cause = parts.testValueFindingService.toOmittedValue(
+    const cause = this.testValueModule.parts.testValueFindingService.toOmittedValue(
       parameter.wireName,
-      reason,
+      this.describeNoValue(parameter.type, findingDescription),
       parameterContext,
     );
     return { result: null, leftOut: [], blocking: [cause] };
+  }
+
+  /** Derives and prunes a parameter's value: a query value through `deriveQueryValue` (T15). */
+  private deriveOutcome(
+    parameter: IParameterModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<TestValue | null> {
+    const { testValueDeriverService } = this.testValueModule;
+    const { type, name, example } = parameter;
+    return parameter.location === ParameterLocation.query
+      ? testValueDeriverService.deriveQueryValue(type, name, context, example)
+      : testValueDeriverService.derivePrunedValue(type, name, context, example);
+  }
+
+  /**
+   * Says why a parameter has no value, worded to follow `is`: the finding the deriver recorded, a
+   * union every variant of which is excluded from Python, or a type with no finite value.
+   */
+  private describeNoValue(type: TypeReference, findingDescription: string | null): string {
+    if (findingDescription !== null) {
+      return `a value no test can send (${findingDescription})`;
+    }
+    const isEmptiedUnion = type.kind === TypeReferenceKind.union && type.variants.length === 0;
+    return isEmptiedUnion
+      ? 'a union every variant of which is excluded from Python'
+      : 'a type with no finite value';
+  }
+
+  /**
+   * The required parameters excluded from Python, each a value with no valid derivation: the
+   * Python signature drops them (`ResourceMethodPartsService`, `ParamsFileService`), so no call can
+   * send them, and a call without one breaks the operation's `required` (fix round 2, N2).
+   */
+  private listExcludedRequired(
+    method: IMethodModel,
+    context: ITestValueContext,
+  ): ITestOmittedValue[] {
+    return method.parameters
+      .filter(
+        ({ isRequired, excludedTargets }) => isRequired && excludedTargets.includes(pythonTarget),
+      )
+      .map((parameter) =>
+        this.testValueModule.parts.testValueFindingService.toOmittedValue(
+          parameter.wireName,
+          'a required parameter excluded from Python, which the SDK method does not take',
+          this.locateParameter(parameter, context),
+        ),
+      );
   }
 
   /**

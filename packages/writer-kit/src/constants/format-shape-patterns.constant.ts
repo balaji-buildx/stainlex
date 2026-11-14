@@ -32,9 +32,11 @@ export const formatShapePatterns: ReadonlyMap<string, RegExp> = new Map([
  * @remarks
  * `formatShapePatterns` is looser on purpose, so it only ever refuses a value the mock refuses; an
  * example needs the opposite, a value the mock accepts, so it is judged by these. `date` and
- * `date-time` are the `fastFormats` patterns: the `full` mode also checks that the date exists,
- * which these patterns do not (a day 31 of a 30-day month passes them), so `hasExistingDate` checks
- * it beside them. `uuid` and `ipv4` are the same in both modes. `email`, `hostname`, `ipv6`, `uri`
+ * `date-time` are the `fastFormats` patterns, with `date-time`'s hour bounded to `00`-`23` as the
+ * `full` mode's `time()` bounds it (`formats.js:94-105`, fix round 2, N1; the `23:59:60` branch is
+ * kept). The `full` mode also checks that the date exists, which these patterns do not (a day 31 of
+ * a 30-day month passes them), so `hasExistingDate` checks it beside them. The `full` mode accepts a
+ * `date-time` with no zone, which this pattern refuses: only ever stricter. `uuid` and `ipv4` are the same in both modes. `email`, `hostname`, `ipv6`, `uri`
  * and `byte` are the `fullFormats` rules, copied from `dist/formats.js` (task 474 fix round 1):
  * `uri` folds the `NOT_URI_FRAGMENT` test (a `/` or a `:`) into a lookahead, and `byte` drops the
  * `gm` flags, which change nothing for a value of one line. Every format `formatShapePatterns`
@@ -44,7 +46,7 @@ export const exactFormatPatterns: ReadonlyMap<string, RegExp> = new Map([
   ['date', /^\d\d\d\d-[0-1]\d-[0-3]\d$/],
   [
     'date-time',
-    /^\d\d\d\d-[0-1]\d-[0-3]\d[t\s](?:[0-2]\d:[0-5]\d:[0-5]\d|23:59:60)(?:\.\d+)?(?:z|[+-]\d\d(?::?\d\d)?)$/i,
+    /^\d\d\d\d-[0-1]\d-[0-3]\d[t\s](?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d|23:59:60)(?:\.\d+)?(?:z|[+-]\d\d(?::?\d\d)?)$/i,
   ],
   ['uuid', /^(?:urn:uuid:)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i],
   ['ipv4', /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/],

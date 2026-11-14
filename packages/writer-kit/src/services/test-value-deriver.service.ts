@@ -211,8 +211,12 @@ export class TestValueDeriverService implements ITestValueRenderer {
    * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
    * @param context - whether optional fields are filled, and where the findings are collected.
    * @returns the fields to fill, in the order given, a field the body's keywords need marked
-   *   `isRequired` (D4 review M2); when no selection satisfies the body (rulings D2-c, D4-b),
-   *   the body as the value with no valid derivation that blocks the test (D4).
+   *   `isRequired` (D4 review M2): in the test with optional params the fields `markNeeded` marks,
+   *   and in the test with required params alone every selected field beside the required ones,
+   *   which only `minProperties` or a required alternative selects there (task 474 fix round 2), so
+   *   a needed field with no valid derivation blocks the test rather than being left out; when no
+   *   selection satisfies the body (rulings D2-c, D4-b), the body as the value with no valid
+   *   derivation that blocks the test (D4).
    */
   selectParamsFields(
     fields: readonly IParameterModel[],
@@ -233,7 +237,8 @@ export class TestValueDeriverService implements ITestValueRenderer {
     );
     const result = fields.flatMap((parameter) => {
       const field = selection.fields.find(({ wireName }) => wireName === parameter.wireName);
-      const isNeeded = field?.isRequired === true && !isParameterRequiredInSignature(parameter);
+      const isSelectedAsNeeded = field?.isRequired === true || !context.includesOptional;
+      const isNeeded = isSelectedAsNeeded && !isParameterRequiredInSignature(parameter);
       return field === undefined ? [] : [isNeeded ? { ...parameter, isRequired: true } : parameter];
     });
     const blocking =

@@ -170,6 +170,36 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
     expect(rules).not.toContain('def test_method_tune');
   });
 
+  it('leaves a method untested when a required parameter is excluded from Python (fix round 2, N2)', async () => {
+    const excluded = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name !== 'encoded'
+            ? method
+            : {
+                ...method,
+                parameters: method.parameters.map((parameter) =>
+                  parameter.name === 'payload'
+                    ? { ...parameter, excludedTargets: ['python'] }
+                    : parameter,
+                ),
+              },
+        ),
+      })),
+    };
+    const omissions = createTestPythonModule()
+      .pythonWriter.inspect(excluded)
+      .warnings.filter(({ description }) => description.includes('rules.encoded'));
+    const rules = contentOf(await writeSdk(excluded), 'tests/api_resources/test_rules.py');
+
+    expect(omissions.map(({ description }) => description)).toEqual([
+      'parameter payload of method rules.encoded: its Python tests are left out, because payload is a required parameter excluded from Python, which the SDK method does not take',
+    ]);
+    expect(rules).not.toContain('def test_method_encoded');
+  });
+
   it('honours every object keyword the deriver lifted: maxProperties, forbidden sets, alternatives', () => {
     const rules = contentOf(files, 'tests/api_resources/test_rules.py').split(
       'class TestAsyncRules',
