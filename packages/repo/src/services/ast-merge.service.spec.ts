@@ -320,6 +320,20 @@ describe('AstMergeService', () => {
       const theirs = file('fn alpha 1', '', 'fn gamma 1', '', 'fn beta 1');
       expect(merge(three, ours, theirs).merged).toBeNull();
     });
+
+    it('leaves a declaration added after a statement unresolved when the other side gives the skeleton', () => {
+      const withStatement = file('fn alpha 1', '', 'run setup', '', 'fn beta 1');
+      const ours = file('fn alpha 1', '', 'run setup', '', 'fn custom 1', '', 'fn beta 1');
+      const theirs = file('fn alpha 1', '', 'run setup --flag', '', 'fn beta 1');
+      expect(merge(withStatement, ours, theirs).merged).toBeNull();
+    });
+
+    it('leaves a declaration added first, before a statement, unresolved when the other side gives the skeleton', () => {
+      const withStatement = file('run header', 'run setup', '', 'fn beta 1');
+      const ours = file('run header', 'fn custom 1', 'run setup', '', 'fn beta 1');
+      const theirs = file('run header', 'run setup --flag', '', 'fn beta 1');
+      expect(merge(withStatement, ours, theirs).merged).toBeNull();
+    });
   });
 
   describe('imports', () => {

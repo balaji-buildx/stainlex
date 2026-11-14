@@ -21,7 +21,9 @@ import type { MergeOutlineService } from './merge-outline.service.js';
  *   other side's changes are spliced into; when both changed them differently, it is a conflict.
  * - **Placement.** A member only the other side added goes right after the nearest member before
  *   it, in that side's order, that the skeleton has; when nothing comes before it, before the
- *   skeleton's first member.
+ *   skeleton's first member. It is placed only when, on its own side, nothing but whitespace lies
+ *   between it and the neighbour it is placed by; otherwise it is a conflict, because placing it
+ *   would move it across a statement or comment.
  * - Any conflict leaves the whole file unresolved, never guessed (P5).
  */
 export class DeclarationMergeService {
@@ -194,33 +196,72 @@ export class DeclarationMergeService {
    * @param sides - the three versions.
    * @param settled - receives the names of the members added or deleted.
    * @returns the units to insert, by the primary member they follow; or `null` when the primary
-   *   side deleted a member the secondary side edited.
+   *   side deleted a member the secondary side edited, or an added member cannot be placed without
+   *   moving it across text outside the members.
    */
   private planInsertions(sides: IMergeScopeSides, settled: string[]): Map<string, string[]> | null {
     const baseMembers = this.outlines.indexMembers(sides.base);
     const primaryMembers = this.outlines.indexMembers(sides.primary);
     const insertions = new Map<string, string[]>();
     let anchor = '';
-    for (const member of sides.secondary.children) {
-      const { key } = member.declaration;
-      const base = baseMembers.get(key);
-      if (primaryMembers.has(key)) {
-        anchor = key;
-      } else if (
-        base !== undefined &&
-        this.outlines.readUnit(base) !== this.outlines.readUnit(member)
-      ) {
-        return null;
-      } else {
-        settled.push(member.qualifiedName);
-        this.addInsertion(
-          insertions,
-          anchor,
-          base === undefined ? this.outlines.readUnit(member) : '',
-        );
+    for (const [index, member] of sides.secondary.children.entries()) {
+      const base = baseMembers.get(member.declaration.key);
+      if (primaryMembers.has(member.declaration.key)) {
+        anchor = member.declaration.key;
+        continue;
       }
+      const unit =
+        base === undefined
+          ? this.readAttachedUnit(sides.secondary.children, index, member, anchor)
+          : this.readDeletedUnit(base, member);
+      if (unit === null) {
+        return null;
+      }
+      settled.push(member.qualifiedName);
+      this.addInsertion(insertions, anchor, unit);
     }
     return insertions;
+  }
+
+  /**
+   * Settles a member the primary side deleted.
+   *
+   * @param base - the base version's member.
+   * @param member - the secondary version's member.
+   * @returns empty (nothing to insert) when the secondary side left it as the base had it;
+   *   otherwise `null`, a delete versus an edit.
+   */
+  private readDeletedUnit(base: IMergeNode, member: IMergeNode): string | null {
+    return this.outlines.readUnit(base) === this.outlines.readUnit(member) ? '' : null;
+  }
+
+  /**
+   * Reads the unit of a member only the secondary side added, when it can be placed by its anchor:
+   * in the secondary version, nothing but whitespace lies between it and the neighbour it is placed
+   * by (the previous sibling, or for a member placed first, the next one). Otherwise placing it
+   * would move it across a statement or comment, which can change what the code does.
+   *
+   * @param siblings - the secondary version's members.
+   * @param index - the member's place among them.
+   * @param member - the member.
+   * @param anchor - the primary member it follows; empty for before the first.
+   * @returns the unit; or `null` when it cannot be placed.
+   */
+  private readAttachedUnit(
+    siblings: readonly IMergeNode[],
+    index: number,
+    member: IMergeNode,
+    anchor: string,
+  ): string | null {
+    const isPlacedFirst = anchor === '';
+    const neighbour = siblings[isPlacedFirst ? index + 1 : index - 1];
+    if (neighbour === undefined) {
+      return null;
+    }
+    const between = isPlacedFirst
+      ? member.source.slice(member.declaration.end, neighbour.unitStart)
+      : member.source.slice(neighbour.declaration.end, member.unitStart);
+    return between === '' ? this.outlines.readUnit(member) : null;
   }
 
   /**
