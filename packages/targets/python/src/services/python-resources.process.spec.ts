@@ -12,6 +12,7 @@ import {
   PYTHON_VERSION,
   renderInstallRequirements,
   requirePythonWheelhouse,
+  resolvePythonEnvironment,
 } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { execFileText } from '../../test/python-process.js';
@@ -40,14 +41,11 @@ async function installPython(root: string, pydanticMajor: 1 | 2): Promise<string
   const requirements = join(root, `requirements-${pydanticMajor}.txt`);
   writeFileSync(requirements, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, root);
-  await execFileText(uv, [
-    'venv',
-    '--offline',
-    '--no-python-downloads',
-    '--python',
-    PYTHON_VERSION,
-    environment,
-  ]);
+  await execFileText(
+    uv,
+    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
+    { env: new EnvService().resolveChildEnvironment(resolvePythonEnvironment(repositoryRoot)) },
+  );
   const python = join(environment, venvPython);
   await execFileText(uv, [
     'pip',
