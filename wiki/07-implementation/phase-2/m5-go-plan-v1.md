@@ -212,6 +212,7 @@ Top-level param structs end `Param` or `Params`. Snapshot; a Go test marshals an
 `param.Null` as `null`. Commit: `feat(target-go): v2 params`.
 
 ### Task 450: v2 services (L)
+- **Dated 2026-11-14 (controller, from the 448 re-review).** 450 registers `Client` and each `<X>Service` with 448's `NameCollisionService`: a resource named `get`, `options` or `execute` clashes with `Client`'s `Get`/`Options`/`Execute`, and a method named `options` clashes with a service's `Options` field. Each clash is a refused shape with a test.
 *Depends on:* 449.
 `service-file.service.ts`: value services `<Resource>Service`/`New<Resource>Service(opts...)` with the doc paragraph;
 methods `(ctx, params, opts...)`; a missing path parameter returns an error; `NewStreaming`; `ListAutoPaging`;
