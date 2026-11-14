@@ -33,8 +33,8 @@ async function loadShipped(key: string): Promise<ILoadedScenario> {
     shippedScenariosRoot,
     shippedFixturesRoot,
     new Map([
-      ['python', ['default']],
-      ['typescript', ['default']],
+      ['python', { buildVariants: ['default'], runVariants: ['sync', 'async'] }],
+      ['typescript', { buildVariants: ['default'], runVariants: ['default'] }],
     ]),
   );
   const found = loaded.find(({ row, id }) => `${row}/${id}` === key);

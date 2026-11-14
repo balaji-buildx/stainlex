@@ -113,7 +113,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
       await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' }),
     );
     writeFiles(root, pythonConformanceDriver.files(model));
-    python = installPython(root, 2);
+    python = await installPython(root, 2);
     const sitePackages = execFileSync(
       python,
       ['-I', '-c', 'import sysconfig; print(sysconfig.get_paths()["purelib"])'],
