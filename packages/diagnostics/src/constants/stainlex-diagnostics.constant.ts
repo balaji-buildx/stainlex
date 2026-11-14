@@ -98,6 +98,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Release/UnsupportedOption', allowedSeverities: [DiagnosticSeverity.error], owner: 'F38' },
   { code: 'Release/ExtraFileNotUpdated', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F38' },
   { code: 'Release/TitleVersionInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F38' },
+  { code: 'Release/TitleVersionBelowComputed', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F38' },
   { code: 'Release/ExtraFileMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F38' },
   { code: 'Release/ComputedVersionMarkerMissing', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F38' },
   { code: 'Release/ExtraFileNotListed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F38' },

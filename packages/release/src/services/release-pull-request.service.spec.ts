@@ -288,6 +288,23 @@ describe('ReleasePullRequestService', () => {
     expect(listFindings()).toEqual([]);
   });
 
+  it('releases an override below a later computed version, with a Warning naming both', async () => {
+    await runRelease(sourceAt('1.3.0'));
+    await editTitle('release: 1.4.1');
+    await runRelease(sourceAt('1.3.0'));
+
+    const version = await runRelease(
+      sourceAt('1.3.0', { commits: [commit('feat', 'a'), commit('fix', 'b', true)] }),
+    );
+
+    expect(version).toBe('1.4.1');
+    expect(api.listPulls('o', 'r')[0]?.title).toBe('release: 1.4.1');
+    expect(listFindings()).toEqual(['Release/TitleVersionBelowComputed warning']);
+    expect(collector.list()[0]?.message).toContain('#1');
+    expect(collector.list()[0]?.message).toContain('1.4.1');
+    expect(collector.list()[0]?.message).toContain('2.0.0');
+  });
+
   it('re-applies an override edited again after the marker was lost', async () => {
     await runRelease(sourceAt('1.2.3'));
     await editTitle('release: 3.0.0');

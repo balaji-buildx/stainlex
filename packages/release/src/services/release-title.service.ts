@@ -22,7 +22,9 @@ const computedVersionPattern = new RegExp(`<!-- ${computedVersionMarker} (\\S+) 
  * - a valid version above the manifest's wins, and stays on later runs (the line records the
  *   computed version, not the chosen one); anything else raises `Release/TitleVersionInvalid`
  *   (Error) and the computed version is kept. A version equal to the manifest's is refused, as it
- *   was released already.
+ *   was released already. An override below the version the commits now ask for (a break landed
+ *   after the edit) is still released, as the person's choice, with
+ *   `Release/TitleVersionBelowComputed` (Warning) naming the PR and both versions.
  * - The line is never guessed. When it is missing, the computed version is released and
  *   `Release/ComputedVersionMarkerMissing` (Warning) names the PR and says any title override was
  *   dropped. Nothing else in the body can tell a person's edit from stainlex's own earlier render
@@ -69,20 +71,21 @@ export class ReleaseTitleService {
     if (titleVersion === lastComputed) {
       return context.computedVersion;
     }
-    return this.resolveEditedTitle(openRequest.title, titleVersion, context, collector);
+    return this.resolveEditedTitle(openRequest, titleVersion, context, collector);
   }
 
   /**
    * Checks a title a person edited.
    *
-   * @param title - the PR's title.
-   * @param titleVersion - its version, or `null` when it does not fit the pattern.
+   * @param openRequest - the open release PR.
+   * @param titleVersion - its title's version, or `null` when it does not fit the pattern.
    * @param context - the resolved inputs.
-   * @param collector - receives `Release/TitleVersionInvalid` when it cannot win.
+   * @param collector - receives `Release/TitleVersionInvalid` when it cannot win, and
+   *   `Release/TitleVersionBelowComputed` (Warning) when it wins below the computed version.
    * @returns the title's version, or the computed one when it cannot win.
    */
   private resolveEditedTitle(
-    title: string,
+    openRequest: IReviewRequest,
     titleVersion: string | null,
     context: IReleaseTitleContext,
     collector: DiagnosticCollector,
@@ -92,10 +95,14 @@ export class ReleaseTitleService {
         ? 'does not fit the pull-request-title-pattern'
         : this.findTitleVersionProblem(titleVersion, context.currentVersion);
     if (problem !== null) {
-      this.raiseTitleVersionInvalid(collector, title, context.computedVersion, problem);
+      this.raiseTitleVersionInvalid(collector, openRequest.title, context.computedVersion, problem);
       return context.computedVersion;
     }
-    return titleVersion ?? context.computedVersion;
+    const override = titleVersion ?? context.computedVersion;
+    if (this.versions.compareVersions(override, context.computedVersion) < 0) {
+      this.raiseBelowComputed(collector, openRequest, override, context.computedVersion);
+    }
+    return override;
   }
 
   /**
@@ -162,6 +169,41 @@ export class ReleaseTitleService {
   }
 
   /**
+   * Raises `Release/TitleVersionBelowComputed` (Warning): the person's override is released although
+   * the commits now ask for more, for example a break landed after the title was edited.
+   *
+   * @param collector - the run's collector.
+   * @param openRequest - the PR whose title carries the override.
+   * @param override - the title's version, which is released.
+   * @param computedVersion - the higher version the commits ask for.
+   */
+  private raiseBelowComputed(
+    collector: DiagnosticCollector,
+    openRequest: IReviewRequest,
+    override: string,
+    computedVersion: string,
+  ): void {
+    collector.add({
+      code: 'Release/TitleVersionBelowComputed',
+      severity: DiagnosticSeverity.warning,
+      message: `The release PR ${this.formatRequestName(openRequest)} is titled at ${override}, below the computed version ${computedVersion}; ${override} is released, as the person who edited the title chose it.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: `Edit the title to ${computedVersion} or higher if the commits since the edit should change the version.`,
+    });
+  }
+
+  /**
+   * Names a PR for a diagnostic.
+   *
+   * @param openRequest - the PR.
+   * @returns `#<id>`, followed by ` (<url>)` when the host has a web page for it.
+   */
+  private formatRequestName(openRequest: IReviewRequest): string {
+    return `#${openRequest.id}${openRequest.url === null ? '' : ` (${openRequest.url})`}`;
+  }
+
+  /**
    * Raises `Release/ComputedVersionMarkerMissing` (Warning), naming the PR.
    *
    * @param collector - the run's collector.
@@ -173,7 +215,7 @@ export class ReleaseTitleService {
     openRequest: IReviewRequest,
     computedVersion: string,
   ): void {
-    const name = `#${openRequest.id}${openRequest.url === null ? '' : ` (${openRequest.url})`}`;
+    const name = this.formatRequestName(openRequest);
     collector.add({
       code: 'Release/ComputedVersionMarkerMissing',
       severity: DiagnosticSeverity.warning,
