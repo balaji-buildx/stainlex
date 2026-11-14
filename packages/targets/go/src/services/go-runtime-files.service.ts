@@ -74,6 +74,23 @@ export class GoRuntimeFilesService {
   }
 
   /**
+   * Lists the names the runtime's root-package files declare, for the name-clash check: the
+   * generated types share that package.
+   *
+   * @param surface - the SDK's surface.
+   * @returns the names, in path and source order.
+   */
+  listRootDeclaredNames(surface: GoSurface): string[] {
+    return this.listRuntimeFiles(surface)
+      .filter(({ path }) => path.endsWith('.go') && !path.includes('/'))
+      .flatMap(({ sourcePath }) =>
+        this.goSourceService.listTopLevelNames(
+          readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n'),
+        ),
+      );
+  }
+
+  /**
    * The files the runtime layers of one surface ship, by their path in the SDK, sorted. Go test
    * files are left out.
    *

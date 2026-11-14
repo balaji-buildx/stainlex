@@ -285,6 +285,7 @@ UNCONFIRMED (item 8). A parity fixture must pin the vintage it was derived from.
   re-unmarshalling the raw JSON, `RawJSON()` and `UnmarshalJSON`. A shared nested object becomes an implicit
   sub-union. Primitive variants are `OfString string` with tag `json:",inline"`. The registration is
   `apijson.RegisterUnion` with the discriminator key `"type"` and one `apijson.Discriminator[V]` per variant (A:message.go:1436-1640, 2735-2746@80df704).
+  *Correction, 2026-11-14:* that is a params union; no response union is registered ([part 5](go-output-observed-v1-5.md#corrections-to-part-1)).
 - Enums: the type and a const block, with **no** `IsKnown` (none of the H instance file's enums has one). The
   property doc ends `Any of "a", "b".` Enum types seen: `InstanceNewParamsHypervisor` with constants such as
   `InstanceNewParamsHypervisorCloudHypervisor` (H:instance.go:1570-1578@8dd4897).
@@ -392,6 +393,7 @@ Each item follows the D38 rule: stainlex does not guess it, and F23 either settl
 
 - [Go output observed, continued](go-output-observed-v1-2.md): the skeleton's runtime files and their evidence (2026-11-12).
 - [Go output observed, part 3](go-output-observed-v1-3.md): the M5b evidence and the design §5 verdicts (2026-11-13).
+- [Go output observed, part 5](go-output-observed-v1-5.md): the v2 responses (2026-11-14). It corrects this page's v2 union registration and settles UNCONFIRMED item 6.
 - [Go target](targets/go.md) and [F23](../02-spec/f23-go.md): the target's keys and the feature that builds this.
 - [TypeScript output observed](typescript-output-observed.md): the style model for this page.
 - [M4 design](../07-implementation/phase-2/m4-design-v1.md): the provenance rule and the fixed runtime set.

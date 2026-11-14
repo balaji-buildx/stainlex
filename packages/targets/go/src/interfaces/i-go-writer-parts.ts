@@ -1,6 +1,7 @@
 import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import type { GoBehaviourWarningService } from '../services/go-behaviour-warning.service.js';
+import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
@@ -25,6 +26,8 @@ export interface IGoWriterParts {
   goClientFileService: GoClientFileService;
   /** Writes each resource's file on v2. */
   goResourceFileService: GoResourceFileService;
+  /** Writes `shared/constant/constants.go` on v2. */
+  constantFileService: ConstantFileService;
   /** Writes the type files on v1. */
   v1ResourceFileService: V1ResourceFileService;
   /** Ships the runtime. */

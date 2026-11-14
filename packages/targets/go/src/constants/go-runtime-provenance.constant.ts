@@ -90,7 +90,6 @@ const v2IdenticalPaths: readonly string[] = [
   'internal/apiquery/richparam.go',
   'internal/apiquery/tag.go',
   'internal/encoding/json/sentinel/null.go',
-  'internal/encoding/json/shims/shims.go',
   'packages/param/null.go',
   'packages/param/option.go',
   'packages/param/param.go',
@@ -130,6 +129,14 @@ const v2VendoredGoJsonFiles: ReadonlyMap<string, boolean> = new Map([
   ['tags.go', false],
 ]);
 
+/**
+ * Notes on vendored files whose clause needs one (task 447 review, M1): `indent.go` is admitted
+ * under clause (b) for H's `appendCompact` edit, which ships in `opt.go`, so Go's file is unchanged.
+ */
+const v2VendoredGoJsonNotes: ReadonlyMap<string, string> = new Map([
+  ['indent.go', " (shipped unchanged: H's appendCompact edit is carried by opt.go)"],
+]);
+
 /** The v2 layer (`runtime/v2/`): still the walking skeleton's H files until task 446. */
 const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   {
@@ -159,9 +166,14 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   })),
   ...[...v2VendoredGoJsonFiles].map(([name, changedByH]) => ({
     path: `internal/encoding/json/${name}`,
-    citation: `Go 1.24.0 src/encoding/json/${name} (vendored); H internal/encoding/json/${name}${hypeman}; A internal/encoding/json/${name}${anthropic}`,
+    citation: `Go 1.24.0 src/encoding/json/${name} (vendored); H internal/encoding/json/${name}${hypeman}; A internal/encoding/json/${name}${anthropic}${v2VendoredGoJsonNotes.get(name) ?? ''}`,
     clause: changedByH ? RuntimeAdmissionClause.b : RuntimeAdmissionClause.a,
   })),
+  {
+    path: 'internal/encoding/json/shims/shims.go',
+    citation: `H internal/encoding/json/shims/shims.go${hypeman}; A internal/encoding/json/shims/shims.go${anthropic} (only the package's role and the two functions the vendored decoder calls are taken from H, the bodies written fresh: task 447 review, M3)`,
+    clause: RuntimeAdmissionClause.a,
+  },
   {
     path: 'internal/encoding/json/LICENSE',
     citation:

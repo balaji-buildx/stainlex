@@ -2,7 +2,6 @@ import {
   type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
-  type INamingOverrideModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
   ModelWireUse,
@@ -19,7 +18,7 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
 import { goV1StringFormats } from '../constants/go-v1-string-formats.constant.js';
-import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
@@ -32,9 +31,6 @@ const paramUnionSuffix = 'UnionParam';
 
 /** The catalogued Note for a name Go does not allow (stainless-diagnostics, F23). */
 const nameNotAllowedCode = 'Go/NameNotAllowed';
-
-/** What a declared object model's params form is named with (L:accountholder.go:679@008aeaf). */
-const paramFormSuffix = 'Param';
 
 /**
  * Writes the Go types of the v1 surface, and says which it cannot write yet: one rule for the
@@ -142,7 +138,7 @@ export class V1TypeService {
    * @returns for example `AddressUpdateParam`.
    */
   toParamFormName(modelName: string): string {
-    return `${modelName}${paramFormSuffix}`;
+    return this.goTypeService.toParamFormName(modelName);
   }
 
   /**
@@ -263,17 +259,7 @@ export class V1TypeService {
     enumName: string,
     context: IGoTypeContext,
   ): string[] | null {
-    const isPlain =
-      type.primitive === PrimitiveKind.string &&
-      !type.isNominal &&
-      !this.hasGoNamingOverride(type.namingOverrides) &&
-      type.members.every(({ name }) => name === null);
-    const names = type.members.map(({ value }) =>
-      this.goNamingService.toEnumConstantName(enumName, String(value), context.namingContext),
-    );
-    const written = names.filter((name): name is string => name !== null);
-    const isNamed = written.length === names.length && new Set(written).size === written.length;
-    return isPlain && isNamed && written.length > 0 ? written : null;
+    return this.goTypeService.toEnumConstantNames(type, enumName, context);
   }
 
   /**
@@ -285,21 +271,21 @@ export class V1TypeService {
    *   embedded field is written), additional properties, or a non-object type other than a written
    *   string enum or union.
    */
-  resolveModelKind(definition: IModelDefinition, context: IGoTypeContext): GoV1ModelKind | null {
+  resolveModelKind(definition: IModelDefinition, context: IGoTypeContext): GoModelKind | null {
     const type = definition.nonObjectType;
     if (this.isComposedModel(definition)) {
       return null;
     }
     if (type === null) {
-      return GoV1ModelKind.object;
+      return GoModelKind.object;
     }
     if (type.kind === TypeReferenceKind.enum) {
       const names = this.toEnumConstantNames(type, definition.name, context);
-      return names === null || type.isNullable ? null : GoV1ModelKind.enum;
+      return names === null || type.isNullable ? null : GoModelKind.enum;
     }
     return type.kind === TypeReferenceKind.union &&
       this.isWrittenUnionModel(definition, type, context)
-      ? GoV1ModelKind.union
+      ? GoModelKind.union
       : null;
   }
 
@@ -408,7 +394,7 @@ export class V1TypeService {
       definition.composedModels.length > 0 ||
       definition.unmergedTypes.length > 0 ||
       definition.additionalProperties !== null ||
-      this.hasGoNamingOverride(definition.namingOverrides)
+      this.goTypeService.hasGoNamingOverride(definition.namingOverrides)
     );
   }
 
@@ -437,7 +423,7 @@ export class V1TypeService {
     );
     return (
       type.discriminatorProperty === null &&
-      !this.hasGoNamingOverride(type.namingOverrides) &&
+      !this.goTypeService.hasGoNamingOverride(type.namingOverrides) &&
       variants.length >= 2 &&
       new Set(keys).size === keys.length
     );
@@ -457,7 +443,7 @@ export class V1TypeService {
     return (
       definition?.nonObjectType === null &&
       definition.wireUse !== ModelWireUse.request &&
-      this.resolveModelKind(definition, context) === GoV1ModelKind.object
+      this.resolveModelKind(definition, context) === GoModelKind.object
     );
   }
 
@@ -497,7 +483,7 @@ export class V1TypeService {
   private toModelType(name: string, isParams: boolean, context: IGoTypeContext): string | null {
     const definition = this.findModel(name, context);
     const kind = definition === undefined ? null : this.resolveModelKind(definition, context);
-    if (kind === GoV1ModelKind.enum) {
+    if (kind === GoModelKind.enum) {
       return name;
     }
     const unusedSide = isParams ? ModelWireUse.response : ModelWireUse.request;
@@ -508,15 +494,10 @@ export class V1TypeService {
   }
 
   /** A union or object model's name on one side: `…Union`/`…UnionParam`, or the name/`…Param`. */
-  private toSideName(name: string, kind: GoV1ModelKind, isParams: boolean): string {
-    if (kind === GoV1ModelKind.union) {
+  private toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
+    if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }
     return isParams ? this.toParamFormName(name) : name;
-  }
-
-  /** Whether a schema carries a Go `x-stainless-naming` override, which no pin shows. */
-  private hasGoNamingOverride(overrides: readonly INamingOverrideModel[]): boolean {
-    return overrides.some(({ target }) => target === goTarget);
   }
 }

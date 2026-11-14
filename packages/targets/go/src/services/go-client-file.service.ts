@@ -28,6 +28,12 @@ const fixedCloneFields: ReadonlyArray<readonly string[]> = [
 ];
 
 /**
+ * The names the client section of `client.go` declares (`buildClientSlot`), for the name-clash
+ * check (H:client.go:16-73@8dd4897).
+ */
+const clientDeclaredNames: readonly string[] = ['Client', 'DefaultClientOptions', 'NewClient'];
+
+/**
  * Writes the client's files and the client parts of the runtime templates: `go.mod`,
  * `internal/version.go`, `aliases.go`, and the `client.go`, `requestconfig.go` and
  * `requestoption.go` slots, each in the v2 shape of the reference SDK (H, hypeman-go v0.21.0,
@@ -102,21 +108,43 @@ export class GoClientFileService {
    * @returns the file.
    */
   buildAliasesFile(context: IGoSdkContext): IOutputFile {
-    const imports = [`${context.modulePath}/internal/apierror`];
-    const declarations = ['type Error = apierror.Error'];
-    if (context.namingContext.surface === GoSurface.v2) {
-      imports.push(`${context.modulePath}/packages/param`);
-      declarations.unshift(
-        '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
-        '// aliased to make [param.APIObject] private when embedding\ntype paramObj = param.APIObject',
-      );
-    }
+    const isV2 = context.namingContext.surface === GoSurface.v2;
     const file = this.goSourceRenderer.renderFile({
       packageName: context.packageName,
-      imports,
-      declarations,
+      imports: [
+        `${context.modulePath}/internal/apierror`,
+        ...(isV2 ? [`${context.modulePath}/packages/param`] : []),
+      ],
+      declarations: this.listAliasDeclarations(context.namingContext.surface),
     });
     return { path: 'aliases.go', content: `${context.header}${file}` };
+  }
+
+  /**
+   * Lists the names `aliases.go` and the client section of `client.go` declare in the root package,
+   * for the name-clash check.
+   *
+   * @param surface - the SDK's surface.
+   * @returns the names.
+   */
+  listRootDeclaredNames(surface: GoSurface): string[] {
+    return [
+      ...this.goSourceService.listTopLevelNames(this.listAliasDeclarations(surface).join('\n')),
+      ...clientDeclaredNames,
+    ];
+  }
+
+  /** `aliases.go`'s declarations: v2's private aliases of the param embeds, then `Error`. */
+  private listAliasDeclarations(surface: GoSurface): string[] {
+    return [
+      ...(surface === GoSurface.v2
+        ? [
+            '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
+            '// aliased to make [param.APIObject] private when embedding\ntype paramObj = param.APIObject',
+          ]
+        : []),
+      'type Error = apierror.Error',
+    ];
   }
 
   /**

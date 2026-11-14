@@ -61,12 +61,19 @@ describe('the vendored encoding/json on Go 1.22.12, below Go 1.24 (M5 task 447)'
   });
 
   it(
-    'passes a shim test each: omitzero, the sentinel null, skip-compaction and the time format',
+    'passes a shim test each: omitzero, the sentinel null, skip-compaction (and turning it off), the time format, the TimeMarshaler hook and its MarshalerError, and map-key overflow',
     { timeout: goColdBuildTimeoutMs },
     async () => {
       const output = await runGoOffline(
         moduleDirectory,
-        ['test', '-count=1', '-v', '-run', 'OmitZero|Sentinel|SkipCompaction|TimeFields', './...'],
+        [
+          'test',
+          '-count=1',
+          '-v',
+          '-run',
+          'OmitZero|Sentinel|SkipCompaction|TimeFields|TimeMarshaler|MapKeyOverflow',
+          './...',
+        ],
         oldestToolchainEnvironment,
       );
 
@@ -74,6 +81,10 @@ describe('the vendored encoding/json on Go 1.22.12, below Go 1.24 (M5 task 447)'
       expect(output).toContain('--- PASS: TestSentinelNullEncodesAsNull');
       expect(output).toContain('--- PASS: TestSkipCompactionKeepsRawSpacing');
       expect(output).toContain('--- PASS: TestTimeFieldsUseTheirFormatTag');
+      expect(output).toContain('--- PASS: TestTimeMarshalerSeesTheFieldLayout');
+      expect(output).toContain('--- PASS: TestTimeMarshalerInvalidOutputIsAMarshalerError');
+      expect(output).toContain('--- PASS: TestSkipCompactionFalseTurnsCompactionBackOn');
+      expect(output).toContain('--- PASS: TestMapKeyOverflowIsRefused');
       expect(output).not.toContain('--- FAIL');
     },
   );

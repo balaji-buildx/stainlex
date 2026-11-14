@@ -13,7 +13,7 @@ import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceService } from './go-source.service.js';
-import type { GoTypeService } from './go-type.service.js';
+import type { ResponseTypeService } from './response-type.service.js';
 import type { V1TypeService } from './v1-type.service.js';
 
 /** A path template's parameter, `{name}`, which `fmt.Sprintf` fills with `%s`. */
@@ -45,13 +45,13 @@ const pathParameterPattern = /\{[^}]+\}/g;
 export class GoServiceRenderer {
   /**
    * @param goNamingService - names the service, its constructor, methods, params and arguments.
-   * @param goTypeService - writes a method's result type on v2.
+   * @param responseTypeService - writes a method's result type on v2.
    * @param v1TypeService - writes a method's result type on v1.
    * @param goSourceService - wraps the doc comments as gofmt leaves them.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
-    private readonly goTypeService: GoTypeService,
+    private readonly responseTypeService: ResponseTypeService,
     private readonly v1TypeService: V1TypeService,
     private readonly goSourceService: GoSourceService,
   ) {}
@@ -172,7 +172,7 @@ export class GoServiceRenderer {
   /**
    * How a method reads its result: a decoded response (L:card.go:64-73@008aeaf), or only an error
    * with an `Accept` header of any type (H:image.go:58-80@8dd4897; L:authrulev2.go:106-116@008aeaf).
-   * The result type is the surface's: `GoTypeService` on v2, `V1TypeService` on v1.
+   * The result type is the surface's: `ResponseTypeService` on v2, `V1TypeService` on v1.
    *
    * @throws UnwritableSdkModelException when the surface cannot write the response (a missed shape).
    */
@@ -180,7 +180,7 @@ export class GoServiceRenderer {
     const resultType =
       context.namingContext.surface === GoSurface.v1
         ? this.v1TypeService.toMethodResultType(method, context)
-        : this.goTypeService.toMethodResultType(method);
+        : this.responseTypeService.toMethodResultType(method, context);
     if (resultType === undefined) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its response');
     }

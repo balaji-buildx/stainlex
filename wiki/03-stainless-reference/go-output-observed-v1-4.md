@@ -88,6 +88,6 @@ out write-only properties and a params form read-only ones, as F19 marks them; a
 
 ## Related
 
-- [Go output observed (v1)](go-output-observed-v1.md), [part 2](go-output-observed-v1-2.md) and
-  [part 3](go-output-observed-v1-3.md).
+- [Go output observed (v1)](go-output-observed-v1.md), [part 2](go-output-observed-v1-2.md),
+  [part 3](go-output-observed-v1-3.md) and [part 5](go-output-observed-v1-5.md) (the v2 responses).
 - [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 454).

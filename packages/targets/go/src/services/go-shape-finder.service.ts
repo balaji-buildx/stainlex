@@ -5,6 +5,7 @@ import {
   type IParameterModel,
   type IResourceModel,
   type ISdkModel,
+  ModelWireUse,
   isParameterFilledBySdk,
   ParameterLocation,
   PrimitiveKind,
@@ -16,7 +17,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoShapeFinderParts } from '../interfaces/i-go-shape-finder-parts.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -24,7 +25,6 @@ import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   goShapeOwner,
-  listResponseProperties,
   listWrittenMethods,
   listWrittenResources,
   writtenHttpMethods,
@@ -75,6 +75,11 @@ export class GoShapeFinderService {
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
         .flatMap((definition) => this.listModelShapes(definition, resources, typeContext)),
+      ...(surface === GoSurface.v2
+        ? this.parts.nameCollisionService
+            .listCollisions(typeContext)
+            .map((description) => this.toShape(description, null, null))
+        : []),
     ];
   }
 
@@ -232,7 +237,7 @@ export class GoShapeFinderService {
   ): string | null | undefined {
     return typeContext.namingContext.surface === GoSurface.v1
       ? this.parts.v1TypeService.toMethodResultType(method, typeContext)
-      : this.parts.goTypeService.toMethodResultType(method);
+      : this.parts.responseTypeService.toMethodResultType(method, typeContext);
   }
 
   /**
@@ -285,9 +290,7 @@ export class GoShapeFinderService {
         ) !== null
       );
     }
-    return (
-      this.parts.goTypeService.toParamsFieldType(parameter.type, parameter.isRequired) !== null
-    );
+    return this.parts.paramStructService.isWrittenParamFieldType(parameter.type, typeContext);
   }
 
   /** A model the writer declares: a plain object of written types in a written top-level resource. */
@@ -304,20 +307,29 @@ export class GoShapeFinderService {
       ...(isPlacedInWrittenResource ? [] : ['declared outside a written top-level resource']),
       ...(typeContext.namingContext.surface === GoSurface.v1
         ? this.listUnwrittenV1ModelParts(definition, typeContext)
-        : this.listUnwrittenV2ModelParts(definition)),
+        : this.listUnwrittenV2ModelParts(definition, typeContext)),
     ];
     return problems.map((problem) =>
       this.toShape(`${subject}: ${problem}`, definition.specPointer, null),
     );
   }
 
-  /** What v2 cannot write of a model: anything but a plain object of written types. */
-  private listUnwrittenV2ModelParts(definition: IModelDefinition): string[] {
+  /**
+   * What v2 cannot write of a model (task 448): its response side (`ResponseTypeService`), and the
+   * params form of an object model requests use (`ParamStructService`).
+   */
+  private listUnwrittenV2ModelParts(
+    definition: IModelDefinition,
+    typeContext: IGoTypeContext,
+  ): string[] {
+    const { responseTypeService, paramStructService } = this.parts;
+    const isParamFormRefused =
+      definition.wireUse !== ModelWireUse.response &&
+      responseTypeService.toModelKind(definition, typeContext) === GoModelKind.object &&
+      !paramStructService.isWrittenParamForm(definition, typeContext);
     return [
-      ...(this.isPlainObject(definition) ? [] : ['not a plain object']),
-      ...listResponseProperties(definition.properties)
-        .filter(({ type }) => this.parts.goTypeService.toResponseType(type) === null)
-        .map(({ wireName }) => `property ${wireName}`),
+      ...responseTypeService.listUnwrittenModelParts(definition, typeContext),
+      ...(isParamFormRefused ? ['its params form'] : []),
     ];
   }
 
@@ -337,22 +349,11 @@ export class GoShapeFinderService {
           : 'not a plain object, a string enum or a union of primitives and models',
       ];
     }
-    return kind === GoV1ModelKind.object
+    return kind === GoModelKind.object
       ? this.parts.v1TypeService
           .listUnwrittenProperties(definition, typeContext)
           .map((wireName) => `property ${wireName}`)
       : [];
-  }
-
-  /** Whether a model is an object with only its own properties. */
-  private isPlainObject(definition: IModelDefinition): boolean {
-    return (
-      definition.composedModels.length === 0 &&
-      definition.unmergedTypes.length === 0 &&
-      definition.additionalProperties === null &&
-      definition.nonObjectType === null &&
-      definition.aliasOf === null
-    );
   }
 
   /**

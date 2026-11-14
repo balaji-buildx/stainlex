@@ -1,11 +1,22 @@
 import { templateSlotLinePattern } from '../constants/go-target.constant.js';
 import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
+import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 
 /** One import line's path: the quoted string, after an optional local name. */
 const importPathPattern = /"([^"]+)"/;
 
 /** The widest a generated comment's text runs before its words wrap. */
 const commentTextWidth = 80;
+
+/**
+ * A top-level declaration's name: `type X`, `func X(` or `func X[` (no receiver), `var X`, `const X`,
+ * or a name inside a `const (` or `var (` block, which starts its line with one tab.
+ */
+const topLevelNamePattern =
+  /^(?:type|var|const) ([A-Za-z_]\w*)|^func ([A-Za-z_]\w*)[[(]|^\t([A-Za-z_]\w*)\b/;
+
+/** The line that opens a `const (` or `var (` block. */
+const blockOpenPattern = /^(?:const|var) \($/;
 
 /** A standard-library import path has no dot in its first element (`net/http`, never `github.com/x`). */
 const standardLibraryPattern = /^[^./]+(?:\/|$)/;
@@ -72,6 +83,49 @@ export class GoSourceService {
       lines.push(line);
       return lines.map((part) => (part === '' ? `${indent}//` : `${indent}// ${part}`));
     });
+  }
+
+  /**
+   * Writes a struct's fields, one tab in: a field with a doc comment starts a new run of aligned
+   * rows, as gofmt aligns them.
+   *
+   * @param fields - the fields, in declaration order.
+   * @returns the lines.
+   */
+  renderStructFields(fields: readonly IGoStructField[]): string[] {
+    const lines: string[] = [];
+    let run: Array<readonly string[]> = [];
+    for (const field of fields) {
+      if (field.description !== null) {
+        lines.push(...this.alignColumns(run, '\t'), ...this.wrapComment(field.description, '\t'));
+        run = [];
+      }
+      run.push(field.cells);
+    }
+    return [...lines, ...this.alignColumns(run, '\t')];
+  }
+
+  /**
+   * Lists the names a Go source declares at the top level, for the name-clash check.
+   *
+   * @param source - Go source, or a fragment of declarations.
+   * @returns the names, in source order; a method (a `func` with a receiver) is not one.
+   */
+  listTopLevelNames(source: string): string[] {
+    let isInBlock = false;
+    const names: string[] = [];
+    for (const line of source.split('\n')) {
+      names.push(...this.listLineName(line, isInBlock));
+      isInBlock = blockOpenPattern.test(line) || (isInBlock && line !== ')');
+    }
+    return names;
+  }
+
+  /** The name one line declares at the top level, if any. */
+  private listLineName(line: string, isInBlock: boolean): string[] {
+    const match = topLevelNamePattern.exec(line);
+    const name = match?.[1] ?? match?.[2] ?? (isInBlock ? match?.[3] : undefined);
+    return name === undefined ? [] : [name];
   }
 
   /**

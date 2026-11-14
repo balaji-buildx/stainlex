@@ -16,7 +16,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
-import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
@@ -142,7 +142,7 @@ export class V1ResourceFileService {
   ): string {
     const kind = this.requireModelKind(definition, context);
     const { nonObjectType } = definition;
-    if (kind === GoV1ModelKind.enum && nonObjectType?.kind === TypeReferenceKind.enum) {
+    if (kind === GoModelKind.enum && nonObjectType?.kind === TypeReferenceKind.enum) {
       return this.parts.v1StructService.renderEnum(
         definition.name,
         definition.description,
@@ -150,7 +150,7 @@ export class V1ResourceFileService {
         context,
       );
     }
-    if (kind === GoV1ModelKind.union) {
+    if (kind === GoModelKind.union) {
       const modelUnions = this.listModelUnions(definition, context);
       return [
         ...modelUnions.filter(({ isParam }) => !isParam),
@@ -248,7 +248,7 @@ export class V1ResourceFileService {
    *
    * @throws UnwritableSdkModelException when v1 cannot write it (a missed shape).
    */
-  private requireModelKind(definition: IModelDefinition, context: IGoSdkContext): GoV1ModelKind {
+  private requireModelKind(definition: IModelDefinition, context: IGoSdkContext): GoModelKind {
     const kind = this.parts.v1TypeService.resolveModelKind(definition, context);
     if (kind === null) {
       throw new UnwritableSdkModelException(goTarget, `model ${definition.name}`, 'its type');

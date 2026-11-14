@@ -7154,6 +7154,39 @@ evidence is in [Go output observed, part 3](../03-stainless-reference/go-output-
   - A `TimeMarshaler` whose output is not valid JSON fails with a `MarshalerError`. H drops the error.
   - The skip-compaction branch lives in `opt.go`, so `indent.go` is Go's file unchanged. H edits `appendCompact`.
 
+### Update, 2026-11-14: v2 response structs, unions and enums (M5 task 448)
+
+The per-shape evidence and its censuses are on
+[Go output observed, part 5](../03-stainless-reference/go-output-observed-v1-5.md). On v2, each written top-level
+resource's file holds its service, then its declared models in model order, then each method's params. Every v2 SDK
+also ships `shared/constant/constants.go`. What v2 writes:
+- **Response structs.** Fields are required first, then optional, with `id` and `token` leading each group. v2 and
+  v1 share this order. Tags are `api:"required"`, else `api:"nullable"`. Each struct has its `JSON` metadata,
+  `RawJSON` and `UnmarshalJSON`.
+- **String constants** as `constant.<Name>` fields with a `default` tag. `shared/constant` holds each constant once.
+- **String enums**, inline (`<Model><Property>`) or declared, as typed string constants with no `IsKnown`. An enum
+  field's doc lists its values.
+- **Flattened response unions** ending `Union`, for discriminated unions of declared object models used only in
+  responses: `AsAny`, `As<Variant>`, `RawJSON` and `UnmarshalJSON`, with no registration.
+- **`ToParam` on a model used on both sides**, with its params form `<Model>Param`, when that form holds only
+  primitives and other params forms. A method's params field of such a model is written too.
+
+Params structs put their optional `param.Opt` fields before their optional model fields, as all 11 H structs that
+mix them do (fix round 1, 2026-11-14).
+
+What v2 refuses (`Unsupported/NotYetWritten`):
+- any name the SDK would declare twice in one scope (one check over every emitted identifier);
+- undiscriminated unions, unions with a primitive variant, and unions used in requests;
+- a params form with enums, unions or constants (task 449);
+- non-string or digit-leading constants;
+- arrays of enums or of inline unions;
+- an enum or union as a whole method response.
+
+The 447 review's minors are done:
+- Go tests now cover the `TimeMarshaler` hook and its `MarshalerError`, `WithSkipCompaction(false)`, and map-key
+  overflow.
+- The provenance entries for `indent.go` and `shims/shims.go` carry a note.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

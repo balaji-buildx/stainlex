@@ -23,7 +23,8 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  * (task 455).
  *
  * @remarks
- * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per top-level resource, and
+ * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per top-level resource (on v2
+ *   with `shared/constant/constants.go` after them, task 448), and
  *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
  *   the SDK. On v1 each resource file holds its service, its methods, then its types and params,
  *   and `shared/union.go` follows them when a union has a primitive variant.
@@ -84,13 +85,11 @@ export class GoWriter implements ITargetWriter {
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
     const sdk = this.buildSdkContext(model, context.generatorVersion);
-    const { goClientFileService, goResourceFileService, goRuntimeFilesService } = this.parts;
+    const { goClientFileService, goRuntimeFilesService } = this.parts;
     const typeFiles =
       sdk.namingContext.surface === GoSurface.v1
         ? this.parts.v1ResourceFileService.listFiles(sdk)
-        : listWrittenResources(model.resources).map((resource) =>
-            goResourceFileService.buildFile(resource, sdk),
-          );
+        : this.listV2TypeFiles(sdk);
     return Promise.resolve([
       goClientFileService.buildGoModFile(sdk),
       goClientFileService.buildVersionFile(sdk),
@@ -98,6 +97,23 @@ export class GoWriter implements ITargetWriter {
       ...typeFiles,
       ...goRuntimeFilesService.listFiles(sdk, goClientFileService.buildSlots(sdk)),
     ]);
+  }
+
+  /**
+   * The v2 type files: one per written resource, then `shared/constant/constants.go`, which every
+   * v2 SDK ships (H:shared/constant/constants.go@8dd4897), holding each constant once.
+   *
+   * @param sdk - the SDK.
+   * @returns the files.
+   */
+  private listV2TypeFiles(sdk: IGoSdkContext): IOutputFile[] {
+    const { goResourceFileService, constantFileService } = this.parts;
+    return [
+      ...listWrittenResources(sdk.model.resources).map((resource) =>
+        goResourceFileService.buildFile(resource, sdk),
+      ),
+      constantFileService.buildFile(constantFileService.listConstants(sdk), sdk),
+    ];
   }
 
   /**

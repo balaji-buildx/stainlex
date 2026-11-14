@@ -1,7 +1,10 @@
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
+import type { NameCollisionService } from '../services/name-collision.service.js';
 import type { ModulePathService } from '../services/module-path.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
+import type { ParamStructService } from '../services/param-struct.service.js';
+import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
 /**
@@ -12,6 +15,12 @@ export interface IGoShapeFinderParts {
   goTypeService: GoTypeService;
   /** Says which types the writer writes on v1. */
   v1TypeService: V1TypeService;
+  /** Writes the v2 response types and params forms. */
+  responseTypeService: ResponseTypeService;
+  /** Says which params forms v2 writes. */
+  paramStructService: ParamStructService;
+  /** Finds the names the SDK would declare twice in one scope. */
+  nameCollisionService: NameCollisionService;
   /** Names each client option's field and each params type. */
   goNamingService: GoNamingService;
   /** Says whether the module path resolves. */

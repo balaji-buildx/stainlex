@@ -22,6 +22,12 @@ import { V1ResourceFileService } from './services/v1-resource-file.service.js';
 import { V1StructService } from './services/v1-struct.service.js';
 import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
+import { ConstantFileService } from './services/constant-file.service.js';
+import { NameCollisionService } from './services/name-collision.service.js';
+import { ParamStructService } from './services/param-struct.service.js';
+import { ResponseStructService } from './services/response-struct.service.js';
+import { ResponseTypeService } from './services/response-type.service.js';
+import { UnionService } from './services/union.service.js';
 
 /**
  * Wires the target-go package (F23, the walking skeleton of M4 task 326, and the v1 types,
@@ -31,20 +37,31 @@ import { V1UnionService } from './services/v1-union.service.js';
  * @param modelNamingService - the SDK model's namer, which the Go namer wraps, so Go names and every
  *   other target's agree on casing and singular forms.
  * @returns the Go writer and its conformance driver, sharing one naming, type and source service.
- *   Every service is stateless, so one instance serves the whole run.
+ *   Every service is stateless between calls, so one instance serves the whole run.
  */
 export function createGoModule(modelNamingService: ModelNamingService): IGoModule {
-  const goNamingService = new GoNamingService(modelNamingService);
-  const goTypeService = new GoTypeService();
-  const goSourceService = new GoSourceService();
+  const shared = createSharedServices(modelNamingService);
+  const {
+    goNamingService,
+    goTypeService,
+    goSourceService,
+    v1TypeService,
+    responseTypeService,
+    paramStructService,
+    constantFileService,
+    goClientFileService,
+    goRuntimeFilesService,
+    nameCollisionService,
+  } = shared;
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
-  const goSourceRenderer = new GoSourceRenderer(goSourceService);
-  const v1TypeService = new V1TypeService(goNamingService, goTypeService);
   const goWriter = new GoWriter({
     goShapeFinderService: new GoShapeFinderService({
       goTypeService,
       v1TypeService,
+      responseTypeService,
+      paramStructService,
+      nameCollisionService,
       goNamingService,
       modulePathService,
       surfaceSelectionService,
@@ -56,19 +73,10 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       goNamingService,
       surfaceSelectionService,
     }),
-    goClientFileService: new GoClientFileService(
-      goNamingService,
-      goSourceService,
-      goSourceRenderer,
-    ),
-    ...createResourceFileServices({
-      goNamingService,
-      goTypeService,
-      goSourceService,
-      goSourceRenderer,
-      v1TypeService,
-    }),
-    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
+    goClientFileService,
+    ...createResourceFileServices(shared),
+    constantFileService,
+    goRuntimeFilesService,
     goLanguageProfile: new GoLanguageProfile(goNamingService, surfaceSelectionService),
   });
   return {
@@ -84,6 +92,57 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
 }
 
 /**
+ * Builds the services several writers share, each once.
+ *
+ * @param modelNamingService - the SDK model's namer, which the Go namer wraps.
+ * @returns the shared services.
+ */
+function createSharedServices(modelNamingService: ModelNamingService): IGoSharedServices {
+  const goNamingService = new GoNamingService(modelNamingService);
+  const goTypeService = new GoTypeService(goNamingService);
+  const goSourceService = new GoSourceService();
+  const goSourceRenderer = new GoSourceRenderer(goSourceService);
+  const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
+  const unionService = new UnionService(responseTypeService, goSourceService);
+  const writers = {
+    unionService,
+    responseStructService: new ResponseStructService(
+      responseTypeService,
+      goTypeService,
+      unionService,
+      goSourceService,
+    ),
+    paramStructService: new ParamStructService(responseTypeService, goTypeService, goSourceService),
+    constantFileService: new ConstantFileService(
+      goSourceService,
+      goTypeService,
+      responseTypeService,
+    ),
+    goClientFileService: new GoClientFileService(
+      goNamingService,
+      goSourceService,
+      goSourceRenderer,
+    ),
+    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
+  };
+  return {
+    goNamingService,
+    goTypeService,
+    goSourceService,
+    goSourceRenderer,
+    v1TypeService: new V1TypeService(goNamingService, goTypeService),
+    responseTypeService,
+    ...writers,
+    nameCollisionService: new NameCollisionService({
+      goNamingService,
+      goTypeService,
+      responseTypeService,
+      ...writers,
+    }),
+  };
+}
+
+/**
  * Builds the two resource file writers, v2's and v1's, and the services only they use: the shared
  * service renderer, and v1's struct and union writers (M5b tasks 454 and 455).
  *
@@ -93,22 +152,33 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
 function createResourceFileServices(
   shared: IGoSharedServices,
 ): Pick<IGoWriterParts, 'goResourceFileService' | 'v1ResourceFileService'> {
-  const { goNamingService, goTypeService, goSourceService, goSourceRenderer, v1TypeService } =
-    shared;
+  const {
+    goNamingService,
+    goSourceService,
+    goSourceRenderer,
+    v1TypeService,
+    responseTypeService,
+    paramStructService,
+    unionService,
+    responseStructService,
+  } = shared;
   const goServiceRenderer = new GoServiceRenderer(
     goNamingService,
-    goTypeService,
+    responseTypeService,
     v1TypeService,
     goSourceService,
   );
   const v1UnionService = new V1UnionService(goSourceService);
   return {
-    goResourceFileService: new GoResourceFileService(
+    goResourceFileService: new GoResourceFileService({
       goNamingService,
-      goTypeService,
+      paramStructService,
+      responseTypeService,
+      responseStructService,
+      unionService,
       goSourceService,
       goServiceRenderer,
-    ),
+    }),
     v1ResourceFileService: new V1ResourceFileService({
       goNamingService,
       v1TypeService,

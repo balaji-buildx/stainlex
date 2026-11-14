@@ -1,5 +1,7 @@
 import {
+  type IEnumTypeReference,
   type IMethodModel,
+  type INamingOverrideModel,
   PrimitiveKind,
   ResponseKind,
   type TypeReference,
@@ -8,6 +10,12 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
+import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { GoNamingService } from './go-naming.service.js';
+
+/** What a declared object model's params form is named with (H:ingress.go:149@8dd4897). */
+const paramFormSuffix = 'Param';
 
 /**
  * The Go type of each primitive the skeleton writes: `int64` and `float64` for numbers, as every
@@ -25,12 +33,20 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * yet: one rule for the writer and the shape finder, so a type is written or refused, never dropped.
  *
  * @remarks
- * Covered: the four primitives without a `format`, declared models, and lists of those. A `format`
- * (`time.Time` for `date-time`, H:image.go:84@8dd4897), enums, unions, constants, inline objects,
- * maps and arrays of nullable items (whether they are pointers is `nullable_map_items`, which the
- * Go edition `go.2026-04-15` turns on) are M5 work.
+ * Covered: the four primitives without a `format`, declared models, and lists of those; a params
+ * field of a declared model, as its `<Model>Param` form; the names of a string enum's constants
+ * and of a string constant's type. Which declared models a v2 response writes, and its enums,
+ * unions and constants as fields, are `ResponseTypeService`'s (task 448). A `format` (`time.Time`
+ * for `date-time`, H:image.go:84@8dd4897), inline objects, maps and arrays of nullable items
+ * (whether they are pointers is `nullable_map_items`, which the Go edition `go.2026-04-15` turns
+ * on) are M5 work.
  */
 export class GoTypeService {
+  /**
+   * @param goNamingService - names enum constants and constant types.
+   */
+  constructor(private readonly goNamingService: GoNamingService) {}
+
   /**
    * Writes the type of a response field or a response.
    *
@@ -49,15 +65,20 @@ export class GoTypeService {
   }
 
   /**
-   * Writes the type of a params field: a required one is the bare type and an optional one
-   * `param.Opt[T]` (H:volume.go:151-161@8dd4897).
+   * Writes the type of a params field: a required primitive is the bare type and an optional one
+   * `param.Opt[T]` (H:volume.go:151-161@8dd4897); a declared model is its params form,
+   * `<Model>Param`, bare whether required or not (H:ingress.go:216-217, instance.go:459-461@8dd4897).
    *
    * @param type - the field's type.
    * @param isRequired - whether the field is required.
    * @returns the Go type, or `null` when the skeleton cannot write it: anything but a non-nullable
-   *   primitive.
+   *   primitive or model. Whether the model's params form is written is the shape finder's
+   *   question (`ParamStructService.isWrittenParamForm`).
    */
   toParamsFieldType(type: TypeReference, isRequired: boolean): string | null {
+    if (type.kind === TypeReferenceKind.model && !type.isNullable) {
+      return this.toParamFormName(type.name);
+    }
     const primitiveType = this.toPrimitiveType(type);
     if (primitiveType === null || type.isNullable) {
       return null;
@@ -115,6 +136,80 @@ export class GoTypeService {
       return undefined;
     }
     return this.toResponseType(method.responseType) ?? undefined;
+  }
+
+  /**
+   * Names a declared object model's params form.
+   *
+   * @param modelName - the model's type name.
+   * @returns `<Model>Param`, for example `IngressMatchParam` (H:ingress.go:149@8dd4897).
+   */
+  toParamFormName(modelName: string): string {
+    return `${modelName}${paramFormSuffix}`;
+  }
+
+  /**
+   * Names each constant of a string enum, `<Type><Value>`, through the naming service's rule for
+   * the surface (v2: H:image.go:138-146@8dd4897; v1: O:reportproblemwithstop.go:73-90@f279718).
+   *
+   * @param type - the enum.
+   * @param enumName - its Go type name.
+   * @param context - the SDK model and its naming.
+   * @returns the names in member order, or `null` when the enum cannot be written: not a string
+   *   enum, a member renamed by `x-stainless-renameMap` or a Go naming override (no pin shows
+   *   either), `x-stainless-nominal` (UNCONFIRMED), a value whose name no pin shows (ON-50), or
+   *   two values with one name.
+   */
+  toEnumConstantNames(
+    type: IEnumTypeReference,
+    enumName: string,
+    context: IGoTypeContext,
+  ): string[] | null {
+    const isPlain =
+      type.primitive === PrimitiveKind.string &&
+      !type.isNominal &&
+      !this.hasGoNamingOverride(type.namingOverrides) &&
+      type.members.every(({ name }) => name === null);
+    const names = type.members.map(({ value }) =>
+      this.goNamingService.toEnumConstantName(enumName, String(value), context.namingContext),
+    );
+    const written = names.filter((name): name is string => name !== null);
+    const isNamed = written.length === names.length && new Set(written).size === written.length;
+    return isPlain && isNamed && written.length > 0 ? written : null;
+  }
+
+  /**
+   * Names the `shared/constant` type of a v2 string constant: its value in PascalCase, the
+   * separators dropped and the initialisms kept, as `"char_location"` is `CharLocation`,
+   * `"application/pdf"` `ApplicationPDF` and `"bash_20241022"` `Bash20241022`
+   * (A:shared/constant/constants.go:34-60@80df704).
+   *
+   * @param type - a field's type.
+   * @param namingContext - the SDK model's casing and the Go surface.
+   * @returns the type name, or `null` for anything but a non-nullable, non-nominal string constant
+   *   whose value the enum-constant rule names (a digit-leading value is refused on v2, ON-50).
+   */
+  toConstantTypeName(type: TypeReference, namingContext: IGoNamingContext): string | null {
+    if (
+      type.kind !== TypeReferenceKind.constant ||
+      typeof type.value !== 'string' ||
+      type.isNullable ||
+      type.isNominal
+    ) {
+      return null;
+    }
+    const name = this.goNamingService.toEnumConstantName('', type.value, namingContext);
+    return name === '' ? null : name;
+  }
+
+  /**
+   * Whether a Go `x-stainless-naming` override applies; no pin shows one, so its type is refused.
+   *
+   * @param overrides - a type's or model's naming overrides.
+   * @returns whether one targets Go.
+   */
+  hasGoNamingOverride(overrides: readonly INamingOverrideModel[]): boolean {
+    return overrides.some(({ target }) => target === goTarget);
   }
 
   /**
