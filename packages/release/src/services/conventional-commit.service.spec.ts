@@ -202,6 +202,14 @@ describe('ConventionalCommitService', () => {
       ]);
     });
 
+    it('names each commit by its full hash, as the changelog links it', async () => {
+      const commits = await service.listCommitsSince(repositoryPath, 'next', 'v0.4.0');
+
+      const fixHash = git(repositoryPath, ['log', '--format=%H', '--grep=after the tag']);
+      expect(commits[0]?.sha).toBe(fixHash);
+      expect(commits.every((commit) => /^[0-9a-f]{40}$/.test(commit.sha))).toBe(true);
+    });
+
     it('returns an empty list when the tip is the tag', async () => {
       await expect(service.listCommitsSince(repositoryPath, 'v0.4.0', 'v0.4.0')).resolves.toEqual(
         [],

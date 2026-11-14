@@ -55,6 +55,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'diff'
   | 'migrate'
   | 'adopt'
+  | 'releaseStatus'
 > = {
   init: failUncalled,
   initWorkspace: failUncalled,
@@ -66,4 +67,5 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   diff: failUncalled,
   migrate: failUncalled,
   adopt: failUncalled,
+  releaseStatus: failUncalled,
 };

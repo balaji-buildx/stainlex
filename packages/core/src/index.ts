@@ -15,11 +15,13 @@ export { DiffBuildFailedException } from './exceptions/diff-build-failed.excepti
 export { LintFixConfigIoException } from './exceptions/lint-fix-config-io.exception.js';
 export { LintFixNotConvergingException } from './exceptions/lint-fix-not-converging.exception.js';
 export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-not-config.exception.js';
+export { ReleaseRepositoryUrlException } from './exceptions/release-repository-url.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
 export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exception.js';
 export { SpecFileNotFoundException } from '@stainlex/config';
+export { MaturityRung, type IMaturityPosition } from '@stainlex/release';
 // The conformance report carries these, and `runConformance` throws `ScenarioInvalidException`, so its
 // callers need not import the conformance package.
 export {
@@ -45,6 +47,7 @@ export type { IConformanceRequest } from './interfaces/i-conformance-request.js'
 export type { IDiffBaseline } from './interfaces/i-diff-baseline.js';
 export type { IDiffChange } from './interfaces/i-diff-change.js';
 export type { IDiffOutcome } from './interfaces/i-diff-outcome.js';
+export type { IReleaseStatusOutcome } from './interfaces/i-release-status-outcome.js';
 export type { IDiffRequest } from './interfaces/i-diff-request.js';
 export type { IDiffTargetChanges } from './interfaces/i-diff-target-changes.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';

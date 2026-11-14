@@ -16,6 +16,8 @@ describe('@stainlex/release', () => {
       'CommitMessageService',
       'ConventionalCommitService',
       'ExtraFilesUpdaterService',
+      'MaturityLadderService',
+      'MaturityRung',
       'NpmRegistryPublisher',
       'PypiRegistryPublisher',
       'ReleaseConfigService',

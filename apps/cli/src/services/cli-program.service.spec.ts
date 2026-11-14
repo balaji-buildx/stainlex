@@ -326,7 +326,7 @@ describe('CliProgramService', () => {
     const members = printed.anyOf as SchemaObject[];
 
     expect(printed.$schema).toBe('http://json-schema.org/draft-07/schema#');
-    expect(members).toHaveLength(4);
+    expect(members).toHaveLength(5);
     for (const member of members) {
       expect(member).not.toHaveProperty('$schema');
       expect(member).not.toHaveProperty('title');
@@ -431,10 +431,10 @@ describe('CliProgramService', () => {
   });
 
   it('answers a later-phase command with "lands in phase N" and exit 2', async () => {
-    const { exitCode, reporter } = await runCli(['release']);
+    const { exitCode, reporter } = await runCli(['preview']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(reporter.stderr).toBe('error: stainlex release lands in phase 2 (F38).\n');
+    expect(reporter.stderr).toBe('error: stainlex preview lands in phase 2 (F40).\n');
   });
 
   it('prints the version and exits 0', async () => {

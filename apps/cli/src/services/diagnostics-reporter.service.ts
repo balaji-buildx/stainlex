@@ -396,7 +396,7 @@ export class DiagnosticsReporterService {
   /**
    * One diagnostic: severity, code and location, then the message and the fix, indented.
    */
-  private renderDiagnostic(diagnostic: IDiagnostic): string {
+  renderDiagnostic(diagnostic: IDiagnostic): string {
     const location = diagnostic.location.spec ?? diagnostic.location.config;
     const header = [
       diagnostic.severity,

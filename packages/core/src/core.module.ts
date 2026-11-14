@@ -20,6 +20,7 @@ import { createBuildPipeline, createConformanceBuildServices } from './build-pip
 import { createTargetModules } from './target-build.wiring.js';
 import { createDiffMethod } from './diff.wiring.js';
 import { createMigrateMethod } from './migrate.wiring.js';
+import { createReleaseStatusMethod } from './release.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -122,6 +123,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     }),
     ...createDiffMethod({ buildService, childProcessService, checkCommandRunnerService, writers }),
     ...createMigrateMethod(pipelineParts, buildService, sdkModelModule, yamlSourceService),
+    ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createProcessControls(childProcessService),
   };
 }

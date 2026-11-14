@@ -4,6 +4,7 @@ import {
   breakingChangeFooterKeys,
   messageReadBatchSize,
 } from '../constants/release-commits.constant.js';
+import type { IChangelogCommit } from '../interfaces/i-changelog-commit.js';
 import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js';
 
 /** The first line: `type(scope)!: description`. The colon is followed by the one space the spec requires. */
@@ -74,7 +75,8 @@ export class ConventionalCommitService {
    * @param tip - the newest end of the history, usually `next`.
    * @param base - the last release's tag (`v<manifest version>`), or any revision; it and its
    *   ancestors are left out.
-   * @returns the commits that parse, oldest first, each once.
+   * @returns the commits that parse, oldest first, each once, each with its full hash (which the
+   *   changelog links).
    * @throws RevisionNotFoundException when `tip` or `base` is not in the repository.
    * @throws GitCommandFailedException when git cannot run, or a message or list is too long to read.
    * @remarks
@@ -88,11 +90,19 @@ export class ConventionalCommitService {
     repositoryPath: string,
     tip: string,
     base: string,
-  ): Promise<readonly IConventionalCommit[]> {
+  ): Promise<readonly IChangelogCommit[]> {
     const hashes = await this.commits.listCommitsIncludingMerged(repositoryPath, tip, base);
-    const parsed: IConventionalCommit[] = [];
+    const parsed: IChangelogCommit[] = [];
+    let batchStart = 0;
     for await (const messages of this.readMessageBatches(repositoryPath, hashes)) {
-      parsed.push(...messages.flatMap((message) => this.parseMessage(message) ?? []));
+      messages.forEach((message, index) => {
+        const commit = this.parseMessage(message);
+        const sha = hashes[batchStart + index];
+        if (commit !== null && sha !== undefined) {
+          parsed.push({ ...commit, sha });
+        }
+      });
+      batchStart += messages.length;
     }
     return parsed;
   }

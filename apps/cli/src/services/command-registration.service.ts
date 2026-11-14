@@ -1,5 +1,6 @@
 import type { ITargetOutputPath } from '@stainlex/config';
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
+import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
@@ -19,6 +20,8 @@ import { AdoptCommandService } from './adopt-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
+import { ReleaseCommandService } from './release-command.service.js';
+import { ReleaseStatusReporterService } from './release-status-reporter.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -34,7 +37,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
  *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
  *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
- *   scenarios (MB-14); `adopt <repo>` detects a Stainless repo's layout (F46 step 0). Every other F42 command answers "lands in phase N".
+ *   scenarios (MB-14); `adopt <repo>` detects a Stainless repo's layout (F46 step 0); `release status` prints the next
+ *   version, the changelog preview and the maturity-ladder position (F38). Every other F42 command answers "lands in phase N".
  * - The working commands come first, so help lists them before the later-phase ones.
  * - Every command reads the global flags through `optsWithGlobals`, so they may come before or
  *   after it.
@@ -109,8 +113,9 @@ export class CommandRegistrationService {
   }
 
   /**
-   * Adds `diff` (F41, F42), `migrate` and `adopt` (F46, F42), which `DiffCommandService`,
-   * `MigrateCommandService` and `AdoptCommandService` register.
+   * Adds `diff` (F41, F42), `migrate` and `adopt` (F46, F42) and `release status` (F38, F42), which
+   * `DiffCommandService`, `MigrateCommandService`, `AdoptCommandService` and `ReleaseCommandService`
+   * register.
    */
   private addServiceCommands(program: Command, commandRun: ICommandRun): void {
     const toBuildRequest = (globals: ICliOptions): IBuildRequest =>
@@ -126,6 +131,12 @@ export class CommandRegistrationService {
       toBuildRequest,
     );
     new AdoptCommandService(this.diagnosticsReporterService).register(program, commandRun);
+    new ReleaseCommandService(
+      new ReleaseStatusReporterService(
+        this.diagnosticsReporterService,
+        new DiagnosticJsonService(),
+      ),
+    ).register(program, commandRun, toBuildRequest);
   }
 
   /**

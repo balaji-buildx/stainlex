@@ -13,6 +13,7 @@ import type { IDiffOutcome } from './i-diff-outcome.js';
 import type { IDiffRequest } from './i-diff-request.js';
 import type { IMigrateOutcome } from './i-migrate-outcome.js';
 import type { IMigrateRequest } from './i-migrate-request.js';
+import type { IReleaseStatusOutcome } from './i-release-status-outcome.js';
 import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
 import type { IWorkspaceStatus } from './i-workspace-status.js';
@@ -184,6 +185,18 @@ export interface IStainlexCore {
    * @throws GitCommandFailedException when the path is not a readable git repository (exit `1`).
    */
   adopt(request: IAdoptRequest): Promise<IAdoptOutcome>;
+
+  /**
+   * Reports the next version, the changelog preview and the maturity-ladder position of the local
+   * repository, offline and writing nothing (F38, F42 `release status`).
+   *
+   * @param request - where stainlex was run, and the config and spec overrides the lint pass uses.
+   * @returns the current and next versions, the preview, the maturity position and its findings.
+   * @throws DomainException for a deliberate failure: a missing config or spec, a missing or invalid
+   *   release file (`releaseFileInvalid`), a tag the manifest names that is not in the repository, or
+   *   an `origin` remote with no usable address (`releaseRepositoryUrl`).
+   */
+  releaseStatus(request: IBuildRequest): Promise<IReleaseStatusOutcome>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to
