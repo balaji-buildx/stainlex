@@ -156,3 +156,15 @@ services: type positions, composition and literals. Lifting it is a design chang
 - Gate 431 (generated tests e2e, 0 failures) depends on 473 and 474.
 
 Cost if wrong: fewer generated Python tests until 474 lands. Nothing wrong is emitted.
+
+## ON-68 — the user's approvals of 2026-11-14 (recorded, not a ruling)
+
+The user approved three things on 2026-11-14:
+- **The ON-36 new dependencies:** web-tree-sitter and its grammars (spike 552), release-please (553), verdaccio
+  and the registry fakes (554), and `esbuild@0.28.2` as a devDependency of `apps/action` (task 585). Each lands
+  pinned, through the lockfile, with the offline store.
+- **The online seeds:** `pnpm seed:python` (task 404), which adds the hash-pinned `standardwebhooks` wheel and
+  its dependencies, and `pnpm seed:go` (task 447's toolchain module).
+- **The paid CI run:** it runs once, at the end of phase 2 (task 654 / M4 330).
+
+Merging or pushing to `main` still waits on the user.
