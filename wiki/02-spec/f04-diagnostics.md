@@ -198,6 +198,7 @@ code, except at Fatal severity.
 | `Action/ForkPreviewReadOnly` | Note | A fork PR's preview ran without write tokens, so it produced artefacts only and no branches. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited commit-message block, so the computed message is used. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off, so `stainlex init` drafted the config. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

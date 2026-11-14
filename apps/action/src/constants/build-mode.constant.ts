@@ -11,3 +11,17 @@ export const eventPathVariable = 'GITHUB_EVENT_PATH';
  * §3.2.4, "Concurrent runs").
  */
 export const sdkRepoConcurrencyGroupPrefix = 'stainlex-sdk-repo';
+
+/**
+ * The inputs build mode uses. `fail_on` is judged by the program and `guess_config` has its own
+ * Note, so neither is reported as unused; every other honoured input that is set is (L1, P1).
+ */
+export const buildModeInputs: readonly string[] = [
+  'config_path',
+  'oas_path',
+  'fail_on',
+  'guess_config',
+];
+
+/** The token input, whose Note says why build mode does not use it. */
+export const githubTokenInput = 'github_token';

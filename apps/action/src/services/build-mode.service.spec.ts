@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
+import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { BuildModeService } from './build-mode.service.js';
 
@@ -23,9 +24,11 @@ const emptyOutcome: IBuildOutcome = {
 class RecordingCore {
   readonly requests: IBuildRequest[] = [];
 
+  outcome: IBuildOutcome = emptyOutcome;
+
   build(request: IBuildRequest): Promise<IBuildOutcome> {
     this.requests.push(request);
-    return Promise.resolve(emptyOutcome);
+    return Promise.resolve(this.outcome);
   }
 }
 
@@ -37,6 +40,15 @@ function createInputs(values: Record<string, string> = {}): IActionInputs {
     ignoredInputs: [],
   };
 }
+
+const noteOfBuild: IDiagnostic = {
+  code: 'Endpoint/NotConfigured',
+  severity: DiagnosticSeverity.note,
+  message: 'An endpoint is not bound.',
+  location: { spec: null, config: null, surface: null },
+  target: null,
+  fix: null,
+};
 
 const generatedMessage = [
   'chore: update generated SDK',
@@ -88,9 +100,12 @@ describe('BuildModeService', () => {
   });
 
   it('skips a push whose head commit carries all three generator trailers', async () => {
-    const diagnostics = await service.run(createInputs(), pushEnvironment(generatedMessage));
+    const outcome = await service.run(
+      createInputs({ branch: 'main' }),
+      pushEnvironment(generatedMessage),
+    );
 
-    expect(diagnostics).toEqual([]);
+    expect(outcome).toEqual({ diagnostics: [], error: null });
     expect(core.requests).toEqual([]);
   });
 
@@ -116,5 +131,55 @@ describe('BuildModeService', () => {
     await service.run(createInputs(), { [eventPathVariable]: eventPath });
 
     expect(core.requests).toHaveLength(1);
+  });
+
+  it('raises one Note naming each set input that build mode does not use', async () => {
+    const outcome = await service.run(
+      createInputs({
+        config_path: 'stainless.yml',
+        commit_message: 'chore: x',
+        branch: 'main',
+        fail_on: 'error',
+      }),
+      {},
+    );
+
+    expect(outcome.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual(
+      [
+        ['Action/InputNotUsed', DiagnosticSeverity.note],
+        ['Action/InputNotUsed', DiagnosticSeverity.note],
+      ],
+    );
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      expect.stringContaining('`commit_message`'),
+      expect.stringContaining('`branch`'),
+    ]);
+  });
+
+  it('raises no Note when only the inputs build mode uses are set', async () => {
+    const outcome = await service.run(
+      createInputs({ config_path: 'a', oas_path: 'b', fail_on: 'error', guess_config: 'false' }),
+      {},
+    );
+
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('says github_token is not used, because the push uses the checkout�s git credentials', async () => {
+    const outcome = await service.run(createInputs({ github_token: 'ghs_secret' }), {});
+
+    expect(outcome.diagnostics).toHaveLength(1);
+    expect(outcome.diagnostics[0]?.message).toContain('`github_token` is not used by build mode');
+    expect(outcome.diagnostics[0]?.message).toContain("checkout's own git credentials");
+    expect(JSON.stringify(outcome.diagnostics)).not.toContain('ghs_secret');
+  });
+
+  it('hands back the diagnostics and the error of a build that stopped, so both are reported', async () => {
+    const failure = new ActionInputInvalidException('fail_on', 'x', ['y']);
+    core.outcome = { ...emptyOutcome, diagnostics: [noteOfBuild], error: failure, isFailing: true };
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome).toEqual({ diagnostics: [noteOfBuild], error: failure });
   });
 });

@@ -1,8 +1,10 @@
-import { DomainException, type IDiagnosticsModule } from '@stainlex/diagnostics';
+import { DomainException, type IDiagnostic, type IDiagnosticsModule } from '@stainlex/diagnostics';
 
 import { ActionExitCode } from '../enums/action-exit-code.enum.js';
 import type { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionModeNotYetAvailableException } from '../exceptions/action-mode-not-yet-available.exception.js';
+import type { IActionInputs } from '../interfaces/i-action-inputs.js';
+import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
 import type { ActionInputService } from './action-input.service.js';
 import type { ActionReporterService } from './action-reporter.service.js';
@@ -41,14 +43,11 @@ export class ActionProgramService {
       if (runner === undefined) {
         throw new ActionModeNotYetAvailableException(mode);
       }
-      const collector = this.diagnosticsModule.createCollector();
-      const diagnostics = [
-        ...this.actionInputService.toInputNotes(inputs),
-        ...(await runner.run(inputs, environment)),
-      ];
-      diagnostics.forEach((diagnostic) => collector.add(diagnostic));
-      const ordered = collector.list();
-      this.reporter.reportDiagnostics(ordered);
+      const outcome = await runner.run(inputs, environment);
+      const ordered = this.reportDiagnostics(inputs, outcome);
+      if (outcome.error !== null) {
+        throw outcome.error;
+      }
       return this.diagnosticsModule.failOnPolicyService.isFailing(ordered, inputs.failOn)
         ? ActionExitCode.failed
         : ActionExitCode.success;
@@ -56,6 +55,23 @@ export class ActionProgramService {
       this.reporter.reportError(error);
       return this.resolveErrorExitCode(error);
     }
+  }
+
+  /**
+   * Orders and prints the run's diagnostics, the input Notes among them, so they are shown even
+   * when the run then failed.
+   */
+  private reportDiagnostics(
+    inputs: IActionInputs,
+    outcome: IActionModeOutcome,
+  ): readonly IDiagnostic[] {
+    const collector = this.diagnosticsModule.createCollector();
+    [...this.actionInputService.toInputNotes(inputs), ...outcome.diagnostics].forEach(
+      (diagnostic) => collector.add(diagnostic),
+    );
+    const ordered = collector.list();
+    this.reporter.reportDiagnostics(ordered);
+    return ordered;
   }
 
   private resolveErrorExitCode(error: unknown): ActionExitCode {
