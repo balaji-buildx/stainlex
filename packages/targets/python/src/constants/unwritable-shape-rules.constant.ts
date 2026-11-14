@@ -76,14 +76,13 @@ export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
 ];
 
 /**
- * What the writer refuses about a method before writing it: an alias, pagination, request defaults,
+ * What the writer refuses about a method before writing it: an alias, request defaults,
  * an unmodelled shape, or a name Python does not take as it is. Everything else about a method is
  * refused by the code that writes it (`ResourceMethodService`, `ParamsFileService`), which the scope
  * check runs (task 410).
  */
 export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
   { reason: 'an alias', isRefused: (method) => method.aliasOf !== null },
-  { reason: 'pagination', isRefused: (method) => method.pagination !== null },
   { reason: 'request defaults', isRefused: (method) => method.requestDefaults !== null },
   { reason: 'unmodelled shapes', isRefused: (method) => method.unmodelledShapes.length > 0 },
   {

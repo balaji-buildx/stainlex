@@ -1,0 +1,159 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { IPaginationSchemeModel, ISdkModel } from '@stainlex/sdk-model';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
+import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
+import { createTestPythonModule, withPythonPackage } from './python-fixture.spec-support.js';
+import {
+  installPython,
+  installTimeoutMs,
+  repositoryRoot,
+  runPytest,
+  writeFiles,
+} from '../../test/python-process.js';
+
+const testsDirectory = fileURLToPath(new URL('../../test/pytest/', import.meta.url));
+
+/** The tests' stand-in for the package name. */
+const packageNamePlaceholder = /_stainlex_pkg/g;
+
+/** The package name both SDKs are written under. */
+const packageName = 'acme';
+
+/** The `pagination` fixture's schemes the writer writes as they are. */
+const writtenSchemeNames: readonly string[] = ['cursor_id_page', 'cursor_page', 'search_page'];
+
+/** The `pagination` fixture's resources whose schemes are written, with `invoices` once its scheme is. */
+const writtenResourceNames: readonly string[] = ['cards', 'accounts', 'charges', 'invoices'];
+
+/**
+ * The fixture's `numbered_page` with a current page field, `page`, before its items: the form H shows
+ * (`H pagination.py:13-37@9be4f05`). The fixture's own scheme has none, so the writer refuses it.
+ *
+ * @param scheme - the fixture's `numbered_page`.
+ * @returns the scheme with its current page field.
+ */
+function withCurrentPageField(scheme: IPaginationSchemeModel): IPaginationSchemeModel {
+  const totalPages = scheme.responseProperties.find(
+    ({ paginationPurpose }) => paginationPurpose === 'total_page_count_field',
+  );
+  if (totalPages === undefined) {
+    throw new Error('numbered_page has a total page count field');
+  }
+  const currentPage = {
+    ...totalPages,
+    wireName: 'page',
+    path: ['page'],
+    paginationPurpose: 'current_page_number_field',
+  };
+  return { ...scheme, responseProperties: [currentPage, ...scheme.responseProperties] };
+}
+
+/**
+ * The `pagination` fixture with only the schemes the writer writes, `numbered_page` given its current
+ * page field, and the resources that page by them.
+ *
+ * @param fixture - the fixture's model.
+ * @returns the model to write.
+ */
+function selectWrittenPages(fixture: ISdkModel): ISdkModel {
+  return {
+    ...fixture,
+    paginationSchemes: fixture.paginationSchemes.flatMap((scheme) => {
+      if (scheme.name === 'numbered_page') {
+        return [withCurrentPageField(scheme)];
+      }
+      return writtenSchemeNames.includes(scheme.name) ? [scheme] : [];
+    }),
+    resources: fixture.resources.filter(({ name }) => writtenResourceNames.includes(name)),
+  };
+}
+
+/** The SDKs written, each with the pytest file that runs against it. */
+const sdkVariants: ReadonlyArray<readonly [string, string]> = [
+  ['pagination', 'test_paginated_methods.py'],
+  ['pagination-single', 'test_paginated_single.py'],
+];
+
+describe('the generated paginated methods, tested offline with pytest (M5 task 434)', () => {
+  let root: string;
+  let pythons: Map<1 | 2, string>;
+  const sdkDirectories = new Map<string, string>();
+
+  beforeAll(async () => {
+    requirePythonWheelhouse(repositoryRoot);
+    root = mkdtempSync(join(tmpdir(), 'stainlex-python-paginated-'));
+    for (const [fixtureName, testFile] of sdkVariants) {
+      const fixture = await buildConformanceFixtureModel(fixtureName);
+      const model = fixtureName === 'pagination' ? selectWrittenPages(fixture) : fixture;
+      const files = await createTestPythonModule().pythonWriter.write(
+        withPythonPackage(model, packageName),
+        { generatorVersion: '0.0.0-test' },
+      );
+      const sdkDirectory = join(root, fixtureName);
+      writeFiles(sdkDirectory, files);
+      writeFiles(sdkDirectory, [
+        {
+          path: `tests/${testFile}`,
+          content: readFileSync(join(testsDirectory, testFile), 'utf8').replace(
+            packageNamePlaceholder,
+            packageName,
+          ),
+        },
+      ]);
+      sdkDirectories.set(fixtureName, sdkDirectory);
+    }
+    pythons = new Map([
+      [2, installPython(root, 2)],
+      [1, installPython(root, 1)],
+    ]);
+  }, installTimeoutMs);
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it.each([2, 1] as const)(
+    'walks every written scheme through its list method, sync and async, under Pydantic v%i',
+    (pydanticMajor) => {
+      const report = runPytest(
+        pythons.get(pydanticMajor) ?? '',
+        sdkDirectories.get('pagination') ?? '',
+      );
+
+      for (const name of [
+        'test_a_cursor_list_walks_every_page_and_sends_the_cursor',
+        'test_a_cursor_id_list_walks_backwards_when_called_with_the_previous_parameter',
+        'test_a_paginated_post_sends_its_arguments_and_the_next_cursor_in_the_body',
+        'test_a_page_number_list_stops_at_the_page_count',
+        'test_the_first_page_is_fetched_by_the_call_and_iterated_by_hand',
+        'test_the_async_list_is_iterated_with_async_for',
+        'test_the_async_list_awaited_is_the_first_page',
+      ]) {
+        expect(report).toContain(`test_paginated_methods.py::${name} PASSED`);
+      }
+    },
+  );
+
+  it.each([2, 1] as const)(
+    'pages list_cards, which names no scheme, by the only one (F13 acceptance 5 and 1) under Pydantic v%i',
+    (pydanticMajor) => {
+      const report = runPytest(
+        pythons.get(pydanticMajor) ?? '',
+        sdkDirectories.get('pagination-single') ?? '',
+      );
+
+      for (const name of [
+        'test_list_cards_yields_25_items_in_3_requests_after_items_10_and_20',
+        'test_list_cards_async_yields_the_same_items',
+      ]) {
+        expect(report).toContain(`test_paginated_single.py::${name} PASSED`);
+      }
+    },
+  );
+});

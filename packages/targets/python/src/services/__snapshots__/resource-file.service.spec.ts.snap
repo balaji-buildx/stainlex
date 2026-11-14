@@ -1,5 +1,131 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`ResourceFileService (M5a task 410) > writes a paginated GET as A models.py:89-152 shows: the page class, _get_api_list with page= and model=, the async twin a plain def returning AsyncPaginator > basic resources/accounts.py 1`] = `
+"from __future__ import annotations
+
+import httpx
+
+from ..types import account_list_params
+from .._types import Body, Omit, Query, Headers, NotGiven, omit, not_given
+from .._utils import maybe_transform
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from ..pagination import SyncCursorPage, AsyncCursorPage
+from .._base_client import AsyncPaginator, make_request_options
+from ..types.account import Account
+
+__all__ = ["AccountsResource", "AsyncAccountsResource"]
+
+
+class AccountsResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AccountsResourceWithRawResponse:
+        return AccountsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AccountsResourceWithStreamingResponse:
+        return AccountsResourceWithStreamingResponse(self)
+
+    def list(
+        self,
+        *,
+        after: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> SyncCursorPage[Account]:
+        return self._get_api_list(
+            "/accounts",
+            page=SyncCursorPage[Account],
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=maybe_transform({"after": after}, account_list_params.AccountListParams),
+            ),
+            model=Account,
+        )
+
+
+class AsyncAccountsResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncAccountsResourceWithRawResponse:
+        return AsyncAccountsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncAccountsResourceWithStreamingResponse:
+        return AsyncAccountsResourceWithStreamingResponse(self)
+
+    def list(
+        self,
+        *,
+        after: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AsyncPaginator[Account, AsyncCursorPage[Account]]:
+        return self._get_api_list(
+            "/accounts",
+            page=AsyncCursorPage[Account],
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=maybe_transform({"after": after}, account_list_params.AccountListParams),
+            ),
+            model=Account,
+        )
+
+
+class AccountsResourceWithRawResponse:
+    def __init__(self, accounts: AccountsResource) -> None:
+        self._accounts = accounts
+
+        self.list = to_raw_response_wrapper(
+            accounts.list,
+        )
+
+
+class AsyncAccountsResourceWithRawResponse:
+    def __init__(self, accounts: AsyncAccountsResource) -> None:
+        self._accounts = accounts
+
+        self.list = async_to_raw_response_wrapper(
+            accounts.list,
+        )
+
+
+class AccountsResourceWithStreamingResponse:
+    def __init__(self, accounts: AccountsResource) -> None:
+        self._accounts = accounts
+
+        self.list = to_streamed_response_wrapper(
+            accounts.list,
+        )
+
+
+class AsyncAccountsResourceWithStreamingResponse:
+    def __init__(self, accounts: AsyncAccountsResource) -> None:
+        self._accounts = accounts
+
+        self.list = async_to_streamed_response_wrapper(
+            accounts.list,
+        )
+"
+`;
+
 exports[`ResourceFileService (M5a task 410) > writes cards.py of client-core: sync and async classes, path guard, path_template, a JSON body, the wrappers > client-core resources/cards.py 1`] = `
 "from __future__ import annotations
 

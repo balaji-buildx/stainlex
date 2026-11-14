@@ -50,3 +50,15 @@ lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
   refused, and no stainlex `log_level` client option exists (F18 acceptance 4 and `f18-log-query-api-key` name one, so
   they need a Python divergence). `f12-acceptance-5` expects `stainless-node-retry-`, which Python never sends.
   Specs: `python-client-options.process.spec.ts`, `client-headers.service.spec.ts`, `test_logs.py`, `test_streaming.py`.
+
+**Task 434 notes (2026-11-14): paginated methods.** The resource writer reads `method.pagination`. The method-level
+`pagination` refusal is gone, and `ResourcePagePartsService` reads the page (shapes and citations on
+[F13](f13-pagination.md), update 2026-11-14).
+- `basic` and `pagination-single` are no longer refused for Python.
+- `pagination` keeps five scheme refusals: `link_page` (`cursor_url`), `offset_page` (`offset`), `numbered_page` (a
+  `page_number` scheme without a current page field), `single_page` (a top-level-array body) and `continuing_page`
+  (`continue_on_empty_items`). No pinned Python SDK shows any of them, so each is re-owned on F22 (ON-65).
+- The whole `pagination` fixture stays `notWritten` for Python, which covers its 13 scenarios. Seven of those exercise
+  schemes that are written.
+- Specs: `resource-file.service.spec.ts`, `pagination-file.service.spec.ts`, `python-paginated-methods.process.spec.ts`,
+  `test_paginated_methods.py`, `test_paginated_single.py`.

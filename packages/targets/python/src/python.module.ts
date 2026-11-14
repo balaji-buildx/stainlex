@@ -34,6 +34,7 @@ import { RepositoryToolingFileService } from './services/repository-tooling-file
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceMethodPartsService } from './services/resource-method-parts.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
+import { ResourcePagePartsService } from './services/resource-page-parts.service.js';
 import { ResourceStreamPartsService } from './services/resource-stream-parts.service.js';
 import { ResourceWrapperService } from './services/resource-wrapper.service.js';
 import { WebhookClassRenderService } from './services/webhook-class-render.service.js';
@@ -120,12 +121,17 @@ function createResourceMethodService(parts: ITypesFileParts): ResourceMethodServ
   const { pythonAnnotationService, pythonLayoutService, pythonNamingService } = parts;
   const uploadBodyService = new UploadBodyService();
   return new ResourceMethodService(
-    new ResourceMethodPartsService(
-      pythonAnnotationService,
-      pythonLayoutService,
-      new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
+    new ResourceMethodPartsService(pythonAnnotationService, pythonLayoutService, {
+      resourceStreamPartsService: new ResourceStreamPartsService(
+        pythonAnnotationService,
+        pythonNamingService,
+      ),
       uploadBodyService,
-    ),
+      resourcePagePartsService: new ResourcePagePartsService(
+        pythonAnnotationService,
+        pythonNamingService,
+      ),
+    }),
     uploadBodyService,
   );
 }

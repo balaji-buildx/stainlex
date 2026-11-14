@@ -59,6 +59,7 @@ export class ResourceFileService {
           isAsync,
           isPerEndpointSecurity: model.client.isPerEndpointSecurity,
           hasIdempotencyHeader: model.client.idempotencyHeader !== null,
+          casing: model.casing,
         }),
       );
     const classBlocks = [

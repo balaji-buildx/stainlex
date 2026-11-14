@@ -8,6 +8,7 @@ import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
+import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
 import type { ResourceMethodPartsService } from './resource-method-parts.service.js';
 import type { UploadBodyService } from './upload-body.service.js';
@@ -65,7 +66,9 @@ const requestOptionArguments = requestOptionNames.map((name) => `${name}=${name}
  *   in place returning the model, `Literal[True]` and then `bool` after the required arguments
  *   returning `Stream[Event]` and the union, then the `@required_args` implementation, which picks the
  *   params type by the discriminator and passes `stream=` and `stream_cls=`
- *   (`A resources/completions.py:48-58,154-166,260-272,366-410@40155da`; async `AsyncStream`, `:440-779`).
+ *   (`A resources/completions.py:48-58,154-166,260-272,366-410@40155da`; async `AsyncStream`, `:440-779`);
+ * - a paginated method: `return self._get_api_list(path, page=..., [body=...,] options=..., model=Item[,
+ *   method="post"])`, its async twin unawaited (`ResourcePagePartsService`, task 434).
  *
  * Not written yet: the docstrings (task 432), so an overload's body is `...` alone, which the
  * formatter puts on the signature's last line (A's overloads, which have docstrings, show no such
@@ -205,7 +208,7 @@ export class ResourceMethodService {
   ): string[] {
     return [
       ...decorators,
-      `    ${parts.isAsync ? 'async ' : ''}def ${parts.name}(`,
+      `    ${this.isAwaited(parts) ? 'async ' : ''}def ${parts.name}(`,
       '        self,',
       ...parts.pathArgumentNames.map((name) => `        ${name}: str,`),
       ...this.renderBodyArgument(parts.upload?.positionalArgument ?? null),
@@ -276,7 +279,8 @@ export class ResourceMethodService {
     parts: IResourceMethodParts,
     stream: IResourceStreamParts | null,
   ): IPythonAnnotation {
-    const { paramsModuleName, paramsTypeName, keywordArguments, isAsync } = parts;
+    const { paramsModuleName, paramsTypeName, keywordArguments } = parts;
+    const isAsync = this.isAwaited(parts);
     if (keywordArguments.length === 0 || paramsModuleName === null || paramsTypeName === null) {
       return { text: '', imports: [] };
     }
@@ -307,18 +311,58 @@ export class ResourceMethodService {
     const hasTransform = transform.text !== '';
     const isBody = hasTransform && parts.paramsLocation === ParameterLocation.body;
     const isQuery = hasTransform && parts.paramsLocation === ParameterLocation.query;
-    const securityArgument =
-      parts.securityArgument === null ? '' : `, security=${parts.securityArgument}`;
-    const idempotencyArgument = parts.hasIdempotencyKey ? ', idempotency_key=idempotency_key' : '';
-    const options = `make_request_options(${requestOptionArguments}${idempotencyArgument}${isQuery ? `, query=${transform.text}` : ''}${securityArgument})`;
+    const options = this.toOptions(parts, isQuery ? transform.text : null);
+    const { page } = parts;
     const callArguments = [
       parts.path.text,
+      ...(page === null ? [] : [`page=${page.page.text}`]),
       ...(isBody ? [`body=${transform.text}`] : []),
       ...this.uploadBodyService.listCallArguments(parts),
       `options=${options}`,
-      `cast_to=${parts.response.text}`,
+      ...(page === null ? [`cast_to=${parts.response.text}`] : this.listPageArguments(parts, page)),
       ...streamArguments,
     ];
-    return `${parts.isAsync ? 'await ' : ''}self.${parts.verb}(${callArguments.join(', ')})`;
+    return `${this.toCallee(parts)}(${callArguments.join(', ')})`;
+  }
+
+  /**
+   * What the call calls: `self.<verb>`, or `self._get_api_list` for a paginated method, awaited in the
+   * async twin unless it is paginated.
+   */
+  private toCallee(parts: IResourceMethodParts): string {
+    const verb = parts.page === null ? parts.verb : '_get_api_list';
+    return `${this.isAwaited(parts) ? 'await ' : ''}self.${verb}`;
+  }
+
+  /**
+   * The call's `make_request_options(...)`: the request options, the idempotency key, the query and
+   * the method's security, each when it has one.
+   *
+   * @param query - the transformed query, or `null` when the arguments do not travel in the query.
+   */
+  private toOptions(parts: IResourceMethodParts, query: string | null): string {
+    const securityArgument =
+      parts.securityArgument === null ? '' : `, security=${parts.securityArgument}`;
+    const idempotencyArgument = parts.hasIdempotencyKey ? ', idempotency_key=idempotency_key' : '';
+    const queryArgument = query === null ? '' : `, query=${query}`;
+    return `make_request_options(${requestOptionArguments}${idempotencyArgument}${queryArgument}${securityArgument})`;
+  }
+
+  /**
+   * The arguments a paginated call ends with: the item model, then the HTTP method when it is not a
+   * GET (`OA resources/vector_stores/vector_stores.py:416-417@03b3ec4`).
+   */
+  private listPageArguments(parts: IResourceMethodParts, page: IResourcePageParts): string[] {
+    const method = parts.verb === '_get' ? [] : [`method=${JSON.stringify(parts.verb.slice(1))}`];
+    return [`model=${page.item.text}`, ...method];
+  }
+
+  /**
+   * Whether the method is an `async def` that awaits its call: the async twin's, unless it is
+   * paginated, whose async twin returns its `AsyncPaginator` unawaited
+   * (`A resources/models.py:220-283@40155da`).
+   */
+  private isAwaited(parts: IResourceMethodParts): boolean {
+    return parts.isAsync && parts.page === null;
   }
 }

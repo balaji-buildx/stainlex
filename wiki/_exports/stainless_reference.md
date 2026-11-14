@@ -4000,6 +4000,27 @@ Read from the pinned cache (`pnpm reference:fetch`, which now includes these thr
 - openai-python narrows the classifiers, pyright `pythonVersion` and ruff `target-version` to its floor
   (`P pyproject.toml:26-30,173,257@03b3ec4`: 3.10 to 3.14, `"3.10"`, `py310`); I, O and A write `py38` under a 3.9 floor.
 
+### Update, 2026-11-14: paginated methods and a page_number page (task 434)
+
+- **H, honcho-python-core** (`9be4f05`, tier A with a fetch-only config pin, ON-26) has a bannered `pagination.py`, and its
+  `.stats.yml` is the four-line pre-stlc form.
+- Its one scheme, `page` (`page_number`), is paired with the config at `honcho-stainless-config@d0fe5dad`. The
+  `SyncPage`/`AsyncPage` fields are `total`, `items`, `page`, `size` and `pages`, in config order and each `Optional` except
+  the items (`H pagination.py:13-18@9be4f05`).
+- H has no `has_next_page` override. Its `next_page_info` reads `self.page`, treats `None` as 1, returns `None` once
+  `self.pages` is reached, and otherwise asks for `PageInfo(params={"page": current_page + 1})` (`:27-37`). Its list methods
+  POST with `body=` and `query=` both, then `method="post"` (`H resources/workspaces/peers/peers.py:154-173@9be4f05`).
+- OA (`openai-python` 2.54.0, `03b3ec4`) has a `pagination.py` with four schemes:
+  - `SyncPage`, a page with no next page and an extra `object` field;
+  - `SyncCursorPage`, which reads the last item's `id` into `after`;
+  - `SyncConversationCursorPage`, which reads `last_id`;
+  - `SyncNextCursorPage`, which reads `next`.
+
+  None of them is an offset, `cursor_url`, top-level-array or `continue_on_empty_items` page.
+- The paginated method shape is the same across A, OA and H: the async twin is a plain `def` that returns an `AsyncPaginator`
+  and calls the sync `maybe_transform` (`A resources/models.py:220-283@40155da`; OA
+  `resources/vector_stores/vector_stores.py:396-418@03b3ec4`).
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)

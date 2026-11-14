@@ -138,10 +138,44 @@ describe('PaginationFileService', () => {
     expect((await writeSchemes('search_page')).includes('cast')).toBe(false);
   });
 
+  it('writes a page_number scheme with a current page field as the page H shows: fields in config order, the next page the current plus one up to the page count', async () => {
+    const numbered = requireScheme(model, 'numbered_page');
+    const [items, totalPages] = numbered.responseProperties;
+    if (items === undefined || totalPages === undefined) {
+      throw new Error('numbered_page has data and total_pages');
+    }
+    const withCurrentPage = {
+      ...numbered,
+      responseProperties: [
+        {
+          ...totalPages,
+          wireName: 'page',
+          path: ['page'],
+          paginationPurpose: 'current_page_number_field',
+        },
+        items,
+        totalPages,
+      ],
+    };
+    const file = paginationFileService.buildPaginationFile(
+      withPythonPackage({ ...model, paginationSchemes: [withCurrentPage] }, 'acme'),
+    );
+    const source = file === null ? '' : await formatPythonSource(file);
+
+    expect(source).toContain(
+      'class SyncNumberedPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):\n    page: Optional[int] = None\n    data: List[_T]\n    total_pages: Optional[int] = None\n',
+    );
+    expect(source).toContain(
+      '    def next_page_info(self) -> Optional[PageInfo]:\n        current_page = self.page\n        if current_page is None:\n            current_page = 1\n\n        total_pages = self.total_pages\n        if total_pages is not None and current_page >= total_pages:\n            return None\n\n        return PageInfo(params={"page": current_page + 1})\n',
+    );
+    expect(source).not.toContain('def has_next_page');
+    expect(source).toMatchSnapshot();
+  });
+
   it.each([
     ['link_page', 'the cursor_url kind, which no observed page covers'],
     ['offset_page', 'the offset kind, which no observed page covers'],
-    ['numbered_page', 'the page_number kind, which no observed page covers'],
+    ['numbered_page', 'a cursor without its page_number_param or current_page_number_field'],
     ['single_page', 'response field items is the whole body'],
     ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
   ])(

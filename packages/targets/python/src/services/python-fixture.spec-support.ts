@@ -30,6 +30,7 @@ import { PythonNamingService } from './python-naming.service.js';
 import { ResourceFileService } from './resource-file.service.js';
 import { ResourceMethodPartsService } from './resource-method-parts.service.js';
 import { ResourceMethodService } from './resource-method.service.js';
+import { ResourcePagePartsService } from './resource-page-parts.service.js';
 import { ResourceStreamPartsService } from './resource-stream-parts.service.js';
 import { ResourceWrapperService } from './resource-wrapper.service.js';
 import { UploadBodyService } from './upload-body.service.js';
@@ -111,12 +112,17 @@ export function createTestResourceFileService(): ResourceFileService {
     pythonNamingService,
     pythonLayoutService,
     resourceMethodService: new ResourceMethodService(
-      new ResourceMethodPartsService(
-        pythonAnnotationService,
-        pythonLayoutService,
-        new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
+      new ResourceMethodPartsService(pythonAnnotationService, pythonLayoutService, {
+        resourceStreamPartsService: new ResourceStreamPartsService(
+          pythonAnnotationService,
+          pythonNamingService,
+        ),
         uploadBodyService,
-      ),
+        resourcePagePartsService: new ResourcePagePartsService(
+          pythonAnnotationService,
+          pythonNamingService,
+        ),
+      }),
       uploadBodyService,
     ),
     resourceWrapperService: new ResourceWrapperService(),

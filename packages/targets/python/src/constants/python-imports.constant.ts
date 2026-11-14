@@ -80,6 +80,7 @@ export const pythonImports = {
   baseSyncPage: toRuntimeImport('_base_client', 'BaseSyncPage'),
   baseAsyncPage: toRuntimeImport('_base_client', 'BaseAsyncPage'),
   pageInfo: toRuntimeImport('_base_client', 'PageInfo'),
+  asyncPaginator: toRuntimeImport('_base_client', 'AsyncPaginator'),
   overload: toLibraryImport('typing_extensions', 'overload'),
   body: toRuntimeImport('_types', 'Body'),
   query: toRuntimeImport('_types', 'Query'),

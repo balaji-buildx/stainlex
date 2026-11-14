@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -3637,6 +3637,32 @@ response that is itself the item array, and a field with any other purpose. A bo
 one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pagination.py` of the three SDKs the task named
 (O and I have none); L, the lithic pin, supplies `cursor_id` and `fake_page` and is the controller's to confirm.
 
+**Update 2026-11-14 (M5 task 434, Python).** Paginated methods are written, and `page_number` joins the written kinds.
+- **Methods.** A paginated method returns `Sync<Page>[Item]` through `self._get_api_list(path, page=..., [body=...,]
+  options=..., model=Item)`, adding `method="post"` for a POST. Its async twin is a plain `def` with no `await`, which returns
+  `AsyncPaginator[Item, Async<Page>[Item]]` (A `resources/models.py:89-152,220-283@40155da`; OA
+  `resources/vector_stores/vector_stores.py:396-418@03b3ec4`; H `resources/workspaces/peers/peers.py:154-173@9be4f05`).
+  - A method whose scheme is refused is still written. The scheme's own `pagination[<i>]` refusal blocks the SDK, so there is
+    no second refusal at the method.
+  - Refused: a paginated stream, a body or response that is not JSON, a verb other than GET or POST, and an item that is not a
+    declared model.
+- **`page_number`** is written from honcho-python-core (H, `pagination.py:13-37@9be4f05`, banner on line 1, a four-line
+  pre-stlc `.stats.yml`), whose config scheme `page` is paired with it at `plastic-labs/honcho-stainless-config@d0fe5dad`
+  (`openapi.stainless.yml:136-165`). The next page is the current page field (or 1 when that field is missing) plus one.
+  Paging stops once the total page count field is reached. A scheme without either field has no observed page and is
+  refused, since H never reads the page from the request.
+  - The fixture's `numbered_page` has no current page field, so it stays refused.
+  - The page's fields now follow config order around the items field, as H puts `total` before `items`.
+- **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
+  - `cursor_url`;
+  - `offset`;
+  - a top-level-array response;
+  - `continue_on_empty_items`;
+  - a `page_number` scheme with no current page or total page count field.
+
+  A, L, OA and H show none of these. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
+  requests, and that check is pytest, not the conformance runner.
+
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 
 ## Streaming (SSE / JSONL) and WebSockets status notes
@@ -6085,6 +6111,166 @@ implementation of the [target contract](f20-target-contract.md).
 - `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
 - The F21 refusal kinds listed in the 2026-11-08 task 116 note and the OD-71 gaps (a 3.1 sibling `description` beside a `$ref`; only the first `$ref` hop checked): **phase 3.** Each needs a spec paired with its generated output; none was paired (live spec URLs return 404), and no bannered SDK read shows the shape.
 
+<!-- source: 02-spec/f22-python-scripts.md -->
+
+## Python target: scripts and the CI file (M5 task 420)
+
+Dated notes of task 420, on their own page to hold [Python](f22-python.md) under its line budget. Evidence letters: O =
+OneBusAway python-sdk `@b90fe1f`, A = anthropic-sdk-python `@40155da`, L = lithic-python `@a345491`.
+
+**Update 2026-11-14 (task 420, fix round 1).**
+- **What is written.** `scripts/bootstrap`, `format`, `lint`, `mock`, `test`, `scripts/utils/ruffen-docs.py` and
+  `.github/workflows/ci.yml`. The Rye form is O's scripts and the uv form A's, chosen as `pyproject.toml` is. The CI file is L's
+  lint, build and test jobs without the hosted parts (P8). `settings.file_header` heads each script after its shebang.
+- **Pydantic v1 skip (A `scripts/test:67-69`).** The uv `scripts/test` runs the lowest and highest supported Python under
+  both Pydantic majors and skips v1 on the highest only when that is 3.14 or later, where v1 is unsupported. A range capped
+  below 3.14 runs v1 on every bound.
+- **`scripts/mock` omissions (UNCONFIRMED).** Three things in O's script are not written. The `--install` branch (O
+  `scripts/mock:7-10`) only pre-fetches Steady. The `STAINLESS_OPENAPI_SPEC_URL` fallback (`:15-16`) and the embedded,
+  gzipped copy of the spec (`:18-23`) are how O gets a spec with no argument. stainlex has no spec URL to embed, and its
+  `.stats.yml` carries no `openapi_spec_url` (`StatsFileService`), so the spec comes only from the first argument or an
+  `openapi_spec_url` line the customer adds (A `scripts/mock:7-18`).
+- **The generated CI `test` job fails out of the box.** `scripts/test` starts the mock through `scripts/mock`, which stops
+  with "No OpenAPI spec path/url provided" when it has neither, and the job sets no `TEST_API_BASE_URL`. A generated
+  SDK's CI test job is red until the customer adds `openapi_spec_url` to `.stats.yml` or points `TEST_API_BASE_URL` at a
+  server. Open item.
+- **The uv-form `ci.yml` is UNCONFIRMED.** No uv SDK's `ci.yml` is pinned. The uv installer step and `uv build` are
+  stainlex's own, and the generated file says so in a comment. The uv installer is not version-pinned, while Rye is (0.44.0).
+- **Executable bit (follow-up, owner task 520).** `IOutputFile` is `{path, content}`, so no script is written executable.
+  Scripts that call each other, and the CI file, go through `bash`. Follow-up: writer-kit `IOutputFile` gains an optional
+  executable flag, the output file writer applies it, and the scripts then run directly as in the references. Not built.
+- **`ruffen-docs.py`.** Written from behaviour. It honours `-l` (O's accepts it and always uses 100) and has no `-S`.
+  Tests in `python-scripts.process.spec.ts` cover `-l`, the `pycon` prompts and the exit codes.
+
+<!-- source: 02-spec/f22-python-status.md -->
+
+## Python target: headers, idempotency and logging (M5 task 415)
+
+Dated notes of task 415 (headers, idempotency, logging, JSON Lines `on_event`), kept out of [Python](f22-python.md) to hold that page under the
+400-line budget. Webhooks and WebSockets are on [their own page](f22-python-webhooks.md). The page is named for the companion convention, but holds only the task 415 notes: a later task with notes of its own takes its own page. Front matter and `stainless_keys` stay on the main page.
+
+**Update 2026-11-14 (task 415).** Idempotency, timeouts, logging and the platform headers. Evidence letters: I =
+isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`, L =
+lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
+- **Already in the runtime, now tested.** A non-GET call makes one `stainless-python-retry-<uuid>` key before its first
+  attempt and every retry reuses it (`O _base_client.py:979-982`). Every attempt sends the six platform headers, the
+  retry count and the read timeout (the call's own, else the client's `60`) (`O _base_client.py:450-457,2058-2067`), the
+  `User-Agent` and a JSON `Content-Type` on a call with a body. The two omitted-behaviour warnings for them are gone.
+- **Idempotency header (UNCONFIRMED shape).** `client_settings.idempotency.header` is lifted from the refusals. The
+  client sets `self._idempotency_header = "<header>"` after the base constructor, and a method that is not a GET takes
+  `idempotency_key: str | None = None` after the keyword tail and passes it to `make_request_options`. The attribute is
+  `None` in I, O, L and A and no pinned SDK sets it or shows the keyword (`O _base_client.py:1950-1978` is the
+  runtime's end of it), so both follow F12 contract 7. A caller's key or explicit header is never replaced.
+- **`<PREFIX>_CUSTOM_HEADERS`.** Both constructors read it, one `Name: value` per line, the `default_headers` argument
+  winning (`O _client.py:158-166,520-528`, `L _client.py:211-218,647-654`).
+- **`<PREFIX>_LOG`.** The package root calls `_setup_logging()` (`O __init__.py:40,89`): `debug` and `info` turn the
+  package and httpx loggers on; any other value leaves them alone.
+- **Redaction (UNCONFIRMED, F18 contract 8).** `Authorization`, `Proxy-Authorization` and the cookie headers, and the
+  header and query names the client's schemes send a key in, are logged as `***`: in the request options line, in
+  both URLs the client and httpx log, and in the response headers. A filter in `_utils/_logs.py` does it; the generated
+  client registers its names. OA's `SensitiveHeadersFilter` redacts three header names as `<redacted>` and is a lead
+  only. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
+- **`omit_stainless_headers` (UNCONFIRMED).** No Python SDK shows it. The client sets `_omit_stainless_headers = True`,
+  which the base client reads to send no `X-Stainless-*` header and gives `{}` for the platform headers, and the client
+  leaves out its own `X-Stainless-Async`. A header the caller names is still sent. The `User-Agent` stays.
+- **Known gap (UNCONFIRMED).** `with_raw_response` and `with_streaming_response` still send the internal
+  `X-Stainless-Raw-Response` header under `omit_stainless_headers` (`runtime/templates/_response.py`), because the base
+  client reads it back from the request. F18 contract 10 says every `X-Stainless-*` header, so this is open; no Python
+  source shows whether Stainless strips it. A later task owns it. No scenario tests it.
+- **JSON Lines `on_event` (F14 contract 6, ruling ON-62).** `_decoders/jsonl.py` is a template. Each line is a
+  `ServerSentEvent` with no event name, so only the `data_starts_with` and fallthrough handlers apply, with the same
+  actions as `_streaming.py`; `error` raises the status-less `APIError`. The connection is closed however the loop ends.
+  A JSON Lines method is still refused (task 407), so no SDK ships the decoder yet. The Python conformance driver maps
+  a status-less `APIError` to `errorClass: api`.
+- **Not yet.** A method's `default_request_options` (`timeout`, `max_retries`) and a client's `default_headers` stay
+  refused, and no stainlex `log_level` client option exists (F18 acceptance 4 and `f18-log-query-api-key` name one, so
+  they need a Python divergence). `f12-acceptance-5` expects `stainless-node-retry-`, which Python never sends.
+  Specs: `python-client-options.process.spec.ts`, `client-headers.service.spec.ts`, `test_logs.py`, `test_streaming.py`.
+
+**Task 434 notes (2026-11-14): paginated methods.** The resource writer reads `method.pagination`. The method-level
+`pagination` refusal is gone, and `ResourcePagePartsService` reads the page (shapes and citations on
+[F13](f13-pagination.md), update 2026-11-14).
+- `basic` and `pagination-single` are no longer refused for Python.
+- `pagination` keeps five scheme refusals: `link_page` (`cursor_url`), `offset_page` (`offset`), `numbered_page` (a
+  `page_number` scheme without a current page field), `single_page` (a top-level-array body) and `continuing_page`
+  (`continue_on_empty_items`). No pinned Python SDK shows any of them, so each is re-owned on F22 (ON-65).
+- The whole `pagination` fixture stays `notWritten` for Python, which covers its 13 scenarios. Seven of those exercise
+  schemes that are written.
+- Specs: `resource-file.service.spec.ts`, `pagination-file.service.spec.ts`, `python-paginated-methods.process.spec.ts`,
+  `test_paginated_methods.py`, `test_paginated_single.py`.
+
+<!-- source: 02-spec/f22-python-webhooks.md -->
+
+## Python target: webhooks and WebSockets (M5 task 416)
+
+Dated notes moved out of [Python target](f22-python.md) to keep that page under the 400-line budget, as the F21 status
+notes were. Front matter and `stainless_keys` stay on the main page. Evidence letters: L = lithic-python v0.130.0
+(`a345491`), P = openai-python (`5e36cd3`); cites are `key path:line@sha7`, from
+[Python output observed, part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+### Update 2026-11-14 (task 416): webhooks written, WebSockets refused
+
+**The ruling.** [ON-49](../06-decisions/overnight-decisions-2026-11-11.md) makes task 416 follow L, not P:
+`standardwebhooks` behind the extra, no `tolerance`, an untyped `unwrap`, and `parse`/`parse_unsafe`. This supersedes the
+2026-11-13 controller note on [F22](f22-python.md). ON-49's dated correction says an unset extra name is an
+`Unsupported/NotYetWritten` refusal, not `Config/NotYetHonoured`: a target writer's only refusal channel is the
+`Unsupported/NotYetWritten` shape (`ITargetInspection`), and the conformance `notWritten` exceptions need that code.
+
+**Written** (a resource with one verified, base64-keyed `webhook_unwrap` method and no HTTP methods):
+- **The resource**, `resources/<name>.py`, sync and async classes with plain `def` methods (`L resources/webhooks.py:22,88@a345491`):
+  - the config's method name, untyped: it verifies, then returns `json.loads` of the payload (`:23-32`);
+  - `verify_signature`: a lazy `from standardwebhooks import Webhook`; a missing package raises the package's base error
+    naming the extra (`:34-59`); no `tolerance` argument;
+  - `parse` verifies and builds the event union with `construct_type`; `parse_unsafe` builds it without verifying
+    (`:61-85`).
+- **The client:** a cached `webhooks` property that imports its class in its body, and a `TYPE_CHECKING` import
+  (`L _client.py:84,430-433@a345491`); the key as an optional `str | None` option read from its environment variable
+  when not given, and kept by `copy` as `x or self.x` (`L _client.py:138,181-183,467,503@a345491`). The option is named
+  by `webhook_key_opt`; the raw and streaming wrapper classes list no `webhooks`, as in L.
+- **The package files:** the extra under `standardwebhooks_extra_name`, `standardwebhooks >= 1.0.1, < 2`
+  (`L pyproject.toml:45@a345491`), and, in the Rye form, `standardwebhooks` last among the dev dependencies
+  (`L pyproject.toml:63@a345491`).
+- **The events:** `types/parsed_webhook_event.py` with `ParsedWebhookEvent: TypeAlias = Union[...]`
+  (`L types/parsed_webhook_event.py:435@a345491`), and one class module per object event, named after the variant. The
+  union is `Annotated[Union[...], PropertyInfo(discriminator=...)]` when the method sets `discriminator`, the general
+  union writer's form (`P`, [part 2](../03-stainless-reference/python-output-observed-v1-2.md) §15.2); L's is plain.
+- **The strings** follow L with the option name and the client's name substituted: both docstrings and the missing-secret
+  `ValueError` (`L resources/webhooks.py:30,41,51@a345491`). The base-error text names `<project>[<extra>]`.
+
+**Refused**, owner "phase 3, re-check on new evidence", as `Unsupported/NotYetWritten`:
+- an unset `targets.python.options.standardwebhooks_extra_name`, because the default extra name is UNCONFIRMED;
+- a second webhook-unwrap method on the resource, an unverified method (no key), and a `utf-8` key: L shows none;
+- a webhook method beside HTTP methods, and a second webhooks resource (the event module has one name);
+- an event that is neither an object nor a declared model;
+- **every WebSocket method.** The one instance, P's Realtime file, is vendor-specific in its URL, headers and event
+  helpers, and the generic form is UNCONFIRMED (part 3 §3). `websockets_extra_name` therefore writes nothing yet.
+
+**Conformance.** Python holds `notWritten` exceptions on the 11 `webhooks/*` scenarios and on `f14-acceptance-5`,
+`f14-websocket-exchange`, `f14-websocket-no-reconnect-1000` and `f14-websocket-header-key`. Their fixtures set no extra
+name, or have a WebSocket method, so they stay refused and the loader's isolation audit holds.
+
+**UNCONFIRMED choices** (recorded, not Stainless behaviour):
+- whether `verify_signature`, `parse` and `parse_unsafe` are fixed output or come from method config (part 3 §7.2);
+- the class names: L writes `Webhooks` and `AsyncWebhooks`, while the other observed SDKs add a `Resource` suffix, so the
+  writer's one resource naming is used;
+- the union module's name, and the event modules' names (L names them `<event>_webhook_event`, for example
+  `CardCreatedWebhookEvent`; stainlex uses the spec's variant name);
+- whether `resources/__init__.py` exports the webhooks classes and whether `types/__init__.py` re-exports
+  `ParsedWebhookEvent`: the pin holds neither file. The output exports the event union from `types/` and nothing from
+  `resources/`;
+- `APIWebhookValidationError` (`L _exceptions.py:57@a345491`, exported at `L __init__.py:38,62`) is declared but never
+  raised in the files read, so it is not written;
+- the uv form's dev dependency list, which has no webhook instance.
+
+**Tests.** The generated code is run under pytest (Pydantic v1 and v2) against a stand-in for `standardwebhooks`, which
+the offline wheelhouse does not hold. The real-signature tests (real `whsec_` keys, a real timestamp window, the library's
+own failure type) are skipped until the package is seeded. **Owner: task 404's seed list** (`pnpm seed:python`, run
+online by the user): it needs `standardwebhooks >= 1.0.1, < 2` and its transitive wheels, each with the hash the seed
+file requires, which cannot be computed offline. The tests need no change once the seed is present.
+
+**Not yet.** The Python language profile still lists no webhook method, so `api.md` and the README omit
+`client.webhooks.*` (`L api.md:642-649@a345491`): task 422's, with the profile.
+
 <!-- source: 02-spec/f22-python.md -->
 
 ## F22 — Python target
@@ -6338,7 +6524,7 @@ verification. WebSockets still have one.
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
-**Update 2026-11-13 (controller).** The "open for the controller" point above is settled by [ON-49](../06-decisions/overnight-decisions-2026-11-11.md): task 416 follows lithic-python 0.130.0 (`standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`), and an unset `standardwebhooks_extra_name` or `websockets_extra_name` raises `Config/NotYetHonoured` owned by phase 3.
+**Update 2026-11-13 (controller).** The "open for the controller" point above is settled by [ON-49](../06-decisions/overnight-decisions-2026-11-11.md): task 416 follows lithic-python 0.130.0 (`standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`), and an unset `standardwebhooks_extra_name` is an `Unsupported/NotYetWritten` refusal owned by phase 3, per ON-49's 2026-11-14 correction (it was first written as `Config/NotYetHonoured`; WebSockets are refused whole, see [the webhooks notes](f22-python-webhooks.md)).
 
 **Update 2026-11-13 (task 405).** The runtime core now ships `_types`, `_compat`, `_qs`, `_files` and the `_utils`
 package, written fresh to O (`b90fe1f`). `Querystring` defaults to `repeat` and `brackets`, and implements all four
@@ -6463,10 +6649,18 @@ isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway p
   `duplicateAuthHeader` under per-endpoint security (F11 note of 2026-11-13, ON-5), and keeps it only without
   per-endpoint security or for an alternative that needs both schemes. The skeleton's former rules (a required bearer
   token only, one option for one scheme, security equal to every credential) are lifted.
-- **Not yet.** An idempotency header stays refused. The tests build the conformance fixtures with two changes: the
+- **Not yet.** (The idempotency header is written since task 415: see the F22 task 415 notes.) The tests build the conformance fixtures with two changes: the
   `auth-oauth` model has no idempotency header, and the `list` and `search` methods of `auth`, which answer arrays the
   skeleton does not write, answer the `Record` model like `retrieve`. So the real `auth` and `auth-oauth` fixtures are
   still refused for Python.
+
+**Update 2026-11-14 (task 416): webhooks written, WebSockets refused.** Task 416 writes one verified webhook-unwrap method
+from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an unset `standardwebhooks_extra_name` as
+`Unsupported/NotYetWritten`, owner phase 3. The detail, citations and UNCONFIRMED choices are on
+[Python target, webhooks and WebSockets notes](f22-python-webhooks.md).
+
+**Task 415 notes** (headers, idempotency, logging and JSON Lines `on_event`, in their own page): [F22 status notes](f22-python-status.md).
+**Task 420 notes** (scripts, the CI file and their open items, in their own page): [F22 scripts notes](f22-python-scripts.md).
 
 <!-- source: 02-spec/f23-go.md -->
 

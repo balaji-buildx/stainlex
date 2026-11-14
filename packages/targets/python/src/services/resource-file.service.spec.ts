@@ -1,4 +1,4 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { HttpMethod, type ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
   type IWrittenResource,
@@ -65,16 +65,23 @@ describe('ResourceFileService (M5a task 410)', () => {
   let clientCore: ISdkModel;
   let streaming: ISdkModel;
   let serialisation: ISdkModel;
+  let basic: ISdkModel;
+  let pagination: ISdkModel;
 
   beforeAll(async () => {
-    const [clientCoreModel, streamingModel, serialisationModel] = await Promise.all([
-      buildConformanceFixtureModel('client-core'),
-      buildConformanceFixtureModel('streaming'),
-      buildConformanceFixtureModel('serialisation'),
-    ]);
+    const [clientCoreModel, streamingModel, serialisationModel, basicModel, paginationModel] =
+      await Promise.all([
+        buildConformanceFixtureModel('client-core'),
+        buildConformanceFixtureModel('streaming'),
+        buildConformanceFixtureModel('serialisation'),
+        buildConformanceFixtureModel('basic'),
+        buildConformanceFixtureModel('pagination'),
+      ]);
     clientCore = withPythonPackage(clientCoreModel, 'acme');
     streaming = withPythonPackage(streamingModel, 'conformance');
     serialisation = withPythonPackage(serialisationModel, 'conformance');
+    basic = withPythonPackage(basicModel, 'conformance');
+    pagination = withPythonPackage(paginationModel, 'conformance');
   });
 
   it('writes cards.py of client-core: sync and async classes, path guard, path_template, a JSON body, the wrappers', async () => {
@@ -135,6 +142,56 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(content).toContain('        cursor: Optional[str] | Omit = omit,\n');
     expect(content).toContain('                query=maybe_transform(\n');
     expect(content).toContain('from ..types import item_list_params\n');
+  });
+
+  it('writes a paginated GET as A models.py:89-152 shows: the page class, _get_api_list with page= and model=, the async twin a plain def returning AsyncPaginator', async () => {
+    const content = await writeResource(basic, requireResource(basic, 'accounts', ['list']));
+
+    expect(content).toContain('from ..pagination import SyncCursorPage, AsyncCursorPage\n');
+    expect(content).toContain('from .._base_client import AsyncPaginator, make_request_options\n');
+    expect(content).toContain(
+      '    ) -> SyncCursorPage[Account]:\n        return self._get_api_list(\n',
+    );
+    expect(content).toContain(
+      '    ) -> AsyncPaginator[Account, AsyncCursorPage[Account]]:\n        return self._get_api_list(\n',
+    );
+    expect(content).toContain('            page=SyncCursorPage[Account],\n');
+    expect(content).toContain('            page=AsyncCursorPage[Account],\n');
+    expect(content).toContain('            model=Account,\n        )\n');
+    expect(content).not.toContain('async def list(');
+    expect(content).not.toContain('async_maybe_transform');
+    expect(content).not.toContain('cast_to=');
+    expect(content).toMatchSnapshot('basic resources/accounts.py');
+  });
+
+  it('writes a paginated POST as OA vector_stores.py:396-418 shows: body= before options=, then method="post"', async () => {
+    const content = await writeResource(
+      pagination,
+      requireResource(pagination, 'charges', ['search']),
+    );
+
+    expect(content).toContain(
+      '            page=SyncSearchPage[Charge],\n            body=maybe_transform({"cursor": cursor, "status": status}, charge_search_params.ChargeSearchParams),\n',
+    );
+    expect(content).toContain('            model=Charge,\n            method="post",\n        )\n');
+  });
+
+  it('writes the method of a refused scheme, which the scheme alone refuses, and refuses a paginated verb no pinned SDK shows', () => {
+    expect(describeRefusal(pagination, requireResource(pagination, 'payouts'))).toBe('written');
+
+    const location = requireResource(pagination, 'accounts', ['list']);
+    const [list] = location.resource.methods;
+    if (list === undefined) {
+      throw new Error('accounts has list');
+    }
+    const put = {
+      ...location,
+      resource: { ...location.resource, methods: [{ ...list, httpMethod: HttpMethod.put }] },
+    };
+
+    expect(describeRefusal(pagination, put)).toBe(
+      'method list: a paginated PUT, which no pinned Python SDK shows',
+    );
   });
 
   it('writes resources/__init__.py: six classes per resource', async () => {

@@ -40,6 +40,15 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
     },
   ],
   [
+    PaginationKind.pageNumber,
+    {
+      response: ['items', 'current_page_number_field', 'total_page_count_field'],
+      request: ['page_number_param', 'max_per_page'],
+      next: { param: 'page_number_param', field: 'current_page_number_field' },
+      previous: null,
+    },
+  ],
+  [
     PaginationKind.fakePage,
     { response: ['items', 'has_next_page'], request: ['max_per_page'], next: null, previous: null },
   ],
@@ -58,12 +67,17 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  * - `cursor_id`: the last or first item's own field is the cursor
  *   (`L pagination.py:18-55@a345491`); a scheme with no previous parameter is that page's forward
  *   half only, which no SDK shows alone (UNCONFIRMED);
- * - `fake_page`: a page with no next page (`L pagination.py:98-120@a345491`).
+ * - `fake_page`: a page with no next page (`L pagination.py:98-120@a345491`);
+ * - `page_number`: the page after the current page field, up to the total page count field
+ *   (`H pagination.py:13-37@9be4f05`, honcho-python-core, whose paired config declares the scheme
+ *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
+ *   field has no observed page, since H reads the page from the response, never the request.
  *
- * Refused for lack of an observed page: `offset`, `page_number` and `cursor_url` schemes (A and L show
- * none, `python-output-observed-v1-2.md` §8); `continue_on_empty_items`; a `description` (no page has
- * one); a previous cursor sent in the body; a field read from a header or nested; a response that is
- * itself the item array; and a field with a purpose no observed page has.
+ * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, OA and H show none);
+ * a `page_number` scheme without its current page or total page count field;
+ * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
+ * field read from a header or nested; a response that is itself the item array; and a field with a
+ * purpose no observed page has.
  */
 export class PaginationSchemeService {
   /**
@@ -92,16 +106,17 @@ export class PaginationSchemeService {
     }
     const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
     const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
+    const pageFields = scheme.responseProperties.filter(({ isItemField }) => !isItemField);
     return {
       className: this.pythonNamingService.toTypeName(scheme.name, casing),
       kind: scheme.kind,
       itemsName: this.pythonNamingService.toMemberName(items.wireName),
-      fields: scheme.responseProperties
-        .filter(
-          ({ isItemField, paginationPurpose }) => !isItemField && paginationPurpose !== 'items',
-        )
+      itemsPosition: pageFields.indexOf(items),
+      fields: pageFields
+        .filter(({ paginationPurpose }) => paginationPurpose !== 'items')
         .map((property) => this.toField(property)),
       hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
+      totalPageCountField: this.findTotalPageCountField(scheme),
       next,
       previous,
       itemCursorField: itemCursor === undefined ? null : this.toField(itemCursor),
@@ -192,6 +207,26 @@ export class PaginationSchemeService {
       paramName: param.wireName,
       memberName: this.pythonNamingService.toMemberName(field.wireName),
     };
+  }
+
+  /**
+   * The total page count field a `page_number` page stops at.
+   *
+   * @returns the field, or `null` for another kind.
+   * @throws UnwritableSdkModelException for a `page_number` scheme without one, which no page shows.
+   */
+  private findTotalPageCountField(scheme: IPaginationSchemeModel): IPythonField | null {
+    if (scheme.kind !== PaginationKind.pageNumber) {
+      return null;
+    }
+    const field = this.findProperty(scheme.responseProperties, 'total_page_count_field');
+    if (field === undefined) {
+      throw this.toRefusal(
+        scheme,
+        'no total_page_count_field, which the observed page_number page stops at',
+      );
+    }
+    return this.toField(field);
   }
 
   /** The property with a purpose, or `undefined`. */

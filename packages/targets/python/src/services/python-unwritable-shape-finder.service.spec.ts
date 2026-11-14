@@ -37,9 +37,10 @@ const conformanceFixturesDirectory = fileURLToPath(
  * or a lost one fails. Each is tagged by why it stands:
  * - 416: the webhook and WebSocket shapes task 416 refused, which design §5 re-owns (phase 3);
  * - finding: a shape M5a does not write that design §5 does not re-own, reported in the task 417
- *   report and kept refused rather than widened (P1). The `link_page`, `offset_page` and
- *   `numbered_page` refusals are findings too: §5 re-owns the page *names* beyond the
- *   configured-scheme rule, not the page behaviour these refusals are about.
+ *   report and kept refused rather than widened (P1);
+ * - task 434: a pagination scheme no pinned Python SDK shows a page for, re-owned on F22 with its
+ *   reason (ruling ON-65) and listed for gate 425 as a `notWritten` exception. Its methods are
+ *   written; the scheme alone refuses the SDK.
  */
 const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   auth: [
@@ -53,8 +54,7 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     // finding
     'security scheme SecondAuth: it writes the authorization header another scheme writes',
   ],
-  // finding
-  basic: ['method accounts.list: pagination'],
+  basic: [],
   browser: [],
   'browser-dangerous-allow': [],
   'client-core': [
@@ -84,23 +84,14 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'method cards.export: request defaults',
   ],
   pagination: [
-    // finding, every one
+    // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
     'pagination scheme link_page: the cursor_url kind, which no observed page covers',
     'pagination scheme offset_page: the offset kind, which no observed page covers',
-    'pagination scheme numbered_page: the page_number kind, which no observed page covers',
+    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
     'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
-    'method cards.list: pagination',
-    'method accounts.list: pagination',
-    'method transfers.list: pagination',
-    'method payouts.list: pagination',
-    'method invoices.list: pagination',
-    'method events.list: pagination',
-    'method charges.search: pagination',
-    'method refunds.list: pagination',
   ],
-  // finding
-  'pagination-single': ['method cards.list_cards: pagination'],
+  'pagination-single': [],
   serialisation: [
     // finding
     'method items.issue: an x-stainless-const value',

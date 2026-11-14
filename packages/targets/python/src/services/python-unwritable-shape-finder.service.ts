@@ -43,8 +43,9 @@ import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
  * @remarks
  * - The writer writes a client behind one or more environments and its credentials (bearer, basic,
  *   API keys in a header or the query, OAuth2 client credentials; task 414), top-level resources of
- *   the methods `ResourceMethodService` writes, the pagination schemes `PaginationSchemeService`
- *   reads, the webhooks `WebhookScopeService` admits (task 416), and declared models. Everything else
+ *   the methods `ResourceMethodService` writes (paginated ones included, task 434: a method whose
+ *   scheme is refused is refused through its scheme alone), the pagination schemes
+ *   `PaginationSchemeService` reads, the webhooks `WebhookScopeService` admits (task 416), and declared models. Everything else
  *   is refused here, one shape per subject and reason, with the kind `notYetWritten`. The checks are
  *   allow-lists: a field the writer does not know of is refused through the subject that holds it,
  *   never passed over. A writer service's refusal keeps that service's own reason, so what is
@@ -189,6 +190,7 @@ export class PythonUnwritableShapeFinder {
       arrayFormat: model.multipartSettings.arrayFormat,
       isPerEndpointSecurity: model.client.isPerEndpointSecurity,
       hasIdempotencyHeader: model.client.idempotencyHeader !== null,
+      casing: model.casing,
     };
     return [
       ...this.parts.webhookScopeService.findShapes(model),
@@ -263,6 +265,7 @@ export class PythonUnwritableShapeFinder {
         isAsync: false,
         isPerEndpointSecurity: context.isPerEndpointSecurity,
         hasIdempotencyHeader: context.hasIdempotencyHeader,
+        casing: context.casing,
       });
       if (method.paramsTypeName !== null) {
         this.parts.paramsFileService.buildParamsModule(method, modelsByName);

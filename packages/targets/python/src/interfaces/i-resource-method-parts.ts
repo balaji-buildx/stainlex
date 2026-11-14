@@ -3,6 +3,7 @@ import type { ParameterLocation } from '@stainlex/sdk-model';
 import type { IPythonAnnotation } from './i-python-annotation.js';
 import type { IBodyResponseParts } from './i-body-response-parts.js';
 import type { IPythonArgument } from './i-python-argument.js';
+import type { IResourcePageParts } from './i-resource-page-parts.js';
 import type { IResourceStreamParts } from './i-resource-stream-parts.js';
 import type { IUploadBodyParts } from './i-upload-body-parts.js';
 
@@ -28,7 +29,10 @@ export interface IResourceMethodParts {
   paramsModuleName: string | null;
   /** The params type's name, such as `CardCreateParams`; `null` without params. */
   paramsTypeName: string | null;
-  /** What the call is cast to and the method returns: the declared model, a binary class or `str`. */
+  /**
+   * What the method returns and, unless it is paginated, what the call is cast to: the declared model,
+   * a binary class, `str`, or the page (`SyncCursorPage[Card]`, `AsyncPaginator[Card, AsyncCursorPage[Card]]`).
+   */
   response: IPythonAnnotation;
   /** The binary or text response, which also sets `Accept`; `null` for a JSON model. */
   bodyResponse: IBodyResponseParts | null;
@@ -40,4 +44,6 @@ export interface IResourceMethodParts {
   hasIdempotencyKey: boolean;
   /** The stream a param switches on, or `null` for a method that does not stream. */
   stream: IResourceStreamParts | null;
+  /** The page a paginated method returns, or `null` for a method that is not paginated. */
+  page: IResourcePageParts | null;
 }

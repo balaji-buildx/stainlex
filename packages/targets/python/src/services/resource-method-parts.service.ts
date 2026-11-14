@@ -18,13 +18,13 @@ import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IMethodBodySource } from '../interfaces/i-method-body-source.js';
+import type { IMethodShapeReaders } from '../interfaces/i-method-shape-readers.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
+import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
-import type { ResourceStreamPartsService } from './resource-stream-parts.service.js';
-import type { UploadBodyService } from './upload-body.service.js';
 
 /**
  * The resource base's verb for each HTTP method it binds (`A _resource.py:17-21@40155da`).
@@ -56,7 +56,8 @@ const nameSeparatorPattern = /[.-]/;
  *   (`I resources/embeddings.py:102@12b6674`);
  * - the keyword arguments travel as `query=` for a query (`O resources/arrival_and_departure.py:85@b90fe1f`)
  *   or as `body=` for a JSON body (`I resources/embeddings.py:103@12b6674`);
- * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`).
+ * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`), or the
+ *   page a paginated method returns (`ResourcePagePartsService`, task 434).
  *
  * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): a response that is not
  * a declared JSON model, a binary response or a text response; an HTTP verb the resource base does
@@ -70,14 +71,13 @@ export class ResourceMethodPartsService {
   /**
    * @param pythonAnnotationService - types each argument and the response.
    * @param pythonLayoutService - names the params module and the response model's module.
-   * @param resourceStreamPartsService - reads the stream a param switches on.
-   * @param uploadBodyService - reads a body that is not JSON, and a binary or text response.
+   * @param readers - read the stream a param switches on, a body that is not JSON (and a binary or
+   *   text response), and the page a paginated method returns.
    */
   constructor(
     private readonly pythonAnnotationService: PythonAnnotationService,
     private readonly pythonLayoutService: PythonLayoutService,
-    private readonly resourceStreamPartsService: ResourceStreamPartsService,
-    private readonly uploadBodyService: UploadBodyService,
+    private readonly readers: IMethodShapeReaders,
   ) {}
 
   /**
@@ -109,12 +109,17 @@ export class ResourceMethodPartsService {
     if (keywordArguments.length > 0 && paramsModulePath === null) {
       this.refuse(scope, 'keyword arguments with no params type');
     }
-    const stream = this.resourceStreamPartsService.findStreamParts(method, {
+    const page = this.readers.resourcePagePartsService.findPageParts(method, context, scope);
+    const stream = this.readers.resourceStreamPartsService.findStreamParts(method, {
       pathArgumentNames,
       keywordArguments,
       scope,
     });
-    const bodyParts = this.readBodyParts(method, { parameters, keywordArguments, context, scope });
+    const bodyParts = this.readBodyParts(
+      method,
+      { parameters, keywordArguments, context, scope },
+      page,
+    );
     const verb = this.requireVerb(method, scope);
     return {
       name: method.name,
@@ -130,30 +135,36 @@ export class ResourceMethodPartsService {
       securityArgument: this.toSecurityArgument(method, context),
       hasIdempotencyKey: this.takesIdempotencyKey(verb, context),
       stream,
+      page,
     };
   }
 
   /**
    * Reads what the call sends and receives besides JSON: its upload, its binary or text response,
-   * and so what it is cast to.
+   * and so what it returns: that response, the page of a paginated method, or the declared model.
    */
   private readBodyParts(
     method: IMethodModel,
     source: IMethodBodySource,
+    page: IResourcePageParts | null,
   ): Pick<IResourceMethodParts, 'upload' | 'bodyResponse' | 'response'> {
     const { parameters, keywordArguments, context, scope } = source;
-    const upload = this.uploadBodyService.readBody({
+    const upload = this.readers.uploadBodyService.readBody({
       method,
       parameters,
       keywordArguments,
       arrayFormat: context.arrayFormat,
       scope,
     });
-    const bodyResponse = this.uploadBodyService.readResponse(method, context.isAsync, scope);
+    const bodyResponse = this.readers.uploadBodyService.readResponse(
+      method,
+      context.isAsync,
+      scope,
+    );
     return {
       upload,
       bodyResponse,
-      response: bodyResponse?.response ?? this.toResponse(method, scope),
+      response: bodyResponse?.response ?? page?.returnType ?? this.toResponse(method, scope),
     };
   }
 

@@ -1,4 +1,4 @@
-import type { ArrayFormat, IModelDefinition } from '@stainlex/sdk-model';
+import type { ArrayFormat, ICasingModel, IModelDefinition } from '@stainlex/sdk-model';
 
 /**
  * What a method's scope check reads besides the method. Unconfirmed name.
@@ -12,4 +12,6 @@ export interface IMethodScopeContext {
   isPerEndpointSecurity: boolean;
   /** Whether the client has an idempotency header, which a method that is not a GET takes a key for. */
   hasIdempotencyHeader: boolean;
+  /** The SDK model's casing, which names a paginated method's page class as `pagination.py` does. */
+  casing: ICasingModel;
 }

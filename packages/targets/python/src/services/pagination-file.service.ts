@@ -29,8 +29,9 @@ function indent(lines: readonly string[]): string[] {
  * no stainlex provenance (ruling ON-53); the evidence for each shape is here and in
  * `PaginationSchemeService`. The observed shapes are:
  * - a class extending `BaseSyncPage[_T]` (`BaseAsyncPage`), `BasePage[_T]` and `Generic[_T]`, with the
- *   items field `data: List[_T]` and then the scheme's other fields, written as a model's are
- *   (`A pagination.py:13-18,50-55@40155da`; `L pagination.py:18-21@a345491`);
+ *   items field `data: List[_T]` among the scheme's other fields in config order, the others written
+ *   as a model's are (`A pagination.py:13-18,50-55@40155da`; `L pagination.py:18-21@a345491`;
+ *   `H pagination.py:13-18@9be4f05`, where `total` precedes `items` as in its config);
  * - `_get_page_items` returning the items, or `[]` when there are none
  *   (`A pagination.py:20-24@40155da`);
  * - a `has_next_page` override only when the scheme has that field: a field that may be missing is
@@ -41,7 +42,9 @@ function indent(lines: readonly string[]): string[] {
  *   (`A pagination.py:108-113@40155da`); with a previous cursor, it is read first when the request
  *   sent the previous parameter (`A pagination.py:35-47@40155da`); a `cursor_id` page reads the last
  *   (or first) item's field through a `Protocol` (`L pagination.py:14-16,38-55@a345491`); a
- *   `fake_page` returns `None` (`L pagination.py:114-120@a345491`);
+ *   `fake_page` returns `None` (`L pagination.py:114-120@a345491`); a `page_number` page requests
+ *   the page after its current page field, read as 1 when missing, until its total page count
+ *   field is reached (`H pagination.py:27-37@9be4f05`);
  * - a scheme sent in the body passes `PageInfo(json=...)`, which the base client's `PageInfo` takes
  *   (`O _base_client.py:106-143@b90fe1f`); no page shows it (UNCONFIRMED).
  */
@@ -130,11 +133,12 @@ export class PaginationFileService {
     const { itemsName } = scheme;
     const base = isAsync ? 'BaseAsyncPage' : 'BaseSyncPage';
     const nextPageInfo = this.renderNextPageInfo(scheme);
+    const fieldLines = fields.map(({ text }) => `    ${text}`);
+    fieldLines.splice(scheme.itemsPosition, 0, `    ${itemsName}: List[_T]`);
     return {
       lines: [
         `class ${isAsync ? 'Async' : 'Sync'}${scheme.className}(${base}[_T], BasePage[_T], Generic[_T]):`,
-        `    ${itemsName}: List[_T]`,
-        ...fields.map(({ text }) => `    ${text}`),
+        ...fieldLines,
         '',
         '    @override',
         '    def _get_page_items(self) -> List[_T]:',
@@ -198,7 +202,7 @@ export class PaginationFileService {
     const isItemCursor = kind === PaginationKind.cursorId;
     const body = isItemCursor
       ? this.renderItemCursorBody(scheme, next, previous)
-      : this.renderFieldCursorBody(scheme, next, previous);
+      : this.renderFieldBody(scheme, next, previous);
     return {
       lines: ['def next_page_info(self) -> Optional[PageInfo]:', ...indent(body)],
       imports: [
@@ -207,6 +211,41 @@ export class PaginationFileService {
         ...(isItemCursor ? [pythonImports.any, pythonImports.cast] : []),
       ],
     };
+  }
+
+  /** The body for a cursor or page number held in a field of the page. */
+  private renderFieldBody(
+    scheme: IPythonPageScheme,
+    next: IPythonPageCursor,
+    previous: IPythonPageCursor | null,
+  ): string[] {
+    const { totalPageCountField } = scheme;
+    return totalPageCountField === null
+      ? this.renderFieldCursorBody(scheme, next, previous)
+      : this.renderPageNumberBody(scheme, next, totalPageCountField);
+  }
+
+  /**
+   * The body for a page number: the page after the current one, which is 1 when the field is
+   * missing, until the total page count is reached (`H pagination.py:27-37@9be4f05`).
+   */
+  private renderPageNumberBody(
+    scheme: IPythonPageScheme,
+    current: IPythonPageCursor,
+    totalPageCountField: IPythonField,
+  ): string[] {
+    const totalName = this.parts.pythonNamingService.toMemberName(totalPageCountField.wireName);
+    return [
+      `current_page = self.${current.memberName}`,
+      'if current_page is None:',
+      '    current_page = 1',
+      '',
+      `total_pages = self.${totalName}`,
+      'if total_pages is not None and current_page >= total_pages:',
+      '    return None',
+      '',
+      `return ${this.toPageInfo(scheme, current, 'current_page + 1')}`,
+    ];
   }
 
   /** The body for a cursor held in a field of the page, with a previous one when configured. */

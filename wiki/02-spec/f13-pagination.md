@@ -255,3 +255,29 @@ response that is itself the item array, and a field with any other purpose. A bo
 `PageInfo(json=...)`, which the base client takes (UNCONFIRMED: no page shows it). Which of A's optional `has_more` and L's required
 one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pagination.py` of the three SDKs the task named
 (O and I have none); L, the lithic pin, supplies `cursor_id` and `fake_page` and is the controller's to confirm.
+
+**Update 2026-11-14 (M5 task 434, Python).** Paginated methods are written, and `page_number` joins the written kinds.
+- **Methods.** A paginated method returns `Sync<Page>[Item]` through `self._get_api_list(path, page=..., [body=...,]
+  options=..., model=Item)`, adding `method="post"` for a POST. Its async twin is a plain `def` with no `await`, which returns
+  `AsyncPaginator[Item, Async<Page>[Item]]` (A `resources/models.py:89-152,220-283@40155da`; OA
+  `resources/vector_stores/vector_stores.py:396-418@03b3ec4`; H `resources/workspaces/peers/peers.py:154-173@9be4f05`).
+  - A method whose scheme is refused is still written. The scheme's own `pagination[<i>]` refusal blocks the SDK, so there is
+    no second refusal at the method.
+  - Refused: a paginated stream, a body or response that is not JSON, a verb other than GET or POST, and an item that is not a
+    declared model.
+- **`page_number`** is written from honcho-python-core (H, `pagination.py:13-37@9be4f05`, banner on line 1, a four-line
+  pre-stlc `.stats.yml`), whose config scheme `page` is paired with it at `plastic-labs/honcho-stainless-config@d0fe5dad`
+  (`openapi.stainless.yml:136-165`). The next page is the current page field (or 1 when that field is missing) plus one.
+  Paging stops once the total page count field is reached. A scheme without either field has no observed page and is
+  refused, since H never reads the page from the request.
+  - The fixture's `numbered_page` has no current page field, so it stays refused.
+  - The page's fields now follow config order around the items field, as H puts `total` before `items`.
+- **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
+  - `cursor_url`;
+  - `offset`;
+  - a top-level-array response;
+  - `continue_on_empty_items`;
+  - a `page_number` scheme with no current page or total page count field.
+
+  A, L, OA and H show none of these. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
+  requests, and that check is pytest, not the conformance runner.
