@@ -1,7 +1,9 @@
 import {
   type IModelDefinition,
+  type IPrimitiveTypeReference,
   type ISdkModel,
   ModelWireUse,
+  PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +18,17 @@ import {
   withPythonPackage,
 } from './python-fixture.spec-support.js';
 
-const { modelFileService, typesIndexService } = createTestTypesServices();
+const { modelFileService, typesIndexService, pythonLayoutService } = createTestTypesServices();
+
+/** A schema-less value, what the SDK model reads `{}` as. */
+const unknownType: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
 
 /** Finds one declared model of a fixture model. */
 function requireDefinition(model: ISdkModel, name: string): IModelDefinition {
@@ -239,5 +251,57 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     expect(() =>
       modelFileService.buildModelModule(shared, new Map([['Card', shared]]), PythonTypeSide.params),
     ).toThrow(/the params twin of a \$shared model/);
+  });
+
+  it('writes a method list response as its TypeAlias module, a map response too (H types/workspace_search_response.py:1-10, peer_working_representation_response.py:8@9be4f05; task 436)', async () => {
+    const auth = withPythonPackage(await buildConformanceFixtureModel('auth'), 'acme');
+    const resources = pythonLayoutService.listWrittenResources(auth);
+    const modelsByName = modelFileService.mapModelsByName(auth);
+    const modules = modelFileService.buildResponseModules(resources, modelsByName);
+
+    expect(modules.map(({ modulePath }) => modulePath.join('/'))).toEqual([
+      'types/record_list_response',
+      'types/record_search_response',
+    ]);
+    const content = await formatTypeModule(requireModule(modules, 'types/record_list_response'));
+    expect(content).toBe(
+      'from typing import List\nfrom typing_extensions import TypeAlias\n\nfrom .record import Record\n\n__all__ = ["RecordListResponse"]\n\nRecordListResponse: TypeAlias = List[Record]\n',
+    );
+    const search = resources[0]?.resource.methods.find(({ name }) => name === 'search');
+    const retrieve = resources[0]?.resource.methods.find(({ name }) => name === 'retrieve');
+    if (search === undefined || retrieve === undefined) {
+      throw new Error('records has search and retrieve');
+    }
+    const map = modelFileService.buildResponseModule(
+      {
+        ...search,
+        responseTypeName: 'RecordSearchResponse',
+        responseType: {
+          kind: TypeReferenceKind.object,
+          properties: [],
+          additionalProperties: unknownType,
+          isClosed: false,
+          composedModels: [],
+          unmergedTypes: [],
+          objectConstraints: null,
+          isNullable: false,
+          isEmptyObject: false,
+          nestedName: null,
+          hasArraySuffix: false,
+          namingOverrides: [],
+        },
+      },
+      modelsByName,
+    );
+    expect(map === null ? '' : await formatTypeModule(map)).toContain(
+      'RecordSearchResponse: TypeAlias = Dict[str, object]\n',
+    );
+    expect(modelFileService.buildResponseModule(retrieve, modelsByName)).toBeNull();
+    expect(
+      modelFileService.buildResponseModule(
+        { ...search, responseType: unknownType, responseTypeName: 'X' },
+        modelsByName,
+      ),
+    ).toBeNull();
   });
 });

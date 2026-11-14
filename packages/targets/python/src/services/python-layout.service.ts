@@ -165,6 +165,17 @@ export class PythonLayoutService {
   }
 
   /**
+   * Names the module a method's response alias is written in: `types/<snake_case of the alias>`
+   * (`H types/workspace_search_response.py@9be4f05`, task 436).
+   *
+   * @param responseTypeName - the method's inferred response type name, such as `CardListResponse`.
+   * @returns the module's dotted path from the package root, as segments.
+   */
+  toMethodResponseModulePath(responseTypeName: string): string[] {
+    return ['types', this.pythonNamingService.toModuleName(responseTypeName)];
+  }
+
+  /**
    * Names the file of a package module.
    *
    * @param model - the SDK model.

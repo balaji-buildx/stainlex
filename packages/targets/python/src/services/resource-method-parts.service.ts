@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
+  PrimitiveKind,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -10,6 +11,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
+import { findResponseAliasName } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
@@ -58,10 +60,12 @@ const nameSeparatorPattern = /[.-]/;
  * - the keyword arguments travel as `query=` for a query (`O resources/arrival_and_departure.py:85@b90fe1f`)
  *   or as `body=` for a JSON body (`I resources/embeddings.py:103@12b6674`);
  * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`), or the
- *   page a paginated method returns (`ResourcePagePartsService`, task 434).
+ *   page a paginated method returns (`ResourcePagePartsService`, task 434), or, task 436, a list or
+ *   map response's alias (`findResponseAliasName`, `H resources/workspaces/workspaces.py:54,298,334@9be4f05`),
+ *   or `object` for a schema-less one (`H resources/workspaces/webhooks.py:108,135@9be4f05`).
  *
- * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): a response that is not
- * a declared JSON model, a binary response or a text response; an HTTP verb the resource base does
+ * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): any other response
+ * that is not a declared JSON model (a scalar, a union, an inline object, a nullable one), a binary response or a text response; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
  * as it is, or a wire name with a dot or a hyphen; a name a request option has (task 417); query and
@@ -342,11 +346,44 @@ export class ResourceMethodPartsService {
   }
 
   /**
-   * The declared model the response is read as, and its import.
+   * What the response is read as: its alias (imported from its module), `object` for a schema-less
+   * one, or the declared model and its import.
    *
    * @throws UnwritableSdkModelException for any other response.
    */
   private toResponse(method: IMethodModel, scope: IPythonTypeScope): IPythonAnnotation {
+    const aliasName = findResponseAliasName(method);
+    if (aliasName !== null) {
+      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(aliasName);
+      return {
+        text: aliasName,
+        imports: [{ module: modulePath.join('.'), name: aliasName, isPackageModule: true }],
+      };
+    }
+    return this.isSchemalessResponse(method)
+      ? { text: 'object', imports: [] }
+      : this.toModelResponse(method, scope);
+  }
+
+  /** Says whether the response is plain JSON of no schema, which is read as `object`. */
+  private isSchemalessResponse(method: IMethodModel): boolean {
+    const { responseType } = method;
+    return (
+      method.responseKind === ResponseKind.json &&
+      method.streaming === null &&
+      method.responseEnvelopeProperty === null &&
+      responseType?.kind === TypeReferenceKind.primitive &&
+      responseType.primitive === PrimitiveKind.unknown &&
+      !responseType.isNullable
+    );
+  }
+
+  /**
+   * The declared model the response is read as, and its import.
+   *
+   * @throws UnwritableSdkModelException for any other response.
+   */
+  private toModelResponse(method: IMethodModel, scope: IPythonTypeScope): IPythonAnnotation {
     const { responseType } = method;
     const isJson = method.responseKind === ResponseKind.json || method.streaming !== null;
     const isDeclaredModel =

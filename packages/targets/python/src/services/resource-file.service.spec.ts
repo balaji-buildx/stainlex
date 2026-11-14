@@ -1,4 +1,11 @@
-import { HttpMethod, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  HttpMethod,
+  type IPrimitiveTypeReference,
+  type ISdkModel,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import {
   type IOutputFile,
   type IWrittenResource,
@@ -17,6 +24,16 @@ import { RuffFormatter } from './ruff.formatter.js';
 const resourceFileService = createTestResourceFileService();
 const { modelFileService, pythonLayoutService } = createTestTypesServices();
 const formatter = new RuffFormatter();
+
+/** A schema-less value, what the SDK model reads `{}` as. */
+const unknownType: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
 
 /**
  * Finds a resource of a model, its methods reduced to the named ones when any are given.
@@ -135,10 +152,51 @@ describe('ResourceFileService (M5a task 410)', () => {
     ).toHaveLength(3);
   });
 
-  it('refuses what no pinned SDK shows: a list response', () => {
-    expect(describeRefusal(clientCore, requireResource(clientCore, 'cards', ['list']))).toBe(
-      'method list: a response that is not a declared model',
-    );
+  it('writes a list response as its alias, H workspaces.py:54,298,334 shows, and a schema-less one as object, H webhooks.py:108,135 shows (task 436)', async () => {
+    const location = requireResource(clientCore, 'cards', ['list']);
+    const [list] = location.resource.methods;
+    if (list === undefined) {
+      throw new Error('cards has list');
+    }
+    const listed = await writeResource(clientCore, location);
+    const schemaless = await writeResource(clientCore, {
+      ...location,
+      resource: {
+        ...location.resource,
+        methods: [
+          { ...list, responseType: { ...unknownType }, responseTypeName: 'CardListResponse' },
+        ],
+      },
+    });
+
+    expect(listed).toContain('from ..types.card_list_response import CardListResponse\n');
+    expect(listed).toContain('    ) -> CardListResponse:\n');
+    expect(listed).toContain('            cast_to=CardListResponse,\n');
+    expect(schemaless).toContain('    ) -> object:\n');
+    expect(schemaless).toContain('            cast_to=object,\n');
+    expect(schemaless).not.toContain('card_list_response');
+  });
+
+  it('refuses what no pinned SDK shows: a scalar or nullable list response', () => {
+    const location = requireResource(clientCore, 'cards', ['list']);
+    const [list] = location.resource.methods;
+    if (list?.responseType?.kind !== TypeReferenceKind.array) {
+      throw new Error('cards.list returns a list');
+    }
+    const withResponse = (responseType: TypeReference): IWrittenResource => ({
+      ...location,
+      resource: { ...location.resource, methods: [{ ...list, responseType }] },
+    });
+
+    expect(
+      describeRefusal(
+        clientCore,
+        withResponse({ ...unknownType, primitive: PrimitiveKind.string }),
+      ),
+    ).toBe('method list: a response that is not a declared model');
+    expect(
+      describeRefusal(clientCore, withResponse({ ...list.responseType, isNullable: true })),
+    ).toBe('method list: a response that is not a declared model');
   });
 
   it('writes the stream overload trio and the @required_args implementation on streaming (A completions.py:48-410)', async () => {

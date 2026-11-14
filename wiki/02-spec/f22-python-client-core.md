@@ -59,8 +59,8 @@ F22 (M5):
 - **A method's `max_retries` request default** (`a max_retries request default`): no pinned method sets one, and
   `make_request_options` takes no `max_retries`.
 
-So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values, beside
-task 436's `cards.list` response. The `notWritten` rows for these reasons move explicitly to gate 425 (controller
+So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values; task 436
+writes the `cards.list` response ([F22 responses](f22-python-responses.md)). The `notWritten` rows for these reasons move explicitly to gate 425 (controller
 ruling on task 435's fix round): a dated note on 425 lets it split a shared fixture along shape lines, which decides
 the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md), task 425).
 

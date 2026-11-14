@@ -28,6 +28,16 @@ const clientCoreDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
 );
 
+/** A string, a response type no pinned Python SDK writes as a method's response (task 436). */
+const stringType = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+} as const;
+
 /** The conformance fixtures, one SDK each. */
 const conformanceFixturesDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/', import.meta.url),
@@ -43,14 +53,12 @@ const conformanceFixturesDirectory = fileURLToPath(
  *   reason (ruling ON-65) and listed for gate 425 as a `notWritten` exception. Its methods are
  *   written; the scheme alone refuses the SDK;
  * - task 437: a server-sent event stream no param switches on, which no pinned Python SDK shows,
- *   re-owned on F22 the same way. JSON Lines methods are written.
+ *   re-owned on F22 the same way. JSON Lines methods are written;
+ * - task 436: a header parameter and an `x-stainless-const` value, which no pinned Python SDK shows,
+ *   re-owned on F22 the same way.
  */
 const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
-  auth: [
-    // finding
-    'method records.list: a response that is not a declared model',
-    'method records.search: a response that is not a declared model',
-  ],
+  auth: [],
   'auth-legacy': [],
   'auth-oauth': [],
   'auth-shared-header': [
@@ -66,8 +74,6 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'client option acme_version: a default value',
     'client option region: a server variable',
     'client option region: a default value',
-    // task 436's
-    'method cards.list: a response that is not a declared model',
   ],
   'client-quiet': [
     // finding, every one; task 435 re-owns the first four on F22, no pinned Python SDK shows them
@@ -75,8 +81,6 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'client option acme_version: a default value',
     'client option region: a server variable',
     'client option region: a default value',
-    // task 436's
-    'method cards.list: a response that is not a declared model',
   ],
   pagination: [
     // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
@@ -88,12 +92,12 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   ],
   'pagination-single': [],
   serialisation: [
-    // finding
+    // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',
     'method items.trace: parameter x-trace-id: a header parameter',
   ],
   'serialisation-repeat-dots': [
-    // finding
+    // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',
     'method items.trace: parameter x-trace-id: a header parameter',
   ],
@@ -188,13 +192,21 @@ describe('PythonUnwritableShapeFinder', () => {
         'the client: server variables',
         'client option acme_version: a default value',
         'client option region: a server variable',
-        'method cards.list: a response that is not a declared model',
       ]),
     );
   });
 
   it('locates a client setting at its config key and a method at its spec node', () => {
-    const shapes = createTestPythonModule().pythonWriter.inspect(clientCoreModel).shapes;
+    const model = {
+      ...clientCoreModel,
+      resources: clientCoreModel.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'list' ? { ...method, responseType: stringType } : method,
+        ),
+      })),
+    };
+    const shapes = createTestPythonModule().pythonWriter.inspect(model).shapes;
     const serverVariables = shapes.find(({ description }) =>
       description.endsWith('server variables'),
     );

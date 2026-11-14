@@ -167,6 +167,7 @@ export class PythonWriter implements ITargetWriter {
     const typeModules = [
       ...modelFileService.buildModelModules(model),
       ...paramsFileService.buildParamsModules(resources, modelsByName),
+      ...modelFileService.buildResponseModules(resources, modelsByName),
       ...webhookResources.flatMap((location) =>
         webhookFileService.buildEventModules(location, modelsByName),
       ),

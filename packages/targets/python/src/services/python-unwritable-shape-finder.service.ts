@@ -257,7 +257,8 @@ export class PythonUnwritableShapeFinder {
   }
 
   /**
-   * Writes a method, sync, and its params module, and says why either cannot be written.
+   * Writes a method, sync, its params module and its response alias module (task 436), and says
+   * why any cannot be written.
    *
    * @param resourceHeaders - the headers the method's resource sends on every request.
    * @returns the first reason, or `null` when both are written.
@@ -276,6 +277,7 @@ export class PythonUnwritableShapeFinder {
       if (method.paramsTypeName !== null) {
         this.parts.paramsFileService.buildParamsModule(method, context.modelsByName);
       }
+      this.parts.modelFileService.buildResponseModule(method, context.modelsByName);
       return null;
     } catch (error) {
       if (error instanceof UnwritableSdkModelException) {

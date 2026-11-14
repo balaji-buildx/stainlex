@@ -1,11 +1,13 @@
 import {
+  type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
   ModelWireUse,
   type TypeReference,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { findResponseAliasName } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
@@ -30,7 +32,9 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  * - its params twin, `<name>_param.py`, is the same model as a `TypedDict` named `<Name>Param`
  *   (`A types/text_block_param.py:14@40155da`) or a `TypeAlias` (`A types/model_param.py:10@40155da`),
  *   written when a request sends the model (`wireUse`): a model only requests use has the twin alone
- *   (`A types/metadata_param.py@40155da`, with no `metadata.py`).
+ *   (`A types/metadata_param.py@40155da`, with no `metadata.py`);
+ * - a method's list or map response is a `TypeAlias` of its inferred name in its own module, with no
+ *   `from __future__` line (`H types/workspace_search_response.py:1-10@9be4f05`), task 436.
  *
  * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
  * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
@@ -77,6 +81,58 @@ export class ModelFileService {
           this.buildModelModule(definition, modelsByName, PythonTypeSide.params),
         ),
     ];
+  }
+
+  /**
+   * Builds the response alias module of every written method whose response is read as one
+   * (`findResponseAliasName`), in resource and method order. An alias method is refused, so only
+   * its target's is built, as for the params modules.
+   *
+   * @param resources - the written resources.
+   * @param modelsByName - the written models.
+   * @returns the modules, unformatted and without headers.
+   */
+  buildResponseModules(
+    resources: readonly IWrittenResource[],
+    modelsByName: ReadonlyMap<string, IModelDefinition>,
+  ): IPythonTypeModule[] {
+    return resources
+      .flatMap(({ resource }) =>
+        this.parts.pythonLayoutService.listWrittenMethods(resource.methods),
+      )
+      .filter(({ aliasOf }) => aliasOf === null)
+      .flatMap((method) => this.buildResponseModule(method, modelsByName) ?? []);
+  }
+
+  /**
+   * Builds one method's response alias module: `<Name>: TypeAlias = <annotation>`, the annotation
+   * the response side writes.
+   *
+   * @param method - the method.
+   * @param modelsByName - the written models.
+   * @returns the module, or `null` when the response is not read as an alias.
+   * @throws UnwritableSdkModelException for an alias of inline objects, or a type the annotation
+   *   service refuses.
+   */
+  buildResponseModule(
+    method: IMethodModel,
+    modelsByName: ReadonlyMap<string, IModelDefinition>,
+  ): IPythonTypeModule | null {
+    const name = findResponseAliasName(method);
+    if (name === null || method.responseType === null) {
+      return null;
+    }
+    const scope: IPythonTypeScope = {
+      side: PythonTypeSide.model,
+      modelsByName,
+      subject: `method ${method.name}`,
+      nestedClassModule: null,
+    };
+    return this.parts.typesModuleService.assembleModule({
+      ...this.toAliasBody(method.responseType, name, scope),
+      modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(name),
+      hasFutureAnnotations: false,
+    });
   }
 
   /**
