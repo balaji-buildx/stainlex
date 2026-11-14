@@ -4,6 +4,7 @@ import { hostedStainlessIdentifiers } from '@stainlex/repo';
 import {
   hostedReferenceCode,
   hostedReferenceFix,
+  redactedPathSegment,
   scannedWorkflowDirectory,
 } from '../constants/adoption-workflow-scan.constant.js';
 import type { IAdoptionWorkflowScanParts } from '../interfaces/i-adoption-workflow-scan-parts.js';
@@ -26,7 +27,8 @@ import type { IAdoptionWorkflowScanRequest } from '../interfaces/i-adoption-work
  *   never scanned. A binary file is skipped, as that check skips one.
  * - The names come from `hostedStainlessIdentifiers`, the one allowed constants file (P8), and are
  *   matched case-insensitively, as the check matches them. The message names the file and line
- *   only, so no hosted name reaches the output.
+ *   only, and prints any path segment that itself names a hosted identifier as `<hosted name>`, so
+ *   no hosted name reaches the output.
  * - Git runs in the scratch clone only (P5). Files are visited in ordinal order (P3).
  */
 export class AdoptionWorkflowScanService {
@@ -57,17 +59,40 @@ export class AdoptionWorkflowScanService {
       scannedWorkflowDirectory,
     );
     for (const { path, line, text } of addedLines) {
-      const lowerText = text.toLowerCase();
-      if (hostedStainlessIdentifiers.some((identifier) => lowerText.includes(identifier))) {
+      if (this.namesHostedIdentifier(text)) {
         collector.add({
           code: hostedReferenceCode,
           severity: DiagnosticSeverity.error,
-          message: `${path}:${String(line)} names a hosted Stainless identifier in custom code outside the generated tree, which adoption may not rewrite.`,
+          message: `${this.redactPath(path)}:${String(line)} names a hosted Stainless identifier in custom code outside the generated tree, which adoption may not rewrite.`,
           location: { spec: null, config: null, surface: null },
           target: null,
           fix: hostedReferenceFix,
         });
       }
     }
+  }
+
+  /**
+   * Tells whether text names a hosted Stainless identifier, in any case.
+   *
+   * @param text - a line or a path segment.
+   * @returns whether any of `hostedStainlessIdentifiers` occurs in it.
+   */
+  private namesHostedIdentifier(text: string): boolean {
+    const lowerText = text.toLowerCase();
+    return hostedStainlessIdentifiers.some((identifier) => lowerText.includes(identifier));
+  }
+
+  /**
+   * Prints a repo-relative path with every segment that names a hosted identifier redacted.
+   *
+   * @param path - the `/`-separated path.
+   * @returns the path, each such segment replaced by {@link redactedPathSegment}.
+   */
+  private redactPath(path: string): string {
+    return path
+      .split('/')
+      .map((segment) => (this.namesHostedIdentifier(segment) ? redactedPathSegment : segment))
+      .join('/');
   }
 }

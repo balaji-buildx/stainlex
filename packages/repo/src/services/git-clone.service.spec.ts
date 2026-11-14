@@ -168,6 +168,24 @@ describe('GitCloneService', () => {
     ]);
   });
 
+  it('restarts the line count at each hunk and ignores the no-final-newline marker', async () => {
+    const repositoryPath = createRepository(scratchDirectory, 'added-hunks', 'main', [
+      ['.github/workflows/two.yml', 'a\nb\nc\nd\ne\nf\ng'],
+    ]);
+    const from = git(repositoryPath, ['rev-parse', 'HEAD']);
+    const to = commitFiles(
+      repositoryPath,
+      [['.github/workflows/two.yml', 'a\nnew1\nb\nc\nd\ne\nf\ng\nnew2']],
+      'custom',
+    );
+
+    expect(await clones.listAddedLines(repositoryPath, from, to, '.github')).toEqual([
+      { path: '.github/workflows/two.yml', line: 2, text: 'new1' },
+      { path: '.github/workflows/two.yml', line: 8, text: 'g' },
+      { path: '.github/workflows/two.yml', line: 9, text: 'new2' },
+    ]);
+  });
+
   it('refuses a source that is a plain directory, never reading a repository above it', async () => {
     const plainPath = join(sourcePath, 'src');
     const clonePath = join(scratchDirectory, 'from-plain');

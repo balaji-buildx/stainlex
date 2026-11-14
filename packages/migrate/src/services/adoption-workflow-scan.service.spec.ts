@@ -14,7 +14,10 @@ import { GitRepositoryService, hostedStainlessIdentifiers } from '@stainlex/repo
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
-import { hostedReferenceCode } from '../constants/adoption-workflow-scan.constant.js';
+import {
+  hostedReferenceCode,
+  redactedPathSegment,
+} from '../constants/adoption-workflow-scan.constant.js';
 import { AdoptionLayoutService } from './adoption-layout.service.js';
 import { AdoptionWorkflowScanService } from './adoption-workflow-scan.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
@@ -199,5 +202,31 @@ describe('AdoptionWorkflowScanService', () => {
       '.github/workflows/publish-npm.yml:3',
     ]);
     expect(git(sourcePath, 'status', '--porcelain', '--untracked-files=all')).toBe(statusBefore);
+  });
+
+  it('never prints a hosted name through the path of the workflow that holds one', async () => {
+    const hostedDirectory = `${stagingOrgName.toUpperCase()}-jobs`;
+    const sourcePath = buildRepository(
+      'hosted-path',
+      [['.github/workflows/ci.yml', 'name: ci\non: push\n']],
+      [
+        [
+          `.github/${hostedDirectory}/${stagingOrgName}-sync.yml`,
+          `name: sync\nenv:\n  KEY: \${{ secrets.${apiKeySecret} }}\n`,
+        ],
+      ],
+    );
+
+    const result = await scan(sourcePath);
+
+    expect(result.diagnostics.map(({ message }) => message.split(' names ')[0])).toEqual([
+      `.github/${redactedPathSegment}/${redactedPathSegment}:3`,
+    ]);
+    const lowerMessage = result.diagnostics
+      .map(({ message }) => message)
+      .join('\n')
+      .toLowerCase();
+    expect(lowerMessage).not.toContain(stagingOrgName);
+    expect(lowerMessage).not.toContain(apiKeyName);
   });
 });

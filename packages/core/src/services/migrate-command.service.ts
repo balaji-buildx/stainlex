@@ -71,10 +71,10 @@ export class MigrateCommandService {
    * generator took over or that has no `generated` or integrated branch, checks the preconditions
    * (step 1), scans the custom workflows for hosted Stainless names (step 8, which needs only G0
    * and N0, so it runs before the build and never blocks it) and runs the input-pinning ladder,
-   * then regenerates T1 in the clone (step 3) only when the
-   * inputs are pinned, or `Adoption/InputsUnpinned` is suppressed by a reasoned rule (coordinator
-   * ruling, task 620): T1 is never built from unverified inputs, so a date-paired or count-only run
-   * without that confirmation, or one with a mismatch, stops before the build.
+   * then regenerates T1 in the clone (step 3) only when the inputs are pinned, or
+   * `Adoption/InputsUnpinned` is suppressed by a reasoned rule (coordinator ruling, task 620): T1
+   * is never built from unverified inputs, so a date-paired or count-only run without that
+   * confirmation, or one with a mismatch, stops before the build.
    *
    * @param request - the repository, where stainlex was run, the freeze time and the ladder's flags.
    * @returns the run, its findings and whether it failed.
@@ -137,17 +137,15 @@ export class MigrateCommandService {
     if (layout === null) {
       return this.toAdoptOutcome(layoutRun, collector.list(), []);
     }
-    // Independent reads of the clone; the collector orders their findings by code, never by finish (P3).
-    const [preconditions] = await Promise.all([
-      migrateModule.adoptionPreconditionService.checkPreconditions({
-        repositoryPath,
-        sourcePath: request.repositoryPath,
-        layout,
-        frozenAt: request.frozenAt,
-        collector,
-      }),
-      migrateModule.adoptionWorkflowScanService.scan({ repositoryPath, layout, collector }),
-    ]);
+    const preconditions = await migrateModule.adoptionPreconditionService.checkPreconditions({
+      repositoryPath,
+      sourcePath: request.repositoryPath,
+      layout,
+      frozenAt: request.frozenAt,
+      collector,
+    });
+    // After the preconditions, never beside them: a failure then rolls back no clone a git still reads.
+    await migrateModule.adoptionWorkflowScanService.scan({ repositoryPath, layout, collector });
     const pinningRequest: IAdoptionInputPinningRequest = {
       repositoryPath,
       layout,
@@ -160,14 +158,17 @@ export class MigrateCommandService {
       ...pinningRequest,
       candidate: inputs.candidate,
     });
-    const { candidate, sources, productionRepositories } = inputs;
     const isRegenerable =
       preconditions.refusal === null &&
-      candidate !== null &&
+      inputs.candidate !== null &&
       this.areInputsConfirmed(inputPinning, collector.list(), inputs.suppressionRules);
     const regeneration =
-      isRegenerable && sources !== null
-        ? await this.regenerate({ workspace, layout, collector }, sources, productionRepositories)
+      isRegenerable && inputs.sources !== null
+        ? await this.regenerate(
+            { workspace, layout, collector },
+            inputs.sources,
+            inputs.productionRepositories,
+          )
         : null;
     return this.toAdoptOutcome(
       { layout, preconditions, inputPinning, regeneration },
