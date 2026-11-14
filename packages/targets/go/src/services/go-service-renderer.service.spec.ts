@@ -259,6 +259,7 @@ describe('the v1 services and client (M5b task 455)', () => {
     expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
       {
         code: 'Go/NameNotAllowed',
+        severity: 'note',
         specPointer: '/components/schemas/Widget/properties/interval',
         description:
           "enum WidgetInterval: the value '5m' has no Go name a pinned SDK shows (ON-50)",

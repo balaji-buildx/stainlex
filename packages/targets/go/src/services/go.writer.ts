@@ -32,7 +32,7 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  * - `inspect` refuses every shape it does not write (`Unsupported/NotYetWritten`) and warns of every
  *   client behaviour it leaves out (`Unsupported/BehaviourNotWritten`), so nothing is dropped
  *   silently (P1). On v1 it also lists `Go/NameNotAllowed` for an enum value no pin names; core
- *   raises it at Warning, as every `ITargetWarning`, until writer-kit carries a severity.
+ *   raises it as a Note beside the refused shape (task 417).
  * - It has no check commands yet: a build needs no Go toolchain, so a TypeScript build or
  *   conformance run of a config that also enables `go` never needs Go installed. The gofmt and
  *   compile checks are the specs' and the conformance driver's.

@@ -10,7 +10,7 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import type { ITargetWarning } from '@stainlex/writer-kit';
+import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
 import {
@@ -240,6 +240,7 @@ export class V1TypeService {
     return type.primitive === PrimitiveKind.string && memberWithoutName !== undefined
       ? {
           code: nameNotAllowedCode,
+          severity: DiagnosticSeverity.note,
           specPointer,
           description: `enum ${enumName}: the value '${String(memberWithoutName.value)}' has no Go name a pinned SDK shows (ON-50)`,
         }
