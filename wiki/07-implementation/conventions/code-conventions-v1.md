@@ -109,7 +109,7 @@ lines and comments do not count.
 - **`strict-boolean-expressions`, `no-unnecessary-condition`, `switch-exhaustiveness-check` and
   `no-floating-promises`** are all on, for the same reasons Amethyst gives.
 - **No `console.*` and no direct `process.stdout` / `process.stderr`**, except in
-  `apps/cli/src/services/*reporter*`. Diagnostics are data, and one reporter renders them
+  `apps/cli/src/services/*reporter*` and `apps/action/src/services/*reporter*` (the action's reporter, accepted in M6 task 585). Diagnostics are data, and one reporter renders them
   ([P6](../../01-principles/principles.md)).
 - **No `process.env` outside `EnvService`** (`packages/core/src/services/env.service.ts`) and the
   env schema it will validate against. Configuration arrives typed and validated.

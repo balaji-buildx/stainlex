@@ -44,7 +44,7 @@ export class ActionProgramService {
       const collector = this.diagnosticsModule.createCollector();
       const diagnostics = [
         ...this.actionInputService.toInputNotes(inputs),
-        ...(await runner.run(inputs)),
+        ...(await runner.run(inputs, environment)),
       ];
       diagnostics.forEach((diagnostic) => collector.add(diagnostic));
       const ordered = collector.list();

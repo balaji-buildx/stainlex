@@ -4,7 +4,13 @@ export {
 } from './constants/conflict-review.constant.js';
 export { ConfigBranchStep } from './enums/config-branch-step.enum.js';
 export { ConflictReviewMismatchReason } from './enums/conflict-review-mismatch-reason.enum.js';
-export { generatedBranch, productionRemote } from './constants/generated-commit.constant.js';
+export {
+  configHashTrailerKey,
+  generatedBranch,
+  generatorTrailerKey,
+  productionRemote,
+  specHashTrailerKey,
+} from './constants/generated-commit.constant.js';
 export { ConfigBranchConflictException } from './exceptions/config-branch-conflict.exception.js';
 export { ConfigBranchRefusedException } from './exceptions/config-branch-refused.exception.js';
 export { ConflictReviewMismatchException } from './exceptions/conflict-review-mismatch.exception.js';

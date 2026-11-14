@@ -10,7 +10,9 @@ export interface IActionModeRunner {
    * Runs the mode.
    *
    * @param inputs - the action's inputs.
+   * @param environment - the process environment, for the variables a mode reads beyond its inputs,
+   *   such as the path of the event that started the run.
    * @returns the mode's diagnostics, which `fail_on` then judges.
    */
-  run(inputs: IActionInputs): Promise<readonly IDiagnostic[]>;
+  run(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<readonly IDiagnostic[]>;
 }

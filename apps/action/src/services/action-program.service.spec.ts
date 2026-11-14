@@ -13,26 +13,8 @@ import { ActionMode } from '../enums/action-mode.enum.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './action-input.service.js';
 import { ActionProgramService } from './action-program.service.js';
-import { ActionReporterService } from './action-reporter.service.js';
-
-/** A reporter that keeps what it would print. */
-class CapturingActionReporter extends ActionReporterService {
-  stdout = '';
-
-  stderr = '';
-
-  constructor() {
-    super(createDiagnosticsModule().diagnosticJsonService);
-  }
-
-  override writeOut(text: string): void {
-    this.stdout += text;
-  }
-
-  override writeErr(text: string): void {
-    this.stderr += text;
-  }
-}
+import { CapturingActionReporter } from './action-reporter.spec-support.js';
+import type { ActionReporterService } from './action-reporter.service.js';
 
 /** A mode runner that returns fixed diagnostics, standing in for tasks 586 to 592. */
 class FixedModeRunner implements IActionModeRunner {

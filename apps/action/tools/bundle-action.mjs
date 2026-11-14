@@ -1,22 +1,29 @@
 #!/usr/bin/env node
-// Bundles the action into one self-contained file, `dist/main.mjs` (M6 task 585).
+// Bundles the action into one self-contained file, `dist/main.mjs` (M6 tasks 585, 586).
 //
 // A runner checks out a JavaScript action without `node_modules`, so every `@stainlex/*` package and
 // every third-party dependency is inlined. Workspace packages resolve under the `source` condition,
 // the same one the tests use, so no package has to be built first.
 //
-// Workspace files that a package resolves from `import.meta.url` (target runtimes, conformance
-// templates) are not copied yet: nothing in the action reads them until a mode lands (586 onward).
+// The files a package reads from its own `import.meta.url` (target runtimes, conformance templates,
+// scenarios, fixtures) and a dependency's side assets (Ruff's WebAssembly binary) are shipped beside
+// the bundle; see `ship-assets.mjs`. A missing side asset fails the build.
 //
-// Usage: node tools/bundle-action.mjs   (from apps/action; `pnpm build` runs it)
+// Usage: node tools/bundle-action.mjs [--out <dir>]   (from apps/action; `pnpm build` runs it)
+//   --out  where to write (default: apps/action/dist)
 
-import { copyFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import { build } from 'esbuild';
 
+import { copySideAssets, copyWorkspaceAssets, createAssetTreePlugin } from './ship-assets.mjs';
+
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
+const repositoryRoot = resolve(packageRoot, '..', '..');
+const { values } = parseArgs({ options: { out: { type: 'string' } } });
+const outDirectory = resolve(values.out ?? resolve(packageRoot, 'dist'));
 
 // A CommonJS dependency (TypeScript's compiler among them) calls `require` and reads `__filename`
 // and `__dirname`, none of which an ES module has, so the banner defines them. The imports are
@@ -30,31 +37,20 @@ const commonJsShim = [
   'const __dirname = bundleDirname(__filename);',
 ];
 
-/**
- * Files a bundled module reads from beside itself at import time, so they are copied beside
- * `dist/main.mjs`: Ruff's WebAssembly binary, which the Python target's formatter loads through
- * `__dirname`. Keyed by the module's file name, because its directory is pnpm's, not ours.
- */
-const sideAssets = [{ module: 'ruff_wasm.js', asset: 'ruff_wasm_bg.wasm' }];
-
 const { metafile } = await build({
   absWorkingDir: packageRoot,
   entryPoints: ['src/main.ts'],
-  outfile: 'dist/main.mjs',
+  outfile: resolve(outDirectory, 'main.mjs'),
   bundle: true,
   platform: 'node',
   format: 'esm',
   target: 'node24',
   conditions: ['source'],
   banner: { js: commonJsShim.join('\n') },
+  plugins: [createAssetTreePlugin(repositoryRoot)],
   logLevel: 'warning',
   metafile: true,
 });
 
-for (const input of Object.keys(metafile.inputs)) {
-  for (const { module, asset } of sideAssets) {
-    if (basename(input) === module) {
-      await copyFile(join(packageRoot, dirname(input), asset), join(packageRoot, 'dist', asset));
-    }
-  }
-}
+await copySideAssets(packageRoot, outDirectory, Object.keys(metafile.inputs));
+await copyWorkspaceAssets(repositoryRoot, outDirectory);

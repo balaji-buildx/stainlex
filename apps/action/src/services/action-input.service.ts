@@ -8,7 +8,10 @@ import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 
-/** The two spellings a boolean input may take, compared lower-cased. */
+/**
+ * The two spellings a boolean input may take, compared lower-cased. Accepting them in any case is a
+ * stainlex choice, UNCONFIRMED: GitHub's own toolkit accepts only the `true`/`True`/`TRUE` family.
+ */
 const booleanSpellings = ['true', 'false'];
 
 /**
@@ -28,9 +31,10 @@ export class ActionInputService {
    * @throws ActionInputInvalidException when the directory names no mode.
    * @remarks
    * Each sub-action's metadata starts its own entry file in its own directory, and the root
-   * `action.yml` starts `build/index.mjs`. A JavaScript action's metadata has no `args` or `env`, so
-   * the path is the one thing a sub-action can vary. This mechanism, and the root being `build`, are
-   * stainlex choices, UNCONFIRMED against the upstream action.
+   * `action.yml` starts `build/index.mjs`. The claim that a JavaScript action's metadata has no `args`
+   * or `env`, so that the path is the one thing a sub-action can vary, is UNCONFIRMED: it is not a
+   * pinned read of GitHub's docs. This mechanism, and the root being `build`, are stainlex choices,
+   * UNCONFIRMED against the upstream action.
    */
   resolveMode(entryPath: string): ActionMode {
     const directoryName = basename(dirname(entryPath));
