@@ -340,6 +340,121 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+  /rules/cap:
+    post:
+      operationId: sendCap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              maxProperties: 1
+              properties:
+                first:
+                  type: string
+                second:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/trim:
+    post:
+      operationId: sendTrim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opts]
+              properties:
+                opts:
+                  type: object
+                  maxProperties: 1
+                  properties:
+                    first:
+                      type: string
+                    second:
+                      type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/exclude:
+    post:
+      operationId: sendExclude
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first:
+                  type: string
+                second:
+                  type: string
+              not:
+                required: [first, second]
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/pick:
+    post:
+      operationId: sendPick
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first:
+                  type: string
+                second:
+                  type: string
+              anyOf:
+                - required: [first]
+                - required: [second]
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/hidden:
+    post:
+      operationId: sendHidden
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, secret]
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
 components:
   schemas:
     Card:

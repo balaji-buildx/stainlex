@@ -96,6 +96,7 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
       'parameter filters of method rules.filter: filters is left out of the Python test with all params, because filters is a list of objects, which a query string cannot encode',
       'method rules.fail: its Python tests are left out, because the operation is declared with no success response, so no mock answers it',
       'method rules.public: its Python tests are left out, because the operation is one with no authentication (its only security alternative is {}), while the test client sends credentials',
+      'method rules.hidden: its Python tests are left out, because params is an object whose required secret no property declares',
     ]);
     expect(rules).toContain('def test_method_weigh_with_all_params(');
     expect(rules).not.toContain('weight=');
@@ -113,6 +114,24 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
     expect(rules).toContain('at="2024-01-01T00:00:00Z",');
     expect(rules).toContain('prefs={"theme": "theme"},');
     expect(rules).toMatch(/def test_method_tune\(self[^\n]*\n[^\n]*\n\s+color="color",/);
+  });
+
+  it('honours every object keyword the deriver lifted: maxProperties, forbidden sets, alternatives', () => {
+    const rules = contentOf(files, 'tests/api_resources/test_rules.py').split(
+      'class TestAsyncRules',
+    )[0];
+    const callOf = (test: string): string =>
+      new RegExp(`def ${test}\\(self[^\\n]*\\n([^\\n]*\\n(?: {12}[^\\n]*\\n)*)`).exec(
+        rules ?? '',
+      )?.[1] ?? '';
+
+    expect(callOf('test_method_cap_with_all_params')).toContain('first="first",');
+    expect(callOf('test_method_cap_with_all_params')).not.toContain('second=');
+    expect(callOf('test_method_trim')).toContain('opts={},');
+    expect(callOf('test_method_trim_with_all_params')).toContain('opts={"first": "first"},');
+    expect(callOf('test_method_exclude_with_all_params')).not.toContain('second=');
+    expect(callOf('test_method_pick')).toContain('first="first",');
+    expect(rules).not.toContain('def test_method_hidden');
   });
 
   it('skips every test of a method with a Python skip_test_reason, and all under disable_mock_tests', async () => {

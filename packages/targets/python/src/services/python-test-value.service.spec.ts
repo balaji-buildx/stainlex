@@ -119,6 +119,18 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
           composedRequired: [],
         },
       },
+      {
+        ...card,
+        name: 'Hidden',
+        objectConstraints: {
+          minProperties: null,
+          maxProperties: null,
+          undeclaredRequired: ['secret'],
+          requiredAlternatives: [],
+          forbiddenSets: [],
+          composedRequired: [],
+        },
+      },
     ];
     definitions = new Map(
       [card, ...extra, ...buildAliasModels(card)].map((definition) => [
@@ -210,6 +222,14 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
 
   it('fills an object its minProperties needs, which 421 refused (objectConstraints)', () => {
     expect(write(toModelReference('Prefs')).text).toBe('{"note": "note"}');
+  });
+
+  it('blocks on an undeclared required name, never writing a key the TypedDict lacks', () => {
+    expect(write(toModelReference('Hidden'))).toEqual({
+      text: null,
+      leftOut: [],
+      blocking: [expect.stringContaining('secret')],
+    });
   });
 
   it('leaves an optional self-reference out, keeping the value (D4), and blocks on a required one', () => {

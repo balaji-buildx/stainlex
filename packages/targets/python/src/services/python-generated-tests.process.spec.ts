@@ -30,8 +30,9 @@ const fixtureDirectory = fileURLToPath(
  * One test per rule the writer-kit deriver lifted from 421's fail-safe (task 474), each named so a
  * method left untested cannot pass unseen: a pattern, the byte format, an exclusive oneOf, an object
  * example, a date-time example of the wrong shape, an optional field with no valid value left out (D4), a
- * body's and an object's minProperties, and a query list of objects left out of the optional call
- * (T15). The T16 (`fail`) and T17 (`public`) methods must have no test at all.
+ * body's and an object's minProperties and maxProperties, a forbidden property set, required
+ * alternatives, and a query list of objects left out of the optional call (T15). The T16 (`fail`) and T17 (`public`) methods, and `hidden`, whose body requires a name no
+ * property declares, must have no test at all.
  */
 const liftedRuleTests: readonly string[] = [
   'test_method_patterned',
@@ -44,6 +45,12 @@ const liftedRuleTests: readonly string[] = [
   'test_method_tune_with_all_params',
   'test_method_prefer',
   'test_method_filter',
+  'test_method_cap_with_all_params',
+  'test_method_trim',
+  'test_method_trim_with_all_params',
+  'test_method_exclude_with_all_params',
+  'test_method_pick',
+  'test_method_pick_with_all_params',
 ];
 
 describe('the generated Python tests, run offline with pytest against Prism (M5a task 421)', () => {
@@ -95,7 +102,7 @@ describe('the generated Python tests, run offline with pytest against Prism (M5a
       ]) {
         expect(report).toContain(name);
       }
-      expect(report).not.toMatch(/test_rules\.py::TestRules::test_\w+_(fail|public)\[/);
+      expect(report).not.toMatch(/test_rules\.py::TestRules::test_\w+_(fail|public|hidden)\[/);
     },
     installTimeoutMs,
   );

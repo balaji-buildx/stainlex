@@ -135,4 +135,7 @@ optional holder out (D4), or leaves the method untested when the plain call hold
 drops only `_with_all_params`; a value the deriver records a finding for counts as one with no derivation, so Python
 keeps building where TypeScript refuses the SDK. Each omission is a `Test/ValueOmitted` warning. The deriver is wired
 once, by `createTestValueModule` (code-conventions amendment of the same date). The `rules` resource of the
-`generated-tests` fixture has one method per rule, and the Prism proof names each one's passing test.
+`generated-tests` fixture has one method per rule, the object keywords included (`minProperties` and
+`maxProperties` on a body and on an object, a forbidden set, required alternatives, an undeclared required name,
+which the deriver blocks), and the Prism proof names each one's passing test. `composedRequired` needs a
+composition, which the Python writer refuses for the whole build, so it is covered only by the deriver's own specs.
