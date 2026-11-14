@@ -139,7 +139,8 @@ Every existing runner spec passes unchanged.
 - F4 first: `Conformance/ExceptionNowPasses`, Error, stainlex-only, owner F20 (design §3.4).
 - `packages/conformance/src/interfaces/i-target-exception.ts`: `ITargetException {target, kind, owner, reason}` plus
   an optional `buildVariant` (absent = every build variant; Go's v1-only refusals need it, see the
-  [Go plan](m5-go-plan-v1.md) correction 4), with `TargetExceptionKind` (`notApplicable`, `notWritten`) in
+  [Go plan](m5-go-plan-v1.md) correction 4) and an optional `runVariant` (absent = every run variant; added by task 425
+  for Python sync-only `errors/f16-acceptance-4`; refused on `notWritten`), with `TargetExceptionKind` (`notApplicable`, `notWritten`) in
   `enums/target-exception-kind.enum.ts`.
 - `IScenario` gains `targetExceptions: ITargetException[]`; `scenario.schema.ts` adds it to the closed scenario
   object (optional, default `[]` in the loader).

@@ -306,8 +306,9 @@ preview writer moves to shipped only with none of these on its acceptance fixtur
 Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 item 3
 and decision 6. The Python and Go drivers need it.
 - **`targetExceptions`.** A scenario may list `{target, kind, owner, reason}` entries beside `divergences`, with an
-  optional `buildVariant`. Without one, the entry holds for every build variant. Go's v1-only refusals use it
-  ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
+  optional `buildVariant` and `runVariant`, each holding for every variant when absent. A `notWritten` entry may not
+  name a `runVariant`: the build is shared by every run variant, so a refused build fails them all. Go's v1-only
+  refusals use `buildVariant` ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
   - A `notApplicable` scenario is not run. Its fixture is not built for that target when every selected scenario on
     it is `notApplicable`.
   - A `notWritten` scenario's fixture is built. A build the writer refuses with `Unsupported/NotYetWritten` reports
@@ -384,7 +385,8 @@ and 2.
 - **Result ids.** When a driver has more than one build or run variant, each result id gains
   `@<buildVariant>/<runVariant>`. A single-variant driver's ids are unchanged.
 - **Exceptions by build variant.** A `targetExceptions` entry holds for the build variant its fixture is built under.
-  The loader refuses a `buildVariant` that the target's driver does not build (`scenarioInvalid`).
+  The loader refuses a `buildVariant` the target's driver does not build, or a `runVariant` it does not run
+  (`scenarioInvalid`); reachability and the divergence-runnable rule run over build x run pairs.
 
 **Note, 2026-11-13 (M5 task 402).** This corrects two of the unselectable-entry refusals in the task 401 note above.
 Both now read the build variants each target's driver builds.
