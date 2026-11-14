@@ -31,13 +31,17 @@ Done (ticked, 2026-11-10):
 - [x] 324: the offline Python and Go seeds.
 - [x] 329: this page and the spec index note.
 
-In progress (not ticked):
-- [ ] 318: the api-md services and `artefacts.module`.
-- [ ] 319: `target-build` and `target-check` lose their TypeScript-only branches.
-- [ ] 321: the ruff formatter adapter (not on the integration branch when this page was written).
-- [ ] 325 and 326: the Python and Go walking skeletons.
-- [ ] 327 and 328: the hook and `check:matrix`, and CI.
-- [ ] 330: the M4 proof (controller).
+Refreshed 2026-11-14 from the lane-h SDD ledgers ("Task N: complete") and the integration log:
+- [x] 318: the api-md services and `artefacts.module` (task 318 complete; `4951b275` "refactor(artefacts): no dependency on the TypeScript target").
+- [x] 319: `target-build` and `target-check` lose their TypeScript-only branches (task 319 complete; `b245e958` "fix(core): write only the artefacts a target's language profile provides").
+- [x] 326: the Go walking skeleton (task 326 complete; `df644201` "feat(target-go): the walking skeleton (v2)").
+- [x] 327: the hook and `check:matrix` (task 327 complete; `77419fa9` "chore: the Python and Go checks in pnpm check; check:matrix").
+- [x] 328: CI (task 328 complete; `bf3da205` "ci: Python and Go jobs (M4)", tip `466155b5`).
+
+Not ticked:
+- [ ] 321: the ruff formatter adapter. Unmatched: no ledger line for task 321.
+- [ ] 325: the Python walking skeleton. Unmatched: no ledger line for task 325.
+- [ ] 330: the M4 proof (controller). Not complete; the paid CI run needs the user (see "Blocked on the user").
 
 ## 2. M5 build rows, by lane
 
@@ -48,7 +52,8 @@ are the reserved pool for what task 490 admits.
 
 - [x] F15 NDJSON request bodies: raw bytes, with no content type set. A stainlex choice there is UNCONFIRMED (task 413,
   written; an optional NDJSON body stays refused).
-- [ ] F15 multipart `encoding.<part>.contentType`: an `application/json` part is sent as one JSON part (CF-PY
+- [x] F15 multipart `encoding.<part>.contentType`: an `application/json` part is sent as one JSON part (task 413 complete, `a7785461`
+  "feat(target-python): uploads and request bodies"; CF-PY
   `scripts.py:268,629`; task 413). Evidence: CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` sends one
   JSON part through `make_request_options(..., multipart_syntax="json")` (R5 section 2c). The SDK model now carries the
   parts (`IMethodModel.jsonEncodedParts`), and the Python writer refuses such a method as
@@ -56,15 +61,15 @@ are the reserved pool for what task 490 admits.
 - [ ] F19 default query `style` and `explode`: Python's base default is repeat with brackets in all four SDKs read
   (CF-PY `_qs.py:26-27`), which contradicts the docs and is UNCONFIRMED. Settled per language in the Python writer:
   task 405 (the `_qs` runtime, all four array formats), task 411 (the `_client` default, where the `qs` default is set)
-  and task 432 (the F22 wiki corrections).
+  and task 432 (the F22 wiki corrections). Task 405 is complete; 411 is not; 432 is unmatched (no ledger line).
 
 ### M5b, Go (F23)
 
 - [ ] F15 multipart `encoding.<part>.contentType`: Go sends an `application/json` part as one JSON part (CF-GO
-  `internal/apiform/encoder.go:32-35,178-230`; v2 multipart, task 449).
+  `internal/apiform/encoder.go:32-35,178-230`; v2 multipart, task 449). Unmatched: no ledger line for task 449.
 - [ ] F19 default query `style` and `explode`: the v1 enum zero value is comma (LI-GO and OA-GO
   `internal/apiquery/query.go`). Settled in the Go writer: task 453 (the v1 `apiquery` runtime) and task 457 (query settings per struct, comma and
-  brackets by default).
+  brackets by default). Task 453 is complete (`6bc23321` "feat(target-go): the v1 runtime"); 457 is unmatched (no ledger line).
 
 ### M5c, TypeScript carry-over
 
@@ -84,6 +89,14 @@ are the reserved pool for what task 490 admits.
   runtime `getAPIList` takes a promise of options; whether Stainless emits such a method stays UNCONFIRMED) (task 497). NDJSON built; the writer still refuses `paginatedMultipartBody`, and its runtime half is pinned by tests ([M5c proof](../07-implementation/phase-2/m5c-proof-v1.md)).
 - [x] F8 `x-stainless-param` string form (CF R2 `storage_class` sent as header `cf-r2-storage-class`) (task 498). Built (task 498).
 - [x] Evidence triage for the rows without a pinned source yet (task 490), then build rows from the pool 507 to 516. Done: 507 to 509 built, 510 to 516 lapsed.
+
+## 2b. Blocked on the user
+
+- `pnpm seed:python`, including a hash-pinned `standardwebhooks` line.
+- `pnpm seed:go`.
+- ON-36 new dependencies: release-please and verdaccio (tasks 552 to 554 and dependents); esbuild@0.28.2 for
+  `apps/action` (task 585, and 586 to 592).
+- The paid CI run (task 330).
 
 ## 3. Phase 3, re-check on new evidence
 
