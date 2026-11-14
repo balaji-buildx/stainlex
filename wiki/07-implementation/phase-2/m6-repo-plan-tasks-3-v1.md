@@ -109,6 +109,7 @@ is [M6 design](m6-design-v1.md) §3.2.8–10.
 - **Commit:** `feat(cli): stainlex preview`. **Depends on:** 587.
 
 ### Task 596: F40 acceptance (L)
+- **Dated 2026-11-14 (controller, from the 585 and 586 reviews).** 596 also owns two carries no other task holds: (1) the action runs on a real runner, where no `node_modules` sits beside the bundle, so the toolchains build mode's lint and test steps resolve (tsc, the test runner, Prism) must ship with the action or resolve through `IToolchain` from the runner; (2) a published action needs its built `dist/` committed or released. 596's acceptance proves both on a clean checkout.
 - **Files.** `test/e2e/m6-f40-action.e2e.spec.ts`.
 - **Tests.** `f40-acceptance-1`: one comment, success, one new method, no break, the artefact installs; `-2`: the
   Stainless input set as `INPUT_*` with only `uses:` swapped works, one Note per ignored input; `-3`:
