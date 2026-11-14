@@ -58,6 +58,60 @@ exclusivity, D4 omission with `Test/ValueOmitted`, and the T15–T17 skips. The 
 literal seams become port implementations. Test: every TS writer, e2e and conformance snapshot stays byte-identical.
 Commit: `refactor(writer-kit): the test-value deriver behind a type-reader port`.
 
+**Design note (2026-11-14, task 473).** This note sets the seam. Names are proposed, for confirmation.
+
+*Moves to writer-kit (language-neutral):*
+- **The value model.** The `TestValue` union and its interfaces, `TestValueKind`, and the outcome, omission,
+  findings, context and scope interfaces. `IComposedTypeSource` and `IScalarComposition` also move; TS's
+  type writers import them from writer-kit.
+- **Scalars.**
+  - Number bounds, string lengths, `pattern` (`PatternValueService` and `PatternCharacterService`), and the
+    formats, including `byte`. That is `ScalarValueService` without `renderLiteral`.
+  - Matching a value against a scalar (`ScalarMatchService`, `format-shape-patterns`).
+- **Items, objects and unions.**
+  - Items (`TestValueListService`).
+  - Object fields and object keywords (`TestValueObjectService`, `TestValueEntryService`,
+    `FieldSelectionService`, `ObjectVariantService`).
+  - Example validation and `oneOf` exclusivity (`TestValueMatchService`, `TestValueCandidateService`,
+    `TestValueVariantService`).
+- **D4 omission.** `TestValueOmissionService`, which also gains the `Test/ValueOmitted` warning
+  (`toOmissionWarning`, `describeBlockingValue`, `testValueOmittedCode`).
+- **Findings and skips.** `TestValueFindingService` with the operation skips:
+  - T16, an operation with no success response or with `101`;
+  - T17, `{}`-only security;
+  - the stream skip;
+  - Prism's unserved media type.
+- **The derive half of `TestValueService`.** It becomes `TestValueDeriverService`: the value with its example,
+  pruning, the T15 query refusal and the comma-join rule, params-field selection, and composed entries.
+- **Target name.** `ScalarValueService` and `TestValueFindingService` take the target name by constructor, for
+  their exception text.
+- **Owner.** The F35 owner is declared once in writer-kit (`testValueShapeOwner`), and TS's owner table reads
+  it from there.
+
+*Stays in the TS target, behind the port `ITestValueTypeReader`:*
+- **The port.** A reader is bound to one type position. It offers:
+  - `resolveModelName`
+  - `findDefinition`
+  - `resolveFieldReader`, which returns the reader for a model's fields
+  - `isPropertyWritten`
+  - `resolveComposedModels`
+  - `resolveScalarComposition`
+
+  Each is a one-to-one call to today's `TypePositionService` or `ComposedTypeService` seam, so the lookups run
+  in the same order. TS implements the port in `TypeScriptTestValueTypeReader`
+  (`typescript.test-value-type-reader.ts`), which wraps an `ITypeScope`. `ITestValueContext.typeScope` becomes
+  `typeReader`.
+- **Writing values.** TS's `TestValueService` keeps the writing:
+  - literals (`LiteralTypeService`), and property keys (`toPropertyKey`), including the composed-entry key
+    dedupe;
+  - the option placeholder (`toTitleWords`);
+  - the TypeScript text of a value.
+- **TS runtime skips.** These skips describe the TS runtime's encoding: a renamed multipart part and an empty
+  required form. TS checks them after writer-kit's skips, in today's order.
+- **Skipped-test text.** `EndpointTestSkipService` keeps the skipped-test text and the configured reason.
+
+*Not in this task:* no Python reader or renderer (task 474). Every TS output stays byte-identical.
+
 ### Task 474: Python test values through the deriver (M)
 *Depends on:* 473.
 The Python renderer for the deriver replaces `PythonScalarValueService`'s partial port, and lifts 421's fail-safe
