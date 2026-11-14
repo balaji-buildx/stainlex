@@ -67,13 +67,16 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
   let streaming: ISdkModel;
   let streamingDefault: ISdkModel;
   let streamingHandlers: ISdkModel;
+  let basic: ISdkModel;
 
   beforeAll(async () => {
-    const [streamingModel, defaultModel, handlersModel] = await Promise.all([
+    const [streamingModel, defaultModel, handlersModel, basicModel] = await Promise.all([
       buildConformanceFixtureModel('streaming'),
       buildConformanceFixtureModel('streaming-default'),
       buildConformanceFixtureModel('streaming-handlers'),
+      buildConformanceFixtureModel('basic'),
     ]);
+    basic = basicModel;
     streaming = withPythonPackage(streamingModel, 'conformance');
     streamingDefault = withPythonPackage(defaultModel, 'conformance');
     streamingHandlers = withPythonPackage(handlersModel, 'conformance');
@@ -140,6 +143,16 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
     expect(describeRefusal(streaming, switched)).toBe(
       'method results: a JSON Lines stream a param switches on, which no pinned Python SDK shows',
     );
+    const pagination = basic.resources
+      .flatMap(({ methods }) => methods)
+      .find((method) => method.pagination !== null)?.pagination;
+    if (pagination === undefined) {
+      throw new Error('basic has a paginated method');
+    }
+    const paginated = withMethod(batches, (method) => ({ ...method, pagination }));
+    const withSchemes = { ...streaming, paginationSchemes: basic.paginationSchemes };
+
+    expect(describeRefusal(withSchemes, paginated)).toBe('method results: a paginated stream');
     expect(describeRefusal(streaming, unconfigured)).toBe(
       'method results: a JSON Lines response with no streaming block beside on_event rules its lines would match',
     );

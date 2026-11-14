@@ -58,3 +58,14 @@ def test_async_results_returns_the_async_decoder_read_with_async_for() -> None:
 
     assert asyncio.run(read()) == [1, 2]
     assert len(requests) == 1
+
+
+def test_results_with_raw_response_parses_to_the_decoder() -> None:
+    requests: List[httpx.Request] = []
+    client = Conformance(http_client=httpx.Client(transport=_transport(requests)))
+
+    response = client.batches.with_raw_response.results("batch_1")
+    decoder = response.parse()
+
+    assert isinstance(decoder, JSONLDecoder)
+    assert [result.id for result in decoder] == [1, 2]

@@ -45,6 +45,7 @@ const sdkVariants: ReadonlyArray<readonly [string, string, readonly string[]]> =
       'test_results_returns_the_decoder_and_yields_each_line_until_done',
       'test_results_refuses_an_empty_batch_id_before_any_request',
       'test_async_results_returns_the_async_decoder_read_with_async_for',
+      'test_results_with_raw_response_parses_to_the_decoder',
     ],
   ],
   [

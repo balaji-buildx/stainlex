@@ -94,7 +94,7 @@ one (`A _streaming.py:89-100@40155da`), skips `ping` (`:102`), and raises throug
 **JSONL.** `_decoders/jsonl.py` (A only, 123 lines, no banner) has `JSONLDecoder[_T]` and `AsyncJSONLDecoder[_T]`
 (`A _decoders/jsonl.py:13,70@40155da`), which read lines and call `json.loads` (`:50`). A method uses it as
 `cast_to=JSONLDecoder[Model]` with streaming on (`A resources/beta/messages/batches.py:363,413@40155da`). Because the file has no banner and exists in one SDK, what
-triggers it is UNCONFIRMED.
+triggers it is UNCONFIRMED. *Task 437: stainlex keys it on `jsonl` streaming ([F22](../02-spec/f22-python-status.md)).*
 
 ## 8. Pagination
 
