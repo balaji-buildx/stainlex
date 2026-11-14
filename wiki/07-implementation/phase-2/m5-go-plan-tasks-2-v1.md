@@ -77,6 +77,7 @@ output. Commit: `feat(target-go): the unwritable-shape finder, Go codes and opti
 ## Driver, data and gates
 
 ### Task 461: the generated conformance driver (M)
+- **Dated 2026-11-14 (controller, from the 448 review).** The driver's model params field is wrong today: it emits `optionalArg[LimitsParam]`, which returns `param.Opt[LimitsParam]` into a bare `LimitsParam` field, and the type lacks the `sdk.` prefix. 461 fixes it and adds a fixture that reaches the path.
 - **Dated 2026-11-14 (controller, from the task 455 review).** The driver calls `Get` for `retrieve` (O/H/L evidence; task 455 adds the override). For v1 it must not import `packages/param`, must pass the client value (not `&client`), and must wrap arguments as `param.F(...)` into `param.Field[T]`; add the v1 build variant so the fixture can run without `enable_v2: true`.
 *Depends on:* 402, 451.
 `packages/targets/go/src/services/go.conformance-driver.ts` and `go-driver-file.service.ts`: generate `main.go` and
