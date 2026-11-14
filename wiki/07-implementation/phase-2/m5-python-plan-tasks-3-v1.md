@@ -49,3 +49,17 @@ in `packages/targets/python/src` and the wiki is re-cited at `@5e36cd3` when the
 relabelled a lead, and its shape is refused or marked UNCONFIRMED. Covers tasks 413, 415, 419 and 424. Test: no
 `03b3ec4` citation is offered as evidence (a spec greps the provenance constant and the Python sources). Commit:
 `fix(target-python): cite the Stainless-generated openai-python, not the Castiron build`.
+
+### Task 473: the writer-kit test-value deriver (L)
+*Depends on:* 421 (ON-67).
+Lift F35's language-neutral value rules out of the TS target into writer-kit, behind an `ITestValueTypeReader` port
+(name proposed). The rules are bounds, lengths, `pattern`, the `byte` format, items, example validation, `oneOf`
+exclusivity, D4 omission with `Test/ValueOmitted`, and the T15–T17 skips. The TS type-position, composition and
+literal seams become port implementations. Test: every TS writer, e2e and conformance snapshot stays byte-identical.
+Commit: `refactor(writer-kit): the test-value deriver behind a type-reader port`.
+
+### Task 474: Python test values through the deriver (M)
+*Depends on:* 473.
+The Python renderer for the deriver replaces `PythonScalarValueService`'s partial port, and lifts 421's fail-safe
+omissions for the rules the deriver now covers. Test: the Prism-backed pytest proof over a fixture that uses each
+rule. Commit: `feat(target-python): test values through the writer-kit deriver`.

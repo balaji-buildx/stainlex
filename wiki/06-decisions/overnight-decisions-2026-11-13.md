@@ -141,3 +141,18 @@ name openai-python v2.53.0 `@5e36cd3` as the Stainless-generated version. Ruling
 - OA stays pinned as a surface-only lead (D103).
 
 Cost if wrong: a few shapes become UNCONFIRMED or refused until better evidence is found. Nothing is guessed.
+
+## ON-67 — F35 test values move to a writer-kit deriver; until then Python fails safe
+
+Task 421's fix round found that the TS test-value stack (about 5k lines across 19 services) is tied to TS-only
+services: type positions, composition and literals. Lifting it is a design change, not a fix round. Rulings:
+- Two new tasks on [m5-python-plan-tasks-3-v1](../07-implementation/phase-2/m5-python-plan-tasks-3-v1.md):
+  - 473 lifts the language-neutral value rules into a writer-kit `TestValue` deriver behind an
+    `ITestValueTypeReader` port (names proposed), with TS output byte-identical;
+  - 474 gives Python its renderer.
+- Until then, Python fails safe. A method whose test values would need a rule the Python port does not yet apply
+  gets no test and raises `Test/ValueOmitted`, never a silently wrong or cut value. Those rules are `pattern`, the
+  `byte` format, `oneOf` exclusivity, object-example validation, and a required property cut by recursion.
+- Gate 431 (generated tests e2e, 0 failures) depends on 473 and 474.
+
+Cost if wrong: fewer generated Python tests until 474 lands. Nothing wrong is emitted.
