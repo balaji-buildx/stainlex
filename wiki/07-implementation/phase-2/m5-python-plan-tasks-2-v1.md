@@ -147,6 +147,7 @@ through the profile`.
   variants. Commit: `feat(target-python): the conformance driver`.
 
 ### Task 425: gate, conformance green (M)
+- **Dated 2026-11-14 (controller, from tasks 434 and 435).** One refused shape refuses a whole fixture for Python, so `pagination` (7 of 13 scenarios on written schemes) and `client-core`/`client-quiet` (server variables, option defaults) would list about 45 scenarios `notWritten`. Ruling: 425 may split a shared fixture along shape lines, moving the scenarios that need a refused shape into a sibling fixture, provided every scenario keeps its id and route data and the TS conformance e2e (120 pass) and the Go loader specs are unchanged. The scenarios left refused are listed `notWritten` with their F22 reason (ON-65).
 *Depends on:* 405–424, 434–438 (ON-65), and the task 404 seeds.
 `test/e2e/m5-python-conformance.e2e.spec.ts`, test **`f22-acceptance-1 (3.14, Pydantic v2)`**: `stainlex conformance
 --target python` on 3.14 × Pydantic v2, offline. Per variant (`sync`, `async`): **0 fail**; `pass + divergence` ≥
