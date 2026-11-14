@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
 import {
+  execFileText,
   installPython,
   installTimeoutMs,
   repositoryRoot,
@@ -144,8 +144,8 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
       })),
     );
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -155,14 +155,14 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
 
   it.each([2, 1] as const)(
     'passes under Pydantic v%i: the four array formats, nested brackets, path_template escaping, a float timeout, the retries and the headers',
-    (pydanticMajor) => {
+    async (pydanticMajor) => {
       const python = pythons.get(pydanticMajor) ?? '';
-      const installedVersion = execFileSync(
-        python,
-        ['-I', '-c', 'import pydantic; print(pydantic.VERSION)'],
-        { encoding: 'utf8' },
-      );
-      const report = runPytest(python, sdkDirectory);
+      const { stdout: installedVersion } = await execFileText(python, [
+        '-I',
+        '-c',
+        'import pydantic; print(pydantic.VERSION)',
+      ]);
+      const report = await runPytest(python, sdkDirectory);
 
       expect(installedVersion.startsWith(`${pydanticMajor}.`)).toBe(true);
 
@@ -250,18 +250,18 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
 
   it.each(importCases)(
     'imports %s first under Pydantic v%i, as a caller may: `_files` and `_utils` import each other',
-    (module, pydanticMajor) => {
-      expect(() =>
-        execFileSync(
+    async (module, pydanticMajor) => {
+      await expect(
+        execFileText(
           pythons.get(pydanticMajor) ?? '',
           [
             '-I',
             '-c',
             `import sys; sys.path.insert(0, "src"); import ${skeletonPackageName}.${module}`,
           ],
-          { cwd: sdkDirectory, stdio: 'pipe' },
+          { cwd: sdkDirectory },
         ),
-      ).not.toThrow();
+      ).resolves.toBeDefined();
     },
   );
 });

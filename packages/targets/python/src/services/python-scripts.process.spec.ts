@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { ruffenDocsLines } from '../constants/ruffen-docs-script.constant.js';
-import { installPython, installTimeoutMs, repositoryRoot } from '../../test/python-process.js';
+import {
+  installPython,
+  installTimeoutMs,
+  repositoryRoot,
+  spawnCapture,
+} from '../../test/python-process.js';
 
 /**
  * Loads the written docs formatter as a module, replaces its ruff call with a recorder that
@@ -58,10 +62,10 @@ describe('the written scripts/utils/ruffen-docs.py, run on Python (M5a task 420)
   let python: string;
   let scriptPath: string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
     root = mkdtempSync(join(tmpdir(), 'stainlex-ruffen-docs-'));
-    python = installPython(root, 2);
+    python = await installPython(root, 2);
     scriptPath = join(root, 'ruffen-docs.py');
     writeFileSync(scriptPath, `${ruffenDocsLines.join('\n')}\n`);
     writeFileSync(join(root, 'driver.py'), driver);
@@ -72,16 +76,16 @@ describe('the written scripts/utils/ruffen-docs.py, run on Python (M5a task 420)
   });
 
   /** Runs the formatter over a Markdown text with the given arguments. */
-  function run(text: string, flags: string[]): IDocsRun {
+  async function run(text: string, flags: string[]): Promise<IDocsRun> {
     const docsPath = join(root, 'docs.md');
     writeFileSync(docsPath, text);
-    const result = spawnSync(
-      python,
-      ['-I', join(root, 'driver.py'), scriptPath, docsPath, ...flags],
-      {
-        encoding: 'utf8',
-      },
-    );
+    const result = await spawnCapture(python, [
+      '-I',
+      join(root, 'driver.py'),
+      scriptPath,
+      docsPath,
+      ...flags,
+    ]);
     if (result.status !== 0) {
       throw new Error(result.stderr);
     }
@@ -97,8 +101,8 @@ describe('the written scripts/utils/ruffen-docs.py, run on Python (M5a task 420)
     };
   }
 
-  it('formats python blocks, and each pycon statement with its continuation, at the given line length', () => {
-    const { code, calls, text } = run(markdown, ['-l', '80']);
+  it('formats python blocks, and each pycon statement with its continuation, at the given line length', async () => {
+    const { code, calls, text } = await run(markdown, ['-l', '80']);
 
     expect(code).toBe(0);
     expect(calls).toEqual(['--line-length=80', '--line-length=80', '--line-length=80']);
@@ -123,18 +127,18 @@ describe('the written scripts/utils/ruffen-docs.py, run on Python (M5a task 420)
     );
   });
 
-  it('formats at line length 100 by default', () => {
-    expect(run(markdown, []).calls).toEqual([
+  it('formats at line length 100 by default', async () => {
+    expect((await run(markdown, [])).calls).toEqual([
       '--line-length=100',
       '--line-length=100',
       '--line-length=100',
     ]);
   });
 
-  it('reports a block ruff rejects with its line, leaves it, and exits 1 unless -E is given', () => {
+  it('reports a block ruff rejects with its line, leaves it, and exits 1 unless -E is given', async () => {
     const bad = ['# Docs', '', '```python', 'BAD', '```', ''].join('\n');
 
-    expect(run(bad, [])).toMatchObject({ code: 1, text: bad });
-    expect(run(bad, ['-E'])).toMatchObject({ code: 0, text: bad });
+    expect(await run(bad, [])).toMatchObject({ code: 1, text: bad });
+    expect(await run(bad, ['-E'])).toMatchObject({ code: 0, text: bad });
   });
 });

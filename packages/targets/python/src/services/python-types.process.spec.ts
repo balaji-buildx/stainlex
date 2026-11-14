@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,6 +15,7 @@ import {
   requirePythonWheelhouse,
 } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
+import { execFileText } from '../../test/python-process.js';
 import {
   buildAliasModels,
   createTestTypesServices,
@@ -107,20 +107,29 @@ async function writeTypesPackage(
  * @param pydanticMajor - 1 or 2.
  * @returns the venv's Python.
  */
-function installPython(root: string, pydanticMajor: 1 | 2): string {
+async function installPython(root: string, pydanticMajor: 1 | 2): Promise<string> {
   const environment = join(root, `venv-pydantic-${pydanticMajor}`);
   const requirements = join(root, `requirements-${pydanticMajor}.txt`);
   writeFileSync(requirements, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, root);
-  execFileSync(
-    uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
-    { stdio: 'pipe' },
-  );
+  await execFileText(uv, [
+    'venv',
+    '--offline',
+    '--no-python-downloads',
+    '--python',
+    PYTHON_VERSION,
+    environment,
+  ]);
   const python = join(environment, venvPython);
-  execFileSync(uv, ['pip', 'install', ...installFlags, '--python', python, '-r', requirements], {
-    stdio: 'pipe',
-  });
+  await execFileText(uv, [
+    'pip',
+    'install',
+    ...installFlags,
+    '--python',
+    python,
+    '-r',
+    requirements,
+  ]);
   return python;
 }
 
@@ -180,8 +189,8 @@ describe('the written types/ modules, imported offline under both Pydantic major
       ...(await writeTypesPackage(withPythonPackage(streaming, 'streaming'), [])),
     ]);
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -191,12 +200,12 @@ describe('the written types/ modules, imported offline under both Pydantic major
 
   it.each([2, 1] as const)(
     'imports every module, reads an aliased field, a TypeAlias and a discriminated union under Pydantic v%i',
-    (pydanticMajor) => {
-      const output = execFileSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', checkScript], {
-        cwd: join(root, 'sdk'),
-        encoding: 'utf8',
-        stdio: 'pipe',
-      });
+    async (pydanticMajor) => {
+      const { stdout: output } = await execFileText(
+        pythons.get(pydanticMajor) ?? '',
+        ['-I', '-c', checkScript],
+        { cwd: join(root, 'sdk') },
+      );
 
       expect(output).toContain('types ok');
     },

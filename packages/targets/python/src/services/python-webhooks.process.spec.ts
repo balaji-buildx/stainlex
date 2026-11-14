@@ -55,8 +55,8 @@ describe('the generated webhooks resource, tested offline with pytest (M5a task 
       },
     ]);
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -66,8 +66,8 @@ describe('the generated webhooks resource, tested offline with pytest (M5a task 
 
   it.each([2, 1] as const)(
     'verifies through a stand-in for standardwebhooks and parses the events under Pydantic v%i',
-    (pydanticMajor) => {
-      const report = runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
+    async (pydanticMajor) => {
+      const report = await runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
 
       for (const name of [
         'test_unwrap_verifies_with_the_client_secret_and_returns_the_parsed_json',

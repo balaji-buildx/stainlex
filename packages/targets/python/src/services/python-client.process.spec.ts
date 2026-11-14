@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import {
+  execFileText,
   installPython,
   installTimeoutMs,
   repositoryRoot,
@@ -171,8 +171,8 @@ describe('the written client, run offline under both Pydantic majors (M5a task 4
       await pythonWriter.write(withSandboxEnvironment(model), { generatorVersion }),
     );
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -181,25 +181,24 @@ describe('the written client, run offline under both Pydantic majors (M5a task 4
   });
 
   /** Runs a script in a build's folder, with no `ACME_*` variable of the test process visible. */
-  function run(pydanticMajor: 1 | 2, build: string, script: string): string {
-    return execFileSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', script], {
+  async function run(pydanticMajor: 1 | 2, build: string, script: string): Promise<string> {
+    const { stdout } = await execFileText(pythons.get(pydanticMajor) ?? '', ['-I', '-c', script], {
       cwd: join(root, build),
-      encoding: 'utf8',
-      stdio: 'pipe',
     });
+    return stdout;
   }
 
   it.each([2, 1] as const)(
     'reads the credential and base URL, copies with with_options, and re-exports the package root, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'single', singleEnvironmentScript)).toContain('client ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'single', singleEnvironmentScript)).toContain('client ok');
     },
   );
 
   it.each([2, 1] as const)(
     'resolves the environment argument, the variable and the base URL in order, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'multiple', multipleEnvironmentsScript)).toContain(
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'multiple', multipleEnvironmentsScript)).toContain(
         'environments ok',
       );
     },

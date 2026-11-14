@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import {
+  execFileText,
   installPython,
   installTimeoutMs,
   repositoryRoot,
@@ -319,8 +319,8 @@ describe('the written authentication, run offline under both Pydantic majors (M5
       );
     }
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -329,46 +329,45 @@ describe('the written authentication, run offline under both Pydantic majors (M5
   });
 
   /** Runs a script in a build's folder. */
-  function run(pydanticMajor: 1 | 2, build: string, script: string): string {
-    return execFileSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', script], {
+  async function run(pydanticMajor: 1 | 2, build: string, script: string): Promise<string> {
+    const { stdout } = await execFileText(pythons.get(pydanticMajor) ?? '', ['-I', '-c', script], {
       cwd: join(root, build),
-      encoding: 'utf8',
-      stdio: 'pipe',
     });
+    return stdout;
   }
 
   it.each([2, 1] as const)(
     'sends the first satisfiable alternative of each endpoint, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'auth', perEndpointScript)).toContain('per-endpoint ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'auth', perEndpointScript)).toContain('per-endpoint ok');
     },
   );
 
   it.each([2, 1] as const)(
     'sends every credential and validates the headers without per-endpoint security, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'auth-legacy', legacyScript)).toContain('legacy ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'auth-legacy', legacyScript)).toContain('legacy ok');
     },
   );
 
   it.each([2, 1] as const)(
     'requests the token once, refreshes it and retries the token request, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'auth-oauth', tokenScript)).toContain('tokens ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'auth-oauth', tokenScript)).toContain('tokens ok');
     },
   );
 
   it.each([2, 1] as const)(
     'replays a call rejected with a token once, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'auth-oauth', replayScript)).toContain('replay ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'auth-oauth', replayScript)).toContain('replay ok');
     },
   );
 
   it.each([2, 1] as const)(
     'accepts a client given only its OAuth credentials without per-endpoint security, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'auth-oauth-legacy', legacyOauthScript)).toContain(
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'auth-oauth-legacy', legacyOauthScript)).toContain(
         'legacy oauth ok',
       );
     },
@@ -376,16 +375,18 @@ describe('the written authentication, run offline under both Pydantic majors (M5
 
   it.each([2, 1] as const)(
     'replays with the remaining retries and the rejected attempt count, keeping the idempotency key, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'auth-oauth', replayBudgetScript)).toContain('replay budget ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'auth-oauth', replayBudgetScript)).toContain(
+        'replay budget ok',
+      );
     },
   );
 
   it.each([2, 1] as const)(
     'sends basic credentials encoded, or the keyword and the pair as they are, under Pydantic v%i',
-    (pydanticMajor) => {
-      expect(run(pydanticMajor, 'basic', basicScript('Basic dTpw'))).toContain('basic ok');
-      expect(run(pydanticMajor, 'basic-raw', basicScript('Plain u:p'))).toContain('basic ok');
+    async (pydanticMajor) => {
+      expect(await run(pydanticMajor, 'basic', basicScript('Basic dTpw'))).toContain('basic ok');
+      expect(await run(pydanticMajor, 'basic-raw', basicScript('Plain u:p'))).toContain('basic ok');
     },
   );
 });

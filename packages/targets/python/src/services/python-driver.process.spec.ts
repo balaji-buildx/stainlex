@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
-import { installPython, installTimeoutMs, repositoryRoot } from '../../test/python-process.js';
+import {
+  execFileText,
+  installPython,
+  installTimeoutMs,
+  repositoryRoot,
+} from '../../test/python-process.js';
 import type { IClassifiedError } from '../interfaces/i-classified-error.js';
 
 const driverScript = fileURLToPath(new URL('../../conformance/driver.py', import.meta.url));
@@ -37,17 +41,17 @@ describe('the Python conformance driver script, classifying errors (ON-62)', () 
   let root: string;
   let python: string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-driver-'));
-    python = installPython(root, 2);
+    python = await installPython(root, 2);
   }, installTimeoutMs);
 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('maps an APIError that has no status to errorClass api, and keeps the connection errors unclassed', () => {
+  it('maps an APIError that has no status to errorClass api, and keeps the connection errors unclassed', async () => {
     const expected: IClassifiedError[] = [
       { kind: 'client', errorClass: 'api', status: null },
       { kind: 'status', errorClass: 'api', status: 503 },
@@ -55,8 +59,8 @@ describe('the Python conformance driver script, classifying errors (ON-62)', () 
       { kind: 'connection', errorClass: null, status: null },
       { kind: 'timeout', errorClass: null, status: null },
     ];
-    expect(
-      JSON.parse(execFileSync(python, ['-I', '-c', classifyScript], { encoding: 'utf8' })),
-    ).toEqual(expected);
+    const { stdout } = await execFileText(python, ['-I', '-c', classifyScript]);
+
+    expect(JSON.parse(stdout)).toEqual(expected);
   });
 });

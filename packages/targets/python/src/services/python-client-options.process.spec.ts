@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,9 +10,11 @@ import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelh
 import { buildAuthFixtureModel } from '../../test/auth-fixture-model.js';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import {
+  type IProcessOutcome,
   installPython,
   installTimeoutMs,
   repositoryRoot,
+  spawnCapture,
   writeFiles,
 } from '../../test/python-process.js';
 import { createTestPythonModule } from './python-fixture.spec-support.js';
@@ -193,15 +194,14 @@ describe('the written headers, timeouts, idempotency and logging, run offline un
     name: string,
     script: string,
     logLevel: string | null = null,
-  ): ReturnType<typeof spawnSync> {
+  ): Promise<IProcessOutcome> {
     const setLevel =
       logLevel === null
         ? ''
         : `import os; os.environ[${JSON.stringify(`${logPrefix}_LOG`)}] = ${JSON.stringify(logLevel)}
 `;
-    return spawnSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', `${setLevel}${script}`], {
+    return spawnCapture(pythons.get(pydanticMajor) ?? '', ['-I', '-c', `${setLevel}${script}`], {
       cwd: join(root, name),
-      encoding: 'utf8',
     });
   }
 
@@ -221,8 +221,8 @@ describe('the written headers, timeouts, idempotency and logging, run offline un
     });
     await writeSdk('auth', auth);
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -232,50 +232,50 @@ describe('the written headers, timeouts, idempotency and logging, run offline un
 
   it.each([2, 1] as const)(
     'sends one idempotency key across the retries of a non-GET call, under Pydantic v%i',
-    (pydanticMajor) => {
-      const result = run(pydanticMajor, 'idempotent', idempotencyScript);
+    async (pydanticMajor) => {
+      const result = await run(pydanticMajor, 'idempotent', idempotencyScript);
 
-      expect(result.stderr, String(result.stderr)).toBe('');
+      expect(result.stderr, result.stderr).toBe('');
       expect(result.status).toBe(0);
     },
   );
 
   it.each([2, 1] as const)(
     'sends the platform, retry-count, read-timeout, User-Agent and Content-Type headers, under Pydantic v%i',
-    (pydanticMajor) => {
-      const result = run(pydanticMajor, 'idempotent', headersScript);
+    async (pydanticMajor) => {
+      const result = await run(pydanticMajor, 'idempotent', headersScript);
 
-      expect(result.stderr, String(result.stderr)).toBe('');
+      expect(result.stderr, result.stderr).toBe('');
       expect(result.status).toBe(0);
     },
   );
 
   it.each([2, 1] as const)(
     'sends no X-Stainless header under omit_stainless_headers, under Pydantic v%i',
-    (pydanticMajor) => {
-      const result = run(pydanticMajor, 'quiet', quietScript);
+    async (pydanticMajor) => {
+      const result = await run(pydanticMajor, 'quiet', quietScript);
 
-      expect(result.stderr, String(result.stderr)).toBe('');
+      expect(result.stderr, result.stderr).toBe('');
       expect(result.status).toBe(0);
     },
   );
 
   it.each([2, 1] as const)(
     'reads ACME_CUSTOM_HEADERS, the explicit default_headers winning, under Pydantic v%i',
-    (pydanticMajor) => {
-      const result = run(pydanticMajor, 'idempotent', customHeadersScript);
+    async (pydanticMajor) => {
+      const result = await run(pydanticMajor, 'idempotent', customHeadersScript);
 
-      expect(result.stderr, String(result.stderr)).toBe('');
+      expect(result.stderr, result.stderr).toBe('');
       expect(result.status).toBe(0);
     },
   );
 
   it.each([2, 1] as const)(
     'logs at the level the log variable names, and no credential, under Pydantic v%i',
-    (pydanticMajor) => {
-      const quiet = run(pydanticMajor, 'auth', logScript);
-      const debug = run(pydanticMajor, 'auth', logScript, 'debug');
-      const info = run(pydanticMajor, 'auth', logScript, 'info');
+    async (pydanticMajor) => {
+      const quiet = await run(pydanticMajor, 'auth', logScript);
+      const debug = await run(pydanticMajor, 'auth', logScript, 'debug');
+      const info = await run(pydanticMajor, 'auth', logScript, 'info');
 
       expect(quiet.status).toBe(0);
       expect(quiet.stderr).toBe('');

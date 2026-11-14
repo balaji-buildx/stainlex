@@ -110,8 +110,8 @@ describe('the generated paginated methods, tested offline with pytest (M5 task 4
       sdkDirectories.set(fixtureName, sdkDirectory);
     }
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -121,8 +121,8 @@ describe('the generated paginated methods, tested offline with pytest (M5 task 4
 
   it.each([2, 1] as const)(
     'walks every written scheme through its list method, sync and async, under Pydantic v%i',
-    (pydanticMajor) => {
-      const report = runPytest(
+    async (pydanticMajor) => {
+      const report = await runPytest(
         pythons.get(pydanticMajor) ?? '',
         sdkDirectories.get('pagination') ?? '',
       );
@@ -143,8 +143,8 @@ describe('the generated paginated methods, tested offline with pytest (M5 task 4
 
   it.each([2, 1] as const)(
     'pages list_cards, which names no scheme, by the only one (F13 acceptance 5 and 1) under Pydantic v%i',
-    (pydanticMajor) => {
-      const report = runPytest(
+    async (pydanticMajor) => {
+      const report = await runPytest(
         pythons.get(pydanticMajor) ?? '',
         sdkDirectories.get('pagination-single') ?? '',
       );

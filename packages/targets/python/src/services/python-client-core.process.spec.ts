@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +12,7 @@ import {
   installPython,
   installTimeoutMs,
   repositoryRoot,
+  spawnCapture,
   writeFiles,
 } from '../../test/python-process.js';
 import { createTestPythonModule } from './python-fixture.spec-support.js';
@@ -122,8 +122,8 @@ describe('the client options, default headers and method timeout, run offline un
     });
     writeFiles(join(root, 'sdk'), files);
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -133,11 +133,12 @@ describe('the client options, default headers and method timeout, run offline un
 
   it.each([2, 1] as const)(
     'sends the default, option and resource headers and the method timeout, under Pydantic v%i',
-    (pydanticMajor) => {
-      const result = spawnSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', clientCoreScript], {
-        cwd: join(root, 'sdk'),
-        encoding: 'utf8',
-      });
+    async (pydanticMajor) => {
+      const result = await spawnCapture(
+        pythons.get(pydanticMajor) ?? '',
+        ['-I', '-c', clientCoreScript],
+        { cwd: join(root, 'sdk') },
+      );
 
       expect(result.stderr, result.stderr).toBe('');
       expect(result.status).toBe(0);

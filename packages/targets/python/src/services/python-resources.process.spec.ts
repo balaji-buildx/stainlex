@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,6 +14,7 @@ import {
   requirePythonWheelhouse,
 } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildFixtureModel } from '../../test/fixture-model.js';
+import { execFileText } from '../../test/python-process.js';
 import { createTestPythonModule } from './python-fixture.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -35,20 +35,29 @@ const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
  * @param pydanticMajor - 1 or 2.
  * @returns the venv's Python.
  */
-function installPython(root: string, pydanticMajor: 1 | 2): string {
+async function installPython(root: string, pydanticMajor: 1 | 2): Promise<string> {
   const environment = join(root, `venv-pydantic-${pydanticMajor}`);
   const requirements = join(root, `requirements-${pydanticMajor}.txt`);
   writeFileSync(requirements, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, root);
-  execFileSync(
-    uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
-    { stdio: 'pipe' },
-  );
+  await execFileText(uv, [
+    'venv',
+    '--offline',
+    '--no-python-downloads',
+    '--python',
+    PYTHON_VERSION,
+    environment,
+  ]);
   const python = join(environment, venvPython);
-  execFileSync(uv, ['pip', 'install', ...installFlags, '--python', python, '-r', requirements], {
-    stdio: 'pipe',
-  });
+  await execFileText(uv, [
+    'pip',
+    'install',
+    ...installFlags,
+    '--python',
+    python,
+    '-r',
+    requirements,
+  ]);
   return python;
 }
 
@@ -115,8 +124,8 @@ describe('the written resource module, run offline under both Pydantic majors (M
       writeFileSync(path, file.content);
     }
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -126,12 +135,12 @@ describe('the written resource module, run offline under both Pydantic majors (M
 
   it.each([2, 1] as const)(
     'raises ValueError for an empty path argument before any request, and sends a path, a JSON body and a query, under Pydantic v%i',
-    (pydanticMajor) => {
-      const output = execFileSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', checkScript], {
-        cwd: join(root, 'sdk'),
-        encoding: 'utf8',
-        stdio: 'pipe',
-      });
+    async (pydanticMajor) => {
+      const { stdout: output } = await execFileText(
+        pythons.get(pydanticMajor) ?? '',
+        ['-I', '-c', checkScript],
+        { cwd: join(root, 'sdk') },
+      );
 
       expect(output).toContain('resources ok');
     },

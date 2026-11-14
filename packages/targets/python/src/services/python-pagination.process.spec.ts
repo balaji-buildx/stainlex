@@ -128,8 +128,8 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
         })),
     );
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -139,8 +139,8 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
 
   it.each([2, 1] as const)(
     'imports and walks two pages of a cursor and a cursor_id list under Pydantic v%i, through _get_api_list, with the items built as the model',
-    (pydanticMajor) => {
-      const report = runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
+    async (pydanticMajor) => {
+      const report = await runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
 
       for (const name of [
         'test_a_cursor_list_walks_two_pages_through_get_api_list',

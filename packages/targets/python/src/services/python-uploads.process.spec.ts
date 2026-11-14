@@ -94,8 +94,8 @@ describe('the generated uploads and request bodies, tested offline with pytest (
       sdkDirectories.set(fixtureName, sdkDirectory);
     }
     pythons = new Map([
-      [2, installPython(root, 2)],
-      [1, installPython(root, 1)],
+      [2, await installPython(root, 2)],
+      [1, await installPython(root, 1)],
     ]);
   }, installTimeoutMs);
 
@@ -105,8 +105,8 @@ describe('the generated uploads and request bodies, tested offline with pytest (
 
   it.each([2, 1] as const)(
     'uploads multipart, sends raw and text bodies, and reads binary and text responses under Pydantic v%i',
-    (pydanticMajor) => {
-      const report = runPytest(
+    async (pydanticMajor) => {
+      const report = await runPytest(
         pythons.get(pydanticMajor) ?? '',
         sdkDirectories.get('uploads') ?? '',
       );
@@ -132,8 +132,8 @@ describe('the generated uploads and request bodies, tested offline with pytest (
 
   it.each([2, 1] as const)(
     'writes a multipart list as one part per item under array_format repeat, Pydantic v%i',
-    (pydanticMajor) => {
-      const report = runPytest(
+    async (pydanticMajor) => {
+      const report = await runPytest(
         pythons.get(pydanticMajor) ?? '',
         sdkDirectories.get('uploads-repeat') ?? '',
       );

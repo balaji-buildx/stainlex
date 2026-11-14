@@ -3,10 +3,11 @@
  * and pytest runs the process specs share. It lives outside `src/` because a target's source may not
  * import the core or the tools.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
 
@@ -25,6 +26,47 @@ const venvPython = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/py
 
 /** Creating two venvs and installing the pinned wheels offline outlasts the unit default. */
 export const installTimeoutMs = 240_000;
+
+/** What a finished child process left: its exit code and what it wrote. */
+export interface IProcessOutcome {
+  readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/**
+ * Runs a program and resolves with its stdout, rejecting on a non-zero exit. Unlike `execFileSync` it
+ * leaves the worker's event loop free: a venv install outlasts birpc's 60 s RPC timeout, and a blocked
+ * worker makes vitest report an unhandled `onTaskUpdate` error and exit 1.
+ */
+export const execFileText = promisify(execFile);
+
+/**
+ * Runs a program like `spawnSync`: resolves with its exit code, stdout and stderr whether it exits 0
+ * or not, without blocking the worker's event loop. It rejects only when the program cannot start.
+ *
+ * @param file - the program.
+ * @param args - its arguments.
+ * @param options - the working directory.
+ * @returns what the program left.
+ */
+export function spawnCapture(
+  file: string,
+  args: readonly string[],
+  options: { readonly cwd?: string } = {},
+): Promise<IProcessOutcome> {
+  return new Promise((resolve, reject) => {
+    execFile(file, args, { ...options, encoding: 'utf8' }, (error, stdout, stderr) => {
+      if (error === null) {
+        resolve({ status: 0, stdout, stderr });
+      } else if (typeof error.code === 'number') {
+        resolve({ status: error.code, stdout, stderr });
+      } else {
+        reject(new Error(`could not run ${file}: ${error.message}`, { cause: error }));
+      }
+    });
+  });
+}
 
 const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
 
@@ -49,22 +91,29 @@ export function writeFiles(directory: string, files: readonly IOutputFile[]): vo
  * @param pydanticMajor - 1 or 2.
  * @returns the venv's Python.
  */
-export function installPython(root: string, pydanticMajor: 1 | 2): string {
+export async function installPython(root: string, pydanticMajor: 1 | 2): Promise<string> {
   const environment = join(root, `venv-pydantic-${pydanticMajor}`);
   const requirements = join(root, `requirements-${pydanticMajor}.txt`);
   writeFileSync(requirements, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, root);
-  execFileSync(
-    uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
-    {
-      stdio: 'pipe',
-    },
-  );
+  await execFileText(uv, [
+    'venv',
+    '--offline',
+    '--no-python-downloads',
+    '--python',
+    PYTHON_VERSION,
+    environment,
+  ]);
   const python = join(environment, venvPython);
-  execFileSync(uv, ['pip', 'install', ...installFlags, '--python', python, '-r', requirements], {
-    stdio: 'pipe',
-  });
+  await execFileText(uv, [
+    'pip',
+    'install',
+    ...installFlags,
+    '--python',
+    python,
+    '-r',
+    requirements,
+  ]);
   return python;
 }
 
@@ -83,8 +132,8 @@ export function installPython(root: string, pydanticMajor: 1 | 2): string {
  * @param sdkDirectory - the written SDK.
  * @returns pytest's report.
  */
-export function runPytest(python: string, sdkDirectory: string): string {
-  const result = spawnSync(
+export async function runPytest(python: string, sdkDirectory: string): Promise<string> {
+  const result = await spawnCapture(
     python,
     [
       '-I',
@@ -103,7 +152,7 @@ export function runPytest(python: string, sdkDirectory: string): string {
       'ignore:subprocess :ResourceWarning',
       'tests',
     ],
-    { cwd: sdkDirectory, encoding: 'utf8' },
+    { cwd: sdkDirectory },
   );
   if (result.status !== 0) {
     throw new Error(`pytest failed:
