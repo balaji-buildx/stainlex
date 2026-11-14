@@ -31,7 +31,7 @@ export interface IResourceMethodParts {
   paramsTypeName: string | null;
   /**
    * What the method returns and, unless it is paginated, what the call is cast to: the declared model,
-   * a binary class, `str`, or the page (`SyncCursorPage[Card]`, `AsyncPaginator[Card, AsyncCursorPage[Card]]`).
+   * a binary class, `str`, the JSON Lines decoder (`JSONLDecoder[Event]`), or the page (`SyncCursorPage[Card]`, `AsyncPaginator[Card, AsyncCursorPage[Card]]`).
    */
   response: IPythonAnnotation;
   /** The binary or text response, which also sets `Accept`; `null` for a JSON model. */
@@ -42,8 +42,10 @@ export interface IResourceMethodParts {
   securityArgument: string | null;
   /** Whether the method takes an `idempotency_key`: the client has an idempotency header and the method is not a GET. */
   hasIdempotencyKey: boolean;
-  /** The stream a param switches on, or `null` for a method that does not stream. */
+  /** The stream a param switches on, or `null` for a method that does not stream or streams JSON Lines. */
   stream: IResourceStreamParts | null;
+  /** Whether the method streams JSON Lines: its response is the decoder, and its call passes `stream=True`. */
+  isJsonLinesStream: boolean;
   /** The page a paginated method returns, or `null` for a method that is not paginated. */
   page: IResourcePageParts | null;
 }

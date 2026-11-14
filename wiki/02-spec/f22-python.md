@@ -236,7 +236,7 @@ refused by the config schema (see [F14](f14-streaming-and-websockets.md)), so no
 condition. With task 410 in, its interim seam is gone: resource modules declare the four response wrappers and the
 `with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
 check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
-`_decoders/jsonl.py` ships in no real build yet.
+`_decoders/jsonl.py` ships in no real build yet (lifted by task 437, [status notes](f22-python-status.md)).
 
 **Update 2026-11-14 (task 411).** The generated client writes both classes from one renderer: the sync class and
 `AsyncX`, each with `copy` and `with_options = copy`, the `X-Stainless-Async` header (`"false"` or `async:<library>`),

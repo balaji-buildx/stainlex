@@ -1,4 +1,9 @@
-import type { ArrayFormat, ICasingModel, IModelDefinition } from '@stainlex/sdk-model';
+import type {
+  ArrayFormat,
+  ICasingModel,
+  IModelDefinition,
+  IStreamingHandlerModel,
+} from '@stainlex/sdk-model';
 
 /**
  * What a method's scope check reads besides the method. Unconfirmed name.
@@ -14,4 +19,6 @@ export interface IMethodScopeContext {
   hasIdempotencyHeader: boolean;
   /** The SDK model's casing, which names a paginated method's page class as `pagination.py` does. */
   casing: ICasingModel;
+  /** The SDK-wide `streaming.on_event` handlers, which a JSON Lines method's lines are read through. */
+  streamingHandlers: readonly IStreamingHandlerModel[];
 }

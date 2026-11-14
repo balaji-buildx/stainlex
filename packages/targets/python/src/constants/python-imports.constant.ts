@@ -45,7 +45,8 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * (`P resources/files.py:7,14-16@5e36cd3`; P is openai-python 2.53.0, the newer vintage),
  * a binary response the concrete response classes and the custom wrappers
  * (`A resources/beta/files.py:23-34@40155da`). A method timeout adds `is_given` and `DEFAULT_TIMEOUT`
- * (`A resources/completions.py:13,17@40155da`).
+ * (`A resources/completions.py:13,17@40155da`). A JSON Lines method adds the two decoders of
+ * `_decoders.jsonl` (`A resources/messages/batches.py:19@40155da`, task 437).
  */
 export const pythonImports = {
   list: toLibraryImport('typing', 'List'),
@@ -126,4 +127,6 @@ export const pythonImports = {
   defaultTimeout: toRuntimeImport('_constants', 'DEFAULT_TIMEOUT'),
   stream: toRuntimeImport('_streaming', 'Stream'),
   asyncStream: toRuntimeImport('_streaming', 'AsyncStream'),
+  jsonlDecoder: toRuntimeImport('_decoders.jsonl', 'JSONLDecoder'),
+  asyncJsonlDecoder: toRuntimeImport('_decoders.jsonl', 'AsyncJSONLDecoder'),
 } as const satisfies Readonly<Record<string, IPythonImport>>;

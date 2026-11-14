@@ -1,12 +1,18 @@
 import {
   type IMethodModel,
   type IMethodStreamingModel,
+  type IStreamingHandlerModel,
   StreamFormat,
+  StreamingAction,
+  StreamingMatch,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { listReachedHandlers, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IMethodBodySource } from '../interfaces/i-method-body-source.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
 import type { IResourceStreamSource } from '../interfaces/i-resource-stream-source.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
@@ -14,20 +20,31 @@ import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
+/** Why a server-sent event stream no param switches on is refused, re-owned on F22 (task 437). */
+const switchlessRefusal = 'a stream no param switches on, which no pinned Python SDK shows';
+
 /**
- * Reads the stream of a resource method a param switches to streaming, which the method writes as
- * three `@overload` signatures and a `@required_args` implementation
- * (`wiki/03-stainless-reference/python-output-observed-v1-2.md`, topic 7;
- * `A resources/completions.py:48,154,260,366@40155da`, the same shape at
- * `A resources/messages/messages.py:103,385,667,949@40155da`). A alone shows the shape, so it rests
- * on one SDK.
+ * Reads the stream of a resource method. Two shapes are written, each from A alone, so each rests on
+ * one SDK:
+ * - a server-sent event stream a param switches on, which the method writes as three `@overload`
+ *   signatures and a `@required_args` implementation
+ *   (`wiki/03-stainless-reference/python-output-observed-v1-2.md`, topic 7;
+ *   `A resources/completions.py:48,154,260,366@40155da`, the same shape at
+ *   `A resources/messages/messages.py:103,385,667,949@40155da`);
+ * - a JSON Lines stream (task 437), which the method returns and casts to as `JSONLDecoder[Event]`,
+ *   `AsyncJSONLDecoder[Event]` in the async twin, passing `stream=True`
+ *   (`A resources/messages/batches.py:278-327,581-630@40155da`, a bannered file; the decoder import
+ *   `:19`). A's method first retrieves the batch for its `results_url` and sends
+ *   `Accept: application/binary`; both are A's API's own and are not written (UNCONFIRMED).
  *
  * @remarks
- * Refused (`Unsupported/NotYetWritten`): a JSON Lines stream, whose trigger is UNCONFIRMED (topic 7;
- * its decoder is task 407's); and, UNCONFIRMED because A shows none of them, a stream skipped for
- * Python, a stream no param switches on, events that are not a declared model, a streaming method with
- * path parameters or with no required argument, and a discriminator that is not an optional keyword
- * argument.
+ * Refused (`Unsupported/NotYetWritten`), UNCONFIRMED because A shows none of them: a stream skipped
+ * for Python, and events that are not a declared model. For a server-sent event stream: one no param
+ * switches on (re-owned on F22, task 437: no pinned Python SDK shows a generated one), a streaming
+ * method with path parameters or with no required argument, and a discriminator that is not an
+ * optional keyword argument. For a JSON Lines stream: keyword arguments, a param switch, and a
+ * response with no `streaming` block in an SDK whose `on_event` rules match a line, since the decoder
+ * applies the SDK-wide rules to every line while such a response is read plain (MB-1).
  */
 export class ResourceStreamPartsService {
   /**
@@ -40,11 +57,11 @@ export class ResourceStreamPartsService {
   ) {}
 
   /**
-   * Reads one method's stream.
+   * Reads one method's stream a param switches on.
    *
    * @param method - the method.
    * @param source - its arguments and scope.
-   * @returns the stream, or `null` for a method that does not stream.
+   * @returns the stream, or `null` for a method that does not stream or streams JSON Lines.
    * @throws UnwritableSdkModelException for a stream the writer does not write yet.
    */
   findStreamParts(
@@ -52,7 +69,7 @@ export class ResourceStreamPartsService {
     source: IResourceStreamSource,
   ): IResourceStreamParts | null {
     const { streaming, paramsTypeName } = method;
-    if (streaming === null) {
+    if (streaming === null || streaming.format === StreamFormat.jsonl) {
       return null;
     }
     const { eventType, paramDiscriminator } = streaming;
@@ -66,7 +83,7 @@ export class ResourceStreamPartsService {
       throw new UnwritableSdkModelException(
         pythonTarget,
         source.scope.subject,
-        refusal ?? 'a stream no param switches on',
+        refusal ?? switchlessRefusal,
       );
     }
     const names = this.pythonNamingService.toStreamingSplitNames(paramsTypeName);
@@ -82,7 +99,95 @@ export class ResourceStreamPartsService {
   }
 
   /**
-   * Says why a stream cannot be written (see the class remarks).
+   * Reads what a JSON Lines method returns and casts to: `JSONLDecoder[Event]`, or
+   * `AsyncJSONLDecoder[Event]` in the async twin, with the decoder's and the event's imports.
+   *
+   * @param method - the method.
+   * @param source - its keyword arguments, scope and context: whether it is the async twin's, and
+   *   the SDK's `on_event` handlers.
+   * @returns the decoder type, or `null` for a method that does not stream JSON Lines.
+   * @throws UnwritableSdkModelException for a JSON Lines stream the writer does not write yet.
+   */
+  findJsonLinesResponse(method: IMethodModel, source: IMethodBodySource): IPythonAnnotation | null {
+    const { streaming } = method;
+    if (streaming?.format !== StreamFormat.jsonl) {
+      return null;
+    }
+    const refusal = this.findJsonLinesRefusal(streaming, source);
+    if (refusal !== null || streaming.eventType.kind !== TypeReferenceKind.model) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        source.scope.subject,
+        refusal ?? 'stream events that are not a declared model',
+      );
+    }
+    const event = this.pythonAnnotationService.toAnnotation(streaming.eventType, {
+      ...source.scope,
+      side: PythonTypeSide.model,
+    });
+    const { isAsync } = source.context;
+    const decoder = isAsync ? 'AsyncJSONLDecoder' : 'JSONLDecoder';
+    return {
+      text: `${decoder}[${event.text}]`,
+      imports: [
+        isAsync ? pythonImports.asyncJsonlDecoder : pythonImports.jsonlDecoder,
+        ...event.imports,
+      ],
+    };
+  }
+
+  /**
+   * Says why a JSON Lines stream cannot be written (see the class remarks).
+   *
+   * @returns the first reason, or `null` when it can.
+   */
+  private findJsonLinesRefusal(
+    streaming: IMethodStreamingModel,
+    source: IMethodBodySource,
+  ): string | null {
+    const { eventType } = streaming;
+    const isDeclaredEvent =
+      eventType.kind === TypeReferenceKind.model && source.scope.modelsByName.has(eventType.name);
+    const refusals: readonly IRefusalCheck[] = [
+      {
+        isRefused: streaming.excludedTargets.includes(pythonTarget),
+        reason: 'streaming skipped for Python',
+      },
+      { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared model' },
+      {
+        isRefused: source.keywordArguments.length > 0,
+        reason: 'a JSON Lines stream with keyword arguments, which no pinned Python SDK shows',
+      },
+      {
+        isRefused: streaming.paramDiscriminator !== null,
+        reason: 'a JSON Lines stream a param switches on, which no pinned Python SDK shows',
+      },
+      {
+        isRefused: !streaming.isConfigured && this.hasLineRules(source.context.streamingHandlers),
+        reason:
+          'a JSON Lines response with no streaming block beside on_event rules its lines would match',
+      },
+    ];
+    return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
+  }
+
+  /**
+   * Says whether the SDK's `on_event` rules do more to a JSON Lines line than the plain read: any
+   * rule a line can reach but a lone fallthrough `yield` with no `error_property`.
+   */
+  private hasLineRules(handlers: readonly IStreamingHandlerModel[]): boolean {
+    const reached = listReachedHandlers(handlers, false);
+    const [first] = reached;
+    const isPlainRead =
+      reached.length === 1 &&
+      first?.match === StreamingMatch.fallthrough &&
+      first.action === StreamingAction.yield &&
+      first.errorProperty === null;
+    return !isPlainRead;
+  }
+
+  /**
+   * Says why a stream a param switches on cannot be written (see the class remarks).
    *
    * @returns the first reason, or `null` when it can.
    */
@@ -97,14 +202,10 @@ export class ResourceStreamPartsService {
       eventType.kind === TypeReferenceKind.model && scope.modelsByName.has(eventType.name);
     const refusals: readonly IRefusalCheck[] = [
       {
-        isRefused: streaming.format === StreamFormat.jsonl,
-        reason: 'a JSON Lines stream (task 407)',
-      },
-      {
         isRefused: streaming.excludedTargets.includes(pythonTarget),
         reason: 'streaming skipped for Python',
       },
-      { isRefused: paramDiscriminator === null, reason: 'a stream no param switches on' },
+      { isRefused: paramDiscriminator === null, reason: switchlessRefusal },
       { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared model' },
       {
         isRefused: source.pathArgumentNames.length > 0,

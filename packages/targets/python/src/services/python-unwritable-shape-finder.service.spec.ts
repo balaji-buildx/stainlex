@@ -41,7 +41,9 @@ const conformanceFixturesDirectory = fileURLToPath(
  *   report and kept refused rather than widened (P1);
  * - task 434: a pagination scheme no pinned Python SDK shows a page for, re-owned on F22 with its
  *   reason (ruling ON-65) and listed for gate 425 as a `notWritten` exception. Its methods are
- *   written; the scheme alone refuses the SDK.
+ *   written; the scheme alone refuses the SDK;
+ * - task 437: a server-sent event stream no param switches on, which no pinned Python SDK shows,
+ *   re-owned on F22 the same way. JSON Lines methods are written.
  */
 const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   auth: [
@@ -95,15 +97,15 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'method items.issue: an x-stainless-const value',
     'method items.trace: parameter x-trace-id: a header parameter',
   ],
-  // finding
-  streaming: ['method batches.results: a JSON Lines stream (task 407)'],
+  streaming: [],
   'streaming-default': [
-    // finding
-    'method events.tail: a stream no param switches on',
-    'method batches.export: a JSON Lines stream (task 407)',
+    // task 437: no pinned Python SDK shows the stream, re-owned on F22 for gate 425's notWritten list
+    'method events.tail: a stream no param switches on, which no pinned Python SDK shows',
   ],
-  // finding
-  'streaming-handlers': ['method events.stream: a stream no param switches on'],
+  // task 437: no pinned Python SDK shows the stream, re-owned on F22 for gate 425's notWritten list
+  'streaming-handlers': [
+    'method events.stream: a stream no param switches on, which no pinned Python SDK shows',
+  ],
   uploads: [
     // finding
     'method forms.submit: a formUrlEncoded request body, which no pinned Python SDK shows',

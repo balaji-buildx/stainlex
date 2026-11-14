@@ -62,6 +62,7 @@ export class ResourceFileService {
           hasIdempotencyHeader: model.client.idempotencyHeader !== null,
           casing: model.casing,
           resourceHeaders: resource.defaultHeaders,
+          streamingHandlers: model.streamingHandlers,
         }),
       );
     const classBlocks = [

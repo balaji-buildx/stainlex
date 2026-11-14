@@ -135,12 +135,9 @@ describe('ResourceFileService (M5a task 410)', () => {
     ).toHaveLength(3);
   });
 
-  it('refuses what no pinned SDK shows: a list response, and a JSON Lines stream', () => {
+  it('refuses what no pinned SDK shows: a list response', () => {
     expect(describeRefusal(clientCore, requireResource(clientCore, 'cards', ['list']))).toBe(
       'method list: a response that is not a declared model',
-    );
-    expect(describeRefusal(streaming, requireResource(streaming, 'batches'))).toBe(
-      'method results: a JSON Lines stream (task 407)',
     );
   });
 

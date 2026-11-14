@@ -6341,7 +6341,8 @@ lithic-python `@a345491`, P = openai-python v2.53.0 `@5e36cd3`.
 - **JSON Lines `on_event` (F14 contract 6, ruling ON-62).** `_decoders/jsonl.py` is a template. Each line is a
   `ServerSentEvent` with no event name, so only the `data_starts_with` and fallthrough handlers apply, with the same
   actions as `_streaming.py`; `error` raises the status-less `APIError`. The connection is closed however the loop ends.
-  A JSON Lines method is still refused (task 407), so no SDK ships the decoder yet. The Python conformance driver maps
+  A JSON Lines method is still refused (task 407), so no SDK ships the decoder yet (lifted by task 437, below). The
+  Python conformance driver maps
   a status-less `APIError` to `errorClass: api`.
 - **Not yet.** A method's `default_request_options` (`timeout`, `max_retries`) and a client's `default_headers` stay
   refused, and no stainlex `log_level` client option exists (F18 acceptance 4 and `f18-log-query-api-key` name one, so
@@ -6359,6 +6360,30 @@ lithic-python `@a345491`, P = openai-python v2.53.0 `@5e36cd3`.
   schemes that are written.
 - Specs: `resource-file.service.spec.ts`, `pagination-file.service.spec.ts`, `python-paginated-methods.process.spec.ts`,
   `test_paginated_methods.py`, `test_paginated_single.py`.
+
+**Task 437 notes (2026-11-14): JSON Lines methods; switch-less streams stay refused.** Evidence letters as above;
+A = anthropic-sdk-python v0.90.0 `@40155da`.
+- **JSON Lines, written.** A method that streams JSON Lines is a plain method returning `JSONLDecoder[Event]`
+  (`AsyncJSONLDecoder[Event]` in the async twin), cast to the same type, with `stream=True`, importing both decoders from
+  `_decoders.jsonl` (`A resources/messages/batches.py:19,278-327,581-630@40155da`, a bannered file;
+  `A resources/beta/messages/batches.py:363,413@40155da`). Every real build with such a method now ships
+  `_decoders/jsonl.py` and `_response.py`'s JSON Lines branch. A response with no `streaming` block (MB-1) is written the
+  same way.
+- **Not written, A's own.** A's method first retrieves the batch for its `results_url` and sends
+  `Accept: application/binary`. Both belong to A's API, and whether either is generator output is UNCONFIRMED, so
+  neither is written.
+- **JSON Lines, refused** (no pinned Python SDK shows them): keyword arguments (A's only argument is the path one);
+  a param switch; and a response with no `streaming` block in an SDK whose `on_event` rules match a line. The decoder
+  applies the SDK-wide rules to every line, while such a response is read plain.
+- **Switch-less server-sent event stream, re-owned on F22 (ON-65).** No pinned Python SDK shows a generated method that
+  always streams: A's hard-coded `stream=True` calls are its `messages.stream()` helper and its JSON Lines methods, P
+  v2.53.0 `@5e36cd3` is pinned for two files only, and openai-python 2.54.0's are Castiron leads (ON-66). The
+  refusal now reads "a stream no param switches on, which no pinned Python SDK shows". `streaming-default`
+  (`events.tail`) and `streaming-handlers` (`events.stream`) stay `notWritten` for Python, which gate 425 lists.
+- `streaming` is no longer refused for Python. The Python conformance driver runs only `await` calls, so the
+  `consumeStream` scenarios (`f14-jsonl`, `f14-jsonl-unconfigured`) need driver work before gate 425 can pass them.
+- Specs: `resource-stream-parts.service.spec.ts`, `python-json-lines.process.spec.ts`, `test_json_lines.py`,
+  `test_json_lines_unconfigured.py`, and `refusalsByFixture` in the finder spec.
 
 <!-- source: 02-spec/f22-python-webhooks.md -->
 
@@ -6663,7 +6688,7 @@ refused by the config schema (see [F14](f14-streaming-and-websockets.md)), so no
 condition. With task 410 in, its interim seam is gone: resource modules declare the four response wrappers and the
 `with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
 check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
-`_decoders/jsonl.py` ships in no real build yet.
+`_decoders/jsonl.py` ships in no real build yet (lifted by task 437, [status notes](f22-python-status.md)).
 
 **Update 2026-11-14 (task 411).** The generated client writes both classes from one renderer: the sync class and
 `AsyncX`, each with `copy` and `with_options = copy`, the `X-Stainless-Async` header (`"false"` or `async:<library>`),

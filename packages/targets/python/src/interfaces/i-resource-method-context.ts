@@ -3,6 +3,7 @@ import type {
   ICasingModel,
   IHeaderEntryModel,
   IModelDefinition,
+  IStreamingHandlerModel,
 } from '@stainlex/sdk-model';
 
 /**
@@ -23,4 +24,6 @@ export interface IResourceMethodContext {
   casing: ICasingModel;
   /** The headers the method's resource sends on every request (`default_request_options.headers`). */
   resourceHeaders: readonly IHeaderEntryModel[];
+  /** The SDK-wide `streaming.on_event` handlers, which a JSON Lines method's lines are read through. */
+  streamingHandlers: readonly IStreamingHandlerModel[];
 }

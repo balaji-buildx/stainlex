@@ -142,13 +142,14 @@ export class ResourceMethodPartsService {
 
   /**
    * Reads what the call sends and receives besides JSON: its upload, its binary or text response,
-   * and so what it returns: that response, the page of a paginated method, or the declared model.
+   * and so what it returns: that response, the page of a paginated method, the JSON Lines decoder,
+   * or the declared model.
    */
   private readBodyParts(
     method: IMethodModel,
     source: IMethodBodySource,
     page: IResourcePageParts | null,
-  ): Pick<IResourceMethodParts, 'upload' | 'bodyResponse' | 'response'> {
+  ): Pick<IResourceMethodParts, 'upload' | 'bodyResponse' | 'response' | 'isJsonLinesStream'> {
     const { parameters, keywordArguments, context, scope } = source;
     const upload = this.readers.uploadBodyService.readBody({
       method,
@@ -162,10 +163,19 @@ export class ResourceMethodPartsService {
       context.isAsync,
       scope,
     );
+    const jsonLinesResponse = this.readers.resourceStreamPartsService.findJsonLinesResponse(
+      method,
+      source,
+    );
     return {
       upload,
       bodyResponse,
-      response: bodyResponse?.response ?? page?.returnType ?? this.toResponse(method, scope),
+      response:
+        bodyResponse?.response ??
+        page?.returnType ??
+        jsonLinesResponse ??
+        this.toResponse(method, scope),
+      isJsonLinesStream: jsonLinesResponse !== null,
     };
   }
 

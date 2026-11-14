@@ -68,6 +68,8 @@ const requestOptionArguments = requestOptionNames.map((name) => `${name}=${name}
  *   returning `Stream[Event]` and the union, then the `@required_args` implementation, which picks the
  *   params type by the discriminator and passes `stream=` and `stream_cls=`
  *   (`A resources/completions.py:48-58,154-166,260-272,366-410@40155da`; async `AsyncStream`, `:440-779`);
+ * - a JSON Lines method: the plain method returning `JSONLDecoder[Event]` (`AsyncJSONLDecoder` in the
+ *   async twin), cast to it, with `stream=True` (`A resources/messages/batches.py:278-327,581-630@40155da`);
  * - a paginated method: `return self._get_api_list(path, page=..., [body=...,] options=..., model=Item[,
  *   method="post"])`, its async twin unawaited (`ResourcePagePartsService`, task 434).
  *
@@ -141,13 +143,16 @@ export class ResourceMethodService {
     };
   }
 
-  /** A method that does not stream: its signature, guards, request defaults and call. */
+  /**
+   * A method no param switches to streaming: its signature, guards, request defaults and call, which
+   * passes `stream=True` for a JSON Lines method (`A resources/messages/batches.py:326@40155da`).
+   */
   private renderPlainMethod(
     parts: IResourceMethodParts,
     defaults: IPythonCodeBlock,
   ): IPythonCodeBlock {
     const transform = this.toTransform(parts, null);
-    const call = this.toCall(parts, transform, []);
+    const call = this.toCall(parts, transform, parts.isJsonLinesStream ? ['stream=True'] : []);
     return {
       lines: [
         ...this.renderSignature(

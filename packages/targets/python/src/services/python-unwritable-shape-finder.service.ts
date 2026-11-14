@@ -198,6 +198,7 @@ export class PythonUnwritableShapeFinder {
       isPerEndpointSecurity: model.client.isPerEndpointSecurity,
       hasIdempotencyHeader: model.client.idempotencyHeader !== null,
       casing: model.casing,
+      streamingHandlers: model.streamingHandlers,
     };
     return [
       ...this.parts.webhookScopeService.findShapes(model),
