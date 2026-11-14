@@ -1,8 +1,15 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { createConfigModule } from '@stainlex/config';
 import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule, type IMockServerHandle } from '@stainlex/mock-server';
-import { afterAll, beforeAll, describe, it, type TestContext, vi } from 'vitest';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { afterAll, beforeAll, describe, expect, it, type TestContext, vi } from 'vitest';
 
 import { adaptations } from './anthropic-0.85.0/adaptations.js';
 import { parityCases } from './anthropic-0.85.0/cases.js';
@@ -31,6 +38,19 @@ import { sdkEnvironmentVariables, WireRunner } from './wire-runner.js';
  * A case due at or before the current milestone must pass. A later case must fail, and fails the run
  * with "promote this case" when it passes. A case that needs the real Stainless config is skipped.
  */
+
+/** The reference's directory, which holds its derived configs and committed expectations. */
+const referenceDirectory = fileURLToPath(new URL('./anthropic-0.85.0/', import.meta.url));
+
+/**
+ * The SHA-256 of the M3 TS `surface-differences.json`, pinned before task 629 added the Python and
+ * Go sections to the full derivation, so those sections provably leave the TS list unchanged.
+ */
+const m3SurfaceDifferencesSha256 =
+  '31086b14c33c776cc25ca217d33489076255d53775e419c33aa5d9466cad1f89';
+
+/** The targets the full derivation configures, all enabled and all written. */
+const derivedTargets = ['typescript', 'python', 'go'];
 
 /** Extra time beyond the children's own limits, so a hung build fails as a child timeout. */
 const caseMarginMs = 30_000;
@@ -234,4 +254,32 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
       }
     });
   }
+});
+
+// No build and no Prism: these read only the committed files, so they run without the heavy set-up.
+describe('the derived config of @anthropic-ai/sdk 0.85.0 (task 629)', () => {
+  it('loads the derived config with no undocumented key', () => {
+    const configModule = createConfigModule(createSourcePositionsModule().yamlSourceService);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = join(referenceDirectory, 'compile.stainless.yml');
+    const document = configModule.configLoaderService.load(configPath, collector);
+    const config = configModule.configValidationService.validate(document, collector);
+    configModule.unhonouredKeyReportService.report(
+      document,
+      derivedTargets,
+      derivedTargets,
+      collector,
+    );
+    const undocumentedKeys = collector
+      .list()
+      .filter(({ code }) => code === 'Config/UndocumentedKey')
+      .map(({ location }) => location.config?.keyPath);
+    expect(undocumentedKeys).toEqual([]);
+    expect(Object.keys(config?.targets ?? {})).toEqual(derivedTargets);
+  });
+
+  it('keeps the M3 TS surface-differences.json byte-identical', () => {
+    const bytes = readFileSync(join(referenceDirectory, 'surface-differences.json'));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(m3SurfaceDifferencesSha256);
+  });
 });

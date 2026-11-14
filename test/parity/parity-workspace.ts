@@ -8,7 +8,7 @@ import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stain
 import { GitRepositoryService } from '@stainlex/repo';
 import { BaselineCompileCheckService, type IScratchFile } from '@stainlex/surface';
 import { ToolchainKind } from '@stainlex/writer-kit';
-import { type Document, parseDocument } from 'yaml';
+import { type Document, isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IAdaptableSpec } from './interfaces/i-adaptable-spec.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
@@ -58,6 +58,34 @@ function isAdaptableSpec(value: unknown): value is IAdaptableSpec {
     'paths' in value &&
     typeof value.paths === 'object'
   );
+}
+
+/**
+ * Keeps only the TypeScript target of a config, for the TS parity builds.
+ *
+ * @remarks
+ * The full derivation also configures Python and Go (task 629), for their own parity runs. A TS
+ * build's workspace file gives only `typescript` an output path, and the CLI refuses an enabled
+ * target with none, so the other targets are dropped here. A config with no other target is
+ * returned unchanged, byte for byte.
+ *
+ * @param configText - the config's text.
+ * @returns the config with `typescript` its only target.
+ */
+export function toTypeScriptOnlyConfig(configText: string): string {
+  const config = parseDocument(configText);
+  const targets = config.get('targets');
+  if (!isMap(targets)) {
+    return configText;
+  }
+  const typeScriptTargets = targets.items.filter(
+    ({ key }) => isScalar(key) && key.value === 'typescript',
+  );
+  if (typeScriptTargets.length === targets.items.length) {
+    return configText;
+  }
+  targets.items = typeScriptTargets;
+  return config.toString();
 }
 
 /**
@@ -430,7 +458,7 @@ export class ParityWorkspace {
   private writeProject(projectName: string, configText: string): void {
     const projectPath = join(this.scratchDirectory, projectName);
     mkdirSync(join(projectPath, '.stainless'), { recursive: true });
-    writeFileSync(join(projectPath, 'stainless.yml'), configText);
+    writeFileSync(join(projectPath, 'stainless.yml'), toTypeScriptOnlyConfig(configText));
     const workspaceFile = {
       openapi_spec: `../../${adaptedSpecFileName}`,
       stainless_config: '../stainless.yml',

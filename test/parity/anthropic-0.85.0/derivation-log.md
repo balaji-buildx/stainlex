@@ -405,3 +405,46 @@ from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
   `last_id` and `next_page` `string | null` and `has_more` `boolean`, so the three cursor fragments gain
   `nullable: true` (the OpenAPI 3.0 form F13's property maps take; task 223a read it for requests) and
   `has_more` stays non-nullable. The `page-body-field-nullability` rule is gone.
+
+## M7: the Python and Go sections (task 629, 2026-11-14)
+
+`compile.stainless.yml`, the full derivation, gains `targets.python` and `targets.go` for the Python and Go parity
+runs (tasks 634, 635). The spec is the same: the Python and Go pins name the same spec SHA-256 (`04225437…`). Each
+value comes from the published SDK at its pin and cites the line that states it, as `path:line@sha7`:
+anthropic-sdk-python v0.90.0 (commit `40155dac`) and anthropic-sdk-go v1.31.0 (commit `80df704e`), both pinned under
+`test/reference/` and read from `pnpm reference:fetch`'s cache. The trimmed `stainless.yml` is unchanged.
+
+| Key | Value | Cited line |
+|---|---|---|
+| `targets.python.package_name` | `anthropic` | `pyproject.toml:105@40155da` (`packages = ["src/anthropic"]`) |
+| `targets.python.project_name` | `anthropic` | `pyproject.toml:2@40155da` |
+| `targets.python.options.use_uv` | `true` | `pyproject.toml:52-53@40155da` (`[tool.uv]`, `managed = true`) |
+| `targets.python.options.python_version_range` | `>= 3.9` | `pyproject.toml:22@40155da` (`requires-python`) |
+| `targets.go.package_name` | `anthropic` | `client.go:3@80df704` |
+| `targets.go.module_path` | `github.com/anthropics/anthropic-sdk-go` | `go.mod:1@80df704` |
+| `targets.go.options.option_package_name` | `option` | `option/requestoption.go:3@80df704` |
+| `targets.go.options.client_name` | `Client` | `client.go:21@80df704`, `client.go:50@80df704` (`NewClient`) |
+| `targets.go.options.go_language_version` | `1.23.0` | `go.mod:3@80df704` |
+
+Left out, because no line states the value:
+
+- `edition` (both targets): unknown, as for TypeScript.
+- Python `use_eager_iterables`, `websockets_extra_name`, `standardwebhooks_extra_name`: `pyproject.toml` has no such
+  extra or type to cite; absence is not a value.
+- Python `publish.pypi`: the publish workflow is pinned but not in the cache read here.
+- Go `go_module_path_override` and `production_repo`: `module_path` already gives the module, and a second source
+  could only conflict (`Go/ModulePathConflict`).
+- Go `code_style`, `enable_v2`, `union_property_getters`, `subtle_union_naming`, `remove_params_suffix`,
+  `path_param_encoding`, `escape_html_in_json`, `nullable_map_items`, `back_compat_options_field_name`: each is a
+  behaviour that would have to be inferred from generated code; no line states the flag.
+
+Outside the two sections and not added, though citable: `client_settings.python.default_http_limits`
+(`src/anthropic/_constants.py:11@40155da`, the stock 1000 and 100) and `settings.python.license_classifier`
+(`pyproject.toml:38@40155da`).
+
+The TS builds (adapted, refusal and compile) keep only the `typescript` target (`toTypeScriptOnlyConfig` in
+`parity-workspace.ts`): their workspace file gives only it an output path, and the CLI refuses an enabled target
+with none. So the TS output and `surface-differences.json` are unchanged; `parity.spec.ts` pins the file's SHA-256.
+Loaded with all three targets enabled, the config raises no `Config/UndocumentedKey`. It does raise
+`Config/NotYetHonoured` (Error) for `targets.go.options.option_package_name` and `client_name`, which the Go writer
+does not honour yet.

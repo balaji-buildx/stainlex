@@ -306,3 +306,19 @@ targets:
   typescript:
     package_name: '@anthropic-ai/sdk'
     options: { browser: { state: dangerous_allow } }
+  # Task 629: derived from anthropic-sdk-python v0.90.0 (40155da) and anthropic-sdk-go v1.31.0
+  # (80df704); each value cites its line as path:line@sha7. Keys no line states are left out
+  # (derivation-log.md, "M7: the Python and Go sections").
+  python:
+    package_name: anthropic # pyproject.toml:105@40155da (packages = ["src/anthropic"])
+    project_name: anthropic # pyproject.toml:2@40155da (name = "anthropic")
+    options:
+      use_uv: true # pyproject.toml:52-53@40155da ([tool.uv] managed = true)
+      python_version_range: '>= 3.9' # pyproject.toml:22@40155da (requires-python = ">= 3.9")
+  go:
+    package_name: anthropic # client.go:3@80df704 (package anthropic)
+    module_path: github.com/anthropics/anthropic-sdk-go # go.mod:1@80df704
+    options:
+      option_package_name: option # option/requestoption.go:3@80df704 (package option)
+      client_name: Client # client.go:21@80df704 (type Client struct), client.go:50@80df704 (NewClient)
+      go_language_version: '1.23.0' # go.mod:3@80df704 (go 1.23.0)

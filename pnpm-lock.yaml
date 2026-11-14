@@ -14,15 +14,24 @@ importers:
       '@eslint/js':
         specifier: ^9.18.0
         version: 9.39.5
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:packages/config
       '@stainlex/core':
         specifier: workspace:*
         version: link:packages/core
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:packages/diagnostics
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
       '@stainlex/repo':
         specifier: workspace:*
         version: link:packages/repo
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:packages/source-positions
       '@stainlex/surface':
         specifier: workspace:*
         version: link:packages/surface

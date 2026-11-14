@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import reference from './anthropic-0.85.0/reference.json' with { type: 'json' };
-import { ParityWorkspace } from './parity-workspace.js';
+import { ParityWorkspace, toTypeScriptOnlyConfig } from './parity-workspace.js';
 
 /** A SHA-256 no fetched file has. */
 const wrongSha256 = '0'.repeat(64);
@@ -56,5 +56,27 @@ describe('ParityWorkspace: the pinned files', () => {
     expect(() => workspace.readPinnedTestFile(pinned.path)).toThrow(
       `has SHA-256 ${pinned.sha256}, not the pinned ${wrongSha256}. Delete it and run pnpm parity:fetch.`,
     );
+  });
+});
+
+describe('ParityWorkspace: the TS-only build config', () => {
+  it('drops the Python and Go targets, which the TS build gives no output path', () => {
+    const configText = [
+      'targets:',
+      "  typescript: { package_name: '@anthropic-ai/sdk' }",
+      '  python: { package_name: anthropic }',
+      '  go: { package_name: anthropic }',
+      '',
+    ].join('\n');
+
+    expect(toTypeScriptOnlyConfig(configText)).toBe(
+      "targets:\n  typescript: { package_name: '@anthropic-ai/sdk' }\n",
+    );
+  });
+
+  it('leaves a TS-only config byte-identical', () => {
+    const configText = "# a comment\ntargets:\n  typescript:   { package_name: 'x' }\n";
+
+    expect(toTypeScriptOnlyConfig(configText)).toBe(configText);
   });
 });
