@@ -257,7 +257,8 @@ export class OutputFileWriterService {
         throw new OutputWriteFailedException(outputPath, `'${path}' is produced more than once`);
       }
       seenPaths.add(path);
-      return { path, content: this.normaliseContent(file.content) };
+      const safeFile: IOutputFile = { path, content: this.normaliseContent(file.content) };
+      return file.isExecutable === true ? { ...safeFile, isExecutable: true } : safeFile;
     });
     // Code-unit order, not `localeCompare`: the order must not depend on the machine's locale.
     return safeFiles.sort((left, right) => {
@@ -351,6 +352,9 @@ export class OutputFileWriterService {
         createdDirectories.add(directory);
       }
       await this.fileSystem.writeFile(filePath, file.content);
+      if (file.isExecutable === true) {
+        await this.fileSystem.makeExecutable(filePath);
+      }
     }
   }
 

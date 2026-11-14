@@ -45,8 +45,9 @@ const shebangPrefix = '#!';
  *   written;
  * - the CI file has no hosted step (P8) and is not headed: it is YAML, not a script.
  *
- * `IOutputFile` cannot carry an executable bit, so the scripts that call one another, and the CI file,
- * do so through `bash`.
+ * The shell scripts are written executable, so the scripts that call one another, and the CI file, run
+ * them directly as the references do. `scripts/utils/ruffen-docs.py` is not: it is mode `100644` in
+ * `L @a345491` and `format` runs it through `python`.
  */
 export class PythonScriptsService {
   /**
@@ -102,7 +103,11 @@ export class PythonScriptsService {
    * A shell script: the opening every script shares, then its own lines.
    */
   private buildScript(path: string, lines: readonly string[]): IOutputFile {
-    return { path, content: `${[...scriptOpeningLines, ...lines].join('\n')}\n` };
+    return {
+      path,
+      content: `${[...scriptOpeningLines, ...lines].join('\n')}\n`,
+      isExecutable: true,
+    };
   }
 
   /**

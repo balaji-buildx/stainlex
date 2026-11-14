@@ -60,8 +60,8 @@ const uvSteps: ICiPackageManagerSteps = {
  *
  * @remarks
  * No hosted step is written (P8): no `depot` runner chosen by repository owner, no OIDC token and
- * no tarball upload to the hosted registry, no codegen branch exclusions. The scripts run through `bash`
- * because stainlex's output carries no executable bit. The uv form is the Rye form with uv's installer,
+ * no tarball upload to the hosted registry, no codegen branch exclusions. The scripts are called directly,
+ * as `L .github/workflows/ci.yml:38,101,104@a345491` does, because they are written executable. The uv form is the Rye form with uv's installer,
  * `uv sync --all-extras` and `uv build`: no observed uv SDK's CI file is pinned here, so its install step and
  * build command are UNCONFIRMED. There is no Python version matrix: version and Pydantic coverage are
  * in `scripts/test` (`A scripts/test:57-85@40155da`).
@@ -95,7 +95,7 @@ export const renderCiWorkflowLines = (isUv: boolean): string[] => {
     `        run: ${syncCommand}`,
     '',
     '      - name: Run lints',
-    '        run: bash ./scripts/lint',
+    '        run: ./scripts/lint',
     '',
     ...jobHead('build'),
     '      - name: Install dependencies',
@@ -106,9 +106,9 @@ export const renderCiWorkflowLines = (isUv: boolean): string[] => {
     '',
     ...jobHead('test'),
     '      - name: Bootstrap',
-    '        run: bash ./scripts/bootstrap',
+    '        run: ./scripts/bootstrap',
     '',
     '      - name: Run tests',
-    '        run: bash ./scripts/test',
+    '        run: ./scripts/test',
   ];
 };

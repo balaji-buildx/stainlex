@@ -222,6 +222,35 @@ describe('PythonScriptsService', () => {
     }
   });
 
+  it('marks the shell scripts executable, as the references do, and nothing else', () => {
+    for (const files of [buildFiles(model), buildFiles(model, { useUv: true })]) {
+      const executablePaths = files
+        .filter((file) => file.isExecutable === true)
+        .map((file) => file.path);
+
+      expect(executablePaths).toEqual([
+        'scripts/bootstrap',
+        'scripts/format',
+        'scripts/lint',
+        'scripts/mock',
+        'scripts/test',
+      ]);
+    }
+  });
+
+  it('calls the scripts directly, with no bash in front (L ci.yml:38,101,104, A scripts/test:33)', () => {
+    for (const files of [buildFiles(model), buildFiles(model, { useUv: true })]) {
+      const ci = requireContent(files, '.github/workflows/ci.yml');
+
+      for (const script of ['lint', 'bootstrap', 'test']) {
+        expect(ci).toContain(`run: ./scripts/${script}\n`);
+      }
+      expect(ci).not.toContain('run: bash');
+      expect(requireContent(files, 'scripts/test')).toContain('  ./scripts/mock --daemon\n');
+      expect(requireContent(files, 'scripts/test')).not.toContain('bash ./scripts');
+    }
+  });
+
   it('check-no-hosted-stainless passes on every written file', () => {
     for (const [form, files] of [
       ['rye', buildFiles(model, {}, 'Copyright Acme.')],

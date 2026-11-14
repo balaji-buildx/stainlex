@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -61,5 +61,25 @@ describe('NodeFileSystem', () => {
       { path: 'src/core', isDirectory: true },
       { path: 'src/core/b.ts', isDirectory: false },
     ]);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'makes a file executable and keeps its content',
+    async () => {
+      const path = join(workDirectory, 'run.sh');
+      await fileSystem.writeFile(path, 'echo\n');
+
+      await fileSystem.makeExecutable(path);
+
+      expect((await stat(path)).mode & 0o777).toBe(0o755);
+      expect(await readFile(path, 'utf8')).toBe('echo\n');
+    },
+  );
+
+  it('makes a file executable without failing where chmod does nothing', async () => {
+    const path = join(workDirectory, 'run.sh');
+    await fileSystem.writeFile(path, 'echo\n');
+
+    await expect(fileSystem.makeExecutable(path)).resolves.toBeUndefined();
   });
 });

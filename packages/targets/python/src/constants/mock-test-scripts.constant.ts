@@ -95,7 +95,7 @@ export const renderMockScriptLines = (validatorFlags: string): string[] => [
  * `scripts/test` after the opening, up to the test runs: start the mock unless `TEST_API_BASE_URL` points
  * at a server or one already answers, say so when none does, and set `DEFER_PYDANTIC_BUILD` off so the
  * models build eagerly under test (`O scripts/test:7-61@b90fe1f`, `A scripts/test:55@40155da`). The mock
- * is started through `bash`: stainlex's output carries no executable bit, so `./scripts/mock` would not run.
+ * is started directly, as `A scripts/test:33@40155da` does: `scripts/mock` is written executable.
  *
  * @param validatorFlags - the Steady validator flags the error message shows.
  * @returns the lines.
@@ -129,7 +129,7 @@ export const renderTestPreludeLines = (validatorFlags: string): string[] => [
   '  trap \'kill_server_on_port "$MOCK_PORT"\' EXIT',
   '',
   '  # Start the mock server',
-  '  bash ./scripts/mock --daemon',
+  '  ./scripts/mock --daemon',
   'fi',
   '',
   'if is_overriding_api_base_url ; then',

@@ -31,8 +31,14 @@ OneBusAway python-sdk `@b90fe1f`, A = anthropic-sdk-python `@40155da`, L = lithi
   server. Open item.
 - **The uv-form `ci.yml` is UNCONFIRMED.** No uv SDK's `ci.yml` is pinned. The uv installer step and `uv build` are
   stainlex's own, and the generated file says so in a comment. The uv installer is not version-pinned, while Rye is (0.44.0).
-- **Executable bit (follow-up, owner task 520).** `IOutputFile` is `{path, content}`, so no script is written executable.
-  Scripts that call each other, and the CI file, go through `bash`. Follow-up: writer-kit `IOutputFile` gains an optional
-  executable flag, the output file writer applies it, and the scripts then run directly as in the references. Not built.
+- **Executable bit (built, 2026-11-14).** writer-kit `IOutputFile` has an optional `isExecutable`. The output file
+  writer calls `IFileSystem.makeExecutable` (`chmod 0o755`, a no-op on Windows) after writing such a file, and the mode
+  survives the rename into the output path. `scripts/bootstrap`, `format`, `lint`, `mock` and `test` are executable
+  (all five are `100755` in L `@a345491`); `ruffen-docs.py` is not (`100644` in L). `ci.yml` and `scripts/test` call
+  `./scripts/x` directly (L `ci.yml:38,101,104`, A `ci.yml:35,92,95`, A `scripts/test:33@40155da`). The mode is not in
+  the determinism hash (path and content only), so output without the flag hashes as before. **Git:** the generated branch
+  is built by `git add --all` from the output directory (`GeneratedBranchService.commitRootTree`), which records the
+  executable bit from the file system. On Windows, where `core.fileMode` is false, git records `100644`; follow-up
+  (not built): stage executables with `git update-index --chmod=+x` from the files' flags.
 - **`ruffen-docs.py`.** Written from behaviour. It honours `-l` (O's accepts it and always uses 100) and has no `-S`.
   Tests in `python-scripts.process.spec.ts` cover `-l`, the `pycon` prompts and the exit codes.

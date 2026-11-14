@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -360,6 +360,51 @@ describe('OutputFileWriterService', () => {
         { path: 'src/index.ts', isDirectory: false },
       ]);
       expect(await listSiblings()).toEqual(['sdk']);
+    });
+  });
+
+  describe('executable files', () => {
+    it('makes only the files flagged executable, by their output path', async () => {
+      const makeExecutable = vi.spyOn(fileSystem, 'makeExecutable');
+
+      await writer.writeAtomically(outputPath, [
+        { path: 'scripts/run', content: 'x\n', isExecutable: true },
+        file('scripts/plain'),
+        { path: 'scripts/off', content: 'x\n', isExecutable: false },
+      ]);
+
+      expect(makeExecutable).toHaveBeenCalledTimes(1);
+      expect(makeExecutable.mock.calls[0]?.[0]).toMatch(/scripts[/\\]run$/);
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'keeps the mode through the swap into the output path',
+      async () => {
+        await writer.writeAtomically(outputPath, [
+          { path: 'scripts/run', content: 'x\n', isExecutable: true },
+          file('scripts/plain'),
+        ]);
+
+        expect((await stat(join(outputPath, 'scripts', 'run'))).mode & 0o777).toBe(0o755);
+        expect((await stat(join(outputPath, 'scripts', 'plain'))).mode & 0o111).toBe(0);
+      },
+    );
+
+    it('does not change the committed file set or bytes of an unflagged file', async () => {
+      const prepared = await writer.prepare(outputPath, [file('a.ts'), file('b.ts')]);
+
+      expect(prepared.files).toEqual([file('a.ts'), file('b.ts')]);
+      expect(prepared.files.every((written) => !('isExecutable' in written))).toBe(true);
+      await writer.discard(prepared);
+    });
+
+    it('carries the flag onto the prepared files', async () => {
+      const prepared = await writer.prepare(outputPath, [
+        { path: 'run', content: 'x\n', isExecutable: true },
+      ]);
+
+      expect(prepared.files).toEqual([{ path: 'run', content: 'x\n', isExecutable: true }]);
+      await writer.discard(prepared);
     });
   });
 });
