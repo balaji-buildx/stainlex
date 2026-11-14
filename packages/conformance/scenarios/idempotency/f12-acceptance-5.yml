@@ -27,7 +27,7 @@ divergences:
   - target: python
     editions: [python.2025-10-08, python.2025-11-20]
     # Python's retry key is `stainless-python-retry-<uuid4>` (O _base_client.py:811@b90fe1f, I :807@12b6674,
-    # A :839, OA :866).
+    # L :812@a345491, A :839, OA :866).
     expect:
       requests:
         - method: POST

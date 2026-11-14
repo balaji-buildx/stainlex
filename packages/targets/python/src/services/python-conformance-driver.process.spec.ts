@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
+import type { JsonValue } from '@stainlex/config';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService } from '../../../../core/src/index.js';
@@ -35,36 +36,45 @@ interface IStandInOutcomes {
   sha: string[];
 }
 
+/** One call of a driver input, as a scenario states it. */
+interface IDriverCallInput {
+  target: string;
+  args?: Record<string, JsonValue>;
+  mode: string;
+  concurrency?: number;
+  abortAfterMs?: number;
+}
+
 /** The parts of a driver report this spec reads. */
 interface IReadReport {
-  outcomes: Array<Record<string, unknown>>;
+  outcomes: JsonValue[];
   requestedOrigins: string[];
   refusedOrigins: string[];
   faults: string[];
 }
 
 /**
- * The stand-in for the scripted server: `GET /cards/c1` and `POST /undocumented` answer at once,
- * `GET /cards/hang` never answers.
+ * The stand-in for the scripted server: each request is recorded as its headers arrive; `GET
+ * /cards/c1` and `POST /undocumented` answer at once, `GET /cards/hang` never answers.
  */
 function answer(request: IncomingMessage, response: ServerResponse, seen: ISeenRequest[]): void {
-  let body = '';
+  const seenRequest: ISeenRequest = {
+    method: request.method ?? '',
+    url: request.url ?? '',
+    host: request.headers.host ?? '',
+    authorization: request.headers.authorization ?? '',
+    body: '',
+  };
+  seen.push(seenRequest);
   request.on('data', (chunk: Buffer) => {
-    body += chunk.toString('utf8');
+    seenRequest.body += chunk.toString('utf8');
   });
   request.on('end', () => {
-    seen.push({
-      method: request.method ?? '',
-      url: request.url ?? '',
-      host: request.headers.host ?? '',
-      authorization: request.headers.authorization ?? '',
-      body,
-    });
     if (request.url === '/cards/hang') {
       return;
     }
     const payload = request.url === '/undocumented' ? { ok: true } : { id: 'c1' };
-    response.writeHead(200, { 'content-type': 'application/json', 'x-seen': String(seen.length) });
+    response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify(payload));
   });
 }
@@ -81,6 +91,9 @@ function answer(request: IncomingMessage, response: ServerResponse, seen: ISeenR
  *   either way.
  * - The driver runs with only `ACME_API_KEY` and what Python needs to start in its environment, as
  *   the driver runner isolates it.
+ * - The abort tests wait 1.5 s, not a scenario's 100 ms: the SDK's first request computes its
+ *   platform headers, and `platform.platform()` and `distro` take about 180 ms on Windows, so a
+ *   100 ms abort can land before any request leaves.
  */
 describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   const seen: ISeenRequest[] = [];
@@ -123,8 +136,8 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   /** Runs one scenario's calls through the driver and reads its report. */
   async function runDriver(
     variant: string,
-    calls: Array<Record<string, unknown>>,
-    clientOptions: Record<string, unknown> = {},
+    calls: IDriverCallInput[],
+    clientOptions: Record<string, JsonValue> = {},
   ): Promise<IReadReport> {
     runIndex += 1;
     const runDirectory = join(root, 'runs', String(runIndex));
@@ -206,10 +219,9 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
 
   it('runs pages, iterateAll, consumeStream and downloadToFile on stand-in SDK objects, sync and async', () => {
     const script = [
-      'import asyncio, hashlib, importlib.util, json, sys',
-      `spec = importlib.util.spec_from_file_location("driver", ${JSON.stringify(join(root, 'conformance', 'driver.py'))})`,
-      'driver = importlib.util.module_from_spec(spec)',
-      'spec.loader.exec_module(driver)',
+      'import asyncio, hashlib, json, sys',
+      `sys.path.insert(0, ${JSON.stringify(join(root, 'conformance'))})`,
+      'import driver_async, driver_support, driver_sync',
       'class Page:',
       '    def __init__(self, n): self.n = n',
       '    def _get_page_items(self): return [{"n": self.n}]',
@@ -240,16 +252,16 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
       'def prepared(call, sync_value, async_value=None, is_async=False):',
       '    value = async_value if is_async else sync_value',
       '    start = (lambda wrapper: ready(value)) if is_async and not isinstance(value, AsyncDownload) else (lambda wrapper: value)',
-      '    return driver.PreparedCall(call, start, run_directory)',
+      '    return driver_support.PreparedCall(call, start, run_directory)',
       'out = {}',
-      'out["pages"] = driver.run_pages(prepared({}, Page(1)))',
-      'out["pagesAsync"] = asyncio.run(driver.run_pages_async(prepared({}, None, AsyncPage(1), True)))',
-      'out["iterate"] = driver.run_iterate_all(prepared({}, [{"a": 1}, {"a": 2}]))',
-      'out["stream"] = driver.run_consume_stream(prepared({"breakAfter": 2}, Stream()))',
-      'out["streamAsync"] = asyncio.run(driver.run_consume_stream_async(prepared({"breakAfter": 2}, None, AsyncStream(), True)))',
+      'out["pages"] = driver_sync.run_pages(prepared({}, Page(1)))',
+      'out["pagesAsync"] = asyncio.run(driver_async.run_pages(prepared({}, None, AsyncPage(1), True)))',
+      'out["iterate"] = driver_sync.run_iterate_all(prepared({}, [{"a": 1}, {"a": 2}]))',
+      'out["stream"] = driver_sync.run_consume_stream(prepared({"breakAfter": 2}, Stream()))',
+      'out["streamAsync"] = asyncio.run(driver_async.run_consume_stream(prepared({"breakAfter": 2}, None, AsyncStream(), True)))',
       'out["closed"] = [Stream.closed, AsyncStream.closed]',
-      'out["download"] = driver.run_download_to_file(prepared({"readBytes": 6}, Download()))',
-      'out["downloadAsync"] = asyncio.run(driver.run_download_to_file_async(prepared({}, None, AsyncDownload(), True)))',
+      'out["download"] = driver_sync.run_download_to_file(prepared({"readBytes": 6}, Download()))',
+      'out["downloadAsync"] = asyncio.run(driver_async.run_download_to_file(prepared({}, None, AsyncDownload(), True)))',
       'out["sha"] = [hashlib.sha256(b"abcdef").hexdigest(), hashlib.sha256(b"abcdefgh").hexdigest()]',
       'print(json.dumps(out))',
     ].join('\n');
@@ -270,7 +282,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     });
   });
 
-  it('classifies errors by the SDK class names, and signs a webhook as Standard Webhooks does', () => {
+  it('classifies errors through the entry point, and signs a webhook as Standard Webhooks does', () => {
     const script = [
       'import base64, hashlib, hmac, importlib.util, json',
       `spec = importlib.util.spec_from_file_location("driver", ${JSON.stringify(join(root, 'conformance', 'driver.py'))})`,
@@ -305,31 +317,35 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     });
   });
 
-  it('async: abortAfterMs cancels the task, and the outcome is the abort error', async () => {
+  it('async: abortAfterMs cancels the task, and the outcome is the abort error, not retried', async () => {
+    const before = seen.length;
     const report = await runDriver('async', [
       {
         target: 'cards.retrieve',
         args: { card_id: 'hang' },
         mode: 'abortAfterMs',
-        abortAfterMs: 100,
+        abortAfterMs: 1500,
       },
     ]);
 
     expect(report.faults).toEqual([]);
     expect(report.outcomes).toMatchObject([{ error: { kind: 'abort', errorClass: null } }]);
+    expect(seen.slice(before).map(({ url }) => url)).toEqual(['/cards/hang']);
   });
 
-  it('sync: abortAfterMs closes the client, and the outcome is what the SDK raises then', async () => {
+  it('sync: abortAfterMs closes the client; the SDK raises a connection error, and nothing reaches the server again', async () => {
+    const before = seen.length;
     const report = await runDriver('sync', [
       {
         target: 'cards.retrieve',
         args: { card_id: 'hang' },
         mode: 'abortAfterMs',
-        abortAfterMs: 100,
+        abortAfterMs: 1500,
       },
     ]);
 
     expect(report.faults).toEqual([]);
     expect(report.outcomes).toMatchObject([{ error: { kind: 'connection' } }]);
+    expect(seen.slice(before).map(({ url }) => url)).toEqual(['/cards/hang']);
   });
 });

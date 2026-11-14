@@ -135,6 +135,9 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
     expect(readdirSync(join(fixtureRoot, 'sdk', 'src', 'acme')).sort()).toContain('_client.py');
     expect(readdirSync(join(fixtureRoot, 'conformance')).sort()).toEqual([
       'driver.py',
+      'driver_async.py',
+      'driver_support.py',
+      'driver_sync.py',
       'name-map.json',
     ]);
   });

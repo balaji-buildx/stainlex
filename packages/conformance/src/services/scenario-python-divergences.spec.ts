@@ -70,7 +70,10 @@ describe('the Python divergences of the shipped scenarios (M5a task 424)', () =>
 
   it.each([
     ['escapeHatches/f18-acceptance-4', 'GET https://api.conformance.invalid/accounts/acc_1'],
-    ['escapeHatches/f18-log-query-api-key', 'GET https://api.conformance.invalid/records/search'],
+    [
+      'escapeHatches/f18-log-query-api-key',
+      'GET https://api.conformance.invalid/records/search?api_key=***',
+    ],
     [
       'escapeHatches/f18-log-oauth-token-request',
       'POST https://auth.conformance.invalid/oauth/token',

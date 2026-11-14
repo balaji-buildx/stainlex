@@ -28,7 +28,7 @@ divergences:
     editions: [python.2025-10-08, python.2025-11-20]
     # Python sets the level through its logger, as <PREFIX>_LOG does (O _utils/_logs.py:17-25@b90fe1f), and words
     # its request line as `Sending HTTP Request: <method> <url>` (O _base_client.py:1003@b90fe1f, L :1004@a345491).
-    # The redacted wording of a credential is UNCONFIRMED for Python, so the log checks the line and the absences.
+    # The query key is logged redacted as `***` (task 415 ruling: `***` stands, UNCONFIRMED), in the URL.
     expect:
       requests:
         - method: GET
@@ -37,6 +37,9 @@ divergences:
       outcomes: [{ result: [{ id: r1 }] }]
       logs:
         {
-          present: ['Sending HTTP Request: GET https://api.conformance.invalid/records/search'],
+          present:
+            [
+              'Sending HTTP Request: GET https://api.conformance.invalid/records/search?api_key=***',
+            ],
           absent: [secret_q],
         }

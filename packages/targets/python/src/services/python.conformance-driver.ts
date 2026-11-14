@@ -26,10 +26,19 @@ import type { IPythonConformanceMethodName } from '../interfaces/i-python-confor
 import type { IPythonConformanceNameMap } from '../interfaces/i-python-conformance-name-map.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
-/** The driver script, `conformance/driver.py` in this package, from `src/services/` or `dist/services/`. */
-const defaultDriverScriptPath = fileURLToPath(
-  new URL('../../conformance/driver.py', import.meta.url),
-);
+/** This package's `conformance/` folder, which holds the driver scripts, from `src/services/` or `dist/services/`. */
+const defaultScriptDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
+
+/**
+ * The driver's scripts, sorted: the entry point, the async modes, what both variants share, and the
+ * sync modes. The entry point imports the others from its own folder.
+ */
+const driverScriptNames: readonly string[] = [
+  'driver.py',
+  'driver_async.py',
+  'driver_support.py',
+  'driver_sync.py',
+];
 
 /** The repository root, where the offline caches are, from `src/services/` or `dist/services/`. */
 const defaultRepositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -40,8 +49,11 @@ const defaultRepositoryRoot = fileURLToPath(new URL('../../../../../', import.me
  */
 const pythonSdkDirectoryName = 'sdk';
 
-/** Where the driver script goes, relative to the fixture root. */
-const driverScriptPath = 'conformance/driver.py';
+/** Where the driver scripts go, relative to the fixture root. */
+const driverDirectoryName = 'conformance';
+
+/** The entry point the run command starts, relative to the fixture root. */
+const driverScriptPath = `${driverDirectoryName}/driver.py`;
 
 /** The fixture's virtual environment, relative to the fixture root. */
 const venvDirectoryName = '.venv';
@@ -68,7 +80,7 @@ const commonEntryFields = {
 } satisfies Partial<IPythonConformanceMethodName>;
 
 /**
- * The Python target's conformance driver (F20, D69; M5 task 424): a Python script that runs a
+ * The Python target's conformance driver (F20, D69; M5 task 424): Python scripts that run a
  * scenario's calls through the fixture's SDK, installed into a uv venv, on the sync or the async
  * client.
  *
@@ -98,13 +110,13 @@ export class PythonConformanceDriver implements IConformanceDriver {
 
   /**
    * @param pythonLayoutService - lists the written resources and methods.
-   * @param scriptPath - the driver script; this package's `conformance/driver.py` by default.
+   * @param scriptDirectory - the folder of the driver scripts; this package's `conformance/` by default.
    * @param repositoryRoot - where `.cache/uv-python` and `.cache/wheelhouse` are; this checkout's
    *   root by default.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
-    private readonly scriptPath: string = defaultDriverScriptPath,
+    private readonly scriptDirectory: string = defaultScriptDirectory,
     private readonly repositoryRoot: string = defaultRepositoryRoot,
   ) {}
 
@@ -196,12 +208,15 @@ export class PythonConformanceDriver implements IConformanceDriver {
   /** {@inheritDoc IConformanceDriver.files} */
   files(model: ISdkModel): readonly IOutputFile[] {
     return [
+      ...driverScriptNames.map((name) => ({
+        path: `${driverDirectoryName}/${name}`,
+        content: readFileSync(join(this.scriptDirectory, name), 'utf8').replace(
+          lineBreakPattern,
+          '\n',
+        ),
+      })),
       {
-        path: driverScriptPath,
-        content: readFileSync(this.scriptPath, 'utf8').replace(lineBreakPattern, '\n'),
-      },
-      {
-        path: 'conformance/name-map.json',
+        path: `${driverDirectoryName}/name-map.json`,
         content: `${JSON.stringify(this.buildNameMap(model), null, 2)}\n`,
       },
     ];

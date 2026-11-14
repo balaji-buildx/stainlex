@@ -1,6 +1,7 @@
 import type { IResourceModel, ISdkModel, IWebhookUnwrapMethodModel } from '@stainlex/sdk-model';
 import type { IConformanceNamePair } from '@stainlex/writer-kit';
 
+import type { IWebhookParameterNames } from '../interfaces/i-webhook-parameter-names.js';
 import { pythonTarget } from './python-target.constant.js';
 
 /** The name of the event union's alias and module, `types/parsed_webhook_event.py` (`L types/parsed_webhook_event.py:435@a345491`). */
@@ -60,13 +61,21 @@ export const listWebhookKeyOptionNames = (model: ISdkModel): Set<string> =>
   );
 
 /**
- * The arguments of a webhook-unwrap method, each by the neutral name a scenario gives it and the
- * Python parameter `WebhookClassRenderService.renderUnwrap` writes: `unwrap(payload, headers, *,
- * secret=None)` (`L resources/webhooks.py:21-27@a345491`). The conformance driver passes them by
- * keyword.
+ * The Python parameters of the verifying webhook methods, `unwrap(payload, headers, *, secret=None)`
+ * and its kin (`L resources/webhooks.py:21-27@a345491`), which `WebhookClassRenderService` writes.
+ */
+export const webhookParameterNames: IWebhookParameterNames = {
+  payload: 'payload',
+  headers: 'headers',
+  secret: 'secret',
+};
+
+/**
+ * The arguments of a webhook-unwrap method, each by the neutral name a scenario gives it and its
+ * Python parameter. The conformance driver passes them by keyword.
  */
 export const webhookUnwrapArgumentNames: readonly IConformanceNamePair[] = [
-  { neutral: 'body', target: 'payload' },
-  { neutral: 'headers', target: 'headers' },
-  { neutral: 'secret', target: 'secret' },
+  { neutral: 'body', target: webhookParameterNames.payload },
+  { neutral: 'headers', target: webhookParameterNames.headers },
+  { neutral: 'secret', target: webhookParameterNames.secret },
 ];

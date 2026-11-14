@@ -6,7 +6,27 @@ import { ConformanceCallShape, ToolchainKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
-import { createTestPythonModule, withPythonPackage } from './python-fixture.spec-support.js';
+import {
+  createTestPythonModule,
+  graftWebhooks,
+  skeletonFixtureDirectory,
+  withPythonPackage,
+} from './python-fixture.spec-support.js';
+
+/** The conformance package's fixtures. */
+const conformanceFixtures = fileURLToPath(
+  new URL('../../../../conformance/fixtures/', import.meta.url),
+);
+
+/**
+ * Narrows a value the fixture is known to have.
+ *
+ * @param value - the value, or `undefined`.
+ * @returns the value.
+ */
+function expectDefined<T>(value: T | undefined): T {
+  return value ?? expect.unreachable('the fixture has it');
+}
 
 /** The conformance package's `client-core` fixture, written for TypeScript and Go. */
 const clientCoreFixtureDirectory = fileURLToPath(
@@ -126,19 +146,83 @@ describe('PythonConformanceDriver', () => {
     ]);
   });
 
-  it('writes the driver for client-core: the script and the name map, sorted by path and LF only', () => {
+  it('writes the driver for client-core: the four scripts and the name map, sorted by path and LF only', () => {
     const files = pythonConformanceDriver.files(model);
 
     expect(files.map(({ path }) => path)).toEqual([
       'conformance/driver.py',
+      'conformance/driver_async.py',
+      'conformance/driver_support.py',
+      'conformance/driver_sync.py',
       'conformance/name-map.json',
     ]);
     expect(files.some(({ content }) => content.includes('\r'))).toBe(false);
     expect(files[0]?.content).toContain(
       'def run_driver(variant: str, input_path: str, report_path: str) -> None:',
     );
-    expect(JSON.parse(files[1]?.content ?? '')).toEqual(
+    expect(JSON.parse(files[4]?.content ?? '')).toEqual(
       pythonConformanceDriver.buildNameMap(model),
     );
+  });
+
+  it('maps a wire name to the Python name the writer gives the parameter', () => {
+    const [cards] = model.resources;
+    const renamed: ISdkModel = {
+      ...model,
+      resources: [
+        {
+          ...expectDefined(cards),
+          methods: expectDefined(cards).methods.map((method) => ({
+            ...method,
+            parameters: method.parameters.map((parameter) => ({
+              ...parameter,
+              wireName: 'cardId',
+            })),
+          })),
+        },
+      ],
+    };
+
+    expect(
+      pythonConformanceDriver
+        .buildNameMap(renamed)
+        .methods.find(({ neutral }) => neutral === 'cards.retrieve')?.argumentNames,
+    ).toEqual([{ neutral: 'cardId', target: 'card_id' }]);
+  });
+
+  it('maps a webhook-unwrap method to the keywords its rendered signature takes', async () => {
+    const skeleton = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    const webhooks = await buildFixtureModel(join(conformanceFixtures, 'webhooks'), ['python']);
+    const grafted = graftWebhooks(skeleton, webhooks, 'webhooks');
+    const { pythonWriter } = createTestPythonModule();
+    const written = await pythonWriter.write(grafted, { generatorVersion: '0.0.0-test' });
+    const resource =
+      written.find(({ path }) => path === 'src/acme/resources/webhooks.py')?.content ?? '';
+    const signature = resource.slice(
+      resource.indexOf('    def unwrap('),
+      resource.indexOf(') -> object:'),
+    );
+    const entry = pythonConformanceDriver
+      .buildNameMap(grafted)
+      .methods.find(({ callShape }) => callShape === ConformanceCallShape.webhookUnwrap);
+
+    expect(entry).toEqual({
+      neutral: 'webhooks.unwrap',
+      memberPath: ['webhooks', 'unwrap'],
+      positionalArguments: [],
+      argumentNames: [
+        { neutral: 'body', target: 'payload' },
+        { neutral: 'headers', target: 'headers' },
+        { neutral: 'secret', target: 'secret' },
+      ],
+      hasParamsArgument: false,
+      callShape: ConformanceCallShape.webhookUnwrap,
+      hasRequestOptionsArgument: false,
+      webSocketEntry: null,
+      browserWebSocketEntry: null,
+    });
+    for (const { target } of entry?.argumentNames ?? []) {
+      expect(signature).toMatch(new RegExp(`\n {8}${target}: `));
+    }
   });
 });
