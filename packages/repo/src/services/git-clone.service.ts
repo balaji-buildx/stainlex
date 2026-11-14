@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 
+import type { IAddedLine } from '../interfaces/i-added-line.js';
 import type { IRevisionFetch } from '../interfaces/i-revision-fetch.js';
 import type { GitCommandService } from './git-command.service.js';
 
@@ -12,6 +13,43 @@ const worktreeFieldPrefix = 'worktree ';
 
 /** Copies every ref of the source, branches, remote-tracking branches and tags alike, to the same name. */
 const allRefsRefspec = '+refs/*:refs/*';
+
+/** The newer-side start in a hunk's `@@ -start[,lines] +start[,lines] @@` line. */
+const hunkNewStartPattern = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+
+/** The options every diff read here takes: no external diff, textconv, colour or rename detection. */
+const plainDiffOptions: readonly string[] = [
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-color',
+  '--no-renames',
+];
+
+/**
+ * Reads the added lines out of one file's zero-context diff.
+ *
+ * @param path - the file, as the newer commit names it.
+ * @param diff - `git diff --unified=0` of that one file.
+ * @returns each added line with its newer-side number, in diff order; none for a binary file,
+ *   which has no hunk.
+ */
+function readAddedLines(path: string, diff: string): readonly IAddedLine[] {
+  const rows = diff.split('\n');
+  const firstHunk = rows.findIndex((row) => hunkNewStartPattern.test(row));
+  const added: IAddedLine[] = [];
+  let line = 0;
+  // The file header ends at the first hunk, so a header line is never read as an added line.
+  for (const row of firstHunk === -1 ? [] : rows.slice(firstHunk)) {
+    const hunkStart = hunkNewStartPattern.exec(row);
+    if (hunkStart !== null) {
+      line = Number(hunkStart[1]);
+    } else if (row.startsWith('+')) {
+      added.push({ path, line, text: row.slice(1).replace(/\r$/, '') });
+      line += 1;
+    }
+  }
+  return added;
+}
 
 /**
  * Makes and prepares the scratch clone `stainlex adopt` works in (F46, M7 design §3.3, decision
@@ -171,6 +209,71 @@ export class GitCloneService {
         .filter((path) => path !== '')
         .sort();
     });
+  }
+
+  /**
+   * Lists the lines one commit adds over another in the files under a directory: the files the newer
+   * commit adds or modifies there, each read through its own zero-context diff, so no path is ever
+   * parsed out of a patch header (where git quotes or pads unusual names).
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param from - the older commit, by full hash.
+   * @param to - the newer commit, by full hash.
+   * @param directory - the repo-relative directory, taken literally, such as `.github`.
+   * @returns every added line, files in ordinal order and lines in file order; a deleted file adds
+   *   nothing, and a binary file is skipped, as git shows no lines for it.
+   * @throws GitCommandFailedException when git cannot run, a commit is missing, or the path list or
+   *   one file's diff is longer than the kept output.
+   */
+  async listAddedLines(
+    repositoryPath: string,
+    from: string,
+    to: string,
+    directory: string,
+  ): Promise<readonly IAddedLine[]> {
+    const listArguments = [
+      'diff',
+      ...plainDiffOptions,
+      '--name-only',
+      '--diff-filter=AM',
+      '-z',
+      from,
+      to,
+      '--',
+      `:(literal)${directory}`,
+    ];
+    const paths = (await this.readWhole(repositoryPath, listArguments))
+      .split('\0')
+      .filter((path) => path !== '')
+      .sort();
+    const fileLines = await Promise.all(
+      paths.map(async (path) => {
+        const diffArguments = ['diff', ...plainDiffOptions, '--unified=0', from, to, '--'];
+        const diff = await this.readWhole(repositoryPath, [...diffArguments, `:(literal)${path}`]);
+        return readAddedLines(path, diff);
+      }),
+    );
+    return fileLines.flat();
+  }
+
+  /**
+   * Runs a git command that must succeed and reads its whole output, under the file limit.
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param gitArguments - the subcommand and its arguments.
+   * @returns stdout, untrimmed.
+   * @throws GitCommandFailedException when git fails or its output was cut.
+   */
+  private async readWhole(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+  ): Promise<string> {
+    const outcome = await this.commands.readFile(repositoryPath, gitArguments, {});
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    if (outcome.isOutputCut) {
+      throw new GitCommandFailedException(repositoryPath, gitArguments, 'its output was too long');
+    }
+    return outcome.stdout;
   }
 
   /**

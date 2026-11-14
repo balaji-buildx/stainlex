@@ -19,3 +19,18 @@ export const foreignGeneratorBranchPrefixes: readonly string[] = ['castiron/', '
  * place this name is spelled.
  */
 export const hostedStainlessBotName = 'stainless-app[bot]';
+
+/**
+ * Every identifier that means the hosted Stainless service, lower-cased, matched case-insensitively:
+ * the staging organisation `stainless-sdks`, the preview-package host `pkg.stainless.com`, the
+ * `STAINLESS_API_KEY` secret and the GitHub bot (P8; publishing handover; F46 acceptance 5).
+ * Detect-only: adopt reads it to find these names in a repository's custom code, never to write
+ * them. The list is the one `tools/check-no-hosted-stainless.mjs` scans for, so the adopt scan and
+ * the acceptance 5 check agree.
+ */
+export const hostedStainlessIdentifiers: readonly string[] = [
+  'stainless-sdks',
+  'pkg.stainless.com',
+  'stainless_api_key',
+  hostedStainlessBotName,
+];

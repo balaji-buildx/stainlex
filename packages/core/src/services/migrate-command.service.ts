@@ -69,7 +69,9 @@ export class MigrateCommandService {
    * Adopts a Stainless repository, as far as the steps built so far go (F46 `stainlex adopt`): makes
    * the scratch clone, detects the layout there (step 0), refusing a repository that another
    * generator took over or that has no `generated` or integrated branch, checks the preconditions
-   * (step 1) and the input-pinning ladder, then regenerates T1 in the clone (step 3) only when the
+   * (step 1), scans the custom workflows for hosted Stainless names (step 8, which needs only G0
+   * and N0, so it runs before the build and never blocks it) and runs the input-pinning ladder,
+   * then regenerates T1 in the clone (step 3) only when the
    * inputs are pinned, or `Adoption/InputsUnpinned` is suppressed by a reasoned rule (coordinator
    * ruling, task 620): T1 is never built from unverified inputs, so a date-paired or count-only run
    * without that confirmation, or one with a mismatch, stops before the build.
@@ -135,13 +137,17 @@ export class MigrateCommandService {
     if (layout === null) {
       return this.toAdoptOutcome(layoutRun, collector.list(), []);
     }
-    const preconditions = await migrateModule.adoptionPreconditionService.checkPreconditions({
-      repositoryPath,
-      sourcePath: request.repositoryPath,
-      layout,
-      frozenAt: request.frozenAt,
-      collector,
-    });
+    // Independent reads of the clone; the collector orders their findings by code, never by finish (P3).
+    const [preconditions] = await Promise.all([
+      migrateModule.adoptionPreconditionService.checkPreconditions({
+        repositoryPath,
+        sourcePath: request.repositoryPath,
+        layout,
+        frozenAt: request.frozenAt,
+        collector,
+      }),
+      migrateModule.adoptionWorkflowScanService.scan({ repositoryPath, layout, collector }),
+    ]);
     const pinningRequest: IAdoptionInputPinningRequest = {
       repositoryPath,
       layout,

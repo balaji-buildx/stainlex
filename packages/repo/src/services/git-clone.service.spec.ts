@@ -141,6 +141,33 @@ describe('GitCloneService', () => {
     expect(readFileSync(join(clonePath, '.git', 'index'))).toEqual(indexBefore);
   });
 
+  it('lists the lines one commit adds over another under a directory, with their new line numbers', async () => {
+    const repositoryPath = createRepository(scratchDirectory, 'added-lines', 'main', [
+      ['.github/workflows/ci.yml', 'name: ci\non: push\njobs: {}\n'],
+      ['.github/workflows/gone.yml', 'name: gone\n'],
+      ['README.md', '# readme\n'],
+    ]);
+    const from = git(repositoryPath, ['rev-parse', 'HEAD']);
+    git(repositoryPath, ['rm', '--quiet', '.github/workflows/gone.yml']);
+    const to = commitFiles(
+      repositoryPath,
+      [
+        ['.github/workflows/ci.yml', 'name: ci\non: push\nenv:\n  A: 1\njobs: {}\n'],
+        ['.github/workflows/new sync.yml', 'name: sync\r\n+++ b/odd\r\n'],
+        ['.github/logo.png', 'binary\0bytes\n'],
+        ['README.md', '# readme\nmore\n'],
+      ],
+      'custom',
+    );
+
+    expect(await clones.listAddedLines(repositoryPath, from, to, '.github')).toEqual([
+      { path: '.github/workflows/ci.yml', line: 3, text: 'env:' },
+      { path: '.github/workflows/ci.yml', line: 4, text: '  A: 1' },
+      { path: '.github/workflows/new sync.yml', line: 1, text: 'name: sync' },
+      { path: '.github/workflows/new sync.yml', line: 2, text: '+++ b/odd' },
+    ]);
+  });
+
   it('refuses a source that is a plain directory, never reading a repository above it', async () => {
     const plainPath = join(sourcePath, 'src');
     const clonePath = join(scratchDirectory, 'from-plain');

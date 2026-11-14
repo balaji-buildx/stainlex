@@ -568,6 +568,7 @@ describe('the package modules', () => {
       'adoptionInputPinningService',
       'adoptionLayoutService',
       'adoptionPreconditionService',
+      'adoptionWorkflowScanService',
       'adoptionWorkspaceService',
       'exportCheckService',
       'migrationClassificationService',

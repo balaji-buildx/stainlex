@@ -22,6 +22,7 @@ import { AdoptionInputPinningService } from './services/adoption-input-pinning.s
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
 import { AdoptionPreconditionService } from './services/adoption-precondition.service.js';
 import { AdoptionReleasePathService } from './services/adoption-release-path.service.js';
+import { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
 import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
@@ -54,6 +55,9 @@ export function createMigrateModule(
       gitRepositoryService: exportCheckParts.gitRepositoryService,
     }),
     adoptionPreconditionService: new AdoptionPreconditionService({
+      gitRepositoryService: exportCheckParts.gitRepositoryService,
+    }),
+    adoptionWorkflowScanService: new AdoptionWorkflowScanService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,
     }),
     adoptionWorkspaceService: createAdoptionWorkspaceService(exportCheckParts),

@@ -62,3 +62,6 @@ export type { IParityCheckRequest } from './interfaces/i-parity-check-request.js
 export type { IParityDifference } from './interfaces/i-parity-difference.js';
 export type { IParityCheck } from './ports/parity-check.port.js';
 export { AdoptionDriftService } from './services/adoption-drift.service.js';
+export type { IAdoptionWorkflowScanParts } from './interfaces/i-adoption-workflow-scan-parts.js';
+export type { IAdoptionWorkflowScanRequest } from './interfaces/i-adoption-workflow-scan-request.js';
+export { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';

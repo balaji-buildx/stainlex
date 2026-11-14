@@ -56,6 +56,7 @@ export { GitRepositoryService } from './services/git-repository.service.js';
 export { GitPathHistoryService } from './services/git-path-history.service.js';
 export { GitCloneService } from './services/git-clone.service.js';
 export type { IRevisionFetch } from './interfaces/i-revision-fetch.js';
+export type { IAddedLine } from './interfaces/i-added-line.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
 export { GitBranchService } from './services/git-branch.service.js';
@@ -70,4 +71,5 @@ export {
   foreignGeneratorBranchPrefixes,
   foreignGeneratorStatsFile,
   hostedStainlessBotName,
+  hostedStainlessIdentifiers,
 } from './constants/hosted-stainless-identifiers.constant.js';
