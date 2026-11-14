@@ -223,6 +223,7 @@ step). In M6a, 547 ← 531.
 - **Commit:** `feat(repo): the TypeScript AST merge`. **Depends on:** 560.
 
 ### Task 562: Python merge (M)
+- **Dated 2026-11-14 (controller, from the 560 re-review).** The AST merge identifies a statement by its text, so an edit the generator makes to a statement turns a custom addition next to it into a conflict. `__all__`, which the generator rewrites on every new export, would conflict on every regeneration: 562 treats `__all__` as a set-valued declaration keyed by name (members unioned, order from the generated side), not as a statement.
 - **Dated 2026-11-14 (controller, from the 560 review).** No per-line union: two sides adding different names to one `from x import …` line is a conflict, because the merge port has no formatting hook. Group `@overload` stubs with their implementation as one declaration.
 - As 561 for Python (`python.merge-grammar.ts`, decorated definitions keyed with their decorator, `from x import a`
   lines unioned per module). **Commit:** `feat(repo): the Python AST merge`. **Depends on:** 560.
