@@ -2,7 +2,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { ArtefactKind } from '@stainlex/writer-kit';
+import { ArtefactKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { createGoModule } from '../go.module.js';
@@ -33,5 +33,26 @@ describe('GoLanguageProfile (M4 task 326)', () => {
       writtenArtefacts: [ArtefactKind.license, ArtefactKind.stats],
       owner: 'F23 (M5)',
     });
+  });
+
+  it('plans no README section and refuses every rendering member until the Go README is written', () => {
+    expect(languageProfile.codeFenceLanguage).toBe('go');
+    expect(languageProfile.readmeSectionPlan).toEqual([]);
+    expect(() => languageProfile.renderClientConstruction('client', 'Acme', [])).toThrow(
+      UnwritableSdkModelException,
+    );
+    expect(() => languageProfile.renderEnvironmentRead('ACME_API_KEY')).toThrow(
+      UnwritableSdkModelException,
+    );
+    expect(() => languageProfile.renderParamsObject([])).toThrow(UnwritableSdkModelException);
+    expect(() => languageProfile.renderIteration('card', 'iter')).toThrow(
+      UnwritableSdkModelException,
+    );
+    expect(() => languageProfile.renderAsyncIteration('card', 'iter')).toThrow(
+      UnwritableSdkModelException,
+    );
+    expect(() => languageProfile.renderApiMdTypes('client.go', ['Card'])).toThrow(
+      UnwritableSdkModelException,
+    );
   });
 });

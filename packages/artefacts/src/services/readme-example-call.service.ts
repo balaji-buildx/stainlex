@@ -9,7 +9,7 @@ import {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-values.js';
@@ -114,16 +114,15 @@ export class ReadmeExampleCallService {
       .filter((parameter) => isParamsField(parameter) && !isSpreadBody(method, parameter))
       .map(({ wireName, name }): [string, string] => [wireName, name]);
     const spread = listSpreadBodyFieldNames(method).map((name): [string, string] => [name, name]);
-    const fields = [...named, ...spread].flatMap(([wireName, name]) => {
+    const fields = [...named, ...spread].flatMap(([wireName, name]): IRenderedArgument[] => {
       const value = this.renderValue(example, wireName, suppliedValues);
-      return value === null ? [] : [`${this.languageProfile.toPropertyKey(name)}: ${value}`];
+      return value === null ? [] : [{ name, valueSource: value, comment: null }];
     });
-    if (fields.length > 0) {
-      return `{ ${fields.join(', ')} }`;
-    }
     const hasParamsObject =
       method.paramsComposedModels.length > 0 || method.parameters.some(isParamsField);
-    return hasParamsObject ? '{}' : null;
+    return fields.length > 0 || hasParamsObject
+      ? this.languageProfile.renderParamsObject(fields)
+      : null;
   }
 
   /**

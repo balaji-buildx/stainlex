@@ -12,6 +12,7 @@ import {
   type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
+  type ReadmeSectionKind,
   type IWrittenResource,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
@@ -34,7 +35,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  * - Paths are relative to the package, because the profile does not know the package's name:
  *   `clientMethodsFilePath` is `_client.py` and a models-only file `types/<name>.py`. The port names
  *   paths from the SDK's root (task 316); giving it the model is an M5 port change.
- * - The ON-7 rendering members render a Python example: keyword arguments, `os.environ` and `for`.
+ * - The ON-7 rendering members render a Python example: keyword arguments, `os.environ`, `for` and
+ *   `async for`. The `api.md` members throw the writer's own guard until task 422 writes `api.md`.
  */
 export class PythonLanguageProfile implements ILanguageProfile {
   readonly target = pythonTarget;
@@ -57,6 +59,9 @@ export class PythonLanguageProfile implements ILanguageProfile {
   };
 
   readonly codeFenceLanguage = 'python';
+
+  /** None: the README is not written for Python until task 422 (`artefactSupport`). */
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [];
 
   /**
    * @param modelNamingService - cases title words.
@@ -194,7 +199,10 @@ export class PythonLanguageProfile implements ILanguageProfile {
     if (optionArguments.length === 0) {
       return `${variableName} = ${clientClassName}()`;
     }
-    const lines = optionArguments.map(({ name, valueSource }) => `    ${name}=${valueSource},`);
+    const lines = optionArguments.map(
+      ({ name, valueSource, comment }) =>
+        `    ${name}=${valueSource},${comment === null ? '' : `  # ${comment}`}`,
+    );
     return `${variableName} = ${clientClassName}(\n${lines.join('\n')}\n)`;
   }
 
@@ -211,5 +219,20 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** `for item in client.cards.list():`. */
   renderIteration(itemName: string, iterableSource: string): string {
     return `for ${itemName} in ${iterableSource}:`;
+  }
+
+  /** `async for item in client.cards.list():`, the loop the async client's streams and pages take. */
+  renderAsyncIteration(itemName: string, iterableSource: string): string {
+    return `async for ${itemName} in ${iterableSource}:`;
+  }
+
+  /** Unreachable until task 422 writes `api.md`: `artefactSupport` keeps the artefact from being built. */
+  renderApiMdTypes(filePath: string): string[] {
+    throw new UnwritableSdkModelException(pythonTarget, `the types of ${filePath}`, 'api.md');
+  }
+
+  /** Unreachable until task 422 writes `api.md`: `artefactSupport` keeps the artefact from being built. */
+  renderApiMdMethodLine(method: IMethodModel): string {
+    throw new UnwritableSdkModelException(pythonTarget, `method ${method.name}`, 'api.md');
   }
 }

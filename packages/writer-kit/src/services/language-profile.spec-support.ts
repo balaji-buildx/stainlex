@@ -1,10 +1,12 @@
 import { ArtefactKind } from '../enums/artefact-kind.enum.js';
+import { ReadmeSectionKind } from '../enums/readme-section-kind.enum.js';
 import type { ILanguageProfile } from '../ports/language-profile.port.js';
 
 /**
  * Builds a language profile for a stub target, for specs that need a second writer beside
  * TypeScript: every name as given, every literal as `String(value)`, and nothing written beyond
- * the methods and webhook-unwrap methods it is handed; every artefact is written.
+ * the methods and webhook-unwrap methods it is handed; every artefact is written, a README of its
+ * installation section alone.
  *
  * @param target - the stub's target name, e.g. `stub`.
  * @returns the profile.
@@ -33,5 +35,16 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     toModelOnlyFilePath: (resourcePath) => resourcePath.join('/'),
     isStreamedResponseKind: () => false,
     findResponseBodyTypeName: () => null,
+    codeFenceLanguage: 'text',
+    readmeSectionPlan: [ReadmeSectionKind.installation],
+    renderClientConstruction: (variableName, clientClassName) =>
+      `${variableName} = ${clientClassName}`,
+    renderEnvironmentRead: (variable) => variable,
+    renderParamsObject: (params) => params.map(({ valueSource }) => valueSource).join(', '),
+    renderIteration: (itemName, iterableSource) => `each ${itemName} in ${iterableSource}`,
+    renderAsyncIteration: (itemName, iterableSource) =>
+      `await each ${itemName} in ${iterableSource}`,
+    renderApiMdTypes: (_filePath, typeNames) => [...typeNames],
+    renderApiMdMethodLine: ({ name }, { clientPath }) => `${clientPath}.${name}`,
   };
 }

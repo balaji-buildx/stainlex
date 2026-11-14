@@ -1,12 +1,4 @@
-import {
-  type IMethodModel,
-  type IMethodPaginationModel,
-  type IMethodStreamingModel,
-  type ISdkModel,
-  type IWebhookUnwrapMethodModel,
-  isPositionalArgument,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import type { IMethodModel, ISdkModel, IWebhookUnwrapMethodModel } from '@stainlex/sdk-model';
 import type { ILanguageProfile, IWrittenResource } from '@stainlex/writer-kit';
 
 /**
@@ -93,15 +85,14 @@ export class ApiMdMethodLineService {
   }
 
   /**
-   * Writes the entry of one HTTP method: `title="<verb> <path>"`, the call and what it resolves to.
+   * Writes the entry of one HTTP method through the target profile: the call, linked to the file
+   * that holds it, and what it resolves to.
    *
    * @param owner - the client path to the method, for example `client.messages.batches`.
    * @param filePath - the file the method is written in.
    * @param method - the method.
-   * @param model - the SDK model, whose casing names the method and its arguments.
-   * @returns the line: positional arguments, then `{ ...params }` when the method has a params
-   *   type, never `options?`. Its ` -> <type>` is left off only when the SDK model names no type for
-   *   a response the type system says must have one (see `resolveReturnType`).
+   * @param model - the SDK model.
+   * @returns the line.
    */
   private buildMethodLine(
     owner: string,
@@ -109,15 +100,11 @@ export class ApiMdMethodLineService {
     method: IMethodModel,
     model: ISdkModel,
   ): string {
-    const { casing } = model;
-    const name = this.languageProfile.toMemberName(method.name, casing);
-    const positional = method.parameters
-      .filter(isPositionalArgument)
-      .map((parameter) => this.languageProfile.toArgumentName(parameter.name, casing));
-    const args = [...positional, ...(method.paramsTypeName === null ? [] : ['{ ...params }'])];
-    const returnType = this.resolveReturnType(method, model);
-    const arrow = returnType === null ? '' : ` -> ${returnType}`;
-    return `- <code title="${method.httpMethod} ${method.path}">${owner}.${this.buildLink(filePath, name)}(${args.join(', ')})${arrow}</code>`;
+    return this.languageProfile.renderApiMdMethodLine(
+      method,
+      { clientPath: owner, filePath },
+      model,
+    );
   }
 
   /**
@@ -129,71 +116,5 @@ export class ApiMdMethodLineService {
    */
   private buildLink(filePath: string, text: string): string {
     return `<a href="./${filePath}">${text}</a>`;
-  }
-
-  /**
-   * Names what a method resolves to, as the writer types it: the event stream of a stream-only
-   * method, a page, the unread `Response` or text of a non-JSON body, its response type, or `void`.
-   *
-   * @param method - the method.
-   * @param model - the SDK model, whose casing names a page alias.
-   * @returns the type name, or `null` when the SDK model names none (a response that is not a model
-   *   always has an inferred name, so this marks a broken model, and the line shows no return).
-   * @remarks
-   * A dual-mode method (a `param_discriminator`) is shown by its non-streaming response, as AN shows
-   * `client.messages.create` as `Message`: its `stream: true` overload is the params' business. Only
-   * a method that always streams shows `Stream<Event>` (UNCONFIRMED: AN has none). A page of a
-   * non-model item is shown by its class alone, because the item's TypeScript spelling is the
-   * writer's alone to render.
-   */
-  private resolveReturnType(method: IMethodModel, model: ISdkModel): string | null {
-    const streaming = this.languageProfile.findWrittenStreaming(method);
-    if (streaming !== null && streaming.paramDiscriminator === null) {
-      return this.resolveStreamType(streaming);
-    }
-    if (method.pagination !== null) {
-      return this.resolvePageType(method.pagination, model);
-    }
-    const bodyType = this.languageProfile.findResponseBodyTypeName(method.responseKind);
-    if (bodyType !== null) {
-      return bodyType;
-    }
-    if (method.responseType === null) {
-      return 'void';
-    }
-    return method.responseType.kind === TypeReferenceKind.model
-      ? method.responseType.name
-      : method.responseTypeName;
-  }
-
-  /**
-   * Names the stream a stream-only method returns.
-   *
-   * @param streaming - the method's written streaming model.
-   * @returns `Stream<Event>`, or `Stream` alone when the SDK model names no event type.
-   */
-  private resolveStreamType(streaming: IMethodStreamingModel): string {
-    const eventName =
-      streaming.eventTypeName ??
-      (streaming.eventType.kind === TypeReferenceKind.model ? streaming.eventType.name : null);
-    return eventName === null ? 'Stream' : `Stream<${eventName}>`;
-  }
-
-  /**
-   * Names the page a paginated method returns: the alias of its item's page when it has one
-   * (`ModelInfosPage`), else the page class.
-   *
-   * @param pagination - the method's pagination.
-   * @param model - the SDK model, whose casing names the alias and the class.
-   * @returns the page's name.
-   */
-  private resolvePageType(pagination: IMethodPaginationModel, model: ISdkModel): string {
-    return pagination.hasPageAlias && pagination.itemName !== null
-      ? this.languageProfile.toPageAliasName(
-          pagination.itemName,
-          pagination.schemeName,
-          model.casing,
-        )
-      : this.languageProfile.toTypeName(pagination.schemeName, model.casing);
   }
 }

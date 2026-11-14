@@ -20,6 +20,7 @@ export { listReachedHandlers } from './constants/streaming-handlers.constant.js'
 export { requirePackageName } from './constants/target-package.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
+export { ReadmeSectionKind } from './enums/readme-section-kind.enum.js';
 export { RuntimeAdmissionClause } from './enums/runtime-admission-clause.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { TargetReleaseState } from './enums/target-release-state.enum.js';
@@ -46,6 +47,7 @@ export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
+export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
 export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';

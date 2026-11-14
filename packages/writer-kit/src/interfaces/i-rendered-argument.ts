@@ -7,4 +7,6 @@ export interface IRenderedArgument {
   name: string;
   /** The value, as source text, such as a literal or an environment read. */
   valueSource: string;
+  /** A comment written beside the argument, without its comment marker, or `null` for none. */
+  comment: string | null;
 }

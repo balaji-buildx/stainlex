@@ -12,7 +12,9 @@ import {
   ArtefactKind,
   type IArtefactSupport,
   type ILanguageProfile,
+  type IRenderedArgument,
   type IWrittenResource,
+  type ReadmeSectionKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
@@ -59,6 +61,12 @@ export class GoLanguageProfile implements ILanguageProfile {
     writtenArtefacts: [ArtefactKind.license, ArtefactKind.stats],
     owner: goShapeOwner,
   };
+
+  /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
+  readonly codeFenceLanguage = 'go';
+
+  /** None: the README is not written for Go yet (`artefactSupport`), so no section is planned. */
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [];
 
   /**
    * @param goNamingService - names everything as the writer does.
@@ -202,5 +210,69 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.findResponseBodyTypeName} */
   findResponseBodyTypeName(): string | null {
     return null;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderClientConstruction}
+   *
+   * @remarks
+   * Refused: the Go form needs the module's import alias and the surface's option constructors, which
+   * the port does not give, and no README is written for Go yet.
+   */
+  renderClientConstruction(variableName: string, clientClassName: string): string {
+    throw this.refuseRendering(`the construction of ${variableName} (${clientClassName})`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: no README is written for Go yet. */
+  renderEnvironmentRead(variable: string): string {
+    throw this.refuseRendering(`the read of ${variable}`);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderParamsObject}
+   *
+   * @remarks
+   * Refused: the surface picks the form, `F(...)` fields (v1) or struct literals (v2), and no README
+   * is written for Go yet.
+   */
+  renderParamsObject(params: readonly IRenderedArgument[]): string {
+    throw this.refuseRendering(`${params.length} params`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: no README is written for Go yet. */
+  renderIteration(itemName: string): string {
+    throw this.refuseRendering(`the loop over ${itemName}`);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderAsyncIteration}
+   *
+   * @remarks
+   * Refused: Go has no async loop; its auto-paging reads `iter.Next()`, and no README is written for
+   * Go yet.
+   */
+  renderAsyncIteration(itemName: string): string {
+    throw this.refuseRendering(`the async loop over ${itemName}`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderApiMdTypes} Refused: no `api.md` is written for Go yet. */
+  renderApiMdTypes(filePath: string): string[] {
+    throw this.refuseRendering(`the types of ${filePath}`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} Refused: no `api.md` is written for Go yet. */
+  renderApiMdMethodLine(method: IMethodModel): string {
+    throw this.refuseRendering(`method ${method.name}`);
+  }
+
+  /**
+   * Builds the guard a rendering member throws: `artefactSupport` keeps the README and `api.md` from
+   * being built for Go, so only a missed gate reaches one.
+   *
+   * @param subject - what could not be rendered.
+   * @returns the exception to throw.
+   */
+  private refuseRendering(subject: string): UnwritableSdkModelException {
+    return new UnwritableSdkModelException(goTarget, subject, 'the README and api.md');
   }
 }

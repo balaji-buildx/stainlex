@@ -70,7 +70,7 @@ export class ReadmeStreamingUploadSectionService {
       lines.push(
         this.readmeSnippetService.fence([
           `const ${streamName} = await ${this.readmeSnippetService.renderCall(call)};`,
-          `for await (const event of ${streamName}) {`,
+          this.languageProfile.renderAsyncIteration('event', streamName),
           '  console.log(event);',
           '}',
         ]),

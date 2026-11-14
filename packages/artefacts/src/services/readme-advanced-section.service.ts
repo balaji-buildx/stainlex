@@ -123,7 +123,13 @@ export class ReadmeAdvancedSectionService {
       heading: '### Default headers',
       prose:
         'Headers sent with every request are set with the `defaultHeaders` option, and one request can add its own with `headers`:',
-      clientLines: ["defaultHeaders: { 'X-My-Header': 'my-value' },"],
+      clientOptions: [
+        {
+          name: 'defaultHeaders',
+          valueSource: "{ 'X-My-Header': 'my-value' }",
+          comment: null,
+        },
+      ],
       requestComment: 'Or, add headers to one request:',
       requestOptions: "{ headers: { 'X-My-Header': 'my-value' } }",
     });
@@ -160,7 +166,7 @@ export class ReadmeAdvancedSectionService {
       heading: '### Configuring the HTTP client',
       prose:
         "The `fetchOptions` option is passed to every `fetch` call, which is where a proxy `dispatcher` from `undici` goes. A request can give its own, which are laid over the client's:",
-      clientLines: ['fetchOptions: { keepalive: true },'],
+      clientOptions: [{ name: 'fetchOptions', valueSource: '{ keepalive: true }', comment: null }],
       requestComment: 'Or, for one request:',
       requestOptions: '{ fetchOptions: { keepalive: true } }',
     });
@@ -178,7 +184,11 @@ export class ReadmeAdvancedSectionService {
       `The client logs at \`warn\` by default. Set the \`logLevel\` option, or the \`${model.client.environmentVariablePrefix}_LOG\` environment variable, to \`debug\`, \`info\`, \`warn\`, \`error\` or \`off\`. Credentials are written as \`***\`.`,
       this.readmeSnippetService.fence([
         this.readmeSnippetService.buildClientConstruction(model, [
-          "logLevel: 'debug', // log every request and response",
+          {
+            name: 'logLevel',
+            valueSource: "'debug'",
+            comment: 'log every request and response',
+          },
         ]),
       ]),
       'Pass a `logger` with `debug`, `info`, `warn` and `error` methods to write the lines somewhere other than `console`.',
@@ -229,7 +239,7 @@ export class ReadmeAdvancedSectionService {
         'The client throws when it is constructed in a browser-like environment, because every user of the page could read the credentials it sends. If you accept that risk, opt in:',
         this.readmeSnippetService.fence([
           this.readmeSnippetService.buildClientConstruction(model, [
-            'dangerouslyAllowBrowser: true,',
+            { name: 'dangerouslyAllowBrowser', valueSource: 'true', comment: null },
           ]),
         ]),
       );

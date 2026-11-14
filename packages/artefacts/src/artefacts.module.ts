@@ -51,7 +51,11 @@ export function createArtefactsModule(
     readmeFileService: new ReadmeFileService(
       readmeExampleCallService,
       {
-        core: new ReadmeSectionService(readmeSnippetService, readmeExampleCallService),
+        core: new ReadmeSectionService(
+          readmeSnippetService,
+          readmeExampleCallService,
+          languageProfile,
+        ),
         streamingUpload: new ReadmeStreamingUploadSectionService(
           readmeSnippetService,
           readmeExampleCallService,

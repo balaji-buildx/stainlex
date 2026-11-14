@@ -9,6 +9,8 @@ import type {
   ResponseKind,
 } from '@stainlex/sdk-model';
 
+import type { ReadmeSectionKind } from '../enums/readme-section-kind.enum.js';
+import type { IApiMdMethodOwner } from '../interfaces/i-api-md-method-owner.js';
 import type { IArtefactSupport } from '../interfaces/i-artefact-support.js';
 import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
@@ -187,11 +189,14 @@ export interface ILanguageProfile {
    * @returns the type's name, or `null` when the kind resolves to the method's response type.
    */
   findResponseBodyTypeName(responseKind: ResponseKind): string | null;
+  /** The language tag a README code fence takes for this target's source, e.g. `ts` or `python` (ON-7). */
+  readonly codeFenceLanguage: string;
   /**
-   * The language tag a README code fence takes for this target's source, e.g. `python` (ON-7).
-   * Optional until every target's README reads it.
+   * The sections this target's README has, in order. A section the SDK has no feature for is left
+   * out when the README is written; a target whose README is not written yet (`artefactSupport`)
+   * lists none (ON-7).
    */
-  readonly codeFenceLanguage?: string;
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[];
   /**
    * Names the base class a resource has when the target writes tree-shakable clients, so the README
    * can import it. Left out by a target that has none (F21, M5c task 507).
@@ -208,7 +213,7 @@ export interface ILanguageProfile {
    * @param optionArguments - the constructor's options, rendered, in order.
    * @returns the statement, as source text.
    */
-  renderClientConstruction?(
+  renderClientConstruction(
     variableName: string,
     clientClassName: string,
     optionArguments: readonly IRenderedArgument[],
@@ -219,20 +224,48 @@ export interface ILanguageProfile {
    * @param variable - the environment variable's name.
    * @returns the expression, as source text.
    */
-  renderEnvironmentRead?(variable: string): string;
+  renderEnvironmentRead(variable: string): string;
   /**
    * Renders a method's params, as the arguments of an example call (ON-7).
    *
    * @param params - the params, rendered, in order.
    * @returns the argument list's source text, without the surrounding parentheses.
    */
-  renderParamsObject?(params: readonly IRenderedArgument[]): string;
+  renderParamsObject(params: readonly IRenderedArgument[]): string;
   /**
-   * Renders the head of a loop over every item a paginated call returns (ON-7).
+   * Renders the head of a loop over every item a collection holds (ON-7).
    *
    * @param itemName - the loop variable's name.
-   * @param iterableSource - the call that returns the page, as source text.
-   * @returns the loop's opening line, as source text; the caller writes its body.
+   * @param iterableSource - what the loop reads, as source text.
+   * @returns the loop's opening line, as source text; the caller writes its body and its close.
    */
-  renderIteration?(itemName: string, iterableSource: string): string;
+  renderIteration(itemName: string, iterableSource: string): string;
+  /**
+   * Renders the head of a loop that awaits each item: a stream's events, or every item of a paginated
+   * call across its pages (ON-7).
+   *
+   * @param itemName - the loop variable's name.
+   * @param iterableSource - what the loop reads, as source text.
+   * @returns the loop's opening line, as source text; the caller writes its body and its close.
+   */
+  renderAsyncIteration(itemName: string, iterableSource: string): string;
+  /**
+   * Renders the entries of a `Types:` list in `api.md`: each type, linked to the file that declares
+   * it (F34).
+   *
+   * @param filePath - the file that declares the types, relative to the SDK's root.
+   * @param typeNames - the types' names, in declaration order.
+   * @returns the list's lines, in the target's form; none when there is no type.
+   */
+  renderApiMdTypes(filePath: string, typeNames: readonly string[]): string[];
+  /**
+   * Renders the entry of one HTTP method in `api.md`: the call as the SDK writes it, linked to the
+   * file that holds it, and what it resolves to (F34).
+   *
+   * @param method - a method the target writes.
+   * @param owner - where the method is reached and written.
+   * @param model - the SDK model, whose casing names the method, its arguments and its types.
+   * @returns the entry's line.
+   */
+  renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string;
 }

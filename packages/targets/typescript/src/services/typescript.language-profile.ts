@@ -9,7 +9,14 @@ import {
   type IWebhookUnwrapMethodModel,
   type ResponseKind,
 } from '@stainlex/sdk-model';
-import { ArtefactKind, type IArtefactSupport, type ILanguageProfile } from '@stainlex/writer-kit';
+import {
+  ArtefactKind,
+  type IApiMdMethodOwner,
+  type IArtefactSupport,
+  type ILanguageProfile,
+  type IRenderedArgument,
+  type ReadmeSectionKind,
+} from '@stainlex/writer-kit';
 
 import {
   clientMemberNames,
@@ -22,9 +29,11 @@ import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import { readmeSectionPlan } from '../constants/readme-section-plan.constant.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import { streamedResponseKinds } from './method-type-declaration.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
+import type { TypeScriptApiMdLineService } from './typescript-api-md-line.service.js';
 import { typeByResponseKind } from './resource-method.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -48,6 +57,12 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     owner: 'F34',
   };
 
+  /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
+  readonly codeFenceLanguage = 'ts';
+
+  /** {@inheritDoc ILanguageProfile.readmeSectionPlan} TypeScript: every section, in README order. */
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = readmeSectionPlan;
+
   /** {@inheritDoc ILanguageProfile.toBaseClassName} TypeScript: `BaseCharacters` (F21, M5c task 507). */
   readonly toBaseClassName = toBaseClassName;
 
@@ -55,11 +70,13 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * @param typeScriptNamingService - cases every name the way the writer does.
    * @param resourceLayoutService - says which resources, methods and models are written, and where.
    * @param literalTypeService - writes literals escaped as the writer's own are.
+   * @param typeScriptApiMdLineService - writes the method entries of `api.md`.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly literalTypeService: LiteralTypeService,
+    private readonly typeScriptApiMdLineService: TypeScriptApiMdLineService,
   ) {}
 
   /**
@@ -264,5 +281,97 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   findResponseBodyTypeName(responseKind: ResponseKind): string | null {
     return typeByResponseKind.get(responseKind) ?? null;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderClientConstruction}
+   *
+   * @remarks
+   * TypeScript: `const client = new Acme({ ... });`, one option a line with its comment after it, or
+   * `new Acme()` when there is none.
+   */
+  renderClientConstruction(
+    variableName: string,
+    clientClassName: string,
+    optionArguments: readonly IRenderedArgument[],
+  ): string {
+    if (optionArguments.length === 0) {
+      return `const ${variableName} = new ${clientClassName}();`;
+    }
+    const lines = optionArguments.map(
+      (argument) =>
+        `  ${this.renderProperty(argument)},${argument.comment === null ? '' : ` // ${argument.comment}`}`,
+    );
+    return [`const ${variableName} = new ${clientClassName}({`, ...lines, '});'].join('\n');
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderEnvironmentRead}
+   *
+   * @remarks
+   * TypeScript: `process.env['NAME']`.
+   */
+  renderEnvironmentRead(variable: string): string {
+    return `process.env['${variable}']`;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderParamsObject}
+   *
+   * @remarks
+   * TypeScript: one object literal, `{ name: 'Jane' }`, keys quoted only when they are not
+   * identifiers; `{}` for none.
+   */
+  renderParamsObject(params: readonly IRenderedArgument[]): string {
+    if (params.length === 0) {
+      return '{}';
+    }
+    return `{ ${params.map((param) => this.renderProperty(param)).join(', ')} }`;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderIteration}
+   *
+   * @remarks
+   * TypeScript: `for (const item of items) {`; the caller writes the closing brace.
+   */
+  renderIteration(itemName: string, iterableSource: string): string {
+    return `for (const ${itemName} of ${iterableSource}) {`;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderAsyncIteration}
+   *
+   * @remarks
+   * TypeScript: `for await (const item of stream) {`; the caller writes the closing brace.
+   */
+  renderAsyncIteration(itemName: string, iterableSource: string): string {
+    return `for await (const ${itemName} of ${iterableSource}) {`;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderApiMdTypes}
+   *
+   * @remarks
+   * TypeScript: one `- <code><a href="./file">Name</a></code>` line a type.
+   */
+  renderApiMdTypes(filePath: string, typeNames: readonly string[]): string[] {
+    return typeNames.map((name) => `- <code><a href="./${filePath}">${name}</a></code>`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
+  renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
+    return this.typeScriptApiMdLineService.renderMethodLine(method, owner, model);
+  }
+
+  /**
+   * Writes one property of an object literal: the key and the value. The separator, the comment and
+   * the closing are the caller's.
+   *
+   * @param argument - the rendered argument.
+   * @returns `key: value`.
+   */
+  private renderProperty({ name, valueSource }: IRenderedArgument): string {
+    return `${this.toPropertyKey(name)}: ${valueSource}`;
   }
 }

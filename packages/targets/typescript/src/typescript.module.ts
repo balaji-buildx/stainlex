@@ -41,6 +41,7 @@ import { TypeScriptNamingService } from './services/typescript-naming.service.js
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
+import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.service.js';
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
@@ -80,6 +81,7 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     typeScriptNamingService,
     writerParts.resourceLayoutService,
     new LiteralTypeService(),
+    new TypeScriptApiMdLineService(typeScriptNamingService),
   );
   const typeScriptWriter = new TypeScriptWriter(
     {

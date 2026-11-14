@@ -1,8 +1,8 @@
 import type { ReadmeExampleSlotName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
-import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
+import { closingFence, openingFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeOptionExampleText } from '../interfaces/i-readme-option-example-text.js';
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
@@ -23,12 +23,13 @@ export class ReadmeSnippetService {
   constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
-   * Wraps lines in a TypeScript code fence.
+   * Wraps lines in a code fence in the target's language.
    *
    * @param lines - the code, without the fences.
    */
   fence(lines: readonly string[]): string {
-    return [typeScriptFence, ...lines, closingFence].join('\n');
+    const opening = `${openingFence}${this.languageProfile.codeFenceLanguage}`;
+    return [opening, ...lines, closingFence].join('\n');
   }
 
   /**
@@ -60,29 +61,34 @@ export class ReadmeSnippetService {
   }
 
   /**
-   * Writes `const client = new Acme({ ... })` with the required options and any extra lines.
+   * Writes the statement that constructs the client, with its required options and any extra ones.
    *
    * @param model - the SDK model, for the client class, its options and the variable's name.
-   * @param extraLines - further option lines, each already ending in a comma or comment.
-   * @returns the statement, as lines joined by newlines.
+   * @param extraOptions - further options, in the order they follow the required ones.
+   * @returns the statement, as the target's profile writes it.
    */
-  buildClientConstruction(model: ISdkModel, extraLines: readonly string[]): string {
-    const optionLines = model.client.options
+  buildClientConstruction(model: ISdkModel, extraOptions: readonly IRenderedArgument[]): string {
+    const requiredOptions = model.client.options
       .filter((option) => option.isRequired)
-      .map((option) => {
+      .map((option): IRenderedArgument => {
         const name = this.languageProfile.toClientOptionName(option.name, model.casing);
         return option.environmentVariable === null
-          ? `${name}: 'My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}',`
-          : `${name}: process.env['${option.environmentVariable}'], // This is the default and can be omitted`;
+          ? {
+              name,
+              valueSource: `'My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}'`,
+              comment: null,
+            }
+          : {
+              name,
+              valueSource: this.languageProfile.renderEnvironmentRead(option.environmentVariable),
+              comment: 'This is the default and can be omitted',
+            };
       });
-    const lines = [...optionLines, ...extraLines];
-    const { className } = model.client;
-    const variable = model.readme.clientVariableName;
-    return lines.length === 0
-      ? `const ${variable} = new ${className}();`
-      : [`const ${variable} = new ${className}({`, ...lines.map((line) => `  ${line}`), '});'].join(
-          '\n',
-        );
+    return this.languageProfile.renderClientConstruction(
+      model.readme.clientVariableName,
+      model.client.className,
+      [...requiredOptions, ...extraOptions],
+    );
   }
 
   /**
@@ -121,7 +127,7 @@ export class ReadmeSnippetService {
           ];
     return this.fence([
       '// Configure the default for all requests:',
-      this.buildClientConstruction(context.model, text.clientLines),
+      this.buildClientConstruction(context.model, text.clientOptions),
       ...perRequest,
     ]);
   }

@@ -1,5 +1,10 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { type ILanguageProfile, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
+import {
+  type ILanguageProfile,
+  type IOutputFile,
+  ReadmeSectionKind,
+  requirePackageName,
+} from '@stainlex/writer-kit';
 
 import { readmeFilePath } from '../constants/readme-check.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
@@ -9,6 +14,9 @@ import type { ReadmeExampleCallService } from './readme-example-call.service.js'
 /** The heading of the group of sections about using the client beyond its methods. */
 const advancedUsageHeading = '## Advanced usage';
 
+/** Writes one section of the README, `null` for one the SDK has no feature for. */
+type ReadmeSectionBuilder = (context: IReadmeSectionContext) => string | null;
+
 /**
  * Writes the SDK's `README.md`: what it is, how to install and call it, and how it behaves when a
  * request fails, is retried or times out (F34).
@@ -16,7 +24,8 @@ const advancedUsageHeading = '## Advanced usage';
  * @remarks
  * This service assembles the README: it resolves the package name and renders every README example
  * of the SDK model as a call, then puts the sections `ReadmeSectionService` writes in order,
- * leaving out the ones the SDK has no feature for. The model's README examples are already resolved
+ * leaving out the ones the SDK has no feature for. The order is the one the target profile plans
+ * (`ILanguageProfile.readmeSectionPlan`). The model's README examples are already resolved
  * to their methods, so every call is built from the SDK model rather than written by hand.
  */
 export class ReadmeFileService {
@@ -61,34 +70,46 @@ export class ReadmeFileService {
   }
 
   /**
-   * Writes every section in README order, `null` for one the SDK has no feature for.
+   * Writes every section the target profile plans, in its order, `null` for one the SDK has no
+   * feature for.
    *
    * @param context - the section context.
    */
   private buildSections(context: IReadmeSectionContext): Array<string | null> {
+    const builders = this.listSectionBuilders();
+    return this.languageProfile.readmeSectionPlan.map((kind) => builders[kind](context));
+  }
+
+  /**
+   * Maps each kind of README section to the service method that writes it.
+   *
+   * @returns one builder for every `ReadmeSectionKind`.
+   */
+  private listSectionBuilders(): Record<ReadmeSectionKind, ReadmeSectionBuilder> {
     const { core: sections, streamingUpload, advanced } = this.readmeSectionServices;
-    return [
-      sections.buildIntroduction(context),
-      sections.buildInstallation(context),
-      sections.buildUsage(context),
-      streamingUpload.buildStreaming(context),
-      advanced.buildNestedParams(context),
-      streamingUpload.buildFileUploads(context),
-      sections.buildErrors(context),
-      sections.buildRetries(context),
-      sections.buildTimeouts(context),
-      sections.buildPagination(context),
-      advancedUsageHeading,
-      advanced.buildTreeShaking(context),
-      advanced.buildRawResponses(context),
-      advanced.buildLogging(context),
-      advanced.buildUndocumentedRequests(context),
-      advanced.buildHttpAgent(context),
-      advanced.buildDefaultHeaders(context),
-      advanced.buildBrowserSupport(context),
-      sections.buildVersioning(),
-      sections.buildRequirements(),
-      sections.buildAttribution(context),
-    ];
+    return {
+      [ReadmeSectionKind.introduction]: (context) => sections.buildIntroduction(context),
+      [ReadmeSectionKind.installation]: (context) => sections.buildInstallation(context),
+      [ReadmeSectionKind.usage]: (context) => sections.buildUsage(context),
+      [ReadmeSectionKind.streaming]: (context) => streamingUpload.buildStreaming(context),
+      [ReadmeSectionKind.nestedParams]: (context) => advanced.buildNestedParams(context),
+      [ReadmeSectionKind.fileUploads]: (context) => streamingUpload.buildFileUploads(context),
+      [ReadmeSectionKind.errors]: (context) => sections.buildErrors(context),
+      [ReadmeSectionKind.retries]: (context) => sections.buildRetries(context),
+      [ReadmeSectionKind.timeouts]: (context) => sections.buildTimeouts(context),
+      [ReadmeSectionKind.pagination]: (context) => sections.buildPagination(context),
+      [ReadmeSectionKind.advancedUsage]: () => advancedUsageHeading,
+      [ReadmeSectionKind.treeShaking]: (context) => advanced.buildTreeShaking(context),
+      [ReadmeSectionKind.rawResponses]: (context) => advanced.buildRawResponses(context),
+      [ReadmeSectionKind.logging]: (context) => advanced.buildLogging(context),
+      [ReadmeSectionKind.undocumentedRequests]: (context) =>
+        advanced.buildUndocumentedRequests(context),
+      [ReadmeSectionKind.httpAgent]: (context) => advanced.buildHttpAgent(context),
+      [ReadmeSectionKind.defaultHeaders]: (context) => advanced.buildDefaultHeaders(context),
+      [ReadmeSectionKind.browserSupport]: (context) => advanced.buildBrowserSupport(context),
+      [ReadmeSectionKind.versioning]: () => sections.buildVersioning(),
+      [ReadmeSectionKind.requirements]: () => sections.buildRequirements(),
+      [ReadmeSectionKind.attribution]: (context) => sections.buildAttribution(context),
+    };
   }
 }

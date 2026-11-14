@@ -1,4 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -45,19 +46,47 @@ describe('PythonLanguageProfile', () => {
   it('renders the ON-7 example members as Python', () => {
     expect(profile.codeFenceLanguage).toBe('python');
     expect(
-      profile.renderClientConstruction?.('client', 'Acme', [
-        { name: 'api_key', valueSource: profile.renderEnvironmentRead?.('ACME_API_KEY') ?? '' },
+      profile.renderClientConstruction('client', 'Acme', [
+        {
+          name: 'api_key',
+          valueSource: profile.renderEnvironmentRead('ACME_API_KEY'),
+          comment: null,
+        },
+        { name: 'max_retries', valueSource: '0', comment: 'default is 2' },
       ]),
-    ).toBe('client = Acme(\n    api_key=os.environ.get("ACME_API_KEY"),\n)');
-    expect(profile.renderClientConstruction?.('client', 'Acme', [])).toBe('client = Acme()');
+    ).toBe(
+      'client = Acme(\n    api_key=os.environ.get("ACME_API_KEY"),\n    max_retries=0,  # default is 2\n)',
+    );
+    expect(profile.renderClientConstruction('client', 'Acme', [])).toBe('client = Acme()');
     expect(
-      profile.renderParamsObject?.([
-        { name: 'name', valueSource: '"x"' },
-        { name: 'count', valueSource: '2' },
+      profile.renderParamsObject([
+        { name: 'name', valueSource: '"x"', comment: null },
+        { name: 'count', valueSource: '2', comment: null },
       ]),
     ).toBe('name="x", count=2');
-    expect(profile.renderIteration?.('card', 'client.cards.list()')).toBe(
+    expect(profile.renderIteration('card', 'client.cards.list()')).toBe(
       'for card in client.cards.list():',
     );
+    expect(profile.renderAsyncIteration('card', 'client.cards.list()')).toBe(
+      'async for card in client.cards.list():',
+    );
+  });
+
+  it('plans no README section and refuses api.md until task 422 writes them', () => {
+    expect(profile.readmeSectionPlan).toEqual([]);
+    expect(() => profile.renderApiMdTypes('src/acme/types/cards.py', ['Card'])).toThrow(
+      UnwritableSdkModelException,
+    );
+    const [method] = model.resources.flatMap(({ methods }) => methods);
+    if (method === undefined) {
+      throw new Error('the skeleton fixture lost its methods');
+    }
+    expect(() =>
+      profile.renderApiMdMethodLine(
+        method,
+        { clientPath: 'client.cards', filePath: '_client.py' },
+        model,
+      ),
+    ).toThrow(UnwritableSdkModelException);
   });
 });

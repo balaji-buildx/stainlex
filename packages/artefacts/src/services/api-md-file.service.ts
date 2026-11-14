@@ -74,9 +74,12 @@ export class ApiMdFileService {
       return {
         heading: this.languageProfile.toTypeName(name, model.casing),
         depth: resourcePath.length,
-        typeLines: this.languageProfile
-          .listWrittenModels(resourcePath, model)
-          .map(({ name: typeName }) => this.buildTypeLine(filePath, typeName)),
+        typeLines: this.languageProfile.renderApiMdTypes(
+          filePath,
+          this.languageProfile
+            .listWrittenModels(resourcePath, model)
+            .map(({ name: typeName }) => typeName),
+        ),
         methodLines: [],
       };
     });
@@ -95,8 +98,9 @@ export class ApiMdFileService {
       .map((location) => ({
         heading: location.className,
         depth: location.names.length,
-        typeLines: this.listTypeNames(location, model).map((name) =>
-          this.buildTypeLine(location.filePath, name),
+        typeLines: this.languageProfile.renderApiMdTypes(
+          location.filePath,
+          this.listTypeNames(location, model),
         ),
         methodLines: this.apiMdMethodLineService.listLocationLines(location, model),
       }));
@@ -205,16 +209,5 @@ export class ApiMdFileService {
    */
   private renderList(label: string, lines: readonly string[]): string {
     return [label, '', ...lines].join('\n');
-  }
-
-  /**
-   * Writes a type entry: its name, linked to the file that declares it.
-   *
-   * @param filePath - the declaring file.
-   * @param name - the type's name.
-   * @returns the line.
-   */
-  private buildTypeLine(filePath: string, name: string): string {
-    return `- <code><a href="./${filePath}">${name}</a></code>`;
   }
 }
