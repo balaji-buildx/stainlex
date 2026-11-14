@@ -76,6 +76,7 @@ is [M6 design](m6-design-v1.md) §3.2.8–10.
 - **Commit:** `feat(action): merge mode`. **Depends on:** 586, 588.
 
 ### Task 591: `release` mode (M)
+- **Dated 2026-11-14 (controller, from the 575 re-review).** `planPullRequest` returns null both when there is nothing to release and when an Error (e.g. `Release/ExtraFileMissing`) stopped the plan. 591 checks the collector for an Error before treating null as a clean no-op, and reports it.
 - **Dated 2026-11-14 (controller, from the 575 review).** 591 owns the commit of `plan.files` (CHANGELOG, manifest, extra files) to `plan.draft.head` between `planPullRequest` and `publishPullRequest`: a fast-forward commit, never a force-push (P5); a non-fast-forward head is a diagnostic, not an overwrite.
 - **Files.** `apps/action/src/services/release-mode.service.ts`; the SDK repo's generated release workflow.
 - **Behaviour.** In the SDK repo: keep the release PR current (575, title override included) and tag and release on
