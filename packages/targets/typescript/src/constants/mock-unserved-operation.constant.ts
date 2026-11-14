@@ -22,10 +22,7 @@ import type { ITestValueContext } from '@stainlex/writer-kit';
  * @param model - the SDK model, for `multipartSettings.arrayFormat`.
  * @returns the reason, or `null` when every required part keeps its name.
  */
-export const describeRenamedMultipartPart = (
-  method: IMethodModel,
-  model: ISdkModel,
-): string | null => {
+const describeRenamedMultipartPart = (method: IMethodModel, model: ISdkModel): string | null => {
   if (method.requestEncoding !== RequestEncoding.multipart) {
     return null;
   }
@@ -56,7 +53,7 @@ export const describeRenamedMultipartPart = (
  * @param includesOptional - whether the test sends the optional params.
  * @returns the reason, or `null` when the body is sent with a field or need not be sent.
  */
-export const describeEmptyRequiredForm = (
+const describeEmptyRequiredForm = (
   method: IMethodModel,
   includesOptional: boolean,
 ): string | null => {

@@ -86,9 +86,11 @@ export class TestValueDeriverService implements ITestValueRenderer {
 
   /**
    * Derives and prunes a query parameter's value as `derivePrunedValue` does, except that a
-   * value holding an object inside a list, at any depth, has no valid derivation (T15): the
-   * runtime's query encoding refuses it (`encodeArrayItem`), and that refusal stays. Whether
-   * Stainless leaves such a parameter out of its tests is UNCONFIRMED.
+   * value holding an object inside a list, at any depth, has no valid derivation (T15): TypeScript's
+   * runtime refuses to encode it (`encodeArrayItem`), and that refusal stays. Python's runtime
+   * bracket-encodes it (`_qs.py`), so for Python the rule may only be conservative, a skipped test and
+   * never a wrong value; task 474 re-confirms it. Whether Stainless leaves such a parameter out of its
+   * tests is UNCONFIRMED.
    *
    * Under `query_settings.array_format: comma` an example list of several items is not taken: the
    * SDK sends it as `{name}=a,b`, which a mock reading the spec's default `style: form`,

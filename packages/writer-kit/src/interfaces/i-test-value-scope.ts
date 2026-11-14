@@ -6,8 +6,7 @@ import type { ITestValueRenderer } from './i-test-value-renderer.js';
  *
  * @remarks
  * Passed per call, so `TestValueObjectService` does not depend on the `TestValueDeriverService`
- * that uses it, as TypeScript's `IComposedConflictScope` carries `ITypeRenderer` into
- * `ComposedTypeService`. The name is provisional, to be confirmed with the user.
+ * that uses it. The name is provisional, to be confirmed with the user.
  */
 export interface ITestValueScope extends ITestValueContext {
   /** Gives a value to a property's type: `TestValueDeriverService`. */

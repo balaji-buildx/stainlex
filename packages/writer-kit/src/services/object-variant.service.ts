@@ -153,7 +153,7 @@ export class ObjectVariantService {
 
   /**
    * Types a property the object and the variant both declare: an `allOf` of the two scalars, whose
-   * value `ComposedTypeService.resolveScalarComposition` proves; the variant's enum or constant,
+   * value `ITestValueTypeReader.resolveScalarComposition` proves; the variant's enum or constant,
    * which narrows the object's; else the object's own type.
    */
   private intersectTypes(own: TypeReference, variant: TypeReference): TypeReference {
