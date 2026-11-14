@@ -4,8 +4,11 @@ import type { IMergeOutlineContext } from '../interfaces/i-merge-outline-context
 import type { ITree } from '../interfaces/i-tree.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 
-/** Marks a declaration's place in an order signature; it cannot occur in a source file's text. */
-const keyMarker = '\u0000';
+/**
+ * Delimits a marker in an order signature. A file that holds it is refused (`buildOutline`), so a
+ * signature can never confuse a marker with text.
+ */
+const markerDelimiter = '\u0000';
 
 /**
  * Turns a source file into the outline the AST merge compares 3-way, and reads the texts it
@@ -22,14 +25,17 @@ export class MergeOutlineService {
    *
    * @param grammar - the file's language.
    * @param source - the file's text.
-   * @returns the outline's root, the whole file; or `null` when the file does not parse cleanly, two
-   *   declarations overlap without nesting, or two siblings share a key, because then declarations
-   *   cannot be matched without guessing.
+   * @returns the outline's root, the whole file; or `null` when the file holds a NUL character, does
+   *   not parse cleanly, two declarations overlap without nesting, or two siblings share a key,
+   *   because then declarations cannot be matched without guessing.
    */
   buildOutline<TTree extends ITree>(
     grammar: IMergeGrammar<TTree>,
     source: string,
   ): IMergeNode | null {
+    if (source.includes(markerDelimiter)) {
+      return null;
+    }
     const tree = grammar.parse(source);
     if (tree.rootNode.hasError) {
       return null;
@@ -83,25 +89,44 @@ export class MergeOutlineService {
   }
 
   /**
-   * Builds a declaration's order signature: its own text, with each member's unit replaced by a
-   * marker for a member in `markedKeys` and left out otherwise. Two signatures are equal exactly when
+   * Builds a declaration's order signature: its own text, with each member's unit replaced by its
+   * marker when `markers` names one, and left out otherwise. Two signatures are equal exactly when
    * the text outside the members, and the order of the marked members within it, are the same.
    *
    * @param node - the declaration, or the root for the file.
-   * @param markedKeys - the members whose place counts; empty for the text outside members alone.
+   * @param markers - the marker of each member whose place counts, by key; empty for the text
+   *   outside members alone.
    * @returns the signature.
    */
-  readSignature(node: IMergeNode, markedKeys: ReadonlySet<string>): string {
+  readSignature(node: IMergeNode, markers: ReadonlyMap<string, string>): string {
     let signature = '';
     let cursor = node.declaration.start;
     for (const member of node.children) {
+      const marker = markers.get(member.declaration.key);
       signature += node.source.slice(cursor, member.unitStart);
-      if (markedKeys.has(member.declaration.key)) {
-        signature += `${keyMarker}${member.declaration.key}${keyMarker}`;
-      }
+      signature += marker === undefined ? '' : `${markerDelimiter}${marker}${markerDelimiter}`;
       cursor = member.declaration.end;
     }
     return signature + node.source.slice(cursor, node.declaration.end);
+  }
+
+  /**
+   * Reads the text outside members between two members of a declaration, leaving out the units of
+   * the members in between.
+   *
+   * @param node - the declaration, or the root for the file.
+   * @param from - the first member's index; `-1` for the declaration's own start.
+   * @param to - the last member's index; the member count for the declaration's own end.
+   * @returns the text between them, without any unit.
+   */
+  readGapsBetween(node: IMergeNode, from: number, to: number): string {
+    let gaps = '';
+    for (let index = from; index < to; index += 1) {
+      const gapStart = node.children[index]?.declaration.end ?? node.declaration.start;
+      const gapEnd = node.children[index + 1]?.unitStart ?? node.declaration.end;
+      gaps += node.source.slice(gapStart, gapEnd);
+    }
+    return gaps;
   }
 
   /**

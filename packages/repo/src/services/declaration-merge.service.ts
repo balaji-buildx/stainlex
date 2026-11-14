@@ -2,6 +2,7 @@ import type { IMergeNode } from '../interfaces/i-merge-node.js';
 import type { IMergeScopePlan } from '../interfaces/i-merge-scope-plan.js';
 import type { IMergeScopeSides } from '../interfaces/i-merge-scope-sides.js';
 import type { MergeOutlineService } from './merge-outline.service.js';
+import type { MergePlacementService } from './merge-placement.service.js';
 
 /**
  * Settles one declaration, or the whole file, 3-way, member by member, and splices the result from
@@ -16,21 +17,24 @@ import type { MergeOutlineService } from './merge-outline.service.js';
  *   settled the same way one level down, which for a member with no members of its own is a
  *   conflict.
  * - **The text outside the members** (a class's own header and braces, the file's statements and
- *   comments) and the order of the members both versions kept are compared together, with imports
- *   left out, because imports are a set. A side that alone changed them gives the skeleton the
- *   other side's changes are spliced into; when both changed them differently, it is a conflict.
- * - **Placement.** A member only the other side added goes right after the nearest member before
- *   it, in that side's order, that the skeleton has; when nothing comes before it, before the
- *   skeleton's first member. It is placed only when, on its own side, nothing but whitespace lies
- *   between it and the neighbour it is placed by; otherwise it is a conflict, because placing it
- *   would move it across a statement or comment.
+ *   comments) and the place of every member all three versions have are compared together. A side
+ *   that alone changed them gives the skeleton the other side's changes are spliced into; when both
+ *   changed them differently, it is a conflict. Imports are a set: each shared import counts there
+ *   by its place among the other text, not by which import it is, so a reorder within a run of
+ *   imports leaves that comparison alone. The skeleton keeps its import order, so the other side's
+ *   import order must be the base's or the skeleton's, or it is a conflict.
+ * - **Placement** of a member only the non-skeleton side added is {@link MergePlacementService}'s.
  * - Any conflict leaves the whole file unresolved, never guessed (P5).
  */
 export class DeclarationMergeService {
   /**
    * @param outlines - reads the texts the merge compares.
+   * @param placements - places the members only the non-skeleton side added.
    */
-  constructor(private readonly outlines: MergeOutlineService) {}
+  constructor(
+    private readonly outlines: MergeOutlineService,
+    private readonly placements: MergePlacementService,
+  ) {}
 
   /**
    * Settles a declaration, or the whole file, from its three versions.
@@ -71,19 +75,47 @@ export class DeclarationMergeService {
   ): IMergeScopeSides | null {
     const baseMembers = this.outlines.indexMembers(base);
     const theirMembers = this.outlines.indexMembers(theirs);
-    const sharedKeys = new Set(
+    const markers = new Map(
       ours.children
-        .filter((member) => !member.isImport)
-        .map((member) => member.declaration.key)
-        .filter((key) => baseMembers.has(key) && theirMembers.has(key)),
+        .filter(
+          ({ declaration }) =>
+            baseMembers.has(declaration.key) && theirMembers.has(declaration.key),
+        )
+        .map(({ declaration, isImport }) => [declaration.key, isImport ? '' : declaration.key]),
     );
     const [baseSignature, ourSignature, theirSignature] = [base, ours, theirs].map((node) =>
-      this.outlines.readSignature(node, sharedKeys),
+      this.outlines.readSignature(node, markers),
     );
+    let sides: IMergeScopeSides | null = null;
     if (ourSignature === theirSignature || theirSignature === baseSignature) {
-      return { base, primary: ours, secondary: theirs };
+      sides = { base, primary: ours, secondary: theirs };
+    } else if (ourSignature === baseSignature) {
+      sides = { base, primary: theirs, secondary: ours };
     }
-    return ourSignature === baseSignature ? { base, primary: theirs, secondary: ours } : null;
+    return sides !== null && this.keepsImportOrder(sides, markers) ? sides : null;
+  }
+
+  /**
+   * Checks that the skeleton's order of the shared imports loses no change: the other side's order
+   * is the base's or the skeleton's.
+   *
+   * @param sides - the three versions, with the skeleton as primary.
+   * @param markers - the shared members' markers, by key; an import's is empty.
+   * @returns whether the skeleton's import order can stand.
+   */
+  private keepsImportOrder(sides: IMergeScopeSides, markers: ReadonlyMap<string, string>): boolean {
+    const [baseOrder, primaryOrder, secondaryOrder] = [
+      sides.base,
+      sides.primary,
+      sides.secondary,
+    ].map((node) =>
+      JSON.stringify(
+        node.children
+          .map(({ declaration }) => declaration.key)
+          .filter((key) => markers.get(key) === ''),
+      ),
+    );
+    return secondaryOrder === baseOrder || secondaryOrder === primaryOrder;
   }
 
   /**
@@ -110,7 +142,7 @@ export class DeclarationMergeService {
       }
       units.set(key, unit);
     }
-    const insertions = this.planInsertions(sides, settled);
+    const insertions = this.placements.planInsertions(sides, settled);
     return insertions === null ? null : { units, insertions };
   }
 
@@ -191,112 +223,21 @@ export class DeclarationMergeService {
   }
 
   /**
-   * Places the members only the secondary version has.
-   *
-   * @param sides - the three versions.
-   * @param settled - receives the names of the members added or deleted.
-   * @returns the units to insert, by the primary member they follow; or `null` when the primary
-   *   side deleted a member the secondary side edited, or an added member cannot be placed without
-   *   moving it across text outside the members.
-   */
-  private planInsertions(sides: IMergeScopeSides, settled: string[]): Map<string, string[]> | null {
-    const baseMembers = this.outlines.indexMembers(sides.base);
-    const primaryMembers = this.outlines.indexMembers(sides.primary);
-    const insertions = new Map<string, string[]>();
-    let anchor = '';
-    for (const [index, member] of sides.secondary.children.entries()) {
-      const base = baseMembers.get(member.declaration.key);
-      if (primaryMembers.has(member.declaration.key)) {
-        anchor = member.declaration.key;
-        continue;
-      }
-      const unit =
-        base === undefined
-          ? this.readAttachedUnit(sides.secondary.children, index, member, anchor)
-          : this.readDeletedUnit(base, member);
-      if (unit === null) {
-        return null;
-      }
-      settled.push(member.qualifiedName);
-      this.addInsertion(insertions, anchor, unit);
-    }
-    return insertions;
-  }
-
-  /**
-   * Settles a member the primary side deleted.
-   *
-   * @param base - the base version's member.
-   * @param member - the secondary version's member.
-   * @returns empty (nothing to insert) when the secondary side left it as the base had it;
-   *   otherwise `null`, a delete versus an edit.
-   */
-  private readDeletedUnit(base: IMergeNode, member: IMergeNode): string | null {
-    return this.outlines.readUnit(base) === this.outlines.readUnit(member) ? '' : null;
-  }
-
-  /**
-   * Reads the unit of a member only the secondary side added, when it can be placed by its anchor:
-   * in the secondary version, nothing but whitespace lies between it and the neighbour it is placed
-   * by (the previous sibling, or for a member placed first, the next one). Otherwise placing it
-   * would move it across a statement or comment, which can change what the code does.
-   *
-   * @param siblings - the secondary version's members.
-   * @param index - the member's place among them.
-   * @param member - the member.
-   * @param anchor - the primary member it follows; empty for before the first.
-   * @returns the unit; or `null` when it cannot be placed.
-   */
-  private readAttachedUnit(
-    siblings: readonly IMergeNode[],
-    index: number,
-    member: IMergeNode,
-    anchor: string,
-  ): string | null {
-    const isPlacedFirst = anchor === '';
-    const neighbour = siblings[isPlacedFirst ? index + 1 : index - 1];
-    if (neighbour === undefined) {
-      return null;
-    }
-    const between = isPlacedFirst
-      ? member.source.slice(member.declaration.end, neighbour.unitStart)
-      : member.source.slice(neighbour.declaration.end, member.unitStart);
-    return between === '' ? this.outlines.readUnit(member) : null;
-  }
-
-  /**
-   * Queues a unit after an anchor; an empty unit (a member the primary side deleted) adds nothing.
-   *
-   * @param insertions - the queue, by anchor.
-   * @param anchor - the primary member the unit follows; empty for before the first.
-   * @param unit - the unit.
-   */
-  private addInsertion(insertions: Map<string, string[]>, anchor: string, unit: string): void {
-    if (unit !== '') {
-      insertions.set(anchor, [...(insertions.get(anchor) ?? []), unit]);
-    }
-  }
-
-  /**
-   * Splices the settled members into the primary version's text.
+   * Splices the settled members and the queued insertions into the primary version's text.
    *
    * @param primary - the skeleton.
    * @param plan - each member's unit and the insertions.
-   * @returns the merged text; or `null` when there is something to insert but no member to place it
-   *   by.
+   * @returns the merged text, from the declaration's start to its end.
    */
-  private splice(primary: IMergeNode, plan: IMergeScopePlan): string | null {
+  private splice(primary: IMergeNode, plan: IMergeScopePlan): string {
     const { source, declaration, children } = primary;
-    if (children.length === 0) {
-      return plan.insertions.size === 0 ? this.outlines.readText(primary) : null;
-    }
     let text = '';
     let cursor = declaration.start;
-    for (const [index, member] of children.entries()) {
+    for (const member of children) {
       const { key } = member.declaration;
       text += source.slice(cursor, member.unitStart);
-      text += (index === 0 ? (plan.insertions.get('') ?? []) : []).join('');
-      text += (plan.units.get(key) ?? '') + (plan.insertions.get(key) ?? []).join('');
+      text += (plan.insertions.before.get(key) ?? []).join('');
+      text += (plan.units.get(key) ?? '') + (plan.insertions.after.get(key) ?? []).join('');
       cursor = member.declaration.end;
     }
     return text + source.slice(cursor, declaration.end);

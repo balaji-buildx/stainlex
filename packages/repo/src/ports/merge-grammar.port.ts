@@ -19,7 +19,9 @@ export interface IMergeGrammar<TTree extends ITree = ITree> {
    * Parses a source file.
    *
    * @param source - the file's text.
-   * @returns the tree; a parse that fails holds an `ERROR` node rather than throwing.
+   * @returns the tree; a parse that fails holds an `ERROR` node rather than throwing. When the
+   *   parser gives no tree at all (web-tree-sitter's `parse` may return `null`), the adapter returns
+   *   one whose root reports an error, so the file is left for the conflict review.
    */
   parse(source: string): TTree;
 

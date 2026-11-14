@@ -1,5 +1,7 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { AstMergeVerdict } from '../enums/ast-merge-verdict.enum.js';
+import type { IAstMergeOutcome } from '../interfaces/i-ast-merge-outcome.js';
 import type { IAstMergeRequest } from '../interfaces/i-ast-merge-request.js';
 import type { IMergeNode } from '../interfaces/i-merge-node.js';
 import type { IMergeScopeSides } from '../interfaces/i-merge-scope-sides.js';
@@ -9,7 +11,7 @@ import type { DeclarationMergeService } from './declaration-merge.service.js';
 import type { MergeOutlineService } from './merge-outline.service.js';
 
 /** Nothing marked: an order signature reduced to the text outside the members. */
-const noMarkedKeys: ReadonlySet<string> = new Set();
+const noMarkers: ReadonlyMap<string, string> = new Map();
 
 /**
  * The AST merge (F37's merge chain, step 2): settles a file the cherry-pick left in conflict
@@ -40,37 +42,42 @@ export class AstMergeService {
    * @param grammar - the file's language.
    * @param request - the file's path, its target and its three versions.
    * @param collector - receives the Note naming the file and the declarations settled.
-   * @returns the merged text; or `null` when the file stays unresolved: a version does not parse,
-   *   a declaration cannot be matched or settled, or the result fails the safety rule.
+   * @returns the verdict, and the merged text when it is `resolved`: otherwise a version could not
+   *   be outlined, the rules found a conflict, or the result failed the safety rule, and the file is
+   *   left for the conflict review.
    */
   merge<TTree extends ITree>(
     grammar: IMergeGrammar<TTree>,
     request: IAstMergeRequest,
     collector: DiagnosticCollector,
-  ): string | null {
+  ): IAstMergeOutcome {
     const base = this.outlines.buildOutline(grammar, request.base);
     const ours = this.outlines.buildOutline(grammar, request.ours);
     const theirs = this.outlines.buildOutline(grammar, request.theirs);
     if (base === null || ours === null || theirs === null) {
-      return null;
+      return { verdict: AstMergeVerdict.inputRejected, merged: null };
     }
     const settled: string[] = [];
     const merged = this.declarations.mergeScope(base, ours, theirs, settled);
-    const sides: IMergeScopeSides = { base, primary: ours, secondary: theirs };
-    if (merged === null || !this.passesSafetyRule(grammar, merged, sides)) {
-      return null;
+    if (merged === null) {
+      return { verdict: AstMergeVerdict.conflict, merged: null };
     }
+    if (!this.passesSafetyRule(grammar, merged, { base, primary: ours, secondary: theirs })) {
+      return { verdict: AstMergeVerdict.unsafeResult, merged: null };
+    }
+    const settledText =
+      settled.length === 0
+        ? 'in its text outside declarations'
+        : `by declaration: ${settled.join(', ')}`;
     collector.add({
       code: 'Repo/SemanticMergeApplied',
       severity: DiagnosticSeverity.note,
-      message:
-        `The ${grammar.language} AST merge resolved the conflict in '${request.path}' by ` +
-        `declaration: ${settled.join(', ')}.`,
+      message: `The ${grammar.language} AST merge resolved the conflict in '${request.path}' ${settledText}.`,
       location: { spec: null, config: null, surface: null },
       target: request.target,
       fix: null,
     });
-    return merged;
+    return { verdict: AstMergeVerdict.resolved, merged };
   }
 
   /**
@@ -138,10 +145,10 @@ export class AstMergeService {
     side: IMergeNode,
     result: IMergeNode,
   ): boolean {
-    const ownText = this.outlines.readSignature(side, noMarkedKeys);
+    const ownText = this.outlines.readSignature(side, noMarkers);
     return (
-      (base !== undefined && this.outlines.readSignature(base, noMarkedKeys) === ownText) ||
-      this.outlines.readSignature(result, noMarkedKeys) === ownText
+      (base !== undefined && this.outlines.readSignature(base, noMarkers) === ownText) ||
+      this.outlines.readSignature(result, noMarkers) === ownText
     );
   }
 
