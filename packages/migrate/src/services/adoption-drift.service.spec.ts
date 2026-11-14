@@ -70,9 +70,16 @@ const surfaceFile = 'surface.txt';
 /** The file whose text the stub reader gives as the type of a `VERSION` symbol, when it exists. */
 const versionFile = 'src/version.ts';
 
-/** Runs git in a repository and returns stdout, trimmed. */
+/**
+ * Runs git in a repository and returns stdout, trimmed. The child gets an empty environment, as
+ * `SpawnProcessRunner` gives it, so a `GIT_DIR` a git hook exported cannot point it at another repository.
+ */
 function git(repositoryPath: string, ...gitArguments: string[]): string {
-  const child = spawnSync(gitExecutable, gitArguments, { cwd: repositoryPath, encoding: 'utf8' });
+  const child = spawnSync(gitExecutable, gitArguments, {
+    cwd: repositoryPath,
+    env: {},
+    encoding: 'utf8',
+  });
   if (child.status !== 0) {
     throw new Error(`git ${gitArguments.join(' ')} failed: ${child.stderr}`);
   }
