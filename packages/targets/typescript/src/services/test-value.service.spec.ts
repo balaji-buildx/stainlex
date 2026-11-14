@@ -23,12 +23,15 @@ import {
   noValueConstraints,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type ITestOmittedValue,
+  type IUnwritableShape,
+  TestValueKind,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import {

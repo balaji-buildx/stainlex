@@ -1,5 +1,5 @@
+import type { TestValue } from '@stainlex/writer-kit';
 import type { ITestValueScope } from './i-test-value-scope.js';
-import type { TestValue } from './i-test-value.js';
 
 /**
  * One way a test value can fill a union: a variant's value, or an object with one variant of a union

@@ -12,15 +12,17 @@ import {
   ModelWireUse,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
+import {
+  type ITestValueEntry,
+  PatternCharacterService,
+  PatternValueService,
+  ScalarMatchService,
+  type TestValue,
+  TestValueKind,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
-import { PatternCharacterService } from './pattern-character.service.js';
-import { PatternValueService } from './pattern-value.service.js';
-import { ScalarMatchService } from './scalar-match.service.js';
 import { TestValueMatchService } from './test-value-match.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';

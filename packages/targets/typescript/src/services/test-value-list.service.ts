@@ -1,9 +1,8 @@
 import type { IArrayTypeReference } from '@stainlex/sdk-model';
+import { type TestValue, TestValueKind } from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
 
 /**
  * Derives the value a list takes in a generated endpoint test (F35): `max(minItems, 1)` copies of

@@ -15,6 +15,12 @@ import {
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  FieldSelectionService,
+  ObjectVariantService,
+  PatternCharacterService,
+  PatternValueService,
+} from '@stainlex/writer-kit';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
@@ -22,13 +28,9 @@ import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
-import { PatternCharacterService } from './pattern-character.service.js';
-import { PatternValueService } from './pattern-value.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
-import { FieldSelectionService } from './field-selection.service.js';
-import { ObjectVariantService } from './object-variant.service.js';
 import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { testValueParts } from './test-value.spec-support.js';

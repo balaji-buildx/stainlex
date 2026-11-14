@@ -3,11 +3,14 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IComposedTypeSource,
+  type IUnwritableShape,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { INestedTypeDeclaration } from '../interfaces/i-nested-type-declaration.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';

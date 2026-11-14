@@ -1,3 +1,11 @@
+import {
+  FieldSelectionService,
+  ObjectVariantService,
+  PatternCharacterService,
+  PatternValueService,
+  ScalarMatchService,
+  TestValueOmissionService,
+} from '@stainlex/writer-kit';
 import type { ITestValueParts } from './interfaces/i-test-value-parts.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
 import { ComposedTypeService } from './services/composed-type.service.js';
@@ -6,23 +14,17 @@ import { EndpointTestFileService } from './services/endpoint-test-file.service.j
 import { EndpointTestSkipService } from './services/endpoint-test-skip.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import type { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
-import { PatternCharacterService } from './services/pattern-character.service.js';
-import { PatternValueService } from './services/pattern-value.service.js';
 import { ScalarCompositionService } from './services/scalar-composition.service.js';
 import { ScalarValueService } from './services/scalar-value.service.js';
 import type { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TestValueListService } from './services/test-value-list.service.js';
 import { TestValueObjectService } from './services/test-value-object.service.js';
-import { TestValueOmissionService } from './services/test-value-omission.service.js';
 import { TestValueVariantService } from './services/test-value-variant.service.js';
 import { TestValueEntryService } from './services/test-value-entry.service.js';
 import { TestValueMatchService } from './services/test-value-match.service.js';
-import { ScalarMatchService } from './services/scalar-match.service.js';
 import { TestValueCandidateService } from './services/test-value-candidate.service.js';
 import { TestValueService } from './services/test-value.service.js';
 import { TestValueFindingService } from './services/test-value-finding.service.js';
-import { FieldSelectionService } from './services/field-selection.service.js';
-import { ObjectVariantService } from './services/object-variant.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypePositionService } from './services/type-position.service.js';
 import type { TypeScriptNamingService } from './services/typescript-naming.service.js';

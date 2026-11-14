@@ -23,6 +23,12 @@ import {
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
+import {
+  FieldSelectionService,
+  ObjectVariantService,
+  PatternCharacterService,
+  PatternValueService,
+} from '@stainlex/writer-kit';
 
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
@@ -32,8 +38,6 @@ import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
-import { PatternCharacterService } from './pattern-character.service.js';
-import { PatternValueService } from './pattern-value.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { TestValueListService } from './test-value-list.service.js';
@@ -44,8 +48,6 @@ import {
 } from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
-import { FieldSelectionService } from './field-selection.service.js';
-import { ObjectVariantService } from './object-variant.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 

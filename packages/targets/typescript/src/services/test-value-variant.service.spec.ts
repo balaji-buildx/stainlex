@@ -16,10 +16,9 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import { type IUnwritableShape, TestValueKind } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import {
   buildRequestContext,

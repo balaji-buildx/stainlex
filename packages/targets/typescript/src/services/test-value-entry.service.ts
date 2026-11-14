@@ -1,10 +1,12 @@
 import type { IPropertyModel } from '@stainlex/sdk-model';
+import {
+  type IDiscriminatorSetting,
+  type ITestValueEntry,
+  type TestValue,
+  TestValueKind,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
-import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
 import type { TestValueFindingService } from './test-value-finding.service.js';
 
 /**

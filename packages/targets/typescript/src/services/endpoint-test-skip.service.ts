@@ -1,8 +1,9 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
-import type { ITargetWarning } from '@stainlex/writer-kit';
-
-import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
-import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
+import {
+  type ITargetWarning,
+  type ITestOmittedValue,
+  testValueOmittedCode,
+} from '@stainlex/writer-kit';
 
 /** The comment a test carries when `settings.disable_mock_tests` skips it (UNCONFIRMED wording). */
 const mockTestsDisabledReason = 'mock server tests are disabled';

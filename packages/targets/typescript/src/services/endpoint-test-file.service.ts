@@ -12,6 +12,7 @@ import {
 import {
   type IOutputFile,
   type ITargetInspection,
+  type ITestValueOutcome,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
@@ -30,7 +31,6 @@ import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 
 /**
  * The header parameters that frame the request body, in lower case. Their value must agree with the

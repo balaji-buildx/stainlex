@@ -1,7 +1,7 @@
 import type { IPropertyModel, TypeReference } from '@stainlex/sdk-model';
+import type { TestValue } from '@stainlex/writer-kit';
 
 import type { ITestValueContext } from './i-test-value-context.js';
-import type { TestValue } from './i-test-value.js';
 
 /**
  * Gives a value to any type: the entry point `TestValueObjectService` recurses through for each

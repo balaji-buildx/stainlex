@@ -1,17 +1,19 @@
 import type { IUnionTypeReference } from '@stainlex/sdk-model';
-import { UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IDiscriminatorSetting,
+  type TestValue,
+  TestValueKind,
+  type TestValueOmissionService,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
 import type { IVariantChoice } from '../interfaces/i-variant-choice.js';
 import type { IVariantOption } from '../interfaces/i-variant-option.js';
 import type { IVariantProbe } from '../interfaces/i-variant-probe.js';
 import type { TestValueCandidateService } from './test-value-candidate.service.js';
-import type { TestValueOmissionService } from './test-value-omission.service.js';
 import type { TestValueMatchService } from './test-value-match.service.js';
 
 /**

@@ -1,13 +1,16 @@
 import { type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IComposedTypeSource,
+  type IScalarComposition,
+  type IUnwritableShape,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedConflictScope } from '../interfaces/i-composed-conflict-scope.js';
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IComposedPropertyDeclaration } from '../interfaces/i-composed-property-declaration.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
-import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { IndexSignatureService } from './index-signature.service.js';

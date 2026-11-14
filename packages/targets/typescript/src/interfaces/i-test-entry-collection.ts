@@ -1,6 +1,4 @@
-import type { ITestAmbiguousValue } from './i-test-ambiguous-value.js';
-import type { ITestOmittedValue } from './i-test-omitted-value.js';
-import type { ITestValueEntry } from './i-test-value-entry.js';
+import type { ITestAmbiguousValue, ITestOmittedValue, ITestValueEntry } from '@stainlex/writer-kit';
 
 /**
  * The entries an object's test value collects, by wire name, and the ambiguous marks of the parts

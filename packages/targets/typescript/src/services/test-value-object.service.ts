@@ -3,17 +3,19 @@ import {
   type IModelTypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import {
+  type IComposedTypeSource,
+  type IDiscriminatorSetting,
+  type ITestValueEntry,
+  type IUnionPart,
+  type TestValue,
+  TestValueKind,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
-import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestEntryCollection } from '../interfaces/i-test-entry-collection.js';
-import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
-import type { IUnionPart } from '../interfaces/i-union-part.js';
 
 /**
  * Fills the objects and declared models of a test value: the entries of a type's properties, of

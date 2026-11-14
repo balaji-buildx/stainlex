@@ -7,13 +7,12 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IComposedTypeSource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeDeclarationParts } from '../interfaces/i-type-declaration-parts.js';

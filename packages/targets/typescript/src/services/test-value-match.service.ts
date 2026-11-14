@@ -8,13 +8,15 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import {
+  type IComposedTypeSource,
+  type ITestObjectValue,
+  type ScalarMatchService,
+  type TestValue,
+  TestValueKind,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
-import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
 import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
-import type { ScalarMatchService } from './scalar-match.service.js';
 import type { TypePositionService } from './type-position.service.js';
 
 /**

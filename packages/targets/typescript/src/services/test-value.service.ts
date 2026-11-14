@@ -14,18 +14,20 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type ITestFileValue,
+  type ITestValueOutcome,
+  type TestValue,
+  TestValueKind,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { fileTestValueCode } from '../constants/upload-writing.constant.js';
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
 
 import type { TestValueListService } from './test-value-list.service.js';
 import type { TestValueObjectService } from './test-value-object.service.js';

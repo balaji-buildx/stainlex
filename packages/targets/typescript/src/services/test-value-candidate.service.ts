@@ -6,13 +6,15 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import {
+  type ITestObjectValue,
+  type ITestValueEntry,
+  type TestValue,
+  TestValueKind,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
-import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
 import type { ScalarValueService } from './scalar-value.service.js';
 import type { TypePositionService } from './type-position.service.js';
 

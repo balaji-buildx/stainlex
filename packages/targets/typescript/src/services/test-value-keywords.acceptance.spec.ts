@@ -7,10 +7,9 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { ITargetWarning, IUnwritableShape } from '@stainlex/writer-kit';
+import { type ITargetWarning, type IUnwritableShape, TestValueKind } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
 

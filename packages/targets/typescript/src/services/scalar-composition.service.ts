@@ -8,9 +8,9 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IScalarComposition } from '@stainlex/writer-kit';
 
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
-import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 
 /**
  * Decides what a composition (`allOf`) with a scalar part, of lists, or with a non-object part is,

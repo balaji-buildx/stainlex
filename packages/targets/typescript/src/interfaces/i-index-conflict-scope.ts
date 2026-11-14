@@ -1,5 +1,5 @@
+import type { IComposedTypeSource } from '@stainlex/writer-kit';
 import type { IComposedPart } from './i-composed-part.js';
-import type { IComposedTypeSource } from './i-composed-type-source.js';
 
 /**
  * What `IndexSignatureService` checks a composition's index signatures against: the composition,

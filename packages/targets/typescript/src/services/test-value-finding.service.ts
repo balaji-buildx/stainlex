@@ -4,11 +4,7 @@ import {
   type IPropertyModel,
 } from '@stainlex/sdk-model';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
-import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
 import {
   describeEmptyRequiredForm,
   describeRenamedMultipartPart,
@@ -17,7 +13,14 @@ import {
 import { isStreamRead } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
-import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IScalarComposition,
+  type ITestOmittedValue,
+  type TestValue,
+  TestValueKind,
+  UnwritableSdkModelException,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 /**
  * Records the values `TestValueService` cannot give as findings for the unwritable-shape finder,

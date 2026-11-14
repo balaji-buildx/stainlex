@@ -5,14 +5,16 @@ import {
   PrimitiveKind,
   noValueConstraints,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type ITestFileValue,
+  PatternFailure,
+  type PatternValueService,
+  TestValueKind,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { PatternFailure } from '../enums/pattern-failure.enum.js';
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
 import type { LiteralTypeService } from './literal-type.service.js';
-import type { PatternValueService } from './pattern-value.service.js';
 
 /**
  * The values the generated tests send for a string with a format, which are stainlex's own: a test
