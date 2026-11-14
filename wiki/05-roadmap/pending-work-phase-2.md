@@ -154,6 +154,9 @@ Moved to [F37](../02-spec/f37-custom-code-preservation.md) as `adopt` fixtures, 
 - **M6** ([design](../07-implementation/phase-2/m6-design-v1.md), tasks 530 to 599): M6a, surface and breaking changes
   (F41); M6b, the repo workflow (F37 to F40). GitLab repos, the non-npm publishers and the 60-day pause are re-owned
   there.
+- **Executable files on the generated branch (owner F37, M6b).** The generated-branch service must stage files
+  marked `isExecutable` with `git update-index --chmod=+x`, so the bit survives on Windows (`core.fileMode` false). It
+  needs the flagged paths passed down from the writer. Origin: task 420 follow-up, [F22 scripts](../02-spec/f22-python-scripts.md).
 - **M7** ([design](../07-implementation/phase-2/m7-design-v1.md), tasks 600 to 660): F9 `init`, `migrate`, `adopt`, the
   parity proof and the publishing handover. Its five re-owned items are in the M7 appendix §E.
 

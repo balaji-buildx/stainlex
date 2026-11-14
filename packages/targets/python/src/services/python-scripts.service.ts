@@ -46,8 +46,10 @@ const shebangPrefix = '#!';
  * - the CI file has no hosted step (P8) and is not headed: it is YAML, not a script.
  *
  * The shell scripts are written executable, so the scripts that call one another, and the CI file, run
- * them directly as the references do. `scripts/utils/ruffen-docs.py` is not: it is mode `100644` in
- * `L @a345491` and `format` runs it through `python`.
+ * them directly as the references do (`L ci.yml:38,101,104@a345491`, `A scripts/test:33@40155da`). That the
+ * references' scripts are mode `100755`, and `scripts/utils/ruffen-docs.py` `100644`, is UNCONFIRMED: the pinned
+ * `reference.json` records no file mode, so the behaviour follows the observed calls, not a recorded mode.
+ * `format` runs `ruffen-docs.py` through `python`, so it is written non-executable.
  */
 export class PythonScriptsService {
   /**

@@ -14,7 +14,7 @@
       "^[.]stats[.]yml$",
       "^README[.]md$",
       "^api[.]md$",
-      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^[.]github/workflows/(ci|create-releases|release-doctor|publish-[a-z]+)[.]yml$",
       "^bin/(check-release-environment|publish-[a-z]+)$",
       "^[.]release-please-manifest[.]json$",
       "^release-please-config[.]json$",
@@ -24,6 +24,10 @@
       "^[.]python-version$"
     ],
     "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "f5367d4c98af9fdf6b729e9b1f699516ee930480f96965dd4a11ce6ec6f74294"
+      },
       {
         "path": ".github/workflows/create-releases.yml",
         "sha256": "10936145f2dd0710f69fb6b4bfbd0311b50f77251c12589475889f9942ed7c4b"

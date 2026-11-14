@@ -10,6 +10,7 @@
       "^src/lithic/resources/[^/]*webhook[^/]*[.]py$",
       "^src/lithic/types/[^/]*webhook[^/]*[.]py$",
       "^[.]github/workflows/",
+      "^scripts/",
       "^pyproject[.]toml$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
@@ -43,6 +44,34 @@
       {
         "path": "pyproject.toml",
         "sha256": "67fd7cf6e912c766abc7eabc68130135d6bf825a812bac37805908108c92dc51"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "b4f0693d8cc2aaa05d4e3e8938da75fedda0790fd056dc38eff218283cf1a3a1"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "c25cecdb749aa337fc412cd654762c04cd016c7653a621274b9380911f466043"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "2e225fce3de05c1ead516cb222d9a3698343ebbe56147d05b58e2d1f5eaac501"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "087361c5b713c21444cc8e6a922b2960f0d394d350795f671f8129a1c4f1c669"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "e1c21cd6d5738c3b89de711f31830d0ccc94cbfc30ab3017de79c56aba7ddfb1"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "da4c57fe200f40d65dc9cefdfb1fa65245c407daa595b6522f43c44f14b271af"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "81ac632ec3032aa28377437df3faa737f3d027867383ac5573ab53749274031a"
       },
       {
         "path": "src/lithic/__init__.py",

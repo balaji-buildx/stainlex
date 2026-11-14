@@ -17,18 +17,18 @@ const paginationFixtureDirectory = fileURLToPath(
 const generatorVersion = '0.0.0-spec';
 
 /**
- * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
- * order). A change to it is a change to the generated SDK: review the output, then re-pin.
+ * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, `x` when it is executable, a NUL, in
+ * path order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = 'edf1be34def1e87b6ad302ab47a3920c1011d130f345937fb6e3bb2749474627';
+const pinnedOutputSha256 = '04ddf2442284aaf79bd9ee13352de98303464653f4175a4b0e15272a0075233e';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
   const hash = createHash('sha256');
-  for (const { path, content } of [...files].sort((first, second) =>
+  for (const { path, content, isExecutable } of [...files].sort((first, second) =>
     first.path < second.path ? -1 : 1,
   )) {
-    hash.update(`${path}\0${content}\0`);
+    hash.update(`${path}\0${content}\0${isExecutable === true ? 'x' : ''}\0`);
   }
   return hash.digest('hex');
 }

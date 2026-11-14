@@ -232,3 +232,4 @@ No status change.
 - **Phase 3.** Incremental re-merge of a config branch moves to phase 3, owned by F37.
 
 No status change.
+**2026-11-14 (task 420 follow-up): executable files on the generated branch. Owner F37 (M6b).** `GeneratedBranchService.commitRootTree` stages the output directory with `git add --all`, which records the executable bit from the file system. That holds on Linux and macOS. On Windows (`core.fileMode` false) git records `100644`, so the Python `scripts/*` that writer-kit marks `isExecutable` lose the bit on the generated branch. Fix: the service stages the flagged files with `git update-index --chmod=+x`, which needs the flagged paths passed down from the writer (an `IOutputFile` list or the paths into `commitRootTree`). Not built. No status change.
