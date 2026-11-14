@@ -5,7 +5,7 @@ status: specified
 area: target
 phase: 2
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
-stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response]
+stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response, readme.example_requests.python.raw_streaming_response.type, readme.example_requests.python.raw_streaming_response.endpoint, readme.example_requests.python.raw_streaming_response.params, readme.example_requests.python.raw_streaming_response.assign_to, readme.example_requests.python.raw_streaming_response.response_property]
 ---
 
 # F22 — Python target

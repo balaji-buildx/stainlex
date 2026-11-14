@@ -148,3 +148,41 @@ describe('the Python api.md of a paginated SDK', () => {
     );
   });
 });
+
+describe('the Python README raw and streaming response examples (F22, F34)', () => {
+  const { pythonWriter } = createTestPythonModule();
+  const { readmeFileService } = createArtefactsModule(
+    pythonWriter.languageProfile,
+    new SpecPointerService(),
+  );
+
+  /** Builds the readme fixture's model, with a `raw_streaming_response` example when asked. */
+  async function buildModel(withOverride: boolean): Promise<ISdkModel> {
+    const model = withPythonPackages(await buildFixtureModel(readmeDirectory, ['python']));
+    const rawResponse = model.readmeExamples.find(({ name }) => name === 'raw_response');
+    if (rawResponse === undefined || !withOverride) {
+      return model;
+    }
+    const override = {
+      ...rawResponse,
+      name: 'raw_streaming_response',
+      params: { card_id: 'c_stream' },
+    };
+    return { ...model, readmeExamples: [...model.readmeExamples, override] };
+  }
+
+  it("shows the raw_response slot's call in both examples when raw_streaming_response is not set", async () => {
+    const { content } = readmeFileService.build(await buildModel(false));
+
+    expect(content).toContain('client.cards.with_raw_response.retrieve("c1")');
+    expect(content).toContain('client.cards.with_streaming_response.retrieve("c1")');
+  });
+
+  it('shows the raw_streaming_response call in the streaming example only', async () => {
+    const { content } = readmeFileService.build(await buildModel(true));
+
+    expect(content).toContain('client.cards.with_raw_response.retrieve("c1")');
+    expect(content).toContain('client.cards.with_streaming_response.retrieve("c_stream")');
+    expect(content).not.toContain('client.cards.with_streaming_response.retrieve("c1")');
+  });
+});

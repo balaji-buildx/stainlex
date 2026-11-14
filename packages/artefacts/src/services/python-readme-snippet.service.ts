@@ -1,4 +1,4 @@
-import type { ReadmeExampleSlotName } from '@stainlex/config';
+import type { ReadmeExampleName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
@@ -149,7 +149,7 @@ export class PythonReadmeSnippetService {
    * @param slot - the slot the section reads.
    * @returns the slot's call, or `null` when neither it nor `default` has one.
    */
-  findCall(context: IReadmeSectionContext, slot: ReadmeExampleSlotName): IReadmeSlotCall | null {
+  findCall(context: IReadmeSectionContext, slot: ReadmeExampleName): IReadmeSlotCall | null {
     return this.readmeSnippetService.findSlotCall(context, slot);
   }
 
@@ -160,7 +160,7 @@ export class PythonReadmeSnippetService {
    * @param slot - the slot.
    * @returns the slot's call, or `null` when the config does not set the slot.
    */
-  findOwnCall(context: IReadmeSectionContext, slot: ReadmeExampleSlotName): IReadmeSlotCall | null {
+  findOwnCall(context: IReadmeSectionContext, slot: ReadmeExampleName): IReadmeSlotCall | null {
     return this.readmeSnippetService.findOwnSlotCall(context, slot);
   }
 

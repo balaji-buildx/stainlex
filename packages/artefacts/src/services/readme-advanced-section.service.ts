@@ -1,4 +1,4 @@
-import type { ReadmeExampleSlotName } from '@stainlex/config';
+import type { ReadmeExampleName } from '@stainlex/config';
 import { BrowserState } from '@stainlex/sdk-model';
 import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
@@ -281,7 +281,7 @@ export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
    */
   private buildSlotSection(
     context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     section: IReadmeSlotSectionText,
   ): string | null {
     if (this.readmeSnippetService.findOwnSlotCall(context, slot) === null) {

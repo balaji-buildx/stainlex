@@ -3,7 +3,9 @@ import {
   type IReadmeExampleRequestsConfig,
   type IReadmeExampleSlotConfig,
   type KeyPathService,
+  type ReadmeExampleName,
   type ReadmeExampleSlotName,
+  listReadmeExampleKeyTokens,
 } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
@@ -105,7 +107,7 @@ export class ReadmeExampleFitService {
    * @param scope - the methods of the SDK, the generated targets and where it reports.
    */
   reportSlotFit(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     target: IReadmeExampleTarget,
     scope: IReadmeExampleScope,
   ): void {
@@ -145,7 +147,7 @@ export class ReadmeExampleFitService {
    * @remarks A spread body's variant fields are parameters too (Task 111).
    */
   resolveFileParam(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
     context: IModelDeclarationContext,
@@ -200,7 +202,7 @@ export class ReadmeExampleFitService {
    *   (OD-70).
    */
   listSuppliedParams(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     method: IMethodModel,
     fileParam: string | null,
   ): readonly string[] {
@@ -248,11 +250,12 @@ export class ReadmeExampleFitService {
     keyNames: readonly string[],
     finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix' | 'target'>,
   ): void {
-    const [slot = ''] = keyNames;
+    const [slot = '', ...keyTokens] = keyNames;
     const { configDocument } = context;
+    const slotTokens = [...exampleSlotTokens, ...listReadmeExampleKeyTokens(slot)];
     const keyLocation = this.keyPathService.locateConfigKey(configDocument, [
-      ...exampleSlotTokens,
-      ...keyNames,
+      ...slotTokens,
+      ...keyTokens,
     ]);
     context.collector.add({
       ...finding,

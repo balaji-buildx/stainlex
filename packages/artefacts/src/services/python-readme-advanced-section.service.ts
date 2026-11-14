@@ -1,3 +1,4 @@
+import { pythonRawStreamingSlot } from '@stainlex/config';
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { defaultParsedResultName, pythonIndent } from '../constants/python-readme.constant.js';
@@ -21,8 +22,9 @@ const advancedHeading = '## Advanced';
  * link for the same reason; and the Contributing section is left out, because it links a
  * `CONTRIBUTING.md` that Python does not write yet. The HTTP client section is written without a
  * `http_agent` slot call, as O's example sets two client options and calls no method. The
- * `raw_response` slot's call, else `default`'s, is shown in the raw and the streaming response
- * examples; `readme.example_requests.python.raw_streaming_response` is not read.
+ * `raw_response` slot's call, else `default`'s, is shown in the raw response example, and in the
+ * streaming response example unless `readme.example_requests.python.raw_streaming_response` is set
+ * (UNCONFIRMED: the config reference says only that it is a Python-only raw streaming example).
  */
 export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource {
   /**
@@ -89,6 +91,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
     const snippet = this.pythonReadmeSnippetService;
     const { model, packageName } = context;
     const slotCall = snippet.findCall(context, 'raw_response');
+    const streamingCall = snippet.findOwnCall(context, pythonRawStreamingSlot) ?? slotCall;
     const variable = model.readme.clientVariableName;
     const lines = [
       '### Accessing raw response data (e.g. headers)',
@@ -117,10 +120,10 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
       'The above interface eagerly reads the full response body when you make the request, which may not always be what you want.',
       'To stream the response body, use `.with_streaming_response` instead, which requires a context manager and only reads the response body once you call `.read()`, `.text()`, `.json()`, `.iter_bytes()`, `.iter_text()`, `.iter_lines()` or `.parse()`. In the async client, these are async methods.',
     );
-    if (slotCall !== null) {
+    if (streamingCall !== null) {
       lines.push(
         snippet.fence([
-          `with ${snippet.renderCallVia(model, slotCall, { accessor: 'with_streaming_response' })} as response:`,
+          `with ${snippet.renderCallVia(model, streamingCall, { accessor: 'with_streaming_response' })} as response:`,
           `${pythonIndent}print(response.headers.get("X-My-Header"))`,
           '',
           `${pythonIndent}for line in response.iter_lines():`,

@@ -19,3 +19,13 @@ client_settings:
 settings:
   python:
     license_classifier: 'License :: OSI Approved :: MIT License'
+readme:
+  example_requests:
+    python:
+      raw_streaming_response:
+        type: request
+        endpoint: get /widgets
+        params:
+          id: w1
+        assign_to: widget
+        response_property: id

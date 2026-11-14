@@ -1,4 +1,4 @@
-import type { ReadmeExampleSlotName } from '@stainlex/config';
+import type { ReadmeExampleName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
@@ -9,7 +9,7 @@ import type { IReadmeSectionContext } from '../interfaces/i-readme-section-conte
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 
 /** The slot every other slot inherits from. */
-const defaultSlot: ReadmeExampleSlotName = 'default';
+const defaultSlot: ReadmeExampleName = 'default';
 
 /**
  * Builds the pieces every README section is made of: fenced code, the client's construction
@@ -39,10 +39,7 @@ export class ReadmeSnippetService {
    * @param slot - the slot.
    * @returns the slot's call, or `null` when the config does not set the slot.
    */
-  findOwnSlotCall(
-    context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
-  ): IReadmeSlotCall | null {
+  findOwnSlotCall(context: IReadmeSectionContext, slot: ReadmeExampleName): IReadmeSlotCall | null {
     return context.slotCalls.find(({ example }) => example.name === slot) ?? null;
   }
 
@@ -53,10 +50,7 @@ export class ReadmeSnippetService {
    * @param slot - the slot the section reads.
    * @returns the slot's call, or `null` when neither it nor `default` has one.
    */
-  findSlotCall(
-    context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
-  ): IReadmeSlotCall | null {
+  findSlotCall(context: IReadmeSectionContext, slot: ReadmeExampleName): IReadmeSlotCall | null {
     return this.findOwnSlotCall(context, slot) ?? this.findOwnSlotCall(context, defaultSlot);
   }
 
@@ -115,7 +109,7 @@ export class ReadmeSnippetService {
    */
   buildOptionExample(
     context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     text: IReadmeOptionExampleText,
   ): string {
     const slotCall = this.findSlotCall(context, slot);

@@ -1,7 +1,9 @@
-import type {
-  IReadmeExampleSlotConfig,
-  KeyPathService,
-  ReadmeExampleSlotName,
+import {
+  type IReadmeExampleSlotConfig,
+  type KeyPathService,
+  type ReadmeExampleName,
+  findReadmeExampleConfig,
+  listReadmeExampleKeyTokens,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
@@ -66,7 +68,7 @@ export class ResponsePropertyService {
    * @returns the property to log, or `null` to log the whole response.
    */
   resolveResponseProperty(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
     scope: IReadmeExampleScope,
@@ -142,16 +144,19 @@ export class ResponsePropertyService {
    * written: the slot's own, or `default`'s when the slot inherits it.
    */
   private reportUnknownSlotProperty(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     method: IMethodModel,
     property: string,
     context: IModelDeclarationContext,
   ): void {
-    const ownProperty = context.config.readme?.example_requests?.[slot]?.response_property;
-    const owner = ownProperty === undefined ? 'default' : slot;
+    const ownProperty = findReadmeExampleConfig(
+      context.config.readme?.example_requests,
+      slot,
+    )?.response_property;
+    const owner = ownProperty === undefined ? ['default'] : listReadmeExampleKeyTokens(slot);
     this.reportUnknownProperty(
       context,
-      ['readme', 'example_requests', owner, 'response_property'],
+      ['readme', 'example_requests', ...owner, 'response_property'],
       method,
       property,
     );

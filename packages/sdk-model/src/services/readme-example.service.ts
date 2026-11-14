@@ -1,7 +1,9 @@
 import {
   type IJsonObject,
   type IReadmeExampleSlotConfig,
-  type ReadmeExampleSlotName,
+  type ReadmeExampleName,
+  findReadmeExampleConfig,
+  pythonRawStreamingSlot,
   readmeExampleSlotNames,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
@@ -26,6 +28,12 @@ import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ReadmeExampleFitService } from './readme-example-fit.service.js';
 import type { ReadmeReadOnlyService } from './readme-read-only.service.js';
 import type { ResponsePropertyService } from './response-property.service.js';
+
+/** Every README example, in the order the SDK model lists them: the slots, then the Python override. */
+const readmeExampleNames: readonly ReadmeExampleName[] = [
+  ...readmeExampleSlotNames,
+  pythonRawStreamingSlot,
+];
 
 /** An example request's endpoint: a verb, whitespace, then the path template. */
 const endpointPattern = /^(\S+)\s+(\S+)$/;
@@ -74,7 +82,8 @@ export class ReadmeExampleService {
    * @param source - the methods the examples may call and the models their parameters use.
    * @param context - the config and the collector.
    * @param generatedTargets - the targets generated, each of which must write the method.
-   * @returns the examples that fit, `default` first and then the schema's slot order.
+   * @returns the examples that fit, `default` first, then the schema's slot order, then the Python
+   *   `raw_streaming_response` override.
    */
   resolveReadmeExamples(
     source: IReadmeExampleSource,
@@ -88,8 +97,8 @@ export class ReadmeExampleService {
     if (requests === undefined) {
       return [];
     }
-    return readmeExampleSlotNames.flatMap((slot) => {
-      const slotConfig = requests[slot];
+    return readmeExampleNames.flatMap((slot) => {
+      const slotConfig = findReadmeExampleConfig(requests, slot);
       const example =
         slotConfig === undefined
           ? null
@@ -107,7 +116,7 @@ export class ReadmeExampleService {
    * @returns the example, or `null` when it does not fit the SDK, which is reported.
    */
   private resolveSlot(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     scope: IReadmeExampleScope,
   ): IReadmeExampleModel | null {
@@ -158,7 +167,7 @@ export class ReadmeExampleService {
    * is not something a caller sends (the shared request type only makes it optional until Task 110).
    */
   private dropReadOnlyFields(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     params: IJsonObject,
     target: IReadmeExampleTarget,
     scope: IReadmeExampleScope,
@@ -186,7 +195,7 @@ export class ReadmeExampleService {
 
   /** Builds the example a slot resolves to: the method it calls, the kept params and the slot's own keys. */
   private toExampleModel(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     target: IReadmeExampleTarget,
     resolved: Pick<IReadmeExampleModel, 'params' | 'responseProperty'>,
@@ -222,7 +231,7 @@ export class ReadmeExampleService {
    * @param endpoint - the slot's endpoint, or `undefined` when it has none.
    */
   private reportUnresolvedEndpoint(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     endpoint: string | undefined,
     context: IModelDeclarationContext,
   ): void {
@@ -294,7 +303,7 @@ export class ReadmeExampleService {
    * @returns whether any does, so the example is left out.
    */
   private reportLeftOutTargets(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     endpoint: string,
     target: IReadmeExampleTarget,
     scope: IReadmeExampleScope,
@@ -325,7 +334,7 @@ export class ReadmeExampleService {
    * (`listSpreadBodyFieldNames`), not as the body field, which the spread params type has no key for.
    */
   private keepKnownParams(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
     context: IModelDeclarationContext,
@@ -373,7 +382,7 @@ export class ReadmeExampleService {
    * fields the example gives instead (which variant they fit is the example author's to choose).
    */
   private hasEveryNeededParam(
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     params: IJsonObject,
     method: IMethodModel,
     context: IModelDeclarationContext,

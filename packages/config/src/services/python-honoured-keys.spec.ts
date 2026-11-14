@@ -39,11 +39,11 @@ function reportPythonFixture(fixtureName: string): Array<Array<string | undefine
 }
 
 describe('the Python config keys stainlex honours (F22, M5a task 430)', () => {
-  it('raises nothing for package_name, project_name, use_uv, python_version_range, license_classifier, the http limits and standardwebhooks_extra_name', () => {
+  it('raises nothing for package_name, project_name, use_uv, python_version_range, license_classifier, the http limits, standardwebhooks_extra_name and raw_streaming_response', () => {
     expect(reportPythonFixture('python-honoured-keys.yml')).toEqual([]);
   });
 
-  it('reports use_eager_iterables, websockets_extra_name and raw_streaming_response as errors, because they would change the Python output', () => {
+  it('reports use_eager_iterables and websockets_extra_name as errors, because they would change the Python output', () => {
     expect(reportPythonFixture('python-unhonoured-keys.yml')).toEqual([
       [
         'Config/NotYetHonoured',
@@ -54,11 +54,6 @@ describe('the Python config keys stainlex honours (F22, M5a task 430)', () => {
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
         'targets.python.options.websockets_extra_name',
-      ],
-      [
-        'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'readme.example_requests.python.raw_streaming_response',
       ],
     ]);
   });

@@ -6,8 +6,12 @@ export { editionRegistry, topLevelEditionScope } from './constants/edition-regis
 export { keyOwnership } from './constants/key-ownership.constant.js';
 export { honouredKeys } from './constants/honoured-keys.constant.js';
 export {
+  findReadmeExampleConfig,
+  listReadmeExampleKeyTokens,
+  pythonRawStreamingSlot,
   readmeExampleSlotNames,
   readmeExampleTypeForms,
+  type ReadmeExampleName,
   type ReadmeExampleSlotName,
   type ReadmeExampleTypeForm,
 } from './constants/readme-example-slots.constant.js';

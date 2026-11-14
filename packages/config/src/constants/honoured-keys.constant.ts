@@ -47,8 +47,9 @@
  * (the licence's classifier) and `targets.python.options.standardwebhooks_extra_name` (the Standard Webhooks
  * extra, written with the webhooks resource) are F22's too (M5a task 430). Every other Python key still
  * reports: `use_eager_iterables`, `websockets_extra_name` (WebSockets are refused) and
- * `readme.example_requests.python.raw_streaming_response` (the Python README writes its raw-streaming
- * example from the `raw_response` slot's call, and reads no per-language override).
+ * the other per-language README overrides. `readme.example_requests.python.raw_streaming_response` is
+ * honoured: the Python README's streaming response example calls it, else the `raw_response` slot's
+ * call (`type`, `endpoint`, `params`, `assign_to` and `response_property`).
  *
  * `targets.go.package_name`, `targets.go.module_path`, `targets.go.options.go_module_path_override`
  * and `targets.go.options.go_language_version` are F23's, written by the Go walking skeleton (M4
@@ -425,6 +426,11 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.file_uploads.params',
   'readme.example_requests.file_uploads.file_param',
   'readme.example_requests.file_uploads.file_path',
+  'readme.example_requests.python.raw_streaming_response.type',
+  'readme.example_requests.python.raw_streaming_response.endpoint',
+  'readme.example_requests.python.raw_streaming_response.params',
+  'readme.example_requests.python.raw_streaming_response.assign_to',
+  'readme.example_requests.python.raw_streaming_response.response_property',
   'targets.typescript.readme_title',
   'targets.typescript.screencast',
   'readme.include_stainless_attribution',
