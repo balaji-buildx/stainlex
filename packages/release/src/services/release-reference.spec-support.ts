@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { observedChangelogSections } from '../constants/changelog.constant.js';
 import type { IJsonExtraFile } from '../interfaces/i-release-extra-file.js';
 
 /** One pinned Stainless SDK's release files, as `reference.json` pins them. */
@@ -102,20 +103,6 @@ export const referenceReleaseFiles: readonly IReferenceReleaseFiles[] = [
   isaacusTypescriptReleaseFiles,
 ];
 
-const changelogSections: ReadonlyArray<readonly [string, string]> = [
-  ['feat', 'Features'],
-  ['fix', 'Bug Fixes'],
-  ['perf', 'Performance Improvements'],
-  ['revert', 'Reverts'],
-  ['chore', 'Chores'],
-  ['docs', 'Documentation'],
-  ['style', 'Styles'],
-  ['refactor', 'Refactors'],
-  ['test', 'Tests'],
-  ['build', 'Build System'],
-  ['ci', 'Continuous Integration'],
-];
-
 /**
  * Builds a pinned SDK's `release-please-config.json` from the fields the observed page records.
  *
@@ -136,8 +123,8 @@ export const buildReferenceConfigText = (files: IReferenceReleaseFiles): string 
       'bump-patch-for-minor-pre-major': false,
       'pull-request-header': 'Automated Release PR',
       'pull-request-title-pattern': `release: ${versionPlaceholder}`,
-      'changelog-sections': changelogSections.map(([type, section]) =>
-        type === 'test' || type === 'ci' ? { type, section, hidden: true } : { type, section },
+      'changelog-sections': observedChangelogSections.map(({ type, section, hidden }) =>
+        hidden ? { type, section, hidden } : { type, section },
       ),
       'release-type': files.releaseType,
       'extra-files': files.extraFiles,

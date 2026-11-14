@@ -12,6 +12,7 @@ import {
 describe('@stainlex/release', () => {
   it('exports the enums, the exception and the services at runtime', () => {
     expect(Object.keys(releaseModule).sort()).toEqual([
+      'ChangelogWriterService',
       'CommitMessageService',
       'ConventionalCommitService',
       'ExtraFilesUpdaterService',
@@ -27,10 +28,13 @@ describe('@stainlex/release', () => {
       'VersionInvalidException',
       'VersionRulesService',
       'VersioningStrategy',
+      'breakingChangesHeading',
       'defaultReleaseFileFormat',
       'observedChangelogCommitTypes',
+      'observedChangelogSections',
       'releaseConfigFileName',
       'releaseManifestFileName',
+      'releaseTagPrefix',
       'rootPackagePath',
     ]);
   });

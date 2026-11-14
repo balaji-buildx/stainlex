@@ -1,3 +1,5 @@
+import { observedChangelogSections } from './changelog.constant.js';
+
 /** The footer keys that mark a breaking change; the Conventional Commits spec accepts both spellings. */
 export const breakingChangeFooterKeys: readonly string[] = ['BREAKING CHANGE', 'BREAKING-CHANGE'];
 
@@ -17,17 +19,9 @@ export const featureCommitTypes: readonly string[] = [featureCommitType, 'featur
  * range (`base.ts:331@ea20bc26`, `base.ts:525@ea20bc26`), so the caller passes the repository's own
  * list in {@link IVersionRules.changelogCommitTypes} and this is the one Stainless sets.
  */
-export const observedChangelogCommitTypes: readonly string[] = [
-  'feat',
-  'fix',
-  'perf',
-  'revert',
-  'chore',
-  'docs',
-  'style',
-  'refactor',
-  'build',
-];
+export const observedChangelogCommitTypes: readonly string[] = observedChangelogSections
+  .filter((section) => !section.hidden)
+  .map((section) => section.type);
 
 /** The first version of a new SDK with no manifest (F38; the observed tag `v0.1.0-alpha.1`, release workflow observed §4). */
 export const firstVersion = '0.1.0-alpha.1';
