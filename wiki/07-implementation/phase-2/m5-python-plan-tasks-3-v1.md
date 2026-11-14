@@ -1,3 +1,10 @@
+---
+title: M5 Python plan, tasks 3 (v1) — tasks 434–438, the writer gaps before gate 425
+version: 1
+status: written 2026-11-14 by ON-65
+milestone: M5
+---
+
 # M5a Python plan, tasks 3 (v1)
 
 Added 2026-11-14 by [ON-65](../../06-decisions/overnight-decisions-2026-11-13.md): the writer gaps task 417's
