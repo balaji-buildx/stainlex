@@ -6,6 +6,7 @@ import {
   toRequestEncoding,
   toResponseKind,
 } from '../constants/media-type-encoding.constant.js';
+import { configAttributeDefaults } from '../constants/method-config-defaults.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
@@ -25,12 +26,6 @@ import type { IRequestDefaultsModel } from '../interfaces/i-request-defaults-mod
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
-
-/** What a freshly bound method has before its config's attributes are read over it (F6, F34, F35). */
-const configAttributeDefaults: Pick<
-  IMethodModel,
-  'isDocumented' | 'skipTestReason' | 'docsResponseProperty'
-> = { isDocumented: true, skipTestReason: null, docsResponseProperty: null };
 
 /**
  * Binds one SDK method to the spec endpoint it calls (F6): everything about a method that comes

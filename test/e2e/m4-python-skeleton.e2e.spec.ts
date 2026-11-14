@@ -203,6 +203,12 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'scripts/mock',
       'scripts/test',
       'scripts/utils/ruffen-docs.py',
+      'tests/__init__.py',
+      'tests/api_resources/__init__.py',
+      'tests/api_resources/test_cards.py',
+      'tests/conftest.py',
+      'tests/test_client.py',
+      'tests/utils.py',
     ]);
     const typeScriptText = /TypeScript|npm install|yarn|import .* from '/;
     for (const path of paths) {

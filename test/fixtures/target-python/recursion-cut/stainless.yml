@@ -1,0 +1,17 @@
+# The Python writer's recursion-cut fixture (M5a task 421 fix round 2): `create` sends a `Chain`, a
+# recursive schema no model names, which sdk-model cuts where it recurs (D1-a). Its tests must be
+# refused and reported, never written with the cut slot filled.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  items:
+    models: { item: Item }
+    methods:
+      create: post /items
+      retrieve: get /items/{item_id}
+targets:
+  python: { package_name: acme }

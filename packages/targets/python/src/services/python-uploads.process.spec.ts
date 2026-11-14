@@ -3,12 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildFixtureModel } from '../../test/fixture-model.js';
-import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
+import {
+  createTestPythonModule,
+  graftUploads,
+  skeletonFixtureDirectory,
+} from './python-fixture.spec-support.js';
 import {
   installPython,
   installTimeoutMs,
@@ -28,34 +31,6 @@ const packageNamePlaceholder = /_stainlex_pkg/g;
 
 /** The skeleton fixture's `targets.python.package_name`. */
 const skeletonPackageName = 'acme';
-
-/**
- * The skeleton's client around a conformance fixture's `files` resource and models. The fixtures
- * declare no credential, so each method takes the skeleton's security, and the form-urlencoded
- * `forms` resource, which the writer refuses (F15), is left out.
- *
- * @param skeleton - the skeleton fixture's model, which names the client.
- * @param fixture - the uploads fixture's model.
- * @returns the model to write.
- */
-function graftUploads(skeleton: ISdkModel, fixture: ISdkModel): ISdkModel {
-  const securityAlternatives = skeleton.resources.flatMap(({ methods }) => methods)[0]
-    ?.securityAlternatives;
-  if (securityAlternatives === undefined) {
-    throw new Error('the skeleton has a method');
-  }
-  return {
-    ...skeleton,
-    resources: fixture.resources
-      .filter(({ name }) => name === 'files')
-      .map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({ ...method, securityAlternatives })),
-      })),
-    models: fixture.models,
-    multipartSettings: fixture.multipartSettings,
-  };
-}
 
 /** The conformance fixtures written, each with the pytest file that runs against its SDK. */
 const uploadVariants: readonly ISdkVariant[] = [

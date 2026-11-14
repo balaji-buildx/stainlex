@@ -5,6 +5,7 @@ import type { PackageFileService } from '../services/package-file.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ParamsFileService } from '../services/params-file.service.js';
 import type { PyprojectFileService } from '../services/pyproject-file.service.js';
+import type { PythonTestFileService } from '../services/python-test-file.service.js';
 import type { PythonScriptsService } from '../services/python-scripts.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonUnwritableShapeFinder } from '../services/python-unwritable-shape-finder.service.js';
@@ -51,4 +52,6 @@ export interface IPythonWriterParts {
   runtimeFilesService: RuntimeFilesService;
   /** Fills the slots of `_response.py` and `_streaming.py`. */
   runtimeTemplateService: RuntimeTemplateService;
+  /** Writes the SDK's test suite (task 421). */
+  pythonTestFileService: PythonTestFileService;
 }

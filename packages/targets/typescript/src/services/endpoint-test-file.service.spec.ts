@@ -188,6 +188,7 @@ function buildMethod(
     pagination: null,
     requestDefaults: null,
     skipTestReason: null,
+    pythonSkipTestReason: null,
     docsResponseProperty: null,
   };
 }

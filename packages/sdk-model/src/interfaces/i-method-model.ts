@@ -242,6 +242,12 @@ export interface IMethodModel {
    */
   skipTestReason: string | null;
   /**
+   * Why the method's generated Python tests are skipped, from its own `skip_test_reason`: the string
+   * form, or the per-language map's `python` entry (F35, M5a task 421). `null` when it sets neither.
+   * The `python` key follows the target's name; no source shows a Python map entry (UNCONFIRMED).
+   */
+  pythonSkipTestReason: string | null;
+  /**
    * The response property the method's snippets refer to, from `docs.response_property`: the name,
    * `false` to log the whole response, or `null` when unset (F34). A name that is not on the
    * response is reported as `ReadmeExample/UnknownResponseProperty` and left as written here.

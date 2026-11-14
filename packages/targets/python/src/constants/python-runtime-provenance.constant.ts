@@ -196,4 +196,19 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     citation: `O py.typed:0${oneBusAway}; I py.typed:0${isaacus} (the empty marker)`,
     clause: RuntimeAdmissionClause.a,
   },
+  {
+    path: 'tests/conftest.py',
+    citation: `O tests/conftest.py:1-84${oneBusAway}; I tests/conftest.py:1-84${isaacus} (identical once the client and package names are normalised, the test client's option constants and arguments are filled per SDK, \`api_key = "My API Key"\` at :48 in both)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'tests/utils.py',
+    citation: `O tests/utils.py:1-167${oneBusAway}; I tests/utils.py:1-167${isaacus} (identical once the package name is normalised, \`assert_matches_type\` and \`update_env\` written fresh to the same behaviour)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'tests/test_client.py',
+    citation: `O tests/test_client.py:115-1032,1033-1967${oneBusAway}; I tests/test_client.py:114-1009,1010-1930${isaacus} (task 421 delta: a subset written fresh to topic 12's list, multipart arrays O :544 I :527 and binary upload O :574 I :557 among it, the async class keeps a subset, the transport, iterator-upload, deprecated-body, timeout-leak and platform tests are left out)`,
+    clause: RuntimeAdmissionClause.a,
+  },
 ];

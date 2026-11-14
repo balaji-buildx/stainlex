@@ -24,6 +24,9 @@ const conditionalDirectoryName = 'conditional';
 /** The runtime file shipped only with an OAuth2 client-credentials scheme: `_oauth.py`. */
 const oauthDirectoryName = 'oauth';
 
+/** The templates of the SDK's own test suite, written under `tests/`: `conftest.py`, `utils.py`, `test_client.py`. */
+const sdkTestsDirectoryName = 'sdk-tests';
+
 /** What a template writes where the client's class name goes, such as `__CLIENT__Error`. */
 const clientNamePlaceholder = /__CLIENT__/g;
 
@@ -138,13 +141,43 @@ export class RuntimeFilesService {
   }
 
   /**
+   * Reads the templates of the SDK's test suite (M5a task 421), with the package, client and
+   * environment-prefix names filled; the test client's options are left for
+   * `PythonTestFileService` to fill.
+   *
+   * @param packageName - the package the tests import.
+   * @param clientClassName - the client's class name.
+   * @param environmentVariablePrefix - the prefix of the client's environment variables.
+   * @returns `tests/conftest.py`, `tests/test_client.py` and `tests/utils.py`, without a header.
+   */
+  async readTestFiles(
+    packageName: string,
+    clientClassName: string,
+    environmentVariablePrefix: string,
+  ): Promise<IOutputFile[]> {
+    const files = await this.readFolder(sdkTestsDirectoryName, packageName, 'tests/');
+    return files.map(({ path, content }) => ({
+      path,
+      content: content
+        .replace(clientNamePlaceholder, clientClassName)
+        .replace(packageNamePlaceholder, packageName)
+        .replace(environmentVariablePrefixPlaceholder, environmentVariablePrefix),
+    }));
+  }
+
+  /**
    * Reads one folder's files, its sub-folders included.
    *
-   * @param folderName - `src`, `templates` or `conditional`.
+   * @param folderName - `src`, `templates`, `conditional`, `oauth` or `sdk-tests`.
    * @param packageName - the package the files go into.
-   * @returns the files at `src/<package>/<POSIX path>`, in path order, LF only.
+   * @param pathPrefix - the folder they are written under: the package's by default.
+   * @returns the files at `<pathPrefix><POSIX path>`, in path order, LF only.
    */
-  private async readFolder(folderName: string, packageName: string): Promise<IOutputFile[]> {
+  private async readFolder(
+    folderName: string,
+    packageName: string,
+    pathPrefix = `src/${packageName}/`,
+  ): Promise<IOutputFile[]> {
     const folder = join(this.runtimeDirectory, folderName);
     const entries = await readdir(folder, { recursive: true, withFileTypes: true });
     const relativePaths = entries
@@ -153,7 +186,7 @@ export class RuntimeFilesService {
       .sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => ({
-        path: `src/${packageName}/${relativePath}`,
+        path: `${pathPrefix}${relativePath}`,
         content: (await readFile(join(folder, relativePath), 'utf8')).replace(
           lineBreakPattern,
           '\n',

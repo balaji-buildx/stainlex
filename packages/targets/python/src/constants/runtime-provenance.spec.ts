@@ -16,6 +16,12 @@ const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url
 /** The runtime folders the writer ships from: the core, the templates and the conditional files (JSON Lines, OAuth). */
 const runtimeFolders = ['src', 'templates', 'conditional', 'oauth'];
 
+/** The SDK's test-suite templates, shipped under `tests/` rather than the package folder (task 421). */
+const testsPrefix = 'tests/';
+
+/** The runtime folder the test-suite templates are read from. */
+const testsFolder = 'sdk-tests';
+
 /** The SDK model's default `on_event` list: one fallthrough `yield`. */
 const defaultHandlers: readonly IStreamingHandlerModel[] = [
   {
@@ -54,8 +60,11 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
         true,
       ),
       ...(await runtimeFilesService.readOAuthFiles('acme', 'Acme')),
+      ...(await runtimeFilesService.readTestFiles('acme', 'Acme', 'ACME')),
     ];
-    shippedPaths = shippedFiles.map(({ path }) => path.slice(packageRoot.length)).sort();
+    shippedPaths = shippedFiles
+      .map(({ path }) => (path.startsWith(packageRoot) ? path.slice(packageRoot.length) : path))
+      .sort();
   });
 
   it('has an entry for every runtime file the writer ships, and none for a file it does not', () => {
@@ -63,9 +72,10 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
   });
 
   it('names only files that exist in the runtime folder', () => {
-    const missing = pythonRuntimeProvenance.filter(
-      ({ path }) =>
-        !runtimeFolders.some((folder) => existsSync(join(runtimeDirectory, folder, path))),
+    const missing = pythonRuntimeProvenance.filter(({ path }) =>
+      path.startsWith(testsPrefix)
+        ? !existsSync(join(runtimeDirectory, testsFolder, path.slice(testsPrefix.length)))
+        : !runtimeFolders.some((folder) => existsSync(join(runtimeDirectory, folder, path))),
     );
 
     expect(missing).toEqual([]);

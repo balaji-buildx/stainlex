@@ -3,13 +3,15 @@
  * and pytest runs the process specs share. It lives outside `src/` because a target's source may not
  * import the core or the tools.
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+
+import type { IPytestRun } from './i-pytest-run.js';
 
 import { EnvService, ToolchainService } from '../../../core/src/index.js';
 import {
@@ -118,7 +120,9 @@ export async function installPython(root: string, pydanticMajor: 1 | 2): Promise
 }
 
 /**
- * Runs the runtime's pytest files against the written SDK's package. The SDK's own `addopts`
+ * Runs the runtime's pytest files against the written SDK's package, beside the SDK's own
+ * `test_client.py`; its resource tests, which need a mock server, are left to `runGeneratedPytest`.
+ * The SDK's own `addopts`
  * (`-n auto`, which needs pytest-xdist) are cleared: the offline venv does not install xdist.
  *
  * The SDK's `filterwarnings = ["error"]` stays, with one narrow exception: CPython's `platform` module
@@ -150,6 +154,7 @@ export async function runPytest(python: string, sdkDirectory: string): Promise<s
       'pythonpath=src',
       '-W',
       'ignore:subprocess :ResourceWarning',
+      '--ignore=tests/api_resources',
       'tests',
     ],
     { cwd: sdkDirectory },
@@ -160,4 +165,57 @@ ${result.stdout}
 ${result.stderr}`);
   }
   return result.stdout;
+}
+
+/** How long a generated suite may run before it is killed, below the spec's own timeout. */
+const generatedPytestTimeoutMs = 180_000;
+
+/**
+ * Runs an SDK's generated suite with pytest against a server at `baseUrl` (`TEST_API_BASE_URL`),
+ * asynchronously, so a mock served from the calling process keeps answering. The `aiohttp` cases are
+ * deselected: the offline wheelhouse has no aiohttp wheel.
+ *
+ * @param python - the venv's Python.
+ * @param sdkDirectory - the written SDK.
+ * @param baseUrl - the mock's URL.
+ * @returns pytest's exit code and its report, stdout then stderr; a killed run's code is `null`.
+ */
+export function runGeneratedPytest(
+  python: string,
+  sdkDirectory: string,
+  baseUrl: string,
+): Promise<IPytestRun> {
+  const child = spawn(
+    python,
+    [
+      '-m',
+      'pytest',
+      '-v',
+      '-p',
+      'no:cacheprovider',
+      '-o',
+      'addopts=',
+      '-o',
+      'asyncio_mode=auto',
+      '-o',
+      'pythonpath=src .',
+      '-k',
+      'not aiohttp',
+      'tests',
+    ],
+    {
+      cwd: sdkDirectory,
+      env: new EnvService().resolveChildEnvironment({ TEST_API_BASE_URL: baseUrl }),
+    },
+  );
+  let report = '';
+  child.stdout.on('data', (chunk: Buffer) => (report += chunk.toString('utf8')));
+  child.stderr.on('data', (chunk: Buffer) => (report += chunk.toString('utf8')));
+  const timer = setTimeout(() => child.kill(), generatedPytestTimeoutMs);
+  return new Promise((resolve) =>
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({ code, report });
+    }),
+  );
 }

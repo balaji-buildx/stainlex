@@ -16,6 +16,7 @@ import {
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
 
 /** The suffix of a Python source file: what is formatted and given the generated-file header. */
@@ -78,7 +79,12 @@ export class PythonWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.pythonUnwritableShapeFinder.inspect(model);
+    const inspection = this.parts.pythonUnwritableShapeFinder.inspect(model);
+    if (inspection.shapes.length > 0) {
+      return inspection;
+    }
+    const testWarnings = this.parts.pythonTestFileService.listOmissionWarnings(model);
+    return { ...inspection, warnings: [...inspection.warnings, ...testWarnings] };
   }
 
   /**
@@ -102,13 +108,14 @@ export class PythonWriter implements ITargetWriter {
     const { pythonLayoutService, runtimeFilesService, runtimeTemplateService } = this.parts;
     const packageName = pythonLayoutService.requirePackageName(model);
     const isJsonLinesWritten = hasJsonLinesMethod(pythonLayoutService.listWrittenResources(model));
-    const [coreFiles, templateFiles, jsonLinesFiles, oauthFiles] = await Promise.all([
+    const [coreFiles, templateFiles, jsonLinesFiles, oauthFiles, testFiles] = await Promise.all([
       runtimeFilesService.readRuntimeFiles(packageName, model.client.environmentVariablePrefix),
       runtimeFilesService.readTemplateFiles(packageName, model.client.className),
       isJsonLinesWritten ? runtimeFilesService.readJsonLinesFiles(packageName) : [],
       this.parts.clientSecurityService.hasTokenManager(model.client)
         ? runtimeFilesService.readOAuthFiles(packageName, model.client.className)
         : [],
+      this.buildTestFiles(model, packageName),
     ]);
     const runtimeFiles = [
       ...coreFiles,
@@ -117,6 +124,7 @@ export class PythonWriter implements ITargetWriter {
         model.streamingHandlers,
         isJsonLinesWritten,
       ),
+      ...testFiles.bannerless,
     ];
     const header = buildSourceFileHeader(
       model.client.fileHeader,
@@ -127,6 +135,7 @@ export class PythonWriter implements ITargetWriter {
       ...templateFiles.bannered,
       ...oauthFiles,
       ...this.buildGeneratedFiles(model),
+      ...testFiles.bannered,
     ].map((file) => ({
       path: file.path,
       content: `${header}${file.content}`,
@@ -143,6 +152,19 @@ export class PythonWriter implements ITargetWriter {
       ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
       ...this.parts.pythonScriptsService.buildScriptFiles(model),
     ]);
+  }
+
+  /**
+   * The SDK's test suite (task 421): its templates read, then filled and joined by the resource tests.
+   */
+  private async buildTestFiles(model: ISdkModel, packageName: string): Promise<ISdkTestFiles> {
+    const { client } = model;
+    const templates = await this.parts.runtimeFilesService.readTestFiles(
+      packageName,
+      client.className,
+      client.environmentVariablePrefix,
+    );
+    return this.parts.pythonTestFileService.buildTestFiles(model, templates);
   }
 
   /**

@@ -43,6 +43,12 @@ import { WebhookClassRenderService } from './services/webhook-class-render.servi
 import { WebhookFileService } from './services/webhook-file.service.js';
 import { WebhookScopeService } from './services/webhook-scope.service.js';
 import { UploadBodyService } from './services/upload-body.service.js';
+import { PythonMethodTestService } from './services/python-method-test.service.js';
+import { PythonScalarValueService } from './services/python-scalar-value.service.js';
+import { PythonTestArgumentsService } from './services/python-test-arguments.service.js';
+import { PythonTestExampleService } from './services/python-test-example.service.js';
+import { PythonTestFileService } from './services/python-test-file.service.js';
+import { PythonTestValueService } from './services/python-test-value.service.js';
 import { RuffFormatter } from './services/ruff.formatter.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { RuntimeTemplateService } from './services/runtime-template.service.js';
@@ -100,8 +106,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
         typesFileParts.typesModuleService,
       ),
       clientSecurityService: clientServices.clientSecurityService,
-      runtimeFilesService: new RuntimeFilesService(),
-      runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
+      ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
     },
     new PythonLanguageProfile(
       modelNamingService,
@@ -125,22 +130,79 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
  * @returns the method writer.
  */
 function createResourceMethodService(parts: ITypesFileParts): ResourceMethodService {
-  const { pythonAnnotationService, pythonLayoutService, pythonNamingService } = parts;
-  const uploadBodyService = new UploadBodyService();
   return new ResourceMethodService(
-    new ResourceMethodPartsService(pythonAnnotationService, pythonLayoutService, {
-      resourceStreamPartsService: new ResourceStreamPartsService(
-        pythonAnnotationService,
-        pythonNamingService,
-      ),
-      uploadBodyService,
-      resourcePagePartsService: new ResourcePagePartsService(
-        pythonAnnotationService,
-        pythonNamingService,
-      ),
-    }),
-    uploadBodyService,
+    createResourceMethodPartsService(parts),
+    new UploadBodyService(),
   );
+}
+
+/**
+ * Wires the runtime readers and the generated-test writer (task 421), whose templates the runtime
+ * reader reads; the test writer has its own method reader and value deriver.
+ *
+ * @param parts - the `types/` services, whose layout and naming services it shares.
+ * @param modelFileService - maps the written models by name.
+ * @param modelNamingService - singularises a resource's name and words an option's placeholder.
+ * @returns the runtime reader, the template filler and the test suite writer.
+ */
+function createRuntimeParts(
+  parts: ITypesFileParts,
+  modelFileService: ModelFileService,
+  modelNamingService: ModelNamingService,
+): Pick<
+  IPythonWriterParts,
+  'runtimeFilesService' | 'runtimeTemplateService' | 'pythonTestFileService'
+> {
+  return {
+    runtimeFilesService: new RuntimeFilesService(),
+    runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
+    pythonTestFileService: new PythonTestFileService({
+      pythonLayoutService: parts.pythonLayoutService,
+      modelFileService,
+      pythonMethodTestService: new PythonMethodTestService(
+        createResourceMethodPartsService(parts),
+        new PythonTestArgumentsService(createTestValueService(parts.pythonNamingService)),
+      ),
+      modelNamingService,
+    }),
+  };
+}
+
+/**
+ * Wires the generated tests' value deriver: the scalar rules, shared with its example checks.
+ *
+ * @param pythonNamingService - names a dict key as the params `TypedDict` declares it.
+ * @returns the value deriver.
+ */
+function createTestValueService(pythonNamingService: PythonNamingService): PythonTestValueService {
+  const pythonScalarValueService = new PythonScalarValueService();
+  return new PythonTestValueService(
+    pythonNamingService,
+    pythonScalarValueService,
+    new PythonTestExampleService(pythonScalarValueService),
+  );
+}
+
+/**
+ * Wires the resource method reader and its stream, upload and page readers, which the method writer
+ * and the generated tests (task 421) each read a method with.
+ *
+ * @param parts - the `types/` services, whose annotation, layout and naming services it shares.
+ * @returns the method reader.
+ */
+function createResourceMethodPartsService(parts: ITypesFileParts): ResourceMethodPartsService {
+  const { pythonAnnotationService, pythonLayoutService, pythonNamingService } = parts;
+  return new ResourceMethodPartsService(pythonAnnotationService, pythonLayoutService, {
+    resourceStreamPartsService: new ResourceStreamPartsService(
+      pythonAnnotationService,
+      pythonNamingService,
+    ),
+    uploadBodyService: new UploadBodyService(),
+    resourcePagePartsService: new ResourcePagePartsService(
+      pythonAnnotationService,
+      pythonNamingService,
+    ),
+  });
 }
 
 /**

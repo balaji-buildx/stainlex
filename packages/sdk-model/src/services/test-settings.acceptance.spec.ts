@@ -114,6 +114,28 @@ describe('the generated tests settings (F35, M2c task 121)', () => {
     expect(listSkipReasons(build)[1]).toEqual(['create', null]);
   });
 
+  it('reads the Python reason from the string form, else the map’s python entry (M5a task 421)', async () => {
+    const pythonReasons = async (createLines: string[]): Promise<Array<string | null>> =>
+      (await buildWith([], createLines)).model.resources[0]?.methods.map(
+        ({ pythonSkipTestReason }) => pythonSkipTestReason,
+      ) ?? [];
+
+    expect(await pythonReasons(['        skip_test_reason: needs fixtures'])).toEqual([
+      null,
+      'needs fixtures',
+    ]);
+    expect(
+      await pythonReasons([
+        '        skip_test_reason:',
+        '          python: python only',
+        '          typescript: TypeScript only',
+      ]),
+    ).toEqual([null, 'python only']);
+    expect(
+      await pythonReasons(['        skip_test_reason:', '          typescript: TypeScript only']),
+    ).toEqual([null, null]);
+  });
+
   it('disable_mock_tests turns every mock test off', async () => {
     const build = await buildWith(['  disable_mock_tests: true']);
 

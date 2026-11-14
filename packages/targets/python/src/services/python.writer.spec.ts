@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, `x` when it is executable, a NUL, in
  * path order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '04ddf2442284aaf79bd9ee13352de98303464653f4175a4b0e15272a0075233e';
+const pinnedOutputSha256 = '35614b38e6e601b2f04327c5eb46e17903788254e56b626d6248cebe25dcae1c';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -111,6 +111,12 @@ describe('PythonWriter', () => {
       'src/acme/resources/cards.py',
       'src/acme/types/__init__.py',
       'src/acme/types/card.py',
+      'tests/__init__.py',
+      'tests/api_resources/__init__.py',
+      'tests/api_resources/test_cards.py',
+      'tests/conftest.py',
+      'tests/test_client.py',
+      'tests/utils.py',
     ]);
   });
 

@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: Python generated-test fixture
+  version: 1.0.0
+paths:
+  /cards:
+    post:
+      operationId: createCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - tags
+                - metadata
+              properties:
+                name:
+                  type: string
+                  minLength: 12
+                tags:
+                  type: array
+                  minItems: 2
+                  items:
+                    type: string
+                metadata:
+                  $ref: '#/components/schemas/CardMetadata'
+                limit:
+                  type: number
+                  exclusiveMinimum: true
+                  minimum: 0
+                kind:
+                  anyOf:
+                    - type: string
+                      enum: [physical, virtual]
+                    - type: integer
+                issued_at:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: The created card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/search:
+    get:
+      operationId: searchCards
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [active, closed]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 5
+            maximum: 50
+      responses:
+        '200':
+          description: The first matching card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}:
+    delete:
+      operationId: removeCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The removed card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/archive:
+    post:
+      operationId: archiveCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Archived, with no content.
+  /accounts/{account_id}/cards/{card_id}:
+    get:
+      operationId: getAccountCard
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+components:
+  schemas:
+    Card:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    CardMetadata:
+      type: object
+      required:
+        - region
+      properties:
+        region:
+          type: string
+          enum: [eu, us]
+        note:
+          type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []

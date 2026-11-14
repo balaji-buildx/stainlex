@@ -63,3 +63,11 @@ Commit: `refactor(writer-kit): the test-value deriver behind a type-reader port`
 The Python renderer for the deriver replaces `PythonScalarValueService`'s partial port, and lifts 421's fail-safe
 omissions for the rules the deriver now covers. Test: the Prism-backed pytest proof over a fixture that uses each
 rule. Commit: `feat(target-python): test values through the writer-kit deriver`.
+Carried from 421's re-review 1 (rulings under ON-67):
+- the `objectConstraints` refusal: undeclared required names, required alternatives, `minProperties` and
+  `maxProperties`, forbidden sets and composed required names;
+- the T15, T16 and T17 skips: query lists of objects, no success response, and `security: [{}]`;
+- format-shape checks on examples. Today a `date-time` example such as `"soon"` is taken as it is, if it passes
+  the other checks;
+- an optional parameter or property with no value refuses the whole method, its plain test included. A model with
+  an optional self-reference therefore loses all its tests. Leave the optional holder out instead, as D4 does.

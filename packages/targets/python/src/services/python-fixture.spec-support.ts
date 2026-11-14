@@ -302,3 +302,31 @@ export function graftWebhooks(
     },
   };
 }
+
+/**
+ * The skeleton's client around a conformance fixture's `files` resource and models. The fixtures
+ * declare no credential, so each method takes the skeleton's security, and the form-urlencoded
+ * `forms` resource, which the writer refuses (F15), is left out.
+ *
+ * @param skeleton - the skeleton fixture's model, which names the client.
+ * @param fixture - the uploads fixture's model.
+ * @returns the model to write.
+ */
+export function graftUploads(skeleton: ISdkModel, fixture: ISdkModel): ISdkModel {
+  const securityAlternatives = skeleton.resources.flatMap(({ methods }) => methods)[0]
+    ?.securityAlternatives;
+  if (securityAlternatives === undefined) {
+    throw new Error('the skeleton has a method');
+  }
+  return {
+    ...skeleton,
+    resources: fixture.resources
+      .filter(({ name }) => name === 'files')
+      .map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({ ...method, securityAlternatives })),
+      })),
+    models: fixture.models,
+    multipartSettings: fixture.multipartSettings,
+  };
+}

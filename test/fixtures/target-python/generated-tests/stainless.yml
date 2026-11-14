@@ -1,0 +1,24 @@
+# The Python writer's generated-test fixture (M5a task 421 fix round 1): two path parameters, a
+# query with an enum and bounds, a JSON body with an object, an anyOf, a list with minItems and a
+# bounded string, a delete and a no-content archive, so the generated suite's values are checked by Prism.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  cards:
+    models: { card: Card, card_metadata: CardMetadata }
+    methods:
+      create: post /cards
+      search: get /cards/search
+      remove: delete /cards/{card_id}
+      archive: post /cards/{card_id}/archive
+  accounts:
+    methods:
+      retrieve_card:
+        endpoint: get /accounts/{account_id}/cards/{card_id}
+        positional_params: [account_id, card_id]
+targets:
+  python: { package_name: acme }
