@@ -1,4 +1,5 @@
-import type { IUnwritableShape, TestValue } from '@stainlex/writer-kit';
+import type { TestValue } from './i-test-value.js';
+import type { IUnwritableShape } from './i-unwritable-shape.js';
 
 /**
  * What deriving one union option against a scratch findings collector gave, kept so the option is

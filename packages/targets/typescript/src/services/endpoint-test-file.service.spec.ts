@@ -23,32 +23,18 @@ import {
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
-import {
-  FieldSelectionService,
-  ObjectVariantService,
-  PatternCharacterService,
-  PatternValueService,
-} from '@stainlex/writer-kit';
 
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
-import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
 import { EndpointTestSkipService } from './endpoint-test-skip.service.js';
-import { ComposedTypeService } from './composed-type.service.js';
-import { ScalarCompositionService } from './scalar-composition.service.js';
-import { IndexSignatureService } from './index-signature.service.js';
-import { LiteralTypeService } from './literal-type.service.js';
-import { ScalarValueService } from './scalar-value.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
-import { TestValueListService } from './test-value-list.service.js';
-import { TestValueObjectService } from './test-value-object.service.js';
 import {
+  testComposedTypeService,
+  testTypePositionService,
+  testValueDeriverService,
   testValueParts as sharedTestValueParts,
   testValueService as sharedTestValueService,
 } from './test-value.spec-support.js';
-import { TestValueService } from './test-value.service.js';
-import { TestValueFindingService } from './test-value-finding.service.js';
-import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -246,37 +232,13 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
 }
 
 describe('EndpointTestFileService', () => {
-  const typePositionService = new TypePositionService(typeScriptNamingService);
-  const composedTypeService = new ComposedTypeService(
-    typePositionService,
-    new IndexSignatureService(),
-    new ScalarCompositionService(),
-  );
-  const testValueParts: ITestValueParts = {
-    typeScriptNamingService,
-    scalarValueService: new ScalarValueService(
-      new LiteralTypeService(),
-      new PatternValueService(new PatternCharacterService()),
-    ),
-    typePositionService,
-    composedTypeService,
-    testValueFindingService: new TestValueFindingService(),
-    fieldSelectionService: new FieldSelectionService(),
-    objectVariantService: new ObjectVariantService(),
-    testValueEntryService: sharedTestValueParts.testValueEntryService,
-    testValueVariantService: sharedTestValueParts.testValueVariantService,
-    testValueMatchService: sharedTestValueParts.testValueMatchService,
-    testValueOmissionService: sharedTestValueParts.testValueOmissionService,
-  };
   const service = new EndpointTestFileService({
     typeScriptNamingService,
-    testValueFindingService: testValueParts.testValueFindingService,
-    testValueService: new TestValueService(
-      testValueParts,
-      new TestValueObjectService(testValueParts),
-      new TestValueListService(testValueParts),
-    ),
-    typePositionService,
+    testValueFindingService: sharedTestValueParts.testValueFindingService,
+    testValueService: sharedTestValueService,
+    testValueDeriverService,
+    typePositionService: testTypePositionService,
+    composedTypeService: testComposedTypeService,
     endpointTestSkipService: new EndpointTestSkipService(),
   });
   const [accounts] = acme.resources;
@@ -557,7 +519,9 @@ describe('EndpointTestFileService configured skips (F35, M2c task 121)', () => {
     typeScriptNamingService,
     testValueFindingService: sharedTestValueParts.testValueFindingService,
     testValueService: sharedTestValueService,
-    typePositionService: sharedTestValueParts.typePositionService,
+    testValueDeriverService,
+    typePositionService: testTypePositionService,
+    composedTypeService: testComposedTypeService,
     endpointTestSkipService: new EndpointTestSkipService(),
   });
   const [firstResource] = acme.resources;

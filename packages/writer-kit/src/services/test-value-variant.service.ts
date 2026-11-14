@@ -1,11 +1,9 @@
 import type { IUnionTypeReference } from '@stainlex/sdk-model';
-import {
-  type IDiscriminatorSetting,
-  type TestValue,
-  TestValueKind,
-  type TestValueOmissionService,
-  UnwritableShapeKind,
-} from '@stainlex/writer-kit';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import { UnwritableShapeKind } from '../enums/unwritable-shape-kind.enum.js';
+import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
+import type { TestValueOmissionService } from './test-value-omission.service.js';
 
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
@@ -206,7 +204,7 @@ export class TestValueVariantService {
   /** Builds the scope a value is matched in: where it is written, and whether the mock coerces it. */
   private toMatchScope(scope: ITestValueScope): ITestValueMatchScope {
     return {
-      typeScope: scope.typeScope,
+      typeReader: scope.typeReader,
       enteredModels: [],
       isCoerced: scope.isCoerced,
       isOneOfExclusive: false,

@@ -1,0 +1,22 @@
+# The writer-kit test-value deriver, read through a reader that knows no target (task 473): bounds,
+# lengths, a pattern, the byte format, items, examples, oneOf exclusivity, a recursion cut, a query
+# list of objects (T15), and operations no mock answers (T16, T17).
+edition: 2026-05-06
+organization: { name: deriver }
+environments: { production: https://api.deriver.example }
+query_settings: { array_format: repeat }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: DERIVER_API_KEY }
+resources:
+  things:
+    models:
+      node: '#/components/schemas/Node'
+    methods:
+      list: get /things
+      create: post /things
+      filter: get /things/filter
+      upgrade: get /things/socket
+      ping: get /things/ping
+targets:
+  typescript: { package_name: deriver }

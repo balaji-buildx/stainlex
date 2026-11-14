@@ -1,5 +1,6 @@
 import type { IArrayTypeReference } from '@stainlex/sdk-model';
-import { type TestValue, TestValueKind } from '@stainlex/writer-kit';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
 
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
@@ -9,9 +10,9 @@ import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
  * the element's value, cut to `maxItems`.
  *
  * @remarks
- * Split out of `TestValueService` (R33). It holds only list rules; the element's own value comes
+ * Split out of `TestValueDeriverService` (R33). It holds only list rules; the element's own value comes
  * from the scope's renderer, so this service never holds the service that uses it, as
- * `TestValueObjectService` does not. Unions stay with `TestValueService` and
+ * `TestValueObjectService` does not. Unions stay with `TestValueDeriverService` and
  * `TestValueVariantService`. Behaviour is unchanged by the split. The name is UNCONFIRMED.
  */
 export class TestValueListService {

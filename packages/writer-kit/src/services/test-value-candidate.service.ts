@@ -6,17 +6,14 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import {
-  type ITestObjectValue,
-  type ITestValueEntry,
-  type TestValue,
-  TestValueKind,
-} from '@stainlex/writer-kit';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
+import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
 
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 import type { ScalarValueService } from './scalar-value.service.js';
-import type { TypePositionService } from './type-position.service.js';
 
 /**
  * The characters appended to a string to take it outside another variant's pattern, in the order
@@ -55,12 +52,8 @@ const mapEntryKey = 'key';
 export class TestValueCandidateService {
   /**
    * @param scalarValueService - derives an enum's first member.
-   * @param typePositionService - names the model a variant is filled from.
    */
-  constructor(
-    private readonly scalarValueService: ScalarValueService,
-    private readonly typePositionService: TypePositionService,
-  ) {}
+  constructor(private readonly scalarValueService: ScalarValueService) {}
 
   /**
    * Lists the candidates for one variant.
@@ -171,8 +164,8 @@ export class TestValueCandidateService {
     if (variantType.kind !== TypeReferenceKind.model) {
       return [];
     }
-    const name = this.typePositionService.resolveModelName(variantType.name, scope.typeScope);
-    return scope.typeScope.definitions.get(name)?.properties ?? [];
+    const name = scope.typeReader.resolveModelName(variantType.name);
+    return scope.typeReader.findDefinition(name)?.properties ?? [];
   }
 
   /** Derives an enum's first member or a constant's value, or `null` for any other type. */

@@ -373,3 +373,9 @@ The process-timeout spec keeps its 3 s limit, on a fake clock (`vi.useFakeTimers
 spec advances once the child has recorded its grandchild. On a real clock a loaded machine could reach 3 s before the
 child had started, so the child's readiness no longer depends on the limit. The fix round of 2026-11-13 replaced a
 first fix that had raised the limit to 15 s, which this amendment's rule forbids.
+
+## Amendment, 2026-11-14 (M5 task 473)
+
+This amends the §1 table; the text above stays as written. A new adapter suffix, `*.test-value-type-reader.ts`, goes
+in `services/`. It holds a target's `ITestValueTypeReader`, the writer-kit port the test-value deriver reads a
+target's types through, for example `typescript.test-value-type-reader.ts`. The placement checker has the row.

@@ -1,4 +1,8 @@
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  testValueShapeOwner,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 /**
  * The feature, and the milestone in the phase 1 plan, that teaches the TypeScript writer each shape
@@ -57,9 +61,9 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.protocolRelativeEnvironment]: 'F10 (phase 2)',
   [UnwritableShapeKind.pathTransportTypeMismatch]: 'F10 (phase 2)',
   [UnwritableShapeKind.nestingDepth]: 'F21 (phase 2)',
-  [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (phase 2)',
+  [UnwritableShapeKind.unsatisfiableComposition]: testValueShapeOwner,
   [UnwritableShapeKind.emptyUnion]: 'F21 (phase 2)',
-  [UnwritableShapeKind.testValue]: 'F35 (phase 2)',
+  [UnwritableShapeKind.testValue]: testValueShapeOwner,
   [UnwritableShapeKind.webSocketPathParameter]: 'F14 (phase 2)',
   [UnwritableShapeKind.webSocketEventShape]: 'F14 (phase 2)',
   [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (phase 2)',

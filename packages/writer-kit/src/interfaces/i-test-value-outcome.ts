@@ -5,7 +5,7 @@ import type { ITestValueOmission } from './i-test-value-omission.js';
  * What is left of a test value, or of what is written from it, once every value with no valid
  * derivation is taken out (`TestValueOmissionService`, T11, D4).
  *
- * @typeParam TResult - what is left: a value, its TypeScript text, the arguments of a call.
+ * @typeParam TResult - what is left: a value, its text in the target, the arguments of a call.
  */
 export interface ITestValueOutcome<TResult> {
   /** What is left; meaningless when `blocking` is not empty. */

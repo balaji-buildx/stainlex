@@ -1,5 +1,5 @@
 import type { IUnionTypeReference } from '@stainlex/sdk-model';
-import type { IComposedTypeSource } from '@stainlex/writer-kit';
+import type { IComposedTypeSource } from './i-composed-type-source.js';
 
 import type { IVariantOption } from './i-variant-option.js';
 

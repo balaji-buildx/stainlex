@@ -55,7 +55,8 @@ const projectRoot = resolveProjectRoot();
  * `typescript.language-profile.ts` (a target's `ILanguageProfile`, M4) and
  * `local.git-host.ts` (the `IGitHost` adapter for a laptop with no forge, M6b) and
  * `npm.registry-publisher.ts` (an `IRegistryPublisher` adapter, M6b task 579) and
- * `gitlab.review-request-host.ts` (an `IReviewRequestHost` adapter, M6b task 593).
+ * `gitlab.review-request-host.ts` (an `IReviewRequestHost` adapter, M6b task 593) and
+ * `typescript.test-value-type-reader.ts` (a target's `ITestValueTypeReader`, M5 task 473).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -79,6 +80,7 @@ const folderBySuffix = [
   { suffix: '.review-request-host.ts', folder: 'services' },
   { suffix: '.surface-reader.ts', folder: 'services' },
   { suffix: '.compatibility-rules.ts', folder: 'services' },
+  { suffix: '.test-value-type-reader.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

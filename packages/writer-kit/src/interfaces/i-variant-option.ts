@@ -1,4 +1,4 @@
-import type { TestValue } from '@stainlex/writer-kit';
+import type { TestValue } from './i-test-value.js';
 import type { ITestValueScope } from './i-test-value-scope.js';
 
 /**

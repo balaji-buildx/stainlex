@@ -16,12 +16,12 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IUnwritableShape, TestValueKind } from '@stainlex/writer-kit';
+import { type ITestValueContext, type IUnwritableShape, TestValueKind } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import {
   buildRequestContext,
+  testValueDeriverService,
   testValueParts,
   testValueService,
 } from './test-value.spec-support.js';
@@ -403,7 +403,7 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
     };
     const subnet = unionOf(true, text(), text());
 
-    expect(testValueService.deriveValue(subnet, 'subnet', context)).toEqual({
+    expect(testValueDeriverService.deriveValue(subnet, 'subnet', context)).toEqual({
       kind: TestValueKind.ambiguous,
       value: { kind: TestValueKind.scalar, value: 'subnet' },
       name: 'subnet',

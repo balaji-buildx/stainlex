@@ -25,6 +25,8 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   type ITestOmittedValue,
+  type ITestValueContext,
+  type ITestValueFindings,
   type IUnwritableShape,
   TestValueKind,
   UnwritableShapeKind,
@@ -32,9 +34,8 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import {
+  readTypes,
   testTypePositionService as typePositionService,
   testValueService as service,
 } from './test-value.spec-support.js';
@@ -85,7 +86,7 @@ async function buildContext(): Promise<ITestValueContext> {
   return {
     includesOptional: true,
     model,
-    typeScope: typePositionService.buildScope(TypePosition.request, model.models),
+    typeReader: readTypes(typePositionService.buildScope(TypePosition.request, model.models)),
     isCoerced: false,
     modelsInProgress: [],
     findings: null,
@@ -315,7 +316,7 @@ describe('TestValueService', () => {
       return {
         ...context,
         model: { ...context.model, models },
-        typeScope: typePositionService.buildScope(TypePosition.request, models),
+        typeReader: readTypes(typePositionService.buildScope(TypePosition.request, models)),
       };
     };
     const composedObject = (overrides: Partial<IObjectTypeReference>): IObjectTypeReference => ({
@@ -413,7 +414,7 @@ describe('TestValueService', () => {
         return {
           ...rest,
           model: { ...model, models },
-          typeScope: typePositionService.buildScope(TypePosition.request, models),
+          typeReader: readTypes(typePositionService.buildScope(TypePosition.request, models)),
         };
       };
       const modelRef = (name: string): IModelTypeReference => ({

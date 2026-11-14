@@ -502,6 +502,16 @@ importers:
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model
+    devDependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
 
 packages:
 

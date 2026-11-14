@@ -4,32 +4,36 @@ import {
   type IPropertyModel,
 } from '@stainlex/sdk-model';
 
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import {
-  describeEmptyRequiredForm,
-  describeRenamedMultipartPart,
   describeUnservedResponse,
+  isStreamRead,
 } from '../constants/mock-unserved-operation.constant.js';
-import { isStreamRead } from '../constants/streaming-method.constant.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
-import {
-  type IScalarComposition,
-  type ITestOmittedValue,
-  type TestValue,
-  TestValueKind,
-  UnwritableSdkModelException,
-  UnwritableShapeKind,
-} from '@stainlex/writer-kit';
+import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
+import { testValueShapeOwner } from '../constants/test-value-shape-owner.constant.js';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import { UnwritableShapeKind } from '../enums/unwritable-shape-kind.enum.js';
+import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
+import type { ITargetWarning } from '../interfaces/i-target-warning.js';
+import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
+import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
+import type { IUnwritableShape } from '../interfaces/i-unwritable-shape.js';
 
 /**
- * Records the values `TestValueService` cannot give as findings for the unwritable-shape finder,
- * which runs the same render the writer runs, and throws when a test is being written.
+ * Records the values `TestValueDeriverService` cannot give as findings for the unwritable-shape
+ * finder, which runs the same render the writer runs, and throws when a test is being written; and
+ * describes a value with no valid derivation as the `Test/ValueOmitted` warning.
  *
  * @remarks
  * Stateless: every method reads only what it is given.
  */
 export class TestValueFindingService {
+  /**
+   * @param target - the target whose tests take the values, which an exception names.
+   */
+  constructor(private readonly target: string) {}
+
   /**
    * Gives a composition no one value satisfies. A scalar composed with an object, array, union or
    * model part has no valid derivation (T11, D4; F35, task 124): it is a value that is left out of
@@ -37,7 +41,7 @@ export class TestValueFindingService {
    * warning, as every other value with no valid derivation is. Any other refusal is still
    * recorded as an `unsatisfiableComposition` finding when the finder runs this render, and gives
    * `{}`, which no test uses. The caller has already resolved the composition
-   * (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given rather than
+   * (`ITestValueTypeReader.resolveScalarComposition`), so its refusal is used as given rather than
    * resolved again. A test being written throws for a recorded one instead: the finder refuses the
    * shape first, so reaching it there is a bug. Both rules are stainlex's own, UNCONFIRMED against
    * Stainless.
@@ -66,13 +70,13 @@ export class TestValueFindingService {
     const { findings } = context;
     if (findings === null) {
       throw new UnwritableSdkModelException(
-        typescriptTarget,
+        this.target,
         'a composition of scalars',
         `${reason}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
       );
     }
     findings.shapes.push(
-      toUnwritableShape(
+      this.toTestValueShape(
         UnwritableShapeKind.unsatisfiableComposition,
         findings.specPointer,
         `${findings.subject}: ${reason}, so no test value satisfies every part`,
@@ -116,19 +120,24 @@ export class TestValueFindingService {
   /**
    * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
    * with no valid derivation that skips its tests and is named `the operation`
-   * (`describeOperationSkip`); an empty required form skips only the test with required params.
+   * (`describeOperationSkip`), or whose success body the mock cannot serve
+   * (`describeUnservedResponse`); else the target's own reason, which its runtime's encoding gives.
    *
    * @param method - the method under test.
    * @param context - where the findings are collected, which names the subject; none on the writer
    *   pass.
+   * @param targetReason - why the target's runtime cannot send this operation's request as the spec
+   *   declares it, worded to follow `is`, checked after the reasons every target shares; `null` for
+   *   none.
    * @returns the value, or `null` when the operation's tests can run.
    */
-  findOperationSkip(method: IMethodModel, context: ITestValueContext): ITestOmittedValue | null {
+  findOperationSkip(
+    method: IMethodModel,
+    context: ITestValueContext,
+    targetReason: string | null,
+  ): ITestOmittedValue | null {
     const reason =
-      this.describeOperationSkip(method) ??
-      describeUnservedResponse(method) ??
-      describeRenamedMultipartPart(method, context.model) ??
-      describeEmptyRequiredForm(method, context.includesOptional);
+      this.describeOperationSkip(method) ?? describeUnservedResponse(method) ?? targetReason;
     return reason === null ? null : this.toOmittedValue('the operation', reason, context);
   }
 
@@ -167,19 +176,45 @@ export class TestValueFindingService {
     const { findings } = context;
     if (findings === null) {
       throw new UnwritableSdkModelException(
-        typescriptTarget,
+        this.target,
         `a test value for ${name}`,
         `${reason}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
       );
     }
     findings.shapes.push(
-      toUnwritableShape(
+      this.toTestValueShape(
         UnwritableShapeKind.testValue,
         findings.specPointer,
         `${findings.subject}: ${name} is ${reason}, so no test value satisfies the spec`,
       ),
     );
     return null;
+  }
+
+  /**
+   * Describes a value with no valid derivation, and what was done about it, as the stainlex-only
+   * Warning `Test/ValueOmitted` (T11, D4).
+   *
+   * @param cause - the value.
+   * @param consequence - what was done: the test is skipped, or an entry is left out of it.
+   * @returns the warning, at the value's spec node.
+   */
+  toOmissionWarning(cause: ITestOmittedValue, consequence: string): ITargetWarning {
+    const { name, reason, subject, specPointer } = cause;
+    return {
+      code: testValueOmittedCode,
+      specPointer,
+      description: `${subject ?? name}: ${consequence}, because ${name} is ${reason}`,
+    };
+  }
+
+  /** Builds a shape the deriver records, owned by F35 (`testValueShapeOwner`). */
+  private toTestValueShape(
+    kind: UnwritableShapeKind,
+    specPointer: string | null,
+    description: string,
+  ): IUnwritableShape {
+    return { kind, specPointer, configKeyPath: null, owner: testValueShapeOwner, description };
   }
 
   /**
@@ -194,10 +229,9 @@ export class TestValueFindingService {
    * An operation whose success response is read as a stream, an event stream or JSON Lines (F14), is
    * one the mock has no serializer for (Prism answers 500, "Cannot find serializer"), so its tests
    * are skipped too (M2b task 73), as is one whose success body Prism has no serializer for and no
-   * string to send (`describeUnservedResponse`, task 138). `findOperationSkip` also skips a multipart
-   * body whose required part the runtime renames (`describeRenamedMultipartPart`) and, in the test
-   * with only required params, a required form body sent empty (`describeEmptyRequiredForm`).
-   * Whether Stainless skips any of them is UNCONFIRMED.
+   * string to send (`describeUnservedResponse`, task 138). `findOperationSkip` then takes the
+   * target's own reason (TypeScript's: a multipart part its runtime renames, or a required form body
+   * sent empty). Whether Stainless skips any of them is UNCONFIRMED.
    *
    * @returns the reason, or `null` when the operation's tests can run.
    */

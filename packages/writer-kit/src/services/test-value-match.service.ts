@@ -8,16 +8,13 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import {
-  type IComposedTypeSource,
-  type ITestObjectValue,
-  type ScalarMatchService,
-  type TestValue,
-  TestValueKind,
-} from '@stainlex/writer-kit';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
+import type { ScalarMatchService } from './scalar-match.service.js';
 
 import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
-import type { TypePositionService } from './type-position.service.js';
 
 /**
  * Decides whether a structured test value may satisfy a type, as the generated tests' mock server
@@ -39,13 +36,9 @@ import type { TypePositionService } from './type-position.service.js';
  */
 export class TestValueMatchService {
   /**
-   * @param typePositionService - names the model a reference is checked against.
    * @param scalarMatchService - judges a scalar against a primitive, an enum or a constant.
    */
-  constructor(
-    private readonly typePositionService: TypePositionService,
-    private readonly scalarMatchService: ScalarMatchService,
-  ) {}
+  constructor(private readonly scalarMatchService: ScalarMatchService) {}
 
   /**
    * Whether a value may satisfy a type.
@@ -75,7 +68,7 @@ export class TestValueMatchService {
    * refuses an example that is valid but can accept one that matches no variant when exactly one
    * unjudgeable variant stands in for it.
    *
-   * The example is written into the test as it is, so it must also match as the TypeScript type the
+   * The example is written into the test as it is, so it must also match as the target's type the
    * literal is written against accepts it (M2c task 138): without coercion, because a coerced
    * parameter's mock accepts `true` or `1689520412000` for a `string` and `'true'` for a `boolean`;
    * and with no key the type does not write (`isExcessPropertyRefused`), because the mock accepts a
@@ -238,13 +231,12 @@ export class TestValueMatchService {
         return !property.isRequired || property.isReadOnly;
       }
       const isWritten =
-        !matchScope.isExcessPropertyRefused ||
-        this.typePositionService.isPropertyWritten(property, matchScope.typeScope);
+        !matchScope.isExcessPropertyRefused || matchScope.typeReader.isPropertyWritten(property);
       return isWritten && this.matches(entry.value, property.type, matchScope);
     });
     const arePartsHeld =
-      this.typePositionService
-        .resolveComposedModels(source.composedModels, matchScope.typeScope)
+      matchScope.typeReader
+        .resolveComposedModels(source.composedModels)
         .every((model) => this.matchesModel(value, model, matchScope)) &&
       source.unmergedTypes.every((part) => this.matches(value, part, matchScope));
     return (
@@ -261,7 +253,7 @@ export class TestValueMatchService {
   /**
    * Checks the entries no property declares: none may be there when the object is closed (D3 I3),
    * or when excess properties are refused and the object is its own properties alone with no typed
-   * `additionalProperties`, so its TypeScript type has no index signature; else each must satisfy a
+   * `additionalProperties`, so its type (in TypeScript) has no index signature; else each must satisfy a
    * typed `additionalProperties`, only for an object that composes no other part, whose own
    * properties are then all it declares.
    */
@@ -318,22 +310,22 @@ export class TestValueMatchService {
   /**
    * Checks a value against a declared model, as the test value fills it: the params model or the
    * Param form in a request scope, then the model's fields in the scope its declaration writes them
-   * in (`TypePositionService.resolveFieldScope`).
+   * in (`ITestValueTypeReader.resolveFieldReader`).
    */
   private matchesModel(
     value: TestValue,
     reference: IModelTypeReference,
     matchScope: ITestValueMatchScope,
   ): boolean {
-    const { typeScope, enteredModels } = matchScope;
-    const name = this.typePositionService.resolveModelName(reference.name, typeScope);
-    const definition = typeScope.definitions.get(name);
+    const { typeReader, enteredModels } = matchScope;
+    const name = typeReader.resolveModelName(reference.name);
+    const definition = typeReader.findDefinition(name);
     if (definition === undefined || enteredModels.includes(name)) {
       return true;
     }
     const inside: ITestValueMatchScope = {
       ...matchScope,
-      typeScope: this.typePositionService.resolveFieldScope(reference.name, typeScope),
+      typeReader: typeReader.resolveFieldReader(reference.name),
       enteredModels: [...enteredModels, name],
     };
     if (definition.aliasOf !== null) {

@@ -11,7 +11,12 @@ import { type ITargetWarning, type IUnwritableShape, TestValueKind } from '@stai
 import { describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
+import {
+  buildRequestContext,
+  findMethod,
+  testValueDeriverService,
+  testValueService,
+} from './test-value.spec-support.js';
 
 /** A test value as written, and the kind of its structured value. */
 interface IDerivedValue {
@@ -484,7 +489,7 @@ describe('an object beside a oneOf of declared models no candidate makes exclusi
     const context = buildRequestContext(model, false);
     return {
       text: testValueService.renderValue(value.type, 'value', context),
-      kind: testValueService.deriveValue(value.type, 'value', context)?.kind ?? null,
+      kind: testValueDeriverService.deriveValue(value.type, 'value', context)?.kind ?? null,
     };
   }
 
@@ -532,7 +537,7 @@ describe('a params object body with minProperties (T4)', () => {
     const method = findMethod(model, 'create');
 
     expect(
-      testValueService
+      testValueDeriverService
         .selectParamsFields(
           method.parameters,
           method.paramsObjectConstraints,

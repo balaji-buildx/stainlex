@@ -3,14 +3,12 @@ import {
   type IModelTypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import {
-  type IComposedTypeSource,
-  type IDiscriminatorSetting,
-  type ITestValueEntry,
-  type IUnionPart,
-  type TestValue,
-  TestValueKind,
-} from '@stainlex/writer-kit';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
+import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
+import type { IUnionPart } from '../interfaces/i-union-part.js';
 
 import type { ITestEntryCollection } from '../interfaces/i-test-entry-collection.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
@@ -22,16 +20,16 @@ import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
  * the models it composes and of the parts no object can merge (F35).
  *
  * @remarks
- * This is the object half of `TestValueService`. The two recurse into each other (an object's
+ * This is the object half of `TestValueDeriverService`. The two recurse into each other (an object's
  * property is any type, and a union's variant is an object), so this service calls back into
- * `scope.renderer.deriveValue` for every property, and `TestValueService` calls `deriveObject`,
+ * `scope.renderer.deriveValue` for every property, and `TestValueDeriverService` calls `deriveObject`,
  * `deriveModel` and `collectComposedEntries` for the object-shaped types. Rules about what an
  * object's entries are (which properties, which key wins, how many fields) belong here; rules about
- * which value a scalar, list or union takes belong in `TestValueService` and
+ * which value a scalar, list or union takes belong in `TestValueDeriverService` and
  * `TestValueVariantService`.
  *
- * It does not depend on `TestValueService`: the writer that gives each property its value rides in
- * the `ITestValueScope` passed to every call, as `ITypeRenderer` does for `LiteralTypeService`.
+ * It does not depend on `TestValueDeriverService`: the writer that gives each property its value rides in
+ * the `ITestValueScope` passed to every call.
  * Entries are keyed by wire name, which the writer cases as property keys (T8a).
  */
 export class TestValueObjectService {
@@ -60,7 +58,7 @@ export class TestValueObjectService {
    * Derives an object of the properties that are required, or all of them, the values of the models
    * it composes, and the discriminator property when one is set. A composition that adds no entry
    * and whose parts are scalars takes the value of the type it is, the intersection of those
-   * scalars: the one value `ComposedTypeService.resolveScalarComposition` proves.
+   * scalars: the one value `ITestValueTypeReader.resolveScalarComposition` proves.
    */
   deriveObject(
     source: IComposedTypeSource,
@@ -91,7 +89,7 @@ export class TestValueObjectService {
 
   /**
    * Gives an object's entries as its value, or, for a composition that adds no entry and whose parts
-   * are scalars, the value of the one scalar `ComposedTypeService.resolveScalarComposition` proves.
+   * are scalars, the value of the one scalar `ITestValueTypeReader.resolveScalarComposition` proves.
    */
   private resolveComposedValue(
     source: IComposedTypeSource,
@@ -104,7 +102,7 @@ export class TestValueObjectService {
     if (entries.length > 0 && isPlainObject) {
       return object;
     }
-    const scalar = this.parts.composedTypeService.resolveScalarComposition(source, scope.typeScope);
+    const scalar = scope.typeReader.resolveScalarComposition(source);
     if (scalar === null) {
       return object;
     }
@@ -132,14 +130,14 @@ export class TestValueObjectService {
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
   ): TestValue | null {
-    const name = this.parts.typePositionService.resolveModelName(reference.name, scope.typeScope);
+    const name = scope.typeReader.resolveModelName(reference.name);
     if (scope.modelsInProgress.includes(name)) {
       return reference.isNullable ? { kind: TestValueKind.scalar, value: null } : null;
     }
-    const definition: IModelDefinition | undefined = scope.typeScope.definitions.get(name);
+    const definition: IModelDefinition | undefined = scope.typeReader.findDefinition(name);
     const authored = {
       ...scope,
-      typeScope: this.parts.typePositionService.resolveFieldScope(reference.name, scope.typeScope),
+      typeReader: scope.typeReader.resolveFieldReader(reference.name),
     };
     const aliasOf = definition?.aliasOf ?? null;
     if (aliasOf !== null) {
@@ -342,14 +340,13 @@ export class TestValueObjectService {
     requiredNames: readonly string[],
   ): ITestEntryCollection {
     const collection: ITestEntryCollection = { entries: new Map(), marks: [], omissions: [] };
-    const { typePositionService } = this.parts;
     for (const reference of composedModels) {
-      const name = typePositionService.resolveModelName(reference.name, scope.typeScope);
-      const definition = scope.typeScope.definitions.get(name);
+      const name = scope.typeReader.resolveModelName(reference.name);
+      const definition = scope.typeReader.findDefinition(name);
       if (definition !== undefined && !scope.modelsInProgress.includes(name)) {
         const insideModel = {
           ...scope,
-          typeScope: typePositionService.resolveFieldScope(reference.name, scope.typeScope),
+          typeReader: scope.typeReader.resolveFieldReader(reference.name),
           modelsInProgress: [...scope.modelsInProgress, name],
           findings: this.locateFindings(scope.findings, definition),
         };

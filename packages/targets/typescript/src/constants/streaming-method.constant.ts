@@ -4,7 +4,6 @@ import {
   type IParameterModel,
   type IStreamingHandlerModel,
   isParamsField,
-  ResponseKind,
   StreamingAction,
   StreamFormat,
 } from '@stainlex/sdk-model';
@@ -101,13 +100,3 @@ export const findWrittenDiscriminator = (method: IMethodModel): IParameterModel 
   const discriminator = findWrittenStreaming(method)?.paramDiscriminator ?? null;
   return discriminator === null ? undefined : findDiscriminatorField(method, discriminator);
 };
-
-/**
- * Whether a method's success response is read as a stream, an event stream or JSON Lines (F14),
- * which the mock server has no serializer for.
- *
- * @param method - the method.
- * @returns `true` for an `sse` or `jsonl` response kind.
- */
-export const isStreamRead = ({ responseKind }: IMethodModel): boolean =>
-  responseKind === ResponseKind.sse || responseKind === ResponseKind.jsonl;

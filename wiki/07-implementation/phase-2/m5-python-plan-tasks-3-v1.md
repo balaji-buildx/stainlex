@@ -74,8 +74,8 @@ Commit: `refactor(writer-kit): the test-value deriver behind a type-reader port`
     `FieldSelectionService`, `ObjectVariantService`).
   - Example validation and `oneOf` exclusivity (`TestValueMatchService`, `TestValueCandidateService`,
     `TestValueVariantService`).
-- **D4 omission.** `TestValueOmissionService`, which also gains the `Test/ValueOmitted` warning
-  (`toOmissionWarning`, `describeBlockingValue`, `testValueOmittedCode`).
+- **D4 omission.** `TestValueOmissionService`. The `Test/ValueOmitted` warning (`toOmissionWarning`,
+  `testValueOmittedCode`) moves to `TestValueFindingService`, which the endpoint writer already holds.
 - **Findings and skips.** `TestValueFindingService` with the operation skips:
   - T16, an operation with no success response or with `101`;
   - T17, `{}`-only security;
@@ -107,8 +107,10 @@ Commit: `refactor(writer-kit): the test-value deriver behind a type-reader port`
   - the option placeholder (`toTitleWords`);
   - the TypeScript text of a value.
 - **TS runtime skips.** These skips describe the TS runtime's encoding: a renamed multipart part and an empty
-  required form. TS checks them after writer-kit's skips, in today's order.
-- **Skipped-test text.** `EndpointTestSkipService` keeps the skipped-test text and the configured reason.
+  required form. TS passes them to `findOperationSkip` as its `targetReason` (`describeRuntimeSkip`), which is
+  checked after writer-kit's skips, in today's order.
+- **Skipped-test text.** `EndpointTestSkipService` keeps the skipped-test text, `describeBlockingValue` and the
+  configured reason.
 
 *Not in this task:* no Python reader or renderer (task 474). Every TS output stays byte-identical.
 

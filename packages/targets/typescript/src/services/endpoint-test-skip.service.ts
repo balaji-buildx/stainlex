@@ -1,9 +1,5 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
-import {
-  type ITargetWarning,
-  type ITestOmittedValue,
-  testValueOmittedCode,
-} from '@stainlex/writer-kit';
+import type { ITestOmittedValue } from '@stainlex/writer-kit';
 
 /** The comment a test carries when `settings.disable_mock_tests` skips it (UNCONFIRMED wording). */
 const mockTestsDisabledReason = 'mock server tests are disabled';
@@ -13,8 +9,8 @@ const lineBreakPattern = /\s*[\n\r\u2028\u2029]\s*/g;
 
 /**
  * Writes an endpoint test that is generated as skipped (F35), in the one form every skip shares: a
- * `// skipped: <reason>` comment above `test.skip`; decides which tests the config skips; and
- * describes what a value with no valid derivation skips or leaves out, as a warning.
+ * `// skipped: <reason>` comment above `test.skip`; decides which tests the config skips. The
+ * `Test/ValueOmitted` warning is the writer-kit `TestValueFindingService`'s.
  *
  * @remarks
  * One renderer, so a value with no valid derivation (T11, D4a), an operation no mock answers with
@@ -51,23 +47,6 @@ export class EndpointTestSkipService {
    */
   describeBlockingValue(cause: ITestOmittedValue): string {
     return `${cause.name} is ${cause.reason}`;
-  }
-
-  /**
-   * Describes a value with no valid derivation, and what was done about it, as the stainlex-only
-   * Warning `Test/ValueOmitted` (T11, D4).
-   *
-   * @param cause - the value.
-   * @param consequence - what was done: the test is skipped, or an entry is left out of it.
-   * @returns the warning, at the value's spec node.
-   */
-  toOmissionWarning(cause: ITestOmittedValue, consequence: string): ITargetWarning {
-    const { name, reason, subject, specPointer } = cause;
-    return {
-      code: testValueOmittedCode,
-      specPointer,
-      description: `${subject ?? name}: ${consequence}, because ${name} is ${reason}`,
-    };
   }
 
   /**

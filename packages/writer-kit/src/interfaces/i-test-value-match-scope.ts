@@ -1,9 +1,9 @@
-import type { ITypeScope } from './i-type-scope.js';
+import type { ITestValueTypeReader } from '../ports/test-value-type-reader.port.js';
 
 /** What `TestValueMatchService` judges a value in, besides the value and the type (T8b). */
 export interface ITestValueMatchScope {
-  /** Where the value is written, which names the declared models. */
-  typeScope: ITypeScope;
+  /** Reads the types where the value is written, which names the declared models. */
+  typeReader: ITestValueTypeReader;
   /**
    * The models entered on the way without the value going deeper, which a model met again is judged
    * to match, so a model that composes itself ends.
@@ -22,9 +22,9 @@ export interface ITestValueMatchScope {
    */
   isOneOfExclusive: boolean;
   /**
-   * Whether an object may hold only the keys its TypeScript type writes, as the excess-property
+   * Whether an object may hold only the keys the target's type writes, as the excess-property
    * check of an object literal requires: no property the position leaves out (a `readOnly` one in a
-   * request, `TypePositionService.isPropertyWritten`) and no key an object of its own properties
+   * request, `ITestValueTypeReader.isPropertyWritten`) and no key an object of its own properties
    * alone declares without typed extra properties. The mock accepts both, so only a spec example,
    * written as it is, is judged with `true` (M2c task 138); a derived value never holds such a key.
    */

@@ -1,7 +1,7 @@
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import type { IUnwritableShape } from './i-unwritable-shape.js';
 
 /**
- * Where `TestValueService` records the shapes it cannot give a value, instead of throwing, when the
+ * Where `TestValueDeriverService` records the shapes it cannot give a value, instead of throwing, when the
  * finder runs the same render the writer runs.
  */
 export interface ITestValueFindings {

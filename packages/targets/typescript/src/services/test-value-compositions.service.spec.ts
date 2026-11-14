@@ -8,67 +8,23 @@ import {
   type IArrayTypeReference,
   type IEnumTypeReference,
   type IObjectTypeReference,
-  ModelNamingService,
   PrimitiveKind,
   TypeReferenceKind,
   createSdkModelModule,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  FieldSelectionService,
-  ObjectVariantService,
-  PatternCharacterService,
-  PatternValueService,
-} from '@stainlex/writer-kit';
+import type { ITestValueContext } from '@stainlex/writer-kit';
 
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import { ComposedTypeService } from './composed-type.service.js';
-import { IndexSignatureService } from './index-signature.service.js';
-import { LiteralTypeService } from './literal-type.service.js';
-import { ScalarCompositionService } from './scalar-composition.service.js';
-import { ScalarValueService } from './scalar-value.service.js';
-import { TestValueFindingService } from './test-value-finding.service.js';
-import { TestValueListService } from './test-value-list.service.js';
-import { TestValueObjectService } from './test-value-object.service.js';
-import { testValueParts } from './test-value.spec-support.js';
-import { TestValueService } from './test-value.service.js';
-import { TypePositionService } from './type-position.service.js';
-import { TypeScriptNamingService } from './typescript-naming.service.js';
+import {
+  readTypes,
+  testTypePositionService as typePositionService,
+  testValueService as service,
+} from './test-value.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/test-values/', import.meta.url),
-);
-const typePositionService = new TypePositionService(
-  new TypeScriptNamingService(new ModelNamingService()),
-);
-const composedTypeService = new ComposedTypeService(
-  typePositionService,
-  new IndexSignatureService(),
-  new ScalarCompositionService(),
-);
-const parts: ITestValueParts = {
-  typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
-  scalarValueService: new ScalarValueService(
-    new LiteralTypeService(),
-    new PatternValueService(new PatternCharacterService()),
-  ),
-  typePositionService,
-  composedTypeService,
-  testValueFindingService: new TestValueFindingService(),
-  fieldSelectionService: new FieldSelectionService(),
-  objectVariantService: new ObjectVariantService(),
-  testValueEntryService: testValueParts.testValueEntryService,
-  testValueVariantService: testValueParts.testValueVariantService,
-  testValueMatchService: testValueParts.testValueMatchService,
-  testValueOmissionService: testValueParts.testValueOmissionService,
-};
-const service = new TestValueService(
-  parts,
-  new TestValueObjectService(parts),
-  new TestValueListService(parts),
 );
 
 /** Builds the SDK model of the test-values fixture, for a context that finds no shape. */
@@ -110,7 +66,7 @@ async function buildContext(): Promise<ITestValueContext> {
   return {
     includesOptional: true,
     model,
-    typeScope: typePositionService.buildScope(TypePosition.request, model.models),
+    typeReader: readTypes(typePositionService.buildScope(TypePosition.request, model.models)),
     isCoerced: false,
     modelsInProgress: [],
     findings: null,

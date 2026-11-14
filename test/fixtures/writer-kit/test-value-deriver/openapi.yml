@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info: { title: Deriver API, version: 1.0.0 }
+security: [{ apiKey: [] }]
+paths:
+  /things:
+    get:
+      operationId: listThings
+      parameters:
+        - { name: limit, in: query, required: true, schema: { type: integer, minimum: 5, maximum: 50 } }
+        - { name: ratio, in: query, required: true, schema: { type: number, exclusiveMinimum: 0, exclusiveMaximum: 1 } }
+        - { name: label, in: query, required: true, schema: { type: string, minLength: 12 } }
+        - { name: code, in: query, required: true, schema: { type: string, pattern: '^[A-Z]{3}-\d{4}$' } }
+        - { name: blob, in: query, required: true, schema: { type: string, format: byte, minLength: 5 } }
+        - { name: tags, in: query, required: true, schema: { type: array, minItems: 2, items: { type: string } } }
+        - { name: region, in: query, required: true, schema: { type: string, example: eu-west-1 } }
+        - { name: short, in: query, required: true, schema: { type: string, maxLength: 5, example: far-too-long } }
+      responses:
+        '204': { description: Listed. }
+    post:
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shape, node]
+              properties:
+                shape:
+                  oneOf:
+                    - { type: string }
+                    - { type: string, format: email }
+                node: { $ref: '#/components/schemas/Node' }
+      responses:
+        '204': { description: Created. }
+  /things/filter:
+    get:
+      operationId: filterThings
+      parameters:
+        - name: where
+          in: query
+          required: true
+          schema: { type: array, items: { type: object, required: [field], properties: { field: { type: string } } } }
+      responses:
+        '204': { description: Filtered. }
+  /things/socket:
+    get:
+      operationId: upgradeThing
+      responses:
+        '101': { description: Switching protocols. }
+  /things/ping:
+    get:
+      operationId: pingThings
+      security: [{}]
+      responses:
+        '204': { description: Pinged. }
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: X-Api-Key }
+  schemas:
+    Node:
+      type: object
+      required: [name, child]
+      properties:
+        name: { type: string }
+        child: { $ref: '#/components/schemas/Node' }

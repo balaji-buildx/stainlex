@@ -6,14 +6,13 @@ import {
   noValueConstraints,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
-import { PatternCharacterService, PatternValueService } from '@stainlex/writer-kit';
-
-import { LiteralTypeService } from './literal-type.service.js';
+import { PatternCharacterService } from './pattern-character.service.js';
+import { PatternValueService } from './pattern-value.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 
 const service = new ScalarValueService(
-  new LiteralTypeService(),
   new PatternValueService(new PatternCharacterService()),
+  'typescript',
 );
 
 /** Builds a primitive with a format and constraints. */

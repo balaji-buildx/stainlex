@@ -5,16 +5,11 @@ import {
   PrimitiveKind,
   noValueConstraints,
 } from '@stainlex/sdk-model';
-import {
-  type ITestFileValue,
-  PatternFailure,
-  type PatternValueService,
-  TestValueKind,
-  UnwritableSdkModelException,
-} from '@stainlex/writer-kit';
-
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import type { LiteralTypeService } from './literal-type.service.js';
+import { PatternFailure } from '../enums/pattern-failure.enum.js';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
+import type { PatternValueService } from './pattern-value.service.js';
 
 /**
  * The values the generated tests send for a string with a format, which are stainlex's own: a test
@@ -48,12 +43,12 @@ const maxEmailLocalPartLength = 64;
  */
 export class ScalarValueService {
   /**
-   * @param literalTypeService - writes a value as a TypeScript literal.
    * @param patternValueService - derives a string that matches a pattern.
+   * @param target - the target whose tests take the values, which an exception names.
    */
   constructor(
-    private readonly literalTypeService: LiteralTypeService,
     private readonly patternValueService: PatternValueService,
+    private readonly target: string,
   ) {}
 
   /**
@@ -149,19 +144,12 @@ export class ScalarValueService {
     const [firstMember] = type.members;
     if (firstMember === undefined) {
       throw new UnwritableSdkModelException(
-        typescriptTarget,
+        this.target,
         `an enum of ${type.primitive}`,
         'it has no member to use as a test value',
       );
     }
     return firstMember.value;
-  }
-
-  /**
-   * Writes a scalar test value as its TypeScript literal: a string single-quoted, `null` as `null`.
-   */
-  renderLiteral(value: string | number | boolean | null): string {
-    return value === null ? 'null' : this.literalTypeService.renderLiteral(value);
   }
 
   /**

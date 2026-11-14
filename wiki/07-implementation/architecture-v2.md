@@ -95,6 +95,14 @@ packages as `devDependencies`; product code does not.
 
 **Note (2026-11-13, M6b task 579).** `release` gains the `IRegistryPublisher` port (`ports/registry-publisher.port.ts`) and its npm adapter, `NpmRegistryPublisher`, which writes `.github/workflows/publish-npm.yml` and `bin/publish-npm` from the SDK model ([F39](../02-spec/f39-publishing.md)). `release` now depends on `sdk-model` (the model it reads) and `writer-kit` (`IOutputFile`, `packageManagerCommands`) at runtime; `writer-kit` was a `devDependency`. `core` depends on `release`: `target-build.wiring.ts` binds the registry publishers, each with the target whose output carries its files (npm for TypeScript), and `TargetBuildService` writes them with that target's files. All edges run downwards. The npm setting reaches the publisher through `ITargetPackageModel.registries`, read by `TargetOptionModelService`, never from the raw config. The placement table gains the `.registry-publisher.ts` row.
 
+**Note (2026-11-14, M5 task 473).** `writer-kit` gains F35's test-value deriver, lifted from the TypeScript target
+(ON-67): `TestValueDeriverService` and the services it runs, the `TestValue` model, and the `ITestValueTypeReader`
+port (`ports/test-value-type-reader.port.ts`). The deriver reads a target's types only through that port. TypeScript
+implements it in `TypeScriptTestValueTypeReader`, over `TypePositionService` and `ComposedTypeService`, and keeps the
+writing of each value in `TestValueService`. `writer-kit` takes `config`, `openapi` and `source-positions` as
+`devDependencies`, used only by its specs (`test/fixture-model.ts`); its runtime edges are unchanged. The placement
+table gains the `.test-value-type-reader.ts` row.
+
 **Note (2026-11-13, M6b task 572).** `release` gains `ReleaseConfigService`, `ReleaseManifestService`, `ExtraFilesUpdaterService` and their shared `ReleaseJsonService`: `release-please-config.json`, `.release-please-manifest.json` and the `extra-files` rewrite, without release-please (ON-36). The config is read only in the shapes the pinned SDKs show (`Release/UnsupportedOption`, Error, for the rest); the manifest and config keep key order, indentation and trailing newline, which differ between the pinned SDKs, so a read then write is byte-identical. The specs rebuild six pinned SDKs' config and manifest from the observed fields and check their SHA-256 against `reference.json`. `release` now depends on `config` (downwards) for `JsonValue` and its guards, and the updaters follow release-please's `Generic`, `GenericJson` and `GenericYaml` sources, pinned in `test/reference/release-please-ea20bc26`. `Release/UnsupportedOption` carries the config file, line, column and key path; `Release/ExtraFileNotUpdated` (Warning) is raised when an `extra-files` entry has nothing to update.
 
 **Note (2026-11-13, M6b task 580).** `release` gains `PypiRegistryPublisher` beside the npm adapter; it writes `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`. `target-build.wiring.ts` binds it to the `python` target. The PyPI setting reaches it through `ITargetPackageModel.registries`, as npm's does. `sdk-model` resolves `IPythonTargetModel.useUv` through the new `pythonUv` edition switch, so the publisher never reads an edition. No dependency edge changed.
@@ -154,6 +162,7 @@ target means registering one writer. Nothing else changes.
 | `IRegistryPublisher` | Publishing workflows and pre-flight checks per registry | Phase 2 |
 | `ISurfaceReader` | Reads a target's public surface for diffing | Phase 2 |
 | `IAssistProvider` | Optional LLM assistance, off by default ([D13](../06-decisions/decision-log.md)) | None enabled |
+| `ITestValueTypeReader` | Tells writer-kit's test-value deriver how one target writes its types at one position: a model's written name, its declared fields, and what a composition of scalars is (task 473) | `TypeScriptTestValueTypeReader`; Python in task 474 |
 
 ---
 

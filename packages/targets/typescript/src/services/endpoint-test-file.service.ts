@@ -11,13 +11,16 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  isStreamRead,
   type ITargetInspection,
+  type ITestValueContext,
   type ITestValueOutcome,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { findWrittenDiscriminator, isStreamRead } from '../constants/streaming-method.constant.js';
+import { describeRuntimeSkip } from '../constants/mock-unserved-operation.constant.js';
+import { findWrittenDiscriminator } from '../constants/streaming-method.constant.js';
 import {
   findSpreadBodyUnion,
   findWholeBodyField,
@@ -30,7 +33,7 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import { TypeScriptTestValueTypeReader } from './typescript.test-value-type-reader.js';
 
 /**
  * The header parameters that frame the request body, in lower case. Their value must agree with the
@@ -80,7 +83,7 @@ export class EndpointTestFileService {
     const baseContext: ITestValueContext = {
       includesOptional: false,
       model,
-      typeScope: this.parts.typePositionService.buildScope(TypePosition.request, model.models),
+      typeReader: this.readRequestTypes(model),
       isCoerced: false,
       modelsInProgress: [],
       findings: null,
@@ -130,17 +133,17 @@ export class EndpointTestFileService {
     if (this.parts.endpointTestSkipService.resolveConfiguredReason(method, model) !== null) {
       return { shapes, warnings: [] };
     }
-    const { endpointTestSkipService } = this.parts;
+    const { testValueFindingService } = this.parts;
     const warnings = this.buildFindingArguments(ownerPath, method, model, shapes).flatMap(
       ({ leftOut, blocking }) => [
         ...leftOut.map(({ wireName, cause }) =>
-          endpointTestSkipService.toOmissionWarning(
+          testValueFindingService.toOmissionWarning(
             cause,
             `${wireName} is left out of the test with optional params`,
           ),
         ),
         ...blocking.map((cause) =>
-          endpointTestSkipService.toOmissionWarning(cause, 'the test is skipped'),
+          testValueFindingService.toOmissionWarning(cause, 'the test is skipped'),
         ),
       ],
     );
@@ -154,12 +157,11 @@ export class EndpointTestFileService {
     model: ISdkModel,
     shapes: IUnwritableShape[],
   ): Array<ITestValueOutcome<string[]>> {
-    const typeScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
     return testVariants.map(({ includesOptional }) =>
       this.buildArguments(method, {
         includesOptional,
         model,
-        typeScope,
+        typeReader: this.readRequestTypes(model),
         isCoerced: false,
         modelsInProgress: [],
         findings: {
@@ -245,17 +247,20 @@ export class EndpointTestFileService {
    * Builds the call's arguments: every positional parameter, then the params object when it has any
    * field to send. A params object with no required or soft-required field is left out of the first
    * test, as a caller would leave it out. Its body fields are the ones the body's object keywords
-   * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
+   * allow (`TestValueDeriverService.selectParamsFields`, T4). An optional params field whose value has no
    * valid derivation is left out; any other such value blocks the test (T11, D4). An operation no
    * test can pass against a mock blocks it alone, and no value is derived
-   * (`TestValueFindingService.findOperationSkip`), except a stream's: its call is still written in
-   * the skipped test, so the SDK's compile checks it.
+   * (`TestValueFindingService.findOperationSkip`, with the TypeScript runtime's own reasons: a
+   * multipart part it renames, a required form body it sends empty), except a stream's: its call is
+   * still written in the skipped test, so the SDK's compile checks it.
    */
   private buildArguments(
     method: IMethodModel,
     context: ITestValueContext,
   ): ITestValueOutcome<string[]> {
-    const skip = this.parts.testValueFindingService.findOperationSkip(method, context);
+    const { testValueFindingService } = this.parts;
+    const runtimeReason = describeRuntimeSkip(method, context);
+    const skip = testValueFindingService.findOperationSkip(method, context, runtimeReason);
     if (skip === null) {
       return this.buildCallArguments(method, context);
     }
@@ -281,7 +286,7 @@ export class EndpointTestFileService {
       .filter(isPositionalArgument)
       .flatMap((parameter) => this.renderParameter(parameter, false, context, outcome) ?? []);
     const paramsFields = method.parameters.filter(isParamsField);
-    const bodySelection = this.parts.testValueService.selectParamsFields(
+    const bodySelection = this.parts.testValueDeriverService.selectParamsFields(
       paramsFields.filter(({ location }) => location === ParameterLocation.body),
       method.paramsObjectConstraints,
       context,
@@ -392,5 +397,15 @@ export class EndpointTestFileService {
     return parameter.location === ParameterLocation.query
       ? this.parts.testValueService.renderQueryValue(type, name, parameterContext, example)
       : this.parts.testValueService.renderPrunedValue(type, name, parameterContext, example);
+  }
+
+  /**
+   * Builds the reader of a request's types, for the deriver: the position a test's values are
+   * written in, where a model with a params model is filled from it (`TypeScriptTestValueTypeReader`).
+   */
+  private readRequestTypes(model: ISdkModel): TypeScriptTestValueTypeReader {
+    const { typePositionService, composedTypeService } = this.parts;
+    const typeScope = typePositionService.buildScope(TypePosition.request, model.models);
+    return new TypeScriptTestValueTypeReader(typePositionService, composedTypeService, typeScope);
   }
 }

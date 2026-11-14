@@ -6,9 +6,9 @@ import type { ITestOmittedValue } from './i-test-omitted-value.js';
 import type { ITestScalarValue } from './i-test-scalar-value.js';
 
 /**
- * A value a generated test sends, as structured JSON (T8a): built from the types first and written as
- * TypeScript last (`TestValueService.renderValue`), so a value can be matched against a union's
- * variants before it is chosen (T8b).
+ * A value a generated test sends, as structured JSON (T8a): built from the types first and written in
+ * the target's language last (TypeScript's `TestValueService.renderValue`), so a value can be matched
+ * against a union's variants before it is chosen (T8b).
  *
  * @remarks
  * Target-local rather than `@stainlex/config`'s `JsonValue`, which a target may not import. An object

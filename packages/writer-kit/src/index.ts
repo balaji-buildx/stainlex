@@ -7,6 +7,7 @@ export {
   singleConformanceRunVariants,
 } from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {
   observedCheckoutActionReference,
   observedSetupNodeActionReference,
@@ -19,6 +20,7 @@ export { testValueOmittedCode } from './constants/test-value-omitted-code.consta
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
+export { testValueShapeOwner } from './constants/test-value-shape-owner.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { PatternFailure } from './enums/pattern-failure.enum.js';
@@ -66,9 +68,13 @@ export type { ITestListValue } from './interfaces/i-test-list-value.js';
 export type { ITestObjectValue } from './interfaces/i-test-object-value.js';
 export type { ITestOmittedValue } from './interfaces/i-test-omitted-value.js';
 export type { ITestScalarValue } from './interfaces/i-test-scalar-value.js';
+export type { ITestValueContext } from './interfaces/i-test-value-context.js';
 export type { ITestValueEntry } from './interfaces/i-test-value-entry.js';
+export type { ITestValueFindings } from './interfaces/i-test-value-findings.js';
+export type { ITestValueMatchScope } from './interfaces/i-test-value-match-scope.js';
 export type { ITestValueOmission } from './interfaces/i-test-value-omission.js';
 export type { ITestValueOutcome } from './interfaces/i-test-value-outcome.js';
+export type { ITestValueParts } from './interfaces/i-test-value-parts.js';
 export type { TestValue } from './interfaces/i-test-value.js';
 export type { IToolCommand } from './interfaces/i-tool-command.js';
 export type { IToolEnvironmentVariable } from './interfaces/i-tool-environment-variable.js';
@@ -84,6 +90,7 @@ export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IProcessRunner } from './ports/process-runner.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ITargetWriter } from './ports/target-writer.port.js';
+export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.js';
 export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { FieldSelectionService } from './services/field-selection.service.js';
@@ -91,7 +98,16 @@ export { ObjectVariantService } from './services/object-variant.service.js';
 export { PatternCharacterService } from './services/pattern-character.service.js';
 export { PatternValueService } from './services/pattern-value.service.js';
 export { ScalarMatchService } from './services/scalar-match.service.js';
+export { ScalarValueService } from './services/scalar-value.service.js';
+export { TestValueCandidateService } from './services/test-value-candidate.service.js';
+export { TestValueDeriverService } from './services/test-value-deriver.service.js';
+export { TestValueEntryService } from './services/test-value-entry.service.js';
+export { TestValueFindingService } from './services/test-value-finding.service.js';
+export { TestValueListService } from './services/test-value-list.service.js';
+export { TestValueMatchService } from './services/test-value-match.service.js';
 export { TestValueOmissionService } from './services/test-value-omission.service.js';
+export { TestValueObjectService } from './services/test-value-object.service.js';
+export { TestValueVariantService } from './services/test-value-variant.service.js';
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
 export { createWriterKitModule } from './writer-kit.module.js';
