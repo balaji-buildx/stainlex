@@ -1,4 +1,9 @@
-import type { IMethodModel, IParameterModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IParameterModel,
+  type ISdkModel,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
 import {
   type IOutputFile,
   type IWrittenResource,
@@ -114,7 +119,7 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
     expect(content).toContain('            cast_to=AsyncJSONLDecoder[BatchRecord],\n');
   });
 
-  it('refuses the JSON Lines shapes A does not show', () => {
+  it('writes a JSON Lines method keyword arguments; a header one stays refused, as every header parameter (A beta/messages/batches.py:356)', async () => {
     const batches = requireResource(streaming, 'batches');
     const messageModel: IParameterModel | undefined = requireResource(streaming, 'messages')
       .resource.methods.flatMap(({ parameters }) => parameters)
@@ -122,11 +127,29 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
     if (messageModel === undefined) {
       throw new Error('messages.create has a model parameter');
     }
-    const withKeyword = withMethod(batches, (method) => ({
-      ...method,
-      paramsTypeName: 'BatchResultsParams',
-      parameters: [...method.parameters, messageModel],
-    }));
+    const withKeyword = (location: ParameterLocation): IWrittenResource =>
+      withMethod(batches, (method) => ({
+        ...method,
+        paramsTypeName: 'BatchResultsParams',
+        parameters: [...method.parameters, { ...messageModel, location }],
+      }));
+
+    const content = await writeResource(streaming, withKeyword(ParameterLocation.query));
+
+    expect(content).toContain('        model: str,\n');
+    expect(content).toContain(
+      '                query=maybe_transform({"model": model}, batch_results_params.BatchResultsParams),\n',
+    );
+    expect(content).toContain(
+      '            cast_to=JSONLDecoder[BatchResult],\n            stream=True,\n        )\n',
+    );
+    expect(describeRefusal(streaming, withKeyword(ParameterLocation.header))).toBe(
+      'method results: parameter model: a header parameter',
+    );
+  });
+
+  it('refuses the JSON Lines shapes A does not show', () => {
+    const batches = requireResource(streaming, 'batches');
     const switched = withMethod(batches, (method) => ({
       ...method,
       streaming:
@@ -137,9 +160,6 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
       streaming: method.streaming === null ? null : { ...method.streaming, isConfigured: false },
     }));
 
-    expect(describeRefusal(streaming, withKeyword)).toBe(
-      'method results: a JSON Lines stream with keyword arguments, which no pinned Python SDK shows',
-    );
     expect(describeRefusal(streaming, switched)).toBe(
       'method results: a JSON Lines stream a param switches on, which no pinned Python SDK shows',
     );
@@ -154,7 +174,7 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
 
     expect(describeRefusal(withSchemes, paginated)).toBe('method results: a paginated stream');
     expect(describeRefusal(streaming, unconfigured)).toBe(
-      'method results: a JSON Lines response with no streaming block beside on_event rules its lines would match',
+      'method results: a JSON Lines response with no streaming block beside on_event rules that change how its lines are read',
     );
   });
 

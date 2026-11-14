@@ -34,17 +34,23 @@ const switchlessRefusal = 'a stream no param switches on, which no pinned Python
  * - a JSON Lines stream (task 437), which the method returns and casts to as `JSONLDecoder[Event]`,
  *   `AsyncJSONLDecoder[Event]` in the async twin, passing `stream=True`
  *   (`A resources/messages/batches.py:278-327,581-630@40155da`, a bannered file; the decoder import
- *   `:19`). A's method first retrieves the batch for its `results_url` and sends
- *   `Accept: application/binary`; both are A's API's own and are not written (UNCONFIRMED).
+ *   `:19`). Its keyword arguments are written as any method's: A's beta twin takes one, `betas`
+ *   (`A resources/beta/messages/batches.py:352-363@40155da`), a header parameter, which stays refused
+ *   with every header parameter (`ResourceMethodPartsService`, task 436). The wrappers list the method
+ *   in the beta file (`A resources/beta/messages/batches.py:826,850,874,898@40155da`); the non-beta
+ *   file leaves it out of them (`A resources/messages/batches.py:633-714@40155da`). A's method first
+ *   retrieves the batch for its `results_url` and sends `Accept: application/binary`; both are A's
+ *   API's own and are not written (UNCONFIRMED).
  *
  * @remarks
  * Refused (`Unsupported/NotYetWritten`), UNCONFIRMED because A shows none of them: a stream skipped
  * for Python, and events that are not a declared model. For a server-sent event stream: one no param
  * switches on (re-owned on F22, task 437: no pinned Python SDK shows a generated one), a streaming
  * method with path parameters or with no required argument, and a discriminator that is not an
- * optional keyword argument. For a JSON Lines stream: keyword arguments, a param switch, and a
- * response with no `streaming` block in an SDK whose `on_event` rules match a line, since the decoder
- * applies the SDK-wide rules to every line while such a response is read plain (MB-1).
+ * optional keyword argument. For a JSON Lines stream: a param switch; and, stainlex's own reading of
+ * MB-1, a response with no `streaming` block in an SDK whose `on_event` rules change how a line is
+ * read, since the decoder applies the SDK-wide rules to every line while such a response is read
+ * plain.
  */
 export class ResourceStreamPartsService {
   /**
@@ -155,25 +161,22 @@ export class ResourceStreamPartsService {
       },
       { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared model' },
       {
-        isRefused: source.keywordArguments.length > 0,
-        reason: 'a JSON Lines stream with keyword arguments, which no pinned Python SDK shows',
-      },
-      {
         isRefused: streaming.paramDiscriminator !== null,
         reason: 'a JSON Lines stream a param switches on, which no pinned Python SDK shows',
       },
       {
         isRefused: !streaming.isConfigured && this.hasLineRules(source.context.streamingHandlers),
         reason:
-          'a JSON Lines response with no streaming block beside on_event rules its lines would match',
+          'a JSON Lines response with no streaming block beside on_event rules that change how its lines are read',
       },
     ];
     return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
   }
 
   /**
-   * Says whether the SDK's `on_event` rules do more to a JSON Lines line than the plain read: any
-   * rule a line can reach but a lone fallthrough `yield` with no `error_property`.
+   * Says whether the SDK's `on_event` rules read a JSON Lines line otherwise than the plain read:
+   * any rule a line can reach but a lone fallthrough `yield` with no `error_property`, and also no
+   * reachable rule at all (every rule an `event` match), which would drop every line.
    */
   private hasLineRules(handlers: readonly IStreamingHandlerModel[]): boolean {
     const reached = listReachedHandlers(handlers, false);

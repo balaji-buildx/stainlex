@@ -69,7 +69,8 @@ const requestOptionArguments = requestOptionNames.map((name) => `${name}=${name}
  *   params type by the discriminator and passes `stream=` and `stream_cls=`
  *   (`A resources/completions.py:48-58,154-166,260-272,366-410@40155da`; async `AsyncStream`, `:440-779`);
  * - a JSON Lines method: the plain method returning `JSONLDecoder[Event]` (`AsyncJSONLDecoder` in the
- *   async twin), cast to it, with `stream=True` (`A resources/messages/batches.py:278-327,581-630@40155da`);
+ *   async twin), cast to it, with `stream=True` (`A resources/messages/batches.py:278-327,581-630@40155da`),
+ *   its wrappers as A's beta twin lists them (`A resources/beta/messages/batches.py:826,850,874,898@40155da`);
  * - a paginated method: `return self._get_api_list(path, page=..., [body=...,] options=..., model=Item[,
  *   method="post"])`, its async twin unawaited (`ResourcePagePartsService`, task 434).
  *

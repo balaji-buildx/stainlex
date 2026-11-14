@@ -6368,20 +6368,25 @@ A = anthropic-sdk-python v0.90.0 `@40155da`.
   `_decoders.jsonl` (`A resources/messages/batches.py:19,278-327,581-630@40155da`, a bannered file;
   `A resources/beta/messages/batches.py:363,413@40155da`). Every real build with such a method now ships
   `_decoders/jsonl.py` and `_response.py`'s JSON Lines branch. A response with no `streaming` block (MB-1) is written the
-  same way.
+  same way. Keyword arguments are written as for any method; A's beta twin takes `betas`
+  (`A resources/beta/messages/batches.py:356@40155da`), a header parameter, which stays refused with every header
+  parameter until task 436. The wrappers list the method as A's beta file does (`:826,850,874,898`); the non-beta file
+  leaves it out of them (`A resources/messages/batches.py:633-714@40155da`).
 - **Not written, A's own.** A's method first retrieves the batch for its `results_url` and sends
   `Accept: application/binary`. Both belong to A's API, and whether either is generator output is UNCONFIRMED, so
   neither is written.
-- **JSON Lines, refused** (no pinned Python SDK shows them): keyword arguments (A's only argument is the path one);
-  a param switch; and a response with no `streaming` block in an SDK whose `on_event` rules match a line. The decoder
-  applies the SDK-wide rules to every line, while such a response is read plain.
+- **JSON Lines, refused.** A param switch, which no pinned Python SDK shows. And, stainlex's own reading of MB-1
+  (UNCONFIRMED): a response with no `streaming` block in an SDK whose `on_event` rules change how a line is read
+  (including rules that reach no line, which would drop every line). The decoder applies the SDK-wide rules to every
+  line, while such a response is read plain.
 - **Switch-less server-sent event stream, re-owned on F22 (ON-65).** No pinned Python SDK shows a generated method that
   always streams: A's hard-coded `stream=True` calls are its `messages.stream()` helper and its JSON Lines methods, P
   v2.53.0 `@5e36cd3` is pinned for two files only, and openai-python 2.54.0's are Castiron leads (ON-66). The
   refusal now reads "a stream no param switches on, which no pinned Python SDK shows". `streaming-default`
   (`events.tail`) and `streaming-handlers` (`events.stream`) stay `notWritten` for Python, which gate 425 lists.
 - `streaming` is no longer refused for Python, so its 7 scenarios leave `notWritten`. All 7 call with `consumeStream`,
-  which the Python conformance driver does not run yet (it runs `await` only); gate 425 needs that driver work.
+  which the Python conformance driver does not run yet (it runs `await` only). That is task 424's work (the driver,
+  which must also iterate the JSON Lines decoders); gate 425 only gates on it.
   `streaming-default` and `streaming-handlers` stay `notWritten` (7 scenarios). Among them `f14-jsonl-unconfigured`
   exercises a written method and is held back only by `events.tail`, so 425 may split it out (ba9659da).
 - Specs: `resource-stream-parts.service.spec.ts`, `python-json-lines.process.spec.ts`, `test_json_lines.py`,
