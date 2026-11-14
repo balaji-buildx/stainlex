@@ -1,46 +1,50 @@
+// Package sentinel keeps one null value per map or slice type: a non-nil map or slice that the
+// vendored encoding/json encodes as null, so an SDK can send an explicit null where Go's nil means
+// "omitted".
 package sentinel
 
 import (
-	"stainlex.invalid/runtime/internal/encoding/json/shims"
 	"reflect"
 	"sync"
 )
 
-type cacheEntry struct {
-	x    any
-	ptr  uintptr
-	kind reflect.Kind
+// null is the sentinel of one type, with the address its encoding is recognised by.
+type null struct {
+	value   any
+	address uintptr
 }
 
-var nullCache sync.Map // map[reflect.Type]cacheEntry
+// nulls holds each type's sentinel, by reflect.Type.
+var nulls sync.Map
 
+// NewNullSentinel returns the null sentinel of T, a map or slice type, making it with mk the first
+// time T is asked for. Every later call returns the same value.
 func NewNullSentinel[T any](mk func() T) T {
-	t := shims.TypeFor[T]()
-	entry, loaded := nullCache.Load(t) // avoid premature allocation
-	if !loaded {
-		x := mk()
-		ptr := reflect.ValueOf(x).Pointer()
-		entry, _ = nullCache.LoadOrStore(t, cacheEntry{x, ptr, t.Kind()})
+	t := reflect.TypeFor[T]()
+	stored, found := nulls.Load(t)
+	if !found {
+		value := mk()
+		stored, _ = nulls.LoadOrStore(t, null{value: value, address: reflect.ValueOf(value).Pointer()})
 	}
-	return entry.(cacheEntry).x.(T)
+	return stored.(null).value.(T)
 }
 
-// for internal use only
+// IsValueNull reports whether v is the null sentinel of its type. It is for the encoder's use.
 func IsValueNull(v reflect.Value) bool {
-	switch v.Kind() {
-	case reflect.Map, reflect.Slice:
-		null, ok := nullCache.Load(v.Type())
-		return ok && v.Pointer() == null.(cacheEntry).ptr
-	}
-	return false
+	return isNullOf(v.Type(), v)
 }
 
+// IsNull reports whether v is the null sentinel of T.
 func IsNull[T any](v T) bool {
-	t := shims.TypeFor[T]()
+	return isNullOf(reflect.TypeFor[T](), reflect.ValueOf(v))
+}
+
+// isNullOf reports whether v, of the map or slice type t, is t's sentinel.
+func isNullOf(t reflect.Type, v reflect.Value) bool {
 	switch t.Kind() {
 	case reflect.Map, reflect.Slice:
-		null, ok := nullCache.Load(t)
-		return ok && reflect.ValueOf(v).Pointer() == null.(cacheEntry).ptr
+		stored, found := nulls.Load(t)
+		return found && v.Pointer() == stored.(null).address
 	}
 	return false
 }

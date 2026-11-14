@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -6182,8 +6182,8 @@ F22 (M5):
 - **A method's `max_retries` request default** (`a max_retries request default`): no pinned method sets one, and
   `make_request_options` takes no `max_retries`.
 
-So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values, beside
-task 436's `cards.list` response. The `notWritten` rows for these reasons move explicitly to gate 425 (controller
+So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values; task 436
+writes the `cards.list` response ([F22 responses](f22-python-responses.md)). The `notWritten` rows for these reasons move explicitly to gate 425 (controller
 ruling on task 435's fix round): a dated note on 425 lets it split a shared fixture along shape lines, which decides
 the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md), task 425).
 
@@ -6273,6 +6273,70 @@ the recorded divergences:
 `Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
 M5 replaces each row once the observed text is recorded on an evidence page.
 
+<!-- source: 02-spec/f22-python-responses.md -->
+
+## Python target: non-model responses, header parameters and constants (M5 task 436)
+
+Dated notes of task 436 ([ON-65](../06-decisions/overnight-decisions-2026-11-13.md)), kept out of
+[Python](f22-python.md) to hold that page under the 400-line budget. Front matter and `stainless_keys` stay on the main
+page.
+
+**Update 2026-11-14 (task 436).** The shapes the `auth`, `client-core` and `serialisation` fixtures refused as "a response
+that is not a declared model", "a header parameter" and "an x-stainless-const value". Evidence letter: H = honcho-python-core
+`@9be4f05` (Stainless-generated, pinned as `test/reference/honcho-python-core-9be4f056`, its cache filled by
+`pnpm reference:fetch`); P = openai-python v2.53.0 `@5e36cd3` (Stainless-generated, pinned by task 435, ON-66);
+lumaai = lumaai-python `@6360134` (tier A, ON-26). openai-python 2.54.0 `@03b3ec4` is Castiron output and only a lead.
+
+**Written.**
+- **A list response.** The method's inferred name (`responseTypeName`, such as `RecordListResponse`) is a `TypeAlias`
+  in its own module `types/<snake name>.py`: `__all__`, then `RecordListResponse: TypeAlias = List[Record]`, with no
+  `from __future__` line (`H types/workspace_search_response.py:1-10`). `types/__init__.py` re-exports it
+  (`H types/__init__.py:11`); the method returns it and passes it as `cast_to`
+  (`H resources/workspaces/workspaces.py:54,298,334`). The item is a declared model (H) or a plain string, `List[str]`
+  (lumaai-python `types/generations/concept_list_response.py:8@6360134`; lumaai is a tier-A reference fixture,
+  [reference SDKs v2](../03-stainless-reference/reference-sdks-v2.md) section 8 and ON-26, and the file carries the
+  generated-file banner, so it counts under the phase 2 plan's Appendix A). Ruling on task 436's report, 2026-11-14.
+  The module is flat, `types/<snake name>.py`, as the params modules are; H's cited map alias sits in a sub-resource
+  folder (`types/workspaces/…`), and sub-resources are refused.
+- **A map of anything** (an object with no properties, no composition and schema-less additional values, from
+  `additionalProperties: true`): the same alias form, `Dict[str, object]`
+  (`H types/workspaces/peer_working_representation_response.py:8`). Fix round 1 narrowed it to exactly this.
+- **A schema-less response** (`{}`): `-> object` and `cast_to=object`, with no module
+  (`H resources/workspaces/webhooks.py:108,135`).
+- **A plain string response** (a JSON string of no format): `-> str` and `cast_to=str`, with no module and no `Accept`
+  line (`P resources/files.py:339,363`, async `:693,717`). The runtime reads it as the body's text as it is
+  (`_response.py:54`), so a JSON string keeps its quotes, as P's does. Fix round 1.
+- **A response with no content** (a `204`): `-> None`, `cast_to=NoneType` from `_types`, and
+  `extra_headers = {"Accept": "*/*", **(extra_headers or {})}` before the call
+  (`lumaai resources/generations/generations.py:216,228,237`, `P resources/containers/files/files.py:232,248,259`).
+  Fix round 1.
+
+**Still refused, re-owned on F22.** Each stays `Unsupported/NotYetWritten`, owner
+F22 (M5):
+- **Any other response that is not a declared model** (`a response that is not a declared model`): a scalar other than
+  a plain string (an integer, a number, a boolean, a formatted string), a union, an inline object, a nullable or
+  enveloped one. The pinned SDKs write none of these; the only union response alias is in openai-python 2.54.0, a lead.
+  A list of any other item and a map of anything but schema-less values (`Dict[str, int]`, a map of models) are refused
+  under the same reason.
+- **A header parameter** (`a header parameter`): the one pinned instance is A's `betas`, a list renamed by
+  `x-stainless-param` and joined with commas (anthropic spec `@0422543`, `A resources/models.py:77-80@40155da`). No
+  pinned SDK sends a scalar header parameter or renames a hyphenated header name to snake case, so the `serialisation`
+  fixture's `x-trace-id` stays refused.
+- **An `x-stainless-const` value** (`an x-stainless-const value`): no pinned spec of a Python SDK (anthropic, honcho,
+  isaacus, lumaai, OneBusAway) marks one, so how Python fills it in is unobserved.
+
+A declared model whose `types/` module a response alias takes is refused (`a module name a response alias has`); an
+alias method reserves no module, as it writes none. Two aliases whose names snake-case to one module are not checked
+against each other: the SDK model's name claim keeps the names distinct, and a method-level refusal for it is left out.
+
+So `auth` is written for Python, and `client-core` and `client-quiet` keep only task 435's refusals. `serialisation` and
+`serialisation-repeat-dots` stay refused on the header parameter and the constant. These rows move to gate 425 as
+`notWritten` exceptions with the reasons above ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md),
+task 425).
+
+Specs: `model-file.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
+`python-responses.process.spec.ts` (on the wire, both Pydantic majors).
+
 <!-- source: 02-spec/f22-python-scripts.md -->
 
 ## Python target: scripts and the CI file (M5 task 420)
@@ -6298,9 +6362,17 @@ OneBusAway python-sdk `@b90fe1f`, A = anthropic-sdk-python `@40155da`, L = lithi
   server. Open item.
 - **The uv-form `ci.yml` is UNCONFIRMED.** No uv SDK's `ci.yml` is pinned. The uv installer step and `uv build` are
   stainlex's own, and the generated file says so in a comment. The uv installer is not version-pinned, while Rye is (0.44.0).
-- **Executable bit (follow-up, owner task 520).** `IOutputFile` is `{path, content}`, so no script is written executable.
-  Scripts that call each other, and the CI file, go through `bash`. Follow-up: writer-kit `IOutputFile` gains an optional
-  executable flag, the output file writer applies it, and the scripts then run directly as in the references. Not built.
+- **Executable bit (built, 2026-11-14).** writer-kit `IOutputFile` has an optional `isExecutable`. The output file
+  writer calls `IFileSystem.makeExecutable` (`chmod 0o755`, a no-op on Windows) after writing such a file, and the mode
+  survives the rename into the output path. `scripts/bootstrap`, `format`, `lint`, `mock` and `test` are executable and
+  `ruffen-docs.py` is not. **UNCONFIRMED:** that the references' scripts are `100755` and `ruffen-docs.py` `100644`; the
+  pinned `reference.json` records no file mode. The behaviour follows the observed calls: `ci.yml` and `scripts/test` call
+  `./scripts/x` directly (L `ci.yml:38,101,104@a345491`, A `ci.yml:35,92,95` and `scripts/test:33@40155da`, all read from
+  the pinned cache; L's `scripts/` and A's `ci.yml` are now in the pins). The mode is part of the output's identity in
+  the Python writer spec's hash, and not in the determinism manifest elsewhere. **Git:** the generated branch
+  is built by `git add --all` from the output directory (`GeneratedBranchService.commitRootTree`), which records the
+  executable bit from the file system. On Windows, where `core.fileMode` is false, git records `100644`; follow-up
+  (not built, owner F37, M6b): stage executables with `git update-index --chmod=+x` from the files' flags.
 - **`ruffen-docs.py`.** Written from behaviour. It honours `-l` (O's accepts it and always uses 100) and has no `-S`.
   Tests in `python-scripts.process.spec.ts` cover `-l`, the `pycon` prompts and the exit codes.
 
@@ -6504,8 +6576,7 @@ natively. This feature is the Python target writer: it turns the SDK model into 
   max_keepalive_connections, keepalive_expiry}` set the httpx connection-pool defaults.
 - **Licence classifier.** `settings.python.license_classifier` sets the PyPI trove classifier written to
   `pyproject.toml`.
-- **README.** `readme.example_requests.raw_streaming_response` is the Python-only README example for
-  `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)).
+- **README.** `readme.example_requests.python.raw_streaming_response` is the Python-only example for `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)), else the `raw_response` slot's call. UNCONFIRMED, by analogy with `raw/01-config-schema.md:115`: its leaf keys (`type`, `endpoint`, `params`, `assign_to`, `response_property`), key-by-key inheritance from `default` with `params` replaced whole (D38), and that only the streaming example reads it.
 - **Extras names.** `options.websockets_extra_name` and `options.standardwebhooks_extra_name` name the
   optional extras. The extra's name is public surface (`pip install pkg[name]`).
 
@@ -7056,6 +7127,32 @@ object model, a list of them or a string; any other is refused. The evidence is 
   finding always comes with one.
 - **Conformance.** `client/f10-acceptance-1-a` is replayed as a Go test against the v1 SDK. The conformance driver
   builds v2 only until task 461 gives it a v1 build variant.
+
+### Update, 2026-11-14: the vendored `encoding/json` (M5 task 447)
+
+The v2 runtime's `internal/encoding/json` is now Go 1.24.0's own source (design decision 11). `tools/vendor-go-json.mjs`
+copies it from the seeded toolchain module, applies stainlex's edits and copies Go's `LICENSE` beside it. It records
+each file's upstream and shipped SHA-256 in `packages/targets/go/vendor-manifest.json`, which never ships. The
+evidence is in [Go output observed, part 3](../03-stainless-reference/go-output-observed-v1-3.md#the-go-licence).
+
+- **The edits sit at H's `SHIM()` and `EDIT` points, and are written fresh** (G20, ON-56). They keep the names and
+  signatures the v2 runtime calls: `Marshal(v, ...Option)`, `WithSkipCompaction`, `TimeLayout`, `TimeMarshaler` and
+  `sentinel.NewNullSentinel`.
+  - The overflow checks Go 1.22 lacks go through `shims`.
+  - A `format` tag picks a time field's layout.
+  - The sentinel null map or slice encodes as `null`.
+  - Skip-compaction copies a `Marshaler`'s output as it is.
+  - `RawMessage` is removed, as in H.
+  - `omitzero` needs no edit: it is Go 1.24.0's own.
+- **The package builds, vets and passes its shim tests on Go 1.22.12**, offline, from the seeded toolchain.
+- **Differences from H, all permitted.**
+  - The base is the 1.24.0 release, not H's pre-release, so the release's doc text and its `isEmptyValue` case are
+    kept.
+  - H's `TypeFor` and `AppendEncode` shims are not written, because Go 1.22 has both.
+  - `WithSkipCompaction(false)` turns skip-compaction off. H's sets it on whatever the argument. No observed caller
+    passes `false`.
+  - A `TimeMarshaler` whose output is not valid JSON fails with a `MarshalerError`. H drops the error.
+  - The skip-compaction branch lives in `opt.go`, so `indent.go` is Go's file unchanged. H edits `appendCompact`.
 
 ---
 
@@ -9007,6 +9104,7 @@ No status change.
 - **Phase 3.** Incremental re-merge of a config branch moves to phase 3, owned by F37.
 
 No status change.
+**2026-11-14 (task 420 follow-up): executable files on the generated branch. Owner F37 (M6b).** `GeneratedBranchService.commitRootTree` stages the output directory with `git add --all`, which records the executable bit from the file system. That holds on Linux and macOS. On Windows (`core.fileMode` false) git records `100644`, so the Python `scripts/*` that writer-kit marks `isExecutable` lose the bit on the generated branch. Fix: the service stages the flagged files with `git update-index --chmod=+x`, which needs the flagged paths passed down from the writer (an `IOutputFile` list or the paths into `commitRootTree`). Not built. No status change.
 
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 

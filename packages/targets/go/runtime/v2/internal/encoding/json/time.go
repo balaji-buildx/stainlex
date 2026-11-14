@@ -1,61 +1,61 @@
-// EDIT(begin): custom time marshaler
 package json
 
 import (
-	"stainlex.invalid/runtime/internal/encoding/json/shims"
 	"reflect"
 	"time"
 )
 
+// TimeMarshaler is a value that encodes itself as JSON with a given time layout, which comes from
+// the format tag of the struct field holding it. A nil result falls back to MarshalJSON.
 type TimeMarshaler interface {
 	MarshalJSONWithTimeLayout(string) []byte
 }
 
-func TimeLayout(fmt string) string {
-	switch fmt {
+// TimeLayout returns the Go time layout for a format tag: RFC 3339 for none or "date-time", the
+// date alone for "date", and any other value as a layout itself.
+func TimeLayout(format string) string {
+	switch format {
 	case "", "date-time":
 		return time.RFC3339
 	case "date":
 		return time.DateOnly
 	default:
-		return fmt
+		return format
 	}
 }
 
-var timeType = shims.TypeFor[time.Time]()
+var timeType = reflect.TypeFor[time.Time]()
 
-func newTimeEncoder() encoderFunc {
-	return func(e *encodeState, v reflect.Value, opts encOpts) {
-		t := v.Interface().(time.Time)
-		fmtted := t.Format(TimeLayout(opts.timefmt))
-		stringEncoder(e, reflect.ValueOf(fmtted), opts)
-	}
+// encodeTime encodes a time.Time as a JSON string in the layout of the field holding it.
+func encodeTime(e *encodeState, v reflect.Value, opts encOpts) {
+	formatted := v.Interface().(time.Time).Format(TimeLayout(opts.timefmt))
+	stringEncoder(e, reflect.ValueOf(formatted), opts)
 }
 
-// Uses continuation passing style, to add the timefmt option to k
-func continueWithTimeFmt(timefmt string, k encoderFunc) encoderFunc {
+// withTimeLayout wraps a field's encoder so that the values it encodes see the field's time layout.
+func withTimeLayout(timefmt string, encode encoderFunc) encoderFunc {
 	return func(e *encodeState, v reflect.Value, opts encOpts) {
 		opts.timefmt = timefmt
-		k(e, v, opts)
+		encode(e, v, opts)
 	}
 }
 
-func timeMarshalEncoder(e *encodeState, v reflect.Value, opts encOpts) bool {
-	tm, ok := v.Interface().(TimeMarshaler)
+// encodeTimeMarshaler encodes a TimeMarshaler with the current time layout, and reports whether it
+// did; a value that is not one, or returns nil, is left to MarshalJSON.
+func encodeTimeMarshaler(e *encodeState, v reflect.Value, opts encOpts) bool {
+	marshaler, ok := v.Interface().(TimeMarshaler)
 	if !ok {
 		return false
 	}
-
-	b := tm.MarshalJSONWithTimeLayout(opts.timefmt)
-	if b != nil {
-		e.Grow(len(b))
-		out := e.AvailableBuffer()
-		out, _ = appendCompact(out, b, opts)
-		e.Buffer.Write(out)
-		return true
+	b := marshaler.MarshalJSONWithTimeLayout(opts.timefmt)
+	if b == nil {
+		return false
 	}
-
-	return false
+	e.Grow(len(b))
+	out, err := appendMarshalerOutput(e.AvailableBuffer(), b, opts)
+	if err != nil {
+		e.error(&MarshalerError{v.Type(), err, "MarshalJSONWithTimeLayout"})
+	}
+	e.Write(out)
+	return true
 }
-
-// EDIT(end)

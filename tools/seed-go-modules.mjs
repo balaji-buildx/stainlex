@@ -25,7 +25,8 @@
 // toolchain module is named `golang.org/toolchain@v0.0.1-go<version>.<GOOS>-<GOARCH>`: the M5 design and Go
 // plan record that name, but no Go docs page is in the wiki to cite it from, so the format (Go's toolchain
 // module convention, go.dev/doc/toolchain) is UNCONFIRMED. This task could not read it (no network); it is
-// the name `tools/check-toolchains.mjs` already looks up, and the first online `pnpm seed:go` confirms it.
+// the name `tools/check-toolchains.mjs` already looks up. The first online `pnpm seed:go` (2026-11-14, task 447)
+// downloaded both modules under it, which confirms the format.
 //
 // The toolchain modules have their own key and marker (`TOOLCHAIN_MARKER`): a toolchain module is a
 // per-platform binary distribution whose name carries the OS and architecture, so only that key varies

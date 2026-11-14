@@ -1,24 +1,30 @@
-// EDIT(begin): add custom options for JSON encoding
 package json
 
+// Option changes how [Marshal] encodes a value.
 type Option func(*encOpts)
 
-// Every time a sub-type of [json.Marshaler] is encountered,
-// skip a redundant and costly compaction step, trust it to self-compact.
-//
-// This is a divergence from the standard library behavior, and is only guaranteed
-// safe with SDK types.
-func WithSkipCompaction(b bool) Option {
-	return func(eos *encOpts) {
-		eos.skipCompaction = true
+// WithSkipCompaction stops [Marshal] compacting the output of each [Marshaler] it meets, and copies
+// that output as it is. Only a Marshaler that already writes compact JSON, as the SDK's own types do,
+// is safe with it; the standard library always compacts.
+func WithSkipCompaction(skip bool) Option {
+	return func(opts *encOpts) {
+		opts.skipCompaction = skip
 	}
 }
 
-func (eos encOpts) apply(opts ...Option) encOpts {
-	for _, opt := range opts {
-		opt(&eos)
+// withOptions returns the options with each Option applied in order.
+func (opts encOpts) withOptions(options []Option) encOpts {
+	for _, option := range options {
+		option(&opts)
 	}
-	return eos
+	return opts
 }
 
-// EDIT(end)
+// appendMarshalerOutput appends a Marshaler's output to dst: as it is when skip-compaction is on,
+// else compacted, with HTML escaped if the options ask for it.
+func appendMarshalerOutput(dst, src []byte, opts encOpts) ([]byte, error) {
+	if opts.skipCompaction {
+		return append(dst, src...), nil
+	}
+	return appendCompact(dst, src, opts.escapeHTML)
+}

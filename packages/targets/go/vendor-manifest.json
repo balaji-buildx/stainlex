@@ -1,0 +1,59 @@
+{
+  "source": "golang.org/toolchain@v0.0.1-go1.24.0 src/encoding/json",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sourcePath": "LICENSE",
+      "sourceSha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "path": "decode.go",
+      "sourcePath": "src/encoding/json/decode.go",
+      "sourceSha256": "f9206d1dbec1d4022bd6ee092ca43a5f075e5057b398faed90fd6d5281c7d3f7",
+      "sha256": "e5d6c7ac9c68d971749c83409b8c33d7b9ee15f6a55cf3c2e6186bad25d9f828"
+    },
+    {
+      "path": "encode.go",
+      "sourcePath": "src/encoding/json/encode.go",
+      "sourceSha256": "c711a284c0fb68148f1e72137b034630a83f03d2f73bc4e0f5d885f786ef0a1a",
+      "sha256": "9fe349d113c29ecfa117a8a52db75d00b94c9e07cd92cdf747f4678b61025295"
+    },
+    {
+      "path": "fold.go",
+      "sourcePath": "src/encoding/json/fold.go",
+      "sourceSha256": "7ca6076cfecf7104b9a5f319bdc052e3a6d56e1a03f2b39dfa167aafc3a180fc",
+      "sha256": "7ca6076cfecf7104b9a5f319bdc052e3a6d56e1a03f2b39dfa167aafc3a180fc"
+    },
+    {
+      "path": "indent.go",
+      "sourcePath": "src/encoding/json/indent.go",
+      "sourceSha256": "e69f6c21c4af5ccab963f7bff9880455222c5dbf8d130fbeb66a157e9e696532",
+      "sha256": "e69f6c21c4af5ccab963f7bff9880455222c5dbf8d130fbeb66a157e9e696532"
+    },
+    {
+      "path": "scanner.go",
+      "sourcePath": "src/encoding/json/scanner.go",
+      "sourceSha256": "84600d4b3ce5ecdd4bd0c7711cad75fc8070f35918faa0a804fb8eeb87edc54f",
+      "sha256": "84600d4b3ce5ecdd4bd0c7711cad75fc8070f35918faa0a804fb8eeb87edc54f"
+    },
+    {
+      "path": "stream.go",
+      "sourcePath": "src/encoding/json/stream.go",
+      "sourceSha256": "d1e4815552e7b3dda7a51ce548cccda19ca4664f5adea4684502c08e6d409ef6",
+      "sha256": "63f0f79bf3f98165bd982a504dc91affba7c8c71395684525de45e66824b8f77"
+    },
+    {
+      "path": "tables.go",
+      "sourcePath": "src/encoding/json/tables.go",
+      "sourceSha256": "956ab0cb472d0622b1a7242362379430f7137ad6887fb8dd009b4d156d5307ee",
+      "sha256": "956ab0cb472d0622b1a7242362379430f7137ad6887fb8dd009b4d156d5307ee"
+    },
+    {
+      "path": "tags.go",
+      "sourcePath": "src/encoding/json/tags.go",
+      "sourceSha256": "02674ba6e2558244d4296f61dd844e3cbf6b42408ae1512df28522d850567bbe",
+      "sha256": "02674ba6e2558244d4296f61dd844e3cbf6b42408ae1512df28522d850567bbe"
+    }
+  ]
+}

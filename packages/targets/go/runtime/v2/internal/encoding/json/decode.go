@@ -1,5 +1,5 @@
-// Vendored from Go 1.24.0-pre-release
-// To find alterations, check package shims, and comments beginning in SHIM().
+// Vendored from Go 1.24.0. Changes to the Go source are marked SHIM() or EDIT(begin) and
+// EDIT(end); the stand-ins they call are in package shims.
 //
 // Copyright 2010 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
@@ -14,8 +14,8 @@ import (
 	"encoding"
 	"encoding/base64"
 	"fmt"
-	"stainlex.invalid/runtime/internal/encoding/json/shims"
 	"reflect"
+	"stainlex.invalid/runtime/internal/encoding/json/shims"
 	"strconv"
 	"strings"
 	"unicode"
@@ -117,9 +117,6 @@ func Unmarshal(data []byte, v any) error {
 // The input can be assumed to be a valid encoding of
 // a JSON value. UnmarshalJSON must copy the JSON data
 // if it wishes to retain the data after returning.
-//
-// By convention, to approximate the behavior of [Unmarshal] itself,
-// Unmarshalers implement UnmarshalJSON([]byte("null")) as a no-op.
 type Unmarshaler interface {
 	UnmarshalJSON([]byte) error
 }
@@ -599,9 +596,7 @@ func (d *decodeState) array(v reflect.Value) error {
 }
 
 var nullLiteral = []byte("null")
-
-// SHIM(reflect): reflect.TypeFor[T]() reflect.T
-var textUnmarshalerType = shims.TypeFor[encoding.TextUnmarshaler]()
+var textUnmarshalerType = reflect.TypeFor[encoding.TextUnmarshaler]()
 
 // object consumes an object from d.data[d.off-1:], decoding into v.
 // The first byte ('{') of the object has been read already.
@@ -792,9 +787,8 @@ func (d *decodeState) object(v reflect.Value) error {
 				case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 					s := string(key)
 					n, err := strconv.ParseInt(s, 10, 64)
-					// SHIM(reflect): reflect.Type.OverflowInt(int64) bool
-					okt := shims.OverflowableType{Type: kt}
-					if err != nil || okt.OverflowInt(n) {
+					// SHIM(reflect): reflect.Type.OverflowInt is Go 1.23.
+					if err != nil || shims.OverflowInt(kt, n) {
 						d.saveError(&UnmarshalTypeError{Value: "number " + s, Type: kt, Offset: int64(start + 1)})
 						break
 					}
@@ -803,9 +797,8 @@ func (d *decodeState) object(v reflect.Value) error {
 				case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
 					s := string(key)
 					n, err := strconv.ParseUint(s, 10, 64)
-					// SHIM(reflect): reflect.Type.OverflowUint(uint64) bool
-					okt := shims.OverflowableType{Type: kt}
-					if err != nil || okt.OverflowUint(n) {
+					// SHIM(reflect): reflect.Type.OverflowUint is Go 1.23.
+					if err != nil || shims.OverflowUint(kt, n) {
 						d.saveError(&UnmarshalTypeError{Value: "number " + s, Type: kt, Offset: int64(start + 1)})
 						break
 					}
@@ -849,14 +842,12 @@ func (d *decodeState) convertNumber(s string) (any, error) {
 	}
 	f, err := strconv.ParseFloat(s, 64)
 	if err != nil {
-		// SHIM(reflect): reflect.TypeFor[T]() reflect.Type
-		return nil, &UnmarshalTypeError{Value: "number " + s, Type: shims.TypeFor[float64](), Offset: int64(d.off)}
+		return nil, &UnmarshalTypeError{Value: "number " + s, Type: reflect.TypeFor[float64](), Offset: int64(d.off)}
 	}
 	return f, nil
 }
 
-// SHIM(reflect): TypeFor[T]() reflect.Type
-var numberType = shims.TypeFor[Number]()
+var numberType = reflect.TypeFor[Number]()
 
 // literalStore decodes a literal stored in item into v.
 //

@@ -89,13 +89,8 @@ const v2IdenticalPaths: readonly string[] = [
   'internal/apiquery/query.go',
   'internal/apiquery/richparam.go',
   'internal/apiquery/tag.go',
-  'internal/encoding/json/decode.go',
-  'internal/encoding/json/fold.go',
-  'internal/encoding/json/scanner.go',
   'internal/encoding/json/sentinel/null.go',
   'internal/encoding/json/shims/shims.go',
-  'internal/encoding/json/tables.go',
-  'internal/encoding/json/tags.go',
   'packages/param/null.go',
   'packages/param/option.go',
   'packages/param/param.go',
@@ -112,15 +107,30 @@ const v2RenamePaths: readonly string[] = [
 
 /** v2 files where H is A plus H's skip-compaction option, H's newer vintage (M5 design §3.0.2). */
 const v2SkipCompactionPaths: readonly string[] = [
-  'internal/encoding/json/encode.go',
-  'internal/encoding/json/indent.go',
   'internal/encoding/json/opt.go',
-  'internal/encoding/json/stream.go',
   'internal/encoding/json/time.go',
   'packages/param/encoder.go',
 ];
 
-/** The v2 layer (`runtime/v2/`): still the walking skeleton's H files until tasks 446 and 447. */
+/**
+ * The Go 1.24.0 `encoding/json` files vendored by `tools/vendor-go-json.mjs` (task 447, design
+ * decision 11), with the stainlex edits at H's `SHIM()` and `EDIT` points; each file's upstream and
+ * shipped SHA-256 is in `packages/targets/go/vendor-manifest.json`. `true` marks the files H changes
+ * against A (H's skip-compaction and `RawMessage` vintage, clause (b)); the rest are identical in H
+ * and A.
+ */
+const v2VendoredGoJsonFiles: ReadonlyMap<string, boolean> = new Map([
+  ['decode.go', false],
+  ['encode.go', true],
+  ['fold.go', false],
+  ['indent.go', true],
+  ['scanner.go', false],
+  ['stream.go', true],
+  ['tables.go', false],
+  ['tags.go', false],
+]);
+
+/** The v2 layer (`runtime/v2/`): still the walking skeleton's H files until task 446. */
 const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   {
     path: 'internal/apierror/apierror.go',
@@ -147,10 +157,15 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
     citation: `H ${path}${hypeman}; A ${path}${anthropic} (H adds WithSkipCompaction)`,
     clause: RuntimeAdmissionClause.b,
   })),
+  ...[...v2VendoredGoJsonFiles].map(([name, changedByH]) => ({
+    path: `internal/encoding/json/${name}`,
+    citation: `Go 1.24.0 src/encoding/json/${name} (vendored); H internal/encoding/json/${name}${hypeman}; A internal/encoding/json/${name}${anthropic}`,
+    clause: changedByH ? RuntimeAdmissionClause.b : RuntimeAdmissionClause.a,
+  })),
   {
     path: 'internal/encoding/json/LICENSE',
     citation:
-      'Go 1.27.3 LICENSE, copied from the local install, while the fork is Go 1.24.0 source (task 447, M5 design decision 11)',
+      "Go 1.24.0 LICENSE, from the seeded toolchain module, byte-identical to Go 1.27.3's (task 447, M5 design decision 11)",
     clause: RuntimeAdmissionClause.contract,
   },
 ];

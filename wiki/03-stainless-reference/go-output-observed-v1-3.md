@@ -211,6 +211,22 @@ only the fixture fetches and choosing SHAs, not a clone or a walk of the history
   - Whether it is byte-identical to 1.27.3's is not asserted.
   - Task 447 reads it from task 465's seeded toolchain module, or the controller authorises a pinned fetch.
 
+*Update, 2026-11-14 (task 447):* the user's online `pnpm seed:go` (ON-68) seeded
+`golang.org/toolchain@v0.0.1-go1.24.0.windows-amd64` and `…-go1.22.12.windows-amd64`, which confirms the toolchain
+module name the seed tool uses. The 1.24.0 module's `LICENSE` has SHA-256
+`911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad`, so it is byte-identical to Go 1.27.3's. The
+1.24.0 text is no longer UNCONFIRMED. Whether Stainless ships the text beside its fork stays unobserved.
+
+The same module shows how H's fork relates to the Go 1.24.0 release, by a diff with the module path normalised:
+- `fold.go`, `scanner.go`, `tables.go` and `tags.go` are byte-identical to the release.
+- `decode.go` differs at its `SHIM()` points and its vendoring note, and in one doc paragraph the release lacks. That
+  paragraph says an `Unmarshaler` treats `null` as a no-op by convention
+  (H:internal/encoding/json/decode.go:120-122@8dd4897). H's note calls its base a "pre-release", which fits.
+- `encode.go` writes the `String` case of `isEmptyValue` apart from the array, map and slice case; the release joins
+  them. The behaviour is the same.
+- Of H's `SHIM()` points, only `reflect.Type.OverflowInt` and `OverflowUint` (Go 1.23) stop the release building on
+  Go 1.22.12. `reflect.TypeFor` and `base64.Encoding.AppendEncode` are Go 1.22.
+
 ## Verdicts: design §5, the Go list
 
 "Found" means a pinned, admissible source shows the shape. "Not found" keeps the row at "phase 3, re-check on new

@@ -509,6 +509,11 @@ override takes the same slots. Python also has an extra `raw_streaming_response`
 | `readme.example_requests.file_uploads.file_param` | string | yes, in this form | — | The request parameter that holds the file. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.file_uploads.file_path` | string | no | `my/file.txt` [S] | Path of the file the example uploads. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.python.raw_streaming_response` | ReadmeExampleMethod | no | — | Python-only example of a raw streaming response. | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.type` | `request` | yes | — | Example kind. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.endpoint` | `verb /path` | yes | — | Endpoint the example calls. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.params` | map | yes | — | Query, body and path parameters for the example. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.assign_to` | string | no | — | Name of the variable the result is assigned to. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.response_property` | string | no | — | Response property the example logs. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
 | `readme.example_requests.*.type` | `request` | yes | — | Example kind. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.*.endpoint` | `verb /path` | yes | — | Endpoint the example calls. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.*.params` | map | yes | — | Query, body and path parameters for the example. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
@@ -1980,6 +1985,22 @@ only the fixture fetches and choosing SHAs, not a clone or a walk of the history
   not be read within this task's network rule.
   - Whether it is byte-identical to 1.27.3's is not asserted.
   - Task 447 reads it from task 465's seeded toolchain module, or the controller authorises a pinned fetch.
+
+*Update, 2026-11-14 (task 447):* the user's online `pnpm seed:go` (ON-68) seeded
+`golang.org/toolchain@v0.0.1-go1.24.0.windows-amd64` and `…-go1.22.12.windows-amd64`, which confirms the toolchain
+module name the seed tool uses. The 1.24.0 module's `LICENSE` has SHA-256
+`911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad`, so it is byte-identical to Go 1.27.3's. The
+1.24.0 text is no longer UNCONFIRMED. Whether Stainless ships the text beside its fork stays unobserved.
+
+The same module shows how H's fork relates to the Go 1.24.0 release, by a diff with the module path normalised:
+- `fold.go`, `scanner.go`, `tables.go` and `tags.go` are byte-identical to the release.
+- `decode.go` differs at its `SHIM()` points and its vendoring note, and in one doc paragraph the release lacks. That
+  paragraph says an `Unmarshaler` treats `null` as a no-op by convention
+  (H:internal/encoding/json/decode.go:120-122@8dd4897). H's note calls its base a "pre-release", which fits.
+- `encode.go` writes the `String` case of `isEmptyValue` apart from the array, map and slice case; the release joins
+  them. The behaviour is the same.
+- Of H's `SHIM()` points, only `reflect.Type.OverflowInt` and `OverflowUint` (Go 1.23) stop the release building on
+  Go 1.22.12. `reflect.TypeFor` and `base64.Encoding.AppendEncode` are Go 1.22.
 
 ### Verdicts: design §5, the Go list
 

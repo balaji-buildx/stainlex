@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { RuntimeAdmissionClause } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import type { IVendorManifest } from '../../../../../tools/interfaces/vendor-manifest.interface.ts';
 import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
 
 import { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
@@ -24,9 +27,12 @@ const emptySlots = new Map(
   ].map((name) => [name, '']),
 );
 
-/** One part of a citation: `<key> <path>[:<lines>]@<sha7>`, or the Go licence's own. */
+/**
+ * One part of a citation: `<key> <path>[:<lines>]@<sha7>`, or a Go release's own file: its licence,
+ * or a vendored `src/` file (task 447).
+ */
 const citationPartPattern =
-  /^(?:[AHKLO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ LICENSE)/;
+  /^(?:[AHKLO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ (?:LICENSE|src\/[\w./]+))/;
 
 /** The common files the two surfaces share, cited to both H and O. */
 const sharedCommonPaths = [
@@ -109,5 +115,21 @@ describe('the v1 provenance (M5 task 453)', () => {
       RuntimeAdmissionClause.a,
     ]);
     expect(entries.every(({ citation }) => citation.includes('@4b86a0d'))).toBe(true);
+  });
+});
+
+describe('the vendored encoding/json provenance (M5 task 447)', () => {
+  it('cites Go 1.24.0 first for every file the vendor manifest records, and only those', () => {
+    const manifest = JSON.parse(
+      readFileSync(join(repositoryRoot, 'packages/targets/go/vendor-manifest.json'), 'utf8'),
+    ) as IVendorManifest;
+    const citedToGo = goRuntimeProvenance[GoSurface.v2]
+      .filter(({ citation }) => citation.startsWith('Go 1.24.0 '))
+      .map(({ path }) => path)
+      .sort();
+
+    expect(citedToGo).toEqual(
+      manifest.files.map(({ path }) => `internal/encoding/json/${path}`).sort(),
+    );
   });
 });

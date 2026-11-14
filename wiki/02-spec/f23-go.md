@@ -282,6 +282,32 @@ object model, a list of them or a string; any other is refused. The evidence is 
 - **Conformance.** `client/f10-acceptance-1-a` is replayed as a Go test against the v1 SDK. The conformance driver
   builds v2 only until task 461 gives it a v1 build variant.
 
+## Update, 2026-11-14: the vendored `encoding/json` (M5 task 447)
+
+The v2 runtime's `internal/encoding/json` is now Go 1.24.0's own source (design decision 11). `tools/vendor-go-json.mjs`
+copies it from the seeded toolchain module, applies stainlex's edits and copies Go's `LICENSE` beside it. It records
+each file's upstream and shipped SHA-256 in `packages/targets/go/vendor-manifest.json`, which never ships. The
+evidence is in [Go output observed, part 3](../03-stainless-reference/go-output-observed-v1-3.md#the-go-licence).
+
+- **The edits sit at H's `SHIM()` and `EDIT` points, and are written fresh** (G20, ON-56). They keep the names and
+  signatures the v2 runtime calls: `Marshal(v, ...Option)`, `WithSkipCompaction`, `TimeLayout`, `TimeMarshaler` and
+  `sentinel.NewNullSentinel`.
+  - The overflow checks Go 1.22 lacks go through `shims`.
+  - A `format` tag picks a time field's layout.
+  - The sentinel null map or slice encodes as `null`.
+  - Skip-compaction copies a `Marshaler`'s output as it is.
+  - `RawMessage` is removed, as in H.
+  - `omitzero` needs no edit: it is Go 1.24.0's own.
+- **The package builds, vets and passes its shim tests on Go 1.22.12**, offline, from the seeded toolchain.
+- **Differences from H, all permitted.**
+  - The base is the 1.24.0 release, not H's pre-release, so the release's doc text and its `isEmptyValue` case are
+    kept.
+  - H's `TypeFor` and `AppendEncode` shims are not written, because Go 1.22 has both.
+  - `WithSkipCompaction(false)` turns skip-compaction off. H's sets it on whatever the argument. No observed caller
+    passes `false`.
+  - A `TimeMarshaler` whose output is not valid JSON fails with a `MarshalerError`. H drops the error.
+  - The skip-compaction branch lives in `opt.go`, so `indent.go` is Go's file unchanged. H edits `appendCompact`.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

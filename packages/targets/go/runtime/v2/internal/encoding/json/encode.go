@@ -1,5 +1,5 @@
-// Vendored from Go 1.24.0-pre-release
-// To find alterations, check package shims, and comments beginning in SHIM().
+// Vendored from Go 1.24.0. Changes to the Go source are marked SHIM() or EDIT(begin) and
+// EDIT(end); the stand-ins they call are in package shims.
 //
 // Copyright 2010 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
@@ -19,11 +19,10 @@ import (
 	"encoding"
 	"encoding/base64"
 	"fmt"
-	"stainlex.invalid/runtime/internal/encoding/json/sentinel"
-	"stainlex.invalid/runtime/internal/encoding/json/shims"
 	"math"
 	"reflect"
 	"slices"
+	"stainlex.invalid/runtime/internal/encoding/json/sentinel"
 	"strconv"
 	"strings"
 	"sync"
@@ -173,20 +172,14 @@ import (
 // JSON cannot represent cyclic data structures and Marshal does not
 // handle them. Passing cyclic structures to Marshal will result in
 // an error.
-// EDIT(begin): add optimization options
+// EDIT(begin): options
 func Marshal(v any, opts ...Option) ([]byte, error) {
-	// EDIT(end): add optimization options
+	// EDIT(end)
 	e := newEncodeState()
 	defer encodeStatePool.Put(e)
 
-	// EDIT(begin): don't escape HTML by default, and apply options
-	encOpts := encOpts{escapeHTML: shims.EscapeHTMLByDefault}
-	if opts != nil {
-		encOpts = encOpts.apply(opts...)
-	}
-	err := e.marshal(v, encOpts)
-	// ORIGINAL:
-	//  err := e.marshal(v, encOpts{escapeHTML: true})
+	// EDIT(begin): options
+	err := e.marshal(v, encOpts{escapeHTML: true}.withOptions(opts))
 	// EDIT(end)
 	if err != nil {
 		return nil, err
@@ -332,9 +325,7 @@ func (e *encodeState) error(err error) {
 
 func isEmptyValue(v reflect.Value) bool {
 	switch v.Kind() {
-	case reflect.String:
-		return v.Len() == 0
-	case reflect.Array, reflect.Map, reflect.Slice:
+	case reflect.Array, reflect.Map, reflect.Slice, reflect.String:
 		return v.Len() == 0
 	case reflect.Bool,
 		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -355,10 +346,9 @@ type encOpts struct {
 	quoted bool
 	// escapeHTML causes '<', '>', and '&' to be escaped in JSON strings.
 	escapeHTML bool
-	// EDIT(begin): save the timefmt
-	timefmt string
-	// EDIT(end)
-	// EDIT(begin): add optimization to skip compaction
+
+	// EDIT(begin): the time layout and skip-compaction
+	timefmt        string
 	skipCompaction bool
 	// EDIT(end)
 }
@@ -404,18 +394,16 @@ func typeEncoder(t reflect.Type) encoderFunc {
 }
 
 var (
-	// SHIM(begin): TypeFor[T]() reflect.Type
-	marshalerType     = shims.TypeFor[Marshaler]()
-	textMarshalerType = shims.TypeFor[encoding.TextMarshaler]()
-	// SHIM(end)
+	marshalerType     = reflect.TypeFor[Marshaler]()
+	textMarshalerType = reflect.TypeFor[encoding.TextMarshaler]()
 )
 
 // newTypeEncoder constructs an encoderFunc for a type.
 // The returned encoder only checks CanAddr when allowAddr is true.
 func newTypeEncoder(t reflect.Type, allowAddr bool) encoderFunc {
-	// EDIT(begin): add custom time encoder
+	// EDIT(begin): time values use the field's time layout
 	if t == timeType {
-		return newTimeEncoder()
+		return encodeTime
 	}
 	// EDIT(end)
 
@@ -426,7 +414,6 @@ func newTypeEncoder(t reflect.Type, allowAddr bool) encoderFunc {
 	if t.Kind() != reflect.Pointer && allowAddr && reflect.PointerTo(t).Implements(marshalerType) {
 		return newCondAddrEncoder(addrMarshalerEncoder, newTypeEncoder(t, false))
 	}
-
 	if t.Implements(marshalerType) {
 		return marshalerEncoder
 	}
@@ -481,18 +468,18 @@ func marshalerEncoder(e *encodeState, v reflect.Value, opts encOpts) {
 		e.WriteString("null")
 		return
 	}
-
-	// EDIT(begin): use custom time encoder
-	if timeMarshalEncoder(e, v, opts) {
+	// EDIT(begin): a TimeMarshaler encodes itself with the time layout
+	if encodeTimeMarshaler(e, v, opts) {
 		return
 	}
 	// EDIT(end)
-
 	b, err := m.MarshalJSON()
 	if err == nil {
 		e.Grow(len(b))
 		out := e.AvailableBuffer()
-		out, err = appendCompact(out, b, opts)
+		// EDIT(begin): skip-compaction
+		out, err = appendMarshalerOutput(out, b, opts)
+		// EDIT(end)
 		e.Buffer.Write(out)
 	}
 	if err != nil {
@@ -506,19 +493,19 @@ func addrMarshalerEncoder(e *encodeState, v reflect.Value, opts encOpts) {
 		e.WriteString("null")
 		return
 	}
-
-	// EDIT(begin): use custom time encoder
-	if timeMarshalEncoder(e, v, opts) {
+	m := va.Interface().(Marshaler)
+	// EDIT(begin): a TimeMarshaler encodes itself with the time layout
+	if encodeTimeMarshaler(e, v, opts) {
 		return
 	}
 	// EDIT(end)
-
-	m := va.Interface().(Marshaler)
 	b, err := m.MarshalJSON()
 	if err == nil {
 		e.Grow(len(b))
 		out := e.AvailableBuffer()
-		out, err = appendCompact(out, b, opts)
+		// EDIT(begin): skip-compaction
+		out, err = appendMarshalerOutput(out, b, opts)
+		// EDIT(end)
 		e.Buffer.Write(out)
 	}
 	if err != nil {
@@ -856,8 +843,7 @@ func encodeByteSlice(e *encodeState, v reflect.Value, _ encOpts) {
 	s := v.Bytes()
 	b := e.AvailableBuffer()
 	b = append(b, '"')
-	// SHIM(base64): base64.StdEncoding.AppendEncode([]byte, []byte) []byte
-	b = (shims.AppendableStdEncoding{Encoding: base64.StdEncoding}).AppendEncode(b, s)
+	b = base64.StdEncoding.AppendEncode(b, s)
 	b = append(b, '"')
 	e.Write(b)
 }
@@ -933,8 +919,6 @@ func (pe ptrEncoder) encode(e *encodeState, v reflect.Value, opts encOpts) {
 		e.WriteString("null")
 		return
 	}
-
-	// EDIT(end)
 	if e.ptrLevel++; e.ptrLevel > startDetectingCyclesAfter {
 		// We're a large number of nested ptrEncoder.encode calls deep;
 		// start checking if we've run into a pointer cycle.
@@ -1115,7 +1099,7 @@ type field struct {
 
 	encoder encoderFunc
 
-	// EDIT(begin): save the timefmt if present
+	// EDIT(begin): the field's time layout, from its format tag
 	timefmt string
 	// EDIT(end)
 }
@@ -1124,8 +1108,7 @@ type isZeroer interface {
 	IsZero() bool
 }
 
-// SHIM(reflect): TypeFor[T]() reflect.Type
-var isZeroerType = shims.TypeFor[isZeroer]()
+var isZeroerType = reflect.TypeFor[isZeroer]()
 
 // typeFields returns a list of fields that JSON should recognize for the given type.
 // The algorithm is breadth-first search over the set of structs to include - the top struct
@@ -1230,9 +1213,7 @@ func typeFields(t reflect.Type) structFields {
 						omitEmpty: opts.Contains("omitempty"),
 						omitZero:  opts.Contains("omitzero"),
 						quoted:    quoted,
-						// EDIT(begin): save the timefmt
-						timefmt: sf.Tag.Get("format"),
-						// EDIT(end)
+						timefmt:   sf.Tag.Get("format"), // EDIT
 					}
 					field.nameBytes = []byte(field.name)
 
@@ -1350,10 +1331,9 @@ func typeFields(t reflect.Type) structFields {
 	for i := range fields {
 		f := &fields[i]
 		f.encoder = typeEncoder(typeByIndex(t, f.index))
-
-		// EDIT(begin): add custom timefmt if necessary
+		// EDIT(begin): the time layout
 		if f.timefmt != "" {
-			f.encoder = continueWithTimeFmt(f.timefmt, f.encoder)
+			f.encoder = withTimeLayout(f.timefmt, f.encoder)
 		}
 		// EDIT(end)
 	}

@@ -34,8 +34,9 @@ const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.m
  *   `goRuntimeProvenance`, which `runtime-provenance.spec.ts` holds to the emitted list. The common
  *   layer is written fresh to H (hypeman-go v0.21.0, `8dd4897`) and O (OneBusAway go-sdk v1.16.0,
  *   `f279718`), the v1 layer fresh to O; the v2 layer is still the skeleton's copy of H, with each file's evidence in
- *   `wiki/03-stainless-reference/go-output-observed-v1-2.md`. The vendored `encoding/json` fork keeps its per-file Go Authors
- *   headers, and ships Go's `LICENSE` beside it.
+ *   `wiki/03-stainless-reference/go-output-observed-v1-2.md`. Its `internal/encoding/json` is Go 1.24.0's own source,
+ *   vendored by `tools/vendor-go-json.mjs` (task 447) with its per-file Go Authors headers and Go's
+ *   `LICENSE` beside it.
  * - The placeholder module path becomes the SDK's, and each import group is sorted again, since the
  *   SDK's path can sort differently against the standard library paths that share a group.
  * - A slot line becomes its slot's text first, so a slot's text may name the placeholders too.
