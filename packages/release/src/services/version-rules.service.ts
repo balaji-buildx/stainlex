@@ -16,6 +16,9 @@ const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([^+]+))?(?
 /** The last run of digits in a pre-release part, as release-please finds the counter (`prerelease.ts:38@ea20bc26`). */
 const counterPattern = /(\d+)(?=\D*$)/;
 
+/** A pre-release identifier made of digits only, which semver compares by value (semver 2.0.0 §11.4.1). */
+const numericIdentifierPattern = /^\d+$/;
+
 /**
  * Computes the next version from the current one and the commits since it (F38).
  *
@@ -78,6 +81,92 @@ export class VersionRulesService {
         ? this.bumpPrerelease(current, level, rules)
         : this.bumpNumbers(current, level);
     return this.formatVersion(bumped, rules);
+  }
+
+  /**
+   * Tells whether a string is a version these rules can read and advance.
+   *
+   * @param version - the candidate, such as a version a person typed into a release PR's title.
+   * @returns whether it is `X.Y.Z[-pre][+build]` with no leading zero.
+   */
+  isValidVersion(version: string): boolean {
+    return versionPattern.test(version);
+  }
+
+  /**
+   * Orders two versions by semver precedence (semver 2.0.0 §11): the numbers first; a pre-release
+   * ranks below its stable version; pre-release identifiers compare one by one, numeric ones by
+   * value and below alphanumeric ones, which compare by code unit; a shorter identifier list that
+   * is a prefix ranks lower; the build part is ignored.
+   *
+   * @param left - a version.
+   * @param right - another version.
+   * @returns a negative number when `left` ranks lower, `0` when equal, positive when higher.
+   * @throws VersionInvalidException when either is not `X.Y.Z[-pre][+build]`.
+   */
+  compareVersions(left: string, right: string): number {
+    const [leftVersion, rightVersion] = [this.parseVersion(left), this.parseVersion(right)];
+    const numberOrder =
+      [
+        leftVersion.major - rightVersion.major,
+        leftVersion.minor - rightVersion.minor,
+        leftVersion.patch - rightVersion.patch,
+      ].find((difference) => difference !== 0) ?? 0;
+    if (numberOrder !== 0 || leftVersion.preRelease === rightVersion.preRelease) {
+      return numberOrder;
+    }
+    if (leftVersion.preRelease === null || rightVersion.preRelease === null) {
+      return leftVersion.preRelease === null ? 1 : -1;
+    }
+    return this.comparePreReleases(
+      leftVersion.preRelease.split('.'),
+      rightVersion.preRelease.split('.'),
+    );
+  }
+
+  /**
+   * Orders two pre-release parts identifier by identifier (semver 2.0.0 §11.4).
+   *
+   * @param left - one part's identifiers.
+   * @param right - the other part's identifiers.
+   * @returns the sign of the first difference, or of the length difference when one is a prefix.
+   */
+  private comparePreReleases(left: readonly string[], right: readonly string[]): number {
+    for (const [index, leftIdentifier] of left.entries()) {
+      const rightIdentifier = right[index];
+      if (rightIdentifier === undefined) {
+        return 1;
+      }
+      const order = this.compareIdentifiers(leftIdentifier, rightIdentifier);
+      if (order !== 0) {
+        return order;
+      }
+    }
+    return left.length - right.length;
+  }
+
+  /**
+   * Orders two pre-release identifiers: numeric ones by value and below alphanumeric ones.
+   *
+   * @param left - one identifier.
+   * @param right - the other.
+   * @returns negative, `0` or positive.
+   */
+  private compareIdentifiers(left: string, right: string): number {
+    const [isLeftNumeric, isRightNumeric] = [
+      numericIdentifierPattern.test(left),
+      numericIdentifierPattern.test(right),
+    ];
+    if (isLeftNumeric && isRightNumeric) {
+      return Number(left) - Number(right);
+    }
+    if (isLeftNumeric !== isRightNumeric) {
+      return isLeftNumeric ? -1 : 1;
+    }
+    if (left === right) {
+      return 0;
+    }
+    return left < right ? -1 : 1;
   }
 
   /**

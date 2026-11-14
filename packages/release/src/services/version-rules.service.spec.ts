@@ -139,3 +139,36 @@ describe('VersionRulesService', () => {
     },
   );
 });
+
+describe('VersionRulesService precedence', () => {
+  const service = new VersionRulesService();
+
+  it.each([
+    ['3.0.0', '1.3.0', 1],
+    ['1.0.0', '1.3.0', -1],
+    ['1.3.0', '1.3.0', 0],
+    ['1.4.0-beta.1', '1.3.0', 1],
+    ['1.3.0-beta.1', '1.3.0', -1],
+    ['1.3.0-alpha.2', '1.3.0-alpha.10', -1],
+    ['1.3.0-alpha', '1.3.0-alpha.1', -1],
+    ['1.3.0-alpha.1', '1.3.0-beta', -1],
+    ['1.3.0-1', '1.3.0-alpha', -1],
+    ['1.3.0+build.2', '1.3.0+build.1', 0],
+  ])('compares %s with %s as %i (semver precedence)', (left, right, expected) => {
+    expect(Math.sign(service.compareVersions(left, right))).toBe(expected);
+  });
+
+  it.each([
+    ['3.0.0', true],
+    ['2.0.0-beta.1', true],
+    ['01.0.0', false],
+    ['soon', false],
+    ['1.0', false],
+  ])('tells whether %s is a version it can advance (%s)', (version, expected) => {
+    expect(service.isValidVersion(version)).toBe(expected);
+  });
+
+  it('refuses to compare a malformed version', () => {
+    expect(() => service.compareVersions('soon', '1.0.0')).toThrow(VersionInvalidException);
+  });
+});

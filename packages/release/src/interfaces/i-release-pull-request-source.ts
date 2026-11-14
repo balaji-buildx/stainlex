@@ -1,0 +1,36 @@
+import type { IOutputFile } from '@stainlex/writer-kit';
+
+import type { IBreakingChangeAcknowledgement } from './i-breaking-change-acknowledgement.js';
+import type { IChangelogCommit } from './i-changelog-commit.js';
+import type { IReleaseConfig } from './i-release-config.js';
+import type { IReleaseManifest } from './i-release-manifest.js';
+
+/** What a release PR is derived from: the repository's release files and the commits on `next` (F38). */
+export interface IReleasePullRequestSource {
+  /** `release-please-config.json`, as `ReleaseConfigService` read it. */
+  readonly config: IReleaseConfig;
+  /** `.release-please-manifest.json`, or `null` when the repository has none (the first release). */
+  readonly manifest: IReleaseManifest | null;
+  /** The commits on `next` since the last release, in history order. */
+  readonly commits: readonly IChangelogCommit[];
+  /** The breaks F41 found, each with its reason, listed after the changelog section. */
+  readonly breaks: readonly IBreakingChangeAcknowledgement[];
+  /**
+   * The release branch the PR merges into: `targets.<lang>.publish.release.branch`, else the
+   * `#branch` of `production_repo`, else `main` (F38), resolved by the caller.
+   */
+  readonly releaseBranch: string;
+  /** Every branch on the remote, by name, so an existing `release-please--branches--*` branch is reused. */
+  readonly remoteBranches: readonly string[];
+  /** `codeflow.reviewers`: the user names asked to review a newly opened PR. */
+  readonly reviewers: readonly string[];
+  /** The repository's web address, with no trailing slash, for the changelog's links. */
+  readonly repositoryUrl: string;
+  /** The current `CHANGELOG.md`, or `null` when the repository has none. */
+  readonly changelog: string | null;
+  /**
+   * The current content of each file the config's `extra-files` lists, by its path. The caller reads
+   * every listed file; a listed file absent here is not rendered.
+   */
+  readonly extraFiles: readonly IOutputFile[];
+}

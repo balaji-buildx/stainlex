@@ -4,10 +4,10 @@ import {
   foreignGeneratorStatsFile,
   generatedBranch,
 } from '@stainlex/repo';
+import { releaseBranchPrefix } from '@stainlex/release';
 
 import {
   mergeConflictBranches,
-  releaseBranchPrefix,
   releasePleaseConfigPath,
   scriptsDirectory,
   statsFileName,

@@ -11,6 +11,7 @@ export {
   rootPackagePath,
 } from './constants/release-files.constant.js';
 export { MaturityRung } from './enums/maturity-rung.enum.js';
+export { releaseBranchPrefix } from './constants/release-pull-request.constant.js';
 export { VersionBump } from './enums/version-bump.enum.js';
 export { VersioningStrategy } from './enums/versioning-strategy.enum.js';
 export { ReleaseDoctorEnvironmentConflictException } from './exceptions/release-doctor-environment-conflict.exception.js';
@@ -26,6 +27,9 @@ export type { IJsonExtraFile, ReleaseExtraFile } from './interfaces/i-release-ex
 export type { IReleaseConfig } from './interfaces/i-release-config.js';
 export type { IReleaseFileFormat } from './interfaces/i-release-file-format.js';
 export type { IManifestEntry, IReleaseManifest } from './interfaces/i-release-manifest.js';
+export type { IReleasePullRequestParts } from './interfaces/i-release-pull-request-parts.js';
+export type { IReleasePullRequestPlan } from './interfaces/i-release-pull-request-plan.js';
+export type { IReleasePullRequestSource } from './interfaces/i-release-pull-request-source.js';
 export type { ISemanticVersion } from './interfaces/i-semantic-version.js';
 export type { IMaturityPosition } from './interfaces/i-maturity-position.js';
 export type { IVersionRules } from './interfaces/i-version-rules.js';
@@ -41,4 +45,5 @@ export { ReleaseConfigService } from './services/release-config.service.js';
 export { ReleaseDoctorService } from './services/release-doctor.service.js';
 export { ReleaseJsonService } from './services/release-json.service.js';
 export { ReleaseManifestService } from './services/release-manifest.service.js';
+export { ReleasePullRequestService } from './services/release-pull-request.service.js';
 export { VersionRulesService } from './services/version-rules.service.js';

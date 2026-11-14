@@ -7,9 +7,6 @@ export const statsFileName = '.stats.yml';
 /** The release-please config file (repo adoption §1). */
 export const releasePleaseConfigPath = 'release-please-config.json';
 
-/** The prefix of release PR branches; detection matches the prefix only (repo adoption §1, lithic-node). */
-export const releaseBranchPrefix = 'release-please--branches--';
-
 /** The working-branch prefixes Stainless uses (repo adoption §1). */
 export const workingBranchPrefixes: readonly string[] = ['codegen/', 'integrated/'];
 

@@ -1,0 +1,19 @@
+import type { ChangelogWriterService } from '../services/changelog-writer.service.js';
+import type { ExtraFilesUpdaterService } from '../services/extra-files-updater.service.js';
+import type { ReleaseManifestService } from '../services/release-manifest.service.js';
+import type { VersionRulesService } from '../services/version-rules.service.js';
+
+/**
+ * The release-file collaborators of `ReleasePullRequestService`, grouped so its constructor stays
+ * within the parameter cap.
+ */
+export interface IReleasePullRequestParts {
+  /** Computes the next version and orders versions. */
+  readonly versions: VersionRulesService;
+  /** Writes the release's changelog section. */
+  readonly changelog: ChangelogWriterService;
+  /** Reads and writes `.release-please-manifest.json`. */
+  readonly manifests: ReleaseManifestService;
+  /** Rewrites the version in each `extra-files` entry. */
+  readonly extraFiles: ExtraFilesUpdaterService;
+}
