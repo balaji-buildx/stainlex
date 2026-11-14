@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -8,13 +7,14 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, ToolchainKind, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
-import { planGoSeed, requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
+import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
+import { runGoOffline } from '../../test/go-process.js';
 import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
@@ -155,29 +155,17 @@ function writeTree(directory: string, files: readonly IOutputFile[]): void {
 }
 
 /**
- * Runs a Go command in a directory against the seeded module cache, offline.
- *
- * @param directory - the module's root.
- * @param args - the `go` arguments.
- */
-function runGoOffline(directory: string, args: readonly string[]): void {
-  execFileSync(toolchain.resolve(ToolchainKind.go), args, {
-    cwd: directory,
-    env: new EnvService().resolveChildEnvironment(planGoSeed(repositoryRoot).offlineEnv),
-    stdio: 'pipe',
-  });
-}
-
-/**
  * Checks a written v1 SDK is gofmt-canonical, vets, builds and passes its Go tests offline.
  *
  * @param directory - the SDK's root.
  */
-function expectBuildsAndPasses(directory: string): void {
+async function expectBuildsAndPasses(directory: string): Promise<void> {
   expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
-  expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
-  expect(() => runGoOffline(directory, ['build', './...'])).not.toThrow();
-  expect(() => runGoOffline(directory, ['test', '-count=1', './...'])).not.toThrow();
+  await expect(runGoOffline(directory, ['vet', './...'])).resolves.toBeTypeOf('string');
+  await expect(runGoOffline(directory, ['build', './...'])).resolves.toBeTypeOf('string');
+  await expect(runGoOffline(directory, ['test', '-count=1', './...'])).resolves.toBeTypeOf(
+    'string',
+  );
 }
 
 describe('the v1 services and client (M5b task 455)', () => {
@@ -213,7 +201,7 @@ describe('the v1 services and client (M5b task 455)', () => {
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([]);
       expect(files.find(({ path }) => path === 'client.go')?.content).toMatchSnapshot('client.go');
       expect(await goWriter.write(model, context)).toEqual(files);
-      expectBuildsAndPasses(directory);
+      await expectBuildsAndPasses(directory);
     },
   );
 
@@ -231,7 +219,7 @@ describe('the v1 services and client (M5b task 455)', () => {
       expect(goWriter.inspect(model).shapes).toEqual([]);
       expect(files.find(({ path }) => path === 'widget.go')?.content).toMatchSnapshot('widget.go');
       expect(await goWriter.write(model, context)).toEqual(files);
-      expectBuildsAndPasses(directory);
+      await expectBuildsAndPasses(directory);
     },
   );
 

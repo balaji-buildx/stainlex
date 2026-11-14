@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,15 +10,15 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetConfigurationException,
   type IOutputFile,
-  ToolchainKind,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
-import { planGoSeed, requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
+import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
 import { buildFixtureModel } from '../../test/fixture-model.js';
+import { runGoOffline } from '../../test/go-process.js';
 import { createGoModule } from '../go.module.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 
@@ -126,20 +125,6 @@ function writeTree(directory: string, files: readonly IOutputFile[]): void {
   }
 }
 
-/**
- * Runs a Go command in a directory against the seeded module cache, offline.
- *
- * @param directory - the module's root.
- * @param args - the `go` arguments.
- */
-function runGoOffline(directory: string, args: readonly string[]): void {
-  execFileSync(toolchain.resolve(ToolchainKind.go), args, {
-    cwd: directory,
-    env: new EnvService().resolveChildEnvironment(planGoSeed(repositoryRoot).offlineEnv),
-    stdio: 'pipe',
-  });
-}
-
 describe('GoWriter on client-core (M4 task 326)', () => {
   const { yamlSourceService } = createSourcePositionsModule();
   const { modelNamingService } = createSdkModelModule(
@@ -218,13 +203,13 @@ describe('GoWriter on client-core (M4 task 326)', () => {
   it(
     'writes gofmt-canonical source that builds and vets offline',
     { timeout: goColdBuildTimeoutMs },
-    () => {
+    async () => {
       requireGoModuleCache(repositoryRoot);
       const directory = join(root, 'client-core');
       writeTree(directory, files);
 
       expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
-      expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
+      await expect(runGoOffline(directory, ['vet', './...'])).resolves.toBeTypeOf('string');
     },
   );
 
@@ -240,7 +225,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
       expect(goWriter.inspect(alignmentModel).shapes).toEqual([]);
       expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
-      expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
+      await expect(runGoOffline(directory, ['vet', './...'])).resolves.toBeTypeOf('string');
     },
   );
 

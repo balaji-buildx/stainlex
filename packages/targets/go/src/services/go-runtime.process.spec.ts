@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -8,13 +7,14 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+import { type IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
-import { planGoSeed, requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
+import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
+import { runGoOffline } from '../../test/go-process.js';
 import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
 import {
   goTestFileSuffix,
@@ -28,22 +28,6 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 const clientCoreDirectory = join(repositoryRoot, 'packages/conformance/fixtures/client-core');
 const toolchain = new ToolchainService(new EnvService());
-
-/**
- * Runs a Go command in a directory against the seeded module cache, offline.
- *
- * @param directory - the module's root.
- * @param args - the `go` arguments.
- * @returns the command's standard output.
- */
-function runGoOffline(directory: string, args: readonly string[]): string {
-  return execFileSync(toolchain.resolve(ToolchainKind.go), args, {
-    cwd: directory,
-    env: new EnvService().resolveChildEnvironment(planGoSeed(repositoryRoot).offlineEnv),
-    encoding: 'utf8',
-    stdio: 'pipe',
-  });
-}
 
 /**
  * Writes files under a directory.
@@ -134,16 +118,24 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445 and 453)', (
   it.each([
     ['v2', (): string => v2Directory],
     ['v1', (): string => v1Directory],
-  ])('builds and vets on %s', { timeout: goColdBuildTimeoutMs }, (_surface, resolveDirectory) => {
-    expect(() => runGoOffline(resolveDirectory(), ['build', './...'])).not.toThrow();
-    expect(() => runGoOffline(resolveDirectory(), ['vet', './...'])).not.toThrow();
-  });
+  ])(
+    'builds and vets on %s',
+    { timeout: goColdBuildTimeoutMs },
+    async (_surface, resolveDirectory) => {
+      await expect(runGoOffline(resolveDirectory(), ['build', './...'])).resolves.toBeTypeOf(
+        'string',
+      );
+      await expect(runGoOffline(resolveDirectory(), ['vet', './...'])).resolves.toBeTypeOf(
+        'string',
+      );
+    },
+  );
 
   it(
     'passes its v2 Go unit tests: retry delays, retry statuses, attempts, headers and debug-log redaction',
     { timeout: goColdBuildTimeoutMs },
-    () => {
-      const output = runGoOffline(v2Directory, [
+    async () => {
+      const output = await runGoOffline(v2Directory, [
         'test',
         '-count=1',
         '-v',
@@ -162,8 +154,8 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445 and 453)', (
   it(
     'passes its v1 Go unit tests: the param.Field null, raw and value round trip, and the v1 codecs',
     { timeout: goColdBuildTimeoutMs },
-    () => {
-      const output = runGoOffline(v1Directory, ['test', '-count=1', '-v', './...']);
+    async () => {
+      const output = await runGoOffline(v1Directory, ['test', '-count=1', '-v', './...']);
 
       expect(output).toContain('--- PASS: TestParamFieldRoundTripsNullRawAndValue');
       expect(output).toContain('--- PASS: TestExecuteMakesThreeAttemptsOnTwoRetries');

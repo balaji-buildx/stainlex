@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
 import { ToolchainKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,6 +20,7 @@ import { GoSourceRenderer } from './go-source-renderer.service.js';
 import { GoSourceService } from './go-source.service.js';
 
 const toolchain = new ToolchainService(new EnvService());
+const execFileText = promisify(execFile);
 const renderer = new GoSourceRenderer(new GoSourceService());
 
 /** A struct field with nothing but a name and a type; each case overrides what it exercises. */
@@ -213,12 +215,14 @@ describe('GoSourceRenderer', () => {
 
   it.each(goldens)(
     'golden: %s',
-    (_name, render) => {
+    async (_name, render) => {
       const source = render();
       writeFileSync(join(root, 'golden.go'), source);
 
       expect(listUnformattedGoFiles(toolchain, root)).toEqual([]);
-      expect(source).toBe(execFileSync(gofmt, ['-s'], { input: source, encoding: 'utf8' }));
+      const gofmtRun = execFileText(gofmt, ['-s'], { encoding: 'utf8' });
+      gofmtRun.child.stdin?.end(source);
+      expect(source).toBe((await gofmtRun).stdout);
       expect(source.endsWith('\n')).toBe(true);
       expect(source.endsWith('\n\n')).toBe(false);
     },
