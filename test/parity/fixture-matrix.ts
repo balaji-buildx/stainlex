@@ -38,7 +38,7 @@ const newTypescriptPinNote =
 
 /** The note shared by the two fetch-only Python pins. */
 const newPythonPinNote =
-  'Config pinned fetch-only (its repository declares no licence). Whether a generated/next pair is public at the pin: UNCONFIRMED, reference-sdks-v2 §4 did not check it.';
+  'Config pinned fetch-only (its repository declares no licence). Whether a generated/next pair is public at the pin: UNCONFIRMED, reference-sdks-v2 §4 did not check it. Adopt stays off until that check confirms a public pair; where none is public the layout is constructed.';
 
 /**
  * The M7 fixture matrix: appendix §A of the M7 design as updated by task 600 (and 600b), as a typed constant.
@@ -228,7 +228,7 @@ export const fixtureMatrix: IParityFixture[] = [
     checks: allChecks,
     countedChecks: allChecks,
     label: null,
-    adopt: true,
+    adopt: false,
     regenerations: FixtureRegeneration.synthetic,
     note: newPythonPinNote,
     source: newPythonPinSource,
@@ -242,7 +242,7 @@ export const fixtureMatrix: IParityFixture[] = [
     checks: allChecks,
     countedChecks: allChecks,
     label: null,
-    adopt: true,
+    adopt: false,
     regenerations: FixtureRegeneration.synthetic,
     note: newPythonPinNote,
     source: newPythonPinSource,
