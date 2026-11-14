@@ -9,6 +9,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
 import type { IResourceStreamSource } from '../interfaces/i-resource-stream-source.js';
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
@@ -94,18 +95,30 @@ export class ResourceStreamPartsService {
     const discriminatorArgument = keywordArguments.find(({ name }) => name === paramDiscriminator);
     const isDeclaredEvent =
       eventType.kind === TypeReferenceKind.model && scope.modelsByName.has(eventType.name);
-    const refusals: ReadonlyArray<[boolean, string]> = [
-      [streaming.format === StreamFormat.jsonl, 'a JSON Lines stream (task 407)'],
-      [streaming.excludedTargets.includes(pythonTarget), 'streaming skipped for Python'],
-      [paramDiscriminator === null, 'a stream no param switches on'],
-      [!isDeclaredEvent, 'stream events that are not a declared model'],
-      [source.pathArgumentNames.length > 0, 'a streaming method with path parameters'],
-      [
-        !keywordArguments.some(({ isRequired }) => isRequired),
-        'a streaming method with no required argument',
-      ],
-      [discriminatorArgument?.isRequired !== false, 'a discriminator that is no optional argument'],
+    const refusals: readonly IRefusalCheck[] = [
+      {
+        isRefused: streaming.format === StreamFormat.jsonl,
+        reason: 'a JSON Lines stream (task 407)',
+      },
+      {
+        isRefused: streaming.excludedTargets.includes(pythonTarget),
+        reason: 'streaming skipped for Python',
+      },
+      { isRefused: paramDiscriminator === null, reason: 'a stream no param switches on' },
+      { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared model' },
+      {
+        isRefused: source.pathArgumentNames.length > 0,
+        reason: 'a streaming method with path parameters',
+      },
+      {
+        isRefused: !keywordArguments.some(({ isRequired }) => isRequired),
+        reason: 'a streaming method with no required argument',
+      },
+      {
+        isRefused: discriminatorArgument?.isRequired !== false,
+        reason: 'a discriminator that is no optional argument',
+      },
     ];
-    return refusals.find(([isRefused]) => isRefused)?.[1] ?? null;
+    return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
   }
 }

@@ -16,6 +16,7 @@ import {
   runPytest,
   writeFiles,
 } from '../../test/python-process.js';
+import type { ISdkVariant } from '../interfaces/i-sdk-variant.js';
 
 const testsDirectory = fileURLToPath(new URL('../../test/pytest/', import.meta.url));
 
@@ -75,9 +76,9 @@ function selectWrittenPages(fixture: ISdkModel): ISdkModel {
 }
 
 /** The SDKs written, each with the pytest file that runs against it. */
-const sdkVariants: ReadonlyArray<readonly [string, string]> = [
-  ['pagination', 'test_paginated_methods.py'],
-  ['pagination-single', 'test_paginated_single.py'],
+const sdkVariants: readonly ISdkVariant[] = [
+  { variantName: 'pagination', testFileName: 'test_paginated_methods.py' },
+  { variantName: 'pagination-single', testFileName: 'test_paginated_single.py' },
 ];
 
 describe('the generated paginated methods, tested offline with pytest (M5 task 434)', () => {
@@ -88,7 +89,7 @@ describe('the generated paginated methods, tested offline with pytest (M5 task 4
   beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-paginated-'));
-    for (const [fixtureName, testFile] of sdkVariants) {
+    for (const { variantName: fixtureName, testFileName: testFile } of sdkVariants) {
       const fixture = await buildConformanceFixtureModel(fixtureName);
       const model = fixtureName === 'pagination' ? selectWrittenPages(fixture) : fixture;
       const files = await createTestPythonModule().pythonWriter.write(

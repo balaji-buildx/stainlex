@@ -13,6 +13,7 @@ import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 
 /**
  * Writes the response side of the declared models: one module per model under `types/` (or
@@ -208,18 +209,18 @@ export class ModelFileService {
 
   /** Refuses the model shapes no observed SDK shows. */
   private assertWritable(definition: IModelDefinition, scope: IPythonTypeScope): void {
-    const refusals: ReadonlyArray<[boolean, string]> = [
-      [definition.aliasOf !== null, 'an alias'],
-      [
-        definition.composedModels.length > 0 || definition.unmergedTypes.length > 0,
-        'a composition',
-      ],
-      [definition.additionalProperties !== null, 'additional properties'],
-      [definition.namingOverrides.length > 0, 'naming overrides'],
+    const refusals: readonly IRefusalCheck[] = [
+      { isRefused: definition.aliasOf !== null, reason: 'an alias' },
+      {
+        isRefused: definition.composedModels.length > 0 || definition.unmergedTypes.length > 0,
+        reason: 'a composition',
+      },
+      { isRefused: definition.additionalProperties !== null, reason: 'additional properties' },
+      { isRefused: definition.namingOverrides.length > 0, reason: 'naming overrides' },
     ];
-    const refusal = refusals.find(([isRefused]) => isRefused);
+    const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal[1]);
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal.reason);
     }
   }
 }

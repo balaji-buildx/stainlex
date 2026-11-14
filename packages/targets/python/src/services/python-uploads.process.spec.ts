@@ -16,6 +16,7 @@ import {
   runPytest,
   writeFiles,
 } from '../../test/python-process.js';
+import type { ISdkVariant } from '../interfaces/i-sdk-variant.js';
 
 const testsDirectory = fileURLToPath(new URL('../../test/pytest/', import.meta.url));
 const conformanceFixtures = fileURLToPath(
@@ -57,9 +58,9 @@ function graftUploads(skeleton: ISdkModel, fixture: ISdkModel): ISdkModel {
 }
 
 /** The conformance fixtures written, each with the pytest file that runs against its SDK. */
-const uploadVariants: ReadonlyArray<readonly [string, string]> = [
-  ['uploads', 'test_uploads.py'],
-  ['uploads-repeat', 'test_uploads_repeat.py'],
+const uploadVariants: readonly ISdkVariant[] = [
+  { variantName: 'uploads', testFileName: 'test_uploads.py' },
+  { variantName: 'uploads-repeat', testFileName: 'test_uploads_repeat.py' },
 ];
 
 describe('the generated uploads and request bodies, tested offline with pytest (M5 task 413)', () => {
@@ -71,7 +72,7 @@ describe('the generated uploads and request bodies, tested offline with pytest (
     requirePythonWheelhouse(repositoryRoot);
     const skeleton = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-uploads-'));
-    for (const [fixtureName, testFile] of uploadVariants) {
+    for (const { variantName: fixtureName, testFileName: testFile } of uploadVariants) {
       const fixture = await buildFixtureModel(join(conformanceFixtures, fixtureName), ['python']);
       const files = await createTestPythonModule().pythonWriter.write(
         graftUploads(skeleton, fixture),

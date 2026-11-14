@@ -141,13 +141,10 @@ export class WebhookFileService {
         ? [this.toEventDefinition(variant.name, variant.type, resource.name)]
         : [],
     );
-    const scopeModels = new Map([
-      ...modelsByName,
-      ...eventDefinitions.map((definition): [string, IModelDefinition] => [
-        definition.name,
-        definition,
-      ]),
-    ]);
+    const scopeModels = new Map<string, IModelDefinition>(modelsByName);
+    for (const definition of eventDefinitions) {
+      scopeModels.set(definition.name, definition);
+    }
     this.assertNoNameClash(eventDefinitions, modelsByName, subject);
     const eventReferences = new Map(
       eventDefinitions.map(({ name }) => [name, this.toModelReference(name)]),

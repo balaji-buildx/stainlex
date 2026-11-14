@@ -5,6 +5,7 @@ import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
 import type { IResourceWrapperMethod } from '../interfaces/i-resource-wrapper-method.js';
 import type { IWrapperKind } from '../interfaces/i-wrapper-kind.js';
+import type { IWrapperProperty } from '../interfaces/i-wrapper-property.js';
 
 /**
  * Writes a resource's `with_raw_response` and `with_streaming_response` wrappers: the two cached
@@ -33,15 +34,18 @@ export class ResourceWrapperService {
    * @returns the properties, indented as class members, and their imports.
    */
   renderWrapperProperties(classNames: IResourceClassNames, isAsync: boolean): IPythonCodeBlock {
-    const properties: ReadonlyArray<[string, string]> = [
-      ['with_raw_response', isAsync ? classNames.asyncRawResponse : classNames.rawResponse],
-      [
-        'with_streaming_response',
-        isAsync ? classNames.asyncStreamingResponse : classNames.streamingResponse,
-      ],
+    const properties: readonly IWrapperProperty[] = [
+      {
+        propertyName: 'with_raw_response',
+        wrapperName: isAsync ? classNames.asyncRawResponse : classNames.rawResponse,
+      },
+      {
+        propertyName: 'with_streaming_response',
+        wrapperName: isAsync ? classNames.asyncStreamingResponse : classNames.streamingResponse,
+      },
     ];
     return {
-      lines: properties.flatMap(([propertyName, wrapperName], index) => [
+      lines: properties.flatMap(({ propertyName, wrapperName }, index) => [
         ...(index === 0 ? [] : ['']),
         '    @cached_property',
         `    def ${propertyName}(self) -> ${wrapperName}:`,

@@ -5,16 +5,17 @@ import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavo
 import { clientWrapperKinds } from '../constants/client-wrapper-kinds.constant.js';
 import type { IClientFileParts } from '../interfaces/i-client-file-parts.js';
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
+import type { IStatusErrorClass } from '../interfaces/i-status-error-class.js';
 
 /** The status errors the client maps a status to, in the stock mapper's order (`I _client.py:209-237@12b6674`). */
-const statusErrorClasses: ReadonlyArray<[number, string]> = [
-  [400, 'BadRequestError'],
-  [401, 'AuthenticationError'],
-  [403, 'PermissionDeniedError'],
-  [404, 'NotFoundError'],
-  [409, 'ConflictError'],
-  [422, 'UnprocessableEntityError'],
-  [429, 'RateLimitError'],
+const statusErrorClasses: readonly IStatusErrorClass[] = [
+  { status: 400, errorClassName: 'BadRequestError' },
+  { status: 401, errorClassName: 'AuthenticationError' },
+  { status: 403, errorClassName: 'PermissionDeniedError' },
+  { status: 404, errorClassName: 'NotFoundError' },
+  { status: 409, errorClassName: 'ConflictError' },
+  { status: 422, errorClassName: 'UnprocessableEntityError' },
+  { status: 429, errorClassName: 'RateLimitError' },
 ];
 
 /**
@@ -116,7 +117,7 @@ export class ClientFileService {
       'from ._compat import cached_property',
       'from ._version import __version__',
       'from ._constants import DEFAULT_MAX_RETRIES',
-      `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(([, name]) => name).join(', ')}`,
+      `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(({ errorClassName }) => errorClassName).join(', ')}`,
       ...clientSecurityService.renderPackageImports(client),
       ...clientHeadersService.renderPackageImports(client),
       'from ._streaming import Stream as Stream, AsyncStream as AsyncStream',
@@ -285,9 +286,9 @@ export class ClientFileService {
     return [
       '    @override',
       '    def _make_status_error(self, err_msg: str, *, body: object, response: httpx.Response) -> APIStatusError:',
-      ...statusErrorClasses.flatMap(([status, name]) => [
+      ...statusErrorClasses.flatMap(({ status, errorClassName }) => [
         `        if response.status_code == ${status}:`,
-        `            return ${name}(err_msg, response=response, body=body)`,
+        `            return ${errorClassName}(err_msg, response=response, body=body)`,
         '',
       ]),
       '        if response.status_code >= 500:',

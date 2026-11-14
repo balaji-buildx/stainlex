@@ -31,6 +31,7 @@ import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.j
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
+import type { IClientSettingRefusalCheck } from '../interfaces/i-client-setting-refusal-check.js';
 
 /**
  * Finds every shape of the SDK model the Python writer does not write (M5a task 417, replacing the
@@ -137,23 +138,31 @@ export class PythonUnwritableShapeFinder {
 
   /** Refuses the client-wide settings the writer does not write, each at its config key. */
   private findClientSettingShapes(model: ISdkModel, client: IClientModel): IUnwritableShape[] {
-    const settingRules: ReadonlyArray<[boolean, string, string]> = [
-      [client.environments.length === 0, 'no environment', 'environments'],
-      [
-        client.environments.some(({ baseUrl }) => baseUrl.includes('{')),
-        'server variables',
-        'environments',
-      ],
-      [
-        this.parts.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
-        'client methods',
-        'resources.$client',
-      ],
-      [model.packageConstants.length > 0, 'package constants', 'constants.package'],
+    const settingRules: readonly IClientSettingRefusalCheck[] = [
+      {
+        isRefused: client.environments.length === 0,
+        reason: 'no environment',
+        configKeyPath: 'environments',
+      },
+      {
+        isRefused: client.environments.some(({ baseUrl }) => baseUrl.includes('{')),
+        reason: 'server variables',
+        configKeyPath: 'environments',
+      },
+      {
+        isRefused: this.parts.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
+        reason: 'client methods',
+        configKeyPath: 'resources.$client',
+      },
+      {
+        isRefused: model.packageConstants.length > 0,
+        reason: 'package constants',
+        configKeyPath: 'constants.package',
+      },
     ];
     return settingRules
-      .filter(([isRefused]) => isRefused)
-      .map(([, reason, configKeyPath]) =>
+      .filter(({ isRefused }) => isRefused)
+      .map(({ reason, configKeyPath }) =>
         toNotYetWrittenShape(this.toConfigSubject('the client', configKeyPath), reason),
       );
   }

@@ -8,6 +8,7 @@ import {
 } from '../constants/auth-scheme-shapes.constant.js';
 import type { IClientAuthScheme } from '../interfaces/i-client-auth-scheme.js';
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
+import type { IFlowOptionNames } from '../interfaces/i-flow-option-names.js';
 import type { ClientAuthService } from './client-auth.service.js';
 import type { ClientReplayService } from './client-replay.service.js';
 
@@ -120,7 +121,7 @@ export class ClientSecurityService {
     if (flow === undefined) {
       return [];
     }
-    const [idName, secretName] = this.listFlowOptionNames(flow);
+    const { clientIdName, clientSecretName } = this.listFlowOptionNames(flow);
     const headers = this.clientAuthService
       .listHeaderSchemes(client)
       .flatMap(({ scheme }) => resolveSchemeHeaderName(scheme) ?? []);
@@ -131,7 +132,7 @@ export class ClientSecurityService {
       `        self._oauth_tokens = ${flavour.classNamePrefix}OAuthTokens(`,
       '            self,',
       `            ${JSON.stringify(flow.scheme.tokenUrl)},`,
-      `            lambda: (self.${idName}, self.${secretName}),`,
+      `            lambda: (self.${clientIdName}, self.${clientSecretName}),`,
       `            omit_headers=${JSON.stringify(headers)},`,
       `            omit_params=${JSON.stringify(params)},`,
       '        )',
@@ -255,10 +256,10 @@ export class ClientSecurityService {
   }
 
   /** The names of a flow's client id and client secret options. */
-  private listFlowOptionNames({ optionsByRole }: IClientAuthScheme): [string, string] {
-    return [
-      optionsByRole.get(CredentialRole.clientId)?.name ?? '',
-      optionsByRole.get(CredentialRole.clientSecret)?.name ?? '',
-    ];
+  private listFlowOptionNames({ optionsByRole }: IClientAuthScheme): IFlowOptionNames {
+    return {
+      clientIdName: optionsByRole.get(CredentialRole.clientId)?.name ?? '',
+      clientSecretName: optionsByRole.get(CredentialRole.clientSecret)?.name ?? '',
+    };
   }
 }

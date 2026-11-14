@@ -10,6 +10,7 @@ import type { IResourceMethodContext } from '../interfaces/i-resource-method-con
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
+import type { IStreamOverload } from '../interfaces/i-stream-overload.js';
 import type { ResourceMethodPartsService } from './resource-method-parts.service.js';
 import type { UploadBodyService } from './upload-body.service.js';
 
@@ -169,6 +170,30 @@ export class ResourceMethodService {
     };
   }
 
+  /**
+   * Lists the overloads of a streaming method.
+   *
+   * @param responseText - the non-streaming return type text.
+   * @param streamText - the stream return type text.
+   * @param unionText - the return type text when `stream` is a plain bool.
+   * @returns the overloads: the default, the streamed one and the one where `stream` is a plain bool.
+   */
+  private listStreamOverloads(
+    responseText: string,
+    streamText: string,
+    unionText: string,
+  ): readonly IStreamOverload[] {
+    return [
+      {
+        annotation: 'Literal[False] | Omit = omit',
+        isAfterRequired: false,
+        returnText: responseText,
+      },
+      { annotation: 'Literal[True]', isAfterRequired: true, returnText: streamText },
+      { annotation: 'bool', isAfterRequired: true, returnText: unionText },
+    ];
+  }
+
   /** A method a param switches to streaming: the three overloads, then the implementation. */
   private renderStreamingMethod(
     parts: IResourceMethodParts,
@@ -178,11 +203,7 @@ export class ResourceMethodService {
     const streamClass = parts.isAsync ? 'AsyncStream' : 'Stream';
     const streamText = `${streamClass}[${stream.event.text}]`;
     const unionText = `${parts.response.text} | ${streamText}`;
-    const overloads: ReadonlyArray<[string, boolean, string]> = [
-      ['Literal[False] | Omit = omit', false, parts.response.text],
-      ['Literal[True]', true, streamText],
-      ['bool', true, unionText],
-    ];
+    const overloads = this.listStreamOverloads(parts.response.text, streamText, unionText);
     const transform = this.toTransform(parts, stream);
     const call = this.toCall(parts, transform, [
       `stream=${stream.discriminator} or False`,
@@ -194,7 +215,7 @@ export class ResourceMethodService {
     const requiredLists = `[${required.join(', ')}], [${[...required, JSON.stringify(stream.discriminator)].join(', ')}]`;
     return {
       lines: [
-        ...overloads.flatMap(([annotation, isAfterRequired, returnText]) => [
+        ...overloads.flatMap(({ annotation, isAfterRequired, returnText }) => [
           ...this.renderSignature(
             parts,
             ['    @overload'],

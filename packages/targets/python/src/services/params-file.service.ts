@@ -16,6 +16,7 @@ import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 
 /**
  * Writes a method's params module, `types/<resource>_<method>_params.py`: one `TypedDict` of the
@@ -200,16 +201,22 @@ export class ParamsFileService {
    */
   private requireParamsTypeName(method: IMethodModel, scope: IPythonTypeScope): string {
     const baseName = method.streaming?.paramsBaseName ?? method.paramsTypeName;
-    const refusals: ReadonlyArray<[boolean, string]> = [
-      [method.paramsTypeName === null, 'no params type'],
-      [method.bodyParameterName !== null, 'a body sent whole'],
-      [method.paramsComposedModels.length > 0, 'a body composing declared models'],
-      [method.isBodySpread, 'a body spread over its variants'],
-      [baseName !== method.paramsTypeName, 'a params_type_name other than the params type'],
+    const refusals: readonly IRefusalCheck[] = [
+      { isRefused: method.paramsTypeName === null, reason: 'no params type' },
+      { isRefused: method.bodyParameterName !== null, reason: 'a body sent whole' },
+      {
+        isRefused: method.paramsComposedModels.length > 0,
+        reason: 'a body composing declared models',
+      },
+      { isRefused: method.isBodySpread, reason: 'a body spread over its variants' },
+      {
+        isRefused: baseName !== method.paramsTypeName,
+        reason: 'a params_type_name other than the params type',
+      },
     ];
-    const refusal = refusals.find(([isRefused]) => isRefused);
+    const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined || method.paramsTypeName === null) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal?.[1] ?? '');
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal?.reason ?? '');
     }
     return method.paramsTypeName;
   }

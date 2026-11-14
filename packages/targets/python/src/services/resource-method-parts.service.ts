@@ -23,6 +23,7 @@ import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
@@ -177,20 +178,30 @@ export class ResourceMethodPartsService {
     const { location, isPositional } = parameter;
     const isPath = location === ParameterLocation.path;
     const isRawBody = isPositional && location === ParameterLocation.body;
-    const refusals: ReadonlyArray<[boolean, string]> = [
-      [parameter.isClientManaged, 'sent by the client'],
-      [!isPath && !this.isKeywordLocation(location), `a ${location} parameter`],
-      [
-        isPositional && !isRawBody && (!isPath || findScalarAnnotation(parameter.type) !== 'str'),
-        'positional, and no string path parameter',
-      ],
-      [isPath && !isPositional, 'a path parameter that is not positional'],
-      [!isWritablePythonName(parameter.name), 'a name that is no snake_case Python identifier'],
-      [nameSeparatorPattern.test(parameter.wireName), 'a wire name with a dot or a hyphen'],
+    const refusals: readonly IRefusalCheck[] = [
+      { isRefused: parameter.isClientManaged, reason: 'sent by the client' },
+      {
+        isRefused: !isPath && !this.isKeywordLocation(location),
+        reason: `a ${location} parameter`,
+      },
+      {
+        isRefused:
+          isPositional && !isRawBody && (!isPath || findScalarAnnotation(parameter.type) !== 'str'),
+        reason: 'positional, and no string path parameter',
+      },
+      { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
+      {
+        isRefused: !isWritablePythonName(parameter.name),
+        reason: 'a name that is no snake_case Python identifier',
+      },
+      {
+        isRefused: nameSeparatorPattern.test(parameter.wireName),
+        reason: 'a wire name with a dot or a hyphen',
+      },
     ];
-    const refusal = refusals.find(([isRefused]) => isRefused);
+    const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
-      this.refuse(scope, `parameter ${parameter.wireName}: ${refusal[1]}`);
+      this.refuse(scope, `parameter ${parameter.wireName}: ${refusal.reason}`);
     }
   }
 

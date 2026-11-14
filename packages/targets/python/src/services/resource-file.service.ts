@@ -5,6 +5,7 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
 import type { IResourceFileParts } from '../interfaces/i-resource-file-parts.js';
+import type { IResourceExportedNames } from '../interfaces/i-resource-exported-names.js';
 
 /** The directory of the resource modules, as segments from the package root. */
 const resourcesDirectory: readonly string[] = ['resources'];
@@ -90,16 +91,18 @@ export class ResourceFileService {
    * @returns the file's content, unformatted and without its header.
    */
   buildResourcesIndex(model: ISdkModel, resources: readonly IWrittenResource[]): string {
-    const namesByResource = resources.map(({ resource }): [string, string[]] => {
+    const namesByResource = resources.map(({ resource }): IResourceExportedNames => {
       const classNames = this.parts.pythonNamingService.toResourceClassNames(
         resource.name,
         model.casing,
       );
-      return [resource.name, this.listExportedClassNames(classNames)];
+      return { resourceName: resource.name, names: this.listExportedClassNames(classNames) };
     });
-    const publicNames = namesByResource.flatMap(([, names]) => names);
+    const publicNames = namesByResource.flatMap(({ names }) => names);
     return [
-      ...namesByResource.map(([name, names]) => `from .${name} import ${names.join(', ')}`),
+      ...namesByResource.map(
+        ({ resourceName, names }) => `from .${resourceName} import ${names.join(', ')}`,
+      ),
       '',
       `__all__ = [${publicNames.map((name) => JSON.stringify(name)).join(', ')}]`,
       '',

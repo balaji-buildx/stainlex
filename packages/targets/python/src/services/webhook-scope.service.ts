@@ -16,6 +16,7 @@ import { resourceScopeRules } from '../constants/unwritable-shape-rules.constant
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { IWebhookScopeParts } from '../interfaces/i-webhook-scope-parts.js';
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 
 /**
  * Finds the webhook and WebSocket shapes the Python writer does not write (F17, F14; M5 task 416),
@@ -73,19 +74,23 @@ export class WebhookScopeService {
     }
     const subject = this.toSubject(`resource ${resource.name}`, `resources.${resource.name}`);
     const location = webhookResources.find((candidate) => candidate.resource === resource);
-    const reasons: ReadonlyArray<[boolean, string]> = [
-      [location === undefined, 'webhook-unwrap methods beside HTTP methods'],
-      [methods.length > 1, 'more than one webhook-unwrap method'],
-      [
-        location !== undefined && location !== webhookResources[0],
-        'a second webhooks resource, which would write the same event union module',
-      ],
-      [method.key === null, 'a webhook-unwrap method with no key'],
-      [method.key?.encoding === WebhookKeyEncoding.utf8, 'a utf-8 webhook key'],
-      [
-        model.pythonTarget?.standardwebhooksExtraName === undefined,
-        'targets.python.options.standardwebhooks_extra_name is not set, and its default is UNCONFIRMED',
-      ],
+    const reasons: readonly IRefusalCheck[] = [
+      { isRefused: location === undefined, reason: 'webhook-unwrap methods beside HTTP methods' },
+      { isRefused: methods.length > 1, reason: 'more than one webhook-unwrap method' },
+      {
+        isRefused: location !== undefined && location !== webhookResources[0],
+        reason: 'a second webhooks resource, which would write the same event union module',
+      },
+      { isRefused: method.key === null, reason: 'a webhook-unwrap method with no key' },
+      {
+        isRefused: method.key?.encoding === WebhookKeyEncoding.utf8,
+        reason: 'a utf-8 webhook key',
+      },
+      {
+        isRefused: model.pythonTarget?.standardwebhooksExtraName === undefined,
+        reason:
+          'targets.python.options.standardwebhooks_extra_name is not set, and its default is UNCONFIRMED',
+      },
     ];
     const shapes = [
       ...(location === undefined
@@ -94,8 +99,8 @@ export class WebhookScopeService {
             .filter((rule) => rule.isRefused(resource))
             .map(({ reason }) => this.toShape(subject, reason))),
       ...reasons
-        .filter(([isRefused]) => isRefused)
-        .map(([, reason]) => this.toShape(subject, reason)),
+        .filter(({ isRefused }) => isRefused)
+        .map(({ reason }) => this.toShape(subject, reason)),
     ];
     if (shapes.length > 0 || location === undefined) {
       return shapes;

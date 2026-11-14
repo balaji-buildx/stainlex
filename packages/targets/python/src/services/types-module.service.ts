@@ -1,6 +1,7 @@
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IPythonModuleSource } from '../interfaces/i-python-module-source.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
+import type { IModuleImportNames } from '../interfaces/i-module-import-names.js';
 
 /**
  * Assembles a module of the SDK's `types/` package from its statements: the imports, `__all__`, then
@@ -59,7 +60,7 @@ export class TypesModuleService {
    */
   renderImports(imports: readonly IPythonImport[], directory: readonly string[]): string[] {
     return this.groupImports(imports, directory).map(
-      ([module, names]) => `from ${module} import ${names.join(', ')}`,
+      ({ module, names }) => `from ${module} import ${names.join(', ')}`,
     );
   }
 
@@ -93,7 +94,7 @@ export class TypesModuleService {
   private groupImports(
     imports: readonly IPythonImport[],
     directory: readonly string[],
-  ): Array<[string, string[]]> {
+  ): IModuleImportNames[] {
     const namesByModule = new Map<string, string[]>();
     for (const { module, name, isPackageModule } of imports) {
       const writtenModule = isPackageModule
@@ -105,6 +106,6 @@ export class TypesModuleService {
       }
       namesByModule.set(writtenModule, names);
     }
-    return [...namesByModule.entries()];
+    return [...namesByModule.entries()].map(([module, names]) => ({ module, names }));
   }
 }

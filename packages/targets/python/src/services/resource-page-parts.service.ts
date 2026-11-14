@@ -14,6 +14,7 @@ import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -111,19 +112,22 @@ export class ResourcePagePartsService {
       itemType.kind === TypeReferenceKind.model &&
       !itemType.isNullable &&
       context.modelsByName.has(itemType.name);
-    const refusals: ReadonlyArray<[boolean, string]> = [
-      [method.streaming !== null, 'a paginated stream'],
-      [
-        requestEncoding !== null && requestEncoding !== RequestEncoding.json,
-        `a paginated method with a ${requestEncoding ?? ''} body`,
-      ],
-      [responseKind !== ResponseKind.json, `a paginated method with a ${responseKind} response`],
-      [
-        !pagedHttpMethods.has(httpMethod),
-        `a paginated ${httpMethod.toUpperCase()}, which no pinned Python SDK shows`,
-      ],
-      [!isDeclaredItem, 'a page item that is not a declared model'],
+    const refusals: readonly IRefusalCheck[] = [
+      { isRefused: method.streaming !== null, reason: 'a paginated stream' },
+      {
+        isRefused: requestEncoding !== null && requestEncoding !== RequestEncoding.json,
+        reason: `a paginated method with a ${requestEncoding ?? ''} body`,
+      },
+      {
+        isRefused: responseKind !== ResponseKind.json,
+        reason: `a paginated method with a ${responseKind} response`,
+      },
+      {
+        isRefused: !pagedHttpMethods.has(httpMethod),
+        reason: `a paginated ${httpMethod.toUpperCase()}, which no pinned Python SDK shows`,
+      },
+      { isRefused: !isDeclaredItem, reason: 'a page item that is not a declared model' },
     ];
-    return refusals.find(([isRefused]) => isRefused)?.[1] ?? null;
+    return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
   }
 }
