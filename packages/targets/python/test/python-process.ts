@@ -72,6 +72,13 @@ export function installPython(root: string, pydanticMajor: 1 | 2): string {
  * Runs the runtime's pytest files against the written SDK's package. The SDK's own `addopts`
  * (`-n auto`, which needs pytest-xdist) are cleared: the offline venv does not install xdist.
  *
+ * The SDK's `filterwarnings = ["error"]` stays, with one narrow exception: CPython's `platform` module
+ * runs `ver` on Windows (`platform._syscmd_ver`, reached by `platform.platform()` once WMI is slow or
+ * refused), and under load that child can be garbage-collected before it is reaped, which warns
+ * `subprocess N is still running`. The runtime reads the platform exactly as the observed SDKs do, so
+ * the warning is the host's, not the runtime's; Linux and macOS never reach `ver`. The filter matches
+ * only a `ResourceWarning` whose message starts with `subprocess `.
+ *
  * @param python - the venv's Python.
  * @param sdkDirectory - the written SDK.
  * @returns pytest's report.
@@ -92,6 +99,8 @@ export function runPytest(python: string, sdkDirectory: string): string {
       'asyncio_mode=auto',
       '-o',
       'pythonpath=src',
+      '-W',
+      'ignore:subprocess :ResourceWarning',
       'tests',
     ],
     { cwd: sdkDirectory, encoding: 'utf8' },

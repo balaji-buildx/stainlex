@@ -97,6 +97,28 @@ async function buildStreamRuntimeOverlay(): Promise<IOutputFile[]> {
   ];
 }
 
+/**
+ * The runtime modules a caller may import first. Each is its own case: every import loads the whole
+ * package and Pydantic in a cold interpreter, and eleven of them in one case outlast the timeout under load.
+ */
+const importedFirstModules = [
+  '_files',
+  '_qs',
+  '_utils',
+  '_utils._transform',
+  '_compat',
+  '_types',
+  '_models',
+  '_base_client',
+  '_response',
+  '_streaming',
+  '_decoders.jsonl',
+] as const;
+
+const importCases = importedFirstModules.flatMap((module) =>
+  ([2, 1] as const).map((pydanticMajor) => [module, pydanticMajor] as const),
+);
+
 describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 407)', () => {
   let root: string;
   let sdkDirectory: string;
@@ -226,37 +248,18 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
     },
   );
 
-  it.each([2, 1] as const)(
-    'imports each runtime module first under Pydantic v%i, as a caller may: `_files` and `_utils` import each other',
-    (pydanticMajor) => {
-      const modules = [
-        '_files',
-        '_qs',
-        '_utils',
-        '_utils._transform',
-        '_compat',
-        '_types',
-        '_models',
-        '_base_client',
-        '_response',
-        '_streaming',
-        '_decoders.jsonl',
-      ];
-      const importEach = modules
-        .map(
-          (module) =>
-            `subprocess.run([sys.executable, '-I', '-c', 'import sys; sys.path.insert(0, "src"); import ${skeletonPackageName}.${module}'], check=True)`,
-        )
-        .join('; ');
-
+  it.each(importCases)(
+    'imports %s first under Pydantic v%i, as a caller may: `_files` and `_utils` import each other',
+    (module, pydanticMajor) => {
       expect(() =>
         execFileSync(
           pythons.get(pydanticMajor) ?? '',
-          ['-I', '-c', `import subprocess, sys; ${importEach}`],
-          {
-            cwd: sdkDirectory,
-            stdio: 'pipe',
-          },
+          [
+            '-I',
+            '-c',
+            `import sys; sys.path.insert(0, "src"); import ${skeletonPackageName}.${module}`,
+          ],
+          { cwd: sdkDirectory, stdio: 'pipe' },
         ),
       ).not.toThrow();
     },
