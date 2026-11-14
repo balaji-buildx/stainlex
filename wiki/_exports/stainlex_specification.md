@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -3196,6 +3196,9 @@ suggestion (P7).
    - `max_retries: 0` means exactly one attempt.
 2. **Precedence.** A per-request option beats the method's `default_request_options`, which beats a
    constructor option, which beats the config default.
+   **Known divergence (Python):** the observed Python method default applies only while the client keeps
+   the default timeout, so a constructor or `copy` timeout beats it. Reproduced under the Stainless-defined
+   editions ([F20](f20-target-contract.md) divergence table; [F22 client-core notes](f22-python-client-core.md)).
 3. **What is retried.**
    - Connection failures and timeouts are retried.
    - Responses with status 408, 409, 429 or ≥ 500 are retried.
@@ -4358,12 +4361,12 @@ which cover acceptance 1 to 5. Still owed:
 
 **2026-11-11 (M5c task 495).** A paginated list is requested through `getAPIList` with a `method` entry, not `requestAPIList` (OA `cf810ed5` `vector-stores.ts:113-118`), still with plain options: the `paginatedMultipartBody` refusal above holds, because `multipartFormRequestOptions` still cannot wrap them.
 
-**2026-11-14 (M5a task 413): the Python target writes uploads and request bodies.** Sources: `OA` is openai-python 2.54.0 at `03b3ec4`, the newer vintage the Python runtime follows; `A` is the Anthropic SDK at `40155da`.
-- **Multipart:** the body is copied along the file paths (`deepcopy_with_paths`), `extract_files` takes the files out, and the copy goes through the params transform with `files=`; `Content-Type: multipart/form-data` is set ahead of the caller's headers (`OA resources/files.py:127-136`, `A resources/beta/files.py:324-338`). A list of files is the path `[name, "<array>"]` (`A resources/beta/skills/skills.py:132`); a union of file and list gives both paths in annotation order (`OA resources/images.py:563,565`). A file is `FileTypes`, a list `SequenceNotStr[FileTypes]`.
-- **Divergence from OA:** OA sets the header only `if files:` when every file field is optional (`OA resources/skills/skills.py:105-112`). Stainlex sets it always, because the conformance scenario `uploads/f15-nested-object` (`divergences: []`) sends no file and expects a multipart request. Whether Stainless guards for another reason is UNCONFIRMED.
+**2026-11-14 (M5a task 413): the Python target writes uploads and request bodies.** Sources: `P` is openai-python 2.53.0 at `5e36cd3`, the newer vintage the Python runtime follows; `A` is the Anthropic SDK at `40155da`.
+- **Multipart:** the body is copied along the file paths (`deepcopy_with_paths`), `extract_files` takes the files out, and the copy goes through the params transform with `files=`; `Content-Type: multipart/form-data` is set ahead of the caller's headers (`P resources/files.py:127-136`, `A resources/beta/files.py:324-338`). A list of files is the path `[name, "<array>"]` (`A resources/beta/skills/skills.py:132`); a union of file and list gives both paths in annotation order (`P resources/images.py:563,565`). A file is `FileTypes`, a list `SequenceNotStr[FileTypes]`.
+- **Divergence from P:** P sets the header only `if files:` when every file field is optional (`P resources/skills/skills.py:105-112`). Stainlex sets it always, because the conformance scenario `uploads/f15-nested-object` (`divergences: []`) sends no file and expects a multipart request. Whether Stainless guards for another reason is UNCONFIRMED.
 - **Raw bodies:** binary and NDJSON are a positional `body: FileContent` sent as `content=read_file_content(body)`; binary sets the spec media type as `Content-Type`, NDJSON sets none (CF-PY, see the carry-over verdicts above). **Divergence from CF-PY** `vectorize/indexes/indexes.py` `insert` at `f9186cff`, which takes `body: FileTypes` and sends `body=maybe_transform(...)`: that form would JSON-dump a path or tuple file, so stainlex sends the raw bytes as `content=`. A text body is `body: str` sent as `content=body.encode()`; it and the binary `Content-Type` are UNCONFIRMED (no pinned SDK shows them).
-- **Responses:** binary is the concrete response class (`BinaryAPIResponse`, async `AsyncBinaryAPIResponse`) with `Accept` set to the spec media type, and the four wrappers use the custom forms (`A resources/beta/files.py:215,232,646-715`, `OA resources/audio/speech.py:106`); text is `cast_to=str` with `Accept` (UNCONFIRMED, the runtime reads `str` at `_response.py:54`).
-- **`multipart_settings.array_format`:** no pinned Python SDK sets it (`OA _base_client.py:633` fixes `brackets`). A value other than `brackets` is passed to `extract_files(array_format=)` (`OA _utils/_utils.py:41-47`, sourced) and, for the text fields, written as a `_serialize_multipartform` override in the generated `_client.py` of such an SDK only (UNCONFIRMED); the runtime keeps its observed shape.
+- **Responses:** binary is the concrete response class (`BinaryAPIResponse`, async `AsyncBinaryAPIResponse`) with `Accept` set to the spec media type, and the four wrappers use the custom forms (`A resources/beta/files.py:215,232,646-715`, `P resources/audio/speech.py:106`); text is `cast_to=str` with `Accept` (UNCONFIRMED, the runtime reads `str` at `_response.py:54`).
+- **`multipart_settings.array_format`:** no pinned Python SDK sets it (`P _base_client.py:633` fixes `brackets`). A value other than `brackets` is passed to `extract_files(array_format=)` (`P _utils/_utils.py:41-47`, sourced) and, for the text fields, written as a `_serialize_multipartform` override in the generated `_client.py` of such an SDK only (UNCONFIRMED); the runtime keeps its observed shape.
 - **Still refused:** form-urlencoded and JSON Lines bodies, an optional NDJSON body, a multipart body with no file or a file inside an object, a multipart field named `body`, and an upload beside a stream. A multipart part sent as JSON (`encoding.<part>.contentType`, `IMethodModel.jsonEncodedParts`) is refused for now; CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` shows it (`multipart_syntax="json"`).
 
 <!-- source: 02-spec/f16-errors.md -->
@@ -5363,6 +5366,7 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 | Go | No default timeout; the caller's `context` deadline governs | divergence | reproduced |
 | Go | `Retry-After` has no upper bound in the reproduced vintage (H and O honour any value, floored at 0; K caps it below one minute, the contract's 60 s) | divergence | reproduced; the Go scenario waits the 61 s it is sent (evidence: [F23](f23-go.md) retry values, `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`, `K :363@4b86a0d`) |
 | Go | No logger and no log level: the observed Go output has no `logLevel`/`logger` option (observed absence; the debug-log middleware in `option/middleware.go` is not a logger option, and what it prints is UNCONFIRMED) | divergence | reproduced; the F18 logging scenarios expect no log line (evidence: [F18](f18-escape-hatches.md) options table, `<PREFIX>_LOG` UNCONFIRMED for Go; [Go output observed, part 2](../03-stainless-reference/go-output-observed-v1-2.md) `option/middleware.go`) |
+| Python | A method's `default_request_options.timeout` applies only while the client's own timeout is the default, so a constructor or `copy` timeout beats it (contract 2 has the method win) | divergence | reproduced (evidence: `A resources/completions.py:387-388@40155da`; [F22 client-core notes](f22-python-client-core.md)) |
 | PHP | Timeout is declared but enforced only by the PSR-18 transport | divergence | reproduced, documented |
 | PHP (older output) | Connection errors not retried; `retry-after` HTTP-date sign inverted | **bug** | fixed |
 | C# | Whether a timeout is retried varied by generator vintage | divergence, **UNCONFIRMED** which is canonical | contract (retried) — an exception to rule 2, **pending decision**, because no single Stainless behaviour exists to reproduce |
@@ -6114,6 +6118,67 @@ implementation of the [target contract](f20-target-contract.md).
 - `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
 - The F21 refusal kinds listed in the 2026-11-08 task 116 note and the OD-71 gaps (a 3.1 sibling `description` beside a `$ref`; only the first `$ref` hop checked): **phase 3.** Each needs a spec paired with its generated output; none was paired (live spec URLs return 404), and no bannered SDK read shows the shape.
 
+<!-- source: 02-spec/f22-python-client-core.md -->
+
+## Python target: client options, default headers and request defaults (M5 task 435)
+
+Dated notes of task 435 ([ON-65](../06-decisions/overnight-decisions-2026-11-13.md)), kept out of
+[Python](f22-python.md) to hold that page under the 400-line budget. Front matter and `stainless_keys` stay on the main
+page.
+
+**Update 2026-11-14 (task 435).** The client-core shapes the `client-core` and `client-quiet` fixtures refused. Evidence
+letters: A = anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3` (pinned as
+`test/reference/openai-python-2.53.0` by this task, ON-66; its two cited files differ from 2.54.0 `@03b3ec4` only in
+line 1, the Castiron banner, so 2.54.0 is a lead only), I = isaacus-python `@12b6674`.
+
+**Written.**
+- **An option of no security scheme.** It is written like a credential (task 414): the attribute, the keyword argument,
+  the read from its `read_env` variable, the constructor docstring line and `copy` (`P _client.py:113-114,134-135,
+  164-165,235-241,661-662`). P's own `provider_runtime` condition is P's code and is not written. A required one
+  raises the credential's "must be set" error; no pinned SDK has a required option of no scheme (UNCONFIRMED).
+- **`send_in_header`.** An option of no scheme is sent in its header from `default_headers`, an optional one only while
+  set: `"H": self.x if self.x is not None else Omit()` (`P _client.py:537-544`). A required one writes `self.x`
+  (UNCONFIRMED).
+- **`client_settings.default_headers`.** Each entry is a fixed value in `default_headers` after `X-Stainless-Async`
+  (`A _client.py:176-182`, whose `anthropic-version` is the one pinned instance; that it comes from this key is
+  UNCONFIRMED). The entries come before the option headers; no pinned SDK has both, so the order is UNCONFIRMED. Under
+  `omit_stainless_headers` both stay and only `X-Stainless-Async` goes.
+- **A resource's `default_request_options.headers`.** Each method of the resource writes
+  `extra_headers = {"X-Cards": "1", **(extra_headers or {})}` before its call, after the path guards and after its own
+  `Accept` line, so the method's and the caller's headers win (`P resources/beta/assistants.py:158,213`; the chain
+  after an `Accept` line is `A resources/beta/files.py:215-226`). After an upload's `Content-Type` line the placement
+  is UNCONFIRMED: A's uploads in a resource with a default header write it before the body copy
+  (`A resources/beta/files.py:322` then `:325,329`), an order its mutating `extra_headers["Content-Type"] = ...` form
+  forces; the merge form written here sends the same headers for distinct names. A streaming method writes it in its
+  implementation. Several headers share one line (UNCONFIRMED). A webhooks resource's headers are accepted and never
+  sent, as its unwrap method sends no request.
+- **A method's `default_request_options.timeout`.** In seconds, taken only while neither the call nor the client sets
+  a timeout: `if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT: timeout = 2`
+  (`A resources/completions.py:387-388`, imports `:13,17`). **Divergence from [F12](f12-retries-timeouts-idempotency.md)
+  contract 2:** a client constructed (or copied) with its own timeout keeps it over the method's, where the contract has
+  the method win. The pinned shape is kept verbatim rather than adjusted. Scenario `f12-acceptance-6` builds its client
+  with the default timeout, so it is not affected. The divergence is on the [F20](f20-target-contract.md) table and
+  on F12 contract 2. Its placement after the path guards and any `Accept` or upload line is UNCONFIRMED (A's one
+  plain instance has neither), and a fractional second is written as a decimal (UNCONFIRMED).
+
+**Still refused, re-owned on F22 (no pinned Python SDK shows them).** Each stays `Unsupported/NotYetWritten`, owner
+F22 (M5):
+- **Server variables** (`the client: server variables`, and an option's `a server variable`): no pinned environment URL
+  has a `{var}` (python-output-observed part 3, topic 1). A's `lib/bedrock` region URL is hand-written, not evidence.
+- **An option's default value** (`a default value`): no pinned generated client falls back to a literal for an option.
+- **A credential also sent beside its scheme** (`sent beside its scheme`), and an option sent as a query, body or path
+  parameter (`sent outside a header`): no pinned SDK sends an option anywhere but a header.
+- **A method's `max_retries` request default** (`a max_retries request default`): no pinned method sets one, and
+  `make_request_options` takes no `max_retries`.
+
+So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values, beside
+task 436's `cards.list` response. The `notWritten` rows for these reasons move explicitly to gate 425 (controller
+ruling on task 435's fix round): a dated note on 425 lets it split a shared fixture along shape lines, which decides
+the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md), task 425).
+
+Specs: `client-headers.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
+`python-client-core.process.spec.ts` (on the wire, both Pydantic majors).
+
 <!-- source: 02-spec/f22-python-scripts.md -->
 
 ## Python target: scripts and the CI file (M5 task 420)
@@ -6154,7 +6219,7 @@ Dated notes of task 415 (headers, idempotency, logging, JSON Lines `on_event`), 
 
 **Update 2026-11-14 (task 415).** Idempotency, timeouts, logging and the platform headers. Evidence letters: I =
 isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`, L =
-lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
+lithic-python `@a345491`, P = openai-python v2.53.0 `@5e36cd3`.
 - **Already in the runtime, now tested.** A non-GET call makes one `stainless-python-retry-<uuid>` key before its first
   attempt and every retry reuses it (`O _base_client.py:979-982`). Every attempt sends the six platform headers, the
   retry count and the read timeout (the call's own, else the client's `60`) (`O _base_client.py:450-457,2058-2067`), the
@@ -6171,8 +6236,7 @@ lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
 - **Redaction (UNCONFIRMED, F18 contract 8).** `Authorization`, `Proxy-Authorization` and the cookie headers, and the
   header and query names the client's schemes send a key in, are logged as `***`: in the request options line, in
   both URLs the client and httpx log, and in the response headers. A filter in `_utils/_logs.py` does it; the generated
-  client registers its names. OA's `SensitiveHeadersFilter` redacts three header names as `<redacted>` and is a lead
-  only. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
+  client registers its names. P's `SensitiveHeadersFilter` (`P _utils/_logs.py:11-41@5e36cd3`) redacts three header names as `<redacted>`. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
 - **`omit_stainless_headers` (UNCONFIRMED).** No Python SDK shows it. The client sets `_omit_stainless_headers = True`,
   which the base client reads to send no `X-Stainless-*` header and gives `{}` for the platform headers, and the client
   leaves out its own `X-Stainless-Async`. A header the caller names is still sent. The `User-Agent` stays.
@@ -6664,6 +6728,7 @@ from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an uns
 
 **Task 415 notes** (headers, idempotency, logging and JSON Lines `on_event`, in their own page): [F22 status notes](f22-python-status.md).
 **Task 420 notes** (scripts, the CI file and their open items, in their own page): [F22 scripts notes](f22-python-scripts.md).
+**Task 435 notes** (client options, default headers and request defaults, in their own page): [F22 client-core notes](f22-python-client-core.md).
 
 <!-- source: 02-spec/f23-go.md -->
 

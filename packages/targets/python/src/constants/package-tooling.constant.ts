@@ -1,6 +1,6 @@
 /**
  * The Python 3 minor versions the observed SDKs list as classifiers: 3.9 to 3.14
- * (`I pyproject.toml:24-29@12b6674`; openai-python 2.54.0 `pyproject.toml:26-30`, at `03b3ec47`, lists
+ * (`I pyproject.toml:24-29@12b6674`; `P pyproject.toml:26-30@5e36cd3` (openai-python 2.53.0) lists
  * 3.10 to 3.14 under `requires-python = ">= 3.10"`, so a range narrows this list).
  */
 export const observedPythonMinors: readonly number[] = [9, 10, 11, 12, 13, 14];
@@ -8,7 +8,7 @@ export const observedPythonMinors: readonly number[] = [9, 10, 11, 12, 13, 14];
 /**
  * The patch release `.python-version` pins, by minor: 3.9.18 (`I .python-version:1@12b6674`,
  * `O .python-version:1@b90fe1f`, `A .python-version:1@40155da`) and 3.10.16
- * (openai-python `.python-version:1@03b3ec47`). Any other minor is written without a patch
+ * (`P .python-version:1@5e36cd3`). Any other minor is written without a patch
  * (`3.12`), which is UNCONFIRMED: no reference pins one.
  */
 export const observedPythonPins: ReadonlyMap<number, string> = new Map([

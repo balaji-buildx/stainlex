@@ -262,8 +262,8 @@ and its files carry the Stainless banner (`resources/webhooks/webhooks.py:1@5e36
 - Webhook and client constructs are cited at **`5e36cd3`**, where banner and release both pass. The webhook module body is
   also identical, apart from relative import depth, in v1.99.1 (`resources/webhooks.py@a825874`, Stainless banner), so it has
   been stable since the feature arrived.
-- The WebSocket file is cited at **`03b3ec4`**, because its banner is still Stainless there
-  (`resources/beta/realtime/realtime.py:1@03b3ec4`).
+- The WebSocket file is cited at **`5e36cd3`** too: its banner is Stainless at both pins
+  (`resources/beta/realtime/realtime.py:1@5e36cd3`), and the whole file is identical at `03b3ec4` (ON-66 sweep, task 439).
 - **UNCONFIRMED:** whether Castiron emits the same output as Stainless for new input. Nothing here is evidence about
   Castiron.
 
@@ -313,13 +313,13 @@ method without `unwrap`.
 Provenance: `resources/beta/realtime/realtime.py` has the Stainless banner at v2.54.0. Line-level check (R4): the file's
 first commit is `5fdba48` (2024-12-17, `stainless-app[bot]`, "add Realtime API support"). Three later edits are **human**
 and do not count: the Azure branch (`5481c2e`, `c98d740`), the callable `api_key` refresh (`25d16be`) and the HTTPX2 URL
-helper (`e1925e9`, 2026-07-21). A diff of the file at `0843a11` (bot) against `03b3ec4` shows only the two
+helper (`e1925e9`, 2026-07-21). A diff of the file at `0843a11` (bot) against `5e36cd3` (identical to `03b3ec4`) shows only the two
 `_refresh_api_key` calls and `normalize_httpx_url` in place of `httpx.URL`, so everything below is bot-era output.
 `resources/realtime/realtime.py` (the GA file) is Castiron-bannered at v2.54.0 and was not read at a pre-switch pin, so it
 is not used. `lib/_realtime.py` has no banner and exists only in P: **no evidence**. The connection-options TypedDict is
 also Castiron-bannered, so only the option names that the bannered file passes through are noted.
 
-**Shape** (`resources/beta/realtime/realtime.py@03b3ec4`). Line cites for entering, URL and headers are the async manager;
+**Shape** (`resources/beta/realtime/realtime.py@5e36cd3`). Line cites for entering, URL and headers are the async manager;
 the sync manager mirrors it from `:526`.
 
 - **Entry point.** `Realtime.connect(*, model, extra_query={}, extra_headers={}, websocket_connection_options={})`

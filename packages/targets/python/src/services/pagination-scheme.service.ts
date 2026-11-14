@@ -73,7 +73,7 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
  *   field has no observed page, since H reads the page from the response, never the request.
  *
- * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, OA and H show none);
+ * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, P and H show none);
  * a `page_number` scheme without its current page or total page count field;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
  * field read from a header or nested; a response that is itself the item array; and a field with a

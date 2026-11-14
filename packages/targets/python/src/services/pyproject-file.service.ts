@@ -35,7 +35,7 @@ import type { PythonVersionRangeService } from './python-version-range.service.j
  *   pyright version and the ruff target follow its lowest version, and the classifiers its upper bound.
  * - The ruff target is `ruffSettings`' (`py38`, which the observed SDKs write for a 3.9 floor,
  *   `I pyproject.toml:216@12b6674`) at the 3.9 floor, else `py3<minor>` (openai-python writes `py310`
- *   under 3.10, `pyproject.toml:257@03b3ec47`).
+ *   under 3.10, `P pyproject.toml:257@5e36cd3`).
  * - The form is uv when the SDK model says so (`options.use_uv`, else the edition: `python.2025-11-20`
  *   and later, resolved by the model), else Rye.
  * - No lock file is ever written (`requirements.lock`, `requirements-dev.lock`, `uv.lock`): the lock is

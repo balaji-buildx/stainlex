@@ -255,9 +255,9 @@ export class ClientFileService {
   /**
    * The form fields of a multipart body, written in the SDK's `multipart_settings.array_format`, only
    * when that is not the `brackets` the base client's `_serialize_multipartform` fixes
-   * (`OA _base_client.py:629-634@03b3ec4`). UNCONFIRMED: no pinned SDK sets it, and the override
+   * (`P _base_client.py:629-634@5e36cd3`). UNCONFIRMED: no pinned SDK sets it, and the override
    * repeats the base method's loop with the format changed; the files' half is
-   * `extract_files(array_format=)` (`OA _utils/_utils.py:41-47@03b3ec4`).
+   * `extract_files(array_format=)` (`P _utils/_utils.py:41-47@5e36cd3`).
    */
   private renderMultipartArrayFormat({ multipartSettings }: ISdkModel): string[] {
     if (multipartSettings.arrayFormat === ArrayFormat.brackets) {

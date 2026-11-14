@@ -19,7 +19,7 @@ import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts
 import type { IUploadBodyParts } from '../interfaces/i-upload-body-parts.js';
 import type { IUploadBodySource } from '../interfaces/i-upload-body-source.js';
 
-/** The path step that enters every entry of a list (`OA resources/images.py:563@03b3ec4`). */
+/** The path step that enters every entry of a list (`P resources/images.py:563@5e36cd3`). */
 const arraySegment = '<array>';
 
 /** The bodies sent raw, as `content=`, by the encoding that reads them. */
@@ -35,22 +35,22 @@ const rawEncodings: ReadonlySet<RequestEncoding> = new Set([
  *
  * @remarks
  * The shapes are the observed ones (F15; `wiki/03-stainless-reference/python-output-observed-v1-2.md`,
- * topic 10). OA is openai-python 2.54.0 at `03b3ec4`, the newer vintage the runtime follows:
+ * topic 10). P is openai-python 2.53.0 at `5e36cd3`, the newer vintage the runtime follows:
  * - a multipart method copies the body along the file paths, takes the files out of the copy, then
  *   sends the copy through the params transform with `files=`
- *   (`OA resources/files.py:127-136@03b3ec4`, `A resources/beta/files.py:324-338@40155da`); the
+ *   (`P resources/files.py:127-136@5e36cd3`, `A resources/beta/files.py:324-338@40155da`); the
  *   `Content-Type: multipart/form-data` it sets only selects the encoding, httpx writes the boundary;
- * - the header is set unconditionally (`OA resources/files.py:127-136`, `OA resources/images.py:565-570`).
- *   OA sets it only `if files:` when every file field is optional (`OA resources/skills/skills.py:105-112`,
- *   `OA resources/containers/files/files.py:99-105`); stainlex does not, because the conformance
+ * - the header is set unconditionally (`P resources/files.py:127-136`, `P resources/images.py:565-570`).
+ *   P sets it only `if files:` when every file field is optional (`P resources/skills/skills.py:105-112`,
+ *   `P resources/containers/files/files.py:99-105`); stainlex does not, because the conformance
  *   scenario `uploads/f15-nested-object` (`divergences: []`) sends no file and expects a multipart
  *   request, which the guard would turn into JSON. Whether Stainless guards for another reason is
  *   UNCONFIRMED;
  * - a list of files is the path `[name, "<array>"]`, and a field that takes a file or a list is both
- *   paths in the annotation's order (`OA resources/images.py:563,565`); the local is `extracted_files`
- *   when a field is named `files` (`OA resources/skills/skills.py:105-106`);
+ *   paths in the annotation's order (`P resources/images.py:563,565`); the local is `extracted_files`
+ *   when a field is named `files` (`P resources/skills/skills.py:105-106`);
  * - a binary response is the concrete response class as `cast_to`, with `Accept` set before the call
- *   (`A resources/beta/files.py:215,232@40155da`, `OA resources/audio/speech.py:106@03b3ec4`);
+ *   (`A resources/beta/files.py:215,232@40155da`, `P resources/audio/speech.py:106@5e36cd3`);
  * - NDJSON sends raw bytes and sets no content type (CF-PY `vectorize/indexes/indexes.py` `insert`
  *   at `f9186cff`, read through R5 section 1 and the F15 carry-over verdicts).
  *

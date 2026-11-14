@@ -138,11 +138,11 @@ instance**.
   no token endpoint, no client ID or client secret, and no OAuth text in the pinned files.
 - **P.** P has OAuth code, but it is not client credentials:
   - `auth/_workload.py` has no banner and exists only in P. It exchanges a workload-identity token using the
-    `token-exchange` grant type (`P auth/_workload.py:15-16@03b3ec4`). That makes it tier 3 customer code, which is never
+    `token-exchange` grant type (`P auth/_workload.py:15-16@5e36cd3`). That makes it tier 3 customer code, which is never
     evidence.
   - The bannered `_exceptions.py` declares `OAuthError(AuthenticationError)`, which reads `error` and
-    `error_description` from the body (`P _exceptions.py:125-139@03b3ec4`). That file is Stainless-bannered at
-    v2.54.0, so it passes the rule. Whether this class is generated or retained is UNCONFIRMED. It sits beside the
+    `error_description` from the body (`P _exceptions.py:125-139@5e36cd3`). That file is Stainless-bannered at
+    v2.53.0, so it passes the rule. Whether this class is generated or retained is UNCONFIRMED. It sits beside the
     customer workload-identity code.
 - **Verdict.** There is no evidence for the shape of client credentials in Python. Task 414 writes OAuth to the F11
   contract (design decision 1). Nothing here changes that.
@@ -156,7 +156,7 @@ corroborate.
 
 | Item | What the trees show | Verdict |
 |---|---|---|
-| `_streaming.py` event dispatch (`A _streaming.py:89-114@40155da`) | The stock loop has no dispatch in I (`:50-62`), O, or L (`L _streaming.py:54-62@a345491`, identical to O). P has its own, different dispatch in the same slot: a `[DONE]` stop, `thread.` events and an `error` check (`P _streaming.py:63-84@03b3ec4`, bannerless). So two customised SDKs each carry an SDK-specific dispatch in this loop | Codegen or hand-written: **UNCONFIRMED**. The `streaming.on_event` config would explain it, but no source ties it to these lines |
+| `_streaming.py` event dispatch (`A _streaming.py:89-114@40155da`) | The stock loop has no dispatch in I (`:50-62`), O, or L (`L _streaming.py:54-62@a345491`, identical to O). P has its own, different dispatch in the same slot: a `[DONE]` stop, `thread.` events and an `error` check (`P _streaming.py:63-84@5e36cd3`, bannerless). So two customised SDKs each carry an SDK-specific dispatch in this loop | Codegen or hand-written: **UNCONFIRMED**. The `streaming.on_event` config would explain it, but no source ties it to these lines |
 | `_decoders/jsonl.py` (`A`, 123 lines, no banner) | Absent from I, O, P and L. A's changelog names JSONL commits but not who wrote them: a `.close()` method and a smaller chunk size in 0.46.0 (`A CHANGELOG.md:1034,1042@40155da`, `137335c`, `38fb720`), and the raw JSONL results method in 0.84.0 (`:139`, `1009d4a`) | **UNCONFIRMED**. These SHAs are leads for a later history read |
 
 Neither verdict changes a build. The design writes the `_streaming.py` slot to the F14 contract either way, and it
@@ -176,8 +176,8 @@ design §3.0.2 and apply only to bannerless runtime files.
 | `L pyproject.toml` (the `webhooks` extra) | None of the four. A package file seen in L only; P has no extra | Single-source. Corroborated by the documented `standardwebhooks_extra_name` key, but the default name is UNCONFIRMED |
 | `L README.md`, `api.md` | Not runtime; corroboration only | — |
 | `P resources/webhooks/webhooks.py`, `_client.py` at `5e36cd3` | Banner rule (part 2 §15.1, ON-10) | §2's P column |
-| `P resources/beta/realtime/realtime.py` at `03b3ec4` | Banner rule plus the bot-era line check (part 2 §15.3) | §3, one instance |
-| `P _exceptions.py` at `03b3ec4` | Banner rule (Stainless-bannered, release 2026-08-11) | The `OAuthError` name only. Line-level authorship UNCONFIRMED |
+| `P resources/beta/realtime/realtime.py` at `5e36cd3` | Banner rule plus the bot-era line check (part 2 §15.3) | §3, one instance |
+| `P _exceptions.py` at `5e36cd3` | Banner rule (Stainless-bannered, release 2026-08-03) | The `OAuthError` name only. Line-level authorship UNCONFIRMED |
 | `P auth/_workload.py` | Nothing: bannerless and P-only (tier 3) | No evidence |
 | `A _streaming.py:89-114`, `A _decoders/jsonl.py` | Dispatch: nothing (A-only). JSONL: **(c)** from `A resources/beta/messages/batches.py:363@40155da`, names only | See §5 |
 
@@ -355,7 +355,7 @@ These details were read alongside topic 5 of [part 1](python-output-observed-v1.
   break (`A _response.py:142-161@40155da`, `A _decoders/jsonl.py:43-60@40155da`). A blank line fails `json.loads`
   in A.
 - openai-python's dispatch raises `APIError(message, request, body=error)`, the message being the error's
-  `message` or `An error occurred during streaming` (`P _streaming.py:63-84@03b3ec4`); A's raises
+  `message` or `An error occurred during streaming` (`P _streaming.py:63-84@5e36cd3`); A's raises
   `_make_status_error` with the event data (`A _streaming.py:105-114@40155da`). Both are customised; neither is the
   stock loop.
 
@@ -364,14 +364,14 @@ These details were read alongside topic 5 of [part 1](python-output-observed-v1.
 Read from the pinned cache (`pnpm reference:fetch`, which now includes these three paths for I, O, A and openai-python).
 - `Brewfile` is one formula and a blank line: `brew "rye"` in I and O (`I Brewfile:1@12b6674`, `O Brewfile:1@b90fe1f`),
   `brew "uv"` in A (`A Brewfile:1@40155da`).
-- `.python-version` is one line: `3.9.18` in I, O and A (`:1` of each), `3.10.16` in openai-python 2.54.0
-  (`:1@03b3ec4`), whose `requires-python` is `>= 3.10` (`P pyproject.toml:22@03b3ec4`). The pin tracks the lowest
+- `.python-version` is one line: `3.9.18` in I, O and A (`:1` of each), `3.10.16` in openai-python 2.53.0
+  (`P .python-version:1@5e36cd3`), whose `requires-python` is `>= 3.10` (`P pyproject.toml:22@5e36cd3`). The pin tracks the lowest
   supported minor in both cases seen; the pin for any other minor is UNCONFIRMED.
 - `noxfile.py` exists only in the Rye repos (I, O, openai-python), 9 lines and identical: one session,
   `test-pydantic-v1`, that installs from `requirements-dev.lock`, then `pydantic<2`, and runs pytest with
   `--showlocals` and `--ignore=tests/functional` (`I noxfile.py:1-9@12b6674`). A has none.
 - openai-python narrows the classifiers, pyright `pythonVersion` and ruff `target-version` to its floor
-  (`P pyproject.toml:26-30,173,257@03b3ec4`: 3.10 to 3.14, `"3.10"`, `py310`); I, O and A write `py38` under a 3.9 floor.
+  (`P pyproject.toml:26-30,173,257@5e36cd3`: 3.10 to 3.14, `"3.10"`, `py310`); I, O and A write `py38` under a 3.9 floor.
 
 ## Update, 2026-11-14: paginated methods and a page_number page (task 434)
 
@@ -383,7 +383,7 @@ Read from the pinned cache (`pnpm reference:fetch`, which now includes these thr
 - H has no `has_next_page` override. Its `next_page_info` reads `self.page`, treats `None` as 1, returns `None` once
   `self.pages` is reached, and otherwise asks for `PageInfo(params={"page": current_page + 1})` (`:27-37`). Its list methods
   POST with `body=` and `query=` both, then `method="post"` (`H resources/workspaces/peers/peers.py:154-173@9be4f05`).
-- A lead only, never evidence (ON-66: openai-python 2.54.0 is Castiron): OA (`03b3ec4`) has a `pagination.py` with four
+- P has a `pagination.py` (`P pagination.py@5e36cd3`, Stainless-bannered, identical at 2.54.0) with four
   schemes:
   - `SyncPage`, a page with no next page and an extra `object` field;
   - `SyncCursorPage`, which reads the last item's `id` into `after`;

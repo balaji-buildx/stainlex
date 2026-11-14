@@ -42,7 +42,7 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * `make_request_options`, and, for a method a param switches to streaming, `overload`,
  * `required_args` and the stream classes (`A resources/completions.py:5-18@40155da`). An upload adds
  * `deepcopy_with_paths`, `extract_files`, `Mapping`, `cast` and `FileTypes`
- * (`OA resources/files.py:7,14-16@03b3ec4`; OA is openai-python 2.54.0, the newer vintage),
+ * (`P resources/files.py:7,14-16@5e36cd3`; P is openai-python 2.53.0, the newer vintage),
  * a binary response the concrete response classes and the custom wrappers
  * (`A resources/beta/files.py:23-34@40155da`). A method timeout adds `is_given` and `DEFAULT_TIMEOUT`
  * (`A resources/completions.py:13,17@40155da`).

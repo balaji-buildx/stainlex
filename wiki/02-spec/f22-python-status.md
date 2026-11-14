@@ -15,7 +15,7 @@ Dated notes of task 415 (headers, idempotency, logging, JSON Lines `on_event`), 
 
 **Update 2026-11-14 (task 415).** Idempotency, timeouts, logging and the platform headers. Evidence letters: I =
 isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`, L =
-lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
+lithic-python `@a345491`, P = openai-python v2.53.0 `@5e36cd3`.
 - **Already in the runtime, now tested.** A non-GET call makes one `stainless-python-retry-<uuid>` key before its first
   attempt and every retry reuses it (`O _base_client.py:979-982`). Every attempt sends the six platform headers, the
   retry count and the read timeout (the call's own, else the client's `60`) (`O _base_client.py:450-457,2058-2067`), the
@@ -32,8 +32,7 @@ lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
 - **Redaction (UNCONFIRMED, F18 contract 8).** `Authorization`, `Proxy-Authorization` and the cookie headers, and the
   header and query names the client's schemes send a key in, are logged as `***`: in the request options line, in
   both URLs the client and httpx log, and in the response headers. A filter in `_utils/_logs.py` does it; the generated
-  client registers its names. OA's `SensitiveHeadersFilter` redacts three header names as `<redacted>` and is a lead
-  only. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
+  client registers its names. P's `SensitiveHeadersFilter` (`P _utils/_logs.py:11-41@5e36cd3`) redacts three header names as `<redacted>`. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
 - **`omit_stainless_headers` (UNCONFIRMED).** No Python SDK shows it. The client sets `_omit_stainless_headers = True`,
   which the base client reads to send no `X-Stainless-*` header and gives `{}` for the platform headers, and the client
   leaves out its own `X-Stainless-Async`. A header the caller names is still sent. The `User-Agent` stays.

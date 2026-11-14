@@ -19,7 +19,7 @@ const clausePattern = /^(>=|>|<=|<)\s*3\.(\d+)(?:\.\d+)?$/;
  * The range itself is written to `requires-python` verbatim; this service only narrows what is derived
  * from it: the classifiers, the pyright and ruff targets and `.python-version`. openai-python shows the
  * derivation: `>= 3.10` lists 3.10 to 3.14 and targets `3.10` / `py310`
- * (`pyproject.toml:22-30,173,257@03b3ec47`). Only `>=`, `>`, `<=` and `<` clauses are read. A clause
+ * (`P pyproject.toml:22-30,173,257@5e36cd3`). Only `>=`, `>`, `<=` and `<` clauses are read. A clause
  * in any other form (`~=`, `==`, `!=`) filters nothing, which is UNCONFIRMED: no reference uses one.
  */
 export class PythonVersionRangeService {

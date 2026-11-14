@@ -218,7 +218,7 @@ export class PackageFileService {
   /**
    * The comment above the default timeout: written only in the wordings the references show, `1 minute`
    * over 60 s (`I _constants.py:7@12b6674`, `O _constants.py:7@b90fe1f`) and `10 minutes` over 600 s
-   * (`A _constants.py:8@40155da`, openai-python 2.54.0 `_constants.py:8`). Any other timeout has no
+   * (`A _constants.py:8@40155da`, `P _constants.py:8@5e36cd3`). Any other timeout has no
    * sourced wording, so it gets no comment.
    */
   private renderTimeoutComment(timeoutMs: number): string[] {
