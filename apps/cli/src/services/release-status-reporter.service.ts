@@ -36,6 +36,7 @@ export class ReleaseStatusReporterService {
     if (format === OutputFormat.json) {
       const report: IReleaseStatusJsonReport = {
         schemaVersion: cliResultSchemaVersion,
+        isFailing: outcome.isFailing,
         currentVersion: outcome.currentVersion,
         nextVersion: outcome.nextVersion,
         changelogPreview: outcome.changelogPreview,

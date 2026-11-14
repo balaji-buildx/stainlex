@@ -23,4 +23,6 @@ export interface IReleaseStatusOutcome {
   maturity: IMaturityPosition;
   /** The findings behind the maturity position: the lint pass's and the release config's. */
   diagnostics: readonly IDiagnostic[];
+  /** Whether a finding is at or above `--fail-on`: the same rule `lint` applies. */
+  isFailing: boolean;
 }

@@ -3,6 +3,7 @@ import type {
   IConformanceReport,
   IDiffOutcome,
   IMigrateOutcome,
+  IReleaseStatusOutcome,
 } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
 import { CommanderError } from 'commander';
@@ -61,6 +62,18 @@ export class ExitCodeService {
    *   spec throws instead, and exits through {@link resolveErrorExitCode}.
    */
   resolveMigrateExitCode(outcome: IMigrateOutcome): ExitCode {
+    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex release status` run that finished (F38).
+   *
+   * @param outcome - the run's outcome.
+   * @returns `1` when a finding is at or above `--fail-on` (the outcome's `isFailing`), else `0`.
+   *   A missing release file, a missing tag or an `origin` with no address throws instead, and exits
+   *   through {@link resolveErrorExitCode}.
+   */
+  resolveReleaseStatusExitCode(outcome: IReleaseStatusOutcome): ExitCode {
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

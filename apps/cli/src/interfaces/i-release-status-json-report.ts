@@ -11,6 +11,8 @@ import type { IDiagnostic } from '@stainlex/diagnostics';
 export interface IReleaseStatusJsonReport {
   /** The result schema's version, `cliResultSchemaVersion`. */
   schemaVersion: number;
+  /** Whether the run exits `1`: a finding at or above `--fail-on`. */
+  isFailing: boolean;
   /** The manifest's version of the root package, or `null` when there is none. */
   currentVersion: string | null;
   /** The version the next release carries, or `null` when there is nothing to release. */

@@ -22,6 +22,7 @@ export const releaseStatusResultSchema: JSONSchemaType<IReleaseStatusJsonReport>
   additionalProperties: false,
   required: [
     'schemaVersion',
+    'isFailing',
     'currentVersion',
     'nextVersion',
     'changelogPreview',
@@ -30,6 +31,7 @@ export const releaseStatusResultSchema: JSONSchemaType<IReleaseStatusJsonReport>
   ],
   properties: {
     schemaVersion: { type: 'integer', const: cliResultSchemaVersion },
+    isFailing: { type: 'boolean' },
     currentVersion: { anyOf: [nullValueSchema, { type: 'string' }] },
     nextVersion: { anyOf: [nullValueSchema, { type: 'string' }] },
     changelogPreview: { anyOf: [nullValueSchema, { type: 'string' }] },

@@ -191,7 +191,8 @@ export interface IStainlexCore {
    * repository, offline and writing nothing (F38, F42 `release status`).
    *
    * @param request - where stainlex was run, and the config and spec overrides the lint pass uses.
-   * @returns the current and next versions, the preview, the maturity position and its findings.
+   * @returns the current and next versions, the preview, the maturity position, its findings and
+   *   whether one is at or above `--fail-on`.
    * @throws DomainException for a deliberate failure: a missing config or spec, a missing or invalid
    *   release file (`releaseFileInvalid`), a tag the manifest names that is not in the repository, or
    *   an `origin` remote with no usable address (`releaseRepositoryUrl`).

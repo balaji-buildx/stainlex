@@ -1,6 +1,5 @@
 import type { ITargetOutputPath } from '@stainlex/config';
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
-import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
@@ -21,7 +20,6 @@ import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
-import { ReleaseStatusReporterService } from './release-status-reporter.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -131,12 +129,11 @@ export class CommandRegistrationService {
       toBuildRequest,
     );
     new AdoptCommandService(this.diagnosticsReporterService).register(program, commandRun);
-    new ReleaseCommandService(
-      new ReleaseStatusReporterService(
-        this.diagnosticsReporterService,
-        new DiagnosticJsonService(),
-      ),
-    ).register(program, commandRun, toBuildRequest);
+    new ReleaseCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+      toBuildRequest,
+    );
   }
 
   /**

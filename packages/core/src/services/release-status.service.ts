@@ -54,8 +54,10 @@ export class ReleaseStatusService {
   /**
    * Reads the repository's release state.
    *
-   * @param request - where stainlex was run, and the config and spec overrides the lint pass uses.
-   * @returns the next version, its changelog preview and the maturity position.
+   * @param request - where stainlex was run, the config and spec overrides the lint pass uses, and
+   *   the `--fail-on` threshold.
+   * @returns the next version, its changelog preview, the maturity position and whether a finding
+   *   is at or above the threshold.
    * @throws DomainException when the lint pass fails deliberately (a missing config or spec), the
    *   release config is missing or invalid (`releaseFileInvalid`), the manifest is invalid, a tag the
    *   manifest names is not in the repository, or `origin` has no usable address
@@ -86,6 +88,7 @@ export class ReleaseStatusService {
       this.toVersionRules(config),
     );
     const diagnostics = [...lintOutcome.diagnostics, ...collector.list()];
+    const { failOnPolicyService } = this.parts.diagnosticsModule;
     return {
       currentVersion,
       nextVersion,
@@ -102,6 +105,7 @@ export class ReleaseStatusService {
             }),
       maturity: this.parts.maturityLadderService.placeOnLadder(diagnostics),
       diagnostics,
+      isFailing: failOnPolicyService.isFailing(diagnostics, request.failOn),
     };
   }
 

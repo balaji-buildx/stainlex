@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env } from 'node:process';
@@ -237,6 +237,61 @@ describe('stainlex release status', () => {
     expect((JSON.parse(run.stdout) as IReleaseStatusJsonReport).changelogPreview).toMatch(
       /^## 0\.1\.0-alpha\.1 \(1970-01-01\)$/,
     );
+  });
+
+  /**
+   * Makes a releasable repository whose release config carries `prerelease-type`, a key stainlex
+   * does not honour, which raises `Release/UnsupportedOption` (an Error).
+   */
+  function prepareRepositoryWithError(): string {
+    const directory = prepareRepository(releasable);
+    const configPath = join(directory, 'release-please-config.json');
+    const config = JSON.parse(readFileSync(configPath, 'utf8')) as object;
+    writeFileSync(configPath, JSON.stringify({ ...config, 'prerelease-type': 'alpha' }, null, 2));
+    return directory;
+  }
+
+  it('exits 1 after printing when a finding is at --fail-on', async () => {
+    const directory = prepareRepositoryWithError();
+
+    const failing = await runCli(directory, [
+      'release',
+      'status',
+      '--fail-on',
+      'error',
+      '--format',
+      'json',
+    ]);
+
+    expect(failing.exitCode).toBe(ExitCode.failed);
+    const report = JSON.parse(failing.stdout) as IReleaseStatusJsonReport;
+    expect(report.isFailing).toBe(true);
+    expect(report.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      'Release/UnsupportedOption',
+    );
+    expect(report.maturity.rung).toBe(MaturityRung.alpha);
+  });
+
+  it('exits 0 when --fail-on is never, or when nothing is at the default threshold', async () => {
+    const lenient = await runCli(prepareRepositoryWithError(), [
+      'release',
+      'status',
+      '--fail-on',
+      'never',
+      '--format',
+      'json',
+    ]);
+    const clean = await runCli(prepareRepository(releasable), [
+      'release',
+      'status',
+      '--format',
+      'json',
+    ]);
+
+    expect(lenient.exitCode).toBe(ExitCode.success);
+    expect((JSON.parse(lenient.stdout) as IReleaseStatusJsonReport).isFailing).toBe(false);
+    expect(clean.exitCode).toBe(ExitCode.success);
+    expect((JSON.parse(clean.stdout) as IReleaseStatusJsonReport).isFailing).toBe(false);
   });
 
   it('exits 2 naming the problem when the repository has no origin remote', async () => {

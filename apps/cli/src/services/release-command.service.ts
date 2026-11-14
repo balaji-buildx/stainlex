@@ -1,24 +1,39 @@
 import type { IBuildRequest } from '@stainlex/core';
+import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import type { Command } from 'commander';
 
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
-import type { ReleaseStatusReporterService } from './release-status-reporter.service.js';
+import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import type { ExitCodeService } from './exit-code.service.js';
+import { ReleaseStatusReporterService } from './release-status-reporter.service.js';
 
 /**
  * Adds `stainlex release` to the program (F38, F42), whose one subcommand is `status`.
  */
 export class ReleaseCommandService {
+  private readonly releaseStatusReporterService: ReleaseStatusReporterService;
+
   /**
-   * @param releaseStatusReporterService - prints the status through the one reporter.
+   * @param diagnosticsReporterService - the only writer to stdout and stderr, which the status
+   *   reporter prints through.
+   * @param exitCodeService - maps the outcome to an exit code.
    */
-  constructor(private readonly releaseStatusReporterService: ReleaseStatusReporterService) {}
+  constructor(
+    diagnosticsReporterService: DiagnosticsReporterService,
+    private readonly exitCodeService: ExitCodeService,
+  ) {
+    this.releaseStatusReporterService = new ReleaseStatusReporterService(
+      diagnosticsReporterService,
+      new DiagnosticJsonService(),
+    );
+  }
 
   /**
    * Adds `release status`: prints the next version, the changelog preview and the maturity-ladder
-   * position of the repository stainlex was run in, offline. It is informational, so it exits `0`
-   * whatever the findings; a deliberate failure (a missing release file, a missing tag) exits with
-   * its own code.
+   * position of the repository stainlex was run in, offline, then exits `1` when a finding is at or
+   * above `--fail-on`, as `lint` does. A deliberate failure (a missing release file, a missing tag)
+   * exits with its own code.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for.
@@ -39,6 +54,7 @@ export class ReleaseCommandService {
       .action(async (_options, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const outcome = await commandRun.stainlexCore.releaseStatus(toBuildRequest(globals));
+        commandRun.exitCode = this.exitCodeService.resolveReleaseStatusExitCode(outcome);
         this.releaseStatusReporterService.reportReleaseStatus(outcome, globals.format);
       });
   }
