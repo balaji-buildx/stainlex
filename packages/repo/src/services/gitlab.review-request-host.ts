@@ -20,7 +20,8 @@ import { GitlabApiClient } from './gitlab-api-client.service.js';
  * Routes and attributes follow GitLab's documentation, each method naming its page (retrieved
  * 2026-11-14). The review request's id is the merge request's `iid`. The one note is found by a
  * hidden marker line at the top of its body and updated in place. Whether GitLab's renderer hides
- * the HTML comment is UNCONFIRMED; the stored body keeps it either way. No method moves, forces or
+ * the HTML comment is UNCONFIRMED; the stored body keeps it either way. GitLab may strip quick actions (a leading `/word`)
+ * from a stored note body (UNCONFIRMED); the marker line comes first, so lookup is unaffected. No method moves, forces or
  * deletes a branch. Releases are not part of this host: GitLab publishes through its own CI.
  */
 export class GitlabReviewRequestHost implements IReviewRequestHost {
@@ -93,7 +94,8 @@ export class GitlabReviewRequestHost implements IReviewRequestHost {
   /**
    * Adds reviewers to a merge request: resolves each user name to an id
    * (https://docs.gitlab.com/api/users/, `GET /users?username=`), then sets the merge request's
-   * reviewers to those already there plus the new ones, because GitLab's `reviewer_ids` replaces.
+   * reviewers to those already there plus the new ones, because `reviewer_ids` is taken to replace (the
+   * docs say only that `0` or an empty value unsets all, which implies it; UNCONFIRMED).
    *
    * @inheritdoc
    * @throws ForgeReviewerNotFoundException when a user name matches no account.

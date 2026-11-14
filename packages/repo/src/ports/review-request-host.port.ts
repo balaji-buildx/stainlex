@@ -7,7 +7,7 @@ import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.j
  * comment (F37, F40).
  *
  * @remarks
- * Implemented by `LocalGitHost` for a laptop with no forge, by the GitHub adapter, and by the
+ * Implemented by `LocalGitHost` for a laptop with no forge, by the GitHub and GitLab adapters, and by the
  * scripted GitHub fake's client side. No method moves, forces or deletes a branch: the branches are
  * the caller's, and a host only talks about them.
  */

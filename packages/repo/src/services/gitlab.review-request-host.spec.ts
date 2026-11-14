@@ -5,6 +5,7 @@ import {
   assertLoopbackGitlabUrl,
   startScriptedGitlabApi,
 } from '../../../../test/support/scripted-gitlab-api.mjs';
+import { gitlabNotesPageSize } from '../constants/gitlab-api.constant.js';
 import { ForgeRequestFailedException } from '../exceptions/forge-request-failed.exception.js';
 import { ForgeReviewerNotFoundException } from '../exceptions/forge-reviewer-not-found.exception.js';
 import { ForgeTokenMissingException } from '../exceptions/forge-token-missing.exception.js';
@@ -129,8 +130,9 @@ describe('GitlabReviewRequestHost merge requests', () => {
       method: 'POST',
       route: '/projects/acme%2Fsdk/merge_requests',
       status: 409,
+      message:
+        'The forge request POST /projects/acme%2Fsdk/merge_requests failed with status 409: Another open merge request already exists',
     });
-    expect((failure as Error).message).toContain('Another open merge request already exists');
   });
 });
 
@@ -165,7 +167,7 @@ describe('GitlabReviewRequestHost notes', () => {
   it('finds a marked note that is past the first page', async () => {
     const opened = await host.openReviewRequest(draft);
     await host.upsertComment(opened.id, marker, 'first');
-    for (let index = 0; index < 101; index += 1) {
+    for (let index = 0; index <= gitlabNotesPageSize; index += 1) {
       await writePersonNote(1, `noise ${String(index)}`);
     }
 

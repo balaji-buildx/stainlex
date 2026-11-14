@@ -226,7 +226,7 @@ function updateNote(call: IGitlabCall): IGitlabReply {
 }
 
 /**
- * Looks users up by `username`, case-insensitively; answers an array.
+ * Looks users up by `username`, case-insensitively (UNCONFIRMED: GitLab's docs read did not say); answers an array.
  *
  * @param call - the request.
  * @returns the reply.
