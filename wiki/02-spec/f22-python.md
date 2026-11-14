@@ -46,8 +46,7 @@ natively. This feature is the Python target writer: it turns the SDK model into 
   max_keepalive_connections, keepalive_expiry}` set the httpx connection-pool defaults.
 - **Licence classifier.** `settings.python.license_classifier` sets the PyPI trove classifier written to
   `pyproject.toml`.
-- **README.** `readme.example_requests.raw_streaming_response` is the Python-only README example for
-  `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)).
+- **README.** `readme.example_requests.python.raw_streaming_response` is the Python-only example for `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)), else the `raw_response` slot's call. UNCONFIRMED, by analogy with `raw/01-config-schema.md:115`: its leaf keys (`type`, `endpoint`, `params`, `assign_to`, `response_property`), key-by-key inheritance from `default` with `params` replaced whole (D38), and that only the streaming example reads it.
 - **Extras names.** `options.websockets_extra_name` and `options.standardwebhooks_extra_name` name the
   optional extras. The extra's name is public surface (`pip install pkg[name]`).
 

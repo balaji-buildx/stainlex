@@ -221,6 +221,19 @@ describe('ReadmeSectionService', () => {
     );
   });
 
+  it('writes the same README bytes with or without a Python raw_streaming_response example', () => {
+    const withoutOverride = render(withReadme([createDefault, retrieveAccount('raw_response')]));
+    const withOverride = render(
+      withReadme([
+        createDefault,
+        retrieveAccount('raw_response'),
+        retrieveAccount('raw_streaming_response'),
+      ]),
+    );
+
+    expect(withOverride).toBe(withoutOverride);
+  });
+
   it('a slot the config does not set writes no section of its own', () => {
     const content = render(withReadme([createDefault]));
 

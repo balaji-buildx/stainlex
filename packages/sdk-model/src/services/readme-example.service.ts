@@ -43,9 +43,11 @@ const endpointPattern = /^(\S+)\s+(\S+)$/;
  * `lint` reports an example that does not fit the SDK, as `build` does (F34, G47-I3).
  *
  * @remarks
- * - A slot other than `default` is its own keys over `default`'s, key by key: `params` is replaced
+ * - A slot other than `default`, and the Python `readme.example_requests.python.raw_streaming_response`
+ *   override, is its own keys over `default`'s, key by key: `params` is replaced
  *   whole, not merged (UNCONFIRMED, D38: the config reference says only that a slot inherits
- *   `default`). A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured` (Error),
+ *   `default`; the override's own leaf keys are UNCONFIRMED too, by analogy with the generic example).
+ *   A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured` (Error),
  *   located at the slot.
  * - An endpoint that is not `"<verb> <path>"` of a configured method is
  *   `ReadmeExample/EndpointNotConfigured` (Error), and the README has no example call.

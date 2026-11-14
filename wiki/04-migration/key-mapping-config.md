@@ -229,11 +229,11 @@ Source: https://www.stainless.com/docs/sdks/configure/readme/ (retrieved 2026-10
 | `readme.example_requests.streaming` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `readme.example_requests.file_uploads` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `readme.example_requests.python.raw_streaming_response` | honoured | [F22](../02-spec/f22-python.md) | 2 | Python only. It sits in the Python per-language override, `readme.example_requests.python`, which takes the same slots as the base map plus this one. |
-| `readme.example_requests.python.raw_streaming_response.type` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
-| `readme.example_requests.python.raw_streaming_response.endpoint` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
-| `readme.example_requests.python.raw_streaming_response.params` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
-| `readme.example_requests.python.raw_streaming_response.assign_to` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
-| `readme.example_requests.python.raw_streaming_response.response_property` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
+| `readme.example_requests.python.raw_streaming_response.type` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.endpoint` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.params` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.assign_to` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.response_property` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
 | `readme.example_requests.*.type` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | `request`. |
 | `readme.example_requests.*.endpoint` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `readme.example_requests.*.params` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
