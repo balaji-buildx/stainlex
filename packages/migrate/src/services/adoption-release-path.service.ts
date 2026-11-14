@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
+import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import {
   ReleaseFileInvalidException,
   releaseConfigFileName,
@@ -69,31 +70,88 @@ export class AdoptionReleasePathService {
     if (changelog !== null) {
       await writeFile(join(repositoryPath, changelogPath), changelog);
     }
+    return this.writeVersion(repositoryPath, manifestText, configText, request.collector);
+  }
+
+  /**
+   * Writes G0's own manifest version into the release-managed paths of each of the drift's two
+   * comparison trees (coordinator ruling on task 621), so that release state is never counted as
+   * generator drift: a version T1 took from N0 is set back to G0's on the T1 side, and the G0 side
+   * is written the same way so the two are rewritten alike.
+   *
+   * @param request - the scratch clone and its layout; its collector is not used, because these
+   *   writes repeat {@link writeManifestVersion}'s and their findings are its to report.
+   * @param directories - the comparison trees, each a copy outside the clone's working tree.
+   * @returns G0's version; `null` when G0 has no manifest or no root version, and then nothing
+   *   is written, so a version difference stays drift.
+   * @throws ReleaseFileInvalidException when G0's manifest or N0's config is not one the release
+   *   package reads.
+   * @throws GitCommandFailedException when git cannot read the scratch clone.
+   */
+  async writeGeneratedVersion(
+    request: IReleasePathRequest,
+    directories: readonly string[],
+  ): Promise<string | null> {
+    const { history } = this.parts.gitRepositoryService;
+    const { repositoryPath, layout } = request;
+    const [manifestText, configText] = await Promise.all([
+      history.readFileAt(repositoryPath, layout.generatedRef, releaseManifestFileName),
+      history.readFileAt(repositoryPath, layout.integratedRef, releaseConfigFileName),
+    ]);
+    let version: string | null = null;
+    for (const directory of directories) {
+      version = await this.writeVersion(
+        directory,
+        manifestText,
+        configText,
+        this.parts.createCollector(),
+      );
+    }
+    return version;
+  }
+
+  /**
+   * Writes a manifest and its root version into one tree's release-managed paths.
+   *
+   * @param directory - the tree.
+   * @param manifestText - the `.release-please-manifest.json` to write, or `null` when there is none.
+   * @param configText - N0's `release-please-config.json`, or `null` when it has none.
+   * @param collector - receives the version rewriter's findings.
+   * @returns the root version written; `null` when there is no manifest or no root version.
+   */
+  private async writeVersion(
+    directory: string,
+    manifestText: string | null,
+    configText: string | null,
+    collector: DiagnosticCollector,
+  ): Promise<string | null> {
     if (manifestText === null) {
       return null;
     }
     const { releaseManifestService } = this.parts;
     const manifest = releaseManifestService.read(manifestText, releaseManifestFileName);
     const version = releaseManifestService.findVersion(manifest, rootPackagePath);
-    await writeFile(join(repositoryPath, releaseManifestFileName), manifestText);
+    await writeFile(join(directory, releaseManifestFileName), manifestText);
     if (version !== null && configText !== null) {
-      await this.writeVersionedFiles(request, configText, version);
+      await this.writeVersionedFiles(directory, configText, version, collector);
     }
     return version;
   }
 
   /**
-   * Rewrites the version in each `extra-files` entry T1 holds and in the package manifest.
+   * Rewrites the version in each `extra-files` entry a tree holds and in the package manifest.
    *
-   * @param request - the scratch clone and the collector.
+   * @param directory - the tree.
    * @param configText - N0's `release-please-config.json`.
-   * @param version - the manifest version.
+   * @param version - the version.
+   * @param collector - receives the version rewriter's findings.
    * @returns once every file is written.
    */
   private async writeVersionedFiles(
-    request: IReleasePathRequest,
+    directory: string,
     configText: string,
     version: string,
+    collector: DiagnosticCollector,
   ): Promise<void> {
     const { releaseType, extraFiles } = this.parts.releaseConfigService.read(
       configText,
@@ -104,27 +162,19 @@ export class AdoptionReleasePathService {
       releaseType === 'node' ? [...extraFiles, nodePackageManifest] : extraFiles;
     for (const extraFile of versioned) {
       const path = this.resolveInsideClone(
-        request.repositoryPath,
+        directory,
         typeof extraFile === 'string' ? extraFile : extraFile.path,
       );
       if (existsSync(path)) {
         const content = await readFile(path, 'utf8');
         await writeFile(
           path,
-          this.parts.extraFilesUpdaterService.update(
-            extraFile,
-            content,
-            version,
-            request.collector,
-          ),
+          this.parts.extraFilesUpdaterService.update(extraFile, content, version, collector),
         );
       }
     }
     if (releaseType === 'python') {
-      await this.writePythonVersion(
-        join(request.repositoryPath, pythonPackageManifestPath),
-        version,
-      );
+      await this.writePythonVersion(join(directory, pythonPackageManifestPath), version);
     }
   }
 

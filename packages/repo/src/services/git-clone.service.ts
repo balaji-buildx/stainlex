@@ -1,5 +1,6 @@
-import { stat } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 
@@ -139,6 +140,89 @@ export class GitCloneService {
       {},
     );
     await this.commands.runSucceeding(repositoryPath, ['read-tree', commit], {});
+  }
+
+  /**
+   * Lists the paths the working tree adds, changes or deletes against a commit: exactly what
+   * staging the whole working tree (`git add --all`, which honours `.gitignore`) and committing it
+   * would change. It stages into a temporary index, so the clone's own index is never written.
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param commit - the commit compared against, by full hash.
+   * @returns the repo-relative paths, `/`-separated, each once, in ordinal order; a rename is a
+   *   deleted and an added path.
+   * @throws GitCommandFailedException when git cannot run, there is no such commit, or the list is
+   *   longer than the kept output.
+   */
+  async listChangedPaths(repositoryPath: string, commit: string): Promise<readonly string[]> {
+    return this.stageWorkingTree(repositoryPath, commit, async (environment) => {
+      const gitArguments = ['diff', '--cached', '--name-only', '--no-renames', '-z', commit];
+      const outcome = await this.commands.runGit(repositoryPath, gitArguments, environment);
+      this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+      if (outcome.isOutputCut) {
+        throw new GitCommandFailedException(
+          repositoryPath,
+          gitArguments,
+          'its output was too long',
+        );
+      }
+      return outcome.stdout
+        .split('\0')
+        .filter((path) => path !== '')
+        .sort();
+    });
+  }
+
+  /**
+   * Writes the tree that staging the whole working tree would commit into a directory: the files
+   * {@link listChangedPaths} compares, and no ignored or other untracked-and-ignored file, so the
+   * copy matches a commit's tree written by `GitRepositoryService.archiveRevision`. The clone's own
+   * index is never written.
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param commit - the commit whose tracked paths stay tracked, by full hash.
+   * @param targetDirectory - where the files are written; it need not exist.
+   * @returns once every file is written.
+   * @throws GitCommandFailedException when git cannot run or there is no such commit.
+   */
+  async archiveWorkingTree(
+    repositoryPath: string,
+    commit: string,
+    targetDirectory: string,
+  ): Promise<void> {
+    const prefix = resolve(targetDirectory).replaceAll('\\', '/').replace(/\/?$/, '/');
+    await this.stageWorkingTree(repositoryPath, commit, (environment) =>
+      this.commands.runSucceeding(
+        repositoryPath,
+        ['checkout-index', '--all', `--prefix=${prefix}`],
+        environment,
+      ),
+    );
+  }
+
+  /**
+   * Stages the whole working tree (`git add --all`, which honours `.gitignore`) over a commit into
+   * a temporary index, and reads it.
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param commit - the commit read into the index first, so its tracked paths stay tracked.
+   * @param read - what to run against the temporary index, given the environment that selects it.
+   * @returns what `read` returns; the temporary index is deleted afterwards.
+   */
+  private async stageWorkingTree<T>(
+    repositoryPath: string,
+    commit: string,
+    read: (environment: Readonly<Record<string, string>>) => Promise<T>,
+  ): Promise<T> {
+    const indexDirectory = await mkdtemp(join(tmpdir(), 'stainlex-git-index-'));
+    const environment = { GIT_INDEX_FILE: join(indexDirectory, 'index') };
+    try {
+      await this.commands.runSucceeding(repositoryPath, ['read-tree', commit], environment);
+      await this.commands.runSucceeding(repositoryPath, ['add', '--all'], environment);
+      return await read(environment);
+    } finally {
+      await rm(indexDirectory, { recursive: true, force: true });
+    }
   }
 
   /**

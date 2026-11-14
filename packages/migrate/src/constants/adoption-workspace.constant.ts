@@ -21,3 +21,15 @@ export const scratchInputsDirectoryName = 'inputs';
 
 /** A mirror's directory suffix, dropped from `<repo-name>`. */
 export const mirrorSuffixPattern = /\.git$/i;
+
+/**
+ * Under {@link scratchDataDirectory}: where G0's tree is written, so the surface readers and the
+ * parity checks read the baseline SDK beside T1 in the working tree.
+ */
+export const scratchBaselineDirectoryName = 'baseline';
+
+/**
+ * Under {@link scratchDataDirectory}: where a copy of T1 is written with G0's manifest version, the
+ * side the drift classification reads instead of the working tree.
+ */
+export const scratchRegeneratedDirectoryName = 'regenerated';

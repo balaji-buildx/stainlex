@@ -52,3 +52,13 @@ export { AdoptionReleasePathService } from './services/adoption-release-path.ser
 export { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 export { shortHashLength } from './constants/adoption-layout.constant.js';
 export { inputsUnpinnedCode } from './constants/adoption-input-pinning.constant.js';
+export { DriftClass } from './enums/drift-class.enum.js';
+export { ParityCheckKind } from './enums/parity-check-kind.enum.js';
+export type { IAdoptionDrift } from './interfaces/i-adoption-drift.js';
+export type { IAdoptionDriftParts } from './interfaces/i-adoption-drift-parts.js';
+export type { IAdoptionDriftRequest } from './interfaces/i-adoption-drift-request.js';
+export type { IClassifiedDriftPath } from './interfaces/i-classified-drift-path.js';
+export type { IParityCheckRequest } from './interfaces/i-parity-check-request.js';
+export type { IParityDifference } from './interfaces/i-parity-difference.js';
+export type { IParityCheck } from './ports/parity-check.port.js';
+export { AdoptionDriftService } from './services/adoption-drift.service.js';

@@ -8,7 +8,7 @@ import {
   type IClassifiedSurfaceChange,
   type ISurfaceChange,
   type ISurfaceReader,
-  SurfaceChangeKind,
+  describeSurfaceChange,
   SurfaceExtractionException,
 } from '@stainlex/surface';
 
@@ -118,7 +118,7 @@ export class DiffSurfaceService {
       collector.add({
         code: 'Breaking/SurfaceChanged',
         severity: DiagnosticSeverity.error,
-        message: `The ${target} SDK's ${describeChange(change)}, which breaks code written against the baseline.`,
+        message: `The ${target} SDK's ${describeSurfaceChange(change)}, which breaks code written against the baseline.`,
         location: { spec: null, config: null, surface: { target, symbol: change.path } },
         target,
         fix: `Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at ${target}:${change.path} and a reason.`,
@@ -175,26 +175,4 @@ export class DiffSurfaceService {
  */
 function toDiffChange(change: ISurfaceChange, verdict: CompatibilityVerdict): IDiffChange {
   return { kind: change.kind, path: change.path, renamedFrom: change.renamedFrom, verdict };
-}
-
-/** Writes the clause for each kind of change, naming both paths of a rename and both types of a change. */
-const changeDescribers: Readonly<Record<SurfaceChangeKind, (change: ISurfaceChange) => string>> = {
-  [SurfaceChangeKind.removed]: (change) => `${change.path} was removed`,
-  [SurfaceChangeKind.added]: (change) => `${change.path} was added`,
-  [SurfaceChangeKind.renamed]: (change) =>
-    `${change.renamedFrom ?? change.path} was renamed to ${change.path}`,
-  [SurfaceChangeKind.ownerMoved]: (change) =>
-    `members of ${change.renamedFrom ?? change.path} moved to ${change.path}`,
-  [SurfaceChangeKind.changed]: (change) =>
-    `${change.path} changed from ${change.base?.typeText ?? 'its base type'} to ${change.head?.typeText ?? 'its head type'}`,
-};
-
-/**
- * Says what happened to a symbol.
- *
- * @param change - the change.
- * @returns a clause that starts with the symbol, such as `Client.messages.create was removed`.
- */
-function describeChange(change: ISurfaceChange): string {
-  return changeDescribers[change.kind](change);
 }

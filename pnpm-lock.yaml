@@ -293,9 +293,15 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../source-positions
+      '@stainlex/surface':
+        specifier: workspace:*
+        version: link:../surface
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
 
   packages/mock-server:
     dependencies:

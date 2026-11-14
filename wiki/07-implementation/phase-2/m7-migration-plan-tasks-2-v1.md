@@ -202,6 +202,8 @@ while an unsuppressed Error remains. **Consumes:** `IGitHost`, `GitRepositorySer
 `feat(migrate): adopt --push`. **Depends on:** 623.
 
 ### Task 627: reports (S)
+- **Dated 2026-11-14 (coordinator ruling on task 621).** Drift is classified per file (`IClassifiedDriftPath`), not per hunk: a reordered import splits into hunks that are each not cosmetic. The report's "hunk counts by class" (appendix §C) therefore come from the file classes, each hunk of a file counted in its file's class.
+- **Dated 2026-11-14 (coordinator ruling on task 621, fix round 1).** Public drift is counted from `IAdoptionDrift.surfaceChanges` and `parityDifferences`, not from `paths` alone. A file holding an added method is classed `internal` unless parity then reports a difference, because surface changes are not mapped onto paths.
 Markdown and JSON per appendix §C, including H1–H12 each *done by adopt*, *verified* or *manual*. **Produces:**
 `AdoptionReportService`, `adopt-result.schema.ts`.
 

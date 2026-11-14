@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -102,6 +103,42 @@ describe('GitCloneService', () => {
     expect(git(clonePath, ['rev-parse', 'HEAD'])).toBe(generated);
     expect(git(clonePath, ['ls-files'])).toBe('README.md');
     expect(existsSync(join(clonePath, 'README.md'))).toBe(false);
+  });
+
+  it('lists the paths a working tree adds, changes and deletes against a commit, leaving the index alone', async () => {
+    const clonePath = join(scratchDirectory, 'changed');
+    mkdirSync(clonePath);
+    await clones.cloneAllRefs(sourcePath, clonePath);
+    const next = git(sourcePath, ['rev-parse', 'next']);
+    await clones.detachAt(clonePath, next);
+    const indexBefore = readFileSync(join(clonePath, '.git', 'index'));
+    mkdirSync(join(clonePath, 'src'));
+    writeFileSync(join(clonePath, 'src', 'client.ts'), 'export const changed = 1;\n');
+    writeFileSync(join(clonePath, 'Z new.txt'), 'added\n');
+    writeFileSync(join(clonePath, 'a-new.txt'), 'added\n');
+
+    const paths = await clones.listChangedPaths(clonePath, next);
+
+    expect(paths).toEqual(['README.md', 'Z new.txt', 'a-new.txt', 'src/client.ts']);
+    expect(readFileSync(join(clonePath, '.git', 'index'))).toEqual(indexBefore);
+  });
+
+  it('writes the working tree as staging it would commit, leaving out ignored files and the index', async () => {
+    const clonePath = join(scratchDirectory, 'archived');
+    mkdirSync(clonePath);
+    await clones.cloneAllRefs(sourcePath, clonePath);
+    const next = git(sourcePath, ['rev-parse', 'next']);
+    await clones.detachAt(clonePath, next);
+    const indexBefore = readFileSync(join(clonePath, '.git', 'index'));
+    writeFileSync(join(clonePath, '.gitignore'), 'ignored.txt\n');
+    writeFileSync(join(clonePath, 'ignored.txt'), 'local\n');
+    writeFileSync(join(clonePath, 'kept.txt'), 'kept\n');
+    const targetDirectory = join(scratchDirectory, 'archived-tree');
+
+    await clones.archiveWorkingTree(clonePath, next, targetDirectory);
+
+    expect(readdirSync(targetDirectory).sort()).toEqual(['.gitignore', 'kept.txt']);
+    expect(readFileSync(join(clonePath, '.git', 'index'))).toEqual(indexBefore);
   });
 
   it('refuses a source that is a plain directory, never reading a repository above it', async () => {

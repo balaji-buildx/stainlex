@@ -85,6 +85,7 @@ describe('@stainlex/surface', () => {
       'TypeScriptCompatibilityRules',
       'TypeScriptSurfaceReader',
       'compareOrdinal',
+      'describeSurfaceChange',
       'describeTypeText',
       'extractSurface',
       'goBaselineCheckCommands',
