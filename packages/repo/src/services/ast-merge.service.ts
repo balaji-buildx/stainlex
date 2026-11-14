@@ -9,6 +9,7 @@ import type { ITree } from '../interfaces/i-tree.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 import type { DeclarationMergeService } from './declaration-merge.service.js';
 import type { MergeOutlineService } from './merge-outline.service.js';
+import type { MergeSegmentService } from './merge-segment.service.js';
 
 /** Nothing marked: an order signature reduced to the text outside the members. */
 const noMarkers: ReadonlyMap<string, string> = new Map();
@@ -21,7 +22,9 @@ const noMarkers: ReadonlyMap<string, string> = new Map();
  * The rules are {@link DeclarationMergeService}'s. Whatever they produce must then pass the safety
  * rule, checked on the result alone: it re-parses with no `ERROR` node, and it keeps every
  * declaration either side changed, with that side's text, drops every declaration either side
- * deleted, and keeps every declaration both sides agree on. Otherwise the file is returned
+ * deleted, and keeps every declaration both sides agree on; and every declaration, import and
+ * statement sits where the sides agree relative to the statements ({@link MergeSegmentService}, the
+ * guard of record for position). Otherwise the file is returned
  * unresolved, so a gap in the rules costs a review, never custom code (P5). The rules and the
  * safety rule's checks beyond the `ERROR` re-parse are stainlex's own, UNCONFIRMED against
  * Stainless.
@@ -30,10 +33,12 @@ export class AstMergeService {
   /**
    * @param outlines - parses each version into declarations.
    * @param declarations - settles the declarations 3-way.
+   * @param segments - checks that nothing crossed a statement against the sides' agreement.
    */
   constructor(
     private readonly outlines: MergeOutlineService,
     private readonly declarations: DeclarationMergeService,
+    private readonly segments: MergeSegmentService,
   ) {}
 
   /**
@@ -86,7 +91,8 @@ export class AstMergeService {
    * @param grammar - the file's language.
    * @param merged - the merged text.
    * @param sides - the base, ours (as primary) and theirs (as secondary).
-   * @returns whether the result parses cleanly and keeps both sides' changes.
+   * @returns whether the result parses cleanly, keeps both sides' changes, and keeps every member
+   *   and statement where the sides agree.
    */
   private passesSafetyRule<TTree extends ITree>(
     grammar: IMergeGrammar<TTree>,
@@ -97,7 +103,8 @@ export class AstMergeService {
     return (
       result !== null &&
       this.keepsSide(sides.base, sides.primary, sides.secondary, result) &&
-      this.keepsSide(sides.base, sides.secondary, sides.primary, result)
+      this.keepsSide(sides.base, sides.secondary, sides.primary, result) &&
+      this.segments.keepsSegments(sides, result)
     );
   }
 

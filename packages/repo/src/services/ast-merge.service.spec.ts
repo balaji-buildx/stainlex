@@ -3,13 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AstMergeVerdict } from '../enums/ast-merge-verdict.enum.js';
 import type { IAstMergeRequest } from '../interfaces/i-ast-merge-request.js';
-import type { IMergeDeclaration } from '../interfaces/i-merge-declaration.js';
-import type { ITree, ITreeRoot } from '../interfaces/i-tree.js';
-import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
-import { AstMergeService } from './ast-merge.service.js';
-import { DeclarationMergeService } from './declaration-merge.service.js';
-import { MergeOutlineService } from './merge-outline.service.js';
-import { MergePlacementService } from './merge-placement.service.js';
+import { createAstMergeService, file, StubGrammar } from './ast-merge-stub.spec-support.js';
 
 /** One merge run: the verdict, the merged text (or `null`) and the diagnostics it raised. */
 interface IMergeRun {
@@ -18,124 +12,8 @@ interface IMergeRun {
   readonly collector: DiagnosticCollector;
 }
 
-/** One non-empty line of a stub file. */
-interface IStubLine {
-  readonly indent: string;
-  readonly word: string;
-  readonly name: string;
-  readonly start: number;
-  readonly end: number;
-}
-
-/** A parse of the stub language: the error flag and the declarations, members after their class. */
-class StubTree implements ITree {
-  constructor(
-    readonly rootNode: ITreeRoot,
-    readonly declarations: IMergeDeclaration[],
-  ) {}
-}
-
-/** Reads a stub file line by line, holding the class it is inside. */
-class StubParser {
-  private readonly declarations: IMergeDeclaration[] = [];
-  private members: IMergeDeclaration[] = [];
-  private openClass: IStubLine | null = null;
-  private memberIndent: string | null = null;
-  private hasError = false;
-
-  read(line: IStubLine): void {
-    if (this.openClass === null) {
-      this.readTopLevel(line);
-    } else if (line.word === '}') {
-      this.declarations.push(
-        declare('class', this.openClass.name, this.openClass.start, line.end),
-        ...this.members,
-      );
-      this.openClass = null;
-    } else {
-      this.hasError ||= line.word !== 'fn' || (this.memberIndent ?? line.indent) !== line.indent;
-      this.memberIndent ??= line.indent;
-      this.members.push(declare('fn', line.name, line.start, line.end));
-    }
-  }
-
-  finish(): StubTree {
-    return new StubTree({ hasError: this.hasError || this.openClass !== null }, this.declarations);
-  }
-
-  private readTopLevel(line: IStubLine): void {
-    this.hasError ||= line.word.startsWith('!');
-    if (line.word === 'class') {
-      [this.openClass, this.members, this.memberIndent] = [line, [], null];
-    } else if (line.word === 'fn' || line.word === 'import') {
-      this.declarations.push(declare(line.word, line.name, line.start, line.end));
-    }
-  }
-}
-
-/**
- * A line-based stub language, so the merge core is tested without a WASM grammar:
- * `import x` and `fn x ...` are top-level declarations; `class X {` opens a class whose lines up to
- * `}` are `fn` members, all at one indentation (as in Python); a line starting `!` is a syntax
- * error, as is an unclosed class; any other line is a statement, not a declaration.
- */
-class StubGrammar implements IMergeGrammar<StubTree> {
-  readonly language = 'Stub';
-
-  parse(source: string): StubTree {
-    const parser = new StubParser();
-    let lineStart = 0;
-    for (const line of source.split('\n')) {
-      const text = line.trim();
-      const indent = line.slice(0, line.length - line.trimStart().length);
-      const [word = '', name = ''] = text.split(' ');
-      const start = lineStart + indent.length;
-      lineStart += line.length + 1;
-      if (text !== '') {
-        parser.read({ indent, word, name, start, end: start + text.length });
-      }
-    }
-    return parser.finish();
-  }
-
-  listDeclarations(tree: StubTree): IMergeDeclaration[] {
-    return tree.declarations;
-  }
-
-  isImport(declaration: IMergeDeclaration): boolean {
-    return declaration.kind === 'import';
-  }
-}
-
-/**
- * Builds a stub declaration keyed by kind and name.
- *
- * @param kind - the declaration's kind.
- * @param name - its name.
- * @param start - where it starts.
- * @param end - where it ends.
- * @returns the declaration.
- */
-function declare(kind: string, name: string, start: number, end: number): IMergeDeclaration {
-  return { key: `${kind} ${name}`, kind, name, start, end };
-}
-
-/**
- * Joins lines into a file with a final newline.
- *
- * @param lines - the file's lines.
- * @returns the file's text.
- */
-function file(...lines: string[]): string {
-  return `${lines.join('\n')}\n`;
-}
-
 const grammar = new StubGrammar();
-const outlines = new MergeOutlineService();
-const service = new AstMergeService(
-  outlines,
-  new DeclarationMergeService(outlines, new MergePlacementService(outlines)),
-);
+const service = createAstMergeService();
 
 /**
  * Merges three versions of `src/widget.stub` and keeps the diagnostics.
@@ -619,5 +497,73 @@ describe('AstMergeService: Repo/SemanticMergeApplied', () => {
     expect(collector.list().map((diagnostic) => diagnostic.message)).toEqual([
       "The Stub AST merge resolved the conflict in 'src/widget.stub' in its text outside declarations.",
     ]);
+  });
+});
+
+describe('AstMergeService: position relative to statements (re-review R1, R2 and fuzz finds)', () => {
+  it.each([
+    {
+      name: 'R1: the skeleton hoists the anchor above a statement',
+      base: ['fn p 1', 'run s', 'fn q 1', 'fn r 1'],
+      ours: ['fn p 1', 'run s', 'fn q 1', 'fn custom 1', 'fn r 1'],
+      theirs: ['fn q 1', 'fn p 1', 'run s', 'fn r 1'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'R1b: the skeleton moves a statement across both neighbours',
+      base: ['fn r 1', 'fn b 1', 'fn p 1', 'run s'],
+      ours: ['fn r 1', 'fn b 1', 'fn custom 1', 'fn p 1', 'run s'],
+      theirs: ['fn r 1', 'run s', 'fn b 1', 'fn p 1'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'R2: ours moves an import below a statement and theirs has the same import sequence',
+      base: ['run h', 'import a', 'run s', 'import b', 'fn z 1'],
+      ours: ['run h', 'import b', 'run s', 'import a', 'fn z 1'],
+      theirs: ['run h', 'import b', 'import a', 'run s', 'fn z 1'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'fuzz 1: the skeleton moves a statement above an import anchor',
+      base: ['fn r 1', 'import b', 'fn p 1', 'run s'],
+      ours: ['fn r 1', 'import b', 'fn custom 1', 'fn p 1', 'run s'],
+      theirs: ['fn r 1', 'run s', 'import b', 'fn p 1'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'fuzz 2: the skeleton hoists an import anchor above a statement',
+      base: ['import c', 'run t', 'import b', 'fn q 1'],
+      ours: ['import c', 'run t', 'import b', 'fn custom 1', 'fn q 1'],
+      theirs: ['import b', 'import c', 'fn gen 1', 'run t', 'fn q 1'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'fuzz 3: the skeleton moves a statement below the anchor of an added import',
+      base: ['import c', 'run t', 'fn p 1', 'fn r 1'],
+      ours: ['import c', 'run t', 'fn p 1', 'import z', 'fn r 9'],
+      theirs: ['fn p 9', 'fn r 1', 'import c', 'run t'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+    {
+      name: 'fuzz 4: the skeleton moves a statement to the end, past an added import',
+      base: ['run s', 'fn p 1', 'import b', 'fn q 1'],
+      ours: ['run s', 'fn p 1', 'import b', 'import z'],
+      theirs: ['fn p 1', 'import b', 'fn q 1', 'run s'],
+      verdict: AstMergeVerdict.unsafeResult,
+    },
+  ])('leaves it unresolved: $name', (scenario) => {
+    const { verdict, merged } = merge(
+      file(...scenario.base),
+      file(...scenario.ours),
+      file(...scenario.theirs),
+    );
+    expect(verdict).toBe(scenario.verdict);
+    expect(merged).toBeNull();
+  });
+
+  it('refuses a file that holds a NUL character', () => {
+    const ours = file('import a', '', 'fn alpha custom\u0000', '', 'fn beta 1', '', 'run main');
+    const theirs = file('import a', '', 'fn alpha 1', '', 'fn beta 2', '', 'run main');
+    expect(merge(base, ours, theirs).verdict).toBe(AstMergeVerdict.inputRejected);
   });
 });

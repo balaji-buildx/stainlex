@@ -10,13 +10,15 @@ import type { MergeOutlineService } from './merge-outline.service.js';
  * @remarks
  * A member is placed by its *anchor*: the nearest member before it, in its own side's order, that
  * the skeleton has; or, when there is none, the nearest such member after it. It is placed only
- * when both of these hold, so it is never moved across a statement or comment:
+ * when both of these hold:
  * - on its own side, nothing but whitespace and members the skeleton lacks lies between it and its
  *   anchor;
  * - on the skeleton, the text beside the anchor (after it, or before it), up to the next member the
  *   base also has, is the base's text there, so the skeleton added nothing where the member lands.
  *
- * Otherwise it is a conflict (P5).
+ * Otherwise it is a conflict (P5). These conditions look only beside the anchor, so they do not see
+ * a skeleton that moved the anchor or a statement; they are a first filter, and
+ * `MergeSegmentService` is the guard of record that no member crossed a statement.
  */
 export class MergePlacementService {
   /**
