@@ -66,9 +66,12 @@ const card: IModelDefinition = {
 describe('PythonTestValueTypeReader (task 474)', () => {
   const reader: ITestValueTypeReader = new PythonTestValueTypeReader(new Map([['Card', card]]));
 
-  it('names a model as its params twin is written, from its own definition', () => {
+  it('names a model as its params twin is written, from its own definition, readOnly fields left out', () => {
     expect(reader.resolveModelName('Card')).toBe('Card');
-    expect(reader.findDefinition('Card')).toBe(card);
+    expect(reader.findDefinition('Card')?.properties.map(({ wireName }) => wireName)).toEqual([
+      'label',
+    ]);
+    expect(reader.findDefinition('Card')).toBe(reader.findDefinition('Card'));
     expect(reader.findDefinition('CardInput')).toBeUndefined();
     expect(reader.resolveFieldReader('Card')).toBe(reader);
   });

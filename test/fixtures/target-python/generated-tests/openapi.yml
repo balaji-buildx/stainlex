@@ -153,6 +153,7 @@ paths:
                 payload:
                   type: string
                   format: byte
+                  example: abc
       responses:
         '200':
           description: The card.
@@ -315,6 +316,26 @@ paths:
               properties:
                 field:
                   type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/adopt:
+    post:
+      operationId: sendAdopt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pet]
+              properties:
+                pet:
+                  $ref: '#/components/schemas/Pet'
       responses:
         '200':
           description: The card.
@@ -488,6 +509,15 @@ components:
       example:
         email: pat@example.com
         name: Pat
+    Pet:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
   securitySchemes:
     BearerAuth:
       type: http

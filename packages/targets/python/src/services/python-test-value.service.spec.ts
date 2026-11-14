@@ -121,6 +121,23 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
       },
       {
         ...card,
+        name: 'Pet',
+        properties: [
+          { ...property, wireName: 'id', isRequired: true, isReadOnly: true },
+          { ...property, wireName: 'name', isRequired: true },
+          { ...property, wireName: 'secret', isRequired: false, excludedTargets: ['python'] },
+        ],
+      },
+      {
+        ...card,
+        name: 'Locked',
+        properties: [
+          { ...property, wireName: 'name', isRequired: true },
+          { ...property, wireName: 'token', isRequired: true, excludedTargets: ['python'] },
+        ],
+      },
+      {
+        ...card,
         name: 'Hidden',
         objectConstraints: {
           minProperties: null,
@@ -220,8 +237,48 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
     expect(write(dateTime, '2025-02-03T04:05:06Z').text).toBe('"2025-02-03T04:05:06Z"');
   });
 
+  it('judges a byte, email, uri, hostname or ipv6 example by the rule Prism checks (fix round 1, L1)', () => {
+    const byte = toPrimitive(PrimitiveKind.string, 'byte');
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ['byte', 'abc', 'YWJj'],
+      ['email', 'pat@example', 'pat@example.com'],
+      ['uri', 'example:', 'https://example.com/a'],
+      ['hostname', '-bad-.example', 'api.example.com'],
+      ['ipv6', '1:2:3', '2001:db8::2'],
+    ];
+
+    expect(write(byte, 'abc').text).toBe(write(byte).text);
+    for (const [format, refused, accepted] of cases) {
+      const type = toPrimitive(PrimitiveKind.string, format);
+      expect(write(type, refused).text).not.toBe(JSON.stringify(refused));
+      expect(write(type, accepted).text).toBe(JSON.stringify(accepted));
+    }
+  });
+
   it('fills an object its minProperties needs, which 421 refused (objectConstraints)', () => {
     expect(write(toModelReference('Prefs')).text).toBe('{"note": "note"}');
+  });
+
+  it('sends no key the params TypedDict leaves out: readOnly, or excluded from Python (fix round 1, L2)', () => {
+    expect(write(toModelReference('Pet')).text).toBe('{"name": "name"}');
+    expect(write(toModelReference('Pet'), null, true).text).toBe('{"name": "name"}');
+    expect(write(toModelReference('Locked')).text).toBeNull();
+    expect(write(toModelReference('Locked')).blocking).toEqual([expect.stringContaining('token')]);
+  });
+
+  it('takes no union variant excluded from Python (fix round 1, L2)', () => {
+    const union = toUnion(false, [
+      toPrimitive(PrimitiveKind.integer),
+      toPrimitive(PrimitiveKind.string),
+    ]);
+    const reader = new PythonTestValueTypeReader(definitions);
+    const [first, second] = union.kind === TypeReferenceKind.union ? union.variants : [];
+    const pythonUnion: TypeReference =
+      union.kind === TypeReferenceKind.union && first !== undefined && second !== undefined
+        ? { ...union, variants: [{ ...first, excludedTargets: ['python'] }, second] }
+        : union;
+
+    expect(write(reader.toWrittenType(pythonUnion)).text).toBe('"field_name"');
   });
 
   it('blocks on an undeclared required name, never writing a key the TypedDict lacks', () => {

@@ -6,7 +6,9 @@
 # shape, an optional field with no valid value (D4), a body and an object with minProperties, a query list of
 # objects (T15), a method with no success response (T16) and one with security [{}] (T17); and the object
 # keywords: maxProperties on a body and on an object, a forbidden set (not/required), required alternatives
-# (anyOf of required), and a required name no property declares, which leaves `hidden` untested.
+# (anyOf of required), and a required name no property declares, which leaves `hidden` untested. Fix round 1:
+# `encoded` has the byte example `abc`, which Prism refuses, and `adopt` sends a model whose required `id` is
+# readOnly, which the params TypedDict leaves out.
 organization: { name: acme }
 environments:
   production: https://production.conformance.invalid
@@ -27,7 +29,7 @@ resources:
         endpoint: get /accounts/{account_id}/cards/{card_id}
         positional_params: [account_id, card_id]
   rules:
-    models: { contact: Contact }
+    models: { contact: Contact, pet: Pet }
     methods:
       patterned: post /rules/patterned
       encoded: post /rules/encoded
@@ -45,5 +47,6 @@ resources:
       exclude: post /rules/exclude
       pick: post /rules/pick
       hidden: post /rules/hidden
+      adopt: post /rules/adopt
 targets:
   python: { package_name: acme }

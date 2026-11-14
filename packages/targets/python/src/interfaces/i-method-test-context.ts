@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { ITestValueTypeReader, IWrittenResource } from '@stainlex/writer-kit';
+import type { IWrittenResource } from '@stainlex/writer-kit';
 
+import type { PythonTestValueTypeReader } from '../services/python.test-value-type-reader.js';
 import type { IResourceMethodContext } from './i-resource-method-context.js';
 
 /**
@@ -16,7 +17,7 @@ export interface IMethodTestContext {
   /** The SDK model, which the test-value deriver reads its query settings and models from. */
   model: ISdkModel;
   /** Reads the params types the test values are written against (`PythonTestValueTypeReader`). */
-  typeReader: ITestValueTypeReader;
+  typeReader: PythonTestValueTypeReader;
   /** Whether `settings.disable_mock_tests` skips every resource test (`ITestSettingsModel`). */
   isMockTestDisabled: boolean;
   /** The method reader's context, without the sync or async choice. */

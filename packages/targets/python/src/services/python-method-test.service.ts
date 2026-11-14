@@ -95,7 +95,13 @@ export class PythonMethodTestService {
           'its Python test with all params is left out',
         ),
       ),
-      ...[...requiredCall.leftOut, ...allCall.leftOut].map(({ wireName, cause }) =>
+      ...requiredCall.leftOut.map(({ wireName, cause }) =>
+        testValueFindingService.toOmissionWarning(
+          cause,
+          `${wireName} is left out of the Python tests`,
+        ),
+      ),
+      ...allCall.leftOut.map(({ wireName, cause }) =>
         testValueFindingService.toOmissionWarning(
           cause,
           `${wireName} is left out of the Python test with all params`,

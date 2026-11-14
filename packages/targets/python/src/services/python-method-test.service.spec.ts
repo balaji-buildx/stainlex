@@ -6,6 +6,7 @@ import {
   type ISdkModel,
   noValueConstraints,
   PrimitiveKind,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
@@ -109,11 +110,64 @@ describe('the generated resource tests, by method shape (M5a task 421 fix round 
 
     expect(rules).toContain('code="AAA-00",');
     expect(rules).toContain('payload="AAAA",');
+    expect(rules).not.toContain('"abc"');
+    expect(rules).toContain('pet={"name": "name"},');
     expect(rules).toContain('choice="choice",');
     expect(rules).toContain('contact={"email": "pat@example.com", "name": "Pat"},');
     expect(rules).toContain('at="2024-01-01T00:00:00Z",');
     expect(rules).toContain('prefs={"theme": "theme"},');
     expect(rules).toMatch(/def test_method_tune\(self[^\n]*\n[^\n]*\n\s+color="color",/);
+  });
+
+  it('blocks the plain call when a field minProperties needs has no valid value (fix round 1, L3)', async () => {
+    const ambiguous: TypeReference = {
+      kind: TypeReferenceKind.union,
+      variants: [PrimitiveKind.number, PrimitiveKind.integer].map((primitive, index) => ({
+        name: `variant_${index}`,
+        type: {
+          kind: TypeReferenceKind.primitive,
+          primitive,
+          format: null,
+          constraints: null,
+          isNullable: false,
+          isRecursionCut: false,
+        },
+        discriminatorValue: null,
+        reference: null,
+        deprecation: null,
+        excludedTargets: [],
+        namingOverrides: [],
+      })),
+      discriminatorProperty: null,
+      isExclusive: true,
+      isNullable: false,
+      namingOverrides: [],
+    };
+    const unsatisfied = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name !== 'tune'
+            ? method
+            : {
+                ...method,
+                parameters: method.parameters.map((parameter) =>
+                  parameter.name === 'color' ? { ...parameter, type: ambiguous } : parameter,
+                ),
+              },
+        ),
+      })),
+    };
+    const omissions = createTestPythonModule()
+      .pythonWriter.inspect(unsatisfied)
+      .warnings.filter(({ description }) => description.includes('rules.tune'));
+    const rules = contentOf(await writeSdk(unsatisfied), 'tests/api_resources/test_rules.py');
+
+    expect(omissions.map(({ description }) => description)).toEqual([
+      'parameter color of method rules.tune: its Python tests are left out, because color is a oneOf value that may match variant_0, variant_1',
+    ]);
+    expect(rules).not.toContain('def test_method_tune');
   });
 
   it('honours every object keyword the deriver lifted: maxProperties, forbidden sets, alternatives', () => {

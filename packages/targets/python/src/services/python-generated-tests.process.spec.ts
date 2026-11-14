@@ -31,7 +31,8 @@ const fixtureDirectory = fileURLToPath(
  * method left untested cannot pass unseen: a pattern, the byte format, an exclusive oneOf, an object
  * example, a date-time example of the wrong shape, an optional field with no valid value left out (D4), a
  * body's and an object's minProperties and maxProperties, a forbidden property set, required
- * alternatives, and a query list of objects left out of the optional call (T15). The T16 (`fail`) and T17 (`public`) methods, and `hidden`, whose body requires a name no
+ * alternatives, a query list of objects left out of the optional call (T15), a byte example Prism
+ * refuses (derived instead) and a model whose required `id` is `readOnly` (left out; fix round 1). The T16 (`fail`) and T17 (`public`) methods, and `hidden`, whose body requires a name no
  * property declares, must have no test at all.
  */
 const liftedRuleTests: readonly string[] = [
@@ -51,6 +52,7 @@ const liftedRuleTests: readonly string[] = [
   'test_method_exclude_with_all_params',
   'test_method_pick',
   'test_method_pick_with_all_params',
+  'test_method_adopt',
 ];
 
 describe('the generated Python tests, run offline with pytest against Prism (M5a task 421)', () => {

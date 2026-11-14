@@ -18,7 +18,12 @@ import type { PythonTestValueService } from './python-test-value.service.js';
  *   context's `PythonTestValueTypeReader`, and written as Python (`PythonTestValueService`); a
  *   query value through `deriveQueryValue` (T15 and the comma-join rule), any other through
  *   `derivePrunedValue`; every parameter but a body field is one the mock coerces (D3 I2);
- * - the body fields are the ones the body's object keywords allow (`selectParamsFields`, T4);
+ * - the body fields are the ones the body's object keywords allow (`selectParamsFields`, T4). In the
+ *   call with required params, every body field selected beside the required ones is one
+ *   `minProperties` or a required alternative needs, so it is marked required there too: when it
+ *   has no valid derivation the call is blocked, never sent below the keyword (fix round 1, L3);
+ * - each type is read as Python's params side writes it (`PythonTestValueTypeReader.toWrittenType`),
+ *   so no key the params `TypedDict` leaves out is sent (fix round 1, L2);
  * - an operation no test can pass against a mock (T16, T17, a stream, an unserved body) blocks the
  *   call before any value is derived (`findOperationSkip`); the Python runtime adds no reason of
  *   its own;
@@ -59,9 +64,12 @@ export class PythonTestArgumentsService {
     context: IMethodTestContext,
     isAllParams: boolean,
   ): IPythonTestCall {
-    const parameters = method.parameters.filter(
-      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
-    );
+    const parameters = method.parameters
+      .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+      .map((parameter) => ({
+        ...parameter,
+        type: context.typeReader.toWrittenType(parameter.type),
+      }));
     const valueContext = this.buildValueContext(method, context, isAllParams);
     const isPositionalKeyword = parameters.length > 1;
     const { testValueFindingService } = this.testValueModule.parts;
@@ -149,11 +157,14 @@ export class PythonTestArgumentsService {
       method.paramsObjectConstraints,
       context,
     );
+    const bodyFields = context.includesOptional
+      ? bodySelection.result
+      : bodySelection.result.map((parameter) => ({ ...parameter, isRequired: true }));
     const keywords = parameters
       .filter((parameter) => !this.isPositionalPath(parameter))
       .flatMap((parameter) => {
         if (isBody(parameter)) {
-          return bodySelection.result.filter(({ wireName }) => wireName === parameter.wireName);
+          return bodyFields.filter(({ wireName }) => wireName === parameter.wireName);
         }
         return parameter.isRequired || context.includesOptional ? [parameter] : [];
       });

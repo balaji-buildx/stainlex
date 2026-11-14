@@ -15,6 +15,8 @@ const fileValue = 'b"Example data"';
  * A scalar is its Python literal (`True`, `False`, `None`, else its JSON text, which Python reads
  * alike for a string or a number), a file is `fileValue`, a list is `[a, b]` and an object is a
  * dict whose keys are the params `TypedDict`'s field names (`PythonNamingService.toMemberName`).
+ * A value the omission service would take out (an omitted or an ambiguous one) throws, so the
+ * writer never fails open (ON-67).
  * The same value always yields the same text (P3).
  */
 export class PythonTestValueService {
@@ -24,11 +26,12 @@ export class PythonTestValueService {
   constructor(private readonly pythonNamingService: PythonNamingService) {}
 
   /**
-   * Writes a structured value as Python; an ambiguous value as the value it holds.
+   * Writes a structured value as Python.
    *
    * @param value - the value, pruned (`TestValueOmissionService.pruneValue`).
    * @returns the value as Python source.
-   * @throws UnwritableSdkModelException for a value with no derivation, which is pruned first.
+   * @throws UnwritableSdkModelException for a value with no derivation or an ambiguous `oneOf`
+   *   value, which pruning turns into a block first.
    */
   writeValue(value: TestValue): string {
     switch (value.kind) {
@@ -46,12 +49,11 @@ export class PythonTestValueService {
         return `{${entries.join(', ')}}`;
       }
       case TestValueKind.ambiguous:
-        return this.writeValue(value.value);
       case TestValueKind.omitted:
         throw new UnwritableSdkModelException(
           pythonTarget,
           `a test value for ${value.name}`,
-          'a value with no derivation is pruned before it is written, so reaching it is a bug',
+          'a value pruning takes out is never written, so reaching it is a bug',
         );
     }
   }
