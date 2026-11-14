@@ -18,6 +18,7 @@ import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IBuildVariantRun } from '../interfaces/i-build-variant-run.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
+import type { IExceptionScope } from '../interfaces/i-exception-scope.js';
 import type { IFixtureDirectories } from '../interfaces/i-fixture-directories.js';
 import type { IPreparedFixtures } from '../interfaces/i-prepared-fixtures.js';
 import type { IScenarioVariantRun } from '../interfaces/i-scenario-variant-run.js';
@@ -227,7 +228,14 @@ export class ConformanceRunnerService {
       const scenariosOnFixture = selectedScenarios.filter(
         (loaded) => loaded.scenario.fixture === fixture,
       );
-      if (targetExceptionService.isFixtureSkipped(scenariosOnFixture, target, buildVariant.name)) {
+      if (
+        targetExceptionService.isFixtureSkipped(
+          scenariosOnFixture,
+          target,
+          buildVariant.name,
+          driver.runVariants,
+        )
+      ) {
         continue;
       }
       const isRefused = await this.conformanceFixtureService.prepareFixture({
@@ -371,10 +379,10 @@ export class ConformanceRunnerService {
     const runFromQueue = async (): Promise<void> => {
       for (const [index, scenarioRun] of queue) {
         const { loaded } = scenarioRun;
+        const scope: IExceptionScope = { target, buildVariant, runVariant: scenarioRun.runVariant };
         const exceptedResult = this.targetExceptionService.toExceptedResult(
           loaded,
-          target,
-          buildVariant,
+          scope,
           preparedFixtures.refusedFixtures.has(loaded.scenario.fixture),
         );
         results[index] =
@@ -386,8 +394,7 @@ export class ConformanceRunnerService {
               preparedFixtures.builtFixturesDirectory,
             ),
             loaded,
-            target,
-            buildVariant,
+            scope,
           );
       }
     };

@@ -10,6 +10,7 @@ import { ContractRow } from '../enums/contract-row.enum.js';
 import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
+import type { ITargetVariantNames } from '../interfaces/i-target-variant-names.js';
 
 const loaderRoot = fileURLToPath(
   new URL('../../../../test/fixtures/conformance/loader/', import.meta.url),
@@ -18,10 +19,14 @@ const loaderPath = 'test/fixtures/conformance/loader';
 const fixturesRoot = join(loaderRoot, 'fixtures');
 const shippedScenariosRoot = fileURLToPath(new URL('../../scenarios/', import.meta.url));
 const shippedFixturesRoot = fileURLToPath(new URL('../../fixtures/', import.meta.url));
-/** The build variants the cases' targets build: Go's two surfaces (design §3.0.4), TypeScript's one. */
-const buildVariantsByTarget: ReadonlyMap<string, readonly string[]> = new Map([
-  ['go', ['v1', 'v2']],
-  ['typescript', ['default']],
+/**
+ * The variants the cases' targets build and run: Go's two surfaces (design §3.0.4), Python's `sync`
+ * and `async` replays, TypeScript's one of each.
+ */
+const variantsByTarget: ReadonlyMap<string, ITargetVariantNames> = new Map([
+  ['go', { buildVariants: ['v1', 'v2'], runVariants: ['default'] }],
+  ['python', { buildVariants: ['default'], runVariants: ['sync', 'async'] }],
+  ['typescript', { buildVariants: ['default'], runVariants: ['default'] }],
 ]);
 const { scenarioLoaderService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -36,11 +41,7 @@ const { scenarioLoaderService } = createConformanceModule(
  * @returns what the loader returns.
  */
 function loadCase(caseName: string): Promise<ILoadedScenario[]> {
-  return scenarioLoaderService.loadAll(
-    join(loaderRoot, caseName),
-    fixturesRoot,
-    buildVariantsByTarget,
-  );
+  return scenarioLoaderService.loadAll(join(loaderRoot, caseName), fixturesRoot, variantsByTarget);
 }
 
 /**
@@ -435,13 +436,13 @@ describe('ScenarioLoaderService target exceptions (M5 task 401)', () => {
       return expect.unreachable('the case holds two scenarios');
     }
 
-    expect(findTargetException(refused.scenario, 'go', 'v1')?.kind).toBe(
+    expect(findTargetException(refused.scenario, 'go', 'v1', 'default')?.kind).toBe(
       TargetExceptionKind.notWritten,
     );
-    expect(findTargetException(refused.scenario, 'go', 'v2')).toBeUndefined();
-    expect(findTargetException(refused.scenario, 'go', undefined)).toBeUndefined();
-    expect(findTargetException(refused.scenario, 'python', 'v1')).toBeUndefined();
-    expect(findTargetException(notApplicable.scenario, 'go', 'v2')?.kind).toBe(
+    expect(findTargetException(refused.scenario, 'go', 'v2', 'default')).toBeUndefined();
+    expect(findTargetException(refused.scenario, 'go', undefined, 'default')).toBeUndefined();
+    expect(findTargetException(refused.scenario, 'python', 'v1', 'default')).toBeUndefined();
+    expect(findTargetException(notApplicable.scenario, 'go', 'v2', 'default')?.kind).toBe(
       TargetExceptionKind.notApplicable,
     );
   });
@@ -451,6 +452,65 @@ describe('ScenarioLoaderService target exceptions (M5 task 401)', () => {
 
     expect(error.message).toBe(
       `${loaderPath}/isolation-mixed/client/b.yml:1:1: the fixture 'basic' is notWritten for 'go', so every scenario on it needs an exception for that target, and this one has none`,
+    );
+  });
+
+  it('a runVariant exception applies to that run variant only', async () => {
+    const [loaded] = await loadCase('exception-run-variant');
+    const scenario = loaded?.scenario;
+    if (scenario === undefined) {
+      return expect.unreachable('the case holds one scenario');
+    }
+
+    expect(findTargetException(scenario, 'python', 'default', 'sync')?.kind).toBe(
+      TargetExceptionKind.notApplicable,
+    );
+    expect(findTargetException(scenario, 'python', 'default', 'async')).toBeUndefined();
+    expect(findTargetException(scenario, 'python', 'default', undefined)).toBeUndefined();
+  });
+
+  it('a runVariant exception before a run-variant-less one leaves the other for the remaining run variants', async () => {
+    const [loaded] = await loadCase('exception-run-variant-then-variantless');
+    const scenario = loaded?.scenario;
+    if (scenario === undefined) {
+      return expect.unreachable('the case holds one scenario');
+    }
+
+    expect(findTargetException(scenario, 'python', 'default', 'sync')?.kind).toBe(
+      TargetExceptionKind.notApplicable,
+    );
+    expect(findTargetException(scenario, 'python', 'default', 'async')?.kind).toBe(
+      TargetExceptionKind.notWritten,
+    );
+  });
+
+  it('a python divergence beside a notApplicable exception for sync only loads: it applies under async', async () => {
+    const [loaded] = await loadCase('divergence-run-variant-not-applicable');
+
+    expect(loaded?.scenario.divergences).toHaveLength(1);
+  });
+
+  it('fixture-isolation audit rejects a fixture whose other scenario is excepted for one run variant only', async () => {
+    const error = await loadRefusedCase('isolation-run-variant');
+
+    expect(error.message).toBe(
+      `${loaderPath}/isolation-run-variant/client/b.yml:1:1: the fixture 'basic' is notWritten for 'python', so every scenario on it needs an exception for that target, and this one has none that holds for every run variant`,
+    );
+  });
+
+  it('an exception for a run variant its target never runs is refused', async () => {
+    const error = await loadRefusedCase('exception-unbuilt-run-variant');
+
+    expect(error.message).toContain(
+      "/targetExceptions/0/runVariant 'trio' is not a run variant of the python conformance driver (sync, async)",
+    );
+  });
+
+  it('a notWritten exception naming a run variant is refused: a refused build fails every run variant', async () => {
+    const error = await loadRefusedCase('exception-not-written-run-variant');
+
+    expect(error.message).toContain(
+      '/targetExceptions/0/runVariant is not allowed on a notWritten exception, which holds for every run variant',
     );
   });
 
@@ -483,19 +543,23 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     ],
     [
       'exception-shared-variant',
-      "/targetExceptions/1 holds for 'go' only under build variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
+      "/targetExceptions/1 holds for 'go' only under build and run variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
+    ],
+    [
+      'exception-shared-run-variant',
+      "/targetExceptions/1 holds for 'python' only under build and run variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
     ],
     [
       'exception-variantless-overlap',
-      "/targetExceptions/1 holds for 'go' only under build variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
+      "/targetExceptions/1 holds for 'go' only under build and run variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
     ],
     [
       'exception-every-variant-typescript',
-      "/targetExceptions/1 holds for 'typescript' only under build variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
+      "/targetExceptions/1 holds for 'typescript' only under build and run variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
     ],
     [
       'exception-every-variant-go',
-      "/targetExceptions/2 holds for 'go' only under build variants an earlier exception already holds for (/targetExceptions/0, /targetExceptions/1), so it can never apply",
+      "/targetExceptions/2 holds for 'go' only under build and run variants an earlier exception already holds for (/targetExceptions/0, /targetExceptions/1), so it can never apply",
     ],
     [
       'divergence-not-applicable',
@@ -514,7 +578,9 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
 
     expect(scenario?.targetExceptions).toHaveLength(2);
     expect(
-      scenario === undefined ? undefined : findTargetException(scenario, 'go', 'v2')?.kind,
+      scenario === undefined
+        ? undefined
+        : findTargetException(scenario, 'go', 'v2', 'default')?.kind,
     ).toBe(TargetExceptionKind.notApplicable);
   });
 
@@ -546,7 +612,7 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     const loaded = await scenarioLoaderService.loadAll(
       shippedScenariosRoot,
       shippedFixturesRoot,
-      buildVariantsByTarget,
+      variantsByTarget,
     );
     const browserOnlyIds = [
       'client/f21-acceptance-6',

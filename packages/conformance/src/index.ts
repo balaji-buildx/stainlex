@@ -78,6 +78,7 @@ export type { IScenarioRunContext } from './interfaces/i-scenario-run-context.js
 export type { IScriptedBinary } from './interfaces/i-scripted-binary.js';
 export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
 export type { ITargetException } from './interfaces/i-target-exception.js';
+export type { ITargetVariantNames } from './interfaces/i-target-variant-names.js';
 export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
 export type { IScriptedServerHandle } from './interfaces/i-scripted-server-handle.js';
 export type { IValueMatcher } from './interfaces/i-value-matcher.js';

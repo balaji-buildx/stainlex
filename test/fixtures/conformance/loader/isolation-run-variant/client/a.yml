@@ -1,0 +1,9 @@
+fixture: basic
+description: Refused for python on every run variant.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notWritten, owner: F22, reason: refused shape }

@@ -21,4 +21,10 @@ export interface ITargetException {
    * (M5 Go plan, correction 4).
    */
   buildVariant?: string;
+  /**
+   * The one run variant it holds for, such as Python's `sync`; absent, it holds for every run
+   * variant, as `buildVariant` does. A `notWritten` exception names none: a refused build fails every
+   * run variant.
+   */
+  runVariant?: string;
 }

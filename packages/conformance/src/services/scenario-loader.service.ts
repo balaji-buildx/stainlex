@@ -27,6 +27,7 @@ import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.
 import type { IScenarioFile } from '../interfaces/i-scenario-file.js';
 import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
 import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
+import type { ITargetVariantNames } from '../interfaces/i-target-variant-names.js';
 import { scenarioSchema } from '../schemas/scenario.schema.js';
 import type { ScenarioConsistencyService } from './scenario-consistency.service.js';
 import type { TargetEntryConsistencyService } from './target-entry-consistency.service.js';
@@ -83,8 +84,9 @@ export class ScenarioLoaderService {
    *
    * @param scenariosRoot - the directory holding one folder per contract row.
    * @param fixturesRoot - the directory holding one folder per fixture.
-   * @param buildVariantsByTarget - the build variant names each target's conformance driver builds,
-   *   which a `targetExceptions` entry's `buildVariant` must name (M5 task 402).
+   * @param variantsByTarget - the build and run variant names each target's conformance driver builds
+   *   and runs, which a `targetExceptions` entry's `buildVariant` and `runVariant` must name (M5
+   *   tasks 402 and 425).
    * @returns the scenarios, sorted by their repository-relative POSIX path (P3).
    * @throws ScenarioInvalidException for the first file, in path order, that breaks a rule, for
    *   the second of two files with one id, or for the first scenario the isolation audit refuses.
@@ -92,12 +94,12 @@ export class ScenarioLoaderService {
   async loadAll(
     scenariosRoot: string,
     fixturesRoot: string,
-    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
+    variantsByTarget: ReadonlyMap<string, ITargetVariantNames>,
   ): Promise<ILoadedScenario[]> {
     const files = await this.readScenarioFiles(scenariosRoot);
     const editionsByFixture = new Map<string, ITargetEdition[]>();
     const loaded = files.map((file) =>
-      this.loadOne(file, fixturesRoot, editionsByFixture, buildVariantsByTarget),
+      this.loadOne(file, fixturesRoot, editionsByFixture, variantsByTarget),
     );
     this.assertUniqueIds(loaded);
     this.assertFixturesIsolated(loaded);
@@ -136,13 +138,13 @@ export class ScenarioLoaderService {
    * @param file - the file as read.
    * @param fixturesRoot - the directory holding one folder per fixture.
    * @param editionsByFixture - the editions of each fixture read so far, so each is read once.
-   * @param buildVariantsByTarget - the build variant names each target's driver builds.
+   * @param variantsByTarget - the build and run variant names each target's driver builds and runs.
    */
   private loadOne(
     file: IScenarioFile,
     fixturesRoot: string,
     editionsByFixture: Map<string, ITargetEdition[]>,
-    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
+    variantsByTarget: ReadonlyMap<string, ITargetVariantNames>,
   ): ILoadedScenario {
     const { path, rawBytes } = file;
     const [rowFolder = '', fileName = '', ...deeper] = file.segments;
@@ -160,7 +162,7 @@ export class ScenarioLoaderService {
     }
     const source = this.parse(path, rawBytes);
     const scenario = this.validate(source);
-    this.assertConsistent(source, scenario, fixturesRoot, buildVariantsByTarget);
+    this.assertConsistent(source, scenario, fixturesRoot, variantsByTarget);
     return {
       row,
       id,
@@ -205,9 +207,10 @@ export class ScenarioLoaderService {
   }
 
   /**
-   * The isolation audit (M5 task 401, design §3.0.4): for each `notWritten` exception, every
+   * The isolation audit (M5 tasks 401 and 425, design §3.0.4): for each `notWritten` exception, every
    * scenario of its fixture has an exception (either kind) for its target that holds for its build
-   * variant, or for every variant when it names none.
+   * variant, or for every variant when it names none, and for every run variant (a `notWritten`
+   * exception names none, since a refused build fails every run variant).
    *
    * @throws ScenarioInvalidException at the first scenario, in path order, without one, naming the
    *   fixture, the target and the build variant.
@@ -221,18 +224,39 @@ export class ScenarioLoaderService {
         const unexcepted = loaded.find(
           (other) =>
             other.scenario.fixture === scenario.fixture &&
-            findTargetException(other.scenario, target, buildVariant) === undefined,
+            findTargetException(other.scenario, target, buildVariant, undefined) === undefined,
         );
         if (unexcepted !== undefined) {
-          const variant =
-            buildVariant === undefined ? '' : ` under build variant '${buildVariant}'`;
           throw new ScenarioInvalidException(
             { file: unexcepted.path, line: 1, column: 1 },
-            `the fixture '${scenario.fixture}' is notWritten for '${target}'${variant}, so every scenario on it needs an exception for that target, and this one has none`,
+            `the fixture '${scenario.fixture}' is notWritten for '${target}'${this.describeBuildVariant(buildVariant)}, so every scenario on it needs an exception for that target, and this one has none${this.describeRunVariantGap(unexcepted, target, buildVariant)}`,
           );
         }
       }
     }
+  }
+
+  /** ` under build variant 'v1'` for a build variant, else nothing. */
+  private describeBuildVariant(buildVariant: string | undefined): string {
+    return buildVariant === undefined ? '' : ` under build variant '${buildVariant}'`;
+  }
+
+  /**
+   * ` that holds for every run variant` when the scenario's only exceptions for the target under the
+   * build variant each name one run variant, else nothing.
+   */
+  private describeRunVariantGap(
+    other: ILoadedScenario,
+    target: string,
+    buildVariant: string | undefined,
+  ): string {
+    const isRunVariantScoped = other.scenario.targetExceptions.some(
+      (exception) =>
+        exception.target === target &&
+        exception.runVariant !== undefined &&
+        (exception.buildVariant === undefined || exception.buildVariant === buildVariant),
+    );
+    return isRunVariantScoped ? ' that holds for every run variant' : '';
   }
 
   /**
@@ -243,7 +267,7 @@ export class ScenarioLoaderService {
     source: IScenarioSource,
     scenario: IScenario,
     fixturesRoot: string,
-    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
+    variantsByTarget: ReadonlyMap<string, ITargetVariantNames>,
   ): void {
     const { calls } = scenario;
     this.scenarioConsistencyService.assertFileArguments(source, calls);
@@ -251,7 +275,7 @@ export class ScenarioLoaderService {
     this.targetEntryConsistencyService.assertTargetEntriesSelectable(
       source,
       scenario,
-      buildVariantsByTarget,
+      variantsByTarget,
     );
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     this.assertLogsCaptured(source, scenario, scenario.expect, ['expect']);

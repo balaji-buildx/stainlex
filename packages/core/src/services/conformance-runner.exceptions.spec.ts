@@ -11,6 +11,7 @@ import {
 } from '@stainlex/conformance';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IConformanceDriver } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
@@ -312,5 +313,110 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
 
     expect(listOutcomes(report.results)).toEqual([ScenarioOutcomeKind.pass]);
     expect(runScenario).toHaveBeenCalledOnce();
+  });
+
+  describe('runVariant exceptions', () => {
+    const syncAsyncDriver: IConformanceDriver = { ...fakeDriver, runVariants: ['sync', 'async'] };
+
+    /**
+     * A scenario holding one `fake` exception for the sync run variant.
+     *
+     * @param id - its id.
+     * @param fixture - the fixture it builds.
+     * @param kind - the exception's kind.
+     * @returns the scenario.
+     */
+    function createSyncExceptedScenario(
+      id: string,
+      fixture: string,
+      kind: TargetExceptionKind,
+    ): ILoadedScenario {
+      const loaded = createExceptedScenario(id, fixture, kind);
+      loaded.scenario.targetExceptions = loaded.scenario.targetExceptions.map((exception) => ({
+        ...exception,
+        runVariant: 'sync',
+      }));
+      return loaded;
+    }
+
+    it('applies to its run variant and not to the others', async () => {
+      const runScenario = vi.fn((loaded: ILoadedScenario) =>
+        Promise.resolve(toPassedResult(loaded)),
+      );
+      const parts = createParts(
+        [createSyncExceptedScenario('abort', 'client', TargetExceptionKind.notApplicable)],
+        { drivers: [syncAsyncDriver], runScenario },
+      );
+
+      const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+      expect(report.results.map(({ id, outcome }) => [id, outcome])).toEqual([
+        ['abort@default/sync', ScenarioOutcomeKind.notApplicable],
+        ['abort@default/async', ScenarioOutcomeKind.pass],
+      ]);
+      expect(runScenario).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the fixture built while another run variant still runs it', async () => {
+      const buildWithModel = vi.fn(() => Promise.resolve({ outcome: passingOutcome, model }));
+      const parts = createParts(
+        [createSyncExceptedScenario('abort', 'client', TargetExceptionKind.notApplicable)],
+        { drivers: [syncAsyncDriver], buildWithModel },
+      );
+
+      await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+      expect(buildWithModel).toHaveBeenCalledOnce();
+    });
+
+    it('skips the fixture once every run variant of every scenario on it is notApplicable', async () => {
+      const buildWithModel = vi.fn(() => Promise.resolve({ outcome: passingOutcome, model }));
+      const bothRunVariants = createSyncExceptedScenario(
+        'abort',
+        'client',
+        TargetExceptionKind.notApplicable,
+      );
+      bothRunVariants.scenario.targetExceptions.push({
+        target: 'fake',
+        kind: TargetExceptionKind.notApplicable,
+        owner: 'F20',
+        reason: 'not written yet',
+        runVariant: 'async',
+      });
+      const parts = createParts([bothRunVariants], { drivers: [syncAsyncDriver], buildWithModel });
+
+      const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+      expect(buildWithModel).not.toHaveBeenCalled();
+      expect(listOutcomes(report.results)).toEqual([
+        ScenarioOutcomeKind.notApplicable,
+        ScenarioOutcomeKind.notApplicable,
+      ]);
+    });
+
+    it('a refused fixture is notApplicable under the excepted run variant and notWritten under the others', async () => {
+      const excepted = createSyncExceptedScenario(
+        'abort',
+        'webhooks',
+        TargetExceptionKind.notApplicable,
+      );
+      excepted.scenario.targetExceptions.push({
+        target: 'fake',
+        kind: TargetExceptionKind.notWritten,
+        owner: 'F20',
+        reason: 'not written yet',
+      });
+      const parts = createParts([excepted], {
+        drivers: [syncAsyncDriver],
+        buildWithModel: () => Promise.resolve({ outcome: refusedOutcome, model }),
+      });
+
+      const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+      expect(listOutcomes(report.results)).toEqual([
+        ScenarioOutcomeKind.notApplicable,
+        ScenarioOutcomeKind.notWritten,
+      ]);
+    });
   });
 });

@@ -240,7 +240,7 @@ const scenarioCallSchema: SchemaObject = {
   ],
 };
 
-/** A name that must say something: a target, an owner or a build variant. */
+/** A name that must say something: a target, an owner, or a build or run variant. */
 const name: SchemaObject = { type: 'string', minLength: 1 };
 
 const divergenceSchema = closedObject(
@@ -261,6 +261,7 @@ const targetExceptionSchema = closedObject(
     owner: name,
     reason: name,
     buildVariant: name,
+    runVariant: name,
   },
   ['target', 'kind', 'owner', 'reason'],
 );

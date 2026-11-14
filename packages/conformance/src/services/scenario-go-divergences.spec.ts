@@ -31,8 +31,8 @@ async function loadShipped(key: string): Promise<ILoadedScenario> {
     shippedScenariosRoot,
     shippedFixturesRoot,
     new Map([
-      ['go', ['v1', 'v2']],
-      ['typescript', ['default']],
+      ['go', { buildVariants: ['v1', 'v2'], runVariants: ['default'] }],
+      ['typescript', { buildVariants: ['default'], runVariants: ['default'] }],
     ]),
   );
   const found = loaded.find(({ row, id }) => `${row}/${id}` === key);

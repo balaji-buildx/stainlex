@@ -6,40 +6,49 @@ import {
   TargetExceptionKind,
 } from '@stainlex/conformance';
 
+import type { IExceptionScope } from '../interfaces/i-exception-scope.js';
+
 /**
  * Applies a scenario's `targetExceptions` to one target's conformance run (F20, M5 task 401).
  *
  * @remarks
  * - Every decision reads the exception that holds for the run's target under the build variant the
- *   fixture is built under (`findTargetException`), one of the driver's `buildVariants` (task 402).
- * - `notApplicable`: the scenario is not run, and its fixture is not built when every selected
- *   scenario on it is `notApplicable`.
- * - `notWritten`: the fixture is built. A build refused with `Unsupported/NotYetWritten` reports
+ *   fixture is built under (`findTargetException`), one of the driver's `buildVariants` (task 402),
+ *   and under the run variant being replayed, one of its `runVariants` (task 425).
+ * - `notApplicable`: the scenario is not run under the run variants it holds for, and its fixture is
+ *   not built when every selected scenario on it is `notApplicable` under every run variant.
+ * - `notWritten`: names no run variant. The fixture is built. A build refused with `Unsupported/NotYetWritten` reports
  *   `notWritten`; a built fixture runs, and a scenario that then passes fails with
  *   `Conformance/ExceptionNowPasses`, so a stale exception cannot linger.
  */
 export class TargetExceptionService {
   /**
-   * Whether a fixture is left unbuilt: every selected scenario on it is `notApplicable`.
+   * Whether a fixture is left unbuilt: every selected scenario on it is `notApplicable` under every
+   * run variant.
    *
    * @param scenariosOnFixture - the selected scenarios that name the fixture.
    * @param target - the target being run.
    * @param buildVariant - the build variant the fixture would be built under.
+   * @param runVariants - the driver's run variants.
    */
   isFixtureSkipped(
     scenariosOnFixture: readonly ILoadedScenario[],
     target: string,
     buildVariant: string,
+    runVariants: readonly string[],
   ): boolean {
-    return scenariosOnFixture.every(
-      (loaded) =>
-        findTargetException(loaded.scenario, target, buildVariant)?.kind ===
-        TargetExceptionKind.notApplicable,
+    return scenariosOnFixture.every((loaded) =>
+      runVariants.every(
+        (runVariant) =>
+          findTargetException(loaded.scenario, target, buildVariant, runVariant)?.kind ===
+          TargetExceptionKind.notApplicable,
+      ),
     );
   }
 
   /**
-   * Whether a refused build of a fixture is expected: a selected scenario on it is `notWritten`.
+   * Whether a refused build of a fixture is expected: a selected scenario on it is `notWritten`,
+   * which holds for every run variant.
    *
    * @param scenariosOnFixture - the selected scenarios that name the fixture.
    * @param target - the target being run.
@@ -52,7 +61,7 @@ export class TargetExceptionService {
   ): boolean {
     return scenariosOnFixture.some(
       (loaded) =>
-        findTargetException(loaded.scenario, target, buildVariant)?.kind ===
+        findTargetException(loaded.scenario, target, buildVariant, undefined)?.kind ===
         TargetExceptionKind.notWritten,
     );
   }
@@ -61,20 +70,19 @@ export class TargetExceptionService {
    * The result of a scenario that is not run, or `null` when it runs.
    *
    * @param loaded - the scenario.
-   * @param target - the target being run.
-   * @param buildVariant - the build variant its fixture was built under.
+   * @param scope - the target, the build variant its fixture was built under and the run variant.
    * @param isFixtureRefused - whether its fixture's build was refused.
    * @returns `notApplicable` for a `notApplicable` scenario; `notWritten` for any other on a refused
    *   fixture, which the loader's isolation audit guarantees holds an exception; else `null`.
    */
   toExceptedResult(
     loaded: ILoadedScenario,
-    target: string,
-    buildVariant: string,
+    scope: IExceptionScope,
     isFixtureRefused: boolean,
   ): IScenarioResult | null {
+    const { target, buildVariant, runVariant } = scope;
     const isNotApplicable =
-      findTargetException(loaded.scenario, target, buildVariant)?.kind ===
+      findTargetException(loaded.scenario, target, buildVariant, runVariant)?.kind ===
       TargetExceptionKind.notApplicable;
     if (isNotApplicable) {
       return this.toResult(loaded, ScenarioOutcomeKind.notApplicable, []);
@@ -88,17 +96,16 @@ export class TargetExceptionService {
    *
    * @param result - what the scenario run returned.
    * @param loaded - the scenario.
-   * @param target - the target being run.
-   * @param buildVariant - the build variant its fixture was built under.
+   * @param scope - the target, the build variant its fixture was built under and the run variant.
    * @returns `result` unchanged, or the failed result naming the stale exception.
    */
   failStaleException(
     result: IScenarioResult,
     loaded: ILoadedScenario,
-    target: string,
-    buildVariant: string,
+    scope: IExceptionScope,
   ): IScenarioResult {
-    const exception = findTargetException(loaded.scenario, target, buildVariant);
+    const { target, buildVariant, runVariant } = scope;
+    const exception = findTargetException(loaded.scenario, target, buildVariant, runVariant);
     if (exception?.kind !== TargetExceptionKind.notWritten) {
       return result;
     }
