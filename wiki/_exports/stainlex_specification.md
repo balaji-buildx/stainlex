@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -5259,6 +5259,120 @@ all pass against the TypeScript target:
 **2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
 - Path, header and cookie parameters still refused (`pathParameterType`, `contentSerialisedParameter`, `headerParameterType`, cookie parameters) and the `+json` request media type: **phase 3.** No spec was paired with a generated SDK (live spec URLs return 404), and no bannered SDK read has a cookie parameter or a `+json` body. The refusals stay.
 
+<!-- source: 02-spec/f20-target-contract-notes.md -->
+
+## Target contract: dated update notes
+
+Dated notes moved out of [Target contract and conformance suite](f20-target-contract.md) to keep that page under the
+400-line budget. Front matter and `stainless_keys` stay on the main page. The sections below are verbatim.
+
+### Update, 2026-11-11: behaviours a writer does not write yet (M4 task 325, ON-25)
+
+A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a behaviour it leaves out. Two cases exist:
+- an artefact its language profile does not provide, which core skips and reports;
+- a client behaviour a preview writer always omits, which the writer lists among its inspection warnings.
+
+Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
+preview writer moves to shipped only with none of these on its acceptance fixtures.
+
+
+### Update, 2026-11-13: per-target exceptions, five outcomes and divergence selection (M5 task 401)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 item 3
+and decision 6. The Python and Go drivers need it.
+- **`targetExceptions`.** A scenario may list `{target, kind, owner, reason}` entries beside `divergences`, with an
+  optional `buildVariant` and `runVariant`, each holding for every variant when absent. A `notWritten` entry may not
+  name a `runVariant`: the build is shared by every run variant, so a refused build fails them all. Go's v1-only
+  refusals use `buildVariant` ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
+  - A `notApplicable` scenario is not run. Its fixture is not built for that target when every selected scenario on
+    it is `notApplicable`.
+  - A `notWritten` scenario's fixture is built. A build the writer refuses with `Unsupported/NotYetWritten` reports
+    `notWritten`.
+  - If the build succeeds and the scenario passes, the scenario fails with `Conformance/ExceptionNowPasses`
+    ([F4](f04-diagnostics.md)), so a stale exception cannot linger.
+- **Five outcomes.** Each result carries `outcome`: `pass`, `fail`, `divergence`, `notApplicable` or `notWritten`.
+  This replaces `isPassed`.
+  - The gate is zero `fail`.
+  - A contract row whose every scenario is excepted is listed in the report's `exceptedRows`, not in
+    `uncoveredRows`, and does not fail the run.
+- **Divergence selection.** A divergence applies when its `target` is the run's target and its `editions` list the
+  edition the fixture writes at `targets.<target>.edition`.
+  - The edition registry has no per-target default. So when the fixture writes no edition for the target (none of
+    the 20 does), the divergence applies only if `editions` lists every registered edition of that target.
+  - An applied divergence's `routes` and `timeoutMs` (optional) replace the scenario's routes and the 60 000 ms
+    limit, and its `expect` is compared.
+  - A pass under a divergence reports `divergence`. This replaces the M2a refusal of any divergence naming the run's
+    target.
+- **Isolation audit.** At load time, for a fixture with a `notWritten` entry for a target and build variant, every
+  scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
+  `scenarioInvalid`, naming the fixture, the target and the first scenario without one.
+
+**Note, 2026-11-13 (M5 task 401 fix round, ruling ON-53).** The divergence-selection bullet above is corrected on
+two points.
+- **Which edition is used.** The update above says the edition registry has no per-target default. That is wrong.
+  [F3](f03-editions.md) resolves a target with no edition to that target's oldest registered edition. So a
+  divergence is selected when its `editions` list the edition the fixture builds under for the run's target:
+  - the fixture's `targets.<target>.edition`, when it writes one;
+  - otherwise the target's oldest registered edition.
+
+  The "every registered edition" rule is withdrawn. The top-level `edition:` still never cascades. A target with no
+  registered edition and none written selects no divergence.
+- **Entries that can never be selected are refused at load (P1).** The loader refuses three cases with
+  `scenarioInvalid`:
+  - two divergences for one target that share an edition;
+  - two target exceptions for one target that hold for one build variant (the same variant, or either one with
+    none);
+  - a divergence for a target that a variant-less `notApplicable` exception never runs.
+
+  A `notWritten` exception, or one for a single build variant, may sit beside a divergence, because the divergence
+  applies once the fixture builds.
+
+### Update, 2026-11-13: driver port v2, the fixture overlay and the variants (M5 task 402)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 items 1
+and 2.
+- **The driver port** (`IConformanceDriver`, writer-kit) has four changes:
+  - `prepareCommands` replaces the one optional compile command. It is a list, run in order once per fixture build;
+    the first that fails ends the build.
+  - `runVariants`: each scenario is replayed once per run variant, each on a fresh scripted-server session.
+  - `buildVariants`: each `{name, targetOptions}`, and each fixture is built once per variant.
+  - `runCommand(directory, runVariant)`.
+
+  TypeScript, Go and Python each have one run variant and one build variant, both `default`. Go's `v1`/`v2` and
+  Python's `sync`/`async` come with the tasks that write them. A run command may name a program a prepare command
+  built (`ToolchainKind.builtBinary`, ON-11).
+- **Command environment.** A command (`IToolCommand`) may carry `env`, a list of `{name, value}`. The check runner,
+  the README check, the prepare commands and the driver run each set it over the environment they give the child,
+  and under their own per-run variables (a scenario's `client.env` wins).
+- **The fixture overlay.** Before a build, the fixture is copied to
+  `.fixtures/<target>-<buildVariant>/<fixture>/source/`. The copy's config gains:
+  - `targets.<target>.package_name: acme` when it names none;
+  - the build variant's options at `targets.<target>.options.<key>`.
+
+  Keys are edited in place. A config the overlay does not change keeps its bytes, so the TypeScript SDKs (down to
+  `.stats.yml`) are unchanged. The copy's workspace file names only the target, written to
+  `.fixtures/<target>-<buildVariant>/<fixture>/<sdk>/`, where `<sdk>` is the driver's `sdkDirectoryName` (`sdk`, or
+  Go's `sdk-go`). The fixtures under `fixtures/` are never written, so the determinism manifest is unchanged. An
+  `--isolated` run stages the same way inside its own `run-<suffix>/`.
+  - The `output_path`s in the committed `fixtures/*/.stainless/workspace.json` are not read by the conformance run.
+    Only a plain `stainlex build` in a fixture, and `tools/hash-build-output.mjs`, follow them. Leave them as they
+    are.
+- **Result ids.** When a driver has more than one build or run variant, each result id gains
+  `@<buildVariant>/<runVariant>`. A single-variant driver's ids are unchanged.
+- **Exceptions by build variant.** A `targetExceptions` entry holds for the build variant its fixture is built under.
+  The loader refuses a `buildVariant` the target's driver does not build, or a `runVariant` it does not run
+  (`scenarioInvalid`); reachability and the divergence-runnable rule run over build x run pairs.
+
+**Note, 2026-11-13 (M5 task 402).** This corrects two of the unselectable-entry refusals in the task 401 note above.
+Both now read the build variants each target's driver builds.
+- **Target exceptions.** An exception is refused when, under every build variant it holds for, an earlier exception
+  for the same target already answers. A variant-less exception holds for every variant the driver builds.
+  - So `[go v1, go variant-less]` loads, because the variant-less entry holds for `v2`.
+  - `[typescript default, typescript variant-less]` is refused, and so is `[go v1, go v2, go variant-less]` once Go
+    builds `v1` and `v2`.
+- **Divergences.** A divergence is refused only when a `notApplicable` exception answers for its target under every
+  build variant. A `notApplicable` exception for `v1` alone leaves the divergence applying under `v2`.
+
 <!-- source: 02-spec/f20-target-contract.md -->
 
 ## F20 — Target contract and conformance suite
@@ -5540,110 +5654,7 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
 - The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
 
-### Update, 2026-11-11: behaviours a writer does not write yet (M4 task 325, ON-25)
-
-A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a behaviour it leaves out. Two cases exist:
-- an artefact its language profile does not provide, which core skips and reports;
-- a client behaviour a preview writer always omits, which the writer lists among its inspection warnings.
-
-Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
-preview writer moves to shipped only with none of these on its acceptance fixtures.
-
-
-### Update, 2026-11-13: per-target exceptions, five outcomes and divergence selection (M5 task 401)
-
-Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 item 3
-and decision 6. The Python and Go drivers need it.
-- **`targetExceptions`.** A scenario may list `{target, kind, owner, reason}` entries beside `divergences`, with an
-  optional `buildVariant`. Without one, the entry holds for every build variant. Go's v1-only refusals use it
-  ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
-  - A `notApplicable` scenario is not run. Its fixture is not built for that target when every selected scenario on
-    it is `notApplicable`.
-  - A `notWritten` scenario's fixture is built. A build the writer refuses with `Unsupported/NotYetWritten` reports
-    `notWritten`.
-  - If the build succeeds and the scenario passes, the scenario fails with `Conformance/ExceptionNowPasses`
-    ([F4](f04-diagnostics.md)), so a stale exception cannot linger.
-- **Five outcomes.** Each result carries `outcome`: `pass`, `fail`, `divergence`, `notApplicable` or `notWritten`.
-  This replaces `isPassed`.
-  - The gate is zero `fail`.
-  - A contract row whose every scenario is excepted is listed in the report's `exceptedRows`, not in
-    `uncoveredRows`, and does not fail the run.
-- **Divergence selection.** A divergence applies when its `target` is the run's target and its `editions` list the
-  edition the fixture writes at `targets.<target>.edition`.
-  - The edition registry has no per-target default. So when the fixture writes no edition for the target (none of
-    the 20 does), the divergence applies only if `editions` lists every registered edition of that target.
-  - An applied divergence's `routes` and `timeoutMs` (optional) replace the scenario's routes and the 60 000 ms
-    limit, and its `expect` is compared.
-  - A pass under a divergence reports `divergence`. This replaces the M2a refusal of any divergence naming the run's
-    target.
-- **Isolation audit.** At load time, for a fixture with a `notWritten` entry for a target and build variant, every
-  scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
-  `scenarioInvalid`, naming the fixture, the target and the first scenario without one.
-
-**Note, 2026-11-13 (M5 task 401 fix round, ruling ON-53).** The divergence-selection bullet above is corrected on
-two points.
-- **Which edition is used.** The update above says the edition registry has no per-target default. That is wrong.
-  [F3](f03-editions.md) resolves a target with no edition to that target's oldest registered edition. So a
-  divergence is selected when its `editions` list the edition the fixture builds under for the run's target:
-  - the fixture's `targets.<target>.edition`, when it writes one;
-  - otherwise the target's oldest registered edition.
-
-  The "every registered edition" rule is withdrawn. The top-level `edition:` still never cascades. A target with no
-  registered edition and none written selects no divergence.
-- **Entries that can never be selected are refused at load (P1).** The loader refuses three cases with
-  `scenarioInvalid`:
-  - two divergences for one target that share an edition;
-  - two target exceptions for one target that hold for one build variant (the same variant, or either one with
-    none);
-  - a divergence for a target that a variant-less `notApplicable` exception never runs.
-
-  A `notWritten` exception, or one for a single build variant, may sit beside a divergence, because the divergence
-  applies once the fixture builds.
-
-### Update, 2026-11-13: driver port v2, the fixture overlay and the variants (M5 task 402)
-
-Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 items 1
-and 2.
-- **The driver port** (`IConformanceDriver`, writer-kit) has four changes:
-  - `prepareCommands` replaces the one optional compile command. It is a list, run in order once per fixture build;
-    the first that fails ends the build.
-  - `runVariants`: each scenario is replayed once per run variant, each on a fresh scripted-server session.
-  - `buildVariants`: each `{name, targetOptions}`, and each fixture is built once per variant.
-  - `runCommand(directory, runVariant)`.
-
-  TypeScript, Go and Python each have one run variant and one build variant, both `default`. Go's `v1`/`v2` and
-  Python's `sync`/`async` come with the tasks that write them. A run command may name a program a prepare command
-  built (`ToolchainKind.builtBinary`, ON-11).
-- **Command environment.** A command (`IToolCommand`) may carry `env`, a list of `{name, value}`. The check runner,
-  the README check, the prepare commands and the driver run each set it over the environment they give the child,
-  and under their own per-run variables (a scenario's `client.env` wins).
-- **The fixture overlay.** Before a build, the fixture is copied to
-  `.fixtures/<target>-<buildVariant>/<fixture>/source/`. The copy's config gains:
-  - `targets.<target>.package_name: acme` when it names none;
-  - the build variant's options at `targets.<target>.options.<key>`.
-
-  Keys are edited in place. A config the overlay does not change keeps its bytes, so the TypeScript SDKs (down to
-  `.stats.yml`) are unchanged. The copy's workspace file names only the target, written to
-  `.fixtures/<target>-<buildVariant>/<fixture>/<sdk>/`, where `<sdk>` is the driver's `sdkDirectoryName` (`sdk`, or
-  Go's `sdk-go`). The fixtures under `fixtures/` are never written, so the determinism manifest is unchanged. An
-  `--isolated` run stages the same way inside its own `run-<suffix>/`.
-  - The `output_path`s in the committed `fixtures/*/.stainless/workspace.json` are not read by the conformance run.
-    Only a plain `stainlex build` in a fixture, and `tools/hash-build-output.mjs`, follow them. Leave them as they
-    are.
-- **Result ids.** When a driver has more than one build or run variant, each result id gains
-  `@<buildVariant>/<runVariant>`. A single-variant driver's ids are unchanged.
-- **Exceptions by build variant.** A `targetExceptions` entry holds for the build variant its fixture is built under.
-  The loader refuses a `buildVariant` that the target's driver does not build (`scenarioInvalid`).
-
-**Note, 2026-11-13 (M5 task 402).** This corrects two of the unselectable-entry refusals in the task 401 note above.
-Both now read the build variants each target's driver builds.
-- **Target exceptions.** An exception is refused when, under every build variant it holds for, an earlier exception
-  for the same target already answers. A variant-less exception holds for every variant the driver builds.
-  - So `[go v1, go variant-less]` loads, because the variant-less entry holds for `v2`.
-  - `[typescript default, typescript variant-less]` is refused, and so is `[go v1, go v2, go variant-less]` once Go
-    builds `v1` and `v2`.
-- **Divergences.** A divergence is refused only when a `notApplicable` exception answers for its target under every
-  build variant. A `notApplicable` exception for `v1` alone leaves the divergence applying under `v2`.
+**Dated updates of 2026-11-11 and 2026-11-13** (behaviours a writer does not write yet, ON-25; per-target exceptions, five outcomes and divergence selection; driver port v2, the fixture overlay and the variants), in their own page: [F20 notes](f20-target-contract-notes.md).
 
 <!-- source: 02-spec/f21-typescript-status.md -->
 
@@ -6179,6 +6190,89 @@ the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-task
 Specs: `client-headers.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
 `python-client-core.process.spec.ts` (on the wire, both Pydantic majors).
 
+<!-- source: 02-spec/f22-python-notes.md -->
+
+## Python target: dated update notes (2026-11-10)
+
+Dated notes moved out of [Python target](f22-python.md) to keep that page under the 400-line budget, as the other F22
+notes pages were. Front matter and `stainless_keys` stay on the main page. The sections below are verbatim.
+
+### Update, 2026-11-10: settled from the observed output
+
+Source: the observed Python SDKs (A anthropic-sdk-python `40155da`, I isaacus-python `12b6674`, O OneBusAway
+python-sdk `b90fe1f`), as recorded in [part 1](../03-stainless-reference/python-output-observed-v1.md) and [part 2](../03-stainless-reference/python-output-observed-v1-2.md), retrieved 2026-11-10. A bannered file
+counts directly. A bannerless runtime file counts only where I and O agree
+([design §3.4](../07-implementation/phase-2/m4-design-v1.md), controller note of 2026-11-10). The text above is
+left as written; this section supersedes it where they differ.
+
+**Settled**
+- **Streaming is `stream=True` overloads, not separate methods.** One method carries three `@overload` signatures
+  (`stream: Literal[False] | Omit` returning the model, `Literal[True]` returning `Stream[...]`, `bool` returning the
+  union) and one implementation, in the sync class and again in the async class, with `AsyncStream` on the async side
+  ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 7, `A resources/completions.py:48,154,260,366@40155da`; bannered). The params file splits into
+  a base type, `...NonStreaming`, `...Streaming` and their union (`A types/completion_create_params.py:26-136@40155da`).
+  The runtime tail of the [F14](f14-streaming-and-websockets.md) row above, "separate streaming methods where the
+  endpoint always streams", is withdrawn. A's `messages.stream()` helper is hand-written
+  (`A resources/messages/messages.py:1031@40155da`, over tier-3 `lib/`), so it is not generated shape.
+  [targets/python.md](../03-stainless-reference/targets/python.md) is corrected to match.
+- **`python_version_range` default.** `requires-python` is `>= 3.9` in all three SDKs, with classifiers 3.9 to 3.14
+  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The documented schema default is `>= 3.9`
+  ([targets/python.md](../03-stainless-reference/targets/python.md) line 129, `[SCH]`), and the observed value agrees,
+  so the stainlex default for a new SDK is `>=3.9`. Not observed: a pinned config with the key unset.
+- **Retry values.** Defaults are 2 retries, a 0.5 s first delay and an 8 s cap
+  (`A _constants.py:10,13-14@40155da`, equal in I; bannered). The delay is `min(0.5 * 2**n, 8.0)` times
+  `1 - 0.25 * random()`, so jitter only shortens it. `retry-after-ms` is read first, then `retry-after` (seconds or
+  an HTTP date), and a value above 0 and up to 60 s is used as is. A request retries on a timeout, a transport error,
+  `x-should-retry`, 408, 409, 429 and 5xx. The loop is `max_retries + 1` attempts. I and O have the same logic
+  (`I _base_client.py:725,767,771,984@12b6674`, `O _base_client.py:729,771,775,988@b90fe1f`), so this passes the
+  I-and-O test ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 4). It agrees with [F12](f12-retries-timeouts-idempotency.md).
+- **Timeout values.** Stock default is 60 s with a 5 s connect timeout, and a pool of 100 connections with 20 kept
+  alive (`I _constants.py:6-11@12b6674`; bannered). A's 600 s, 1000 and 100 are customer-tuned
+  (`A _constants.py:8-11@40155da`). The README text reads the constant.
+- **Idempotency header: generated, never sent.** A key `stainless-python-retry-<uuid>` is generated once per non-GET
+  request, and it is sent only when `_idempotency_header` is set. That attribute is `None` in all three SDKs
+  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`, `O _base_client.py:391@b90fe1f`). So no stock SDK sends an idempotency
+  header. How the header name is configured stays UNCONFIRMED.
+- **Query default.** The runtime `Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"`
+  (`I _qs.py:30-31@12b6674`, `O _qs.py:26-27@b90fe1f`, and `A _qs.py:23-31@40155da`; the three agree, so the bannerless file passes the I-and-O test; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
+  it in the client: the client's `qs` property sets it: I and A emit `comma`
+  (`I _client.py:139-140@12b6674`, `A _client.py:152-153@40155da`; bannered) and O emits `repeat`
+  (`O _client.py:362-363@b90fe1f`; bannered). `indices` is implemented in A and O and raises `NotImplementedError` in I
+  (`I _qs.py:103-104@12b6674`), so it is a newer-vintage feature and stainlex implements it.
+
+**Checked and unchanged: the Rye or uv edition rule.** The rule above is Rye under `python.2025-10-08` and uv from
+`python.2025-11-20`. No fixture names an edition: `.stats.yml` carries no edition key in A and I and only the endpoint
+count in O ([part 1](../03-stainless-reference/python-output-observed-v1.md), drift row 8), and the configs are not in the evidence. The observations do not contradict
+the rule. I and O (Feb and Aug 2026) use Rye and A uses uv (switched at 0.52.2, `A CHANGELOG.md:829@40155da`). This is
+consistent with "no edition and no `use_uv` gives Rye", provided A's config sets an edition or `use_uv`, which is
+unknown. The rule is therefore not corrected and not confirmed by a fixture.
+
+**Still UNCONFIRMED**
+1. What a fixture's config sets for edition or `use_uv`. Needs the isaacus config (pinned, task 303) read against I's
+   Rye output.
+2. How the idempotency header name is configured.
+3. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
+4. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
+5. What config decides the `Resource` class-name suffix (I and O have it, A does not).
+
+
+### Update, 2026-11-10: the skeleton's own wording (ruling ON-27)
+
+The Python walking skeleton (M4 task 325) emits a few strings that stainlex wrote itself, because the observed pages
+record no generated text for them. Under ruling ON-27 such wording is allowed only as a recorded divergence. These are
+the recorded divergences:
+
+| Where | Stainlex's wording | Why it is not the observed text |
+|---|---|---|
+| `_client.py`, the constructor's docstring | Builds the client. An option not given falls back to its environment variable, else its default. | The observed docstring names the environment variables (topic 3), but its text is not recorded |
+| `_client.py`, a missing required credential | The `<option>` client option must be set, by the argument or `<VARIABLE>`. | A missing key raises the package's error at construction (`I _client.py:76-80@12b6674`); its text is not recorded |
+| `resources/<name>.py`, an empty path parameter | `<param>` must be a non-empty string, not `<value>` | The guard raises `ValueError` with a fixed message (part 2, topic 6); its text is not recorded |
+| `_base_client.py`, `max_retries=None` | max_retries cannot be None; give 0 to turn retries off | `None` raises `TypeError` in the constructor (part 1, topic 4); its text is not recorded |
+| `resources/<name>.py`, the comment before the keyword tail | Extra request parameters, for anything the arguments above do not cover. | The observed comment is paraphrased, not recorded (part 2, topic 6) |
+
+`Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
+M5 replaces each row once the observed text is recorded on an evidence page.
+
 <!-- source: 02-spec/f22-python-scripts.md -->
 
 ## Python target: scripts and the CI file (M5 task 420)
@@ -6457,82 +6551,7 @@ reads openai-python (surface only, provenance rule applied). It settles part of 
   library in a feature-named extra. No evidence for reconnect behaviour or for a path-parameter WebSocket.
 - **Environments.** No evidence for named environments in any of four Python references. The `environment="sandbox"`
   argument in the table above rests on the config docs alone.
-### Update, 2026-11-10: settled from the observed output
-
-Source: the observed Python SDKs (A anthropic-sdk-python `40155da`, I isaacus-python `12b6674`, O OneBusAway
-python-sdk `b90fe1f`), as recorded in [part 1](../03-stainless-reference/python-output-observed-v1.md) and [part 2](../03-stainless-reference/python-output-observed-v1-2.md), retrieved 2026-11-10. A bannered file
-counts directly. A bannerless runtime file counts only where I and O agree
-([design §3.4](../07-implementation/phase-2/m4-design-v1.md), controller note of 2026-11-10). The text above is
-left as written; this section supersedes it where they differ.
-
-**Settled**
-- **Streaming is `stream=True` overloads, not separate methods.** One method carries three `@overload` signatures
-  (`stream: Literal[False] | Omit` returning the model, `Literal[True]` returning `Stream[...]`, `bool` returning the
-  union) and one implementation, in the sync class and again in the async class, with `AsyncStream` on the async side
-  ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 7, `A resources/completions.py:48,154,260,366@40155da`; bannered). The params file splits into
-  a base type, `...NonStreaming`, `...Streaming` and their union (`A types/completion_create_params.py:26-136@40155da`).
-  The runtime tail of the [F14](f14-streaming-and-websockets.md) row above, "separate streaming methods where the
-  endpoint always streams", is withdrawn. A's `messages.stream()` helper is hand-written
-  (`A resources/messages/messages.py:1031@40155da`, over tier-3 `lib/`), so it is not generated shape.
-  [targets/python.md](../03-stainless-reference/targets/python.md) is corrected to match.
-- **`python_version_range` default.** `requires-python` is `>= 3.9` in all three SDKs, with classifiers 3.9 to 3.14
-  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The documented schema default is `>= 3.9`
-  ([targets/python.md](../03-stainless-reference/targets/python.md) line 129, `[SCH]`), and the observed value agrees,
-  so the stainlex default for a new SDK is `>=3.9`. Not observed: a pinned config with the key unset.
-- **Retry values.** Defaults are 2 retries, a 0.5 s first delay and an 8 s cap
-  (`A _constants.py:10,13-14@40155da`, equal in I; bannered). The delay is `min(0.5 * 2**n, 8.0)` times
-  `1 - 0.25 * random()`, so jitter only shortens it. `retry-after-ms` is read first, then `retry-after` (seconds or
-  an HTTP date), and a value above 0 and up to 60 s is used as is. A request retries on a timeout, a transport error,
-  `x-should-retry`, 408, 409, 429 and 5xx. The loop is `max_retries + 1` attempts. I and O have the same logic
-  (`I _base_client.py:725,767,771,984@12b6674`, `O _base_client.py:729,771,775,988@b90fe1f`), so this passes the
-  I-and-O test ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 4). It agrees with [F12](f12-retries-timeouts-idempotency.md).
-- **Timeout values.** Stock default is 60 s with a 5 s connect timeout, and a pool of 100 connections with 20 kept
-  alive (`I _constants.py:6-11@12b6674`; bannered). A's 600 s, 1000 and 100 are customer-tuned
-  (`A _constants.py:8-11@40155da`). The README text reads the constant.
-- **Idempotency header: generated, never sent.** A key `stainless-python-retry-<uuid>` is generated once per non-GET
-  request, and it is sent only when `_idempotency_header` is set. That attribute is `None` in all three SDKs
-  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`, `O _base_client.py:391@b90fe1f`). So no stock SDK sends an idempotency
-  header. How the header name is configured stays UNCONFIRMED.
-- **Query default.** The runtime `Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"`
-  (`I _qs.py:30-31@12b6674`, `O _qs.py:26-27@b90fe1f`, and `A _qs.py:23-31@40155da`; the three agree, so the bannerless file passes the I-and-O test; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
-  it in the client: the client's `qs` property sets it: I and A emit `comma`
-  (`I _client.py:139-140@12b6674`, `A _client.py:152-153@40155da`; bannered) and O emits `repeat`
-  (`O _client.py:362-363@b90fe1f`; bannered). `indices` is implemented in A and O and raises `NotImplementedError` in I
-  (`I _qs.py:103-104@12b6674`), so it is a newer-vintage feature and stainlex implements it.
-
-**Checked and unchanged: the Rye or uv edition rule.** The rule above is Rye under `python.2025-10-08` and uv from
-`python.2025-11-20`. No fixture names an edition: `.stats.yml` carries no edition key in A and I and only the endpoint
-count in O ([part 1](../03-stainless-reference/python-output-observed-v1.md), drift row 8), and the configs are not in the evidence. The observations do not contradict
-the rule. I and O (Feb and Aug 2026) use Rye and A uses uv (switched at 0.52.2, `A CHANGELOG.md:829@40155da`). This is
-consistent with "no edition and no `use_uv` gives Rye", provided A's config sets an edition or `use_uv`, which is
-unknown. The rule is therefore not corrected and not confirmed by a fixture.
-
-**Still UNCONFIRMED**
-1. What a fixture's config sets for edition or `use_uv`. Needs the isaacus config (pinned, task 303) read against I's
-   Rye output.
-2. How the idempotency header name is configured.
-3. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
-4. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
-5. What config decides the `Resource` class-name suffix (I and O have it, A does not).
-
-
-### Update, 2026-11-10: the skeleton's own wording (ruling ON-27)
-
-The Python walking skeleton (M4 task 325) emits a few strings that stainlex wrote itself, because the observed pages
-record no generated text for them. Under ruling ON-27 such wording is allowed only as a recorded divergence. These are
-the recorded divergences:
-
-| Where | Stainlex's wording | Why it is not the observed text |
-|---|---|---|
-| `_client.py`, the constructor's docstring | Builds the client. An option not given falls back to its environment variable, else its default. | The observed docstring names the environment variables (topic 3), but its text is not recorded |
-| `_client.py`, a missing required credential | The `<option>` client option must be set, by the argument or `<VARIABLE>`. | A missing key raises the package's error at construction (`I _client.py:76-80@12b6674`); its text is not recorded |
-| `resources/<name>.py`, an empty path parameter | `<param>` must be a non-empty string, not `<value>` | The guard raises `ValueError` with a fixed message (part 2, topic 6); its text is not recorded |
-| `_base_client.py`, `max_retries=None` | max_retries cannot be None; give 0 to turn retries off | `None` raises `TypeError` in the constructor (part 1, topic 4); its text is not recorded |
-| `resources/<name>.py`, the comment before the keyword tail | Extra request parameters, for anything the arguments above do not cover. | The observed comment is paraphrased, not recorded (part 2, topic 6) |
-
-`Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
-M5 replaces each row once the observed text is recorded on an evidence page.
-
+**Dated updates of 2026-11-10** (settled from the observed output; the skeleton's own wording, ruling ON-27), in their own page: [F22 notes](f22-python-notes.md).
 
 ### Update, 2026-11-13: M5 evidence (task 400)
 
