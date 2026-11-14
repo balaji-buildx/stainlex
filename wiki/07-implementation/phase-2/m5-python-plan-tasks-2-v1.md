@@ -147,7 +147,7 @@ through the profile`.
   variants. Commit: `feat(target-python): the conformance driver`.
 
 ### Task 425: gate, conformance green (M)
-*Depends on:* 405–424.
+*Depends on:* 405–424, 434–438 (ON-65), and the task 404 seeds.
 `test/e2e/m5-python-conformance.e2e.spec.ts`, test **`f22-acceptance-1 (3.14, Pydantic v2)`**: `stainlex conformance
 --target python` on 3.14 × Pydantic v2, offline. Per variant (`sync`, `async`): **0 fail**; `pass + divergence` ≥
 **101**; `notApplicable` = 4; `notWritten` ≤ 15 (11 webhooks + 4 WebSocket, each listed). Fix the runtime or writer

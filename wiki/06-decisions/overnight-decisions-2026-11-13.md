@@ -114,3 +114,18 @@ Cost if wrong: a config branch is used once per merge in phase 2. Custom code is
 2.40 was `git merge-tree --write-tree` in the incremental copy, and that copy is gone. No remaining command needs it.
 If a later feature needs a git floor, it brings its own reason. Cost if wrong: an old git fails with git's own error
 instead of a typed refusal.
+
+## ON-65 — the Python writer gaps task 417 found become tasks 434–438, before gate 425
+
+Task 417's finder kept 14 of the 21 conformance fixtures refused for shapes design §5 does not re-own. Task 425 says
+"fix the runtime or writer for each failure", but those gaps are a writer milestone's work, not one gate task's.
+Rulings:
+- The gaps become five tasks on [m5-python-plan-tasks-3-v1](../07-implementation/phase-2/m5-python-plan-tasks-3-v1.md):
+  434 pagination methods and schemes; 435 client-core shapes; 436 non-model responses, header params and
+  `x-stainless-const`; 437 JSON Lines and switch-less streams; 438 form bodies and a shared auth header.
+- Each task writes a shape only from pinned Python evidence. A shape with none is re-owned with a reason on F22 and
+  listed as a `notWritten` exception with that reason. The gate's `notWritten ≤ 15` then rises by exactly the listed
+  rows, never silently.
+- 425 depends on 434–438 and on the task 404 seeds.
+
+Cost if wrong: five tasks of writer work before the Python gate. Without them the gate cannot pass honestly.

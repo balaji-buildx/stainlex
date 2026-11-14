@@ -1,0 +1,36 @@
+# M5a Python plan, tasks 3 (v1)
+
+Added 2026-11-14 by [ON-65](../../06-decisions/overnight-decisions-2026-11-13.md): the writer gaps task 417's
+unwritable-shape finder listed (its report's per-fixture table). Same rules as the [plan](m5-python-plan-v1.md): cite
+pinned Python evidence for every written shape; a shape with none is re-owned on F22 with a reason and listed as a
+`notWritten` exception, never guessed. Each task removes its refusals from `PythonUnwritableShapeFinder` and from
+`refusalsByFixture`.
+
+### Task 434: pagination methods and schemes (L)
+*Depends on:* 412, 417.
+The resource writer reads `method.pagination`: list methods return `SyncPage[...]`/`AsyncPage[...]` through
+`_get_api_list` (task 412's `pagination.py`). Schemes `link_page`, `offset_page`, `numbered_page`, `single_page`,
+`continuing_page`: write each one a pinned Python SDK shows, refuse the rest. Fixtures: `basic`, `pagination`,
+`pagination-single`. Commit: `feat(target-python): paginated methods`.
+
+### Task 435: client-core shapes (M)
+*Depends on:* 411, 417.
+Server variables, non-credential client options and their defaults, resource default headers and method request
+defaults (`default_request_options`, client `default_headers`, carried from task 415). Fixtures: `client-core`,
+`client-quiet`. Commit: `feat(target-python): client options, server variables and request defaults`.
+
+### Task 436: non-model responses, header params and constants (M)
+*Depends on:* 410, 417.
+A response that is not a declared model (primitive, array, union), a header parameter, `x-stainless-const`. Fixtures:
+`auth`, `client-core`, `serialisation`. Commit: `feat(target-python): non-model responses, header params and constants`.
+
+### Task 437: JSON Lines and switch-less streams (M)
+*Depends on:* 407, 417.
+A JSON Lines method (runtime `_decoders/jsonl.py` from task 407; `on_event` from 415) and a stream with no switch
+param. Fixture: `streaming`. Commit: `feat(target-python): JSON Lines and always-streaming methods`.
+
+### Task 438: form bodies and a shared auth header (S)
+*Depends on:* 413, 414, 417.
+`application/x-www-form-urlencoded` bodies (fixture `uploads`); two schemes writing one header (fixture
+`auth-shared-header`) under per-endpoint security as TS lifted it (task 508, ON-5). Commit:
+`feat(target-python): form bodies and a shared auth header`.
