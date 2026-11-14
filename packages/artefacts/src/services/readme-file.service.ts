@@ -1,21 +1,13 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import {
-  type ILanguageProfile,
-  type IOutputFile,
-  ReadmeSectionKind,
-  requirePackageName,
-} from '@stainlex/writer-kit';
+import { type ILanguageProfile, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { readmeFilePath } from '../constants/readme-check.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
-import type { IReadmeSectionServices } from '../interfaces/i-readme-section-services.js';
+import type {
+  IReadmeSectionSource,
+  ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
-
-/** The heading of the group of sections about using the client beyond its methods. */
-const advancedUsageHeading = '## Advanced usage';
-
-/** Writes one section of the README, `null` for one the SDK has no feature for. */
-type ReadmeSectionBuilder = (context: IReadmeSectionContext) => string | null;
 
 /**
  * Writes the SDK's `README.md`: what it is, how to install and call it, and how it behaves when a
@@ -31,14 +23,13 @@ type ReadmeSectionBuilder = (context: IReadmeSectionContext) => string | null;
 export class ReadmeFileService {
   /**
    * @param readmeExampleCallService - renders the model's README examples as calls.
-   * @param readmeSectionServices - write the core, streaming and file-upload, and advanced-usage
-   *   sections.
+   * @param readmeSectionSources - the services that write the sections of the profile's target.
    * @param languageProfile - the writer's profile, whose target names the package the README
    *   installs.
    */
   constructor(
     private readonly readmeExampleCallService: ReadmeExampleCallService,
-    private readonly readmeSectionServices: IReadmeSectionServices,
+    private readonly readmeSectionSources: readonly IReadmeSectionSource[],
     private readonly languageProfile: ILanguageProfile,
   ) {}
 
@@ -74,42 +65,21 @@ export class ReadmeFileService {
    * feature for.
    *
    * @param context - the section context.
+   * @throws Error when the profile plans a kind no section source writes: a broken invariant.
    */
   private buildSections(context: IReadmeSectionContext): Array<string | null> {
-    const builders = this.listSectionBuilders();
-    return this.languageProfile.readmeSectionPlan.map((kind) => builders[kind](context));
-  }
-
-  /**
-   * Maps each kind of README section to the service method that writes it.
-   *
-   * @returns one builder for every `ReadmeSectionKind`.
-   */
-  private listSectionBuilders(): Record<ReadmeSectionKind, ReadmeSectionBuilder> {
-    const { core: sections, streamingUpload, advanced } = this.readmeSectionServices;
-    return {
-      [ReadmeSectionKind.introduction]: (context) => sections.buildIntroduction(context),
-      [ReadmeSectionKind.installation]: (context) => sections.buildInstallation(context),
-      [ReadmeSectionKind.usage]: (context) => sections.buildUsage(context),
-      [ReadmeSectionKind.streaming]: (context) => streamingUpload.buildStreaming(context),
-      [ReadmeSectionKind.nestedParams]: (context) => advanced.buildNestedParams(context),
-      [ReadmeSectionKind.fileUploads]: (context) => streamingUpload.buildFileUploads(context),
-      [ReadmeSectionKind.errors]: (context) => sections.buildErrors(context),
-      [ReadmeSectionKind.retries]: (context) => sections.buildRetries(context),
-      [ReadmeSectionKind.timeouts]: (context) => sections.buildTimeouts(context),
-      [ReadmeSectionKind.pagination]: (context) => sections.buildPagination(context),
-      [ReadmeSectionKind.advancedUsage]: () => advancedUsageHeading,
-      [ReadmeSectionKind.treeShaking]: (context) => advanced.buildTreeShaking(context),
-      [ReadmeSectionKind.rawResponses]: (context) => advanced.buildRawResponses(context),
-      [ReadmeSectionKind.logging]: (context) => advanced.buildLogging(context),
-      [ReadmeSectionKind.undocumentedRequests]: (context) =>
-        advanced.buildUndocumentedRequests(context),
-      [ReadmeSectionKind.httpAgent]: (context) => advanced.buildHttpAgent(context),
-      [ReadmeSectionKind.defaultHeaders]: (context) => advanced.buildDefaultHeaders(context),
-      [ReadmeSectionKind.browserSupport]: (context) => advanced.buildBrowserSupport(context),
-      [ReadmeSectionKind.versioning]: () => sections.buildVersioning(),
-      [ReadmeSectionKind.requirements]: () => sections.buildRequirements(),
-      [ReadmeSectionKind.attribution]: (context) => sections.buildAttribution(context),
-    };
+    const builders = this.readmeSectionSources.reduce<ReadmeSectionBuilders>(
+      (listed, source) => ({ ...listed, ...source.listBuilders() }),
+      {},
+    );
+    return this.languageProfile.readmeSectionPlan.map((kind) => {
+      const builder = builders[kind];
+      if (builder === undefined) {
+        throw new Error(
+          `no section writes the README section ${kind} of ${this.languageProfile.target}`,
+        );
+      }
+      return builder(context);
+    });
   }
 }

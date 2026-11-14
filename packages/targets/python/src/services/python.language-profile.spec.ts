@@ -1,5 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { ArtefactKind, ReadmeSectionKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -72,21 +72,64 @@ describe('PythonLanguageProfile', () => {
     );
   });
 
-  it('plans no README section and refuses api.md until task 422 writes them', () => {
-    expect(profile.readmeSectionPlan).toEqual([]);
-    expect(() => profile.renderApiMdTypes('src/acme/types/cards.py', ['Card'])).toThrow(
+  it("plans O's README sections and writes the README and api.md", () => {
+    expect(profile.artefactSupport.writtenArtefacts).toEqual(
+      expect.arrayContaining([ArtefactKind.readme, ArtefactKind.apiMd]),
+    );
+    expect(profile.readmeSectionPlan.slice(0, 5)).toEqual([
+      ReadmeSectionKind.introduction,
+      ReadmeSectionKind.attribution,
+      ReadmeSectionKind.documentation,
+      ReadmeSectionKind.installation,
+      ReadmeSectionKind.usage,
+    ]);
+    expect(profile.hasApiMdTitle).toBe(false);
+  });
+
+  it('writes Python literals for a nested value', () => {
+    expect(profile.nullLiteral).toBe('None');
+    expect(profile.renderArrayLiteral(['1', '"a"'])).toBe('[1, "a"]');
+    expect(
+      profile.renderObjectLiteral([{ name: 'label', valueSource: 'None', comment: null }]),
+    ).toBe('{"label": None}');
+    expect(profile.renderObjectLiteral([])).toBe('{}');
+  });
+
+  it('writes the api.md Types fence, wrapped past 100 characters, and a method line', () => {
+    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', ['Card'])).toEqual([
+      '```python',
+      'from acme.types import Card',
+      '```',
+    ]);
+    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', [])).toEqual([]);
+    const longNames = [
+      'AReallyLongTypeNameOne',
+      'AReallyLongTypeNameTwo',
+      'AReallyLongTypeNameThree',
+      'AReallyLongTypeNameFour',
+    ];
+    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', longNames)).toEqual([
+      '```python',
+      'from acme.types import (',
+      ...longNames.map((name) => `    ${name},`),
+      ')',
+      '```',
+    ]);
+    expect(() => profile.renderApiMdTypes('types/cards.py', ['Card'])).toThrow(
       UnwritableSdkModelException,
     );
     const [method] = model.resources.flatMap(({ methods }) => methods);
     if (method === undefined) {
       throw new Error('the skeleton fixture lost its methods');
     }
-    expect(() =>
+    expect(
       profile.renderApiMdMethodLine(
         method,
-        { clientPath: 'client.cards', filePath: '_client.py' },
+        { clientPath: 'client.cards', filePath: 'src/acme/resources/cards.py' },
         model,
       ),
-    ).toThrow(UnwritableSdkModelException);
+    ).toBe(
+      '- <code title="get /cards/{card_id}">client.cards.<a href="./src/acme/resources/cards.py">retrieve</a>(card_id) -> <a href="./src/acme/types/card.py">Card</a></code>',
+    );
   });
 });

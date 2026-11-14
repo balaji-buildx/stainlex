@@ -9,17 +9,20 @@ import type {
 } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
+  type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
-  type ReadmeSectionKind,
   type IWrittenResource,
+  type ReadmeSectionKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
+import type { PythonApiMdLineService } from './python-api-md-line.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -36,7 +39,7 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   `clientMethodsFilePath` is `_client.py` and a models-only file `types/<name>.py`. The port names
  *   paths from the SDK's root (task 316); giving it the model is an M5 port change.
  * - The ON-7 rendering members render a Python example: keyword arguments, `os.environ`, `for` and
- *   `async for`. The `api.md` members throw the writer's own guard until task 422 writes `api.md`.
+ *   `async for`. The `api.md` members delegate to `PythonApiMdLineService`.
  */
 export class PythonLanguageProfile implements ILanguageProfile {
   readonly target = pythonTarget;
@@ -47,10 +50,13 @@ export class PythonLanguageProfile implements ILanguageProfile {
    * The language-neutral artefacts, `LICENSE` and `.stats.yml`, and the breaking-change workflow,
    * whose service writes Python's own check (F41). The README, `api.md`, the organisation files, the
    * migration guide and the mock spec are written in TypeScript's shape today, so Python gets them
-   * from M5 (F22). Each one skipped raises a Warning (ON-25).
+   * from M5 (F22). Each one skipped raises a Warning (ON-25). The README and `api.md` are written
+   * in Python's own form (task 422).
    */
   readonly artefactSupport: IArtefactSupport = {
     writtenArtefacts: [
+      ArtefactKind.readme,
+      ArtefactKind.apiMd,
       ArtefactKind.license,
       ArtefactKind.stats,
       ArtefactKind.breakingChangeWorkflow,
@@ -60,18 +66,32 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   readonly codeFenceLanguage = 'python';
 
-  /** None: the README is not written for Python until task 422 (`artefactSupport`). */
-  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [];
+  /** {@inheritDoc ILanguageProfile.hasApiMdTitle} Python: none, `api.md` starts at its first group (`O api.md:1@b90fe1f`). */
+  readonly hasApiMdTitle = false;
+
+  /** {@inheritDoc ILanguageProfile.nullLiteral} */
+  readonly nullLiteral = 'None';
+
+  /**
+   * The README's sections, in the order of O's headings (`O README.md@b90fe1f`; topic 14 of
+   * `python-output-observed-v1-2.md`). The conditional ones sit where I and P place them:
+   * nested params and pagination after the types (`I README.md:139@12b6674`, `P README.md:427-519@03b3ec4`),
+   * file uploads after them. Streaming is left out, because the profile lists no streaming method,
+   * and Contributing, because it links a `CONTRIBUTING.md` Python does not write yet.
+   */
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = pythonReadmeSectionPlan;
 
   /**
    * @param modelNamingService - cases title words.
    * @param pythonNamingService - names members and types.
    * @param pythonLayoutService - lists what the writer writes.
+   * @param pythonApiMdLineService - writes the `api.md` entries.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly pythonNamingService: PythonNamingService,
     private readonly pythonLayoutService: PythonLayoutService,
+    private readonly pythonApiMdLineService: PythonApiMdLineService,
   ) {}
 
   /** A resource property or method: its snake_case name, a keyword escaped. */
@@ -226,13 +246,26 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return `async for ${itemName} in ${iterableSource}:`;
   }
 
-  /** Unreachable until task 422 writes `api.md`: `artefactSupport` keeps the artefact from being built. */
-  renderApiMdTypes(filePath: string): string[] {
-    throw new UnwritableSdkModelException(pythonTarget, `the types of ${filePath}`, 'api.md');
+  /** `[a, b]`. */
+  renderArrayLiteral(itemSources: readonly string[]): string {
+    return `[${itemSources.join(', ')}]`;
   }
 
-  /** Unreachable until task 422 writes `api.md`: `artefactSupport` keeps the artefact from being built. */
-  renderApiMdMethodLine(method: IMethodModel): string {
-    throw new UnwritableSdkModelException(pythonTarget, `method ${method.name}`, 'api.md');
+  /** A dict, `{"id": "c1"}`; `{}` for none. */
+  renderObjectLiteral(fields: readonly IRenderedArgument[]): string {
+    const entries = fields.map(
+      ({ name, valueSource }) => `${this.toPropertyKey(name)}: ${valueSource}`,
+    );
+    return `{${entries.join(', ')}}`;
+  }
+
+  /** {@inheritDoc PythonApiMdLineService.renderTypes} */
+  renderApiMdTypes(filePath: string, typeNames: readonly string[]): string[] {
+    return this.pythonApiMdLineService.renderTypes(filePath, typeNames);
+  }
+
+  /** {@inheritDoc PythonApiMdLineService.renderMethodLine} */
+  renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
+    return this.pythonApiMdLineService.renderMethodLine(method, owner, model);
   }
 }

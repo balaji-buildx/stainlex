@@ -1,10 +1,17 @@
 import type { ReadmeExampleSlotName } from '@stainlex/config';
 import { BrowserState } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import type {
+  IReadmeSectionSource,
+  ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotSectionText } from '../interfaces/i-readme-slot-section-text.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
+
+/** The heading of the group of sections about using the client beyond its methods. */
+const advancedUsageHeading = '## Advanced usage';
 
 /**
  * Writes the README's advanced-usage sections: raw responses, default headers, nested params, the
@@ -16,7 +23,7 @@ import type { ReadmeSnippetService } from './readme-snippet.service.js';
  * substance. Logging, undocumented requests, raw responses and browser support describe what every
  * generated client has, so they are always written. A section never names a request type.
  */
-export class ReadmeAdvancedSectionService {
+export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
    * @param languageProfile - lists the written resources and names their base classes, for the
@@ -26,6 +33,22 @@ export class ReadmeAdvancedSectionService {
     private readonly readmeSnippetService: ReadmeSnippetService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc IReadmeSectionSource.listBuilders} */
+  listBuilders(): ReadmeSectionBuilders {
+    return {
+      [ReadmeSectionKind.nestedParams]: (context) => this.buildNestedParams(context),
+      [ReadmeSectionKind.advancedUsage]: () => advancedUsageHeading,
+      [ReadmeSectionKind.treeShaking]: (context) => this.buildTreeShaking(context),
+      [ReadmeSectionKind.rawResponses]: (context) => this.buildRawResponses(context),
+      [ReadmeSectionKind.logging]: (context) => this.buildLogging(context),
+      [ReadmeSectionKind.undocumentedRequests]: (context) =>
+        this.buildUndocumentedRequests(context),
+      [ReadmeSectionKind.httpAgent]: (context) => this.buildHttpAgent(context),
+      [ReadmeSectionKind.defaultHeaders]: (context) => this.buildDefaultHeaders(context),
+      [ReadmeSectionKind.browserSupport]: (context) => this.buildBrowserSupport(context),
+    };
+  }
 
   /**
    * Writes the tree-shaking section: `createClient` with the SDK's first top-level resource and its

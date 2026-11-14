@@ -65,6 +65,12 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'go';
 
+  /** {@inheritDoc ILanguageProfile.hasApiMdTitle} */
+  readonly hasApiMdTitle = true;
+
+  /** {@inheritDoc ILanguageProfile.nullLiteral} Go has none: the surface picks `param.Null` or a zero value. */
+  readonly nullLiteral = 'nil';
+
   /** None: the README is not written for Go yet (`artefactSupport`), so no section is planned. */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [];
 
@@ -237,6 +243,16 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   renderParamsObject(params: readonly IRenderedArgument[]): string {
     throw this.refuseRendering(`${params.length} params`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderArrayLiteral} Refused: the element type picks the Go form. */
+  renderArrayLiteral(itemSources: readonly string[]): string {
+    throw this.refuseRendering(`an array of ${itemSources.length} items`);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderObjectLiteral} Refused: the surface picks the Go form. */
+  renderObjectLiteral(fields: readonly IRenderedArgument[]): string {
+    throw this.refuseRendering(`an object of ${fields.length} fields`);
   }
 
   /** {@inheritDoc ILanguageProfile.renderIteration} Refused: no README is written for Go yet. */

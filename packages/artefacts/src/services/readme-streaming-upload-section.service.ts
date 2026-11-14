@@ -1,10 +1,14 @@
 import { hasStreamingMethod } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import {
   defaultReadmeUploadPath,
   readmeInMemoryUploadCode,
 } from '../constants/readme-file-upload.constant.js';
+import type {
+  IReadmeSectionSource,
+  ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
@@ -26,7 +30,7 @@ const defaultStreamName = 'stream';
  *   each event is UNCONFIRMED: the reference says only that it is the variable the result is
  *   assigned to (`config-reference-readme-openapi-settings.md`).
  */
-export class ReadmeStreamingUploadSectionService {
+export class ReadmeStreamingUploadSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the fences, the client construction and the calls.
    * @param readmeExampleCallService - renders a slot's call with the values a section writes.
@@ -37,6 +41,14 @@ export class ReadmeStreamingUploadSectionService {
     private readonly readmeExampleCallService: ReadmeExampleCallService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc IReadmeSectionSource.listBuilders} */
+  listBuilders(): ReadmeSectionBuilders {
+    return {
+      [ReadmeSectionKind.streaming]: (context) => this.buildStreaming(context),
+      [ReadmeSectionKind.fileUploads]: (context) => this.buildFileUploads(context),
+    };
+  }
 
   /**
    * Writes the streaming section: the `streaming` slot's call, iterated with `for await`.

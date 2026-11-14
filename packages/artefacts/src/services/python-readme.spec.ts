@@ -1,0 +1,120 @@
+import { fileURLToPath } from 'node:url';
+
+import { SpecPointerService } from '@stainlex/openapi';
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { createTestPythonModule } from '../../../targets/python/src/services/python-fixture.spec-support.js';
+import {
+  buildConformanceFixtureModel,
+  buildFixtureModel,
+} from '../../../targets/python/test/fixture-model.js';
+import { createArtefactsModule } from '../artefacts.module.js';
+
+const clientCoreDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/target-python/client-core/', import.meta.url),
+);
+const readmeDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/readme/', import.meta.url),
+);
+
+/** Gives a model the Python package a README installs, as `targets.python.package_name` would. */
+function withPythonPackages(model: ISdkModel): ISdkModel {
+  return {
+    ...model,
+    pythonTarget: { target: 'python', packageName: 'acme' },
+    targetPackages: [{ target: 'python', packageName: 'acme', registries: [] }],
+  };
+}
+
+/** Lists the headings of a README, leaving out the comments of its code blocks. */
+function listHeadings(readme: string): string[] {
+  return readme
+    .replace(/```[\s\S]*?```/g, '')
+    .split('\n')
+    .filter((line) => /^#{1,6} /.test(line));
+}
+
+describe('the Python README and api.md', () => {
+  const { pythonWriter } = createTestPythonModule();
+  const { readmeFileService, apiMdFileService } = createArtefactsModule(
+    pythonWriter.languageProfile,
+    new SpecPointerService(),
+  );
+  let clientCore: ISdkModel;
+
+  beforeAll(async () => {
+    clientCore = await buildFixtureModel(clientCoreDirectory, ['python']);
+  });
+
+  it("has O's headings in O's order on client-core (O README.md@b90fe1f, no Contributing)", () => {
+    expect(listHeadings(readmeFileService.build(clientCore).content)).toEqual([
+      '# Acme Python API library',
+      '## Documentation',
+      '## Installation',
+      '## Usage',
+      '## Async usage',
+      '### With aiohttp',
+      '## Using types',
+      '## Handling errors',
+      '### Retries',
+      '### Timeouts',
+      '## Advanced',
+      '### Logging',
+      '### How to tell whether `None` means `null` or missing',
+      '### Accessing raw response data (e.g. headers)',
+      '#### `.with_streaming_response`',
+      '### Making custom/undocumented requests',
+      '#### Undocumented endpoints',
+      '#### Undocumented request params',
+      '#### Undocumented response properties',
+      '### Configuring the HTTP client',
+      '### Managing HTTP resources',
+      '## Versioning',
+      '### Determining the installed version',
+      '## Requirements',
+    ]);
+  });
+
+  it("writes O's usage text with the SDK's names", () => {
+    const { content } = readmeFileService.build(clientCore);
+    expect(content).toContain('```sh\n# install from PyPI\npip install acme\n```');
+    expect(content).toContain(
+      'import os\nfrom acme import Acme\n\nclient = Acme(\n    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted\n)\n',
+    );
+    expect(content).toContain(
+      'Simply import `AsyncAcme` instead of `Acme` and use `await` with each API call:',
+    );
+    expect(content).toContain(
+      'You can enable logging by setting the environment variable `ACME_LOG` to `info`.',
+    );
+    expect(content).toContain('Python 3.9 or higher.');
+    expect(content).toContain('By default requests time out after 1 minute.');
+    expect(content).not.toContain('\r');
+  });
+
+  it('has a pagination section only where a method is paginated (basic is, client-core is not), and the three conditional sections where the SDK has them', async () => {
+    const basic = withPythonPackages(await buildConformanceFixtureModel('basic'));
+    expect(readmeFileService.build(basic).content).toContain('## Pagination');
+    expect(readmeFileService.build(clientCore).content).not.toContain('## Pagination');
+    const readme = readmeFileService.build(
+      withPythonPackages(await buildFixtureModel(readmeDirectory, ['python'])),
+    ).content;
+    const headings = listHeadings(readme);
+    expect(headings).toContain('## Pagination');
+    expect(headings).toContain('## Nested params');
+    expect(headings).toContain('## File uploads');
+    expect(headings.indexOf('## Pagination')).toBeLessThan(headings.indexOf('## Handling errors'));
+    expect(readme).toContain('async for card in client.cards.list():');
+    expect(readme).toContain('client.with_options(max_retries=5).cards.replace(');
+  });
+
+  it('writes api.md in the Python form: no title, a Types fence, a Methods line', () => {
+    const { content } = apiMdFileService.build(clientCore);
+    expect(content.startsWith('# Cards\n')).toBe(true);
+    expect(content).toContain('Types:\n\n```python\nfrom acme.types import Card\n```');
+    expect(content).toContain(
+      '- <code title="get /cards/{card_id}">client.cards.<a href="./src/acme/resources/cards.py">retrieve</a>(card_id) -> <a href="./src/acme/types/card.py">Card</a></code>',
+    );
+  });
+});

@@ -1,7 +1,11 @@
 import { hasPaginatedMethod } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
+import {
+  type IReadmeSectionSource,
+  type ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
 
@@ -30,7 +34,7 @@ const titleSuffix = 'API Library';
  * `pagination`) and `errors.example_properties`. A section never names a request type: those
  * names belong to the types the model's type positions give, not to the README.
  */
-export class ReadmeSectionService {
+export class ReadmeSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
    * @param readmeExampleCallService - renders a config value as a TypeScript literal.
@@ -41,6 +45,22 @@ export class ReadmeSectionService {
     private readonly readmeExampleCallService: ReadmeExampleCallService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc IReadmeSectionSource.listBuilders} */
+  listBuilders(): ReadmeSectionBuilders {
+    return {
+      [ReadmeSectionKind.introduction]: (context) => this.buildIntroduction(context),
+      [ReadmeSectionKind.installation]: (context) => this.buildInstallation(context),
+      [ReadmeSectionKind.usage]: (context) => this.buildUsage(context),
+      [ReadmeSectionKind.errors]: (context) => this.buildErrors(context),
+      [ReadmeSectionKind.retries]: (context) => this.buildRetries(context),
+      [ReadmeSectionKind.timeouts]: (context) => this.buildTimeouts(context),
+      [ReadmeSectionKind.pagination]: (context) => this.buildPagination(context),
+      [ReadmeSectionKind.versioning]: () => this.buildVersioning(),
+      [ReadmeSectionKind.requirements]: () => this.buildRequirements(),
+      [ReadmeSectionKind.attribution]: (context) => this.buildAttribution(context),
+    };
+  }
 
   /**
    * Writes the title, the screencast, the one-line description and the documentation link.

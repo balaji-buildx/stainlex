@@ -205,6 +205,24 @@ export interface ILanguageProfile {
    * @returns the base class's name.
    */
   toBaseClassName?(className: string): string;
+  /** Whether `api.md` starts with a `# <Client>` title line; a target whose `api.md` starts at its first group has none (F34). */
+  readonly hasApiMdTitle: boolean;
+  /** The literal for `null` in an example's value: `null` or `None`. */
+  readonly nullLiteral: string;
+  /**
+   * Renders the items of an array value in an example (ON-7).
+   *
+   * @param itemSources - the items, rendered, in order.
+   * @returns the array literal, as source text.
+   */
+  renderArrayLiteral(itemSources: readonly string[]): string;
+  /**
+   * Renders the fields of an object value in an example (ON-7).
+   *
+   * @param fields - the fields, in order: each name is the wire name, unquoted, and each value rendered.
+   * @returns the object literal, as source text; `{}` when there is no field.
+   */
+  renderObjectLiteral(fields: readonly IRenderedArgument[]): string;
   /**
    * Renders the construction of the client, as an example's first statement (ON-7).
    *

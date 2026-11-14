@@ -177,7 +177,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
     ]);
   });
 
-  it('writes no TypeScript text: only the language-neutral artefacts beside the Python source', () => {
+  it("writes no TypeScript text: Python's README and api.md and the language-neutral artefacts beside the Python source", () => {
     const sdkRoot = join(
       scratchRoot,
       'conformance',
@@ -193,6 +193,8 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       '.stats.yml',
       'Brewfile',
       'LICENSE',
+      'README.md',
+      'api.md',
       'noxfile.py',
       'pyproject.toml',
       'scripts/bootstrap',

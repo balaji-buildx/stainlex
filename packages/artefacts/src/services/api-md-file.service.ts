@@ -52,7 +52,7 @@ export class ApiMdFileService {
       model,
     );
     const sections = [
-      `# ${model.client.className}`,
+      ...(this.languageProfile.hasApiMdTitle ? [`# ${model.client.className}`] : []),
       ...(clientMethods.length === 0 ? [] : [this.renderList('Methods:', clientMethods)]),
       ...[...this.buildModelOnlyGroups(model), ...this.buildResourceGroups(model)].map((group) =>
         this.renderGroup(group),
@@ -96,7 +96,7 @@ export class ApiMdFileService {
       .listWrittenResources(model)
       .filter((location, _index, locations) => this.isDocumented(location, locations))
       .map((location) => ({
-        heading: location.className,
+        heading: this.languageProfile.toTypeName(location.names.at(-1) ?? '', model.casing),
         depth: location.names.length,
         typeLines: this.languageProfile.renderApiMdTypes(
           location.filePath,

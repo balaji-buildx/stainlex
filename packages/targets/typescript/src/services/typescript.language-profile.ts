@@ -57,6 +57,12 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     owner: 'F34',
   };
 
+  /** {@inheritDoc ILanguageProfile.hasApiMdTitle} */
+  readonly hasApiMdTitle = true;
+
+  /** {@inheritDoc ILanguageProfile.nullLiteral} */
+  readonly nullLiteral = 'null';
+
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'ts';
 
@@ -327,6 +333,26 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
       return '{}';
     }
     return `{ ${params.map((param) => this.renderProperty(param)).join(', ')} }`;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderArrayLiteral}
+   *
+   * @remarks
+   * TypeScript: `[a, b]`.
+   */
+  renderArrayLiteral(itemSources: readonly string[]): string {
+    return `[${itemSources.join(', ')}]`;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderObjectLiteral}
+   *
+   * @remarks
+   * TypeScript: the same object literal as a params object, `{ id: 'c1' }`.
+   */
+  renderObjectLiteral(fields: readonly IRenderedArgument[]): string {
+    return this.renderParamsObject(fields);
   }
 
   /**

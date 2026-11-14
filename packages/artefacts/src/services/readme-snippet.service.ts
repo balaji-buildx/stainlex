@@ -75,7 +75,9 @@ export class ReadmeSnippetService {
         return option.environmentVariable === null
           ? {
               name,
-              valueSource: `'My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}'`,
+              valueSource: this.languageProfile.toScalarLiteral(
+                `My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}`,
+              ),
               comment: null,
             }
           : {

@@ -47,7 +47,8 @@
  * (the licence's classifier) and `targets.python.options.standardwebhooks_extra_name` (the Standard Webhooks
  * extra, written with the webhooks resource) are F22's too (M5a task 430). Every other Python key still
  * reports: `use_eager_iterables`, `websockets_extra_name` (WebSockets are refused) and
- * `readme.example_requests.python.raw_streaming_response` (no Python README writer yet).
+ * `readme.example_requests.python.raw_streaming_response` (the Python README writes its raw-streaming
+ * example from the `raw_response` slot's call, and reads no per-language override).
  *
  * `targets.go.package_name`, `targets.go.module_path`, `targets.go.options.go_module_path_override`
  * and `targets.go.options.go_language_version` are F23's, written by the Go walking skeleton (M4

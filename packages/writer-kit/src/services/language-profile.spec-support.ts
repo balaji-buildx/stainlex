@@ -36,6 +36,11 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     isStreamedResponseKind: () => false,
     findResponseBodyTypeName: () => null,
     codeFenceLanguage: 'text',
+    hasApiMdTitle: true,
+    nullLiteral: 'null',
+    renderArrayLiteral: (itemSources) => `[${itemSources.join(', ')}]`,
+    renderObjectLiteral: (fields) =>
+      `{ ${fields.map(({ name, valueSource }) => `${name}: ${valueSource}`).join(', ')} }`,
     readmeSectionPlan: [ReadmeSectionKind.installation],
     renderClientConstruction: (variableName, clientClassName) =>
       `${variableName} = ${clientClassName}`,

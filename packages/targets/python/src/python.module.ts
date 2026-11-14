@@ -21,6 +21,7 @@ import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
 import { PyprojectFileService } from './services/pyproject-file.service.js';
 import { PythonAnnotationService } from './services/python-annotation.service.js';
+import { PythonApiMdLineService } from './services/python-api-md-line.service.js';
 import { PythonClassService } from './services/python-class.service.js';
 import { PythonConformanceDriver } from './services/python.conformance-driver.js';
 import { PythonLanguageProfile } from './services/python.language-profile.js';
@@ -102,7 +103,12 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       runtimeFilesService: new RuntimeFilesService(),
       runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
     },
-    new PythonLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService),
+    new PythonLanguageProfile(
+      modelNamingService,
+      pythonNamingService,
+      pythonLayoutService,
+      new PythonApiMdLineService(pythonLayoutService, pythonNamingService),
+    ),
     ruffFormatter,
   );
   return {

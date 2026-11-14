@@ -15,7 +15,7 @@ import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js'
 import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-values.js';
 
 /**
- * Renders a README example as a call against the generated TypeScript SDK, the way the SDK's own
+ * Renders a README example as a call against the generated SDK, the way the SDK's own
  * method signature takes it: positional parameters first, then one params object.
  *
  * @remarks
@@ -144,24 +144,29 @@ export class ReadmeExampleCallService {
   }
 
   /**
-   * Writes a JSON value as TypeScript source: strings single-quoted, objects with their keys quoted
-   * only when they are not identifiers, arrays and nested values to any depth.
+   * Writes a JSON value as source in the target's language: scalars as the profile writes them,
+   * `null`, arrays and objects through the profile too, to any depth.
    *
    * @param value - the value from the example's `params`.
    */
   toLiteral(value: JsonValue): string {
-    if (typeof value === 'string') {
-      return this.languageProfile.toScalarLiteral(value);
+    if (value === null) {
+      return this.languageProfile.nullLiteral;
     }
     if (Array.isArray(value)) {
-      return `[${value.map((item: JsonValue) => this.toLiteral(item)).join(', ')}]`;
-    }
-    if (value !== null && typeof value === 'object') {
-      const entries = Object.entries(value).map(
-        ([name, item]) => `${this.languageProfile.toPropertyKey(name)}: ${this.toLiteral(item)}`,
+      return this.languageProfile.renderArrayLiteral(
+        value.map((item: JsonValue) => this.toLiteral(item)),
       );
-      return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
     }
-    return String(value);
+    if (typeof value === 'object') {
+      return this.languageProfile.renderObjectLiteral(
+        Object.entries(value).map(([name, item]) => ({
+          name,
+          valueSource: this.toLiteral(item),
+          comment: null,
+        })),
+      );
+    }
+    return this.languageProfile.toScalarLiteral(value);
   }
 }

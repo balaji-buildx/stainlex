@@ -1,7 +1,9 @@
 import type { SpecPointerService } from '@stainlex/openapi';
 import type { ILanguageProfile } from '@stainlex/writer-kit';
 
+import { pythonReadmeTarget } from './constants/python-readme-target.constant.js';
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
+import type { IReadmeSectionSource } from './interfaces/i-readme-section-builders.js';
 import { ApiMdFileService } from './services/api-md-file.service.js';
 import { ApiMdMethodLineService } from './services/api-md-method-line.service.js';
 import { BreakingChangeWorkflowService } from './services/breaking-change-workflow.service.js';
@@ -9,6 +11,10 @@ import { LicenseFileService } from './services/license-file.service.js';
 import { MigrationFileService } from './services/migration-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
+import { PythonReadmeAdvancedSectionService } from './services/python-readme-advanced-section.service.js';
+import { PythonReadmeBehaviourSectionService } from './services/python-readme-behaviour-section.service.js';
+import { PythonReadmeIntroSectionService } from './services/python-readme-intro-section.service.js';
+import { PythonReadmeSnippetService } from './services/python-readme-snippet.service.js';
 import { ReadmeAdvancedSectionService } from './services/readme-advanced-section.service.js';
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 import { ReadmeFileService } from './services/readme-file.service.js';
@@ -16,6 +22,55 @@ import { ReadmeSectionService } from './services/readme-section.service.js';
 import { ReadmeSnippetService } from './services/readme-snippet.service.js';
 import { ReadmeStreamingUploadSectionService } from './services/readme-streaming-upload-section.service.js';
 import { StatsFileService } from './services/stats-file.service.js';
+
+/**
+ * Builds the services that write the README's sections: Python's own, which write O's text, for the
+ * Python target, and TypeScript's for any other.
+ *
+ * @param languageProfile - the writer's language profile.
+ * @param readmeSnippetService - builds the code the sections hold.
+ * @param readmeExampleCallService - renders a config value as a literal.
+ * @returns the section sources, whose builders the profile's `readmeSectionPlan` picks from.
+ */
+function listReadmeSectionSources(
+  languageProfile: ILanguageProfile,
+  readmeSnippetService: ReadmeSnippetService,
+  readmeExampleCallService: ReadmeExampleCallService,
+): IReadmeSectionSource[] {
+  const readmeSectionService = new ReadmeSectionService(
+    readmeSnippetService,
+    readmeExampleCallService,
+    languageProfile,
+  );
+  if (languageProfile.target === pythonReadmeTarget) {
+    const pythonReadmeSnippetService = new PythonReadmeSnippetService(
+      readmeSnippetService,
+      languageProfile,
+    );
+    return [
+      new PythonReadmeIntroSectionService(
+        pythonReadmeSnippetService,
+        readmeSectionService,
+        languageProfile,
+      ),
+      new PythonReadmeBehaviourSectionService(
+        pythonReadmeSnippetService,
+        readmeExampleCallService,
+        languageProfile,
+      ),
+      new PythonReadmeAdvancedSectionService(pythonReadmeSnippetService),
+    ];
+  }
+  return [
+    readmeSectionService,
+    new ReadmeStreamingUploadSectionService(
+      readmeSnippetService,
+      readmeExampleCallService,
+      languageProfile,
+    ),
+    new ReadmeAdvancedSectionService(readmeSnippetService, languageProfile),
+  ];
+}
 
 /**
  * Wires the artefacts package: constructs its services and hands them to the composition root.
@@ -50,19 +105,7 @@ export function createArtefactsModule(
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       readmeExampleCallService,
-      {
-        core: new ReadmeSectionService(
-          readmeSnippetService,
-          readmeExampleCallService,
-          languageProfile,
-        ),
-        streamingUpload: new ReadmeStreamingUploadSectionService(
-          readmeSnippetService,
-          readmeExampleCallService,
-          languageProfile,
-        ),
-        advanced: new ReadmeAdvancedSectionService(readmeSnippetService, languageProfile),
-      },
+      listReadmeSectionSources(languageProfile, readmeSnippetService, readmeExampleCallService),
       languageProfile,
     ),
     statsFileService: new StatsFileService(),

@@ -4,12 +4,18 @@
  * for that target, leaving out a section the SDK has no feature for. Unconfirmed name.
  */
 export enum ReadmeSectionKind {
-  /** The title, the one-line description and the documentation link. */
+  /** The title and the one-line description, with the documentation link unless the target gives it a section. */
   introduction = 'introduction',
+  /** The link to the REST API documentation and `api.md`, for a target whose README gives it a section. */
+  documentation = 'documentation',
   /** The install command. */
   installation = 'installation',
   /** The import, the client and the headline call. */
   usage = 'usage',
+  /** Using the async client, and the faster HTTP backend it may take. */
+  asyncUsage = 'asyncUsage',
+  /** The types of requests and responses and the helpers the responses have. */
+  usingTypes = 'usingTypes',
   /** Reading a streamed response, present when a method streams. */
   streaming = 'streaming',
   /** Writing parameters that are objects or arrays, present when a README example sets one. */
@@ -32,10 +38,14 @@ export enum ReadmeSectionKind {
   rawResponses = 'rawResponses',
   /** The log level, the log environment variable and the logger. */
   logging = 'logging',
+  /** Telling a field the API sent as null from one it left out. */
+  nullOrMissing = 'nullOrMissing',
   /** Calling an endpoint that has no method. */
   undocumentedRequests = 'undocumentedRequests',
   /** Configuring the HTTP client. */
   httpAgent = 'httpAgent',
+  /** Closing the client's HTTP connections. */
+  httpResources = 'httpResources',
   /** Setting headers on every request. */
   defaultHeaders = 'defaultHeaders',
   /** Using the client in a browser. */
