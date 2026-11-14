@@ -46,3 +46,9 @@ allowBuilds:
   esbuild: true # native bundler binary, used by Vite under Vitest
   # Install-time telemetry pulled in via @stoplight/prism-cli. Explicitly denied: the script is never run.
   '@scarf/scarf': false
+  # Grammar packages: their install script is node-gyp-build, the native Node binding. Stainlex loads only the
+  # shipped WASM through web-tree-sitter, so the script is explicitly denied and never run (M6 task 552).
+  tree-sitter-go: false
+  tree-sitter-javascript: false
+  tree-sitter-python: false
+  tree-sitter-typescript: false

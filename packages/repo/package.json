@@ -17,6 +17,10 @@
   },
   "dependencies": {
     "@stainlex/diagnostics": "workspace:*",
-    "@stainlex/writer-kit": "workspace:*"
+    "@stainlex/writer-kit": "workspace:*",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "web-tree-sitter": "0.27.1"
   }
 }
