@@ -101,7 +101,7 @@ describe('pnpm check:matrix (M4 task 327)', () => {
     'fails a Python %s cell uv cannot find with Toolchain/NotFound and its install hint',
     (version) => {
       expect(findLegProblem(requireLeg(`Python ${version} × Pydantic v2`), bareProbes())).toBe(
-        `Toolchain/NotFound: Python ${version} was not found. Install it with \`uv python install ${version}\`.`,
+        `Toolchain/NotFound: Python ${version} was not found. Run \`pnpm seed:python\` once, online, to install it.`,
       );
     },
   );
@@ -157,7 +157,7 @@ describe('pnpm check:matrix (M4 task 327)', () => {
       'pass Go 1.27.3 × v1',
       'pass Go 1.27.3 × v2',
     ]);
-    expect(outcomes[0]?.detail).toContain('uv python install 3.9');
+    expect(outcomes[0]?.detail).toContain('Python 3.9 was not found. Run `pnpm seed:python`');
     expect(outcomes[2]?.detail).toBe('');
   });
 });

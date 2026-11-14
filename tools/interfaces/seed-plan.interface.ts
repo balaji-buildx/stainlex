@@ -51,15 +51,29 @@ export interface ISeedFile {
   readonly content: string;
 }
 
+/** One uv-managed Python the wheelhouse is seeded for. */
+export interface IPythonInterpreter {
+  /** The version uv installs and finds, such as `3.14`. */
+  readonly version: string;
+  /** The CPython ABI tag its compiled wheels carry, such as `cp314`. */
+  readonly abiTag: string;
+}
+
 /** What `tools/seed-python-wheelhouse.mjs` will do, decided without running anything. */
 export interface IPythonSeedPlan {
   /** The wheelhouse, `.cache/wheelhouse/`. */
   readonly wheelhouseDirectory: string;
-  /** The hash of the pin list; the wheelhouse is current when its marker holds this. */
+  /** The repo-local `UV_PYTHON_INSTALL_DIR`, `.cache/uv-python/`. */
+  readonly interpreterDirectory: string;
+  /** The Pythons installed and downloaded for, lowest first. */
+  readonly interpreters: readonly IPythonInterpreter[];
+  /** The hash of the pins and the seed target; both caches are current when their markers hold it. */
   readonly cacheKey: string;
   /** One single-pin requirements file per pin, written before the downloads. */
   readonly requirementFiles: readonly ISeedFile[];
-  /** One hash-checked pip download per pin, online. */
+  /** Installs every interpreter into `interpreterDirectory`, online. */
+  readonly interpreterInstallCommand: ISeedCommand;
+  /** One hash-checked pip download per pin and interpreter, online. */
   readonly downloadCommands: readonly ISeedCommand[];
   /** The flags every offline `uv pip install` adds: wheelhouse only, hashes required. */
   readonly installFlags: readonly string[];

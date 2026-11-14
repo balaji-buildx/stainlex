@@ -81,17 +81,13 @@ describe('the generated webhooks resource, tested offline with pytest (M5a task 
         'test_parse_verifies_then_builds_the_event',
         'test_parse_unsafe_builds_the_event_without_verifying',
         'test_the_async_twin_verifies_with_plain_methods',
-      ]) {
-        expect(report).toContain(`test_webhooks.py::${name} PASSED`);
-      }
-      for (const name of [
+        // Real `whsec_` signatures through the seeded standardwebhooks wheel (task 404).
         'test_real_signature_a_correctly_signed_payload_is_unwrapped',
         'test_real_signature_a_wrong_key_is_refused',
         'test_real_signature_a_stale_timestamp_is_refused',
         'test_real_signature_bytes_payloads_and_http_headers_verify',
       ]) {
-        // Gated on the seeded standardwebhooks package: skipped until task 404's seed list has it.
-        expect(report).toMatch(new RegExp(`test_webhooks.py::${name} (PASSED|SKIPPED)`));
+        expect(report).toContain(`test_webhooks.py::${name} PASSED`);
       }
     },
   );

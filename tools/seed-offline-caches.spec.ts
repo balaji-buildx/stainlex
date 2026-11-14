@@ -21,6 +21,7 @@ import {
   planPythonSeed,
   renderInstallRequirements,
   requirePythonWheelhouse,
+  resolvePythonEnvironment,
   seedCommand as pythonSeedCommand,
 } from './seed-python-wheelhouse.mjs';
 
@@ -47,7 +48,7 @@ describe('planPythonSeed', () => {
     const pins = plan.requirementFiles.map((file) => file.content);
     expect(pins.some((pin) => pin.startsWith('pydantic==2.12.5 --hash=sha256:'))).toBe(true);
     expect(pins.some((pin) => pin.startsWith('pydantic==1.10.26 --hash=sha256:'))).toBe(true);
-    expect(plan.downloadCommands).toHaveLength(plan.requirementFiles.length);
+    expect(plan.downloadCommands).toHaveLength(plan.requirementFiles.length * 2);
     expect(plan.downloadCommands.every((step) => step.args.includes('--no-deps'))).toBe(true);
   });
 
@@ -59,6 +60,33 @@ describe('planPythonSeed', () => {
       true,
     );
     expect(plan.downloadCommands[0]?.args).toContain('pip==24.3.1');
+  });
+
+  it('lists both ABIs and both interpreters, installs them repo-local and downloads on each', () => {
+    expect(plan.interpreters).toEqual([
+      { version: '3.9', abiTag: 'cp39' },
+      { version: '3.14', abiTag: 'cp314' },
+    ]);
+    const environment = resolvePythonEnvironment(repositoryRoot);
+    expect(environment).toEqual({
+      UV_PYTHON_INSTALL_DIR: join(repositoryRoot, '.cache/uv-python'),
+      UV_PYTHON_PREFERENCE: 'only-managed',
+    });
+    expect(plan.interpreterDirectory).toBe(environment.UV_PYTHON_INSTALL_DIR);
+    expect(plan.interpreterInstallCommand.args).toEqual([
+      'python',
+      'install',
+      '--no-bin',
+      '--no-registry',
+      '3.9',
+      '3.14',
+    ]);
+    expect(plan.interpreterInstallCommand.env).toEqual(environment);
+    for (const version of ['3.9', '3.14']) {
+      const downloads = plan.downloadCommands.filter((step) => step.args[3] === version);
+      expect(downloads).toHaveLength(plan.requirementFiles.length);
+      expect(downloads.map((step) => step.env)).toEqual(downloads.map(() => environment));
+    }
   });
 
   it('downloads into .cache/wheelhouse and installs offline, hash-checked, from it', () => {
@@ -79,6 +107,13 @@ describe('planPythonSeed', () => {
     const linuxArm = computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'arm64' });
     expect(new Set([windows, linux, linuxArm]).size).toBe(3);
     expect(computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' })).toBe(linux);
+  });
+
+  it('gives a different cache key per uv release, which decides the interpreter builds', () => {
+    const host = { platform: 'linux', arch: 'x64' };
+    expect(computePythonCacheKey(repositoryRoot, host, 'uv 0.8.3')).not.toBe(
+      computePythonCacheKey(repositoryRoot, host, 'uv 0.10.2'),
+    );
   });
 
   it('renders install requirements without the other Pydantic major', () => {
@@ -198,5 +233,21 @@ describe('an offline miss', () => {
     writeFileSync(join(emptyRoot, 'tools/seeds/go-modules.txt'), 'example.com/m@v1.0.0\n');
     expect(() => requirePythonWheelhouse(emptyRoot)).toThrow(pythonSeedCommand);
     expect(() => requireGoModuleCache(emptyRoot)).toThrow(goSeedCommand);
+  });
+
+  it('names the Python seed while either the wheelhouse or the interpreters are unseeded', () => {
+    const root = join(cacheDirectory, 'repo');
+    mkdirSync(join(root, 'tools/seeds'), { recursive: true });
+    writeFileSync(join(root, 'tools/seeds/python-wheels.txt'), 'httpx==0.28.1\n');
+    const { wheelhouseDirectory, interpreterDirectory, cacheKey } = planPythonSeed(root, root);
+    mkdirSync(wheelhouseDirectory, { recursive: true });
+    markSeeded(wheelhouseDirectory, cacheKey);
+    expect(() => requirePythonWheelhouse(root)).toThrow(
+      `The offline cache ${interpreterDirectory} is not seeded`,
+    );
+    expect(() => requirePythonWheelhouse(root)).toThrow(pythonSeedCommand);
+    mkdirSync(interpreterDirectory, { recursive: true });
+    markSeeded(interpreterDirectory, cacheKey);
+    expect(() => requirePythonWheelhouse(root)).not.toThrow();
   });
 });

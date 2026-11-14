@@ -18,6 +18,7 @@ import {
   planPythonSeed,
   PYTHON_VERSION,
   renderInstallRequirements,
+  resolvePythonEnvironment,
 } from '../../../../tools/seed-python-wheelhouse.mjs';
 
 /** The repository root, where the seeded wheelhouse is. */
@@ -86,8 +87,8 @@ export function writeFiles(directory: string, files: readonly IOutputFile[]): vo
 }
 
 /**
- * Creates a venv on the wheelhouse's Python and installs the pinned wheels for one Pydantic major,
- * offline, as the M4 Python e2e does.
+ * Creates a venv on the seeded {@link PYTHON_VERSION} interpreter (`.cache/uv-python`, never a Python
+ * on `PATH`) and installs the pinned wheels for one Pydantic major, offline, as the M4 Python e2e does.
  *
  * @param root - the scratch directory.
  * @param pydanticMajor - 1 or 2.
@@ -98,14 +99,14 @@ export async function installPython(root: string, pydanticMajor: 1 | 2): Promise
   const requirements = join(root, `requirements-${pydanticMajor}.txt`);
   writeFileSync(requirements, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, root);
-  await execFileText(uv, [
-    'venv',
-    '--offline',
-    '--no-python-downloads',
-    '--python',
-    PYTHON_VERSION,
-    environment,
-  ]);
+  const seededPython = {
+    env: new EnvService().resolveChildEnvironment(resolvePythonEnvironment(repositoryRoot)),
+  };
+  await execFileText(
+    uv,
+    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
+    seededPython,
+  );
   const python = join(environment, venvPython);
   await execFileText(uv, [
     'pip',

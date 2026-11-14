@@ -6,9 +6,9 @@
 // Python and Go walking skeletons, so a missing toolchain would otherwise surface minutes later as a
 // spawn error deep in a spec. The executables are resolved by `@stainlex/core`'s `ToolchainService`, the
 // same lookup the check and conformance runners use (its variable, then `PATH`, never a Store alias
-// stub), so this step and the product cannot disagree. uv is then asked, offline, for the Python the
-// skeleton's wheelhouse is built for (`PYTHON_VERSION`), and the `go` found must be the pinned Go
-// (`goGoldenToolchainVersion`, 1.27.3, D103 item 10). Nothing is installed or downloaded.
+// stub), so this step and the product cannot disagree. uv is then asked, offline, for the seeded
+// interpreter the skeleton runs on (`PYTHON_VERSION`, in `.cache/uv-python`), and the `go` found must
+// be the pinned Go (`goGoldenToolchainVersion`, 1.27.3, D103 item 10). Nothing is installed or downloaded.
 //
 // It imports `@stainlex/core`'s build, so it runs after `pnpm build`.
 //
@@ -25,7 +25,11 @@ import { goGoldenToolchainVersion } from '@stainlex/surface';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
 import { describeGoPlatform, planGoSeed } from './seed-go-modules.mjs';
-import { PYTHON_VERSION } from './seed-python-wheelhouse.mjs';
+import {
+  PYTHON_VERSION,
+  resolvePythonEnvironment,
+  seedCommand as pythonSeedCommand,
+} from './seed-python-wheelhouse.mjs';
 
 /** The catalogue code every missing toolchain is reported under (F4, owner F20). */
 export const toolchainNotFoundCode = 'Toolchain/NotFound';
@@ -57,7 +61,11 @@ export function createMachineProbes() {
       const found = spawnSync(
         uvExecutable,
         ['python', 'find', '--offline', '--no-python-downloads', version],
-        { encoding: 'utf8', windowsHide: true },
+        {
+          encoding: 'utf8',
+          windowsHide: true,
+          env: { ...process.env, ...resolvePythonEnvironment(repositoryRoot) },
+        },
       );
       return found.status === 0 ? found.stdout.trim() : null;
     },
@@ -92,7 +100,7 @@ export function describeMissingVersion(tool, installHint) {
 }
 
 /**
- * Words a missing Python version, whose install hint is uv's.
+ * Words a missing Python version, whose install hint is the seed that installs it repo-local.
  *
  * @param {string} version - the Python version, such as `3.9`.
  * @returns {string} the `Toolchain/NotFound` line.
@@ -100,7 +108,7 @@ export function describeMissingVersion(tool, installHint) {
 export function describeMissingPython(version) {
   return describeMissingVersion(
     `Python ${version}`,
-    `Install it with \`uv python install ${version}\`.`,
+    `Run \`${pythonSeedCommand}\` once, online, to install it.`,
   );
 }
 

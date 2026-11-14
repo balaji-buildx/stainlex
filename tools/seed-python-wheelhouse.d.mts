@@ -1,4 +1,9 @@
-import type { IPythonSeedPlan, ISeedHost } from './interfaces/seed-plan.interface.ts';
+import type {
+  IPythonInterpreter,
+  IPythonSeedPlan,
+  ISeedEnvironment,
+  ISeedHost,
+} from './interfaces/seed-plan.interface.ts';
 
 /** The pnpm script that seeds the wheelhouse. */
 export const seedCommand: string;
@@ -6,8 +11,14 @@ export const seedCommand: string;
 /** The pin list, relative to the repository root. */
 export const pinFile: string;
 
-/** The Python the wheels are downloaded for, and the skeleton's e2e runs on. */
+/** The uv-managed Pythons the seed installs and downloads wheels for, lowest first. */
+export const PYTHON_INTERPRETERS: readonly IPythonInterpreter[];
+
+/** The Python the skeleton's e2e and the process specs run on by default: the highest seeded. */
 export const PYTHON_VERSION: string;
+
+/** The variables that make uv use only the seeded interpreters. */
+export function resolvePythonEnvironment(repositoryRoot: string): ISeedEnvironment;
 
 /** Plans the seed without running it. */
 export function planPythonSeed(
@@ -16,14 +27,18 @@ export function planPythonSeed(
   host?: ISeedHost,
 ): IPythonSeedPlan;
 
-/** Computes the wheelhouse cache key: the pins plus platform, architecture, Python ABI and pip. */
-export function computePythonCacheKey(repositoryRoot: string, host?: ISeedHost): string;
+/** Computes the cache key: the pins plus platform, architecture, interpreters, their ABIs, pip and uv. */
+export function computePythonCacheKey(
+  repositoryRoot: string,
+  host?: ISeedHost,
+  uvVersion?: string,
+): string;
 
 /** Renders the hash-pinned requirements an offline install passes with `-r`. */
 export function renderInstallRequirements(repositoryRoot: string, pydanticMajor: 1 | 2): string;
 
-/** Fails, naming `pnpm seed:python`, unless the wheelhouse was seeded for the current pins. */
+/** Fails, naming `pnpm seed:python`, unless the wheelhouse and interpreters were seeded for the pins. */
 export function requirePythonWheelhouse(repositoryRoot: string): void;
 
-/** Downloads every pinned wheel into the wheelhouse, online, and records the cache key. */
+/** Installs the interpreters and downloads every pinned wheel for each, online. */
 export function seedPythonWheelhouse(repositoryRoot: string): void;

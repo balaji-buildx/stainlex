@@ -28,6 +28,7 @@ import {
   PYTHON_VERSION,
   renderInstallRequirements,
   requirePythonWheelhouse,
+  resolvePythonEnvironment,
 } from '../../tools/seed-python-wheelhouse.mjs';
 
 /**
@@ -41,9 +42,9 @@ import {
  *   scenario names. It and the two scenario files are copied into this suite's scratch directory and
  *   given to the core as its conformance directories, so the package's own fixtures, and the
  *   TypeScript run over them, are untouched.
- * - The driver's Python is a uv virtual environment on Python 3.12 (the wheelhouse's ABI), with every
- *   pinned wheel installed from the seeded wheelhouse alone (`--offline --no-index --require-hashes`,
- *   task 324). It reaches the `python` toolchain through `STAINLEX_TOOLCHAIN_PYTHON`.
+ * - The driver's Python is a uv virtual environment on the seeded {@link PYTHON_VERSION} interpreter
+ *   (`.cache/uv-python`, through `resolvePythonEnvironment`), with every pinned wheel installed from
+ *   the seeded wheelhouse alone (`--offline --no-index --require-hashes`, task 324). It reaches the `python` toolchain through `STAINLEX_TOOLCHAIN_PYTHON`.
  * - A machine without a seeded wheelhouse fails here, naming `pnpm seed:python`; one without uv
  *   fails with `Toolchain/NotFound`, never a raw spawn error.
  * - `pnpm check` runs it on {@link PYTHON_VERSION} under Pydantic v2. A `pnpm check:matrix` cell
@@ -109,6 +110,7 @@ async function installDriverPython(): Promise<string> {
     uv,
     ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, environmentDirectory],
     scratchRoot,
+    resolvePythonEnvironment(repositoryRoot),
   );
   expect(created.exitCode, created.output).toBe(0);
   const python = join(

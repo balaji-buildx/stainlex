@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `pnpm check:matrix`: the Python and Go walking skeletons across the runtime matrix (M4 task 327; M5 tasks
 // 426 and 465 make its cells green). It is not part of `pnpm check` or the pre-push hook, which run one
-// version per language (the defaults of the two skeleton specs: Python 3.12 × Pydantic v2, and the Go on
+// version per language (the defaults of the two skeleton specs: Python 3.14 × Pydantic v2, and the Go on
 // `PATH`, 1.27.3).
 //
 // The cells, declared once in `matrixLegs`:

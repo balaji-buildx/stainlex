@@ -96,10 +96,10 @@ describe('the toolchain step of pnpm check (D103 item 10)', () => {
     const problems = findMissingToolchains(installedProbes({ findPython: () => null }));
 
     expect(problems).toEqual([
-      `Toolchain/NotFound: Python ${PYTHON_VERSION} was not found. Install it with \`uv python install ${PYTHON_VERSION}\`.`,
+      `Toolchain/NotFound: Python ${PYTHON_VERSION} was not found. Run \`pnpm seed:python\` once, online, to install it.`,
     ]);
     expect(describeMissingPython('3.9')).toBe(
-      'Toolchain/NotFound: Python 3.9 was not found. Install it with `uv python install 3.9`.',
+      'Toolchain/NotFound: Python 3.9 was not found. Run `pnpm seed:python` once, online, to install it.',
     );
   });
 

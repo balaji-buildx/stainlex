@@ -54,6 +54,9 @@ Stainless and native `stainless.yml` migration. Version 3 adds the Python and Go
 - **S11, mypy.** lithic-python pins `mypy==1.17` and runs it in `scripts/lint`; anthropic-sdk-python does not.
   mypy is pip-only, so it comes from the seeded wheelhouse and is **optional**: the pyright gate alone matches the
   newer Stainless layout, and mypy runs when the wheelhouse holds it.
+  - **Note, 2026-11-14 (M5 task 404, M5 design decision 9, ON-16):** mypy is now **required**, not optional.
+    F22 acceptance 5 names pyright and mypy, so both gate the generated package. `pnpm seed:python` seeds
+    `mypy==1.17.1` (the 1.17 line) hash-pinned, for both seeded interpreters (CPython 3.9 and 3.14).
 - **S12, Go.** The Go directive is a property of the fixture's `go.mod` (1.21 to 1.24.0 across the pinned Go
   fixtures, R7), so each fixture is built at its own directive version, and every fixture is also built at the
   installed 1.27.3 ([D98](../06-decisions/decision-log-phase-2.md)).

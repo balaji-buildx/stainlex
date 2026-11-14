@@ -94,8 +94,11 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
       # The unit project runs the Python and Go surface goldens, the Go writer's vet and the baseline compile
-      # check, so it needs Go, uv, Python 3.13.5, the Go module cache and the reference SDKs.
+      # check, so it needs Go, uv, Python 3.13.5, the Go module cache and the reference SDKs. The Python
+      # seed is restored too: `check:toolchains` looks for the seeded 3.14 in `.cache/uv-python`.
       - uses: ./.github/actions/setup-toolchains
+        with:
+          python-wheelhouse: 'true'
       - run: pnpm build
       - run: pnpm check:toolchains
       - run: pnpm test
