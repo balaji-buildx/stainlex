@@ -11,6 +11,19 @@ import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.
  */
 export class EnvService {
   /**
+   * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
+   * action's `INPUT_*` variables (F40).
+   *
+   * @returns a copy of the process environment.
+   * @remarks
+   * A copy, like {@link resolveChildEnvironment}: what the caller does with it never changes the
+   * process environment.
+   */
+  resolveProcessEnvironment(): NodeJS.ProcessEnv {
+    return { ...process.env };
+  }
+
+  /**
    * Builds the environment for a child process.
    *
    * @param variables - variables to set for the child, overriding inherited ones of the same name.

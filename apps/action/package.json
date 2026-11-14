@@ -1,0 +1,19 @@
+{
+  "name": "@stainlex/action",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/bundle-action.mjs && node tools/generate-action-metadata.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project unit apps/action/"
+  },
+  "dependencies": {
+    "@stainlex/core": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/repo": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

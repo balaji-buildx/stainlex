@@ -1,0 +1,15 @@
+import type { FailOnThreshold } from '@stainlex/diagnostics';
+
+/**
+ * The action's inputs, read from `INPUT_*` (F40). An empty input and an absent one are the same.
+ */
+export interface IActionInputs {
+  /** Every honoured input that was set, by name, in declaration order. */
+  values: ReadonlyMap<string, string>;
+  /** `fail_on`, as the CLI's `--fail-on` threshold; `error` when unset. */
+  failOn: FailOnThreshold;
+  /** `guess_config`; `false` when unset. */
+  guessConfig: boolean;
+  /** The hosted-service inputs that were set, each ignored with a Note, in declaration order. */
+  ignoredInputs: readonly string[];
+}

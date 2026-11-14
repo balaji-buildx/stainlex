@@ -70,6 +70,8 @@ export { ProductionCloneService } from './services/production-clone.service.js';
 export {
   foreignGeneratorBranchPrefixes,
   foreignGeneratorStatsFile,
+  hostedServiceActionInputs,
+  hostedStainlessApiKeyInput,
   hostedStainlessBotName,
   hostedStainlessIdentifiers,
 } from './constants/hosted-stainless-identifiers.constant.js';

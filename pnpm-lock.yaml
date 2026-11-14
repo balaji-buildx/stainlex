@@ -105,6 +105,22 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  apps/action:
+    dependencies:
+      '@stainlex/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../../packages/diagnostics
+      '@stainlex/repo':
+        specifier: workspace:*
+        version: link:../../packages/repo
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   apps/cli:
     dependencies:
       '@stainlex/config':

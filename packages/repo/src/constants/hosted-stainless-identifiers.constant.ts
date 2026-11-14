@@ -21,6 +21,25 @@ export const foreignGeneratorBranchPrefixes: readonly string[] = ['castiron/', '
 export const hostedStainlessBotName = 'stainless-app[bot]';
 
 /**
+ * The hosted generator's API-key secret, spelled as the input of its upload action (F40) and lower-cased
+ * like the rest of {@link hostedStainlessIdentifiers}. Detect-only: the stainlex action accepts the input
+ * so an existing workflow keeps working, ignores it with a `Migration/HostedServiceKey` Note, and never
+ * sends it anywhere.
+ */
+export const hostedStainlessApiKeyInput = 'stainless_api_key';
+
+/**
+ * The upload action's inputs that only the hosted service used: the API key, `org` and `project`
+ * (F40, raw 06 §16). The stainlex action accepts each and raises one `Migration/HostedServiceKey`
+ * Note when it is set (M6 task 585), in this order.
+ */
+export const hostedServiceActionInputs: readonly string[] = [
+  hostedStainlessApiKeyInput,
+  'org',
+  'project',
+];
+
+/**
  * Every identifier that means the hosted Stainless service, lower-cased, matched case-insensitively:
  * the staging organisation `stainless-sdks`, the preview-package host `pkg.stainless.com`, the
  * `STAINLESS_API_KEY` secret and the GitHub bot (P8; publishing handover; F46 acceptance 5).
@@ -31,6 +50,6 @@ export const hostedStainlessBotName = 'stainless-app[bot]';
 export const hostedStainlessIdentifiers: readonly string[] = [
   'stainless-sdks',
   'pkg.stainless.com',
-  'stainless_api_key',
+  hostedStainlessApiKeyInput,
   hostedStainlessBotName,
 ];

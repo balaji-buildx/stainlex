@@ -1,0 +1,78 @@
+import { join } from 'node:path';
+
+import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import { hostedServiceActionInputs } from '@stainlex/repo';
+import { describe, expect, it } from 'vitest';
+
+import { ActionMode } from '../enums/action-mode.enum.js';
+import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
+import { ActionInputService } from './action-input.service.js';
+
+/** The `INPUT_*` variable GitHub sets for an input (P8: hosted names come from the constant). */
+function toInputVariable(name: string): string {
+  return `INPUT_${name.toUpperCase()}`;
+}
+
+describe('ActionInputService', () => {
+  const service = new ActionInputService();
+
+  it.each([ActionMode.build, ActionMode.preview, ActionMode.merge])(
+    'the %s sub-action entry path selects its mode',
+    (mode) => {
+      const entryPath = join('/action', 'dist', mode, 'index.mjs');
+
+      expect(service.resolveMode(entryPath)).toBe(mode);
+    },
+  );
+
+  it('an entry path outside every mode directory is invalid usage', () => {
+    const entryPath = join('/action', 'dist', 'main.mjs');
+
+    expect(() => service.resolveMode(entryPath)).toThrow(ActionInputInvalidException);
+  });
+
+  it('reads the honoured inputs and treats an empty one as unset', () => {
+    const inputs = service.readInputs({
+      INPUT_OAS_PATH: 'openapi.yml',
+      INPUT_CONFIG_PATH: '',
+    });
+
+    expect([...inputs.values]).toEqual([['oas_path', 'openapi.yml']]);
+    expect(inputs.failOn).toBe(FailOnThreshold.error);
+    expect(inputs.guessConfig).toBe(false);
+    expect(inputs.ignoredInputs).toEqual([]);
+  });
+
+  it('maps fail_on onto the --fail-on threshold', () => {
+    expect(service.readInputs({ INPUT_FAIL_ON: 'warning' }).failOn).toBe(FailOnThreshold.warning);
+    expect(service.readInputs({ INPUT_FAIL_ON: 'never' }).failOn).toBe(FailOnThreshold.never);
+  });
+
+  it('refuses a fail_on or guess_config value it cannot read', () => {
+    expect(() => service.readInputs({ INPUT_FAIL_ON: 'sometimes' })).toThrow(
+      ActionInputInvalidException,
+    );
+    expect(() => service.readInputs({ INPUT_GUESS_CONFIG: 'yes' })).toThrow(
+      ActionInputInvalidException,
+    );
+  });
+
+  it('the three hosted-service inputs give three Migration/HostedServiceKey Notes', () => {
+    const environment = Object.fromEntries(
+      hostedServiceActionInputs.map((name) => [toInputVariable(name), 'set']),
+    );
+
+    const notes = service.toInputNotes(service.readInputs(environment));
+
+    expect(notes.map((note) => [note.code, note.severity])).toEqual(
+      hostedServiceActionInputs.map(() => ['Migration/HostedServiceKey', DiagnosticSeverity.note]),
+    );
+    expect(notes.map((note) => note.message.split('`')[1])).toEqual(hostedServiceActionInputs);
+  });
+
+  it('guess_config with no assist plugin raises Action/GuessConfigWithoutAssist', () => {
+    const notes = service.toInputNotes(service.readInputs({ INPUT_GUESS_CONFIG: 'true' }));
+
+    expect(notes.map((note) => note.code)).toEqual(['Action/GuessConfigWithoutAssist']);
+  });
+});

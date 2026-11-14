@@ -1,0 +1,141 @@
+import { basename, dirname } from 'node:path';
+
+import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
+import { hostedServiceActionInputs } from '@stainlex/repo';
+
+import { honouredActionInputs } from '../constants/action-inputs.constant.js';
+import { ActionMode } from '../enums/action-mode.enum.js';
+import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
+import type { IActionInputs } from '../interfaces/i-action-inputs.js';
+
+/** The two spellings a boolean input may take, compared lower-cased. */
+const booleanSpellings = ['true', 'false'];
+
+/**
+ * Reads what a workflow gave the action: its mode, from the entry path, and its inputs, from
+ * `INPUT_*` (F40; M6 design §3.2.9).
+ *
+ * @remarks
+ * GitHub passes an input `name` as the variable `INPUT_<NAME>`, upper-cased (GitHub's metadata
+ * syntax docs; not a pinned read, so UNCONFIRMED). An empty value and an absent one are the same.
+ */
+export class ActionInputService {
+  /**
+   * Picks the mode from the entry file's path.
+   *
+   * @param entryPath - the script Node was started with, such as `<action>/dist/preview/index.mjs`.
+   * @returns the mode its directory names.
+   * @throws ActionInputInvalidException when the directory names no mode.
+   * @remarks
+   * Each sub-action's metadata starts its own entry file in its own directory, and the root
+   * `action.yml` starts `build/index.mjs`. A JavaScript action's metadata has no `args` or `env`, so
+   * the path is the one thing a sub-action can vary. This mechanism, and the root being `build`, are
+   * stainlex choices, UNCONFIRMED against the upstream action.
+   */
+  resolveMode(entryPath: string): ActionMode {
+    const directoryName = basename(dirname(entryPath));
+    const modes = Object.values(ActionMode);
+    const mode = modes.find((candidate) => String(candidate) === directoryName);
+    if (mode === undefined) {
+      throw new ActionInputInvalidException('mode', directoryName, modes);
+    }
+    return mode;
+  }
+
+  /**
+   * Reads the inputs.
+   *
+   * @param environment - the process environment.
+   * @returns the honoured inputs that were set, `fail_on` and `guess_config` parsed, and the
+   *   hosted-service inputs that were set.
+   * @throws ActionInputInvalidException when `fail_on` or `guess_config` has a value outside its
+   *   set.
+   */
+  readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
+    const values = new Map<string, string>();
+    for (const input of honouredActionInputs) {
+      const value = this.readValue(environment, input.name);
+      if (value !== null) {
+        values.set(input.name, value);
+      }
+    }
+    return {
+      values,
+      failOn: this.readFailOn(values.get('fail_on')),
+      guessConfig: this.readBoolean('guess_config', values.get('guess_config')),
+      ignoredInputs: hostedServiceActionInputs.filter(
+        (name) => this.readValue(environment, name) !== null,
+      ),
+    };
+  }
+
+  /**
+   * The Notes the inputs alone raise.
+   *
+   * @param inputs - the inputs read by {@link readInputs}.
+   * @returns one `Migration/HostedServiceKey` Note per hosted-service input that was set, then
+   *   `Action/GuessConfigWithoutAssist` when `guess_config` is set.
+   * @remarks
+   * The action registers no assist plugin (stainlex ships none, D13), so `guess_config` always
+   * builds from the existing config. Falling back to `stainlex init` is wired by M7.
+   */
+  toInputNotes(inputs: IActionInputs): IDiagnostic[] {
+    const notes = inputs.ignoredInputs.map((name) =>
+      this.toNote(
+        'Migration/HostedServiceKey',
+        `\`${name}\` is accepted and ignored: stainlex runs in your CI and has no hosted service.`,
+        `Remove \`${name}\` from the workflow.`,
+      ),
+    );
+    if (inputs.guessConfig) {
+      notes.push(
+        this.toNote(
+          'Action/GuessConfigWithoutAssist',
+          '`guess_config` is set and the assist plugin is off, so the existing config is used.',
+          'Remove `guess_config`, or run `stainlex init` to draft a config.',
+        ),
+      );
+    }
+    return notes;
+  }
+
+  private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
+    const value = environment[`INPUT_${name.toUpperCase()}`] ?? '';
+    return value === '' ? null : value;
+  }
+
+  private readFailOn(value: string | undefined): FailOnThreshold {
+    if (value === undefined) {
+      return FailOnThreshold.error;
+    }
+    const threshold = Object.values(FailOnThreshold).find(
+      (candidate) => String(candidate) === value,
+    );
+    if (threshold === undefined) {
+      throw new ActionInputInvalidException('fail_on', value, Object.values(FailOnThreshold));
+    }
+    return threshold;
+  }
+
+  private readBoolean(name: string, value: string | undefined): boolean {
+    if (value === undefined) {
+      return false;
+    }
+    const spelling = value.toLowerCase();
+    if (!booleanSpellings.includes(spelling)) {
+      throw new ActionInputInvalidException(name, value, booleanSpellings);
+    }
+    return spelling === 'true';
+  }
+
+  private toNote(code: string, message: string, fix: string): IDiagnostic {
+    return {
+      code,
+      severity: DiagnosticSeverity.note,
+      message,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix,
+    };
+  }
+}

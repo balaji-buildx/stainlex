@@ -273,9 +273,9 @@ export default tseslint.config(
     },
   },
 
-  // The CLI's reporter is the one place that renders diagnostics, so it is where output belongs.
+  // The CLI's reporter and the action's are the places that render diagnostics, so output belongs there.
   {
-    files: ['apps/cli/src/services/*reporter*.ts'],
+    files: ['apps/cli/src/services/*reporter*.ts', 'apps/action/src/services/*reporter*.ts'],
     rules: {
       'no-console': 'off',
       'no-restricted-properties': ['error', processEnvRestriction],
@@ -361,7 +361,14 @@ export default tseslint.config(
   // Tooling that runs on Node before any bundler: config files and the repository scripts.
   // These print to a terminal, so `no-console` is their interface rather than a slip.
   {
-    files: ['**/*.config.js', '**/*.cjs', 'tools/**/*.{js,mjs}', 'eslint.config.mjs'],
+    files: [
+      '**/*.config.js',
+      '**/*.cjs',
+      'tools/**/*.{js,mjs}',
+      // The action's bundle and metadata scripts, run by its `pnpm build`.
+      'apps/action/tools/*.mjs',
+      'eslint.config.mjs',
+    ],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off', 'max-lines': 'off' },
   },
