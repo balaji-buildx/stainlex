@@ -422,9 +422,13 @@ anthropic-sdk-python v0.90.0 (commit `40155dac`) and anthropic-sdk-go v1.31.0 (c
 | `targets.python.options.python_version_range` | `>= 3.9` | `pyproject.toml:22@40155da` (`requires-python`) |
 | `targets.go.package_name` | `anthropic` | `client.go:3@80df704` |
 | `targets.go.module_path` | `github.com/anthropics/anthropic-sdk-go` | `go.mod:1@80df704` |
-| `targets.go.options.option_package_name` | `option` | `option/requestoption.go:3@80df704` |
-| `targets.go.options.client_name` | `Client` | `client.go:21@80df704`, `client.go:50@80df704` (`NewClient`) |
 | `targets.go.options.go_language_version` | `1.23.0` | `go.mod:3@80df704` |
+| `client_settings.python.default_http_limits` | `max_connections: 1000`, `max_keepalive_connections: 100` | `src/anthropic/_constants.py:11@40155da` |
+| `settings.python.license_classifier` | `License :: OSI Approved :: MIT License` | `pyproject.toml:38@40155da` |
+
+The two Python blocks outside `targets` sit where the TS derivation keeps its client settings: `client_settings.python`
+inside `client_settings`, and a new `settings` block after it. `keepalive_expiry` is left out: `_constants.py:11`
+sets no value for it.
 
 Left out, because no line states the value:
 
@@ -437,14 +441,13 @@ Left out, because no line states the value:
 - Go `code_style`, `enable_v2`, `union_property_getters`, `subtle_union_naming`, `remove_params_suffix`,
   `path_param_encoding`, `escape_html_in_json`, `nullable_map_items`, `back_compat_options_field_name`: each is a
   behaviour that would have to be inferred from generated code; no line states the flag.
-
-Outside the two sections and not added, though citable: `client_settings.python.default_http_limits`
-(`src/anthropic/_constants.py:11@40155da`, the stock 1000 and 100) and `settings.python.license_classifier`
-(`pyproject.toml:38@40155da`).
+- Go `option_package_name: option` (`option/requestoption.go:3@80df704`) and `client_name: Client`
+  (`client.go:21@80df704`, `client.go:50@80df704`): citable, but the Go writer does not honour them yet, so each
+  raises `Config/NotYetHonoured` (Error) and the Go parity build (task 635) would refuse. Restore them once the Go
+  writer honours them (coordinator ruling, 2026-11-14).
 
 The TS builds (adapted, refusal and compile) keep only the `typescript` target (`toTypeScriptOnlyConfig` in
 `parity-workspace.ts`): their workspace file gives only it an output path, and the CLI refuses an enabled target
 with none. So the TS output and `surface-differences.json` are unchanged; `parity.spec.ts` pins the file's SHA-256.
-Loaded with all three targets enabled, the config raises no `Config/UndocumentedKey`. It does raise
-`Config/NotYetHonoured` (Error) for `targets.go.options.option_package_name` and `client_name`, which the Go writer
-does not honour yet.
+Loaded with all three targets enabled, the config raises no `Config/UndocumentedKey` and no
+`Config/NotYetHonoured`.

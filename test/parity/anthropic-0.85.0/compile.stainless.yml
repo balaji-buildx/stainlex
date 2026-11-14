@@ -14,6 +14,17 @@ client_settings:
     api_key: { type: string, read_env: ANTHROPIC_API_KEY, auth: { security_scheme: ApiKeyAuth } }
   default_timeout: 600000
   default_headers: { anthropic-version: '2023-06-01' }
+  # Task 629: from anthropic-sdk-python v0.90.0 (40155da), as path:line@sha7.
+  python:
+    default_http_limits:
+      # src/anthropic/_constants.py:11@40155da (httpx.Limits(max_connections=1000, max_keepalive_connections=100))
+      max_connections: 1000
+      max_keepalive_connections: 100
+# Task 629: from anthropic-sdk-python v0.90.0 (40155da), as path:line@sha7.
+settings:
+  python:
+    # pyproject.toml:38@40155da ("License :: OSI Approved :: MIT License")
+    license_classifier: 'License :: OSI Approved :: MIT License'
 custom_casings:
   pdf: { initialism: true }
   json: { initialism: true }
@@ -319,6 +330,4 @@ targets:
     package_name: anthropic # client.go:3@80df704 (package anthropic)
     module_path: github.com/anthropics/anthropic-sdk-go # go.mod:1@80df704
     options:
-      option_package_name: option # option/requestoption.go:3@80df704 (package option)
-      client_name: Client # client.go:21@80df704 (type Client struct), client.go:50@80df704 (NewClient)
       go_language_version: '1.23.0' # go.mod:3@80df704 (go 1.23.0)
