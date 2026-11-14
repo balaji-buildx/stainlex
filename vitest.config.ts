@@ -20,7 +20,7 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.diff.spec.ts',
   'apps/cli/src/services/build-integrate.acceptance.spec.ts',
   'packages/targets/python/src/services/python-generated-tests.process.spec.ts',
-  'packages/repo/src/services/registry-fakes-spike.spec.ts',
+  'test/support/registry-fakes.spec.ts',
 ];
 
 /**
