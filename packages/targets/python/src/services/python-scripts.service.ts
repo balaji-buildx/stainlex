@@ -5,6 +5,7 @@ import { renderCiWorkflowLines } from '../constants/ci-workflow.constant.js';
 import {
   renderMockScriptLines,
   renderTestPreludeLines,
+  pydanticV1UnsupportedMinor,
   renderUvTestRunLines,
   renderValidatorFlags,
   ryeTestRunLines,
@@ -37,7 +38,8 @@ const shebangPrefix = '#!';
  * - `scripts/mock` runs Steady `@stdy/cli@0.22.1` with the SDK's query formats as validator flags (D103
  *   item 8); `scripts/test` starts it unless `TEST_API_BASE_URL` is set;
  * - the uv `scripts/test` runs the lowest and the highest supported Python under both Pydantic majors,
- *   skipping Pydantic 1 on the highest (`A scripts/test:67-69@40155da`);
+ *   skipping Pydantic 1 on the highest when that is 3.14 or later, where it is unsupported
+ *   (`A scripts/test:67-69@40155da`);
  * - `settings.file_header` heads every script as `#` comments, after the shebang (as the TypeScript
  *   target's scripts carry it). The observed scripts carry no banner, so the generated-file line is not
  *   written;
@@ -111,7 +113,11 @@ export class PythonScriptsService {
     const lowestMinor = this.pythonVersionRangeService.findLowestMinor(range);
     const highestMinor =
       this.pythonVersionRangeService.listSupportedMinors(range).at(-1) ?? lowestMinor;
-    return renderUvTestRunLines(`>=3.${lowestMinor}.0`, `>=3.${highestMinor}.0`);
+    return renderUvTestRunLines(
+      `>=3.${lowestMinor}.0`,
+      `>=3.${highestMinor}.0`,
+      highestMinor >= pydanticV1UnsupportedMinor,
+    );
   }
 
   /**

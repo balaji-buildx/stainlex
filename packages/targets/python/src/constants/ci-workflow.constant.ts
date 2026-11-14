@@ -41,6 +41,7 @@ const ryeSteps: ICiPackageManagerSteps = {
 /** The uv form's CI steps: UNCONFIRMED, since no observed uv SDK's CI file is pinned here. */
 const uvSteps: ICiPackageManagerSteps = {
   installStepLines: [
+    '      # Not observed in a Stainless SDK: stainlex wrote this uv install step itself',
     '      - name: Install uv',
     '        run: |',
     '          curl -LsSf https://astral.sh/uv/install.sh | sh',

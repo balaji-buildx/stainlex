@@ -141,13 +141,28 @@ describe('PythonScriptsService', () => {
     expect(testScript).toContain('UV_PYTHON="$PY_VERSION_MAX" run_tests "$@"');
   });
 
-  it('takes the loop bounds from python_version_range', () => {
+  it('takes the loop bounds from python_version_range and runs Pydantic v1 on every bound under a cap', () => {
     const testScript = requireContent(
       buildFiles(model, { useUv: true, pythonVersionRange: '>=3.10, <3.13' }),
       'scripts/test',
     );
 
     expect(testScript).toContain('PY_VERSION_MIN=">=3.10.0"\nPY_VERSION_MAX=">=3.12.0"\n');
+    expect(testScript).not.toContain('"$PY_VERSION_MAX" ]]');
+    expect(testScript).toContain(
+      '    echo "==> Running tests with Pydantic v1"\n' +
+        '    uv run --isolated --all-extras --group=pydantic-v1 pytest "$@"\n}',
+    );
+  });
+
+  it('skips Pydantic v1 on the highest Python only when that is 3.14, where it is unsupported', () => {
+    const testScript = requireContent(
+      buildFiles(model, { useUv: true, pythonVersionRange: '>=3.10' }),
+      'scripts/test',
+    );
+
+    expect(testScript).toContain('PY_VERSION_MIN=">=3.10.0"\nPY_VERSION_MAX=">=3.14.0"\n');
+    expect(testScript).toContain('if [[ "$UV_PYTHON" != "$PY_VERSION_MAX" ]]; then');
   });
 
   it('runs the Python tests with DEFER_PYDANTIC_BUILD off, in both forms', () => {

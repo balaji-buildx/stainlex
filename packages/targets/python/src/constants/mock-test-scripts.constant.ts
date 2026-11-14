@@ -31,8 +31,12 @@ export const renderValidatorFlags = (arrayFormat: string, nestedFormat: string):
  * `openapi_spec_url` line of `.stats.yml` (`A scripts/mock:7-18@40155da`). Steady runs in the foreground, or
  * with `--daemon` in the background, waiting up to 30 s for its health path (`A scripts/mock:23-52@40155da`,
  * `O scripts/mock:29-60@b90fe1f`). The port is `STAINLESS_MOCK_PORT`, else 4010 (`O scripts/mock:29@b90fe1f`).
- * O's embedded, gzipped copy of the spec is not written: stainlex has no spec URL to embed, and
- * `.stats.yml` carries none, so without an argument the script stops and says so.
+ * Three things in O's script are not written, and the omissions are UNCONFIRMED against Stainless's intent: the
+ * `--install` branch that only pre-fetches Steady (`O scripts/mock:7-10@b90fe1f`), the
+ * `STAINLESS_OPENAPI_SPEC_URL` fallback (`:15-16`) and the embedded, gzipped copy of the spec (`:18-23`). stainlex has
+ * no spec URL to embed and `.stats.yml` carries none, so without an argument the script stops and says so. That makes
+ * the generated CI `test` job fail until the customer adds `openapi_spec_url` to `.stats.yml` or sets
+ * `TEST_API_BASE_URL` (an open item, F22 scripts notes).
  *
  * @param validatorFlags - the Steady validator flags.
  * @returns the lines.
@@ -168,17 +172,50 @@ export const ryeTestRunLines: readonly string[] = [
 ];
 
 /**
+ * The newest Python minor Pydantic v1 does not support. The uv test run skips its Pydantic v1 pass on
+ * that Python alone (`A scripts/test:60,66-69@40155da`, which hardcodes `>=3.14.0`).
+ */
+export const pydanticV1UnsupportedMinor = 14;
+
+/**
+ * The Pydantic v1 pass of the uv `run_tests`. Under a range whose highest minor is
+ * `pydanticV1UnsupportedMinor` or later it is skipped on the highest Python (`A scripts/test:66-70@40155da`);
+ * under a lower cap Pydantic v1 supports every bound, so the pass always runs.
+ *
+ * @param isSkippedOnHighest - whether the highest Python bound is one Pydantic v1 does not support.
+ * @returns the lines.
+ */
+const renderPydanticV1PassLines = (isSkippedOnHighest: boolean): string[] =>
+  isSkippedOnHighest
+    ? [
+        '    # Pydantic v1 does not support the latest Python, so skip its tests there',
+        '    if [[ "$UV_PYTHON" != "$PY_VERSION_MAX" ]]; then',
+        '        echo "==> Running tests with Pydantic v1"',
+        '        uv run --isolated --all-extras --group=pydantic-v1 pytest "$@"',
+        '    fi',
+      ]
+    : [
+        '    echo "==> Running tests with Pydantic v1"',
+        '    uv run --isolated --all-extras --group=pydantic-v1 pytest "$@"',
+      ];
+
+/**
  * The uv form of the test runs: one pass per Python version, each under Pydantic 2 and then 1, with
- * Pydantic 1 skipped on the newest Python, which it does not support (`A scripts/test:57-85@40155da`).
- * With `UV_PYTHON` set the script runs once for it. The bounds carry a patch release so uv never
- * picks an alpha, beta or release candidate, as A's comment says (`:57-58`). `A --no-extra=mcp` is A's own
- * extra and is not written.
+ * Pydantic 1 skipped on the newest Python when that is one it does not support
+ * (`A scripts/test:57-85@40155da`). With `UV_PYTHON` set the script runs once for it. The bounds carry a
+ * patch release so uv never picks an alpha, beta or release candidate, as A's comment says (`:57-58`).
+ * `A --no-extra=mcp` is A's own extra and is not written.
  *
  * @param minPython - the lowest Python bound, such as `>=3.9.0`.
  * @param maxPython - the highest Python bound, such as `>=3.14.0`.
+ * @param isV1SkippedOnMax - whether `maxPython` is a Python Pydantic v1 does not support.
  * @returns the lines.
  */
-export const renderUvTestRunLines = (minPython: string, maxPython: string): string[] => [
+export const renderUvTestRunLines = (
+  minPython: string,
+  maxPython: string,
+  isV1SkippedOnMax: boolean,
+): string[] => [
   '# The bounds name a patch release so that uv does not pick an unstable (alpha, beta, rc) release',
   `PY_VERSION_MIN="${minPython}"`,
   `PY_VERSION_MAX="${maxPython}"`,
@@ -187,11 +224,7 @@ export const renderUvTestRunLines = (minPython: string, maxPython: string): stri
   '    echo "==> Running tests with Pydantic v2"',
   '    uv run --isolated --all-extras pytest "$@"',
   '',
-  '    # Pydantic v1 does not support the latest Python, so skip its tests there',
-  '    if [[ "$UV_PYTHON" != "$PY_VERSION_MAX" ]]; then',
-  '        echo "==> Running tests with Pydantic v1"',
-  '        uv run --isolated --all-extras --group=pydantic-v1 pytest "$@"',
-  '    fi',
+  ...renderPydanticV1PassLines(isV1SkippedOnMax),
   '}',
   '',
   '# If UV_PYTHON is already set, run the tests once',
