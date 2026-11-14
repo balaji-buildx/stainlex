@@ -14,6 +14,6 @@ export interface IReleasePullRequestPlan {
   readonly draft: IReviewRequestDraft;
   /** `CHANGELOG.md`, the manifest and each extra file, at `version`, for the head branch. */
   readonly files: readonly IOutputFile[];
-  /** `codeflow.reviewers`, asked only when the PR is opened. */
+  /** `codeflow.reviewers`; those the PR does not already ask are requested on publish. */
   readonly reviewers: readonly string[];
 }

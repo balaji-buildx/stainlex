@@ -76,6 +76,11 @@ describe('GithubGitHost pull requests', () => {
       'alice',
       'bob',
     ]);
+    expect(opened.reviewers).toEqual([]);
+    expect((await host.findReviewRequest(draft.head, draft.base))?.reviewers).toEqual([
+      'alice',
+      'bob',
+    ]);
   });
 
   it('raises ForgeRequestFailedException naming method, route and status on a 422', async () => {

@@ -94,6 +94,10 @@ describe('GitlabReviewRequestHost merge requests', () => {
     await host.requestReviewers(opened.id, ['bob', 'alice']);
 
     expect(api.listMergeRequests(projectPath)[0]?.reviewers).toEqual([alice, bob]);
+    expect((await host.findReviewRequest(draft.head, draft.base))?.reviewers).toEqual([
+      'alice',
+      'bob',
+    ]);
   });
 
   it('raises ForgeReviewerNotFoundException for a user name no account has', async () => {

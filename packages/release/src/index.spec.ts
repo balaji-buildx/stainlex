@@ -27,6 +27,7 @@ describe('@stainlex/release', () => {
       'ReleaseJsonService',
       'ReleaseManifestService',
       'ReleasePullRequestService',
+      'ReleaseTitleService',
       'VersionBump',
       'VersionInvalidException',
       'VersionRulesService',

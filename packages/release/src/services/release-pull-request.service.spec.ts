@@ -19,6 +19,7 @@ import { ExtraFilesUpdaterService } from './extra-files-updater.service.js';
 import { ReleaseJsonService } from './release-json.service.js';
 import { ReleaseManifestService } from './release-manifest.service.js';
 import { ReleasePullRequestService } from './release-pull-request.service.js';
+import { ReleaseTitleService } from './release-title.service.js';
 import { VersionRulesService } from './version-rules.service.js';
 
 const config: IReleaseConfig = {
@@ -92,11 +93,13 @@ beforeEach(async () => {
     apiBaseUrl: api.origin,
     uploadBaseUrl: api.origin,
   });
+  const versions = new VersionRulesService();
   service = new ReleasePullRequestService(host, {
-    versions: new VersionRulesService(),
+    versions,
     changelog: new ChangelogWriterService(clock),
     manifests,
     extraFiles: new ExtraFilesUpdaterService(json, new YamlSourceService()),
+    titles: new ReleaseTitleService(versions),
   });
   collector = new DiagnosticCollector(diagnosticCatalogue);
 });
@@ -123,6 +126,21 @@ const reviewerRequests = (): number =>
 async function editTitle(title: string): Promise<void> {
   await fake.send('PATCH', `${repoPath}/pulls/1`, { title });
 }
+
+/** A person rewrites the open release PR's body on the forge. */
+async function editBody(rewrite: (body: string) => string): Promise<void> {
+  const body = api.listPulls('o', 'r')[0]?.body ?? '';
+  await fake.send('PATCH', `${repoPath}/pulls/1`, { body: rewrite(body) });
+}
+
+const withoutMarker = (body: string): string =>
+  body.replace(/\n\n<!-- stainlex:computed-version \S+ -->$/, '');
+
+const markerMissing = 'Release/ComputedVersionMarkerMissing warning';
+
+/** The run's findings as `code severity`. */
+const listFindings = (): string[] =>
+  collector.list().map((finding) => `${finding.code} ${finding.severity}`);
 
 describe('ReleasePullRequestService', () => {
   it('opens the PR from next to the release branch with the title, body and reviewers', async () => {
@@ -241,16 +259,96 @@ describe('ReleasePullRequestService', () => {
     },
   );
 
-  it('reads a PR stainlex did not open by its changelog heading, so its own title is not an edit', async () => {
-    await fake.send('POST', `${repoPath}/pulls`, {
-      title: 'release: 1.2.4',
-      head: defaultHead,
-      base: 'main',
-      body: 'Automated Release PR\n---\n\n## 1.2.4 (2026-11-10)\n',
-    });
+  it('keeps an override whose heading is in the body when the marker is deleted, with a Warning', async () => {
+    await runRelease(sourceAt('1.2.3'));
+    await editTitle('release: 3.0.0');
+    await runRelease(sourceAt('1.2.3'));
+    await editBody(withoutMarker);
+
+    const version = await runRelease(sourceAt('1.2.3'));
+
+    expect(version).toBe('3.0.0');
+    expect(listFindings()).toEqual([markerMissing]);
+    expect(collector.list()[0]?.message).toContain('#1');
+    expect(api.listPulls('o', 'r')[0]?.body).toContain('<!-- stainlex:computed-version 1.3.0 -->');
+  });
+
+  it('drops the override with a Warning when the marker and the heading are both deleted', async () => {
+    await runRelease(sourceAt('1.2.3'));
+    await editTitle('release: 3.0.0');
+    await editBody(() => 'Rewritten by hand.');
+
+    const version = await runRelease(sourceAt('1.2.3'));
+
+    expect(version).toBe('1.3.0');
+    expect(api.listPulls('o', 'r')[0]?.title).toBe('release: 1.3.0');
+    expect(listFindings()).toEqual([markerMissing]);
+  });
+
+  it('warns rather than silently keeping a stale title when a break lands after the marker is lost', async () => {
+    await runRelease(sourceAt('1.3.0'));
+    await editBody(withoutMarker);
+
+    const version = await runRelease(
+      sourceAt('1.3.0', { commits: [commit('feat', 'a'), commit('fix', 'b', true)] }),
+    );
+
+    expect(version).toBe('1.4.0');
+    expect(listFindings()).toEqual([markerMissing]);
+    expect(collector.list()[0]?.message).toContain('released at 1.4.0');
+  });
+
+  it('recomputes with a Warning when the marker is lost and the title is untouched', async () => {
+    await runRelease(sourceAt('1.2.3'));
+    await editBody(withoutMarker);
 
     expect(await runRelease(sourceAt('1.2.3'))).toBe('1.3.0');
-    expect(collector.list()).toEqual([]);
+    expect(listFindings()).toEqual([markerMissing]);
+  });
+
+  it('raises Release/ExtraFileMissing and plans no PR when a listed extra file is not supplied', async () => {
+    const plan = await service.planPullRequest(sourceAt('1.2.3', { extraFiles: [] }), collector);
+
+    expect(plan).toBeNull();
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Release/ExtraFileMissing',
+        severity: 'error',
+        message: expect.stringContaining("'internal/version.go'") as string,
+      }),
+    ]);
+    expect(api.listRecordedRequests()).toEqual([]);
+  });
+
+  it('asks the reviewers again on the next run when the request failed after the PR opened', async () => {
+    api.scriptFailure({
+      method: 'POST',
+      path: `${repoPath}/pulls/1/requested_reviewers`,
+      status: 422,
+      message: 'Reviews may only be requested from collaborators.',
+    });
+    await expect(runRelease(sourceAt('1.2.3'))).rejects.toThrow();
+
+    await runRelease(sourceAt('1.2.3'));
+    await runRelease(sourceAt('1.2.3'));
+
+    expect(api.listPulls('o', 'r')).toHaveLength(1);
+    expect(api.listPulls('o', 'r')[0]?.requested_reviewers.map((user) => user.login)).toEqual([
+      'alice',
+      'bob',
+    ]);
+    expect(reviewerRequests()).toBe(2);
+  });
+
+  it('asks only the configured reviewers the PR does not ask yet', async () => {
+    await runRelease(sourceAt('1.2.3', { reviewers: ['alice'] }));
+    await runRelease(sourceAt('1.2.3', { reviewers: ['alice', 'bob'] }));
+
+    const reviewerBodies = api
+      .listRecordedRequests()
+      .filter((request) => request.path.endsWith('/requested_reviewers'))
+      .map((request) => request.bodyText);
+    expect(reviewerBodies).toEqual(['{"reviewers":["alice"]}', '{"reviewers":["bob"]}']);
   });
 
   it('starts a repository with no manifest at the first version and writes its manifest', async () => {

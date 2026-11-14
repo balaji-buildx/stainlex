@@ -29,8 +29,8 @@ export interface IReleasePullRequestSource {
   /** The current `CHANGELOG.md`, or `null` when the repository has none. */
   readonly changelog: string | null;
   /**
-   * The current content of each file the config's `extra-files` lists, by its path. The caller reads
-   * every listed file; a listed file absent here is not rendered.
+   * The current content of each file the config's `extra-files` lists, by its path. A listed file
+   * absent here raises `Release/ExtraFileMissing` (Error) and nothing is planned.
    */
   readonly extraFiles: readonly IOutputFile[];
 }

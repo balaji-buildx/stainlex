@@ -30,6 +30,12 @@ export const computedVersionMarker = 'stainlex:computed-version';
  */
 export const detectedBreaksHeading = '### Detected breaking changes';
 
+/**
+ * What a detected break's line says when its acknowledging ignore entry gives no reason. Stainlex's
+ * wording (UNCONFIRMED as anything Stainless wrote).
+ */
+export const missingBreakReason = 'no reason given';
+
 /** The changelog file a release PR updates (release workflow observed, §4). */
 export const changelogFileName = 'CHANGELOG.md';
 

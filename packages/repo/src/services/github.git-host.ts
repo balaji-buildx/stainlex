@@ -208,6 +208,7 @@ function toReviewRequest(pull: IGithubPullPayload): IReviewRequest {
     base: pull.base.ref,
     title: pull.title,
     body: pull.body ?? '',
+    reviewers: pull.requested_reviewers?.map((user) => user.login) ?? [],
   };
 }
 

@@ -8,4 +8,9 @@ export interface IReviewRequest extends IReviewRequestDraft {
   readonly id: string;
   /** Where a person opens the request, or `null` when the host has no web page (a local host). */
   readonly url: string | null;
+  /**
+   * The user names the request currently asks to review, in the host's order; empty on a host with
+   * no forge. A forge may drop a name once that person has reviewed (GitHub's `requested_reviewers`).
+   */
+  readonly reviewers: readonly string[];
 }

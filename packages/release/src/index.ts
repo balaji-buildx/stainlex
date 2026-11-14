@@ -30,6 +30,7 @@ export type { IManifestEntry, IReleaseManifest } from './interfaces/i-release-ma
 export type { IReleasePullRequestParts } from './interfaces/i-release-pull-request-parts.js';
 export type { IReleasePullRequestPlan } from './interfaces/i-release-pull-request-plan.js';
 export type { IReleasePullRequestSource } from './interfaces/i-release-pull-request-source.js';
+export type { IReleaseTitleContext } from './interfaces/i-release-title-context.js';
 export type { ISemanticVersion } from './interfaces/i-semantic-version.js';
 export type { IMaturityPosition } from './interfaces/i-maturity-position.js';
 export type { IVersionRules } from './interfaces/i-version-rules.js';
@@ -46,4 +47,5 @@ export { ReleaseDoctorService } from './services/release-doctor.service.js';
 export { ReleaseJsonService } from './services/release-json.service.js';
 export { ReleaseManifestService } from './services/release-manifest.service.js';
 export { ReleasePullRequestService } from './services/release-pull-request.service.js';
+export { ReleaseTitleService } from './services/release-title.service.js';
 export { VersionRulesService } from './services/version-rules.service.js';

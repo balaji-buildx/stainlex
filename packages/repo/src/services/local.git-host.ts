@@ -36,7 +36,12 @@ export class LocalGitHost implements IGitHost {
 
   /** @inheritdoc */
   openReviewRequest(draft: IReviewRequestDraft): Promise<IReviewRequest> {
-    const request: IReviewRequest = { ...draft, id: requestId(draft.head, draft.base), url: null };
+    const request: IReviewRequest = {
+      ...draft,
+      id: requestId(draft.head, draft.base),
+      url: null,
+      reviewers: [],
+    };
     this.requests.set(request.id, request);
     this.printLine(`No forge is configured, so '${draft.title}' stays local.`);
     this.printLine(`Branches: ${draft.head} (to merge) into ${draft.base}.`);

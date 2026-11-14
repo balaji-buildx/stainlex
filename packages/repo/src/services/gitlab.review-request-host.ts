@@ -212,5 +212,6 @@ function toReviewRequest(request: IGitlabMergeRequestPayload): IReviewRequest {
     base: request.target_branch,
     title: request.title,
     body: request.description ?? '',
+    reviewers: request.reviewers.map((user) => user.username),
   };
 }

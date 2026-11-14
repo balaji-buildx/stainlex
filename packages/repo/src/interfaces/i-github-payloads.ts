@@ -9,6 +9,12 @@ export interface IGithubPullBranchPayload {
   readonly ref: string;
 }
 
+/** A user (`simple-user`), as a pull request lists its requested reviewers. */
+export interface IGithubUserPayload {
+  /** The user name. */
+  readonly login: string;
+}
+
 /** A pull request, as `pulls/list`, `pulls/create` and `pulls/update` answer. */
 export interface IGithubPullPayload {
   /** The number shared with issues. */
@@ -23,6 +29,8 @@ export interface IGithubPullPayload {
   readonly head: IGithubPullBranchPayload;
   /** The branch merged into. */
   readonly base: IGithubPullBranchPayload;
+  /** The users asked to review; optional in both `pull-request` and `pull-request-simple`. */
+  readonly requested_reviewers?: readonly IGithubUserPayload[];
 }
 
 /** An issue comment, as `issues/list-comments`, `issues/create-comment` and `issues/update-comment` answer. */
