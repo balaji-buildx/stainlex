@@ -10,11 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+import { beforeEach } from 'vitest';
 
 import type { IPytestRun } from './i-pytest-run.js';
 
 import { EnvService, ToolchainService } from '../../../core/src/index.js';
 import {
+  describePrereleaseInterpreter,
   planPythonSeed,
   PYTHON_VERSION,
   renderInstallRequirements,
@@ -23,6 +25,24 @@ import {
 
 /** The repository root, where the seeded wheelhouse is. */
 export const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+
+/**
+ * Why the seeded {@link PYTHON_VERSION} interpreter cannot run Pydantic v2 work, or `null` when it is
+ * a final release (as with uv 0.10.2, which CI pins).
+ */
+export const prereleasePythonReason = describePrereleaseInterpreter(repositoryRoot, PYTHON_VERSION);
+
+/**
+ * The one gate for a prerelease seeded interpreter, registered in every process spec that imports
+ * this module: each Pydantic v2 case (its name says `Pydantic v2`) is skipped, visibly and with the
+ * reason, instead of failing at the first model. A final-release interpreter skips nothing, so the
+ * specs' strict PASSED assertions always run there.
+ */
+beforeEach((context) => {
+  if (prereleasePythonReason !== null && context.task.name.includes('Pydantic v2')) {
+    context.skip(prereleasePythonReason);
+  }
+});
 
 /** A venv's Python, by platform. */
 const venvPython = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python';

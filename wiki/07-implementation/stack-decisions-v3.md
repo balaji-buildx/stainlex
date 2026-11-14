@@ -20,7 +20,7 @@ Stainless and native `stainless.yml` migration. Version 3 adds the Python and Go
 | S1–S8 | As in [v2](stack-decisions-v2.md) | Unchanged |
 | S9 | Python toolchain manager | **uv**, with uv-managed Pythons at the lowest declared version and 3.14 |
 | S10 | Python formatter and type checker | **`@astral-sh/ruff-wasm-nodejs` 0.17.3** (exact), and **pyright 1.1.399** from npm |
-| S11 | Python second type checker | **mypy 1.17**, optional, from the seeded wheelhouse |
+| S11 | Python second type checker | **mypy 1.17**, required (amended 2026-11-14, see below), from the seeded wheelhouse |
 | S12 | Go toolchain | **Go**: the fixture's `go` directive version, plus **1.27.3**, with `gofmt` and `go vet` |
 
 ---

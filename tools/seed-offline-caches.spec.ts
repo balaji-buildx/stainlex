@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
 import {
@@ -18,10 +18,12 @@ import {
 } from './seed-go-modules.mjs';
 import {
   computePythonCacheKey,
+  describePrereleaseInterpreter,
   planPythonSeed,
   renderInstallRequirements,
   requirePythonWheelhouse,
   resolvePythonEnvironment,
+  resolveUvExecutable,
   seedCommand as pythonSeedCommand,
 } from './seed-python-wheelhouse.mjs';
 
@@ -42,7 +44,7 @@ describe('parsePins and computeCacheKey', () => {
 
 describe('planPythonSeed', () => {
   const scratch = join(repositoryRoot, '..', 'scratch-py');
-  const plan = planPythonSeed(repositoryRoot, scratch);
+  const plan = planPythonSeed(repositoryRoot, scratch, undefined, 'uv 0.10.2');
 
   it('pins pydantic v1 and v2 separately, downloading each pin on its own', () => {
     const pins = plan.requirementFiles.map((file) => file.content);
@@ -102,11 +104,26 @@ describe('planPythonSeed', () => {
   });
 
   it('gives a different cache key per platform and per architecture', () => {
-    const windows = computePythonCacheKey(repositoryRoot, { platform: 'win32', arch: 'x64' });
-    const linux = computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' });
-    const linuxArm = computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'arm64' });
+    const uvVersion = 'uv 0.10.2';
+    const windows = computePythonCacheKey(
+      repositoryRoot,
+      { platform: 'win32', arch: 'x64' },
+      uvVersion,
+    );
+    const linux = computePythonCacheKey(
+      repositoryRoot,
+      { platform: 'linux', arch: 'x64' },
+      uvVersion,
+    );
+    const linuxArm = computePythonCacheKey(
+      repositoryRoot,
+      { platform: 'linux', arch: 'arm64' },
+      uvVersion,
+    );
     expect(new Set([windows, linux, linuxArm]).size).toBe(3);
-    expect(computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' })).toBe(linux);
+    expect(
+      computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' }, uvVersion),
+    ).toBe(linux);
   });
 
   it('gives a different cache key per uv release, which decides the interpreter builds', () => {
@@ -233,6 +250,35 @@ describe('an offline miss', () => {
     writeFileSync(join(emptyRoot, 'tools/seeds/go-modules.txt'), 'example.com/m@v1.0.0\n');
     expect(() => requirePythonWheelhouse(emptyRoot)).toThrow(pythonSeedCommand);
     expect(() => requireGoModuleCache(emptyRoot)).toThrow(goSeedCommand);
+  });
+
+  it('names uv with Toolchain/NotFound, not a raw spawn failure, when the uv it resolves is missing', () => {
+    vi.stubEnv('STAINLEX_TOOLCHAIN_UV', join(cacheDirectory, 'no-such-uv'));
+    try {
+      expect(resolveUvExecutable()).toBe(join(cacheDirectory, 'no-such-uv'));
+      expect(() => requirePythonWheelhouse(repositoryRoot)).toThrow(
+        'Toolchain/NotFound: uv was not found. Set STAINLEX_TOOLCHAIN_UV',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('finds a prerelease seeded interpreter by its directory name, and names the fix', () => {
+    const interpreterDirectory = join(cacheDirectory, '.cache/uv-python');
+    mkdirSync(join(interpreterDirectory, 'cpython-3.9.23-windows-x86_64-none'), {
+      recursive: true,
+    });
+    mkdirSync(join(interpreterDirectory, 'cpython-3.14.0rc1-windows-x86_64-none'));
+    expect(describePrereleaseInterpreter(cacheDirectory, '3.9')).toBeNull();
+    expect(describePrereleaseInterpreter(cacheDirectory, '3.14')).toBe(
+      'the seeded cpython-3.14.0rc1-windows-x86_64-none is a prerelease that Pydantic v2 cannot run on: upgrade uv, then rerun `pnpm seed:python`',
+    );
+    rmSync(join(interpreterDirectory, 'cpython-3.14.0rc1-windows-x86_64-none'), {
+      recursive: true,
+    });
+    mkdirSync(join(interpreterDirectory, 'cpython-3.14.3-windows-x86_64-none'));
+    expect(describePrereleaseInterpreter(cacheDirectory, '3.14')).toBeNull();
   });
 
   it('names the Python seed while either the wheelhouse or the interpreters are unseeded', () => {

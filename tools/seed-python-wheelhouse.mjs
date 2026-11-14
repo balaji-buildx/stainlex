@@ -25,13 +25,14 @@
 //
 // Usage: node tools/seed-python-wheelhouse.mjs      (or `pnpm seed:python`)
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { captureStep, loadPins, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
+import { loadPins, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
 
 /** The pnpm script that seeds this cache, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:python';
@@ -81,14 +82,42 @@ function describeSeedTarget(host, uvVersion) {
 }
 
 /**
- * Asks the uv on `PATH`, the one the seed runs, for its version.
+ * The variable `@stainlex/core`'s `ToolchainService` reads uv from. The seed tools cannot import the
+ * core (CI computes this key before `pnpm build`), so the seed resolves uv the same way: this
+ * variable when set, otherwise `uv` on `PATH`.
+ */
+const uvToolchainVariable = 'STAINLEX_TOOLCHAIN_UV';
+
+/**
+ * Resolves the uv the seed runs and the cache key describes, as `ToolchainService` does.
+ *
+ * @returns {string} `STAINLEX_TOOLCHAIN_UV` when set, otherwise `uv`, found on `PATH` when spawned.
+ */
+export function resolveUvExecutable() {
+  const override = process.env[uvToolchainVariable];
+  return override === undefined || override === '' ? 'uv' : override;
+}
+
+/**
+ * Asks a uv for its version.
  *
  * @param {string} repositoryRoot - the stainlex checkout, where uv runs.
+ * @param {string} uvExecutable - the uv to ask.
  * @returns {string} what `uv --version` prints, such as `uv 0.10.2`.
- * @throws {Error} when uv cannot run.
+ * @throws {Error} a `Toolchain/NotFound` line, as `ToolchainService` words it, when uv cannot run.
  */
-function readUvVersion(repositoryRoot) {
-  return captureStep({ command: 'uv', args: ['--version'], cwd: repositoryRoot }).trim();
+function readUvVersion(repositoryRoot, uvExecutable) {
+  const outcome = spawnSync(uvExecutable, ['--version'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (outcome.error !== undefined || outcome.status !== 0) {
+    throw new Error(
+      `Toolchain/NotFound: uv was not found. Set ${uvToolchainVariable} to its executable or put it on PATH. Install uv from https://astral.sh/uv.`,
+    );
+  }
+  return outcome.stdout.trim();
 }
 
 /**
@@ -98,13 +127,14 @@ function readUvVersion(repositoryRoot) {
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
- * @param {string} [uvVersion] - what `uv --version` prints; defaults to asking the uv on `PATH`.
+ * @param {string} [uvVersion] - what `uv --version` prints; defaults to asking the uv
+ *   `resolveUvExecutable` names.
  * @returns {string} the 64-character hex key.
  */
 export function computePythonCacheKey(
   repositoryRoot,
   host = currentHost(),
-  uvVersion = readUvVersion(repositoryRoot),
+  uvVersion = readUvVersion(repositoryRoot, resolveUvExecutable()),
 ) {
   return loadPins(join(repositoryRoot, pinFile), describeSeedTarget(host, uvVersion)).cacheKey;
 }
@@ -133,6 +163,33 @@ export function resolvePythonEnvironment(repositoryRoot) {
 }
 
 /**
+ * Finds a prerelease build among the seeded interpreters of one Python version, by uv's directory
+ * name (`cpython-3.14.0rc1-<platform>`). An old uv offers only a release candidate for a new minor,
+ * and pydantic 2.12 cannot define a model on 3.14.0rc1 (its `typing._eval_type` lacks
+ * `prefer_fwd_module`), so the specs skip what needs Pydantic v2 there instead of failing.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @param {string} version - the Python version, such as `3.14`.
+ * @returns {string | null} why the seeded interpreter cannot run Pydantic v2 work, naming the fix, or
+ *   `null` when it is a final release or not seeded.
+ */
+export function describePrereleaseInterpreter(repositoryRoot, version) {
+  const directory = join(repositoryRoot, interpreterCache);
+  const prereleaseName = new RegExp(
+    `^cpython-${version.replace('.', '\\.')}\\.\\d+(?:a|b|rc)\\d+-`,
+    'u',
+  );
+  const prerelease = existsSync(directory)
+    ? readdirSync(directory)
+        .sort()
+        .find((name) => prereleaseName.test(name))
+    : undefined;
+  return prerelease === undefined
+    ? null
+    : `the seeded ${prerelease} is a prerelease that Pydantic v2 cannot run on: upgrade uv, then rerun \`${seedCommand}\``;
+}
+
+/**
  * Plans one hash-checked, dependency-free download of one pin on one interpreter.
  *
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedFile} requirementFile - the pin's file.
@@ -142,7 +199,7 @@ export function resolvePythonEnvironment(repositoryRoot) {
  */
 function planDownload(requirementFile, interpreter, repositoryRoot) {
   return {
-    command: 'uv',
+    command: resolveUvExecutable(),
     args: [
       'run',
       '--no-project',
@@ -174,11 +231,12 @@ function planDownload(requirementFile, interpreter, repositoryRoot) {
  * @param {string} scratchDirectory - where the per-pin requirement files are written during the seed.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
+ * @param {string} [uvVersion] - what `uv --version` prints; defaults to asking the uv the seed runs.
  * @returns {import('./interfaces/seed-plan.interface.ts').IPythonSeedPlan} the caches, their key, the
  *   interpreter install, one hash-checked download per pin and interpreter, and the flags every
  *   offline install adds.
  */
-export function planPythonSeed(repositoryRoot, scratchDirectory, host = currentHost()) {
+export function planPythonSeed(repositoryRoot, scratchDirectory, host = currentHost(), uvVersion) {
   const wheelhouseDirectory = join(repositoryRoot, wheelhouseCache);
   const { pins } = loadPins(join(repositoryRoot, pinFile));
   const requirementFiles = pins.map((pin, index) => ({
@@ -189,10 +247,10 @@ export function planPythonSeed(repositoryRoot, scratchDirectory, host = currentH
     wheelhouseDirectory,
     interpreterDirectory: join(repositoryRoot, interpreterCache),
     interpreters: PYTHON_INTERPRETERS,
-    cacheKey: computePythonCacheKey(repositoryRoot, host),
+    cacheKey: computePythonCacheKey(repositoryRoot, host, uvVersion),
     requirementFiles,
     interpreterInstallCommand: {
-      command: 'uv',
+      command: resolveUvExecutable(),
       args: [
         'python',
         'install',

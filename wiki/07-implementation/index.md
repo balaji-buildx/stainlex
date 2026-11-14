@@ -16,7 +16,7 @@ Stainless and native `stainless.yml` migration, is built. Pages are **versioned*
 | [Phase 1 task plans](phase-1/index.md) | The task-level, test-first plans for M0: foundations (tasks 1–5) and generation (tasks 6–11). |
 | [Conventions](conventions/index.md) | Code and naming conventions adopted from Amethyst. They govern the generator's source, not the SDKs it writes. |
 | [Architecture v2](architecture-v2.md) | **Current.** Packages and the downward dependency rule, the composition root, the writer registry, the ports, hashes versus cache keys, and the failure modes designed out. |
-| [Stack decisions v3](stack-decisions-v3.md) | **Current.** S9–S12, the phase 2 toolchain: uv, ruff WASM 0.17.3 and pyright 1.1.399, optional mypy 1.17, and Go with gofmt and `go vet`. S1–S8 stay in v2. |
+| [Stack decisions v3](stack-decisions-v3.md) | **Current.** S9–S12, the phase 2 toolchain: uv, ruff WASM 0.17.3 and pyright 1.1.399, mypy 1.17 (required from 2026-11-14), and Go with gofmt and `go vet`. S1–S8 stay in v2. |
 | [Stack decisions v2](stack-decisions-v2.md) | Superseded by v3, which adds S9–S12. S1–S8 remain current and are carried by reference. |
 | [Architecture v1](architecture-v1.md) | Superseded by v2. Kept for the record; it used "IR" and "emitter". |
 | [Stack decisions v1](stack-decisions-v1.md) | Superseded by v2. Kept for the record. |

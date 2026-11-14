@@ -8,8 +8,8 @@ description: >-
 inputs:
   python-wheelhouse:
     description: >-
-      `true` to restore (and on a miss, seed) the offline Python wheelhouse, which only the Python e2e
-      skeleton installs from.
+      `true` to restore (and on a miss, seed) the offline Python wheelhouse and the seeded interpreters,
+      which the Python process specs, `check:toolchains` and the Python e2e skeleton read.
     default: 'false'
 
 runs:

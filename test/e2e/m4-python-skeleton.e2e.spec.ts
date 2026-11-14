@@ -24,6 +24,7 @@ import {
 import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import {
+  describePrereleaseInterpreter,
   planPythonSeed,
   PYTHON_VERSION,
   renderInstallRequirements,
@@ -44,7 +45,8 @@ import {
  *   TypeScript run over them, are untouched.
  * - The driver's Python is a uv virtual environment on the seeded {@link PYTHON_VERSION} interpreter
  *   (`.cache/uv-python`, through `resolvePythonEnvironment`), with every pinned wheel installed from
- *   the seeded wheelhouse alone (`--offline --no-index --require-hashes`, task 324). It reaches the `python` toolchain through `STAINLEX_TOOLCHAIN_PYTHON`.
+ *   the seeded wheelhouse alone (`--offline --no-index --require-hashes`, task 324). It reaches the
+ *   `python` toolchain through `STAINLEX_TOOLCHAIN_PYTHON`.
  * - A machine without a seeded wheelhouse fails here, naming `pnpm seed:python`; one without uv
  *   fails with `Toolchain/NotFound`, never a raw spawn error.
  * - `pnpm check` runs it on {@link PYTHON_VERSION} under Pydantic v2. A `pnpm check:matrix` cell
@@ -61,6 +63,16 @@ const pythonVersion = matrixPythonVersion === '' ? PYTHON_VERSION : matrixPython
 
 /** The matrix cell's Pydantic major, or by default v2. */
 const pydanticMajor = readEnvironmentVariable('STAINLEX_MATRIX_PYDANTIC') === '1' ? 1 : 2;
+
+/** Why this cell cannot run: Pydantic v2 on a prerelease seeded interpreter; otherwise `null`. */
+const prereleaseReason =
+  pydanticMajor === 2 ? describePrereleaseInterpreter(repositoryRoot, pythonVersion) : null;
+
+/** The title of the conformance case, carrying the skip reason when there is one. */
+const bothHalvesTitle =
+  prereleaseReason === null
+    ? 'runs both halves, and both pass'
+    : `runs both halves, and both pass (skipped: ${prereleaseReason})`;
 
 /** The variable the toolchain service reads the `python` executable from. */
 const pythonToolchainVariable = 'STAINLEX_TOOLCHAIN_PYTHON';
@@ -100,12 +112,12 @@ function layOutConformanceDirectories(): Record<
  * @returns the environment's Python executable.
  */
 async function installDriverPython(): Promise<string> {
+  const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
   requirePythonWheelhouse(repositoryRoot);
   const environmentDirectory = join(scratchRoot, 'venv');
   const requirementsPath = join(scratchRoot, 'requirements.txt');
   writeFileSync(requirementsPath, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, scratchRoot);
-  const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
   const created = await runTool(
     uv,
     ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, environmentDirectory],
@@ -153,7 +165,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
     vi.unstubAllEnvs();
   });
 
-  it('runs both halves, and both pass', () => {
+  it.skipIf(prereleaseReason !== null)(bothHalvesTitle, () => {
     expect(report.results.map(({ id }) => id)).toEqual([
       'f10-acceptance-1-a',
       'f10-acceptance-1-b',

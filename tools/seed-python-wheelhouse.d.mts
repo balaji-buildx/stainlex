@@ -17,6 +17,15 @@ export const PYTHON_INTERPRETERS: readonly IPythonInterpreter[];
 /** The Python the skeleton's e2e and the process specs run on by default: the highest seeded. */
 export const PYTHON_VERSION: string;
 
+/** The uv the seed runs and the key describes: `STAINLEX_TOOLCHAIN_UV` when set, otherwise `uv`. */
+export function resolveUvExecutable(): string;
+
+/** Why the seeded interpreter of a version is a prerelease Pydantic v2 cannot run on, or `null`. */
+export function describePrereleaseInterpreter(
+  repositoryRoot: string,
+  version: string,
+): string | null;
+
 /** The variables that make uv use only the seeded interpreters. */
 export function resolvePythonEnvironment(repositoryRoot: string): ISeedEnvironment;
 
@@ -25,6 +34,7 @@ export function planPythonSeed(
   repositoryRoot: string,
   scratchDirectory: string,
   host?: ISeedHost,
+  uvVersion?: string,
 ): IPythonSeedPlan;
 
 /** Computes the cache key: the pins plus platform, architecture, interpreters, their ABIs, pip and uv. */
