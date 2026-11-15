@@ -4,7 +4,7 @@ import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex
 import { hostedServiceActionInputs } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
-import { gitlabCiVariable } from '../constants/gitlab-ci.constant.js';
+import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -57,7 +57,7 @@ export class ActionInputService {
    * @throws ActionInputInvalidException when `fail_on`, `guess_config`,
    *   `multiple_commit_messages` or `make_comment` has a value outside its set.
    * @remarks
-   * Under GitLab CI an input is also read from the bare upper-case variable of its name (`OAS_PATH`),
+   * Under GitLab CI an input is also read from its prefixed upper-case variable (`STAINLEX_OAS_PATH`),
    * which is how the GitLab template passes inputs; `INPUT_*` wins when both are set.
    */
   readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
@@ -156,14 +156,15 @@ export class ActionInputService {
   }
 
   /**
-   * Reads one input: `INPUT_<NAME>`, else under GitLab CI the bare `<NAME>`. The bare name is read
-   * only there because names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary variables
-   * elsewhere. An empty value is unset.
+   * Reads one input: `INPUT_<NAME>`, else under GitLab CI `STAINLEX_<NAME>`. A bare name is never read:
+   * names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary project variables. An empty value is unset.
    */
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
     const upperName = name.toUpperCase();
     const inputValue = environment[`INPUT_${upperName}`] ?? '';
-    const bareValue = this.isGitlabCi(environment) ? (environment[upperName] ?? '') : '';
+    const bareValue = this.isGitlabCi(environment)
+      ? (environment[`${gitlabInputVariablePrefix}${upperName}`] ?? '')
+      : '';
     const value = inputValue === '' ? bareValue : inputValue;
     return value === '' ? null : value;
   }

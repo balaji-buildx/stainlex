@@ -24,7 +24,7 @@ export const previewModeInputs: readonly string[] = [
  * The marker that names the preview's one comment on a pull or merge request, so every run updates
  * it in place (`IReviewRequestHost.upsertComment`). The comment renderer (588) reuses it.
  */
-export const previewCommentMarker = 'stainlex:preview-comment';
+export const previewCommentMarker = 'stainlex:preview';
 
 /** The comment document, written into the preview's output directory (F40, M6 design §3.2.9). */
 export const previewCommentFileName = 'preview-comment.json';

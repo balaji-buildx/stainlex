@@ -10,6 +10,14 @@
 /** The variable GitLab sets to `true` in every CI job; the action's switch to GitLab behaviour. UNCONFIRMED. */
 export const gitlabCiVariable = 'GITLAB_CI';
 
+/**
+ * The prefix of the variables that carry the action's inputs under GitLab CI: `oas_path` is
+ * `STAINLEX_OAS_PATH`. Stainlex's own choice, UNCONFIRMED against any GitLab convention: a bare
+ * `BRANCH` or `ORG` is an ordinary project variable, and GitLab injects project, group and instance
+ * variables into every job, so a bare name could silently become an input.
+ */
+export const gitlabInputVariablePrefix = 'STAINLEX_';
+
 /** The checkout's directory, where the action runs. UNCONFIRMED. */
 export const gitlabProjectDirectoryVariable = 'CI_PROJECT_DIR';
 
@@ -28,7 +36,12 @@ export const gitlabSourceBranchVariable = 'CI_MERGE_REQUEST_SOURCE_BRANCH_NAME';
 /** The merge request's target branch, the preview's base. Set on a merge request pipeline. UNCONFIRMED. */
 export const gitlabTargetBranchVariable = 'CI_MERGE_REQUEST_TARGET_BRANCH_NAME';
 
-/** The commit message of the pipeline's commit: build mode's loop guard reads it where GitHub has an event file. UNCONFIRMED. */
+/**
+ * The commit message of the pipeline's commit: build mode's loop guard reads it under GitLab CI,
+ * where GitHub has an event file. UNCONFIRMED, and the risk is named: that it holds the FULL message
+ * (the trailers are at the end), not only the title. If it were the title alone the guard would never
+ * match and the build job, which pushes, would run on its own commit again and again.
+ */
 export const gitlabCommitMessageVariable = 'CI_COMMIT_MESSAGE';
 
 /**

@@ -1,6 +1,6 @@
 // Renders the GitLab CI template (F40 "GitLab"; M6b task 594) that `generate-action-metadata.mjs`
 // writes to `dist/gitlab/stainlex.gitlab-ci.yml`. The upper-case variables are the action's inputs
-// (`oas_path` is `OAS_PATH`), read by the entry files under GitLab CI; each is declared empty, and an
+// (`oas_path` is `STAINLEX_OAS_PATH`; the prefix is stainlex's choice, see `gitlabInputVariablePrefix`), read by the entry files under GitLab CI; each is declared empty, and an
 // empty variable is an unset input, so an untouched template sets nothing.
 //
 // UNCONFIRMED, none of it a pinned read of GitLab's documentation (this task had no network):
@@ -22,6 +22,8 @@ const header = [
   '# stainlex on GitLab CI (F40). Include this file from the API repository, set STAINLEX_ACTION_DIR to',
   "# the directory of the published action's `dist/`, and give the jobs a GITLAB_TOKEN CI/CD variable with",
   '# the `api` scope (the merge request note is posted with it; a CI job token is not used).',
+  '# Every input is the variable STAINLEX_<NAME> (oas_path is STAINLEX_OAS_PATH): the prefix keeps a project',
+  '# variable such as BRANCH from ever becoming an input. It is a stainlex choice.',
   '#',
   '# Modes with a job: build, preview. The merge job (task 590) and the release job (task 591) are added',
   '# here when those modes land. Spec polling (sync) is GitHub-only today and has no job.',
@@ -58,7 +60,7 @@ export function renderGitlabTemplate(honouredInputs) {
   const inputVariables = honouredInputs
     .map(({ name }) => name)
     .filter((name) => !gitlabTemplateOmittedInputs.includes(name))
-    .map((name) => `  ${name.toUpperCase()}: ""`);
+    .map((name) => `  STAINLEX_${name.toUpperCase()}: ""`);
   const previewDirectory = 'stainlex-preview';
   const target = '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME';
   const jobs = [
@@ -68,7 +70,7 @@ export function renderGitlabTemplate(honouredInputs) {
         rules: ['$CI_PIPELINE_SOURCE == "merge_request_event"'],
         variables: [
           ['GIT_DEPTH', '0'],
-          ['OUTPUT_DIR', previewDirectory],
+          ['STAINLEX_OUTPUT_DIR', previewDirectory],
         ],
         script: [
           `git fetch origin "+refs/heads/${target}:refs/heads/${target}"`,

@@ -96,6 +96,9 @@ export class BuildModeService implements IActionModeRunner {
   private async readHeadCommitMessage(environment: NodeJS.ProcessEnv): Promise<string | null> {
     const eventPath = environment[eventPathVariable] ?? '';
     if (eventPath === '') {
+      if (!this.actionInputService.isGitlabCi(environment)) {
+        return null;
+      }
       const commitMessage = environment[gitlabCommitMessageVariable] ?? '';
       return commitMessage === '' ? null : commitMessage;
     }

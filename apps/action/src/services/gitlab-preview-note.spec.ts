@@ -48,7 +48,7 @@ describe('the preview entrypoint under GitLab CI (M6b task 594)', () => {
       CI_MERGE_REQUEST_SOURCE_BRANCH_NAME: 'add-note',
       CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'main',
       GITLAB_TOKEN: 'glpat-fixture',
-      OUTPUT_DIR: join(root, 'preview'),
+      STAINLEX_OUTPUT_DIR: join(root, 'preview'),
       ...extra,
     };
   }
@@ -112,18 +112,18 @@ describe('the preview entrypoint under GitLab CI (M6b task 594)', () => {
     expect(writes.every(({ headers }) => headers['private-token'] === 'glpat-fixture')).toBe(true);
   });
 
-  it('posts nothing under MAKE_COMMENT=false, and the build still passes', async () => {
-    const outcome = await runPreview({ MAKE_COMMENT: 'false' });
+  it('posts nothing under STAINLEX_MAKE_COMMENT=false, and the build still passes', async () => {
+    const outcome = await runPreview({ STAINLEX_MAKE_COMMENT: 'false' });
 
     expect(outcome.exitCode).toBe(ActionExitCode.success);
     expect(api.listNotes(projectPath, 1)).toEqual([]);
     expect(outcome.reported.map(({ code }) => code)).not.toContain('Action/InputNotUsed');
   });
 
-  it('notes that GITHUB_TOKEN is not used, pointing at GITLAB_TOKEN, and a hosted-service variable is ignored with a Note', async () => {
+  it('notes that STAINLEX_GITHUB_TOKEN is not used, pointing at GITLAB_TOKEN, and a hosted-service variable is ignored with a Note', async () => {
     const outcome = await runPreview({
-      GITHUB_TOKEN: 'ghs_secret',
-      [hostedStainlessApiKeyInput.toUpperCase()]: 'set',
+      STAINLEX_GITHUB_TOKEN: 'ghs_secret',
+      [`STAINLEX_${hostedStainlessApiKeyInput.toUpperCase()}`]: 'set',
     });
 
     const notes = outcome.reported.map(({ code, message }) => [code, message]);
@@ -136,9 +136,24 @@ describe('the preview entrypoint under GitLab CI (M6b task 594)', () => {
   });
 
   it('notes every other set input preview does not use, as on GitHub', async () => {
-    const outcome = await runPreview({ COMMIT_MESSAGE: 'feat: x' });
+    const outcome = await runPreview({ STAINLEX_COMMIT_MESSAGE: 'feat: x' });
 
     expect(outcome.reported.map(({ code }) => code)).toEqual(['Action/InputNotUsed']);
+  });
+
+  it('ignores a bare project variable such as BRANCH or ORG, with no Note and no effect', async () => {
+    const outcome = await runPreview({
+      BRANCH: 'release',
+      ORG: 'acme',
+      PROJECT: 'api',
+      OUTPUT_DIR: 'elsewhere',
+      FAIL_ON: 'sometimes',
+      [hostedStainlessApiKeyInput.toUpperCase()]: 'set',
+    });
+
+    expect(outcome.exitCode).toBe(ActionExitCode.success);
+    expect(outcome.reported).toEqual([]);
+    expect(api.listNotes(projectPath, 1)).toHaveLength(1);
   });
 
   it('fails with invalid usage, and posts nothing, when GITLAB_TOKEN is not set', async () => {

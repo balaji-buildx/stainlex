@@ -82,8 +82,8 @@ describe('the GitLab CI template', () => {
     expect(text).toMatch(/release job \(task 591\)/);
   });
 
-  it('names only upper-case variables that are declared inputs, plus GitLab’s own and the action path', () => {
-    const declared = honouredActionInputs.map(({ name }) => name.toUpperCase());
+  it('names only STAINLEX_-prefixed upper-case variables that are declared inputs, plus GitLab’s own and the action path', () => {
+    const declared = honouredActionInputs.map(({ name }) => `STAINLEX_${name.toUpperCase()}`);
     const own = ['STAINLEX_ACTION_DIR', 'GIT_DEPTH'];
     const named = [
       ...Object.keys(template.variables),
@@ -92,7 +92,13 @@ describe('the GitLab CI template', () => {
 
     expect(named.filter((name) => !declared.includes(name) && !own.includes(name))).toEqual([]);
     expect(Object.keys(template.variables)).toEqual(
-      expect.arrayContaining(['OAS_PATH', 'CONFIG_PATH', 'FAIL_ON', 'MAKE_COMMENT', 'OUTPUT_DIR']),
+      expect.arrayContaining([
+        'STAINLEX_OAS_PATH',
+        'STAINLEX_CONFIG_PATH',
+        'STAINLEX_FAIL_ON',
+        'STAINLEX_MAKE_COMMENT',
+        'STAINLEX_OUTPUT_DIR',
+      ]),
     );
   });
 
@@ -108,10 +114,10 @@ describe('the GitLab CI template', () => {
     const names = Object.keys(template.variables);
 
     hostedServiceActionInputs.forEach((name) => {
-      expect(names).not.toContain(name.toUpperCase());
+      expect(names).not.toContain(`STAINLEX_${name.toUpperCase()}`);
     });
-    expect(names).not.toContain('SPEC_URL');
-    expect(names).not.toContain('GITHUB_TOKEN');
+    expect(names).not.toContain('STAINLEX_SPEC_URL');
+    expect(names).not.toContain('STAINLEX_GITHUB_TOKEN');
   });
 
   it('runs preview on merge request pipelines only, with full history and its output kept as an artefact', () => {
@@ -122,7 +128,9 @@ describe('the GitLab CI template', () => {
     ]);
     expect(preview?.variables?.GIT_DEPTH).toBe('0');
     expect(preview?.script.join('\n')).toContain('CI_MERGE_REQUEST_TARGET_BRANCH_NAME');
-    expect(preview?.artifacts?.paths).toEqual([`${preview?.variables?.OUTPUT_DIR ?? ''}/`]);
+    expect(preview?.artifacts?.paths).toEqual([
+      `${preview?.variables?.STAINLEX_OUTPUT_DIR ?? ''}/`,
+    ]);
     expect(preview?.artifacts?.when).toBe('always');
   });
 

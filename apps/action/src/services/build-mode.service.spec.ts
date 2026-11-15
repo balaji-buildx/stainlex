@@ -121,13 +121,23 @@ describe('BuildModeService', () => {
     expect(core.requests).toHaveLength(1);
   });
 
-  it('reads the head commit message from GitLab’s CI_COMMIT_MESSAGE when no event file is named', async () => {
+  it('under GitLab CI reads the head commit message from CI_COMMIT_MESSAGE, and skips a message that carries all three trailers', async () => {
     const skipped = await service.run(createInputs(), {
+      GITLAB_CI: 'true',
       [gitlabCommitMessageVariable]: generatedMessage,
     });
-    await service.run(createInputs(), { [gitlabCommitMessageVariable]: 'feat: add an endpoint' });
+    await service.run(createInputs(), {
+      GITLAB_CI: 'true',
+      [gitlabCommitMessageVariable]: 'feat: add an endpoint',
+    });
 
     expect(skipped).toEqual({ diagnostics: [], error: null });
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('reads CI_COMMIT_MESSAGE only under GitLab CI', async () => {
+    await service.run(createInputs(), { [gitlabCommitMessageVariable]: generatedMessage });
+
     expect(core.requests).toHaveLength(1);
   });
 
