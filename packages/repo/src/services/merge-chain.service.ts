@@ -60,7 +60,8 @@ export class MergeChainService {
    * @param repositoryPath - the SDK repository's working directory.
    * @param integratedBranch - the branch that receives the commits, by name.
    * @param generatedBranch - the branch the queue is read from, by name.
-   * @param options - what records each pick, and what settles a conflict; neither by default.
+   * @param options - what records each pick, what settles a conflict, and what receives a landed
+   *   pick's notes; none by default.
    * @returns the queue's base, the commits that landed, the generated commit the integrated branch
    *   carries afterwards, the conflict that stopped the queue (or `null` when every commit landed),
    *   and the paths the resolver settled. A conflict moves nothing for its own commit; the commits
@@ -72,7 +73,7 @@ export class MergeChainService {
     repositoryPath: string,
     integratedBranch: string,
     generatedBranch: string,
-    options: IQueuePickOptions = { onPicked: null, resolver: null },
+    options: IQueuePickOptions = { onPicked: null, resolver: null, collector: null },
   ): Promise<IQueuePickOutcome> {
     const { base, commits } = await this.listQueue(
       repositoryPath,
@@ -98,12 +99,31 @@ export class MergeChainService {
         };
         return { base, landed, newGenerated, conflict, resolvedPaths: [...resolved].sort() };
       }
-      await options.onPicked?.(outcome.commit);
+      await this.recordLanded(outcome.commit, outcome, options);
       landed.push(commit);
       outcome.resolvedPaths.forEach((path) => resolved.add(path));
     }
     const newGenerated = landed.at(-1) ?? base;
     return { base, landed, newGenerated, conflict: null, resolvedPaths: [...resolved].sort() };
+  }
+
+  /**
+   * Records a pick that landed: calls the `onPicked` hook, then records the resolver's notes, now
+   * that the pick is on the branch.
+   *
+   * @param integratedCommit - the commit the pick landed as.
+   * @param outcome - the pick's outcome, with the notes.
+   * @param options - what records the pick and receives the notes.
+   */
+  private async recordLanded(
+    integratedCommit: string,
+    outcome: ICherryPickOutcome,
+    options: IQueuePickOptions,
+  ): Promise<void> {
+    await options.onPicked?.(integratedCommit);
+    for (const note of outcome.notes) {
+      options.collector?.add(note);
+    }
   }
 
   /**

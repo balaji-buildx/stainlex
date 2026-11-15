@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
@@ -71,6 +74,18 @@ function addMethods(...methods: string[]): string {
 }
 
 /**
+ * Commits files on `main` and starts `generated` and `next` again from it, as the queue's base.
+ *
+ * @param files - each file's path and content.
+ */
+function resetTo(files: ReadonlyArray<[string, string]>): void {
+  git(repositoryPath, ['checkout', '--quiet', 'main']);
+  commitFiles(repositoryPath, files, 'base');
+  git(repositoryPath, ['branch', '--force', 'generated', 'main']);
+  git(repositoryPath, ['branch', '--force', 'next', 'main']);
+}
+
+/**
  * Reads a blob untrimmed.
  *
  * @param revisionPath - `<revision>:<path>`.
@@ -86,13 +101,25 @@ function readBlob(revisionPath: string): string {
 /**
  * Picks the queued generated commits with the AST merge as the resolver.
  *
+ * @param chain - the merge chain to pick with.
  * @returns the queue's outcome.
  */
-function pickWithAstMerge(): Promise<IQueuePickOutcome> {
-  return service.pickQueue(repositoryPath, 'next', 'generated', {
+function pickWithAstMerge(chain = service): Promise<IQueuePickOutcome> {
+  return chain.pickQueue(repositoryPath, 'next', 'generated', {
     onPicked: null,
-    resolver: resolution.createResolver('typescript', collector),
+    resolver: resolution.createResolver('typescript'),
+    collector,
   });
+}
+
+/** Runs git as the recording runner does, but fails the commit that lands a pick. */
+class FailingCommitRunner extends RecordingProcessRunner {
+  override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    if (request.args.includes('commit') && request.args.includes('-C')) {
+      return super.run({ ...request, args: [...request.args, '--no-such-option'] });
+    }
+    return super.run(request);
+  }
 }
 
 describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
@@ -133,6 +160,91 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     expect(collector.list().map(({ code, target }) => `${code} ${target}`)).toEqual([
       'Repo/SemanticMergeApplied typescript',
     ]);
+  });
+
+  it('records no note and leaves next where it was when the pick fails after settling', async () => {
+    const nextTip = commitOn('next', [['src/client.ts', addMethods(customMethod)]]);
+    commitOn('generated', [['src/client.ts', addMethods(generatedMethod)]]);
+    const failing = new MergeChainService(
+      new GitRepositoryService(new FailingCommitRunner(), gitExecutable),
+    );
+
+    await expect(pickWithAstMerge(failing)).rejects.toThrow(GitCommandFailedException);
+
+    expect(collector.list()).toEqual([]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+  });
+
+  it('settles one pick and sends a later one to review, keeping the first pick and its path', async () => {
+    commitOn('next', [['src/client.ts', addMethods(customMethod)]]);
+    const settled = commitOn('generated', [['src/client.ts', addMethods(generatedMethod)]]);
+    commitOn('next', [['README.md', 'custom\n']]);
+    const conflicting = commitOn('generated', [['README.md', 'v2\n']]);
+
+    const outcome = await pickWithAstMerge();
+
+    expect(outcome).toMatchObject({
+      landed: [settled],
+      newGenerated: settled,
+      resolvedPaths: ['src/client.ts'],
+      conflict: { conflictingCommit: conflicting, conflictingPaths: ['README.md'] },
+    });
+    expect(readBlob('next:src/client.ts')).toBe(addMethods(generatedMethod, customMethod));
+    expect(collector.list().map(({ code }) => code)).toEqual(['Repo/SemanticMergeApplied']);
+  });
+
+  it('keeps a byte order mark at the start of a settled file', async () => {
+    const withBom = (text: string): string => `\uFEFF${text}`;
+    resetTo([['src/client.ts', withBom(baseClient)]]);
+    commitOn('next', [['src/client.ts', withBom(addMethods(customMethod))]]);
+    commitOn('generated', [['src/client.ts', withBom(addMethods(generatedMethod))]]);
+
+    const outcome = await pickWithAstMerge();
+
+    expect(outcome.resolvedPaths).toEqual(['src/client.ts']);
+    expect(readBlob('next:src/client.ts')).toBe(withBom(addMethods(generatedMethod, customMethod)));
+  });
+
+  it('keeps CRLF line endings in a settled file, staging it unfiltered', async () => {
+    const crlf = (text: string): string => text.replaceAll('\n', '\r\n');
+    resetTo([['src/client.ts', crlf(baseClient)]]);
+    commitOn('next', [['src/client.ts', crlf(addMethods(customMethod))]]);
+    commitOn('generated', [['src/client.ts', crlf(addMethods(generatedMethod))]]);
+
+    const outcome = await pickWithAstMerge();
+
+    expect(outcome.resolvedPaths).toEqual(['src/client.ts']);
+    expect(readBlob('next:src/client.ts')).toBe(crlf(addMethods(generatedMethod, customMethod)));
+  });
+
+  it('sends a pick to review when a version holds U+FFFD, which may stand for bytes that are not UTF-8', async () => {
+    const replaced = baseClient.replace("'v1'", "'v1 \uFFFD'");
+    resetTo([['src/client.ts', replaced]]);
+    const nextTip = commitOn('next', [
+      ['src/client.ts', replaced.replace('  }\n}', `  }${customMethod}\n}`)],
+    ]);
+    commitOn('generated', [
+      ['src/client.ts', replaced.replace('  }\n}', `  }${generatedMethod}\n}`)],
+    ]);
+
+    const outcome = await pickWithAstMerge();
+
+    expect(outcome.conflict?.conflictingPaths).toEqual(['src/client.ts']);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('sends a conflicting .tsx file to review unchanged, since no grammar covers JSX', async () => {
+    resetTo([['src/view.tsx', baseClient]]);
+    const nextTip = commitOn('next', [['src/view.tsx', addMethods(customMethod)]]);
+    commitOn('generated', [['src/view.tsx', addMethods(generatedMethod)]]);
+
+    const outcome = await pickWithAstMerge();
+
+    expect(outcome.conflict?.conflictingPaths).toEqual(['src/view.tsx']);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+    expect(readBlob('next:src/view.tsx')).toBe(addMethods(customMethod));
+    expect(collector.list()).toEqual([]);
   });
 
   it('sends the whole pick to review when another conflicting file has no grammar, raising nothing', async () => {

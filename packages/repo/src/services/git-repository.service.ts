@@ -234,7 +234,8 @@ export class GitRepositoryService {
    * @param repositoryPath - the repository's working directory.
    * @param branch - the local branch that receives the commit, by name (no `refs/heads/`).
    * @param pick - the commit, its trailer, and the resolver or `null`.
-   * @returns the new commit and no conflicting paths, with the paths the resolver settled; or, when
+   * @returns the new commit and no conflicting paths, with the paths the resolver settled and its
+   *   notes, which nothing has recorded; or, when
    *   git's 3-way merge leaves files unmerged and the resolver does not settle every one, a `null`
    *   commit and those paths, with the branch not moved.
    * @throws RevisionNotFoundException when the repository has no such local branch.
@@ -261,13 +262,14 @@ export class GitRepositoryService {
         scratch.hooksOff,
       );
       const conflictingPaths = await this.conflicts.listUnmergedPaths(scratch.directory);
-      const isSettled =
-        conflictingPaths.length > 0 &&
-        (await this.conflicts.settle(scratch.directory, conflictingPaths, pick.resolver));
-      if (conflictingPaths.length > 0 && !isSettled) {
-        return { commit: null, conflictingPaths, resolvedPaths: [] };
+      const resolution =
+        conflictingPaths.length === 0
+          ? null
+          : await this.conflicts.settle(scratch.directory, conflictingPaths, pick.resolver);
+      if (conflictingPaths.length > 0 && resolution === null) {
+        return { commit: null, conflictingPaths, resolvedPaths: [], notes: [] };
       }
-      if (!isSettled) {
+      if (resolution === null) {
         this.commands.assertSucceeded(scratch.directory, pickArguments, outcome);
       }
       const trailerArgument = `${pick.trailer.key}: ${pick.trailer.value}`;
@@ -279,7 +281,8 @@ export class GitRepositoryService {
       );
       const picked = await this.resolveRevision(scratch.directory, 'HEAD');
       await this.scratchWorktrees.moveBranch(repositoryPath, scratch, picked);
-      return { commit: picked, conflictingPaths: [], resolvedPaths: conflictingPaths };
+      const notes = resolution?.notes ?? [];
+      return { commit: picked, conflictingPaths: [], resolvedPaths: conflictingPaths, notes };
     });
   }
 

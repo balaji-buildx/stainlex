@@ -1,3 +1,4 @@
+import type { IConflictResolution } from './i-conflict-resolution.js';
 import type { IConflictedPick } from './i-conflicted-pick.js';
 
 /**
@@ -13,12 +14,12 @@ export interface IConflictResolver {
   canResolve(path: string): boolean;
 
   /**
-   * Settles every file. The notes a resolution raises (`Repo/SemanticMergeApplied`) are recorded
-   * only when every file is settled.
+   * Settles every file. Nothing is recorded: the notes come back with the merged texts, for the
+   * caller to record once the pick has landed.
    *
    * @param pick - the unmerged files, each in its three versions, and the checkout they are in.
-   * @returns each file's merged text by path; or `null` when any file stays unresolved, so the
-   *   whole pick goes to the conflict review.
+   * @returns each file's merged text by path and the notes; or `null` when any file stays
+   *   unresolved, so the whole pick goes to the conflict review.
    */
-  resolve(pick: IConflictedPick): Promise<ReadonlyMap<string, string> | null>;
+  resolve(pick: IConflictedPick): Promise<IConflictResolution | null>;
 }

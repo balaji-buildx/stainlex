@@ -301,7 +301,8 @@ export class IntegrationChainService {
    * @param request - the clone, its target and its integrated branch.
    * @param isRecordingPicks - whether the picks land on a resolution that is not checked yet, so
    *   each is recorded for a rerun to recognise as the build's own (ON-48).
-   * @param collector - receives `Repo/SemanticMergeApplied` for each file the AST merge settled.
+   * @param collector - receives `Repo/SemanticMergeApplied` for each file the AST merge settled, once
+   *   its pick has landed.
    * @returns the generated commit the integrated branch carries afterwards, the conflict that
    *   stopped the queue (or `null` when every commit landed), and the paths the AST merge settled.
    */
@@ -316,7 +317,8 @@ export class IntegrationChainService {
       conflictReview.closing.recordPick(repositoryPath, integratedCommit);
     return mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
       onPicked: isRecordingPicks ? recordPick : null,
-      resolver: this.conflictResolution.createResolver(request.target, collector),
+      resolver: this.conflictResolution.createResolver(request.target),
+      collector,
     });
   }
 

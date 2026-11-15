@@ -169,6 +169,15 @@ The user approved three things on 2026-11-14:
 
 Merging or pushing to `main` still waits on the user.
 
+## ON-69 — ON-36's hold on the AST-merge wiring is lifted (2026-11-14, recorded, not a ruling)
+
+ON-36 held the AST-merge tasks (560–563) until the new dependencies were approved, and ON-68 records that approval.
+The controller's dated note of 2026-11-14 on task 561 (from the 560 review) then lifted the remaining hold on the
+wiring: 561 exports `AstMergeService`, its port and its request types from `@stainlex/repo`, and wires the AST merge
+into `build --integrate` once per conflicting pick, after task 558's cherry-pick conflict and before task 564's review,
+with the paths it settles passed to task 559's exemption. From task 561 on, only a pick the AST merge does not settle
+whole goes to review ([F37](../02-spec/f37-custom-code-preservation.md)).
+
 ## ON-70 — the writer gaps gate 428 found become tasks 475–481, before the M5a lane proof
 
 Gate 428 (2026-11-15) wrote F22 acceptance 2 on one pinned SDK of three: the Python writer refuses anthropic v0.90.0

@@ -1,3 +1,4 @@
+import type { IConflictResolution } from '../interfaces/i-conflict-resolution.js';
 import type { IConflictResolver } from '../interfaces/i-conflict-resolver.js';
 import type { IConflictedFile } from '../interfaces/i-conflicted-file.js';
 import type { GitCommandService } from './git-command.service.js';
@@ -53,23 +54,27 @@ export class GitConflictService {
    * @param worktreeDirectory - the scratch worktree the pick conflicted in.
    * @param paths - the unmerged paths.
    * @param resolver - the resolver, or `null` to settle nothing.
-   * @returns whether every file was settled and staged, so the pick may be committed; `false`
-   *   leaves the index unmerged as git left it.
+   * @returns the resolution when every file was settled and staged, so the pick may be committed;
+   *   `null` leaves the index unmerged as git left it.
    */
   async settle(
     worktreeDirectory: string,
     paths: readonly string[],
     resolver: IConflictResolver | null,
-  ): Promise<boolean> {
+  ): Promise<IConflictResolution | null> {
     if (resolver === null || !paths.every((path) => resolver.canResolve(path))) {
-      return false;
+      return null;
     }
     const files = await this.readConflictedFiles(worktreeDirectory, paths);
-    const merged =
+    const resolution =
       files === null
         ? null
         : await resolver.resolve({ checkoutDirectory: worktreeDirectory, files });
-    return files !== null && merged !== null && this.stageFiles(worktreeDirectory, files, merged);
+    const isStaged =
+      files !== null &&
+      resolution !== null &&
+      (await this.stageFiles(worktreeDirectory, files, resolution.mergedByPath));
+    return isStaged ? resolution : null;
   }
 
   /**
@@ -129,7 +134,7 @@ export class GitConflictService {
    *
    * @param worktreeDirectory - the scratch worktree.
    * @param path - the file's path.
-   * @param stages - its `git ls-files -u` entries, in stage order.
+   * @param stages - its `git ls-files -u` entries.
    * @returns the file; `null` when it lacks a version, its versions' modes differ or are not a
    *   regular file's, or a version is not UTF-8 text within the file limit.
    */
@@ -149,7 +154,10 @@ export class GitConflictService {
       return null;
     }
     const [base, ours, theirs] = await Promise.all(
-      stages.map((match) => this.readBlob(worktreeDirectory, match[2] ?? '')),
+      ['1', '2', '3'].map((stage) => {
+        const blob = stages.find((match) => match[3] === stage)?.[2];
+        return blob === undefined ? Promise.resolve(null) : this.readBlob(worktreeDirectory, blob);
+      }),
     );
     if (typeof base !== 'string' || typeof ours !== 'string' || typeof theirs !== 'string') {
       return null;

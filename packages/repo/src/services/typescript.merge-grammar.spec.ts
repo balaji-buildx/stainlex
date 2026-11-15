@@ -193,23 +193,25 @@ describe('TypeScriptMergeGrammar: the 3-way merge', () => {
   it('keeps a custom method added in a class beside a generated new method', () => {
     const ours = base.replace('  create(): void {}', '  create(): void {}\n\n  custom(): void {}');
     const theirs = base.replace('  create(): void {}', '  create(): void {}\n  update(): void {}');
-    expect(merge(base, ours, theirs).merged).toBe(
-      base.replace(
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.resolved,
+      merged: base.replace(
         '  create(): void {}',
         '  create(): void {}\n  update(): void {}\n\n  custom(): void {}',
       ),
-    );
+    });
   });
 
   it('unions the imports each side added', () => {
     const ours = base.replace("from './a';", "from './a';\nimport { custom } from './custom';");
     const theirs = base.replace("from './a';", "from './a';\nimport { b } from './b';");
-    expect(merge(base, ours, theirs).merged).toBe(
-      base.replace(
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.resolved,
+      merged: base.replace(
         "from './a';",
         "from './a';\nimport { b } from './b';\nimport { custom } from './custom';",
       ),
-    );
+    });
   });
 
   it('leaves a generated rename of a custom-edited function in conflict', () => {

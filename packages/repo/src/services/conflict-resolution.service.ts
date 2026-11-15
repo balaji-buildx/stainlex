@@ -2,6 +2,7 @@ import { extname } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 
+import type { IConflictResolution } from '../interfaces/i-conflict-resolution.js';
 import type { IConflictResolver } from '../interfaces/i-conflict-resolver.js';
 import type { IConflictedPick } from '../interfaces/i-conflicted-pick.js';
 import type { IMergeGrammarSource } from '../interfaces/i-merge-grammar-source.js';
@@ -20,7 +21,8 @@ import { MergeSegmentService } from './merge-segment.service.js';
  * A grammar's WASM is loaded on the first conflict in a file it covers and kept for the process, so
  * a run with no conflict never loads one. A pick is settled all or none: when any file is not
  * covered by a grammar or the AST merge leaves it unresolved, every file goes to the conflict
- * review, and no `Repo/SemanticMergeApplied` is raised for the files that did merge.
+ * review. The `Repo/SemanticMergeApplied` notes are returned, never recorded here: the merge chain
+ * records them only once the pick has landed.
  *
  * Go is not a per-path grammar: task 563's batch merge settles every conflicted `.go` file of a
  * package in one call, in the pick's checkout. Until it is wired here, no source covers `.go`, so
@@ -51,30 +53,27 @@ export class ConflictResolutionService {
    * Makes the resolver for one target's integration.
    *
    * @param target - the output kind the clone holds, named on each note.
-   * @param collector - receives `Repo/SemanticMergeApplied` for each file of a settled pick.
    * @returns the resolver the cherry-pick calls.
    */
-  createResolver(target: string, collector: DiagnosticCollector): IConflictResolver {
+  createResolver(target: string): IConflictResolver {
     return {
       canResolve: (path) => this.findSource(path) !== undefined,
-      resolve: (pick) => this.resolvePick(pick, target, collector),
+      resolve: (pick) => this.resolvePick(pick, target),
     };
   }
 
   /**
-   * Merges every file of a pick, raising the notes only when all of them merged.
+   * Merges every file of a pick, collecting a note for each.
    *
    * @param pick - the unmerged files, and the checkout they are in.
    * @param target - the output kind, for each request and note.
-   * @param collector - receives the notes.
-   * @returns each file's merged text by path; `null` when any file is not covered or stays
-   *   unresolved.
+   * @returns each file's merged text by path and the notes, unrecorded; `null` when any file is
+   *   not covered or stays unresolved.
    */
   private async resolvePick(
     { files }: IConflictedPick,
     target: string,
-    collector: DiagnosticCollector,
-  ): Promise<ReadonlyMap<string, string> | null> {
+  ): Promise<IConflictResolution | null> {
     const notes = new DiagnosticCollector(diagnosticCatalogue);
     const mergedByPath = new Map<string, string>();
     for (const { path, base, ours, theirs } of files) {
@@ -89,10 +88,7 @@ export class ConflictResolutionService {
       }
       mergedByPath.set(path, merged);
     }
-    for (const note of notes.list()) {
-      collector.add(note);
-    }
-    return mergedByPath;
+    return { mergedByPath, notes: notes.list() };
   }
 
   /**
