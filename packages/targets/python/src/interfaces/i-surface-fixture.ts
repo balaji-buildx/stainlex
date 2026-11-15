@@ -1,0 +1,33 @@
+import type { ISurfaceChecklistItem } from './i-surface-checklist-item.js';
+
+/**
+ * One SDK of the F22 structural checklist (test support, M5 task 428): a committed Stainless config,
+ * the pinned spec and the pinned reference SDK it is compared with.
+ */
+export interface ISurfaceFixture {
+  /** The SDK's name in test titles and in the refusal ledger. */
+  readonly name: string;
+  /** The reference fixture's directory below `test/reference/`, holding `reference.json`. */
+  readonly referenceDirectory: string;
+  /** The Stainless config, relative to the repository root. */
+  readonly configPath: string;
+  /**
+   * A `targets.python` entry to add to a config that has none (the derived Anthropic config), or
+   * `null` to build the config as committed.
+   */
+  readonly pythonTargetOverlay: string | null;
+  /** The Python package name, the directory below `src/`. */
+  readonly packageName: string;
+  /**
+   * The top-level resources the recorded reduction drops so the rest is written, or `null` when no
+   * reduction leaves a writable SDK and every checklist item is not written.
+   */
+  readonly droppedResources: readonly string[] | null;
+  /**
+   * Modules stainlex writes that the pinned SDK lacks because its generator is older: the runtime
+   * follows a newer vintage (each entry cited on the F22 surface page).
+   */
+  readonly runtimeVintageModules: readonly string[];
+  /** The checklist items with the pinned lines that show them. */
+  readonly checklist: readonly ISurfaceChecklistItem[];
+}
