@@ -193,8 +193,9 @@ const generatedPytestTimeoutMs = 180_000;
 
 /**
  * Runs an SDK's generated suite with pytest against a server at `baseUrl` (`TEST_API_BASE_URL`),
- * asynchronously, so a mock served from the calling process keeps answering. The `aiohttp` cases are
- * deselected: the offline wheelhouse has no aiohttp wheel.
+ * asynchronously, so a mock served from the calling process keeps answering. Every collected test
+ * runs, the `aiohttp` client's among them (the wheelhouse holds `aiohttp` and `httpx-aiohttp`), and
+ * `-rs` prints each skip's reason, so a caller can hold every skip to a documented one (task 431).
  *
  * @param python - the venv's Python.
  * @param sdkDirectory - the written SDK.
@@ -220,8 +221,7 @@ export function runGeneratedPytest(
       'asyncio_mode=auto',
       '-o',
       'pythonpath=src .',
-      '-k',
-      'not aiohttp',
+      '-rs',
       'tests',
     ],
     {
