@@ -188,7 +188,7 @@ describe('the reserved type names a conformance run passes to the SDK model', ()
    */
   async function loadConformanceNames(target: string): Promise<readonly string[]> {
     const root = join(temporaryRoot, target);
-    const fixtureDirectory = join(root, 'fixtures', 'client-core');
+    const fixtureDirectory = join(root, 'fixtures', 'client-core-static');
     cpSync(pythonFixture, fixtureDirectory, { recursive: true });
     const configPath = join(fixtureDirectory, 'stainless.yml');
     writeFileSync(
