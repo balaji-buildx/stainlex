@@ -15,7 +15,9 @@ import {
 
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
+import { EnvService } from './services/env.service.js';
 import { IntegrationService } from './services/integration.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
 
 /**
  * Wires `build --integrate`: git over the one child-process service, the clone check, the generated
@@ -57,7 +59,11 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
           reviewHost,
         ),
       },
-      new ConflictResolutionService(mergeGrammarSources),
+      new ConflictResolutionService(
+        mergeGrammarSources,
+        new ToolchainService(new EnvService()),
+        wiring.runner,
+      ),
     ),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,

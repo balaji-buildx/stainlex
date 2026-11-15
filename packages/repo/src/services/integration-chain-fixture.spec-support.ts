@@ -23,6 +23,7 @@ import {
   RecordingProcessRunner,
 } from './git-fixture.spec-support.js';
 import { GitRepositoryService } from './git-repository.service.js';
+import { InstalledGoToolchain } from './go-merge.spec-support.js';
 import { IntegrationChainService } from './integration-chain.service.js';
 import { LocalGitHost } from './local.git-host.js';
 import { MergeChainService } from './merge-chain.service.js';
@@ -118,7 +119,7 @@ export function createService(
         new LocalGitHost((line) => printed.push(line)),
       ),
     },
-    new ConflictResolutionService(mergeGrammarSources),
+    new ConflictResolutionService(mergeGrammarSources, new InstalledGoToolchain(), runner),
   );
 }
 

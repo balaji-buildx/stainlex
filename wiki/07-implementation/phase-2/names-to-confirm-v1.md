@@ -243,6 +243,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `TypeScriptMergeGrammar`, `TreeSitterMergeGrammar`, `.merge-grammar.ts`, `IDeclarationParse`, `IDeclarationShape`, `IShapedNode` | classes, file suffix, interfaces | 561 | none | The TypeScript grammar of the AST merge and the web-tree-sitter base |
 | `ConflictResolutionService.createResolver`, `IConflictResolver` (`canResolve`, `resolve`), `IConflictedFile`, `IMergeGrammarSource`, `mergeGrammarSources` | service, interfaces, constant | 561 | `AstConflictResolverService` | The AST merge as the cherry-pick's resolver, and the grammar list |
 | `GitConflictService` (`listUnmergedPaths`, `settle`), `ICherryPickRequest`, `IConflictedPick`, `IQueuePickOptions`, `ICherryPickOutcome.resolvedPaths`, `IQueuePickOutcome.resolvedPaths`, `ICherryPickOutcome.notes`, `IQueuePickOptions.resolution`, `IQueueConflictResolution` (`resolver`, `collector`), `IConflictResolution` (`mergedByPath`, `notes`), `MergeChainService.recordLanded` | service, interfaces, fields | 561 | none | Reading and staging a pick's unmerged files |
+| `IGoPackageMergeScope` (`checkout`, `target`, `notes`, `collector`), `ConflictResolutionService.mergeGoPackage`, `groupGoFilesByPackage` | interface, methods | 561-Go | `IGoPackageMergeContext` | One package's Go merge within a pick, and where its diagnostics go |
 
 ## M7 (tasks 600–660)
 

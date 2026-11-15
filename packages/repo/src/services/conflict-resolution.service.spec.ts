@@ -21,6 +21,7 @@ import {
   RecordingProcessRunner,
 } from './git-fixture.spec-support.js';
 import { GitRepositoryService } from './git-repository.service.js';
+import { InheritingProcessRunner, InstalledGoToolchain } from './go-merge.spec-support.js';
 import { MergeChainService } from './merge-chain.service.js';
 
 /** The generated file on the queue's base: one generated class. */
@@ -112,7 +113,7 @@ function pickWithAstMerge(
 ): Promise<IQueuePickOutcome> {
   return chain.pickQueue(repositoryPath, 'next', 'generated', {
     onPicked,
-    resolution: { resolver: resolution.createResolver('typescript'), collector },
+    resolution: { resolver: resolution.createResolver('typescript', collector), collector },
   });
 }
 
@@ -139,7 +140,11 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     service = new MergeChainService(
       new GitRepositoryService(new RecordingProcessRunner(), gitExecutable),
     );
-    resolution = new ConflictResolutionService(mergeGrammarSources);
+    resolution = new ConflictResolutionService(
+      mergeGrammarSources,
+      new InstalledGoToolchain(),
+      new InheritingProcessRunner(),
+    );
   });
 
   afterEach(() => {
@@ -293,21 +298,25 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('sends a pick with an unmerged Go file to review unchanged, until the Go batch merge is wired', async () => {
-    const goBase = 'package client\n\nfunc Get() string {\n\treturn "v1"\n}\n';
-    const goFile = (tail: string): [string, string] => ['client/client.go', `${goBase}${tail}`];
-    git(repositoryPath, ['checkout', '--quiet', 'main']);
-    commitFiles(repositoryPath, [goFile('')], 'go file');
-    git(repositoryPath, ['branch', '--force', 'generated', 'main']);
-    git(repositoryPath, ['branch', '--force', 'next', 'main']);
-    const nextTip = commitOn('next', [goFile('\nfunc Custom() {}\n')]);
-    commitOn('generated', [goFile('\nfunc List() {}\n')]);
+  it('sends a pick with an unmerged Go file to review unchanged when the Go merge leaves it in conflict', async () => {
+    const goFile = (body: string): [string, string] => [
+      'client/client.go',
+      `package client
+
+func Get() string {
+	return "${body}"
+}
+`,
+    ];
+    resetTo([goFile('v1')]);
+    const nextTip = commitOn('next', [goFile('mine')]);
+    commitOn('generated', [goFile('v2')]);
 
     const outcome = await pickWithAstMerge();
 
     expect(outcome.conflict?.conflictingPaths).toEqual(['client/client.go']);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
-    expect(readBlob('next:client/client.go')).toBe(goFile('\nfunc Custom() {}\n')[1]);
+    expect(readBlob('next:client/client.go')).toBe(goFile('mine')[1]);
     expect(collector.list()).toEqual([]);
   });
 
