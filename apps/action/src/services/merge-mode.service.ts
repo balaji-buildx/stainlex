@@ -1,0 +1,257 @@
+import { readFile } from 'node:fs/promises';
+
+import type { IBuildRequest } from '@stainlex/core';
+import { DiagnosticSeverity, DomainException } from '@stainlex/diagnostics';
+
+import { eventPathVariable } from '../constants/build-mode.constant.js';
+import { repositoryVariable } from '../constants/github-environment.constant.js';
+import { firstParentSuffix, mergeModeInputs } from '../constants/merge-mode.constant.js';
+import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
+import { ActionMode } from '../enums/action-mode.enum.js';
+import { MergeSettingMissingException } from '../exceptions/merge-setting-missing.exception.js';
+import { PreviewCommentBlockMalformedException } from '../exceptions/preview-comment-block-malformed.exception.js';
+import type { IActionInputs } from '../interfaces/i-action-inputs.js';
+import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
+import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
+import type { ICommitMessageBlock } from '../interfaces/i-commit-message-block.js';
+import type { IEditedCommitMessages } from '../interfaces/i-edited-commit-messages.js';
+import type { IMergeMessageBasis } from '../interfaces/i-merge-message-basis.js';
+import type { IMergeModeParts } from '../interfaces/i-merge-mode-parts.js';
+import type { IMergedPullRequest } from '../interfaces/i-merged-pull-request.js';
+import type {
+  IPullRequestEvent,
+  IPullRequestEventPullRequest,
+} from '../interfaces/i-pull-request-event.js';
+
+/**
+ * The `merge` mode (F40; M6 design §3.2.9): after a previewed pull request merges, rebuilds at the
+ * merge commit, reads the commit messages people edited in the preview comment, and runs
+ * `build --integrate --push` with them, so `generated` and the integrated branch receive the edited
+ * message (F40 acceptance 5).
+ *
+ * @remarks
+ * - Each target's message is its own block, else the shared block, else the computed message
+ *   (574): the one the preview proposed, from the SDK-model diff between the merge commit's first
+ *   parent and the merge commit, with F41's acknowledged breaks. The diff runs only when a target
+ *   needs it. A missing comment, a missing block (588 leaves out a message too large for the
+ *   comment) and an emptied block all take the computed message, and none is an error.
+ * - A comment whose blocks cannot be read, a duplicated block among them, raises one
+ *   `Action/CommitMessageUnreadable` Warning naming the fault, and every target takes the computed
+ *   message: half-trusting an edited comment could pair a message with the wrong SDK (P1).
+ * - The `Stainlex-*` trailers are never taken from the edited text. The generated commit's three
+ *   are written by the pipeline and the merge chain adds `Stainlex-Generated-Commit`; a trailer line
+ *   a person typed is dropped and one they deleted changes nothing.
+ * - Nothing is forced (P5): the push is the pipeline's fast-forward-only push.
+ * - The mode runs on a `pull_request` event with the `closed` action; one closed without merging
+ *   builds nothing. The checkout must be the merge commit with its first parent fetched (a
+ *   `fetch-depth` of at least 2), and the comment is read with `github_token`, else `GITHUB_TOKEN`.
+ *   The event's field names and the first parent being the base before the merge (not true of a
+ *   rebase merge of several commits) are UNCONFIRMED.
+ */
+export class MergeModeService implements IActionModeRunner {
+  /**
+   * @param parts - the pipeline, the input, block and comment services, and the checkout.
+   */
+  constructor(private readonly parts: IMergeModeParts) {}
+
+  /** {@inheritDoc IActionModeRunner.run} */
+  async run(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<IActionModeOutcome> {
+    const notes = this.parts.actionInputService.toUnusedInputNotes(
+      inputs,
+      ActionMode.merge,
+      mergeModeInputs,
+    );
+    try {
+      const outcome = await this.merge(inputs, environment);
+      return { diagnostics: [...notes, ...outcome.diagnostics], error: outcome.error };
+    } catch (error) {
+      if (error instanceof DomainException) {
+        return { diagnostics: notes, error };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Reads the edited messages and integrates with them.
+   *
+   * @returns the Warning for an unreadable comment, then the build's own diagnostics and failure;
+   *   nothing for a pull request closed without merging.
+   */
+  private async merge(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): Promise<IActionModeOutcome> {
+    const pullRequest = await this.readMergedPullRequest(environment);
+    if (pullRequest === null) {
+      return { diagnostics: [], error: null };
+    }
+    const repository = environment[repositoryVariable] ?? '';
+    if (repository === '') {
+      throw new MergeSettingMissingException(repositoryVariable);
+    }
+    const host = this.parts.actionInputService.createGithubHost(repository, inputs, environment);
+    const comment = await host.findComment(pullRequest.id, previewCommentMarker);
+    const edited = this.readEditedMessages(comment?.body ?? '');
+    const request = this.createRequest(inputs);
+    const commitMessageByTarget = await this.resolveMessages(request, edited, {
+      mergeCommit: pullRequest.mergeCommit,
+      isPerTarget: inputs.multipleCommitMessages ?? true,
+    });
+    const outcome = await this.parts.stainlexCore.build({ ...request, commitMessageByTarget });
+    return { diagnostics: [...edited.diagnostics, ...outcome.diagnostics], error: outcome.error };
+  }
+
+  /**
+   * Picks each workspace target's message: its own block, the shared block, or the computed one.
+   *
+   * @param request - the build's request, which the workspace and the diff are read from.
+   * @param edited - the blocks read from the comment.
+   * @param basis - the merge commit, and whether a computed message is the target's own.
+   * @returns the message of every target the workspace names, by target.
+   */
+  private async resolveMessages(
+    request: IBuildRequest,
+    edited: IEditedCommitMessages,
+    basis: IMergeMessageBasis,
+  ): Promise<ReadonlyMap<string, string>> {
+    const { workspace } = this.parts.stainlexCore.describeWorkspace(request);
+    const targets = workspace.targetOutputPaths.map(({ target }) => target);
+    const messageByTarget = this.pickEditedMessages(targets, edited.blocks);
+    const missing = targets.filter((target) => !messageByTarget.has(target));
+    if (missing.length === 0) {
+      return messageByTarget;
+    }
+    const outcome = await this.parts.stainlexCore.diff({
+      ...request,
+      base: `${basis.mergeCommit}${firstParentSuffix}`,
+      head: null,
+      isBreaking: true,
+      sdkRepository: null,
+    });
+    for (const target of missing) {
+      const messageTarget = basis.isPerTarget ? target : null;
+      messageByTarget.set(
+        target,
+        this.parts.previewCommentService.writeCommitMessage(outcome, messageTarget),
+      );
+    }
+    return messageByTarget;
+  }
+
+  /**
+   * Picks each target's edited message: its own block's, else the shared block's.
+   *
+   * @param targets - the workspace's targets.
+   * @param blocks - the blocks read from the comment.
+   * @returns the edited message of each target that has a non-empty one, by target.
+   */
+  private pickEditedMessages(
+    targets: readonly string[],
+    blocks: readonly ICommitMessageBlock[],
+  ): Map<string, string> {
+    const shared = blocks.find(({ target }) => target === null)?.message ?? '';
+    const messageByTarget = new Map<string, string>();
+    for (const target of targets) {
+      const own = blocks.find((block) => block.target === target)?.message ?? '';
+      const message = own === '' ? shared : own;
+      if (message !== '') {
+        messageByTarget.set(target, message);
+      }
+    }
+    return messageByTarget;
+  }
+
+  /**
+   * Reads the comment's editable blocks.
+   *
+   * @param body - the comment's body without its marker line; empty when there is no comment.
+   * @returns the blocks, or none and the Warning when they cannot be read.
+   */
+  private readEditedMessages(body: string): IEditedCommitMessages {
+    try {
+      return { blocks: this.parts.commitMessageBlockService.readBlocks(body), diagnostics: [] };
+    } catch (error) {
+      if (!(error instanceof PreviewCommentBlockMalformedException)) {
+        throw error;
+      }
+      return {
+        blocks: [],
+        diagnostics: [
+          {
+            code: 'Action/CommitMessageUnreadable',
+            severity: DiagnosticSeverity.warning,
+            message: `${error.message} The computed commit message is used for every SDK.`,
+            location: { spec: null, config: null, surface: null },
+            target: null,
+            fix: 'Keep each block as the preview wrote it: its marker line, then the message between its text fences, once per SDK.',
+          },
+        ],
+      };
+    }
+  }
+
+  /**
+   * Reads the pull request from the event file.
+   *
+   * @returns its number and merge commit, or `null` when it was closed without merging.
+   * @throws MergeSettingMissingException when there is no event file, no pull request in it, or a
+   *   merged one without its number or merge commit.
+   */
+  private async readMergedPullRequest(
+    environment: NodeJS.ProcessEnv,
+  ): Promise<IMergedPullRequest | null> {
+    const pullRequest = await this.readEventPullRequest(environment);
+    if (pullRequest.merged !== true) {
+      return null;
+    }
+    const mergeCommit = pullRequest.merge_commit_sha ?? '';
+    if (pullRequest.number === undefined || mergeCommit === '') {
+      throw new MergeSettingMissingException('the number and merge_commit_sha of the pull request');
+    }
+    return { id: String(pullRequest.number), mergeCommit };
+  }
+
+  /**
+   * Reads the pull request out of the event file the runner names.
+   *
+   * @returns the event's pull request.
+   * @throws MergeSettingMissingException when no event file is named or the event has no pull
+   *   request.
+   */
+  private async readEventPullRequest(
+    environment: NodeJS.ProcessEnv,
+  ): Promise<IPullRequestEventPullRequest> {
+    const eventPath = environment[eventPathVariable] ?? '';
+    if (eventPath === '') {
+      throw new MergeSettingMissingException(eventPathVariable);
+    }
+    const event = JSON.parse(await readFile(eventPath, 'utf8')) as IPullRequestEvent;
+    const pullRequest = event.pull_request;
+    if (pullRequest === undefined || pullRequest === null) {
+      throw new MergeSettingMissingException('the pull_request of the event');
+    }
+    return pullRequest;
+  }
+
+  /**
+   * The request every pipeline call of the run shares: `build --integrate --push` from the checkout.
+   *
+   * @returns the request, with no commit messages yet.
+   */
+  private createRequest(inputs: IActionInputs): IBuildRequest {
+    const specPath = inputs.values.get('oas_path');
+    return {
+      startDirectory: this.parts.startDirectory,
+      configOverride: inputs.values.get('config_path') ?? null,
+      specOverrides: specPath === undefined ? [] : [specPath],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn: inputs.failOn,
+      isTestStepSkipped: false,
+      isIntegrating: true,
+      isPushing: true,
+      isResuming: false,
+    };
+  }
+}

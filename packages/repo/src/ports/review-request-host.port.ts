@@ -65,4 +65,15 @@ export interface IReviewRequestHost {
    * @returns the comment as the host now holds it.
    */
   upsertComment(id: string, marker: string, body: string): Promise<IReviewComment>;
+
+  /**
+   * Reads back the comment a marker names, as it stands now, after any edit a person made on the
+   * forge (the action's `merge` mode reads the edited commit messages this way, M6 task 590).
+   *
+   * @param id - the request's identifier.
+   * @param marker - the text that names the comment, as `upsertComment` was given it.
+   * @returns the comment, its body without the marker line `upsertComment` adds; or `null` when the
+   *   request holds no comment with that marker.
+   */
+  findComment(id: string, marker: string): Promise<IReviewComment | null>;
 }

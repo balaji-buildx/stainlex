@@ -15,11 +15,8 @@ import {
   assertLoopbackBaseUrl,
   startScriptedGithubApi,
 } from '../../../../test/support/scripted-github-api.mjs';
-import {
-  apiUrlVariable,
-  repositoryVariable,
-  specSyncBranch,
-} from '../constants/sync-mode.constant.js';
+import { apiUrlVariable, repositoryVariable } from '../constants/github-environment.constant.js';
+import { specSyncBranch } from '../constants/sync-mode.constant.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
 import { SyncModeService } from './sync-mode.service.js';

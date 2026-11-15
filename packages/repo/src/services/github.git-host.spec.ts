@@ -157,6 +157,23 @@ describe('GithubGitHost comments', () => {
     expect(marked).toHaveLength(1);
     expect(marked[0]?.body).toBe(`<!-- ${marker} -->\nsecond`);
   });
+
+  it('reads a marked comment back as a person edited it, without the marker line, and null when there is none', async () => {
+    const opened = await host.openReviewRequest(draft);
+    expect(await host.findComment(opened.id, marker)).toBeNull();
+    const written = await host.upsertComment(opened.id, marker, 'first');
+
+    await fake.send('PATCH', `/repos/o/r/issues/comments/${written.id}`, {
+      body: `<!-- ${marker} -->\r\nedited by a person`,
+    });
+
+    expect(await host.findComment(opened.id, marker)).toEqual({
+      id: written.id,
+      marker,
+      body: 'edited by a person',
+    });
+    expect(await host.findComment(opened.id, 'stainlex:other')).toBeNull();
+  });
 });
 
 describe('GithubGitHost releases', () => {

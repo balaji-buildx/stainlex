@@ -1,9 +1,10 @@
 import { basename, dirname } from 'node:path';
 
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { hostedServiceActionInputs } from '@stainlex/repo';
+import { GithubGitHost, hostedServiceActionInputs, type IReviewRequestHost } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
+import { apiUrlVariable, tokenVariable } from '../constants/github-environment.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -135,6 +136,33 @@ export class ActionInputService {
           `Remove \`${name}\` from the workflow.`,
         ),
       );
+  }
+
+  /**
+   * Connects to the GitHub repository the workflow runs in, with the token the workflow gave: the
+   * `github_token` input, else `GITHUB_TOKEN`. The one place the modes that talk to the forge
+   * (`sync`, `merge`) create it.
+   *
+   * @param repository - the `owner/repository`, as `GITHUB_REPOSITORY` holds it; the caller checks
+   *   it is set.
+   * @param inputs - the inputs read by {@link readInputs}.
+   * @param environment - the process environment, which may hold the token and the API's base URL.
+   * @returns the host. No request is sent until a method is called.
+   */
+  createGithubHost(
+    repository: string,
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): IReviewRequestHost {
+    const [owner = '', name = ''] = repository.split('/');
+    const apiBaseUrl = environment[apiUrlVariable];
+    return new GithubGitHost({
+      owner,
+      repository: name,
+      tokenInput: inputs.values.get('github_token'),
+      environmentToken: environment[tokenVariable],
+      ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
+    });
   }
 
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {

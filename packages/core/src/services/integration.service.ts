@@ -44,7 +44,8 @@ export class IntegrationService {
    *
    * @param inputs - the write-targets stage's inputs, whose output paths are the clones.
    * @param flags - `--push`: push the branches that moved to `origin` after each target,
-   *   fast-forward only; `--resume`: a conflict review still open fails the run.
+   *   fast-forward only; `--resume`: a conflict review still open fails the run; and the text each
+   *   target's generated commit carries, when the caller gives one.
    * @param collector - receives the build's findings, one `Repo/KeepFileKept` note per kept path,
    *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
@@ -55,7 +56,7 @@ export class IntegrationService {
    */
   async integrate(
     inputs: ITargetBuildInputs,
-    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming'>,
+    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming' | 'commitMessageByTarget'>,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-integrate-'));
@@ -243,6 +244,7 @@ export class IntegrationService {
         specHash: run.inputs.model.specHash,
         configHash: run.inputs.model.configHash,
         generatorVersion: this.parts.generatorVersion,
+        messageText: run.commitMessageByTarget?.get(clone.target),
       },
       run.collector,
     );

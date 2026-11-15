@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { repositoryVariable, specSyncBranch } from '../constants/sync-mode.constant.js';
+import { repositoryVariable } from '../constants/github-environment.constant.js';
+import { specSyncBranch } from '../constants/sync-mode.constant.js';
 import { SyncSettingMissingException } from '../exceptions/sync-setting-missing.exception.js';
 import { SyncSpecFetchFailedException } from '../exceptions/sync-spec-fetch-failed.exception.js';
 import { git, specPath, SyncModeFixture } from './sync-mode.spec-support.js';

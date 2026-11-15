@@ -75,6 +75,20 @@ describe('CommitMessageBlockService: a malformed block raises, never guesses', (
     expect(() => service.readBlocks(body)).toThrow(/line 2/);
   });
 
+  it('raises, naming the line, when a second block is for a target already read', () => {
+    const body = [
+      service.writeBlock('go', 'fix(go): one'),
+      service.writeBlock(null, 'shared'),
+      service.writeBlock('go', 'fix(go): two'),
+    ].join('\n');
+
+    expect(() => service.readBlocks(body)).toThrow(PreviewCommentBlockMalformedException);
+    expect(() => service.readBlocks(body)).toThrow(/line 9 .*repeats/);
+    expect(() =>
+      service.readBlocks(`${service.writeBlock(null, 'a')}\n${service.writeBlock(null, 'b')}`),
+    ).toThrow(/repeats/);
+  });
+
   it('raises on a target that is not valid percent-encoding', () => {
     const body = '<!-- stainlex:commit-message target=%FF -->\n```text\nm\n```';
 

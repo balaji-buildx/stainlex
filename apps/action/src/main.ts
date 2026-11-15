@@ -9,7 +9,7 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { SpecBranchService } from '@stainlex/repo';
 
-import { createPreviewModeRunner } from './action.module.js';
+import { createMergeModeRunner, createPreviewModeRunner } from './action.module.js';
 import { ActionMode } from './enums/action-mode.enum.js';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
@@ -37,6 +37,7 @@ const modeRunners = new Map<ActionMode, IActionModeRunner>([
     ),
   ],
   [ActionMode.preview, createPreviewModeRunner(stainlexCore, actionInputService)],
+  [ActionMode.merge, createMergeModeRunner(stainlexCore, actionInputService, process.cwd())],
 ]);
 const actionProgramService = new ActionProgramService(
   actionInputService,

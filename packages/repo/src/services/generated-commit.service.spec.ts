@@ -127,6 +127,35 @@ describe('GeneratedCommitService', () => {
     expect(git(repositoryPath, ['rev-list', '--count', 'generated'])).toBe('2');
   });
 
+  it("commits the caller's text in place of the fixed one, never taking a Stainlex trailer from it", async () => {
+    const tree = writeTree('out', [['src/a.ts', 'a\n']]);
+    const messageText = [
+      'feat(api): an edited subject',
+      '',
+      'A person wrote this.',
+      'Stainlex-Generated-Commit: 0000000000000000000000000000000000000000',
+      'stainlex-spec-hash: forged',
+      '',
+      'Stainlex-Generator: 9.9.9',
+      '',
+    ].join('\n');
+
+    await service.commit(requestFor(tree, { messageText }), collector);
+
+    const message = git(repositoryPath, ['log', '-1', '--format=%B', 'generated']);
+    expect(message).toBe(
+      [
+        'feat(api): an edited subject',
+        '',
+        'A person wrote this.',
+        '',
+        'Stainlex-Generator: 1.2.3',
+        `Stainlex-Spec-Hash: ${specHash}`,
+        `Stainlex-Config-Hash: ${configHash}`,
+      ].join('\n'),
+    );
+  });
+
   it('commits again when the output and one of the three values change', async () => {
     const tree = writeTree('out', [['src/a.ts', 'a\n']]);
     await service.commit(requestFor(tree), collector);

@@ -137,6 +137,23 @@ export class GithubGitHost implements IGitHost {
   }
 
   /**
+   * Reads the marked comment back as it stands now (`issues/list-comments`).
+   *
+   * @inheritdoc
+   * @remarks
+   * A web edit can save the body with CRLF line endings, so the marker line's own line break is
+   * dropped in either form; the rest of the body is returned as GitHub holds it.
+   */
+  async findComment(id: string, marker: string): Promise<IReviewComment | null> {
+    const found = await this.findMarkedComment(id, marker);
+    if (found === null) {
+      return null;
+    }
+    const body = (found.body ?? '').slice(markerLine(marker).length).replace(/^\r?\n/, '');
+    return { id: String(found.id), marker, body };
+  }
+
+  /**
    * Finds a release by its tag (`repos/get-release-by-tag`).
    *
    * @inheritdoc
