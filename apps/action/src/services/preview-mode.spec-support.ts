@@ -23,7 +23,9 @@ import type { IArtefactPackOutcome } from '../interfaces/i-artefact-pack-outcome
 import type { IArtefactPackRequest } from '../interfaces/i-artefact-pack-request.js';
 import { ActionInputService } from './action-input.service.js';
 import { ArtefactPackService } from './artefact-pack.service.js';
+import { CommitMessageBlockService } from './commit-message-block.service.js';
 import { GitlabPreviewNoteService } from './gitlab-preview-note.service.js';
+import { PreviewCommentRendererService } from './preview-comment-renderer.service.js';
 import { PreviewCommentService } from './preview-comment.service.js';
 import { PreviewModeService } from './preview-mode.service.js';
 
@@ -135,6 +137,8 @@ export function createStubbedPreviewMode(
     ),
     artefactPackService: packer,
     actionInputService: new ActionInputService(),
-    gitlabPreviewNoteService: new GitlabPreviewNoteService(),
+    gitlabPreviewNoteService: new GitlabPreviewNoteService(
+      new PreviewCommentRendererService(new CommitMessageBlockService()),
+    ),
   });
 }

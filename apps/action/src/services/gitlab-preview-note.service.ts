@@ -5,9 +5,9 @@ import {
   gitlabMergeRequestIidVariable,
   gitlabProjectPathVariable,
 } from '../constants/gitlab-ci.constant.js';
-import { previewCommentMarker } from '../constants/preview-comment.constant.js';
 import { PreviewRefMissingException } from '../exceptions/preview-ref-missing.exception.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
+import type { PreviewCommentRendererService } from './preview-comment-renderer.service.js';
 
 /** The variable that carries the note's token; the adapter reads it, so the action passes it on. */
 const tokenVariable = 'GITLAB_TOKEN';
@@ -17,12 +17,17 @@ const tokenVariable = 'GITLAB_TOKEN';
  * `GitlabReviewRequestHost`.
  *
  * @remarks
- * The note is found by `previewCommentMarker` and updated in place, so every run of the same merge
- * request leaves one note. The token is `GITLAB_TOKEN` alone: a CI job token is not used (593).
- * The body is an interim summary. The comment renderer (588) replaces `toBody`, with the editable
- * commit-message blocks, and reuses the marker.
+ * The note is rendered and posted by `PreviewCommentRendererService` (588), so it carries the same
+ * layout, size cap, injection safety and `stainlex:preview` marker as the GitHub comment, and every
+ * run of the same merge request updates the one note. The token is `GITLAB_TOKEN` alone: a CI job
+ * token is not used (593).
  */
 export class GitlabPreviewNoteService {
+  /**
+   * @param previewCommentRendererService - renders the note and upserts it through the host.
+   */
+  constructor(private readonly previewCommentRendererService: PreviewCommentRendererService) {}
+
   /**
    * Creates or updates the preview note.
    *
@@ -44,7 +49,7 @@ export class GitlabPreviewNoteService {
       gitlabMergeRequestIidVariable,
       'the merge request number',
     );
-    await host.upsertComment(iid, previewCommentMarker, this.toBody(comment));
+    await this.previewCommentRendererService.upsert(host, iid, comment);
   }
 
   private readOptionalVariable(environment: NodeJS.ProcessEnv, name: string): string | undefined {
@@ -58,32 +63,5 @@ export class GitlabPreviewNoteService {
       throw new PreviewRefMissingException(missing, [name]);
     }
     return value;
-  }
-
-  /** Renders the interim note: the revisions, the findings' counts and each target's artefact. */
-  private toBody(comment: IPreviewComment): string {
-    const rows = comment.targets.map(({ target, artefact }) => {
-      if (artefact === null) {
-        return `| ${target} | not packed | |`;
-      }
-      const location =
-        artefact.commit === null
-          ? artefact.files.join(', ')
-          : `${artefact.branch ?? ''}@${artefact.commit}`;
-      return `| ${target} | ${artefact.kind} | ${location} |`;
-    });
-    const introduced = String(comment.diagnostics.introduced.length);
-    const fixed = String(comment.diagnostics.fixed.length);
-    const breaking = String(comment.breaking.diagnostics.length);
-    return [
-      `### SDK preview: \`${comment.headRef}\` against \`${comment.base}\``,
-      '',
-      `Diagnostics introduced: ${introduced}. Fixed: ${fixed}. Unacknowledged breaking changes: ${breaking}.`,
-      '',
-      '| Target | Artefact | Where |',
-      '| --- | --- | --- |',
-      ...rows,
-      '',
-    ].join('\n');
   }
 }

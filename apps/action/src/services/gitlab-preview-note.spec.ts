@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,12 +8,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { IScriptedGitlabApi } from '../../../../test/support/interfaces/i-scripted-gitlab-api.js';
 import { startScriptedGitlabApi } from '../../../../test/support/scripted-gitlab-api.mjs';
-import { previewCommentMarker } from '../constants/preview-comment.constant.js';
+import {
+  forgeCommentMaxLength,
+  previewCommentMarker,
+} from '../constants/preview-comment-markdown.constant.js';
+import { previewCommentFileName } from '../constants/preview-comment.constant.js';
 import { ActionExitCode } from '../enums/action-exit-code.enum.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
+import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
 import { ActionInputService } from './action-input.service.js';
 import { CapturingActionReporter } from './action-reporter.spec-support.js';
 import { ActionProgramService } from './action-program.service.js';
+import { CommitMessageBlockService } from './commit-message-block.service.js';
+import { GitlabPreviewNoteService } from './gitlab-preview-note.service.js';
+import { PreviewCommentRendererService } from './preview-comment-renderer.service.js';
 import {
   createRecordingPacker,
   createStubbedPreviewMode,
@@ -104,12 +112,38 @@ describe('the preview entrypoint under GitLab CI (M6b task 594)', () => {
     expect(second.exitCode).toBe(ActionExitCode.success);
     expect(notes).toHaveLength(1);
     expect(notes[0]?.body.startsWith(`<!-- ${previewCommentMarker} -->`)).toBe(true);
-    expect(notes[0]?.body).toContain('add-note');
+    expect(notes[0]?.body).toContain('`add-note`');
     const writes = api
       .listRecordedRequests()
       .filter(({ method, path }) => method !== 'GET' && path.includes('/notes'));
     expect(writes.map(({ method }) => method)).toEqual(['POST', 'PUT']);
     expect(writes.every(({ headers }) => headers['private-token'] === 'glpat-fixture')).toBe(true);
+  });
+
+  it('posts the document 588 renders, and the note stays within the size cap and inside code spans', async () => {
+    await runPreview();
+    const written = JSON.parse(
+      readFileSync(join(root, 'preview', previewCommentFileName), 'utf8'),
+    ) as IPreviewComment;
+    const renderer = new PreviewCommentRendererService(new CommitMessageBlockService());
+    const note = new GitlabPreviewNoteService(renderer);
+    const comment: IPreviewComment = {
+      ...written,
+      headRef: '`</details>\n# forged\n@everyone',
+      targets: Array.from({ length: 100 }, (_value, index) => ({
+        target: `t${String(index)}`,
+        commitMessage: 'm'.repeat(4000),
+        artefact: null,
+      })),
+    };
+
+    await note.upsertNote(mergeRequestEnvironment(), comment);
+
+    const [posted] = api.listNotes(projectPath, 1);
+    expect(api.listNotes(projectPath, 1)).toHaveLength(1);
+    expect(posted?.body).toBe(`<!-- ${previewCommentMarker} -->\n${renderer.render(comment)}`);
+    expect(Buffer.byteLength(posted?.body ?? '', 'utf8')).toBeLessThan(forgeCommentMaxLength);
+    expect(posted?.body).not.toContain('\n# forged');
   });
 
   it('posts nothing under STAINLEX_MAKE_COMMENT=false, and the build still passes', async () => {
