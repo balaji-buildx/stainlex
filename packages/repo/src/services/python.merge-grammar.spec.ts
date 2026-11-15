@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Language, LANGUAGE_VERSION, MIN_COMPATIBLE_VERSION, Parser } from 'web-tree-sitter';
 
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
 import { AstMergeVerdict } from '../enums/ast-merge-verdict.enum.js';
@@ -76,6 +78,20 @@ function listSpans(source: string): string[] {
       (declaration) => `${declaration.key}: ${source.slice(declaration.start, declaration.end)}`,
     );
 }
+
+describe('PythonMergeGrammar: the pinned WASM', () => {
+  it('ships tree-sitter-python at an ABI web-tree-sitter accepts', async () => {
+    await Parser.init();
+    const wasmUrl = new URL(
+      'tree-sitter-python.wasm',
+      `file://${createRequire(import.meta.url).resolve('tree-sitter-python/package.json')}`,
+    );
+    const { abiVersion } = await Language.load(await readFile(wasmUrl));
+    expect(abiVersion).toBe(15);
+    expect(abiVersion).toBeGreaterThanOrEqual(MIN_COMPATIBLE_VERSION);
+    expect(abiVersion).toBeLessThanOrEqual(LANGUAGE_VERSION);
+  });
+});
 
 describe('PythonMergeGrammar: declarations', () => {
   it('loads the pinned WASM and keys imports by what they import from', () => {
@@ -262,14 +278,14 @@ describe('PythonMergeGrammar: __all__ as a set-valued declaration', () => {
     );
   });
 
-  it('takes a generated reorder when the text after the anchor is still a member both sides keep', () => {
+  it('refuses a generated reorder that would carry a custom export past a shared member (560-C1)', () => {
     expect(
       merge(
         exportsFile('a', 'b', 'z'),
         exportsFile('a', 'b', 'custom', 'z'),
         exportsFile('b', 'a', 'z'),
       ),
-    ).toEqual({ verdict: AstMergeVerdict.resolved, merged: exportsFile('b', 'custom', 'a', 'z') });
+    ).toEqual({ verdict: AstMergeVerdict.unsafeResult, merged: null });
   });
 });
 
@@ -321,6 +337,70 @@ describe('PythonMergeGrammar: scopes the grammar handles specially', () => {
     const ours = file('def f(): ...', '', 'x = 1', '', 'def f(): return 2');
     const theirs = file('def f(): ...', '', 'x = 2');
     expect(merge(base, ours, theirs).verdict).toBe(AstMergeVerdict.inputRejected);
+  });
+});
+
+describe('PythonMergeGrammar: a generated reorder never carries custom code past what it uses (560-C1)', () => {
+  it('refuses a custom subclass the reorder would place above its base class', () => {
+    const base = file('class Base: ...', '', 'class Other: ...', '', 'class Z: ...');
+    const ours = file(
+      'class Base: ...',
+      '',
+      'class Other: ...',
+      '',
+      'class Mine(Base): ...',
+      '',
+      'class Z: ...',
+    );
+    const theirs = file('class Other: ...', '', 'class Base: ...', '', 'class Z: ...');
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.unsafeResult,
+      merged: null,
+    });
+  });
+
+  it('refuses a custom rebinding the reorder would place above the function it wraps', () => {
+    const base = file('def foo(): ...', '', 'def a(): ...', '', 'def z(): ...');
+    const ours = file(
+      'def foo(): ...',
+      '',
+      'def a(): ...',
+      '',
+      'foo = wrap(foo)',
+      '',
+      'def z(): ...',
+    );
+    const theirs = file('def a(): ...', '', 'def foo(): ...', '', 'def z(): ...');
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.unsafeResult,
+      merged: null,
+    });
+  });
+
+  it('refuses a custom class-body alias the reorder would place above the method it names', () => {
+    const base = file(
+      'class W:',
+      '    def base(self): ...',
+      '    def other(self): ...',
+      '    def z(self): ...',
+    );
+    const ours = file(
+      'class W:',
+      '    def base(self): ...',
+      '    def other(self): ...',
+      '    alias = base',
+      '    def z(self): ...',
+    );
+    const theirs = file(
+      'class W:',
+      '    def other(self): ...',
+      '    def base(self): ...',
+      '    def z(self): ...',
+    );
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.unsafeResult,
+      merged: null,
+    });
   });
 });
 
