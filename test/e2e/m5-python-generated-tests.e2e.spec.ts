@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { repositoryRoot, resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import type { IPythonSuiteFixture } from './interfaces/i-python-suite-fixture.js';
 import {
-  installSeededPythons,
+  installSeededPython,
   readPytestSummary,
   writePythonSuiteSdk,
 } from './m5-python-suite-support.js';
@@ -18,8 +18,8 @@ import { runGeneratedPytest } from '../../packages/targets/python/test/python-pr
 
 /**
  * M5a task 431, end to end: the generated pytest suite of `client-core` and `pagination`, run on the
- * seeded CPython 3.14 against stainlex's own Prism through `TEST_API_BASE_URL`, offline, under both
- * Pydantic majors. Steady is never run: Prism is started on the fixture's own spec.
+ * seeded CPython 3.14 against stainlex's own Prism through `TEST_API_BASE_URL`, offline, under
+ * Pydantic v2. Steady is never run: Prism is started on the fixture's own spec.
  *
  * @remarks
  * - The Python writer refuses both conformance fixtures whole (F22: server variables in
@@ -61,13 +61,13 @@ const documentedSkipReasons: readonly string[] = ['mock server tests are disable
 const scratchRoot = resolveSuiteScratchRoot('m5-python-generated-tests');
 
 describe('M5a task 431: the generated Python tests against Prism on CPython 3.14', () => {
-  let pythons: ReadonlyMap<1 | 2, string>;
+  let python: string;
   const sdkDirectories = new Map<string, string>();
 
   beforeAll(async () => {
     rmSync(scratchRoot, { recursive: true, force: true });
     mkdirSync(scratchRoot, { recursive: true });
-    pythons = await installSeededPythons(scratchRoot);
+    python = await installSeededPython(scratchRoot);
     for (const fixture of suiteFixtures) {
       sdkDirectories.set(fixture.name, await writePythonSuiteSdk(fixture, scratchRoot));
     }
@@ -77,17 +77,13 @@ describe('M5a task 431: the generated Python tests against Prism on CPython 3.14
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 
-  it.each(
-    suiteFixtures.flatMap((fixture) =>
-      ([2, 1] as const).map((pydanticMajor) => ({ ...fixture, pydanticMajor })),
-    ),
-  )(
-    '$name passes under Pydantic v$pydanticMajor, with 0 failures and only documented skips',
-    async ({ name, directory, resourceTestFileNames, pydanticMajor }) => {
+  it.each(suiteFixtures)(
+    '$name passes, with 0 failures and only documented skips',
+    async ({ name, directory, resourceTestFileNames }) => {
       const prism: IMockServerHandle = await startPrism(join(directory, 'openapi.yml'));
       try {
         const { code, report } = await runGeneratedPytest(
-          pythons.get(pydanticMajor) ?? '',
+          python,
           sdkDirectories.get(name) ?? '',
           prism.baseUrl,
         );

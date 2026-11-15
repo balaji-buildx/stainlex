@@ -346,8 +346,8 @@ the benchmark had no `testValue`-kind refusal) are gone: `worker_script.worker_s
   with `Test/ValueOmitted`.
 
 **2026-11-15 (M5a task 431): the generated Python tests against Prism.** `test/e2e/m5-python-generated-tests.e2e.spec.ts`
-runs the generated pytest suite of `client-core` and `pagination` on the seeded CPython 3.14.3, under Pydantic v2 and v1,
-against stainlex's Prism on each fixture's own spec through `TEST_API_BASE_URL`, offline. Steady is never run. Every
+runs the generated pytest suite of `client-core` and `pagination` on the seeded CPython 3.14.3 under Pydantic v2 (one
+cell per language in `pnpm check`; v1 passed too when run, and the process specs cover it), against stainlex's Prism on each fixture's own spec through `TEST_API_BASE_URL`, offline. Steady is never run. Every
 collected test runs, the `aiohttp` client's among them (the `-k "not aiohttp"` deselect is gone from
 `runGeneratedPytest`). The suite asserts 0 failures and 0 errors, a passing test in `test_client.py` and in each
 resource's test file, and that every skip's reason (`-rs`) is one this page documents for Python: a method's
@@ -357,4 +357,4 @@ resource's test file, and that every skip's reason (`-rs`) is one this page docu
   runs (`test/fixtures/target-python/client-core`), and `pagination` is the fixture's model kept to `cursor_id_page`,
   `cursor_page` and `search_page` and the resources that page by them (`cards`, `accounts`, `charges`). Nothing is
   added to either model, so Prism serves the spec the SDK was built from.
-- **Result:** `client-core` 68 passed, 0 skipped; `pagination` 108 passed, 0 skipped; the same under both majors.
+- **Result:** `client-core` 68 passed, 0 skipped; `pagination` 108 passed, 0 skipped.

@@ -30,23 +30,21 @@ const summaryLine = /^=+ (.+) in [\d.]+s(?: \([^)]*\))? =+$/m;
 const skipLine = /^SKIPPED \[(\d+)\] [^:]+(?::\d+)?: (.+)$/gm;
 
 /**
- * Creates one venv per Pydantic major on the seeded {@link PYTHON_VERSION} interpreter, offline. A
+ * Creates a Pydantic v2 venv on the seeded {@link PYTHON_VERSION} interpreter, offline: `pnpm check`
+ * runs one cell per language (code conventions, the M4 amendment), and the process specs cover v1. A
  * prerelease seeded interpreter is refused rather than skipped: this suite proves a final 3.14.
  *
  * @param scratchRoot - the suite's scratch directory.
- * @returns each major's venv Python.
+ * @returns the venv's Python.
  * @throws Error when the wheelhouse is not seeded or the seeded interpreter is a prerelease.
  */
-export async function installSeededPythons(scratchRoot: string): Promise<Map<1 | 2, string>> {
+export async function installSeededPython(scratchRoot: string): Promise<string> {
   requirePythonWheelhouse(repositoryRoot);
   const prereleaseReason = describePrereleaseInterpreter(repositoryRoot, PYTHON_VERSION);
   if (prereleaseReason !== null) {
     throw new Error(prereleaseReason);
   }
-  return new Map([
-    [2, await installPython(scratchRoot, 2)],
-    [1, await installPython(scratchRoot, 1)],
-  ]);
+  return installPython(scratchRoot, 2);
 }
 
 /**
