@@ -2,7 +2,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, posix, resolve } from 'node:path';
 
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import {
   goGoldenToolchainVersion,
   type IProcessRunner,
@@ -32,7 +36,7 @@ const fileConflictOutcome: IAstMergeOutcome = { verdict: AstMergeVerdict.conflic
  *
  * @remarks
  * - **The toolchain.** Every check runs on `goGoldenToolchainVersion` alone, so gofmt's bytes never
- *   depend on the machine (P3); another `go` is a conflict.
+ *   depend on the machine (P3); another `go` raises `Toolchain/VersionMismatch` and is a conflict.
  * - **gofmt.** The splice unions imports without sorting them, so each merged file is formatted. So
  *   that gofmt touches only what the splice brought in, a custom version (`ours`) gofmt would
  *   change, a CRLF one included, is a conflict; and the safety rule and the position invariant run
@@ -88,7 +92,7 @@ export class GoAstMergeService {
     if (request.files.length === 0) {
       return { verdict: AstMergeVerdict.resolved, merged: new Map() };
     }
-    if ((await this.commands.readVersion(request.checkout)) !== goGoldenToolchainVersion) {
+    if (!(await this.runsGoldenToolchain(request, collector))) {
       return conflictOutcome;
     }
     const notes = new DiagnosticCollector(diagnosticCatalogue);
@@ -107,6 +111,35 @@ export class GoAstMergeService {
       collector.add(note);
     });
     return { verdict: AstMergeVerdict.resolved, merged };
+  }
+
+  /**
+   * Checks that the installed Go is the pinned one, raising `Toolchain/VersionMismatch` when it is
+   * not (phase 2 plan decision 11): gofmt's bytes and vet's verdict hold only for that version.
+   *
+   * @param request - the checkout, and the files whose target the Warning names.
+   * @param collector - receives the Warning.
+   * @returns whether `go env GOVERSION` reads `goGoldenToolchainVersion`.
+   */
+  private async runsGoldenToolchain(
+    request: IGoMergeRequest,
+    collector: DiagnosticCollector,
+  ): Promise<boolean> {
+    const installedVersion = await this.commands.readVersion(request.checkout);
+    if (installedVersion === goGoldenToolchainVersion) {
+      return true;
+    }
+    if (installedVersion !== null) {
+      collector.add({
+        code: 'Toolchain/VersionMismatch',
+        severity: DiagnosticSeverity.warning,
+        message: `The Go AST merge needs ${goGoldenToolchainVersion} for gofmt and go vet, but ${installedVersion} is installed, so the conflicted Go files are left for the conflict review.`,
+        location: { spec: null, config: null, surface: null },
+        target: request.files[0]?.target ?? null,
+        fix: null,
+      });
+    }
+    return false;
   }
 
   /**

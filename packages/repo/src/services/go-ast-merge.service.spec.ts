@@ -2,7 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { listUnformattedGoFiles } from '../../../../test/support/gofmt-check.mjs';
@@ -211,10 +215,18 @@ describe('GoAstMergeService: the build checks', () => {
     expect(hasRun('vet')).toBe(false);
   });
 
-  it('conflicts, running no merge, on a Go other than the golden version', async () => {
+  it('raises Toolchain/VersionMismatch and conflicts, running no merge, on another Go', async () => {
     runner.reportedGoVersion = 'go1.26.0';
     expect((await merge([base, base, theirsWithList])).verdict).toBe(AstMergeVerdict.conflict);
     expect(runner.requests).toHaveLength(1);
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Toolchain/VersionMismatch',
+        severity: DiagnosticSeverity.warning,
+        target: 'go',
+      }),
+    ]);
+    expect(collector.list()[0]?.message).toMatch(/go1\.27\.3.*go1\.26\.0/);
   });
 
   it('passes on the verdict of a file the AST merge left unresolved', async () => {
