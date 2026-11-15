@@ -139,3 +139,53 @@ once, by `createTestValueModule` (code-conventions amendment of the same date). 
 `maxProperties` on a body and on an object, a forbidden set, required alternatives, an undeclared required name,
 which the deriver blocks), and the Prism proof names each one's passing test. `composedRequired` needs a
 composition, which the Python writer refuses for the whole build, so it is covered only by the deriver's own specs.
+
+## Writer gaps from gate 428 (added 2026-11-15, ON-70)
+
+Gate 428 wrote the F22 structural checklist on one pinned SDK of three: the writer refuses anthropic v0.90.0 and
+OneBusAway v1.31.0 whole (18 and 32 refusals; ledger `test/fixtures/target-python/surface/refusals.json`, reasons on
+`wiki/02-spec/f22-python-surface.md`). Each task writes its shapes only from pinned Python evidence (O, I, L, A, P;
+Castiron never counts) and lifts the matching refusal; a shape with no evidence is re-owned on F22 with a reason, never
+guessed. Every task keeps TS output byte-identical, and the 425 conformance counts may only improve.
+
+### Task 475: sub-resources and the models they declare (L)
+*Depends on:* 428.
+Write nested resource classes and the types a sub-resource declares in its own module (`I resources/classifications/
+universal.py:27`, `I types/classifications/universal/universal_classification_response.py:77`; A's 2 sub-resources).
+Lifts `sub-resources` and `a model declared by a sub-resource`. Commit: `feat(target-python): sub-resources and their
+models`.
+
+### Task 476: names that are not snake_case identifiers (M)
+*Depends on:* 428.
+Map camelCase and hyphenated wire names to Python identifiers the way O does, keeping the wire name on the request
+(`O resources/agency.py:45`, `stops_for_location.py:48,94`; the `trip-details` resource). Lifts `a name that is no
+snake_case Python identifier`. Commit: `feat(target-python): wire names mapped to Python identifiers`.
+
+### Task 477: responses that are not declared models (S)
+*Depends on:* 428.
+The remaining O cases (`O resources/current_time.py:51,58`), beyond what 436 wrote. Lifts `a response that is not a
+declared model`. Commit: `feat(target-python): the remaining non-model responses`.
+
+### Task 478: client-sent headers and a key sent beside its scheme (M)
+*Depends on:* 428.
+A header parameter the client already sends (`anthropic-version`: `A resources/models.py:89-101`, `_client.py:180`)
+and an API key sent once beside its scheme (`O _client.py:381-386`; TS already treats the repeat as lossless). Lifts
+`sent by the client` and `sent beside its scheme`; with the header-param work this unblocks A's `models.list`
+auto-paging. Commit: `feat(target-python): client-sent headers and a key beside its scheme`.
+
+### Task 479: naming overrides (M)
+*Depends on:* 428.
+Honour the config's model naming overrides in Python type names and exports (`A types/__init__.py:121,143`). Lifts
+`naming overrides`. Commit: `feat(target-python): model naming overrides`.
+
+### Task 480: inline-object aliases, union list params, empty and map objects (M)
+*Depends on:* 428.
+`A types/content_block.py:22` (an alias of inline objects), `A types/content_block_source_param.py:13` (a list param
+of union items), `A types/tool_param.py:15-30` (an object with no properties, or properties and a map). Lifts the three
+matching refusals. Commit: `feat(target-python): inline aliases, union list params and map objects`.
+
+### Task 481: F22 acceptance 2 on all three SDKs (S)
+*Depends on:* 475–480.
+Re-run `python-surface.acceptance.spec.ts` with anthropic and OneBusAway written: every checklist item passes on each,
+auto-paging exercised on A's `models.list`; the refusal ledger shrinks to rows re-owned with a reason. Update
+`f22-python-surface.md`. Commit: `test(target-python): the F22 structural checklist on all three SDKs`.

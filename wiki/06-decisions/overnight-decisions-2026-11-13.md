@@ -168,3 +168,17 @@ The user approved three things on 2026-11-14:
 - **The paid CI run:** it runs once, at the end of phase 2 (task 654 / M4 330).
 
 Merging or pushing to `main` still waits on the user.
+
+## ON-70 — the writer gaps gate 428 found become tasks 475–481, before the M5a lane proof
+
+Gate 428 (2026-11-15) wrote F22 acceptance 2 on one pinned SDK of three: the Python writer refuses anthropic v0.90.0
+and OneBusAway v1.31.0 whole, for ten reasons that pinned evidence covers. Acceptance 2 is not met on one SDK, and M7's
+parity proof needs these SDKs to build. Rulings:
+- The gaps become tasks 475–480 on [m5-python-plan-tasks-3-v1](../07-implementation/phase-2/m5-python-plan-tasks-3-v1.md),
+  grouped by shape, and task 481 re-runs acceptance 2 on all three SDKs.
+- 428 is accepted as the checklist machinery with one SDK written; acceptance 2 closes at 481.
+- 432 (F22 corrections) and 433 (the lane proof) depend on 481.
+- The same rule as ON-65: a shape with no pinned evidence is re-owned on F22 with a reason, never guessed.
+
+Cost if wrong: about six tasks of writer work before the M5a proof. Without them acceptance 2 and the M7 Python parity
+proof cannot pass honestly.
