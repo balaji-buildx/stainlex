@@ -34,19 +34,22 @@ have no reduction that writes anything. The refusals of each full config are an 
 updated.
 
 **The I reduction.** The I reduction drops the three resources with sub-resources: `classifications`, `extractions` and
-`ilgs`. The spec and every other config key stay as they are. What remains, `embeddings`, `enrichments` and
-`rerankings`, is written with no refusal.
+`ilgs`. It also drops `enrichments`, whose response imports `Document` from the `ilgs.v1` types
+(`I types/enrichment_response.py:6`). With `ilgs` gone, stainlex writes those types as nested classes of
+`EnrichmentResponse`, which no comparison could fairly pass. The spec and every other config key stay as they are. What
+remains, `embeddings` and `rerankings`, is written with no refusal. The pinned modules the reduction removes are listed
+one by one in the spec, not filtered by prefix, and each is checked to exist in I.
 
 ## Result per item
 
 | Item | A | I (reduced) | O |
 |---|---|---|---|
-| `src/<pkg>/` module names | not written | pass: I's `.py` modules, less the dropped resources' modules, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not written |
+| `src/<pkg>/` module names | not written | pass: I's `.py` modules, less the 33 listed modules of the dropped resources, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not written |
 | `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | not written |
 | `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | not written |
 | Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not written |
 | Auto-paging iteration | not written: `models.list` (`A resources/models.py:102`) is refused | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false` |
-| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on all three resources (`I _client.py:130-332`, `resources/*.py`) | not written |
+| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | not written |
 | `with_options` | not written | pass (`I _client.py:206,404`) | not written |
 | `extra_headers`, `extra_query`, `extra_body` and `timeout` | not written | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | not written |
 
@@ -70,6 +73,11 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 | `an alias of inline objects` | A (`ContentBlock`) | Not yet written (`A types/content_block.py:22`) |
 | `a list param of union items` | A (`ContentBlockSource`) | Not yet written (`A types/content_block_source_param.py:13`) |
 | `an object with no properties, or with properties and a map` | A (`Tool`) | Not yet written: a typed-or-map params alias (`A types/tool_param.py:15-30`) |
+
+**Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
+`I types/embedding_response.py:10,21`). stainlex concatenates the path (`EmbeddingResponseEmbedding`), following the newer
+O vintage that the observed output records (topic 5, file naming). This is a vintage difference, and output parity (M7a)
+owns it.
 
 The finder reports the first refusal of each method and does not look inside a refused resource. Lifting one refusal
 can therefore show the next one.

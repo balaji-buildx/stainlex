@@ -24,6 +24,11 @@ export interface ISurfaceFixture {
    */
   readonly droppedResources: readonly string[] | null;
   /**
+   * The pinned SDK's modules the reduction removes, listed one by one so that no prefix filter can
+   * hide a module stainlex writes elsewhere.
+   */
+  readonly removedModules: readonly string[];
+  /**
    * Modules stainlex writes that the pinned SDK lacks because its generator is older: the runtime
    * follows a newer vintage (each entry cited on the F22 surface page).
    */

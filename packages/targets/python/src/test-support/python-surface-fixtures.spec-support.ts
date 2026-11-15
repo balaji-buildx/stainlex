@@ -139,8 +139,10 @@ function pinPageBase(syncClass: number, syncIter: number): ISurfacePinnedLine[] 
 
 /**
  * isaacus-python v0.16.0 (`I`, `@12b6674`) against `test/fixtures/config/real/isaacus-dev-openapi`.
- * The three resources with sub-resources are refused, so the recorded reduction drops them; the
- * pinned SDK is a Rye-vintage stock SDK without `_utils/_path.py`, which A and O carry.
+ * The three resources with sub-resources are refused, so the recorded reduction drops them, and
+ * `enrichments` with them: its response imports `types/ilgs/v1/document.py`
+ * (`I types/enrichment_response.py:6@12b6674`), which stainlex cannot write while `ilgs` is refused.
+ * The pinned SDK is a Rye-vintage stock SDK without `_utils/_path.py`, which A and O carry.
  */
 export const isaacusSurface: ISurfaceFixture = {
   name: 'isaacus',
@@ -148,7 +150,44 @@ export const isaacusSurface: ISurfaceFixture = {
   configPath: 'test/fixtures/config/real/isaacus-dev-openapi/stainless.yml',
   pythonTargetOverlay: null,
   packageName: 'isaacus',
-  droppedResources: ['classifications', 'extractions', 'ilgs'],
+  droppedResources: ['classifications', 'extractions', 'ilgs', 'enrichments'],
+  removedModules: [
+    'resources/classifications/__init__.py',
+    'resources/classifications/classifications.py',
+    'resources/classifications/universal.py',
+    'resources/enrichments.py',
+    'resources/extractions/__init__.py',
+    'resources/extractions/extractions.py',
+    'resources/extractions/qa.py',
+    'types/classifications/__init__.py',
+    'types/classifications/universal/__init__.py',
+    'types/classifications/universal/universal_classification_response.py',
+    'types/classifications/universal/universal_create_params.py',
+    'types/enrichment_create_params.py',
+    'types/enrichment_response.py',
+    'types/extractions/__init__.py',
+    'types/extractions/qa/__init__.py',
+    'types/extractions/qa/answer_extraction_response.py',
+    'types/extractions/qa/qa_create_params.py',
+    'types/ilgs/__init__.py',
+    'types/ilgs/v1/__init__.py',
+    ...[
+      'crossreference',
+      'date',
+      'document',
+      'email',
+      'external_document',
+      'id_number',
+      'location',
+      'person',
+      'phone_number',
+      'quote',
+      'segment',
+      'span',
+      'term',
+      'website',
+    ].map((name) => `types/ilgs/v1/${name}.py`),
+  ],
   runtimeVintageModules: ['_utils/_path.py'],
   checklist: [
     ...pinClientItems({
@@ -163,7 +202,6 @@ export const isaacusSurface: ISurfaceFixture = {
       item: checklistItemNames.wrappers,
       lines: [
         ...pinResourceWrappers('embeddings', 'Embeddings', [29, 39, 122, 132]),
-        ...pinResourceWrappers('enrichments', 'Enrichments', [29, 39, 111, 121]),
         ...pinResourceWrappers('rerankings', 'Rerankings', [29, 39, 140, 150]),
       ],
     },
@@ -187,6 +225,7 @@ export const oneBusAwaySurface: ISurfaceFixture = {
   pythonTargetOverlay: null,
   packageName: 'onebusaway',
   droppedResources: null,
+  removedModules: [],
   runtimeVintageModules: [],
   checklist: [
     ...pinClientItems({
@@ -217,6 +256,7 @@ export const anthropicSurface: ISurfaceFixture = {
   pythonTargetOverlay: '{ package_name: anthropic }',
   packageName: 'anthropic',
   droppedResources: null,
+  removedModules: [],
   runtimeVintageModules: [],
   checklist: [
     ...pinClientItems({
