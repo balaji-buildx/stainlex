@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -85,16 +85,18 @@ afterEach(() => {
 });
 
 /**
- * Merges three versions of `widget/widget.go` with the Go merge, in the spec's checkout, whose
+ * Merges three versions of a Go file (`widget/widget.go` by default) with the Go merge, in the spec's checkout, whose
  * `widget.go` on disk still holds the pick's conflict markers.
  *
  * @param versions - the base, ours and theirs.
  * @param formatter - the formatter; gofmt unless a spec says otherwise.
+ * @param path - the file's path in the checkout.
  * @returns the outcome.
  */
 function merge(
   versions: readonly [string, string, string],
   formatter?: IFormatter,
+  path = 'widget/widget.go',
 ): Promise<IGoMergeOutcome> {
   const [base, ours, theirs] = versions;
   const service = new GoAstMergeService(
@@ -105,8 +107,22 @@ function merge(
   );
   return service.merge(
     grammar,
-    { checkout, files: [{ path: 'widget/widget.go', target: 'go', base, ours, theirs }] },
+    { checkout, files: [{ path, target: 'go', base, ours, theirs }] },
     collector,
+  );
+}
+
+/**
+ * Reads one version of a case of `test/fixtures/ast-merge/go/`.
+ *
+ * @param name - the case.
+ * @param version - `base`, `ours`, `theirs` or `expected`.
+ * @returns the file's text.
+ */
+function readFixture(name: string, version: string): string {
+  return readFileSync(
+    new URL(`../../../../test/fixtures/ast-merge/go/${name}/${version}`, import.meta.url),
+    'utf8',
   );
 }
 
@@ -192,6 +208,18 @@ describe('GoAstMergeService', () => {
       merged: null,
     });
     expect(runner.requests).toEqual([]);
+  });
+
+  it.each([
+    ['client-methods', 'client.go'],
+    ['struct-fields', 'widget/widget.go'],
+  ])('merges the %s fixture, at %s, to its expected text byte for byte', async (name, path) => {
+    const versions = (['base', 'ours', 'theirs'] as const).map((version) =>
+      readFixture(name, version),
+    );
+    const [baseVersion = '', ours = '', theirs = ''] = versions;
+    const outcome = await merge([baseVersion, ours, theirs], undefined, path);
+    expect(outcome.merged?.get(path)).toBe(readFixture(name, 'expected'));
   });
 });
 
