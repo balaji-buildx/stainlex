@@ -84,7 +84,7 @@ Pydantic v1 on 3.14 is skipped, as before (task 327).
 - **A load-sensitive scenario.** In the full `pnpm check:matrix` run of 2026-11-15, the 3.14 × v2 leg failed
   `f16-acceptance-4` on `async` once ("expected 1 requests, recorded 0"): the 100 ms abort fired before the first
   request reached the server, whose first byte took 22 to 106 ms on the loaded machine. Five lone runs gave 4 pass
-  and 1 fail, and the leg's rerun passed. No exception was added; the timing is open (task 426 report, concern 1).
+  and 1 fail, and the leg's rerun passed. No exception was added. Fix round 1 widens the scenario's abort to 1000 ms ([F16](f16-errors.md), dated note).
 - **Each leg runs what it names.** A fixture venv built on each leg reports `3.9.25 1.10.26`, `3.9.25 2.12.5` and
   `3.14.3 2.12.5` (`sys.version`, `pydantic.VERSION`).
 - **3.9: the timeout annotation test.** The runtime's `tests/test_timeout_annotations.py` evaluated each `timeout`

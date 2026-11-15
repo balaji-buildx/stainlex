@@ -156,4 +156,13 @@ describe('the Python divergences of the shipped scenarios (M5a task 424)', () =>
       expect.objectContaining({ target: 'python', kind: 'notApplicable', runVariant: 'sync' }),
     ]);
   });
+
+  it('errors/f16-acceptance-4 aborts after 1000 ms, against a route that never answers, so the request is in flight on a loaded machine (task 426)', async () => {
+    const { scenario } = await loadShipped('errors/f16-acceptance-4');
+
+    expect(scenario.calls).toEqual([expect.objectContaining({ abortAfterMs: 1000 })]);
+    expect(scenario.routes.map(({ responses }) => responses.map(({ action }) => action))).toEqual([
+      ['hang'],
+    ]);
+  });
 });
