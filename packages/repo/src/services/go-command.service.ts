@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -58,14 +59,18 @@ export class GoCommandService {
    * @throws ToolchainNotFoundException when Go is not installed.
    */
   async format(source: string): Promise<string | null> {
-    const goExecutable = this.toolchain.resolve(ToolchainKind.go);
-    const outcome = await this.run(
-      join(dirname(goExecutable), `gofmt${executableSuffix}`),
-      [],
-      tmpdir(),
-      source,
-    );
+    const outcome = await this.run(this.resolveGofmt(), [], tmpdir(), source);
     return this.isSuccess(outcome) ? outcome.stdout : null;
+  }
+
+  /**
+   * Tells whether `gofmt` ships beside the resolved `go`, as every Go distribution ships it.
+   *
+   * @returns whether the file is there.
+   * @throws ToolchainNotFoundException when Go is not installed.
+   */
+  hasGofmt(): boolean {
+    return existsSync(this.resolveGofmt());
   }
 
   /**
@@ -123,6 +128,16 @@ export class GoCommandService {
   async vet(checkout: string, overlayPath: string, packages: readonly string[]): Promise<boolean> {
     const outcome = await this.runGo(['vet', `-overlay=${overlayPath}`, ...packages], checkout);
     return this.isSuccess(outcome);
+  }
+
+  /**
+   * Resolves `gofmt`, beside the `go` executable `IToolchain` resolves.
+   *
+   * @returns its absolute path.
+   */
+  private resolveGofmt(): string {
+    const goExecutable = this.toolchain.resolve(ToolchainKind.go);
+    return join(dirname(goExecutable), `gofmt${executableSuffix}`);
   }
 
   /**

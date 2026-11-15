@@ -7,6 +7,7 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
+import { goGoldenToolchainVersion, type IToolchain } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { listUnformattedGoFiles } from '../../../../test/support/gofmt-check.mjs';
@@ -227,6 +228,35 @@ describe('GoAstMergeService: the build checks', () => {
       }),
     ]);
     expect(collector.list()[0]?.message).toMatch(/go1\.27\.3.*go1\.26\.0/);
+  });
+
+  it('raises Toolchain/VersionMismatch and conflicts when the Go version is unreadable', async () => {
+    runner.reportedGoVersion = '';
+    expect((await merge([base, base, theirsWithList])).verdict).toBe(AstMergeVerdict.conflict);
+    expect(runner.requests).toHaveLength(1);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Toolchain/VersionMismatch']);
+    expect(collector.list()[0]?.message).toContain('the installed version is unreadable');
+  });
+
+  it('raises Toolchain/VersionMismatch and conflicts when gofmt is missing beside go', async () => {
+    const goDirectory = mkdtempSync(join(tmpdir(), 'stainlex-go-without-gofmt-'));
+    const goWithoutGofmt: IToolchain = { resolve: () => join(goDirectory, 'go') };
+    const incomplete = await GoAstMergeService.load(
+      createAstMergeService(),
+      goWithoutGofmt,
+      runner,
+    );
+    runner.reportedGoVersion = goGoldenToolchainVersion;
+    const files = [
+      { path: 'widget/widget.go', target: 'go', base, ours: base, theirs: theirsWithList },
+    ];
+    expect((await incomplete.merge({ checkout, files }, collector)).verdict).toBe(
+      AstMergeVerdict.conflict,
+    );
+    expect(runner.requests).toHaveLength(1);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Toolchain/VersionMismatch']);
+    expect(collector.list()[0]?.message).toContain('`gofmt` is missing beside the installed `go`');
+    rmSync(goDirectory, { recursive: true, force: true });
   });
 
   it('passes on the verdict of a file the AST merge left unresolved', async () => {

@@ -53,13 +53,14 @@ export class InheritingProcessRunner implements IProcessRunner {
   readonly requests: IChildProcessRequest[] = [];
   /** Variables the user's environment adds, under the request's own. */
   inherited: Readonly<Record<string, string>> = {};
-  /** What `go env GOVERSION` reports instead of running, or `null` to run it. */
+  /** What `go env GOVERSION` reports instead of running (empty: it fails), or `null` to run it. */
   reportedGoVersion: string | null = null;
 
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
     this.requests.push(request);
     if (this.reportedGoVersion !== null && request.args.join(' ') === 'env GOVERSION') {
-      return Promise.resolve(this.toOutcome(0, `${this.reportedGoVersion}\n`, ''));
+      const exitCode = this.reportedGoVersion === '' ? 1 : 0;
+      return Promise.resolve(this.toOutcome(exitCode, `${this.reportedGoVersion}\n`, ''));
     }
     const child = spawnSync(request.command, request.args, {
       cwd: request.cwd,

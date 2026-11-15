@@ -114,32 +114,47 @@ export class GoAstMergeService {
   }
 
   /**
-   * Checks that the installed Go is the pinned one, raising `Toolchain/VersionMismatch` when it is
-   * not (phase 2 plan decision 11): gofmt's bytes and vet's verdict hold only for that version.
+   * Checks that the installed Go is the pinned one and ships `gofmt`, raising
+   * `Toolchain/VersionMismatch` when it does not (phase 2 plan decision 11): gofmt's bytes and vet's
+   * verdict hold only for that version, so no case falls back to a conflict silently.
    *
    * @param request - the checkout, and the files whose target the Warning names.
    * @param collector - receives the Warning.
-   * @returns whether `go env GOVERSION` reads `goGoldenToolchainVersion`.
+   * @returns whether the toolchain is the pinned one, complete.
    */
   private async runsGoldenToolchain(
     request: IGoMergeRequest,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const installedVersion = await this.commands.readVersion(request.checkout);
-    if (installedVersion === goGoldenToolchainVersion) {
-      return true;
-    }
-    if (installedVersion !== null) {
+    const problem = await this.findToolchainProblem(request.checkout);
+    if (problem !== null) {
       collector.add({
         code: 'Toolchain/VersionMismatch',
         severity: DiagnosticSeverity.warning,
-        message: `The Go AST merge needs ${goGoldenToolchainVersion} for gofmt and go vet, but ${installedVersion} is installed, so the conflicted Go files are left for the conflict review.`,
+        message: `The Go AST merge needs ${goGoldenToolchainVersion} with gofmt, but ${problem}, so the conflicted Go files are left for the conflict review.`,
         location: { spec: null, config: null, surface: null },
         target: request.files[0]?.target ?? null,
         fix: null,
       });
     }
-    return false;
+    return problem === null;
+  }
+
+  /**
+   * Finds what keeps the installed Go from being the pinned, complete toolchain.
+   *
+   * @param checkout - the directory `go env` runs in.
+   * @returns what is wrong, as the Warning words it; or `null` when nothing is.
+   */
+  private async findToolchainProblem(checkout: string): Promise<string | null> {
+    const installedVersion = await this.commands.readVersion(checkout);
+    if (installedVersion === null) {
+      return 'the installed version is unreadable (`go env GOVERSION` failed)';
+    }
+    if (installedVersion !== goGoldenToolchainVersion) {
+      return `${installedVersion} is installed`;
+    }
+    return this.commands.hasGofmt() ? null : '`gofmt` is missing beside the installed `go`';
   }
 
   /**
