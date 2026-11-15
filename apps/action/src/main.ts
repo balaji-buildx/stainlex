@@ -16,6 +16,9 @@ import { ActionInputService } from './services/action-input.service.js';
 import { ActionProgramService } from './services/action-program.service.js';
 import { ActionReporterService } from './services/action-reporter.service.js';
 import { BuildModeService } from './services/build-mode.service.js';
+import { CommentModeService } from './services/comment-mode.service.js';
+import { CommitMessageBlockService } from './services/commit-message-block.service.js';
+import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { SyncModeService } from './services/sync-mode.service.js';
 
 // The action's entry point, bundled into `dist/main.mjs`. Each sub-action's `index.mjs` imports it,
@@ -37,6 +40,13 @@ const modeRunners = new Map<ActionMode, IActionModeRunner>([
     ),
   ],
   [ActionMode.preview, createPreviewModeRunner(stainlexCore, actionInputService)],
+  [
+    ActionMode.comment,
+    new CommentModeService(
+      actionInputService,
+      new PreviewCommentRendererService(new CommitMessageBlockService()),
+    ),
+  ],
 ]);
 const actionProgramService = new ActionProgramService(
   actionInputService,

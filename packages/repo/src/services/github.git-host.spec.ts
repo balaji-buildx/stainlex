@@ -60,6 +60,20 @@ describe('GithubGitHost pull requests', () => {
     expect(await host.listReviewRequests('another-branch')).toEqual([]);
   });
 
+  it("lists a fork's pull requests by `<owner>:<branch>`, and never the same branch of this repository", async () => {
+    await host.openReviewRequest(draft);
+    await fake.send('POST', '/repos/o/r/pulls', {
+      title: 'From a fork',
+      head: `fork-owner:${draft.head}`,
+      base: draft.base,
+    });
+
+    const listed = await host.listReviewRequests(`fork-owner:${draft.head}`);
+
+    expect(listed.map(({ id, title }) => [id, title])).toEqual([['2', 'From a fork']]);
+    expect((await host.listReviewRequests(draft.head)).map(({ id }) => id)).toEqual(['1']);
+  });
+
   it('opens a pull request, finds it and updates its title and body', async () => {
     expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
 

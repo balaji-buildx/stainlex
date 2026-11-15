@@ -62,7 +62,7 @@ export class GithubGitHost implements IGitHost {
   ): Promise<IGithubPullPayload[]> {
     const query = new URLSearchParams({
       state,
-      head: `${this.settings.owner}:${head}`,
+      head: head.includes(':') ? head : `${this.settings.owner}:${head}`,
       per_page: String(pageSize),
     });
     if (base !== undefined) {

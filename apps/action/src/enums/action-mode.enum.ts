@@ -10,6 +10,11 @@ export enum ActionMode {
   preview = 'preview',
   /** After a preview's pull request merges: rebuild and integrate with the edited messages. */
   merge = 'merge',
+  /**
+   * In the privileged `workflow_run` job after a preview: validate the downloaded comment document
+   * and post it, never checking out or running the pull request's code (F40 "Safety", task 589).
+   */
+  comment = 'comment',
   /** On a schedule: fetch the spec URL and open a spec pull request when it changed. */
   sync = 'sync',
   /** In the SDK repository: keep the release pull request current, then tag and release. */

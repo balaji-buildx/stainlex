@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -20,6 +20,11 @@ import { CommitMessageService } from '@stainlex/release';
 import { GeneratedBranchService, GitBranchService, GitRepositoryService } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  assertLoopbackBaseUrl,
+  startScriptedGithubApi,
+} from '../../../../test/support/scripted-github-api.mjs';
+
 import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import { previewCommentFileName } from '../constants/preview-comment.constant.js';
 import { PreviewRefMissingException } from '../exceptions/preview-ref-missing.exception.js';
@@ -27,6 +32,7 @@ import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IArtefactPackOutcome } from '../interfaces/i-artefact-pack-outcome.js';
 import type { IArtefactPackRequest } from '../interfaces/i-artefact-pack-request.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
+import type { IPullRequestEvent } from '../interfaces/i-pull-request-event.js';
 import { ActionInputService } from './action-input.service.js';
 import { ArtefactPackService } from './artefact-pack.service.js';
 import { PreviewCommentService } from './preview-comment.service.js';
@@ -279,5 +285,54 @@ describe('PreviewModeService', () => {
     await service.run(createInputs({ fail_on: 'warning' }), pullRequestEnvironment());
 
     expect(core.diffRequests[0]?.failOn).toBe(FailOnThreshold.warning);
+  });
+
+  /**
+   * Writes a `pull_request` event from `headRepository` into `o/r` and returns the variables a
+   * runner gives the preview job.
+   *
+   * @param headRepository - the repository that holds the head branch.
+   */
+  function writePullRequestEvent(headRepository: string): NodeJS.ProcessEnv {
+    const event: IPullRequestEvent = {
+      pull_request: {
+        head: { repo: { full_name: headRepository } },
+        base: { repo: { full_name: 'o/r' } },
+      },
+    };
+    const eventPath = join(root, 'event.json');
+    writeFileSync(eventPath, JSON.stringify(event));
+    return { ...pullRequestEnvironment(), GITHUB_EVENT_PATH: eventPath };
+  }
+
+  it("raises Action/ForkPreviewReadOnly on a fork's pull request and records zero write calls", async () => {
+    const api = await startScriptedGithubApi();
+    try {
+      assertLoopbackBaseUrl(api.origin);
+      const environment = {
+        ...writePullRequestEvent('fork-owner/r'),
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_API_URL: api.origin,
+      };
+
+      const outcome = await service.run(createInputs(), environment);
+
+      expect(outcome.error).toBeNull();
+      expect(outcome.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+        ['Action/ForkPreviewReadOnly', 'note'],
+      ]);
+      expect(readComment().headRef).toBe('add-note');
+      expect(api.listRecordedRequests()).toEqual([]);
+    } finally {
+      await api.stop();
+    }
+  });
+
+  it('raises nothing for a pull request from the same repository, or a run with no event', async () => {
+    const sameRepository = await service.run(createInputs(), writePullRequestEvent('o/r'));
+    const noEvent = await service.run(createInputs(), pullRequestEnvironment());
+
+    expect(sameRepository.diagnostics).toEqual([]);
+    expect(noEvent.diagnostics).toEqual([]);
   });
 });

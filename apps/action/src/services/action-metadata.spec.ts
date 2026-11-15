@@ -57,21 +57,22 @@ describe('generate-action-metadata', () => {
     expect(runNode(hostedNameGuard, '--root', root).status).toBe(0);
   });
 
-  it.each([ActionMode.build, ActionMode.preview, ActionMode.merge, ActionMode.sync])(
-    'the %s sub-action starts an entry file whose path selects its mode',
-    (mode) => {
-      const { distDirectory } = generate();
+  it.each([
+    ActionMode.build,
+    ActionMode.preview,
+    ActionMode.merge,
+    ActionMode.comment,
+    ActionMode.sync,
+  ])('the %s sub-action starts an entry file whose path selects its mode', (mode) => {
+    const { distDirectory } = generate();
 
-      const metadata = readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8');
-      expect(metadata).toContain('  main: "index.mjs"\n');
-      expect(readFileSync(join(distDirectory, mode, 'index.mjs'), 'utf8')).toBe(
-        "import '../main.mjs';\n",
-      );
-      expect(new ActionInputService().resolveMode(join(distDirectory, mode, 'index.mjs'))).toBe(
-        mode,
-      );
-    },
-  );
+    const metadata = readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8');
+    expect(metadata).toContain('  main: "index.mjs"\n');
+    expect(readFileSync(join(distDirectory, mode, 'index.mjs'), 'utf8')).toBe(
+      "import '../main.mjs';\n",
+    );
+    expect(new ActionInputService().resolveMode(join(distDirectory, mode, 'index.mjs'))).toBe(mode);
+  });
 
   it('the root action runs the build entry', () => {
     const { distDirectory } = generate();

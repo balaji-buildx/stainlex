@@ -1,4 +1,5 @@
-import { codegenBranchPrefix } from '@stainlex/repo';
+// No runtime import: `tools/generate-action-metadata.mjs` loads this file with Node's type stripping
+// to name the preview directory and the comment document in the generated workflows.
 
 /**
  * The version of `preview-comment.json`'s schema. Bumped only on a breaking change, as the CLI's
@@ -37,6 +38,3 @@ export const previewArtefactsDirectoryName = 'artefacts';
  * the upstream action documents no default for `output_dir`.
  */
 export const defaultPreviewDirectoryName = 'stainlex-preview';
-
-/** The Go preview branch's prefix: F37's `codegen/` layer, then `preview/` (F40). */
-export const previewBranchPrefix = `${codegenBranchPrefix}preview/`;

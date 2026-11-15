@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import type { IDiffRequest } from '@stainlex/core';
-import { DomainException, type IDiagnostic } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, DomainException, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { eventPathVariable } from '../constants/build-mode.constant.js';
 import {
   defaultPreviewDirectoryName,
   diffResultFileName,
@@ -21,6 +22,7 @@ import type { IPreviewCommentRequest } from '../interfaces/i-preview-comment-req
 import type { IPreviewContext } from '../interfaces/i-preview-context.js';
 import type { IPreviewModeParts } from '../interfaces/i-preview-mode-parts.js';
 import type { IPreviewTarget } from '../interfaces/i-preview-target.js';
+import type { IPullRequestEvent } from '../interfaces/i-pull-request-event.js';
 
 /** Where the base revision is read from, in order: the two inputs, then GitHub's variable. */
 const baseRevisionSources = ['base_revision', 'base_branch', 'GITHUB_BASE_REF'];
@@ -50,6 +52,11 @@ const baseRevisionSources = ['base_revision', 'base_branch', 'GITHUB_BASE_REF'];
  *   not use, the breaks the head did not acknowledge, the diagnostics the change introduced and
  *   each artefact that could not be packed. A deliberate failure is returned as the outcome's
  *   `error`, with the Notes.
+ * - On a pull request from a fork (the event's head repository is not its base repository), it
+ *   raises `Action/ForkPreviewReadOnly`: the run has no write token, so the preview is the CI
+ *   artefacts and the comment document only, no preview branch is pushed, and the separate
+ *   `workflow_run` job posts the comment (F40 "Safety", task 589). The mode itself never calls the
+ *   forge, so a fork's run makes no request at all.
  */
 export class PreviewModeService implements IActionModeRunner {
   /**
@@ -66,13 +73,45 @@ export class PreviewModeService implements IActionModeRunner {
     );
     try {
       const diagnostics = await this.preview(this.resolveContext(inputs, environment));
-      return { diagnostics: [...notes, ...diagnostics], error: null };
+      const forkNotes = await this.resolveForkNotes(environment);
+      return { diagnostics: [...notes, ...diagnostics, ...forkNotes], error: null };
     } catch (error) {
       if (error instanceof DomainException) {
         return { diagnostics: notes, error };
       }
       throw error;
     }
+  }
+
+  /**
+   * Tells a fork's pull request from the event the runner wrote.
+   *
+   * @returns `Action/ForkPreviewReadOnly` when the head repository is not the base repository;
+   *   nothing for a pull request in the same repository or a run with no pull request event.
+   */
+  private async resolveForkNotes(environment: NodeJS.ProcessEnv): Promise<IDiagnostic[]> {
+    const eventPath = this.readVariable(environment, eventPathVariable);
+    if (eventPath === undefined) {
+      return [];
+    }
+    const event = JSON.parse(await readFile(eventPath, 'utf8')) as IPullRequestEvent;
+    const pull = event.pull_request;
+    if (pull === undefined || pull.head.repo.full_name === pull.base.repo.full_name) {
+      return [];
+    }
+    return [
+      {
+        code: 'Action/ForkPreviewReadOnly',
+        severity: DiagnosticSeverity.note,
+        message:
+          `This pull request comes from the fork \`${pull.head.repo.full_name}\`, so its preview ran ` +
+          'without write tokens: it produced the CI artefacts and the comment document only, and no ' +
+          'preview branch was pushed.',
+        location: { spec: null, config: null, surface: null },
+        target: null,
+        fix: 'Add the generated preview comment workflow, which posts the comment from a separate job.',
+      },
+    ];
   }
 
   /**

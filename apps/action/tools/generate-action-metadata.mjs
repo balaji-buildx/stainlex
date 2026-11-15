@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Writes the action's metadata into `dist/` (M6 design §3.2.8, task 585): the root `action.yml`, one
-// `action.yml` per sub-action (`build/`, `preview/`, `merge/`, `sync/`), and each sub-action's `index.mjs`,
-// which imports the bundle so that its own path names the mode.
+// `action.yml` per sub-action (`build/`, `preview/`, `merge/`, `comment/`, `sync/`), each sub-action's
+// `index.mjs`, which imports the bundle so that its own path names the mode, and the two fork-safe
+// preview workflows under `workflows/` (task 589, `render-preview-workflows.mjs`).
 //
 // The metadata names the hosted-service inputs (an existing workflow passes them, and the action
 // accepts and ignores them), so it must not live in source: the hosted-name guard skips `dist/`, and
@@ -22,9 +23,10 @@ import { fileURLToPath } from 'node:url';
 
 import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/hosted-stainless-identifiers.constant.ts';
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
+import { renderPreviewWorkflows } from './render-preview-workflows.mjs';
 
 /** The `ActionMode` values that ship a sub-action so far; release adds its own later. */
-const subActionModes = ['build', 'preview', 'merge', 'sync'];
+const subActionModes = ['build', 'preview', 'merge', 'comment', 'sync'];
 
 /** The Node runtime the metadata asks for. UNCONFIRMED: not from a pinned read of GitHub's docs. */
 const nodeRuntime = 'node24';
@@ -85,6 +87,9 @@ function renderFiles() {
   for (const mode of subActionModes) {
     files.set(`${mode}/action.yml`, renderMetadata(`stainlex ${mode}`, 'index.mjs'));
     files.set(`${mode}/index.mjs`, "import '../main.mjs';\n");
+  }
+  for (const [path, text] of renderPreviewWorkflows(header)) {
+    files.set(path, text);
   }
   return files;
 }
