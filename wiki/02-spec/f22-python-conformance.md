@@ -81,6 +81,10 @@ Pydantic v1 on 3.14 is skipped, as before (task 327).
 - **The same exception list on every leg.** The ids of every result that is not `pass` (its divergences,
   `notApplicable` and `notWritten` rows) are the same on all three legs as on gate 425, and `exceptedRows` is
   `webhooks`. Minutes are one `stainlex conformance --target python --isolated` run each, on a shared machine.
+- **A load-sensitive scenario.** In the full `pnpm check:matrix` run of 2026-11-15, the 3.14 × v2 leg failed
+  `f16-acceptance-4` on `async` once ("expected 1 requests, recorded 0"): the 100 ms abort fired before the first
+  request reached the server, whose first byte took 22 to 106 ms on the loaded machine. Five lone runs gave 4 pass
+  and 1 fail, and the leg's rerun passed. No exception was added; the timing is open (task 426 report, concern 1).
 - **Each leg runs what it names.** A fixture venv built on each leg reports `3.9.25 1.10.26`, `3.9.25 2.12.5` and
   `3.14.3 2.12.5` (`sys.version`, `pydantic.VERSION`).
 - **3.9: the timeout annotation test.** The runtime's `tests/test_timeout_annotations.py` evaluated each `timeout`
