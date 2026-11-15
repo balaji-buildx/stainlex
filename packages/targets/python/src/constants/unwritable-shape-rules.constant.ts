@@ -1,6 +1,7 @@
 import {
   type IClientOptionModel,
   type IMethodModel,
+  type IParameterModel,
   type IResourceModel,
   type ISecuritySchemeModel,
   OptionTransportLocation,
@@ -10,6 +11,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import { isWritablePythonName } from './python-identifier.constant.js';
@@ -130,3 +132,20 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
     isRefused: (method) => !isWritablePythonName(method.name),
   },
 ];
+
+/**
+ * The writer's refusal of a default the SDK would send when the caller omits the value:
+ * `x-stainless-useDefault` with a usable default, the predicate the TypeScript writer sends one on
+ * (`RequestEntryService`). No pinned Python SDK shows a sent default (UNCONFIRMED, re-owned on F22
+ * under ON-65). An invalid default is already null and reported as `OAS/InvalidDefault`, so a flag
+ * without one leaves a plain parameter (task 425 fix round 1).
+ *
+ * @param parameter - the parameter.
+ * @returns the refusal check, refused for a default the SDK would send.
+ */
+export function toSentDefaultRefusal(parameter: IParameterModel): IRefusalCheck {
+  return {
+    isRefused: parameter.isDefaultSent && parameter.defaultValue !== null,
+    reason: 'a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
+  };
+}

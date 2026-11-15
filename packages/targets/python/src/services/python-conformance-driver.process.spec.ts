@@ -56,7 +56,8 @@ interface IReadReport {
 
 /**
  * The stand-in for the scripted server: each request is recorded as its headers arrive; `GET
- * /cards/c1` and `POST /undocumented` answer at once, `GET /cards/hang` never answers.
+ * /cards/c1` and `POST /undocumented` answer at once, `GET /cards/gone` answers 404 with an
+ * `x-request-id`, `GET /cards/hang` never answers.
  */
 function answer(request: IncomingMessage, response: ServerResponse, seen: ISeenRequest[]): void {
   const seenRequest: ISeenRequest = {
@@ -72,6 +73,11 @@ function answer(request: IncomingMessage, response: ServerResponse, seen: ISeenR
   });
   request.on('end', () => {
     if (request.url === '/cards/hang') {
+      return;
+    }
+    if (request.url === '/cards/gone') {
+      response.writeHead(404, { 'content-type': 'application/json', 'x-request-id': 'req_9' });
+      response.end(JSON.stringify({ message: 'no such card' }));
       return;
     }
     const payload = request.url === '/undocumented' ? { ok: true } : { id: 'c1' };
@@ -205,6 +211,20 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
         {},
       ]);
       expect(report.faults).toEqual(["call 4: target 'cards.retrieve' takes no argument id"]);
+    },
+  );
+
+  it.each(['sync', 'async'])(
+    '%s: a status error carries the x-request-id header as its request_id (P _exceptions.py:98,104@5e36cd3), under Pydantic v2',
+    async (variant) => {
+      const report = await runDriver(variant, [
+        { target: 'cards.retrieve', args: { card_id: 'gone' }, mode: 'await' },
+      ]);
+
+      expect(report.faults).toEqual([]);
+      expect(report.outcomes).toMatchObject([
+        { error: { kind: 'status', status: 404, requestID: 'req_9' } },
+      ]);
     },
   );
 

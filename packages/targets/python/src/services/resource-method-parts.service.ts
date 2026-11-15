@@ -16,6 +16,7 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
+import { toSentDefaultRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -215,10 +216,7 @@ export class ResourceMethodPartsService {
         isRefused: nameSeparatorPattern.test(parameter.wireName),
         reason: 'a wire name with a dot or a hyphen',
       },
-      {
-        isRefused: parameter.isDefaultSent,
-        reason: 'a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
-      },
+      toSentDefaultRefusal(parameter),
     ];
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
