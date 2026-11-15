@@ -7,6 +7,8 @@
 export interface IGithubPullBranchPayload {
   /** The branch name. */
   readonly ref: string;
+  /** The commit the branch points at. */
+  readonly sha: string;
 }
 
 /** A user (`simple-user`), as a pull request lists its requested reviewers. */
@@ -31,6 +33,10 @@ export interface IGithubPullPayload {
   readonly base: IGithubPullBranchPayload;
   /** The users asked to review; optional in both `pull-request` and `pull-request-simple`. */
   readonly requested_reviewers?: readonly IGithubUserPayload[];
+  /** `open` or `closed`; a merged pull request is `closed` with `merged_at` set. */
+  readonly state: string;
+  /** When the pull request was merged, or `null`. */
+  readonly merged_at: string | null;
 }
 
 /** An issue comment, as `issues/list-comments`, `issues/create-comment` and `issues/update-comment` answer. */

@@ -1,4 +1,8 @@
-import { gitlabNotesPageSize } from '../constants/gitlab-api.constant.js';
+import { ReviewRequestState } from '../enums/review-request-state.enum.js';
+import {
+  gitlabMergeRequestsPageSize,
+  gitlabNotesPageSize,
+} from '../constants/gitlab-api.constant.js';
 import { ForgeReviewerNotFoundException } from '../exceptions/forge-reviewer-not-found.exception.js';
 import type { IGitlabHostSettings } from '../interfaces/i-gitlab-host-settings.js';
 import type {
@@ -44,18 +48,44 @@ export class GitlabReviewRequestHost implements IReviewRequestHost {
    * @inheritdoc
    */
   async findReviewRequest(head: string, base: string): Promise<IReviewRequest | null> {
+    const [request] = await this.listMergeRequests('opened', head, base, 1);
+    return request === undefined ? null : toReviewRequest(request);
+  }
+
+  /**
+   * Lists the merge requests from one branch in every state
+   * (https://docs.gitlab.com/api/merge_requests/, "List project merge requests", `state=all`).
+   *
+   * @inheritdoc
+   */
+  async listReviewRequests(head: string): Promise<readonly IReviewRequest[]> {
+    const requests = await this.listMergeRequests(
+      'all',
+      head,
+      undefined,
+      gitlabMergeRequestsPageSize,
+    );
+    return requests.map(toReviewRequest);
+  }
+
+  private listMergeRequests(
+    state: 'opened' | 'all',
+    head: string,
+    base: string | undefined,
+    pageSize: number,
+  ): Promise<IGitlabMergeRequestPayload[]> {
     const query = new URLSearchParams({
-      state: 'opened',
+      state,
       source_branch: head,
-      target_branch: base,
-      per_page: '1',
+      per_page: String(pageSize),
     });
-    const requests = await this.client.request<IGitlabMergeRequestPayload[]>({
+    if (base !== undefined) {
+      query.set('target_branch', base);
+    }
+    return this.client.request<IGitlabMergeRequestPayload[]>({
       method: 'GET',
       route: `${this.projectRoute}/merge_requests?${query.toString()}`,
     });
-    const [request] = requests;
-    return request === undefined ? null : toReviewRequest(request);
   }
 
   /**
@@ -199,10 +229,23 @@ function markerLine(marker: string): string {
 }
 
 /**
+ * Reads a merge request's state: `merged` is merged, `opened` is open, anything else is closed.
+ *
+ * @param state - the payload's `state`.
+ * @returns the state.
+ */
+function toMergeRequestState(state: string): ReviewRequestState {
+  if (state === 'opened') {
+    return ReviewRequestState.open;
+  }
+  return state === 'merged' ? ReviewRequestState.merged : ReviewRequestState.closed;
+}
+
+/**
  * Maps a merge request payload to a review request.
  *
  * @param request - the payload.
- * @returns the review request.
+ * @returns the request.
  */
 function toReviewRequest(request: IGitlabMergeRequestPayload): IReviewRequest {
   return {
@@ -213,5 +256,7 @@ function toReviewRequest(request: IGitlabMergeRequestPayload): IReviewRequest {
     title: request.title,
     body: request.description ?? '',
     reviewers: request.reviewers.map((user) => user.username),
+    state: toMergeRequestState(request.state),
+    headCommit: request.sha,
   };
 }

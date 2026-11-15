@@ -57,7 +57,7 @@ describe('generate-action-metadata', () => {
     expect(runNode(hostedNameGuard, '--root', root).status).toBe(0);
   });
 
-  it.each([ActionMode.build, ActionMode.preview, ActionMode.merge])(
+  it.each([ActionMode.build, ActionMode.preview, ActionMode.merge, ActionMode.sync])(
     'the %s sub-action starts an entry file whose path selects its mode',
     (mode) => {
       const { distDirectory } = generate();

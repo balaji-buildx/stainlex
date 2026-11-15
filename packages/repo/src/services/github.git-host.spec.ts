@@ -6,6 +6,7 @@ import {
   assertLoopbackBaseUrl,
   startScriptedGithubApi,
 } from '../../../../test/support/scripted-github-api.mjs';
+import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import { ForgeRequestFailedException } from '../exceptions/forge-request-failed.exception.js';
 import { ForgeTokenMissingException } from '../exceptions/forge-token-missing.exception.js';
 import type { IGithubHostSettings } from '../interfaces/i-github-host-settings.js';
@@ -45,6 +46,20 @@ afterEach(async () => {
 });
 
 describe('GithubGitHost pull requests', () => {
+  it("lists a branch's pull requests in every state, which findReviewRequest does not", async () => {
+    expect(await host.listReviewRequests(draft.head)).toEqual([]);
+    const opened = await host.openReviewRequest(draft);
+    expect(await host.listReviewRequests(draft.head)).toEqual([opened]);
+    expect(opened.state).toBe(ReviewRequestState.open);
+
+    await fake.send('PATCH', '/repos/o/r/pulls/1', { state: 'closed' });
+
+    expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
+    const listed = await host.listReviewRequests(draft.head);
+    expect(listed.map((request) => request.state)).toEqual([ReviewRequestState.closed]);
+    expect(await host.listReviewRequests('another-branch')).toEqual([]);
+  });
+
   it('opens a pull request, finds it and updates its title and body', async () => {
     expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
 

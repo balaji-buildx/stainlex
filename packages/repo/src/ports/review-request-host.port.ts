@@ -22,6 +22,15 @@ export interface IReviewRequestHost {
   findReviewRequest(head: string, base: string): Promise<IReviewRequest | null>;
 
   /**
+   * Lists every review request from a branch, open, closed or merged, so a caller can tell a change
+   * that was never proposed from one that was proposed and then rejected or merged.
+   *
+   * @param head - the branch the requests bring in.
+   * @returns the requests, in the host's order; empty when the branch never had one.
+   */
+  listReviewRequests(head: string): Promise<readonly IReviewRequest[]>;
+
+  /**
    * Opens a review request.
    *
    * @param request - the request to open.

@@ -9,3 +9,6 @@ export const githubTokenEnvironmentVariable = 'GITHUB_TOKEN';
 
 /** How many comments one page of a comment listing holds; `100` is the most GitHub allows. */
 export const githubCommentsPageSize = 100;
+
+/** How many pull requests one listing reads, the most GitHub allows; the first page is enough to tell whether a branch ever had one. */
+export const githubPullsPageSize = 100;

@@ -14,3 +14,11 @@ export const gitlabTokenEnvironmentVariable = 'GITLAB_TOKEN';
  * Source: https://docs.gitlab.com/api/rest/ (retrieved 2026-11-14), `per_page` "default: 20, max: 100".
  */
 export const gitlabNotesPageSize = 100;
+
+/**
+ * How many merge requests one listing reads; `100` is the most GitLab allows. Newest first, so a
+ * branch's open request is among them.
+ *
+ * Source: https://docs.gitlab.com/api/rest/ (retrieved 2026-11-14), `per_page` "default: 20, max: 100".
+ */
+export const gitlabMergeRequestsPageSize = 100;

@@ -1,3 +1,4 @@
+import type { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import type { IReviewRequestDraft } from './i-review-request-draft.js';
 
 /**
@@ -13,4 +14,11 @@ export interface IReviewRequest extends IReviewRequestDraft {
    * no forge. A forge may drop a name once that person has reviewed (GitHub's `requested_reviewers`).
    */
   readonly reviewers: readonly string[];
+  /** Whether the request is open, closed without merging, or merged. */
+  readonly state: ReviewRequestState;
+  /**
+   * The commit the request's head branch points at: for an open request its current tip, for a
+   * closed or merged one the tip it last had. `null` when the host does not know it (a local host).
+   */
+  readonly headCommit: string | null;
 }

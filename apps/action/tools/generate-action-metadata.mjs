@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the action's metadata into `dist/` (M6 design §3.2.8, task 585): the root `action.yml`, one
-// `action.yml` per sub-action (`build/`, `preview/`, `merge/`), and each sub-action's `index.mjs`,
+// `action.yml` per sub-action (`build/`, `preview/`, `merge/`, `sync/`), and each sub-action's `index.mjs`,
 // which imports the bundle so that its own path names the mode.
 //
 // The metadata names the hosted-service inputs (an existing workflow passes them, and the action
@@ -23,8 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/hosted-stainless-identifiers.constant.ts';
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 
-/** The `ActionMode` values that ship a sub-action in this task; sync and release add theirs later. */
-const subActionModes = ['build', 'preview', 'merge'];
+/** The `ActionMode` values that ship a sub-action so far; release adds its own later. */
+const subActionModes = ['build', 'preview', 'merge', 'sync'];
 
 /** The Node runtime the metadata asks for. UNCONFIRMED: not from a pinned read of GitHub's docs. */
 const nodeRuntime = 'node24';

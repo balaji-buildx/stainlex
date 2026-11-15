@@ -1,4 +1,5 @@
-import { githubCommentsPageSize } from '../constants/github-api.constant.js';
+import { ReviewRequestState } from '../enums/review-request-state.enum.js';
+import { githubCommentsPageSize, githubPullsPageSize } from '../constants/github-api.constant.js';
 import type { IGithubHostSettings } from '../interfaces/i-github-host-settings.js';
 import type {
   IGithubCommentPayload,
@@ -39,18 +40,38 @@ export class GithubGitHost implements IGitHost {
    * @inheritdoc
    */
   async findReviewRequest(head: string, base: string): Promise<IReviewRequest | null> {
+    const [pull] = await this.listPulls('open', head, base, 1);
+    return pull === undefined ? null : toReviewRequest(pull);
+  }
+
+  /**
+   * Lists the pull requests from one branch in every state (`pulls/list`, `state=all`).
+   *
+   * @inheritdoc
+   */
+  async listReviewRequests(head: string): Promise<readonly IReviewRequest[]> {
+    const pulls = await this.listPulls('all', head, undefined, githubPullsPageSize);
+    return pulls.map(toReviewRequest);
+  }
+
+  private listPulls(
+    state: 'open' | 'all',
+    head: string,
+    base: string | undefined,
+    pageSize: number,
+  ): Promise<IGithubPullPayload[]> {
     const query = new URLSearchParams({
-      state: 'open',
+      state,
       head: `${this.settings.owner}:${head}`,
-      base,
-      per_page: '1',
+      per_page: String(pageSize),
     });
-    const pulls = await this.client.request<IGithubPullPayload[]>({
+    if (base !== undefined) {
+      query.set('base', base);
+    }
+    return this.client.request<IGithubPullPayload[]>({
       method: 'GET',
       route: `/pulls?${query.toString()}`,
     });
-    const [pull] = pulls;
-    return pull === undefined ? null : toReviewRequest(pull);
   }
 
   /**
@@ -195,6 +216,19 @@ function markerLine(marker: string): string {
 }
 
 /**
+ * Reads a pull request's state: `closed` with a merge time is `merged`.
+ *
+ * @param pull - the payload.
+ * @returns the state.
+ */
+function toPullState(pull: IGithubPullPayload): ReviewRequestState {
+  if (pull.state === 'open') {
+    return ReviewRequestState.open;
+  }
+  return pull.merged_at === null ? ReviewRequestState.closed : ReviewRequestState.merged;
+}
+
+/**
  * Maps a pull request payload to a review request.
  *
  * @param pull - the payload.
@@ -209,6 +243,8 @@ function toReviewRequest(pull: IGithubPullPayload): IReviewRequest {
     title: pull.title,
     body: pull.body ?? '',
     reviewers: pull.requested_reviewers?.map((user) => user.login) ?? [],
+    state: toPullState(pull),
+    headCommit: pull.head.sha,
   };
 }
 

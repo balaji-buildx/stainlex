@@ -128,7 +128,7 @@ export interface IGithubPull {
   readonly assignees: readonly IGithubUser[];
   readonly requested_reviewers: IGithubUser[];
   readonly requested_teams: IGithubTeam[];
-  readonly head: IGithubPullBranch;
+  head: IGithubPullBranch;
   base: IGithubPullBranch;
   readonly _links: IGithubPullLinks;
   readonly author_association: string;
@@ -303,6 +303,12 @@ export interface IScriptedGithubApi {
   listRecordedRequests(): readonly IRecordedGithubRequest[];
   /** Queues a failure for the next request that matches; failures for one route are used in order. */
   scriptFailure(failure: IScriptedGithubFailure): void;
+  /**
+   * Makes every open pull request's `head.sha` follow its branch, as GitHub's does: the resolver is
+   * asked for the branch's tip before each request, so a closed or merged pull request keeps the
+   * commit it had when it was last open. Without it every pull request serves the fixed all-zero id.
+   */
+  trackBranchTips(resolveTip: (branch: string) => string): void;
   /** The repository's pull requests, as the fake holds them. */
   listPulls(owner: string, repo: string): readonly IGithubPull[];
   /** The comments on one issue or pull request. */

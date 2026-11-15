@@ -107,4 +107,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Action/CommitMessageUnreadable', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F40' },
   { code: 'Action/GuessConfigWithoutAssist', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
   { code: 'Action/InputNotUsed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
+  { code: 'Action/SyncBranchStale', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
 ];

@@ -121,6 +121,7 @@ class ScriptedGithubApi implements IScriptedGithubApi {
     });
   });
   private stopping: Promise<void> | undefined;
+  private resolveTip: ((branch: string) => string) | undefined;
 
   /**
    * Binds the server to the loopback on an ephemeral port.
@@ -146,6 +147,11 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   /** @inheritdoc */
   scriptFailure(failure: IScriptedGithubFailure): void {
     this.failures.push(failure);
+  }
+
+  /** @inheritdoc */
+  trackBranchTips(resolveTip: (branch: string) => string): void {
+    this.resolveTip = resolveTip;
   }
 
   /** @inheritdoc */
@@ -288,9 +294,11 @@ class ScriptedGithubApi implements IScriptedGithubApi {
     for (const route of servedGithubRoutes) {
       const match = route.method === request.method ? route.pattern.exec(rest) : null;
       if (match !== null) {
+        const repoState = this.repoStateOf(`${owner}/${repo}`);
+        this.followBranchTips(repoState);
         return route.handle({
           origin: this.origin,
-          repoState: this.repoStateOf(`${owner}/${repo}`),
+          repoState,
           owner,
           repoName: `${owner}/${repo}`,
           params: match.groups ?? {},
@@ -300,6 +308,21 @@ class ScriptedGithubApi implements IScriptedGithubApi {
       }
     }
     return undefined;
+  }
+
+  /**
+   * Points each open pull request's head at its branch's tip, when a resolver was given.
+   *
+   * @param repoState - the repository's state, changed in place.
+   */
+  private followBranchTips(repoState: IGithubRepoState): void {
+    const resolveTip = this.resolveTip;
+    if (resolveTip === undefined) {
+      return;
+    }
+    for (const pull of repoState.pulls.filter((candidate) => candidate.state === 'open')) {
+      pull.head = { ...pull.head, sha: resolveTip(pull.head.ref) };
+    }
   }
 
   /**

@@ -25,6 +25,10 @@ export interface IGitlabMergeRequestPayload {
   readonly title: string;
   /** The description; documented as a string, read as `null` when empty (UNCONFIRMED). */
   readonly description: string | null;
+  /** `opened`, `closed`, `merged` or `locked`; a locked request is read as closed (UNCONFIRMED). */
+  readonly state: string;
+  /** The commit the source branch points at (`sha`; UNCONFIRMED against a closed or merged request). */
+  readonly sha: string;
   /** The reviewers, as user objects. */
   readonly reviewers: readonly IGitlabUserPayload[];
 }

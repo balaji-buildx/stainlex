@@ -1,3 +1,4 @@
+import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import { ReviewRequestNotFoundException } from '../exceptions/review-request-not-found.exception.js';
 import type { IRelease } from '../interfaces/i-release.js';
 import type { IReleaseAsset } from '../interfaces/i-release-asset.js';
@@ -35,12 +36,19 @@ export class LocalGitHost implements IGitHost {
   }
 
   /** @inheritdoc */
+  listReviewRequests(head: string): Promise<readonly IReviewRequest[]> {
+    return Promise.resolve([...this.requests.values()].filter((request) => request.head === head));
+  }
+
+  /** @inheritdoc */
   openReviewRequest(draft: IReviewRequestDraft): Promise<IReviewRequest> {
     const request: IReviewRequest = {
       ...draft,
       id: requestId(draft.head, draft.base),
       url: null,
       reviewers: [],
+      state: ReviewRequestState.open,
+      headCommit: null,
     };
     this.requests.set(request.id, request);
     this.printLine(`No forge is configured, so '${draft.title}' stays local.`);

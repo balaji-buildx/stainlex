@@ -3,6 +3,7 @@ export {
   integratedConflictBranch,
 } from './constants/conflict-review.constant.js';
 export { ConfigBranchStep } from './enums/config-branch-step.enum.js';
+export { ReviewRequestState } from './enums/review-request-state.enum.js';
 export { ConflictReviewMismatchReason } from './enums/conflict-review-mismatch-reason.enum.js';
 export {
   configHashTrailerKey,
@@ -25,7 +26,9 @@ export { ForgeRequestFailedException } from './exceptions/forge-request-failed.e
 export { ForgeReviewerNotFoundException } from './exceptions/forge-reviewer-not-found.exception.js';
 export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
+export { SpecBranchMovedException } from './exceptions/spec-branch-moved.exception.js';
 export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound.exception.js';
+export { SpecPathInvalidException } from './exceptions/spec-path-invalid.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
 export { ReviewRequestNotFoundException } from './exceptions/review-request-not-found.exception.js';
 export type { IConfigBranchConflict } from './interfaces/i-config-branch-conflict.js';
@@ -47,6 +50,8 @@ export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
 export type { IRelease } from './interfaces/i-release.js';
 export type { IReleaseAsset } from './interfaces/i-release-asset.js';
+export type { ISpecBranchOutcome } from './interfaces/i-spec-branch-outcome.js';
+export type { ISpecBranchRequest } from './interfaces/i-spec-branch-request.js';
 export type { IReleaseDraft } from './interfaces/i-release-draft.js';
 export type { IReviewComment } from './interfaces/i-review-comment.js';
 export type { IReviewRequest } from './interfaces/i-review-request.js';
@@ -72,6 +77,7 @@ export { IntegrationChainService } from './services/integration-chain.service.js
 export { LocalGitHost } from './services/local.git-host.js';
 export { MergeChainService } from './services/merge-chain.service.js';
 
+export { SpecBranchService } from './services/spec-branch.service.js';
 export { ProductionCloneService } from './services/production-clone.service.js';
 export {
   foreignGeneratorBranchPrefixes,

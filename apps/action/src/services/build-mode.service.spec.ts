@@ -156,6 +156,17 @@ describe('BuildModeService', () => {
     ]);
   });
 
+  it('raises a Note for spec_url, the sync mode input that every sub-action declares', async () => {
+    const outcome = await service.run(
+      createInputs({ spec_url: 'https://example.invalid/a.yml' }),
+      {},
+    );
+
+    expect(outcome.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message])).toEqual([
+      ['Action/InputNotUsed', expect.stringContaining('`spec_url`')],
+    ]);
+  });
+
   it('raises no Note when only the inputs build mode uses are set', async () => {
     const outcome = await service.run(
       createInputs({ config_path: 'a', oas_path: 'b', fail_on: 'error', guess_config: 'false' }),

@@ -15,6 +15,12 @@ import type { IActionInputDefinition } from '../interfaces/i-action-input-defini
  */
 export const honouredActionInputs: readonly IActionInputDefinition[] = [
   { name: 'oas_path', description: 'Path to the OpenAPI spec.', defaultValue: null },
+  {
+    name: 'spec_url',
+    description:
+      'URL of the OpenAPI spec that the sync mode fetches. Stainlex-only: the upload action has no such input.',
+    defaultValue: null,
+  },
   { name: 'config_path', description: 'Path to the stainless.yml config.', defaultValue: null },
   {
     name: 'commit_message',
