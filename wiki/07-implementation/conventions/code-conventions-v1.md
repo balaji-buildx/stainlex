@@ -397,3 +397,10 @@ This amends the §1 table; the text above stays as written. A new adapter suffix
 `services/`. It holds an `IMergeGrammar`, the port the AST merge (F37) parses a language through, for example
 `typescript.merge-grammar.ts`; `tree-sitter.merge-grammar.ts` is the base class the web-tree-sitter grammars share.
 The placement checker has the row.
+
+## Amendment, 2026-11-15 (M5 task 426)
+
+This amends the 2026-11-13 amendment; the text above stays as written. Each Python cell of `pnpm check:matrix` runs
+the conformance gate (`m5-python-conformance.e2e.spec.ts`), with the cell in `STAINLEX_PYTHON_VERSION` and
+`STAINLEX_PYDANTIC_MAJOR` (proposed names), which replace the unread `STAINLEX_MATRIX_PYTHON` and `_PYDANTIC`. Core
+reads them, the conformance driver and the target-python process specs follow them, and a bad value exits 2.

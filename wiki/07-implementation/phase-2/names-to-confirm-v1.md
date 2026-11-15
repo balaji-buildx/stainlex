@@ -63,7 +63,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `ScenarioSelectionService` | service | 326 | none | Picks scenarios per target |
 | `goSdkDirectoryName` (`sdk-go`), `// stainlex:slot <name>`, `stainlex.invalid/runtime`, `stainlexsdk`, `StainlexClient` | constant, marker, placeholders | 326 | none | Go skeleton directory, slot marker and placeholders |
 | `pnpm check:toolchains` | command | 327 | `pnpm toolchains` | Probe the host toolchains |
-| `STAINLEX_MATRIX_PYTHON`, `STAINLEX_MATRIX_PYDANTIC`, `STAINLEX_MATRIX_GO` | env vars | 327 | `STAINLEX_PYTHON_VERSION`, `STAINLEX_PYDANTIC_MAJOR` (task 426) | Pick the matrix leg; follows `STAINLEX_MATRIX_NODE<major>` |
+| `STAINLEX_MATRIX_GO` | env var | 327 | none | Pick the Go matrix leg; follows `STAINLEX_MATRIX_NODE<major>`. The Python pair is replaced by task 426's row |
 | `tools/check-toolchains.mjs`, `tools/check-matrix.mjs`, `matrixLegs`, `IToolchainProbes`, `IMatrixLeg`, `IMatrixOutcome`, `IResolvedToolchain` | files, constant, interfaces | 327 | none | Toolchain and matrix checks |
 | `go-build-limit.mts`, `goColdBuildTimeoutMs`, `trySpawnChild`, `toExitedLaunch`, `resolveRunEnvironment` | file, constant, methods | 327 | none | Go cold-build timeout; child-process launch outcome |
 
@@ -127,6 +127,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `IPythonConformanceMethodName`, `IPythonConformanceNameMap`, `webhookUnwrapArgumentNames`, `repositoryRoot` | interfaces, constant, parameter | 424 | none | Driver name maps |
 | `driver_support.py`, `driver_sync.py` (with `DriverFault`, `PreparedCall`, `RecordingHandler`) | files, classes | 424 | none | The Python driver, split to stay under the cap |
 | `IWebhookParameterNames`, `webhookParameterNames` | interface, constant | 424 | none | Webhook argument names declared once |
+| `STAINLEX_PYTHON_VERSION`, `STAINLEX_PYDANTIC_MAJOR` (`pythonVersionVariable`, `pydanticMajorVariable`), `resolvePythonRuntimeLeg`, `PythonRuntimeLegInvalidException` (`pythonRuntimeLegInvalid`), `IPythonRuntimeLeg`, `defaultPythonRuntimeLeg`, `pydanticMajorRequirements` | env vars, constants, function, exception, interface | 426 | `STAINLEX_MATRIX_PYTHON`, `STAINLEX_MATRIX_PYDANTIC` (task 327's, unread since 424) | Pick the Python runtime leg the conformance driver and the process specs run on |
 | `ResourcePagePartsService`, `findPageParts`, `findPageRefusal`, `IResourcePageParts` | service, methods, interface | 434 | none | Page parts of a paginated method |
 | `IMethodShapeReaders` | interface | 434 | `IResourceMethodReaders` | The three shape readers a method service takes |
 | `IPythonPageScheme.itemsPosition`, `.totalPageCountField`, `findTotalPageCountField` | fields, method | 434 | none | Page-number scheme support |
