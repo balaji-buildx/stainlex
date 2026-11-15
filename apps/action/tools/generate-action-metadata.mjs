@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Writes the action's metadata into `dist/` (M6 design §3.2.8, task 585): the root `action.yml`, one
 // `action.yml` per sub-action (`build/`, `preview/`, `merge/`, `sync/`), and each sub-action's `index.mjs`,
-// which imports the bundle so that its own path names the mode.
+// which imports the bundle so that its own path names the mode, and the GitLab CI template
+// (`gitlab/stainlex.gitlab-ci.yml`, task 594, rendered by `render-gitlab-template.mjs`).
 //
 // The metadata names the hosted-service inputs (an existing workflow passes them, and the action
 // accepts and ignores them), so it must not live in source: the hosted-name guard skips `dist/`, and
@@ -22,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/hosted-stainless-identifiers.constant.ts';
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
+import { renderGitlabTemplate } from './render-gitlab-template.mjs';
 
 /** The `ActionMode` values that ship a sub-action so far; release adds its own later. */
 const subActionModes = ['build', 'preview', 'merge', 'sync'];
@@ -86,6 +88,7 @@ function renderFiles() {
     files.set(`${mode}/action.yml`, renderMetadata(`stainlex ${mode}`, 'index.mjs'));
     files.set(`${mode}/index.mjs`, "import '../main.mjs';\n");
   }
+  files.set('gitlab/stainlex.gitlab-ci.yml', renderGitlabTemplate(honouredActionInputs));
   return files;
 }
 

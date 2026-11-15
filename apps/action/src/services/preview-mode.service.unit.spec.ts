@@ -1,88 +1,31 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import {
-  ChildProcessService,
-  childProcessKillGraceMs,
-  DiffBuildFailedException,
-  DiffReportService,
-  EnvService,
-  type IBuildRequest,
-  type IDiffOutcome,
-  type IDiffRequest,
-  type IStainlexCore,
-  type IWorkspaceStatus,
-  ToolchainService,
-} from '@stainlex/core';
-import { createDiagnosticsModule, FailOnThreshold } from '@stainlex/diagnostics';
-import { CommitMessageService } from '@stainlex/release';
-import { GeneratedBranchService, GitBranchService, GitRepositoryService } from '@stainlex/repo';
+import { DiffBuildFailedException } from '@stainlex/core';
+import { FailOnThreshold } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import { previewCommentFileName } from '../constants/preview-comment.constant.js';
 import { PreviewRefMissingException } from '../exceptions/preview-ref-missing.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
-import type { IArtefactPackOutcome } from '../interfaces/i-artefact-pack-outcome.js';
-import type { IArtefactPackRequest } from '../interfaces/i-artefact-pack-request.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
 import { ActionInputService } from './action-input.service.js';
-import { ArtefactPackService } from './artefact-pack.service.js';
-import { PreviewCommentService } from './preview-comment.service.js';
-import { PreviewModeService } from './preview-mode.service.js';
+import {
+  createRecordingPacker,
+  createStubbedPreviewMode,
+  prepareWorkspace,
+  type RecordingPacker,
+  type StubCore,
+} from './preview-mode.spec-support.js';
+import type { PreviewModeService } from './preview-mode.service.js';
 
 /**
  * M6 task 587's preview mode with the pipeline and the packer stubbed: which inputs it notes as
  * unused, how `multiple_commit_messages` shapes the comment, which SDK repository each target's
  * baseline reads, where output paths are resolved from, and how a refusal comes back.
  */
-
-const runner = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
-
-/** A pipeline that records the diff request and answers from a fixed workspace and outcome. */
-class StubCore implements Pick<IStainlexCore, 'diff' | 'describeWorkspace'> {
-  readonly diffRequests: IDiffRequest[] = [];
-
-  /** What the diff throws, when set: a side that does not build. */
-  diffFailure: DiffBuildFailedException | null = null;
-
-  constructor(private readonly status: IWorkspaceStatus) {}
-
-  diff(request: IDiffRequest): Promise<IDiffOutcome> {
-    this.diffRequests.push(request);
-    if (this.diffFailure !== null) {
-      return Promise.reject(this.diffFailure);
-    }
-    return Promise.resolve({
-      base: request.base,
-      head: request.head,
-      targets: ['go', 'python', 'typescript'].map((target) => ({ target, changes: [] })),
-      modelDiff: { addedMethods: [], removedMethods: [], changedMethods: [], changedDefaults: [] },
-      baselines: [],
-      diagnostics: [],
-      acknowledged: [],
-      isFailing: false,
-      baseBuildDiagnostics: [],
-      headBuildDiagnostics: [],
-    });
-  }
-
-  describeWorkspace(request: IBuildRequest): IWorkspaceStatus {
-    expect(request.startDirectory).toBeTruthy();
-    return this.status;
-  }
-}
-
-/** A packer that records each request and packs nothing. */
-class RecordingPacker extends ArtefactPackService {
-  readonly requests: IArtefactPackRequest[] = [];
-
-  override pack(request: IArtefactPackRequest): Promise<IArtefactPackOutcome> {
-    this.requests.push(request);
-    return Promise.resolve({ artefact: null, diagnostics: [] });
-  }
-}
 
 describe('PreviewModeService', () => {
   let root = '';
@@ -116,45 +59,9 @@ describe('PreviewModeService', () => {
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-587-preview-unit-'));
-    // Two SDK clones and one plain output directory, under a workspace root above the start directory.
-    for (const target of ['typescript', 'python']) {
-      mkdirSync(join(root, 'repository/sdks', target, '.git'), { recursive: true });
-    }
-    mkdirSync(join(root, 'repository/sdks/go'), { recursive: true });
-    core = new StubCore({
-      workspace: {
-        workspaceFilePath: '.stainless/workspace.json',
-        configPath: 'stainless.yml',
-        specPaths: ['openapi.yml'],
-        targetOutputPaths: ['typescript', 'python', 'go'].map((target) => ({
-          target,
-          outputPath: `sdks/${target}`,
-        })),
-        generatorVersion: null,
-      },
-      rootDirectory: join(root, 'repository'),
-      diagnostics: [],
-    });
-    packer = new RecordingPacker({
-      childProcessService: runner,
-      toolchain: new ToolchainService(new EnvService()),
-      gitBranchService: new GitBranchService(runner, 'git'),
-      gitRepositoryService: new GitRepositoryService(runner, 'git'),
-      generatedBranchService: new GeneratedBranchService(runner, 'git'),
-    });
-    const { diagnosticJsonService } = createDiagnosticsModule();
-    const diffReportService = new DiffReportService(diagnosticJsonService);
-    service = new PreviewModeService({
-      stainlexCore: core,
-      diffReportService,
-      previewCommentService: new PreviewCommentService(
-        diagnosticJsonService,
-        diffReportService,
-        new CommitMessageService(),
-      ),
-      artefactPackService: packer,
-      actionInputService: new ActionInputService(),
-    });
+    core = prepareWorkspace(root);
+    packer = createRecordingPacker();
+    service = createStubbedPreviewMode(core, packer);
   });
 
   afterEach(() => {
@@ -173,7 +80,9 @@ describe('PreviewModeService', () => {
     const unused = honouredActionInputs
       .map(({ name }) => name)
       .filter((name) => !used.includes(name) && !flags.includes(name));
-    const values = Object.fromEntries(unused.map((name) => [name, 'set']));
+    const values = Object.fromEntries(
+      unused.map((name) => [name, name === 'make_comment' ? 'true' : 'set']),
+    );
 
     const outcome = await service.run(createInputs(values), pullRequestEnvironment());
 

@@ -8,6 +8,7 @@ import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
+import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
@@ -39,6 +40,7 @@ function createInputs(values: Record<string, string> = {}): IActionInputs {
     failOn: FailOnThreshold.error,
     guessConfig: false,
     multipleCommitMessages: null,
+    makeComment: null,
     ignoredInputs: [],
   };
 }
@@ -116,6 +118,16 @@ describe('BuildModeService', () => {
 
     await service.run(createInputs(), pushEnvironment(partial));
 
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('reads the head commit message from GitLab’s CI_COMMIT_MESSAGE when no event file is named', async () => {
+    const skipped = await service.run(createInputs(), {
+      [gitlabCommitMessageVariable]: generatedMessage,
+    });
+    await service.run(createInputs(), { [gitlabCommitMessageVariable]: 'feat: add an endpoint' });
+
+    expect(skipped).toEqual({ diagnostics: [], error: null });
     expect(core.requests).toHaveLength(1);
   });
 

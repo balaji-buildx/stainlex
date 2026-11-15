@@ -2,6 +2,7 @@ import type { DiffReportService, IStainlexCore } from '@stainlex/core';
 
 import type { ActionInputService } from '../services/action-input.service.js';
 import type { ArtefactPackService } from '../services/artefact-pack.service.js';
+import type { GitlabPreviewNoteService } from '../services/gitlab-preview-note.service.js';
 import type { PreviewCommentService } from '../services/preview-comment.service.js';
 
 /**
@@ -16,6 +17,8 @@ export interface IPreviewModeParts {
   previewCommentService: PreviewCommentService;
   /** Packs each target's artefact. */
   artefactPackService: ArtefactPackService;
+  /** Posts the preview's one note on a GitLab merge request (M6b task 594). */
+  gitlabPreviewNoteService: GitlabPreviewNoteService;
   /** Raises the Notes for set inputs preview mode does not use. */
   actionInputService: ActionInputService;
 }

@@ -4,6 +4,7 @@ import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex
 import { hostedServiceActionInputs } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
+import { gitlabCiVariable } from '../constants/gitlab-ci.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -50,11 +51,14 @@ export class ActionInputService {
    * Reads the inputs.
    *
    * @param environment - the process environment.
-   * @returns the honoured inputs that were set, `fail_on`, `guess_config` and
-   *   `multiple_commit_messages` parsed, and the
-   *   hosted-service inputs that were set.
-   * @throws ActionInputInvalidException when `fail_on`, `guess_config` or
-   *   `multiple_commit_messages` has a value outside its set.
+   * @returns the honoured inputs that were set, `fail_on`, `guess_config`,
+   *   `multiple_commit_messages` and `make_comment` parsed, and the hosted-service inputs that were
+   *   set.
+   * @throws ActionInputInvalidException when `fail_on`, `guess_config`,
+   *   `multiple_commit_messages` or `make_comment` has a value outside its set.
+   * @remarks
+   * Under GitLab CI an input is also read from the bare upper-case variable of its name (`OAS_PATH`),
+   * which is how the GitLab template passes inputs; `INPUT_*` wins when both are set.
    */
   readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
     const values = new Map<string, string>();
@@ -70,6 +74,9 @@ export class ActionInputService {
       guessConfig: this.readBoolean('guess_config', values.get('guess_config')),
       multipleCommitMessages: values.has('multiple_commit_messages')
         ? this.readBoolean('multiple_commit_messages', values.get('multiple_commit_messages'))
+        : null,
+      makeComment: values.has('make_comment')
+        ? this.readBoolean('make_comment', values.get('make_comment'))
         : null,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
@@ -137,8 +144,27 @@ export class ActionInputService {
       );
   }
 
+  /**
+   * Whether the run is a GitLab CI job (`GITLAB_CI` is `true`; UNCONFIRMED, see
+   * `gitlab-ci.constant.ts`).
+   *
+   * @param environment - the process environment.
+   * @returns `true` under GitLab CI.
+   */
+  isGitlabCi(environment: NodeJS.ProcessEnv): boolean {
+    return environment[gitlabCiVariable] === 'true';
+  }
+
+  /**
+   * Reads one input: `INPUT_<NAME>`, else under GitLab CI the bare `<NAME>`. The bare name is read
+   * only there because names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary variables
+   * elsewhere. An empty value is unset.
+   */
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
-    const value = environment[`INPUT_${name.toUpperCase()}`] ?? '';
+    const upperName = name.toUpperCase();
+    const inputValue = environment[`INPUT_${upperName}`] ?? '';
+    const bareValue = this.isGitlabCi(environment) ? (environment[upperName] ?? '') : '';
+    const value = inputValue === '' ? bareValue : inputValue;
     return value === '' ? null : value;
   }
 
