@@ -153,7 +153,10 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * Two `uv` commands, offline: `uv venv` on the runtime leg's Python with no Python download, then
+   * Two `uv` commands, offline: `uv venv --clear` on the runtime leg's Python with no Python download
+   * (a venv an earlier non-isolated run left is replaced, never reused, so the venv is always on this
+   * leg and holds no SDK an earlier build installed; uv 0.10.2 refuses an existing venv without it,
+   * and `uv venv --help` reads "Remove any existing files or directories at the target path"), then
    * `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` and the leg's Pydantic
    * requirement (`pydantic<2` or `pydantic>=2`) into that venv.
    */
@@ -167,6 +170,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
         toolchain: ToolchainKind.uv,
         args: [
           'venv',
+          '--clear',
           '--offline',
           '--no-python-downloads',
           '--python',

@@ -83,7 +83,15 @@ describe('PythonConformanceDriver', () => {
         {
           command: 'uv',
           toolchain: ToolchainKind.uv,
-          args: ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, '.venv'],
+          args: [
+            'venv',
+            '--clear',
+            '--offline',
+            '--no-python-downloads',
+            '--python',
+            pythonVersion,
+            '.venv',
+          ],
           env,
         },
         {
