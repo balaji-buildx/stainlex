@@ -5,10 +5,16 @@ import type { MergeOutlineService } from './merge-outline.service.js';
 /** Separates the parts of a segment's or a sequence's identity; NUL never occurs in an outlined file. */
 const partSeparator = '\u0000';
 
+/** A pair of members in the order the result gives them. */
+const inResultOrder = 'in result order';
+
+/** A pair of members in the reverse of the order the result gives them. */
+const reversed = 'reversed';
+
 /**
  * The AST merge's guard of record for position (F37, P5): no declaration or import crosses a
- * statement, and no statement is reordered, unless the side that made that change is the one the
- * result follows. Stainlex's own rule, UNCONFIRMED against Stainless.
+ * statement or another declaration, and no statement is reordered, unless the side that made that
+ * change is the one the result follows. Stainlex's own rule, UNCONFIRMED against Stainless.
  *
  * @remarks
  * Within each scope (the file, or a declaration with members), every run of text outside the
@@ -25,7 +31,16 @@ const partSeparator = '\u0000';
  * The result is accepted only when, in every scope it has:
  * - every member sits in the segment both sides agree on: the side that alone changed it against the
  *   base (or alone added the member) decides, and a segment both changed differently is refused;
- * - the statements come in the order the side that alone changed it gave, by the same rule.
+ * - the statements come in the order the side that alone changed it gave, by the same rule;
+ * - every pair of members comes in the order the side that alone changed it gave (or alone added
+ *   one of the pair), by the same rule: a pair both sides ordered differently is refused, and a
+ *   pair no side holds both of (one added on each side) is free. Two imports are exempt, since a
+ *   run of imports is a set (`DeclarationMergeService`). Placement keeps an added member beside
+ *   its anchor, so this is what refuses a skeleton that moves a shared declaration across a member
+ *   the other side added (560-C1: `class Mine(Base)` left above a moved `class Base`). A reorder
+ *   by one side alone still resolves; the cost is that a member the other side added is refused
+ *   (a review, never moved code) when the skeleton's reorder crosses it. Every pair is compared,
+ *   so a scope of `n` members costs `n * (n - 1) / 2` pair lookups in maps built once per scope.
  *
  * It is checked on the result alone, after any rule produced it, so a gap in the placement rules
  * costs a review, never a silent move of custom code.
@@ -82,7 +97,71 @@ export class MergeSegmentService {
     const statementsAgree =
       this.pickAgreed(baseOrder, ourOrder, theirOrder) ===
       this.readStatements(result).join(partSeparator);
-    return membersAgree && statementsAgree && this.keepsMembers(base, ours, theirs, result);
+    return (
+      membersAgree &&
+      statementsAgree &&
+      this.keepsMemberOrder(base, ours, theirs, result) &&
+      this.keepsMembers(base, ours, theirs, result)
+    );
+  }
+
+  /**
+   * Checks the relative order of every pair of the result's members in one scope, two imports
+   * excepted.
+   *
+   * @param base - the base's version of the scope, if it has one.
+   * @param ours - our version, if we have one.
+   * @param theirs - their version, if they have one.
+   * @param result - the result's version.
+   * @returns whether each pair comes in the order the sides agree on, where they have one.
+   */
+  private keepsMemberOrder(
+    base: IMergeNode | undefined,
+    ours: IMergeNode | undefined,
+    theirs: IMergeNode | undefined,
+    result: IMergeNode,
+  ): boolean {
+    const [basePlaces, ourPlaces, theirPlaces] = [base, ours, theirs].map((node) =>
+      node === undefined
+        ? undefined
+        : new Map(node.children.map(({ declaration }, place) => [declaration.key, place])),
+    );
+    const members = result.children;
+    return members.every((first, index) =>
+      members.every((second, otherIndex) => {
+        if (otherIndex <= index || (first.isImport && second.isImport)) {
+          return true;
+        }
+        const pair: readonly [string, string] = [first.declaration.key, second.declaration.key];
+        const agreed = this.pickAgreed(
+          this.readPairOrder(basePlaces, pair),
+          this.readPairOrder(ourPlaces, pair),
+          this.readPairOrder(theirPlaces, pair),
+        );
+        return agreed === undefined || agreed === inResultOrder;
+      }),
+    );
+  }
+
+  /**
+   * Reads one version's order of a pair of members.
+   *
+   * @param places - each member's place in the version's scope, by key; `undefined` when the
+   *   version lacks the scope.
+   * @param pair - the two keys, in the result's order.
+   * @returns whether the version keeps the result's order or reverses it; `undefined` when it
+   *   lacks either member.
+   */
+  private readPairOrder(
+    places: ReadonlyMap<string, number> | undefined,
+    pair: readonly [string, string],
+  ): string | undefined {
+    const firstPlace = places?.get(pair[0]);
+    const secondPlace = places?.get(pair[1]);
+    if (firstPlace === undefined || secondPlace === undefined) {
+      return undefined;
+    }
+    return firstPlace < secondPlace ? inResultOrder : reversed;
   }
 
   /**

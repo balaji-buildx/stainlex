@@ -17,8 +17,9 @@ import type { MergeOutlineService } from './merge-outline.service.js';
  *   base also has, is the base's text there, so the skeleton added nothing where the member lands.
  *
  * Otherwise it is a conflict (P5). These conditions look only beside the anchor, so they do not see
- * a skeleton that moved the anchor or a statement; they are a first filter, and
- * `MergeSegmentService` is the guard of record that no member crossed a statement.
+ * a skeleton that moved the anchor, a statement or a shared sibling across the member; they are a
+ * first filter, and `MergeSegmentService` is the guard of record that no member crossed a statement
+ * or another member.
  */
 export class MergePlacementService {
   /**

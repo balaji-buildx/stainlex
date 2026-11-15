@@ -23,8 +23,9 @@ const noMarkers: ReadonlyMap<string, string> = new Map();
  * rule, checked on the result alone: it re-parses with no `ERROR` node, and it keeps every
  * declaration either side changed, with that side's text, drops every declaration either side
  * deleted, and keeps every declaration both sides agree on; and every declaration, import and
- * statement sits where the sides agree relative to the statements ({@link MergeSegmentService}, the
- * guard of record for position). Otherwise the file is returned
+ * statement sits where the sides agree relative to the statements, and every pair of declarations
+ * comes in the order the sides agree on ({@link MergeSegmentService}, the guard of record for
+ * position). Otherwise the file is returned
  * unresolved, so a gap in the rules costs a review, never custom code (P5). The rules and the
  * safety rule's checks beyond the `ERROR` re-parse are stainlex's own, UNCONFIRMED against
  * Stainless.
@@ -33,7 +34,8 @@ export class AstMergeService {
   /**
    * @param outlines - parses each version into declarations.
    * @param declarations - settles the declarations 3-way.
-   * @param segments - checks that nothing crossed a statement against the sides' agreement.
+   * @param segments - checks that nothing crossed a statement or a declaration against the sides'
+   *   agreement.
    */
   constructor(
     private readonly outlines: MergeOutlineService,

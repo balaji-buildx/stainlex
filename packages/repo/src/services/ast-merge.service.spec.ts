@@ -615,3 +615,67 @@ describe('AstMergeService: position relative to statements (re-review R1, R2 and
     expect(merge(base, ours, theirs).verdict).toBe(AstMergeVerdict.inputRejected);
   });
 });
+
+describe('AstMergeService: order among declarations (560-C1)', () => {
+  it.each([
+    {
+      name: 'a subclass added after its anchor, with the base class moved below that anchor',
+      base: ['class Base {', '}', 'class Other {', '}', 'class Z {', '}'],
+      ours: ['class Base {', '}', 'class Other {', '}', 'class Mine {', '}', 'class Z {', '}'],
+      theirs: ['class Other {', '}', 'class Base {', '}', 'class Z {', '}'],
+    },
+    {
+      name: 'a rebinding added after its anchor, with the rebound declaration moved below it',
+      base: ['fn foo 1', '', 'fn a 1', '', 'fn z 1'],
+      ours: ['fn foo 1', '', 'fn a 1', '', 'fn rebind 1', '', 'fn z 1'],
+      theirs: ['fn a 1', '', 'fn foo 1', '', 'fn z 1'],
+    },
+    {
+      name: 'a class-body alias added after its anchor, with the aliased member moved below it',
+      base: ['class W {', '  fn base 1', '  fn other 1', '  fn z 1', '}'],
+      ours: ['class W {', '  fn base 1', '  fn other 1', '  fn alias 1', '  fn z 1', '}'],
+      theirs: ['class W {', '  fn other 1', '  fn base 1', '  fn z 1', '}'],
+    },
+  ])('leaves it unresolved: $name', (scenario) => {
+    const { verdict, merged } = merge(
+      file(...scenario.base),
+      file(...scenario.ours),
+      file(...scenario.theirs),
+    );
+    expect(verdict).toBe(AstMergeVerdict.unsafeResult);
+    expect(merged).toBeNull();
+  });
+
+  it('follows a reorder by the generator alone', () => {
+    const three = file('fn base 1', '', 'fn other 1', '', 'fn z 1');
+    const theirs = file('fn other 1', '', 'fn base 1', '', 'fn z 1');
+    expect(merge(three, three, theirs).merged).toBe(theirs);
+  });
+
+  it('follows a reorder by the generator when the custom edit is of a shared declaration', () => {
+    const three = file('fn base 1', '', 'fn other 1', '', 'fn z 1');
+    const ours = file('fn base custom', '', 'fn other 1', '', 'fn z 1');
+    const theirs = file('fn other 1', '', 'fn base 1', '', 'fn z 1');
+    expect(merge(three, ours, theirs).merged).toBe(
+      file('fn other 1', '', 'fn base custom', '', 'fn z 1'),
+    );
+  });
+
+  it('treats two imports as a set when the skeleton reorders the imports past an added one', () => {
+    const imports = file('import a', 'import b', '', 'fn y 1', '', 'fn z 1');
+    const ours = file('import a', 'import b', 'import c', '', 'fn y 1', '', 'fn z 1');
+    const theirs = file('import b', 'import a', '', 'fn z 1', '', 'fn y 1');
+    expect(merge(imports, ours, theirs).merged).toBe(
+      file('import b', 'import c', 'import a', '', 'fn z 1', '', 'fn y 1'),
+    );
+  });
+
+  it('places a custom addition whose order the reorder leaves intact', () => {
+    const three = file('fn base 1', '', 'fn other 1', '', 'fn z 1');
+    const ours = file('fn base 1', '', 'fn other 1', '', 'fn z 1', '', 'fn custom 1');
+    const theirs = file('fn other 1', '', 'fn base 1', '', 'fn z 1');
+    expect(merge(three, ours, theirs).merged).toBe(
+      file('fn other 1', '', 'fn base 1', '', 'fn z 1', '', 'fn custom 1'),
+    );
+  });
+});

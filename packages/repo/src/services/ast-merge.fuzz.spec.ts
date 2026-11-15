@@ -170,9 +170,11 @@ function identify(line: string): string {
 }
 
 /**
- * Tells whether a pair's order matters for one side and was lost: the pair includes a statement,
+ * Tells whether a pair's order matters for one side and was lost: the pair is not two imports,
  * both lines are in the result, the side changed their relative order against the base (or added
- * one of them), and the result does not keep the side's order. Imports among themselves are a set.
+ * one of them), and the result does not keep the side's order. Imports among themselves are a set;
+ * every other pair counts, a statement against a line and a declaration against a declaration alike
+ * (560-C1: a declaration added below a shared one must stay below it).
  *
  * @param baseIds - the base's line identities.
  * @param sideIds - the side's line identities.
@@ -189,7 +191,7 @@ function isOrderLost(
   const [first, second] = pair;
   const isRelevant =
     first !== second &&
-    (first.startsWith('run') || second.startsWith('run')) &&
+    !(first.startsWith('import') && second.startsWith('import')) &&
     resultIds.includes(first) &&
     resultIds.includes(second);
   const sideOrder = sideIds.indexOf(first) < sideIds.indexOf(second);
@@ -223,8 +225,8 @@ function findLostOrder(
 }
 
 /**
- * Checks a resolved case against the oracle: no custom line lost, and no side's order of a
- * statement against another line lost.
+ * Checks a resolved case against the oracle: no custom line lost, and no side's order of a pair of
+ * lines lost (two imports excepted).
  *
  * @param mode - the mode, which reads the scope's lines back.
  * @param fuzzCase - the case.
@@ -250,7 +252,7 @@ function checkResolved(
 
 describe('AstMergeService: fuzz (fixed seeds)', () => {
   it.each(fuzzModes)(
-    'never resolves a $name case that loses custom code or moves a line across a statement',
+    "never resolves a $name case that loses custom code or a side's order of two lines",
     (mode) => {
       const random = createRandom(mode.seed);
       const service = createAstMergeService();
