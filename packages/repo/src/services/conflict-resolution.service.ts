@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 
 import type { IConflictResolver } from '../interfaces/i-conflict-resolver.js';
-import type { IConflictedFile } from '../interfaces/i-conflicted-file.js';
+import type { IConflictedPick } from '../interfaces/i-conflicted-pick.js';
 import type { IMergeGrammarSource } from '../interfaces/i-merge-grammar-source.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 import { AstMergeService } from './ast-merge.service.js';
@@ -21,6 +21,12 @@ import { MergeSegmentService } from './merge-segment.service.js';
  * a run with no conflict never loads one. A pick is settled all or none: when any file is not
  * covered by a grammar or the AST merge leaves it unresolved, every file goes to the conflict
  * review, and no `Repo/SemanticMergeApplied` is raised for the files that did merge.
+ *
+ * Go is not a per-path grammar: task 563's batch merge settles every conflicted `.go` file of a
+ * package in one call, in the pick's checkout. Until it is wired here, no source covers `.go`, so
+ * `canResolve` refuses it and a pick with an unmerged Go file goes to the review unchanged (P5).
+ * The seam is {@link ConflictResolutionService.resolvePick}, which receives the whole pick and its
+ * checkout directory.
  */
 export class ConflictResolutionService {
   /** Merges one file declaration by declaration. */
@@ -51,21 +57,21 @@ export class ConflictResolutionService {
   createResolver(target: string, collector: DiagnosticCollector): IConflictResolver {
     return {
       canResolve: (path) => this.findSource(path) !== undefined,
-      resolve: (files) => this.resolveFiles(files, target, collector),
+      resolve: (pick) => this.resolvePick(pick, target, collector),
     };
   }
 
   /**
    * Merges every file of a pick, raising the notes only when all of them merged.
    *
-   * @param files - the unmerged files.
+   * @param pick - the unmerged files, and the checkout they are in.
    * @param target - the output kind, for each request and note.
    * @param collector - receives the notes.
    * @returns each file's merged text by path; `null` when any file is not covered or stays
    *   unresolved.
    */
-  private async resolveFiles(
-    files: readonly IConflictedFile[],
+  private async resolvePick(
+    { files }: IConflictedPick,
     target: string,
     collector: DiagnosticCollector,
   ): Promise<ReadonlyMap<string, string> | null> {

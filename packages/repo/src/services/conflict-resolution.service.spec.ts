@@ -164,6 +164,24 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     expect(collector.list()).toEqual([]);
   });
 
+  it('sends a pick with an unmerged Go file to review unchanged, until the Go batch merge is wired', async () => {
+    const goBase = 'package client\n\nfunc Get() string {\n\treturn "v1"\n}\n';
+    const goFile = (tail: string): [string, string] => ['client/client.go', `${goBase}${tail}`];
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+    commitFiles(repositoryPath, [goFile('')], 'go file');
+    git(repositoryPath, ['branch', '--force', 'generated', 'main']);
+    git(repositoryPath, ['branch', '--force', 'next', 'main']);
+    const nextTip = commitOn('next', [goFile('\nfunc Custom() {}\n')]);
+    commitOn('generated', [goFile('\nfunc List() {}\n')]);
+
+    const outcome = await pickWithAstMerge();
+
+    expect(outcome.conflict?.conflictingPaths).toEqual(['client/client.go']);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+    expect(readBlob('next:client/client.go')).toBe(goFile('\nfunc Custom() {}\n')[1]);
+    expect(collector.list()).toEqual([]);
+  });
+
   it('sends a pick to review when one side deleted the conflicting file', async () => {
     commitOn('next', [['src/client.ts', baseClient.replace("'v1'", "'mine'")]]);
     git(repositoryPath, ['checkout', '--quiet', 'generated']);

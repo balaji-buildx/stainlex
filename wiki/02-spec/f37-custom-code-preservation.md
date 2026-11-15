@@ -54,8 +54,8 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   implement it unless confirmed.
 - **Replay on branch merge.** When a config branch merges into its parent, earlier conflict resolutions
   are replayed with git's rerere so the same conflict is never resolved twice. **Phase 3**
-  ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): in phase 2 every conflict opens a
-  conflict PR, and stainlex replays no recorded resolution.
+  ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): in phase 2 every conflict the AST merge
+  does not settle opens a conflict PR, and stainlex replays no recorded resolution.
 - **The invariant.** `git diff generated..next` always equals exactly the custom code. Stainlex checks it
   after every integration and refuses to continue if it does not hold.
 - **Never force-push** the integrated branch. Never write to `examples/` or to paths in

@@ -65,7 +65,10 @@ export class GitConflictService {
       return false;
     }
     const files = await this.readConflictedFiles(worktreeDirectory, paths);
-    const merged = files === null ? null : await resolver.resolve(files);
+    const merged =
+      files === null
+        ? null
+        : await resolver.resolve({ checkoutDirectory: worktreeDirectory, files });
     return files !== null && merged !== null && this.stageFiles(worktreeDirectory, files, merged);
   }
 
@@ -104,13 +107,7 @@ export class GitConflictService {
     worktreeDirectory: string,
     paths: readonly string[],
   ): Promise<IConflictedFile[] | null> {
-    const printed = await this.commands.readSucceeding(worktreeDirectory, [
-      'ls-files',
-      '-u',
-      '-z',
-      '--',
-      ...paths,
-    ]);
+    const printed = await this.commands.readSucceeding(worktreeDirectory, ['ls-files', '-u', '-z']);
     const entries = printed
       .split('\0')
       .map((line) => unmergedEntryPattern.exec(line))
