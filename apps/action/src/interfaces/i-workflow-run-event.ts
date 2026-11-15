@@ -25,8 +25,6 @@ export interface IWorkflowRunEventRun {
   head_sha: string;
   /** The repository that holds `head_branch`: a fork's, for a pull request from a fork. */
   head_repository: IWorkflowRunEventRepository;
-  /** The pull requests GitHub associates with the run. */
-  pull_requests: readonly IWorkflowRunEventPull[];
 }
 
 /**
@@ -45,24 +43,4 @@ export interface IWorkflowRunEventRepository {
 export interface IWorkflowRunEventOwner {
   /** The account's login. */
   login: string;
-}
-
-/**
- * One pull request GitHub associates with the run.
- */
-export interface IWorkflowRunEventPull {
-  /** The pull request's number. */
-  number: number;
-  /** Its head branch and commit. */
-  head: IWorkflowRunEventPullHead;
-}
-
-/**
- * A pull request's head, as the run's event carries it.
- */
-export interface IWorkflowRunEventPullHead {
-  /** The head branch. */
-  ref: string;
-  /** The head commit. */
-  sha: string;
 }

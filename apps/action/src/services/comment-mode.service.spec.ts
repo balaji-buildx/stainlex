@@ -99,21 +99,13 @@ describe('CommentModeService', () => {
   }
 
   /** A run of the preview workflow on a pull request from `headOwner`'s `headRef`. */
-  function buildEvent(
-    headOwner: string,
-    pullNumbers: readonly number[],
-    headSha = zeroSha,
-  ): IWorkflowRunEvent {
+  function buildEvent(headOwner: string, headSha = zeroSha): IWorkflowRunEvent {
     return {
       workflow_run: {
         event: 'pull_request',
         head_branch: headRef,
         head_sha: headSha,
         head_repository: { full_name: `${headOwner}/r`, owner: { login: headOwner } },
-        pull_requests: pullNumbers.map((number) => ({
-          number,
-          head: { ref: headRef, sha: headSha },
-        })),
       },
     };
   }
@@ -159,7 +151,7 @@ describe('CommentModeService', () => {
   it('upserts one comment on the pull request the trusted event names, however often it runs', async () => {
     await openPull('o');
     writeDocument(JSON.stringify(buildComment()));
-    const environment = writeEvent(buildEvent('o', [1]));
+    const environment = writeEvent(buildEvent('o'));
 
     expect(await service.run(createInputs(), environment)).toEqual({
       diagnostics: [],
@@ -178,24 +170,30 @@ describe('CommentModeService', () => {
     writeDocument(JSON.stringify(buildComment()));
     const setupCount = api.listRecordedRequests().length;
 
-    const outcome = await service.run(createInputs(), writeEvent(buildEvent('fork-owner', [])));
+    const outcome = await service.run(createInputs(), writeEvent(buildEvent('fork-owner')));
 
     expect(outcome.error).toBeNull();
     expect(api.listComments('o', 'r', 1)).toHaveLength(1);
     expect(listWriteRequests(setupCount)).toEqual(['POST /repos/o/r/issues/1/comments']);
   });
 
-  it('refuses when no open pull request has the run’s head commit, with no write', async () => {
-    await openPull('fork-owner');
-    writeDocument(JSON.stringify(buildComment()));
-    const environment = writeEvent(buildEvent('fork-owner', [], 'a'.repeat(40)));
-    const setupCount = api.listRecordedRequests().length;
+  it.each([
+    ['this repository', 'o'],
+    ['a fork', 'fork-owner'],
+  ])(
+    'refuses a late run from %s whose pull request has moved on, with no write',
+    async (_name, owner) => {
+      await openPull(owner);
+      writeDocument(JSON.stringify(buildComment()));
+      const environment = writeEvent(buildEvent(owner, 'a'.repeat(40)));
+      const setupCount = api.listRecordedRequests().length;
 
-    const outcome = await service.run(createInputs(), environment);
+      const outcome = await service.run(createInputs(), environment);
 
-    expect(outcome.error).toBeInstanceOf(PreviewCommentRefusedException);
-    expect(listWriteRequests(setupCount)).toEqual([]);
-  });
+      expect(outcome.error).toBeInstanceOf(PreviewCommentRefusedException);
+      expect(listWriteRequests(setupCount)).toEqual([]);
+    },
+  );
 
   it.each([
     ['an oversized document', (): string => ' '.repeat(previewDocumentMaxBytes + 1)],
@@ -217,7 +215,7 @@ describe('CommentModeService', () => {
     const before = api.listRecordedRequests().length;
     writeDocument(createText());
 
-    const outcome = await service.run(createInputs(), writeEvent(buildEvent('o', [1])));
+    const outcome = await service.run(createInputs(), writeEvent(buildEvent('o')));
 
     expect(outcome.error).toBeInstanceOf(PreviewCommentRefusedException);
     expect(api.listRecordedRequests()).toHaveLength(before);
@@ -225,9 +223,9 @@ describe('CommentModeService', () => {
   });
 
   it('refuses a missing document and a run no pull request started, before any request', async () => {
-    const pushRun = { workflow_run: { ...buildEvent('o', []).workflow_run, event: 'push' } };
+    const pushRun = { workflow_run: { ...buildEvent('o').workflow_run, event: 'push' } };
 
-    const missing = await service.run(createInputs(), writeEvent(buildEvent('o', [1])));
+    const missing = await service.run(createInputs(), writeEvent(buildEvent('o')));
     writeDocument(JSON.stringify(buildComment()));
     const push = await service.run(createInputs(), writeEvent(pushRun));
 
@@ -246,7 +244,7 @@ describe('CommentModeService', () => {
     await openPull('o');
     writeDocument(JSON.stringify(buildComment()));
 
-    const outcome = await service.run(createInputs(values), writeEvent(buildEvent('o', [1])));
+    const outcome = await service.run(createInputs(values), writeEvent(buildEvent('o')));
 
     expect(outcome.diagnostics.map(({ message }) => message)).toEqual(
       unused.map(

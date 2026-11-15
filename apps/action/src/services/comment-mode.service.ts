@@ -40,10 +40,12 @@ import type { PreviewCommentRendererService } from './preview-comment-renderer.s
  *   the branch the run built as its `headRef`. Anything else raises
  *   `PreviewCommentRefusedException` and posts nothing.
  * - Which pull request to comment on comes from the trusted event alone, never from the document:
- *   the run's `pull_requests` entry whose head commit is the run's `head_sha`, else the one open pull
- *   request from `<head owner>:<head branch>` at that commit. GitHub is widely reported to leave
- *   `pull_requests` empty for a run started from a fork; that is UNCONFIRMED (the pinned description
- *   types the field and says nothing of it), so both paths are kept.
+ *   the one open pull request from `<head owner>:<head branch>` whose head is still the run's
+ *   `head_sha`, for a fork's branch and this repository's alike. A run that finished after a newer
+ *   push is refused, so a late, older run never overwrites the newer comment (and the commit
+ *   messages `merge` reads back). The event's own `pull_requests` is not used: GitHub is widely
+ *   reported to leave it empty for a run started from a fork (UNCONFIRMED), and it does not say
+ *   whether the pull request has moved on.
  * - The event's fields follow the pinned webhook schema (`IWorkflowRunEvent`).
  */
 export class CommentModeService implements IActionModeRunner {
@@ -186,10 +188,6 @@ export class CommentModeService implements IActionModeRunner {
     host: IReviewRequestHost,
     run: IWorkflowRunEventRun,
   ): Promise<string> {
-    const associated = run.pull_requests.find(({ head }) => head.sha === run.head_sha);
-    if (associated !== undefined) {
-      return String(associated.number);
-    }
     const headOwner = run.head_repository.owner?.login ?? '';
     const requests = await host.listReviewRequests(`${headOwner}:${run.head_branch ?? ''}`);
     const matching = requests.filter(
