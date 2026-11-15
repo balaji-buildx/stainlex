@@ -1,14 +1,13 @@
-import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
 
 /**
- * The state of one `lint --watch` session, shared by its loop and its file watcher's callback.
+ * The state of one watch session (`lint --watch`, `preview --watch`), shared by its loop and its file watcher's callback.
  */
-export interface ILintWatchSession {
+export interface ILintWatchSession<TOutcome> {
   /** What each run lints. */
   request: IBuildRequest;
   /** Receives each run's outcome. */
-  onOutcome: (outcome: IBuildOutcome) => void;
+  onOutcome: (outcome: TOutcome) => void;
   /** Receives what a run threw, when it was not a deliberate failure, and watch failures. */
   onFault: (error: unknown) => void;
   /** Ends the session once aborted. */

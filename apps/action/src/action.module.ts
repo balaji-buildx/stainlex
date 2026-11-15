@@ -1,6 +1,7 @@
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  DiagnosticsDeltaService,
   DiffReportService,
   EnvService,
   type IStainlexCore,
@@ -45,7 +46,7 @@ export function createPreviewModeRunner(
       new PreviewCommentRendererService(new CommitMessageBlockService()),
     ),
     previewCommentService: new PreviewCommentService(
-      diagnosticJsonService,
+      new DiagnosticsDeltaService(diagnosticJsonService),
       diffReportService,
       new CommitMessageService(),
     ),

@@ -11,6 +11,8 @@ import type { IInitOutcome } from './i-init-outcome.js';
 import type { IInitRequest } from './i-init-request.js';
 import type { IDiffOutcome } from './i-diff-outcome.js';
 import type { IDiffRequest } from './i-diff-request.js';
+import type { IPreviewOutcome } from './i-preview-outcome.js';
+import type { IPreviewRequest } from './i-preview-request.js';
 import type { IMigrateOutcome } from './i-migrate-outcome.js';
 import type { IMigrateRequest } from './i-migrate-request.js';
 import type { IReleaseStatusOutcome } from './i-release-status-outcome.js';
@@ -163,6 +165,40 @@ export interface IStainlexCore {
    * @throws DomainException for a deliberate failure, such as a missing spec or an unknown revision.
    */
   diff(request: IDiffRequest): Promise<IDiffOutcome>;
+
+  /**
+   * Previews the working tree against a base revision, offline: `diff --breaking` of the two, and the
+   * diagnostics the change introduced and fixed (F40, F42 `preview`).
+   *
+   * @param request - the base (`null` for the merge base of `HEAD` and the release branch) and the
+   *   run's inputs and threshold.
+   * @returns the diff, the delta and whether the run failed: the diff did, or an introduced
+   *   finding is at or above `--fail-on`.
+   * @throws PreviewBaseNotFoundException when no base is named and `HEAD` shares no history with the
+   *   release branch (exit `2`).
+   * @throws DiffBuildFailedException when a side does not build into an SDK (exit `1`).
+   * @throws DomainException for a deliberate failure, such as a missing spec or an unknown revision.
+   */
+  preview(request: IPreviewRequest): Promise<IPreviewOutcome>;
+
+  /**
+   * Runs `preview` now and after every settled change to the config and spec files, until `signal`
+   * aborts (F42 `preview --watch`).
+   *
+   * @param request - the base and the run's inputs and threshold.
+   * @param onOutcome - receives each run's outcome, failing or not.
+   * @param onFault - receives what a run threw, such as a build that failed or a base that does not
+   *   exist, and a watch that fails; watching goes on.
+   * @param signal - ends the watch; a run in progress finishes and is reported first.
+   * @returns once the watch has ended.
+   * @throws Error when not even the first watch, before any run, can be opened.
+   */
+  watchPreview(
+    request: IPreviewRequest,
+    onOutcome: (outcome: IPreviewOutcome) => void,
+    onFault: (error: unknown) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
 
   /**
    * Reads the config and the spec, classifies every key and extension, and reports how each is

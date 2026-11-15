@@ -1,5 +1,4 @@
 import type { IActiveWatch } from '../interfaces/i-active-watch.js';
-import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IFileWatchHandle } from '../interfaces/i-file-watch-handle.js';
 import type { ILintWatchParts } from '../interfaces/i-lint-watch-parts.js';
@@ -7,7 +6,7 @@ import type { ILintWatchSession } from '../interfaces/i-lint-watch-session.js';
 
 /**
  * Runs `lint --watch` (F42): lints once, then again after every settled change to a file the
- * last run read, until stopped.
+ * last run read, until stopped. `preview --watch` runs the same loop over a preview.
  *
  * @remarks
  * - Each run is a whole `lint`: no stage is cached in M1, and remote `$ref`s are fetched again.
@@ -27,11 +26,11 @@ import type { ILintWatchSession } from '../interfaces/i-lint-watch-session.js';
  * - The wait uses the global timers, which tests replace with fake ones. Timing decides only when
  *   a run starts, never what it reports (P3).
  */
-export class LintWatchService {
+export class LintWatchService<TOutcome> {
   /**
    * @param parts - the lint run, the candidate files, the file watcher and the debounce.
    */
-  constructor(private readonly parts: ILintWatchParts) {}
+  constructor(private readonly parts: ILintWatchParts<TOutcome>) {}
 
   /**
    * Watches until `signal` is aborted.
@@ -46,11 +45,11 @@ export class LintWatchService {
    */
   async watch(
     request: IBuildRequest,
-    onOutcome: (outcome: IBuildOutcome) => void,
+    onOutcome: (outcome: TOutcome) => void,
     onFault: (error: unknown) => void,
     signal: AbortSignal,
   ): Promise<void> {
-    const session: ILintWatchSession = {
+    const session: ILintWatchSession<TOutcome> = {
       request,
       onOutcome,
       onFault,
@@ -85,7 +84,7 @@ export class LintWatchService {
    * @returns the files to watch next, sorted.
    */
   private async runLint(
-    session: ILintWatchSession,
+    session: ILintWatchSession<TOutcome>,
     watchedPaths: readonly string[],
   ): Promise<readonly string[]> {
     try {
@@ -105,7 +104,7 @@ export class LintWatchService {
    * @returns the new watch, or the current one when the new one cannot be opened (a fault).
    */
   private replaceWatch(
-    session: ILintWatchSession,
+    session: ILintWatchSession<TOutcome>,
     activeWatch: IActiveWatch,
     nextPaths: readonly string[],
   ): IActiveWatch {
@@ -120,7 +119,10 @@ export class LintWatchService {
   }
 
   /** Watches `paths`, counting their changes and reporting a later watch failure as a fault. */
-  private openWatch(session: ILintWatchSession, paths: readonly string[]): IFileWatchHandle {
+  private openWatch(
+    session: ILintWatchSession<TOutcome>,
+    paths: readonly string[],
+  ): IFileWatchHandle {
     return this.parts.fileWatcher.watch(
       paths,
       () => this.recordChange(session),
@@ -129,7 +131,7 @@ export class LintWatchService {
   }
 
   /** Counts a change, and restarts the wait when one is going. */
-  private recordChange(session: ILintWatchSession): void {
+  private recordChange(session: ILintWatchSession<TOutcome>): void {
     session.changeCount += 1;
     session.restartWait?.();
   }
@@ -138,7 +140,7 @@ export class LintWatchService {
    * Waits until a change has been followed by `debounceMs` without another, or the signal aborts.
    * A change seen during the run that just ended starts the wait at once.
    */
-  private waitForSettledChange(session: ILintWatchSession): Promise<void> {
+  private waitForSettledChange(session: ILintWatchSession<TOutcome>): Promise<void> {
     return new Promise((settle) => {
       let timer: NodeJS.Timeout | undefined;
       const finish = (): void => {

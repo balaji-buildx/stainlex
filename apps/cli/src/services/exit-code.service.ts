@@ -3,6 +3,7 @@ import type {
   IConformanceReport,
   IDiffOutcome,
   IMigrateOutcome,
+  IPreviewOutcome,
   IReleaseStatusOutcome,
 } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
@@ -62,6 +63,18 @@ export class ExitCodeService {
    *   spec throws instead, and exits through {@link resolveErrorExitCode}.
    */
   resolveMigrateExitCode(outcome: IMigrateOutcome): ExitCode {
+    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex preview` run that finished (F40).
+   *
+   * @param outcome - the run's outcome.
+   * @returns `1` when the diff failed or a finding the change introduced is at or above `--fail-on`
+   *   (the outcome's `isFailing`), else `0`. A missing spec, an unknown base or a build that does
+   *   not produce an SDK throws instead, and exits through {@link resolveErrorExitCode}.
+   */
+  resolvePreviewExitCode(outcome: IPreviewOutcome): ExitCode {
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

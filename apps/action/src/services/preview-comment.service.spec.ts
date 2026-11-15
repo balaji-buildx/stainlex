@@ -1,4 +1,4 @@
-import { DiffReportService, type IDiffOutcome } from '@stainlex/core';
+import { DiagnosticsDeltaService, DiffReportService, type IDiffOutcome } from '@stainlex/core';
 import {
   createDiagnosticsModule,
   DiagnosticSeverity,
@@ -16,7 +16,7 @@ import { PreviewCommentService } from './preview-comment.service.js';
 
 const { diagnosticJsonService } = createDiagnosticsModule();
 const service = new PreviewCommentService(
-  diagnosticJsonService,
+  new DiagnosticsDeltaService(diagnosticJsonService),
   new DiffReportService(diagnosticJsonService),
   new CommitMessageService(),
 );

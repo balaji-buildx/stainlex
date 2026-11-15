@@ -422,7 +422,7 @@ describe('LintWatchService', () => {
   function createService(
     lint: (lintRequest: IBuildRequest) => Promise<ILintWithInputs>,
     fileWatcher: FakeFileWatcher,
-  ): LintWatchService {
+  ): LintWatchService<IBuildOutcome> {
     return new LintWatchService({
       lint,
       listCandidatePaths: () => candidatePaths,
@@ -453,7 +453,7 @@ describe('LintWatchService', () => {
   }
 
   /** Starts watching with a recorder, and returns both with the controller that stops it. */
-  function startWatch(service: LintWatchService): IStartedWatch {
+  function startWatch(service: LintWatchService<IBuildOutcome>): IStartedWatch {
     const recorder = new OutcomeRecorder();
     const controller = new AbortController();
     const watching = service.watch(
