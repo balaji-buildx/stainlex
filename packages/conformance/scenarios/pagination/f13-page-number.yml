@@ -16,3 +16,8 @@ expect:
     - { method: GET, path: /invoices, rawQuery: page=3 }
   outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }, { id: inv_3 }] }]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field (ON-65)'

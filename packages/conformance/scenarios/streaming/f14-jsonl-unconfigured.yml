@@ -1,4 +1,4 @@
-fixture: streaming-default
+fixture: streaming-jsonl
 description: 'F14 contract 6 (MB-1): a JSON Lines response with no streaming block is read line by line through the JSON Lines decoder.'
 client: {}
 routes:

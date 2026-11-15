@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: "F12 acceptance 6 (M2-Q14, ruling OD-42): cards.export's default_request_options timeout 2000 times out against a 3 s delay and sends x-stainless-timeout 2, while the sibling cards.retrieve survives it on the client's 60 s and, setting no timeout of its own, sends no x-stainless-timeout."
 client: { options: { max_retries: 0 }, env: { ACME_API_KEY: k_env } }
 routes:
@@ -16,4 +16,22 @@ expect:
     - { method: GET, path: /cards/export, headers: { x-stainless-timeout: { equals: '2' } } }
     - { method: GET, path: /cards/c1, headers: { x-stainless-timeout: { absent: true } } }
   outcomes: [{ error: { kind: timeout } }, { result: { id: c1 } }]
-divergences: []
+divergences:
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sends the read timeout as x-stainless-read-timeout on every call, the call's own, else the
+    # client's 60 (O _base_client.py:452-457@b90fe1f, DEFAULT_TIMEOUT at O _constants.py:9), and no
+    # x-stainless-timeout.
+    expect:
+      requests:
+        - method: GET
+          path: /cards/export
+          headers:
+            x-stainless-read-timeout: { equals: '2' }
+            x-stainless-timeout: { absent: true }
+        - method: GET
+          path: /cards/c1
+          headers:
+            x-stainless-read-timeout: { equals: '60' }
+            x-stainless-timeout: { absent: true }
+      outcomes: [{ error: { kind: timeout } }, { result: { id: c1 } }]

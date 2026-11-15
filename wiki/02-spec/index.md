@@ -163,7 +163,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)

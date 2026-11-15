@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15 acceptance 3: with multipart_settings unset, TypeScript sends a list as brackets parts, tags[] (the Ruby half is not M2).'
 client: {}
 routes:

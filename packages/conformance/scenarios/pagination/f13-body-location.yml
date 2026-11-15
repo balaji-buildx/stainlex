@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: "F13 contract 2, param_location body: the next cursor is written into the JSON body beside the caller's fields, and never into the query."
 client: {}
 routes:

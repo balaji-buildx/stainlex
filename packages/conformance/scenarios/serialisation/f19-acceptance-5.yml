@@ -1,4 +1,4 @@
-fixture: serialisation
+fixture: serialisation-plain
 description: 'F19 acceptance 5, lenient half: a response missing a required field is the result as sent, with no error. The strict half does not apply to TypeScript (M2-Q18).'
 client: {}
 routes:

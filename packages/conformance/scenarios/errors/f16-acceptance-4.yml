@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 acceptance 4: aborting an in-flight request after 100 ms raises the abort error, and the request is not retried.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -10,3 +10,9 @@ expect:
   requests: [{ method: GET, path: /cards/c1 }]
   outcomes: [{ error: { kind: abort } }]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notApplicable
+    runVariant: sync
+    owner: F22
+    reason: 'the sync client has no cancellation surface, so the abort kind is not reachable (O _base_client.py:1026-1039@b90fe1f)'

@@ -21,3 +21,8 @@ expect:
   outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }, { id: tr_3 }, { id: tr_4 }] }]
   origins: [https://production.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'pagination scheme link_page: the cursor_url kind, which no observed page covers (ON-65)'

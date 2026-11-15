@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 acceptance 3: a 429 with retry-after-ms 1500 waits 1.5 s, and a 429 with retry-after 120 (over 60 s) is ignored for the 0.5 s backoff.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: "F16 contract 4: an error is raised only after the retries run out, and it is the last attempt's, so 503, 503, 404 raises not_found."
 client: { env: { ACME_API_KEY: k_env } }
 routes:

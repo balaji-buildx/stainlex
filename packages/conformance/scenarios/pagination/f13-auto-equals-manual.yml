@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: 'F13: iterating every item and walking the pages by hand over the same two pages give the same items in the same order.'
 client: {}
 routes:

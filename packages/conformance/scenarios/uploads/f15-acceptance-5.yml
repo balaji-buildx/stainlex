@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15 acceptance 5 (MB-17): a 32 MiB PDF download is written to disk as it arrives; its first 1 MiB is on disk while the server holds the rest back, so a buffering client would hang.'
 client: {}
 routes:

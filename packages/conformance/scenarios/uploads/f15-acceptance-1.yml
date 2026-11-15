@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15 acceptance 1: a 1 MiB file uploaded from a path is one part named after the property, with its file name and media type.'
 client: {}
 routes:

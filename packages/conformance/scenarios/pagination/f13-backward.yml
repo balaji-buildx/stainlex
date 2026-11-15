@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: 'F13 contract 2, backwards: a cursor_id list called with ending_before pages back from the first item received, and never sends starting_after.'
 client: {}
 routes:

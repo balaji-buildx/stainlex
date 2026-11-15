@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15: an octet-stream body built with toFile from bytes is sent as those bytes, with the spec media type.'
 client: {}
 routes:

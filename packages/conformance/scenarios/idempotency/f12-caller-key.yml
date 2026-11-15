@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: "F12 contract 7: a caller's idempotency_key k is never overwritten, so all three attempts of a retried POST send k."
 client: { env: { ACME_API_KEY: k_env } }
 routes:

@@ -91,4 +91,69 @@ describe('the Python divergences of the shipped scenarios (M5a task 424)', () =>
       expect(divergence.expect.logs?.absent).toEqual(loaded.scenario.expect.logs?.absent);
     },
   );
+
+  it.each([
+    ['errors/f16-acceptance-2', ["Error code: 404 - {'message': 'no such card'}"]],
+    [
+      'errors/f16-message-forms',
+      [
+        "Error code: 404 - {'message': {'code': 1}}",
+        "Error code: 404 - {'detail': 'x'}",
+        'Error code: 404',
+        'oops',
+      ],
+    ],
+  ])(
+    '%s diverges for Python under both editions (task 425): its status messages, and no request ID',
+    async (key, messages) => {
+      const loaded = await loadShipped(key);
+      const divergence = pythonDivergenceOf(loaded);
+
+      expect(divergence.editions).toEqual(pythonEditions);
+      expect(divergence.expect.requests).toEqual(loaded.scenario.expect.requests);
+      expect(divergence.expect.outcomes).toEqual(
+        messages.map((message) => ({
+          error: { kind: 'status', status: 404, message: { equals: message } },
+        })),
+      );
+    },
+  );
+
+  it.each([
+    'escapeHatches/f18-acceptance-5-a',
+    'timeouts/f12-acceptance-6',
+    'serialisation/f19-query-null-omitted',
+    'uploads/f15-acceptance-4',
+    'uploads/f15-null-in-form',
+  ])('%s diverges for Python under both editions (task 425), with its outcomes', async (key) => {
+    const loaded = await loadShipped(key);
+    const divergence = pythonDivergenceOf(loaded);
+
+    expect(divergence.editions).toEqual(pythonEditions);
+    expect(divergence.expect.outcomes).toEqual(
+      key === 'uploads/f15-null-in-form'
+        ? [{ result: { id: 'file_1' } }]
+        : loaded.scenario.expect.outcomes,
+    );
+  });
+
+  it('f15-acceptance-4 expects the same parts for Python, the text part first', async () => {
+    const loaded = await loadShipped('uploads/f15-acceptance-4');
+    const divergence = pythonDivergenceOf(loaded);
+    const reversedParts = loaded.scenario.expect.requests.map((request) =>
+      [...(request.body?.multipart ?? [])].reverse(),
+    );
+
+    expect(divergence.expect.requests.map((request) => request.body?.multipart)).toEqual(
+      reversedParts,
+    );
+  });
+
+  it('errors/f16-acceptance-4 does not apply to the sync Python client only (task 425)', async () => {
+    const loaded = await loadShipped('errors/f16-acceptance-4');
+
+    expect(loaded.scenario.targetExceptions).toEqual([
+      expect.objectContaining({ target: 'python', kind: 'notApplicable', runVariant: 'sync' }),
+    ]);
+  });
 });

@@ -1,4 +1,4 @@
-fixture: serialisation
+fixture: serialisation-plain
 description: 'F19 acceptance 4: a response enum value outside the spec ("frozen") is returned as sent.'
 client: {}
 routes:

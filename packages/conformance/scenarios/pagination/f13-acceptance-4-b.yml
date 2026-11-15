@@ -14,3 +14,8 @@ expect:
     - { method: GET, path: /refunds, query: { after: { equals: c2 } } }
   outcomes: [{ result: [{ id: rf_1 }] }]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides (ON-65)'

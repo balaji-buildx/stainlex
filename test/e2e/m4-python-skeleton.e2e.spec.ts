@@ -32,7 +32,7 @@ import {
  * - The skeleton refuses most of `packages/conformance/fixtures/client-core` (environments,
  *   idempotency, header options, other methods), so the run uses its reduction,
  *   `test/fixtures/target-python/client-core`: what the scenario exercises, under the fixture name the
- *   scenario names. It and the two scenario files are copied into this suite's scratch directory and
+ *   scenario names, {@link scenarioFixtureName} since gate 425's fixture split. It and the two scenario files are copied into this suite's scratch directory and
  *   given to the core as its conformance directories, so the package's own fixtures, and the
  *   TypeScript run over them, are untouched.
  * - The driver's Python is the fixture's own uv venv, which the driver's prepare commands create on
@@ -43,6 +43,9 @@ import {
  *   fails with `Toolchain/NotFound`, never a raw spawn error. The wheelhouse needs `hatchling` and
  *   the cp314 wheels (task 404).
  */
+
+/** The fixture the two scenarios name. */
+const scenarioFixtureName = 'client-core-static';
 
 /** The scenarios this suite runs: the two halves of F10 acceptance 1. */
 const scenarioFileNames: readonly string[] = ['f10-acceptance-1-a.yml', 'f10-acceptance-1-b.yml'];
@@ -75,7 +78,7 @@ function layOutConformanceDirectories(): Record<
   }
   cpSync(
     join(repositoryRoot, 'test', 'fixtures', 'target-python', 'client-core'),
-    join(conformanceRoot, 'fixtures', 'client-core'),
+    join(conformanceRoot, 'fixtures', scenarioFixtureName),
     { recursive: true },
   );
   return {
@@ -130,7 +133,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'conformance',
       '.fixtures',
       'python-default',
-      'client-core',
+      scenarioFixtureName,
     );
     expect(readdirSync(join(fixtureRoot, 'sdk', 'src', 'acme')).sort()).toContain('_client.py');
     expect(readdirSync(join(fixtureRoot, 'conformance')).sort()).toEqual([
@@ -148,7 +151,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'conformance',
       '.fixtures',
       'python-default',
-      'client-core',
+      scenarioFixtureName,
       'sdk',
     );
     const paths = listFiles(sdkRoot);

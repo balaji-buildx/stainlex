@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F10 acceptance 3, default half: with no environment, the client calls the first one, production.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

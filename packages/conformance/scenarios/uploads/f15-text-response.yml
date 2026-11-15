@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15: a text/plain response is the body as a string.'
 client: {}
 routes:

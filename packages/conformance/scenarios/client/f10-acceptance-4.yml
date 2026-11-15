@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F10 acceptance 4: ACME_BASE_URL and an environment together fail construction as an ambiguous URL, and nothing is sent.'
 client:
   options: { environment: sandbox }

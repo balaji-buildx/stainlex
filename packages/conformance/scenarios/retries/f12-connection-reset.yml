@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 contract 3: a connection failure is retried, so a reset socket then a 200 succeeds after 2 attempts.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

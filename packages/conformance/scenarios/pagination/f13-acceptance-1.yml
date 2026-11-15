@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: 'F13 acceptance 1: a cursor_id list of 25 items in pages of 10 takes 3 requests, the second after card_10 and the third after card_20.'
 client: {}
 routes:

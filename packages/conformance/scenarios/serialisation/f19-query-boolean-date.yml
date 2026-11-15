@@ -1,4 +1,4 @@
-fixture: serialisation
+fixture: serialisation-plain
 description: 'F19 contract 3: a boolean is true or false and a date is ISO 8601.'
 client: {}
 routes:

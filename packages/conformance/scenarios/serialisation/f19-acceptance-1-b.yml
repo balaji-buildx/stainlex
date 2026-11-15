@@ -1,4 +1,4 @@
-fixture: serialisation-repeat-dots
+fixture: serialisation-plain-repeat-dots
 description: 'F19 acceptance 1, repeat and dots: an array repeats its key and a nested object is dotted.'
 client: {}
 routes:

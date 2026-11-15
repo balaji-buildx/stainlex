@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F10 acceptance 2: with neither an api_key argument nor ACME_API_KEY, construction fails, naming the variable, and nothing is sent.'
 client: {}
 routes: []

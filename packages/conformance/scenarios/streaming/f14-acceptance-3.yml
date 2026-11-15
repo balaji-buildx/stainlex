@@ -40,3 +40,8 @@ expect:
   outcomes: [{ result: [{ n: 1 }] }, { result: [{ n: 1 }] }]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'method events.stream: a stream no param switches on, which no pinned Python SDK shows (ON-65)'

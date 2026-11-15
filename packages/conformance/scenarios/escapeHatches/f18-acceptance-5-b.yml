@@ -1,4 +1,4 @@
-fixture: client-quiet
+fixture: client-quiet-static
 description: 'F18 acceptance 5, omitted half: with omit_stainless_headers true, a request carries none of the six platform headers, the retry count or the timeout, and still carries its User-Agent.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

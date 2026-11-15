@@ -1,4 +1,4 @@
-fixture: uploads-repeat
+fixture: uploads-files-repeat
 description: 'F15 acceptance 2: under multipart_settings.array_format repeat, a list is one part per item, each named after the property.'
 client: {}
 routes:

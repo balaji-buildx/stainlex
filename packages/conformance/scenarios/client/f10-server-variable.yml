@@ -11,3 +11,8 @@ expect:
   outcomes: [{ result: { id: c1 } }]
   origins: [https://eu.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'the client: server variables, which no pinned Python SDK shows (ON-65)'

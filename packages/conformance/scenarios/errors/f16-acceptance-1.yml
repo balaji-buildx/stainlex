@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 acceptance 1: with max_retries 0, each of 400, 401, 403, 404, 409, 422, 429, 500, 503 and 418 raises the class its status maps to, and 418 the base status error.'
 client: { options: { max_retries: 0 }, env: { ACME_API_KEY: k_env } }
 routes:

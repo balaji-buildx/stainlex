@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: 'F13 with F12: a 500 on page 2 is retried and every item arrives; the page-2 attempts send x-stainless-retry-count 0 then 1, and no GET sends an idempotency key.'
 client: {}
 routes:

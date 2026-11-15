@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15: a text/plain body is sent as the string, with the spec media type.'
 client: {}
 routes:

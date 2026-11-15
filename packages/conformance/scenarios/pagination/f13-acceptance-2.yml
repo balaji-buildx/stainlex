@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: 'F13 acceptance 2: a cursor page with has_more false and 10 items is the last, though it names a next cursor, so the list takes 1 request.'
 client: {}
 routes:

@@ -1,4 +1,4 @@
-fixture: serialisation
+fixture: serialisation-plain
 description: 'F19 contract 10: a response field the schema does not declare is kept.'
 client: {}
 routes:

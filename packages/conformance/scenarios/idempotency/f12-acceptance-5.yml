@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 acceptance 5: with idempotency.header Idempotency-Key, a POST retried twice sends one stainless-node-retry key on all three attempts, and a GET sends none.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor
 description: 'F13 acceptance 4, stopping half: an empty first page ends the list after 1 request, though it names a next cursor and has_more is true.'
 client: {}
 routes:

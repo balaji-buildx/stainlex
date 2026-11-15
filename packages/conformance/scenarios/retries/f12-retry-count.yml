@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 contract 8: 503, 503, 200 sends x-stainless-retry-count 0, 1 and 2 on the three attempts.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

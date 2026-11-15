@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: "F10, M2a task 27: the cards resource's default header X-Cards is sent, and a per-request X-Cards wins."
 client: { env: { ACME_API_KEY: k_env } }
 routes:

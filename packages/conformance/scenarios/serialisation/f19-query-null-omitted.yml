@@ -1,4 +1,4 @@
-fixture: serialisation
+fixture: serialisation-plain
 description: 'F19 contract 3 as amended (D80, PR-1): a null query value is sent as key=, an omitted one is not sent.'
 client: {}
 routes:
@@ -12,4 +12,13 @@ expect:
     - { method: GET, path: /items, rawQuery: 'cursor=' }
   outcomes: [{ result: { id: i1, name: n1, status: active } }]
   origins: [https://api.conformance.invalid]
-divergences: []
+divergences:
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sends no pair for a None query value: it stringifies to the empty string, which is left out
+    # (O _qs.py:115-127@b90fe1f, I, L and A the same).
+    expect:
+      requests:
+        - { method: GET, path: /items, rawQuery: '' }
+      outcomes: [{ result: { id: i1, name: n1, status: active } }]
+      origins: [https://api.conformance.invalid]

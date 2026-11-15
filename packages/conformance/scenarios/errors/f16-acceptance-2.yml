@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 acceptance 2 (M2-Q15): a 404 with body {message: no such card} and x-request-id req_9 gives the message 404 no such card, status 404 and the request ID req_9.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -18,4 +18,16 @@ expect:
         status: 404
         requestID: req_9
         message: { equals: 404 no such card }
-divergences: []
+divergences:
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python's status message is `Error code: <status> - <body>`, the parsed body as Python prints it
+    # (O _base_client.py:413-422@b90fe1f, I and L the same). No pinned Python error exposes a request ID:
+    # O, I and L have none, and A reads `request-id`, a header of its own API (A _exceptions.py:73@40155da).
+    expect:
+      requests: [{ method: GET, path: /cards/c1 }]
+      outcomes:
+        - error:
+            kind: status
+            status: 404
+            message: { equals: "Error code: 404 - {'message': 'no such card'}" }

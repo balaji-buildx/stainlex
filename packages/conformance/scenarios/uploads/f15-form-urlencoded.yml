@@ -16,3 +16,8 @@ expect:
   outcomes: [{ result: { id: file_1 } }]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'method forms.submit: a formUrlEncoded request body, which no pinned Python SDK shows (ON-65)'

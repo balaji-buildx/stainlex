@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15 contract 1: an object in a form is one text part per property, named name[property].'
 client: {}
 routes:

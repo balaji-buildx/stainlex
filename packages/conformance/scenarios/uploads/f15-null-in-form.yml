@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15 contract 4: a null value in a form is refused by the client, and no request is sent.'
 client: {}
 routes:
@@ -9,4 +9,12 @@ calls: [{ target: files.upload, args: { purpose: null }, mode: await }]
 expect:
   requests: []
   outcomes: [{ error: { kind: client } }]
-divergences: []
+divergences:
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sends the form with no part for a None field: the multipart fields are stringified as a
+    # query is, which leaves out a None value (O _base_client.py:531,585-591@b90fe1f, O _qs.py:115-127).
+    expect:
+      requests:
+        - { method: POST, path: /files, body: { multipart: [] } }
+      outcomes: [{ result: { id: file_1 } }]

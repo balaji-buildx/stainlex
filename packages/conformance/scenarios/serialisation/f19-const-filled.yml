@@ -13,3 +13,8 @@ expect:
   outcomes: [{ result: { id: i1, name: n1, status: active } }]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'method items.issue: an x-stainless-const value, which no pinned Python SDK shows (ON-65)'

@@ -24,3 +24,8 @@ expect:
     ]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'method items.trace: parameter x-trace-id: a header parameter, which no pinned Python SDK shows (ON-65)'

@@ -1,4 +1,4 @@
-fixture: uploads
+fixture: uploads-files
 description: 'F15 contract 6: a whole PDF download is written to disk, byte for byte.'
 client: {}
 routes:
