@@ -76,6 +76,11 @@ export { GitlabReviewRequestHost } from './services/gitlab.review-request-host.j
 export { IntegrationChainService } from './services/integration-chain.service.js';
 export { LocalGitHost } from './services/local.git-host.js';
 export { MergeChainService } from './services/merge-chain.service.js';
+export { GoAstMergeService } from './services/go-ast-merge.service.js';
+export { GoMergeGrammar } from './services/go.merge-grammar.js';
+export { GofmtFormatter } from './services/gofmt.formatter.js';
+export type { IGoMergeRequest } from './interfaces/i-go-merge-request.js';
+export type { IGoMergeOutcome } from './interfaces/i-go-merge-outcome.js';
 
 export { SpecBranchService } from './services/spec-branch.service.js';
 export { ProductionCloneService } from './services/production-clone.service.js';
