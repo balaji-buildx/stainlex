@@ -349,15 +349,24 @@ the benchmark had no `testValue`-kind refusal) are gone: `worker_script.worker_s
 runs the generated pytest suite of `client-core` and `pagination` on the seeded CPython 3.14.3 under Pydantic v2 (one
 cell per language in `pnpm check`; v1 passed too when run, and the process specs cover it), against stainlex's Prism on each fixture's own spec through `TEST_API_BASE_URL`, offline. Steady is never run. Every
 collected test runs, the `aiohttp` client's among them (the `-k "not aiohttp"` deselect is gone from
-`runGeneratedPytest`). The suite asserts 0 failures and 0 errors, a passing test in `test_client.py` and in each
-resource's test file, and that every skip's reason (`-rs`) is one this page documents for Python: a method's
-`skip_test_reason` or `mock server tests are disabled`. Python writes no D4a skip; a blocked method gets no test.
-- **Reductions.** The Python writer refuses both conformance fixtures whole ([F22](f22-python-status.md)): server
-  variables in `client-core`, and five schemes in `pagination`. So `client-core` is the Python reduction the M4 e2e
-  runs (`test/fixtures/target-python/client-core`), and `pagination` is the fixture's model kept to `cursor_id_page`,
-  `cursor_page` and `search_page` and the resources that page by them (`cards`, `accounts`, `charges`). Nothing is
-  added to either model, so Prism serves the spec the SDK was built from.
-- **Result:** `client-core` 68 passed, 0 skipped; `pagination` 108 passed, 0 skipped.
+`runGeneratedPytest`). Each fixture must pass exactly its count, with none skipped, failed or errored: neither sets
+`skip_test_reason` or `disable_mock_tests`, so this page documents no skip for either (Python writes no D4a skip; a
+blocked method gets no test). A control run of the resource tests with `TEST_API_BASE_URL` naming an address nothing
+serves must fail, so the suite proves it reaches Prism through that variable and not a mock on the default port.
+- **Result:** `client-core` exactly 68 passed; `pagination` exactly 108 passed; 0 skipped, failed or errored.
+- **Open coverage gap: both fixtures run as reductions.** The Python writer refuses both conformance fixtures whole
+  ([F22](f22-python-status.md)), so 431 does not prove their full generated suites.
+  - `client-core` runs as the M4 Python reduction (`test/fixtures/target-python/client-core`): one GET,
+    `cards.retrieve`. The full fixture's server variables are refused, so its environments, header options,
+    idempotency and the `list`, `create` and `export` methods have no generated test here.
+  - `pagination` covers 3 of its 8 schemes: `cursor_id_page`, `cursor_page` and `search_page`, with the resources that
+    page by them (`cards`, `accounts`, `charges`). The 5 refused under F22 are untested: `link_page` (`cursor_url`),
+    `offset_page` (`offset`), `numbered_page` (a `page_number` scheme with no current page field), `single_page`
+    (a top-level-array body) and `continuing_page` (`continue_on_empty_items`). The reduction filters the model after
+    the real pipeline, so it bypasses the writer's refusal rather than proving it. Nothing is added to either model,
+    so Prism serves the spec the SDK was built from.
+  - Full-fixture coverage waits on the Python writer lifting those refusals. Owner: the F22 refused-shape carries
+    (ON-65), recorded by task 432 (F22 corrections) with the re-owned items.
 - **Carried from the task 474 re-review.** Writer-kit exports `noFiniteValueReason` and `describeUndeclaredRequired`,
   which Python's specs read instead of copied text. An omitted value carries `source`, the object keywords or the
   property type it was derived from, by identity; Python's `rewordCause` rewords only the constraints and emptied

@@ -10,4 +10,6 @@ export interface IPythonSuiteFixture {
   writtenResourceNames: readonly string[] | null;
   /** The resource test files the SDK must have, each with a passing test, so no resource goes untested unseen. */
   resourceTestFileNames: readonly string[];
+  /** How many tests the suite must pass, exactly, so a lost method or client variant fails it. */
+  expectedPassed: number;
 }

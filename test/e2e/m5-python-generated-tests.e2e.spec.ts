@@ -29,8 +29,11 @@ import { runGeneratedPytest } from '../../packages/targets/python/test/python-pr
  *   `pagination` is the conformance fixture's model kept to the schemes Python writes and the
  *   resources that page by them. Nothing is added to either model, so Prism serves the very spec the
  *   SDK was built from.
- * - Every collected test runs, the `aiohttp` client's among them. A skip passes only with a reason F35
- *   documents (`documentedSkipReasons`); any other reason, a failure or an error fails the suite.
+ * - Every collected test runs, the `aiohttp` client's among them. Each fixture must pass exactly its
+ *   `expectedPassed` tests, with none skipped, failed or errored: neither sets `skip_test_reason` or
+ *   `disable_mock_tests`, so F35 documents no skip for either.
+ * - A control run of the resource tests against an address nothing listens on must fail, so the
+ *   suite proves it reaches Prism through `TEST_API_BASE_URL` and not a mock on the default port.
  */
 
 /** The two fixtures: where each SDK model comes from and which of its pieces Python writes. */
@@ -41,6 +44,7 @@ const suiteFixtures: readonly IPythonSuiteFixture[] = [
     writtenSchemeNames: null,
     writtenResourceNames: null,
     resourceTestFileNames: ['test_cards.py'],
+    expectedPassed: 68,
   },
   {
     name: 'pagination',
@@ -48,15 +52,12 @@ const suiteFixtures: readonly IPythonSuiteFixture[] = [
     writtenSchemeNames: ['cursor_id_page', 'cursor_page', 'search_page'],
     writtenResourceNames: ['cards', 'accounts', 'charges'],
     resourceTestFileNames: ['test_cards.py', 'test_accounts.py', 'test_charges.py'],
+    expectedPassed: 108,
   },
 ];
 
-/**
- * The skip reasons F35 documents for a Python test: a method's `skip_test_reason`, which neither
- * fixture sets, and `disable_mock_tests`'s one reason. Python writes no D4a skip: a blocked method
- * gets no test at all (`PythonMethodTestService`).
- */
-const documentedSkipReasons: readonly string[] = ['mock server tests are disabled'];
+/** An address nothing listens on (the discard port), for the control run. */
+const unservedBaseUrl = 'http://127.0.0.1:9';
 
 const scratchRoot = resolveSuiteScratchRoot('m5-python-generated-tests');
 
@@ -77,22 +78,35 @@ describe('M5a task 431: the generated Python tests against Prism on CPython 3.14
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 
+  /** The SDK written for a fixture in `beforeAll`. */
+  const requireSdkDirectory = (name: string): string => {
+    const directory = sdkDirectories.get(name);
+    if (directory === undefined) {
+      throw new Error(`no SDK was written for ${name}`);
+    }
+    return directory;
+  };
+
   it.each(suiteFixtures)(
-    '$name passes, with 0 failures and only documented skips',
-    async ({ name, directory, resourceTestFileNames }) => {
+    '$name passes exactly $expectedPassed tests, none skipped, failed or errored',
+    async ({ name, directory, resourceTestFileNames, expectedPassed }) => {
       const prism: IMockServerHandle = await startPrism(join(directory, 'openapi.yml'));
       try {
         const { code, report } = await runGeneratedPytest(
           python,
-          sdkDirectories.get(name) ?? '',
+          requireSdkDirectory(name),
           prism.baseUrl,
         );
         const summary = readPytestSummary(report);
 
-        expect(summary.failed, report).toBe(0);
-        expect(summary.errors, report).toBe(0);
+        expect(summary, report).toEqual({
+          passed: expectedPassed,
+          failed: 0,
+          errors: 0,
+          skipped: 0,
+          skipReasons: [],
+        });
         expect(code, report).toBe(0);
-        expect(summary.passed).toBeGreaterThan(0);
         const passedTests = report.split('\n').filter((line) => line.includes(' PASSED'));
         for (const fileName of resourceTestFileNames) {
           expect(passedTests.some((line) => line.includes(`api_resources/${fileName}::`))).toBe(
@@ -102,13 +116,25 @@ describe('M5a task 431: the generated Python tests against Prism on CPython 3.14
         expect(report).toMatch(/test_client\.py::\S+ PASSED/);
         expect(report).toMatch(/\[aiohttp\] PASSED/);
         expect(report).toMatch(/Python 3\.14\.\d+,/);
-        for (const reason of summary.skipReasons) {
-          expect(documentedSkipReasons, report).toContain(reason);
-        }
-        expect(summary.skipReasons).toHaveLength(summary.skipped);
       } finally {
         await prism.stop();
       }
+    },
+    testTimeoutMs,
+  );
+
+  it.each(suiteFixtures)(
+    '$name fails its resource tests when TEST_API_BASE_URL names an address nothing serves',
+    async ({ name }) => {
+      const { code, report } = await runGeneratedPytest(
+        python,
+        requireSdkDirectory(name),
+        unservedBaseUrl,
+        ['-x', 'tests/api_resources'],
+      );
+
+      expect(code, report).not.toBe(0);
+      expect(readPytestSummary(report).failed, report).toBe(1);
     },
     testTimeoutMs,
   );

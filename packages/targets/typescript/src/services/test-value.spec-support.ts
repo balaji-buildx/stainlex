@@ -1,4 +1,22 @@
-import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import {
+  createSdkModelModule,
+  type IMethodModel,
+  type IPrimitiveTypeReference,
+  type ISdkModel,
+  type IUnionTypeReference,
+  type IUnionVariantModel,
+  ModelNamingService,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   createTestValueModule,
   type ITestValueContext,
@@ -90,3 +108,97 @@ export function findMethod(model: ISdkModel, name: string): IMethodModel {
   }
   return method;
 }
+
+const acmeFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
+);
+
+/**
+ * Builds the SDK model of the acme M1 fixture through the real pipeline, so the declared
+ * `CardStatus` enum model is the one the writer sees.
+ */
+export async function buildContext(): Promise<ITestValueContext> {
+  const { yamlSourceService } = createSourcePositionsModule();
+  const configModule = createConfigModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(acmeFixtureDirectory, 'stainless.yml'),
+    collector,
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(acmeFixtureDirectory, 'openapi/models.yaml')],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the acme M1 fixture did not load');
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
+    },
+    collector,
+  );
+  return {
+    includesOptional: true,
+    model,
+    typeReader: readTypes(testTypePositionService.buildScope(TypePosition.request, model.models)),
+    isCoerced: false,
+    modelsInProgress: [],
+    findings: null,
+  };
+}
+
+export const text: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+/** A property's pointer and carried extensions, when neither matters to the test. */
+export const carriedNone = {
+  specPointer: '',
+  paginationPurpose: null,
+  excludedTargets: [],
+  deprecation: null,
+  terraform: null,
+  isReadOnly: false,
+  isWriteOnly: false,
+  example: null,
+};
+
+/** A union variant of a type, when nothing else about the variant matters to the test. */
+export const unionVariant = (type: TypeReference): IUnionVariantModel => ({
+  name: 'Variant',
+  type,
+  discriminatorValue: null,
+  deprecation: null,
+  reference: null,
+  excludedTargets: [],
+  namingOverrides: [],
+});
+
+/** A union of the given types, none discriminated, when nothing else about it matters to the test. */
+export const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
+  kind: TypeReferenceKind.union,
+  variants: types.map(unionVariant),
+  discriminatorProperty: null,
+  isExclusive: false,
+  isNullable: false,
+  namingOverrides: [],
+});

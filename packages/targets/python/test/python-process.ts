@@ -200,12 +200,14 @@ const generatedPytestTimeoutMs = 180_000;
  * @param python - the venv's Python.
  * @param sdkDirectory - the written SDK.
  * @param baseUrl - the mock's URL.
+ * @param selection - what pytest runs, after its options: the whole `tests` folder by default.
  * @returns pytest's exit code and its report, stdout then stderr; a killed run's code is `null`.
  */
 export function runGeneratedPytest(
   python: string,
   sdkDirectory: string,
   baseUrl: string,
+  selection: readonly string[] = ['tests'],
 ): Promise<IPytestRun> {
   const child = spawn(
     python,
@@ -222,7 +224,7 @@ export function runGeneratedPytest(
       '-o',
       'pythonpath=src .',
       '-rs',
-      'tests',
+      ...selection,
     ],
     {
       cwd: sdkDirectory,

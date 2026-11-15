@@ -1,11 +1,4 @@
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
-  createSdkModelModule,
   type IArrayTypeReference,
   type IConstantTypeReference,
   type IEnumTypeReference,
@@ -22,7 +15,6 @@ import {
   TypeReferenceKind,
   noValueConstraints,
 } from '@stainlex/sdk-model';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   type ITestOmittedValue,
   type ITestValueContext,
@@ -35,104 +27,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import {
+  buildContext,
+  carriedNone,
   readTypes,
   testTypePositionService as typePositionService,
   testValueService as service,
+  text,
+  unionVariant,
 } from './test-value.spec-support.js';
-
-const fixtureDirectory = fileURLToPath(
-  new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
-);
-
-/**
- * Builds the SDK model of the acme M1 fixture through the real pipeline, so the declared
- * `CardStatus` enum model is the one the writer sees.
- */
-async function buildContext(): Promise<ITestValueContext> {
-  const { yamlSourceService } = createSourcePositionsModule();
-  const configModule = createConfigModule(yamlSourceService);
-  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
-    collector,
-  );
-  const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = await openapiModule.specLoaderService.load(
-    {
-      specPaths: [join(fixtureDirectory, 'openapi/models.yaml')],
-      allowRemoteRefs: false,
-      readPaths: [],
-      transforms: [],
-      configPositions: null,
-    },
-    collector,
-  );
-  if (config === null || spec === null) {
-    throw new Error('the acme M1 fixture did not load');
-  }
-  const model = sdkModelBuilderService.build(
-    {
-      spec,
-      configDocument,
-      config,
-      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
-      reservedTypeNames: [],
-    },
-    collector,
-  );
-  return {
-    includesOptional: true,
-    model,
-    typeReader: readTypes(typePositionService.buildScope(TypePosition.request, model.models)),
-    isCoerced: false,
-    modelsInProgress: [],
-    findings: null,
-  };
-}
-
-const text: IPrimitiveTypeReference = {
-  kind: TypeReferenceKind.primitive,
-  primitive: PrimitiveKind.string,
-  format: null,
-  constraints: null,
-  isNullable: false,
-  isRecursionCut: false,
-};
-/** A property's pointer and carried extensions, when neither matters to the test. */
-const carriedNone = {
-  specPointer: '',
-  paginationPurpose: null,
-  excludedTargets: [],
-  deprecation: null,
-  terraform: null,
-  isReadOnly: false,
-  isWriteOnly: false,
-  example: null,
-};
-
-/** A union variant of a type, when nothing else about the variant matters to the test. */
-const unionVariant = (type: TypeReference): IUnionVariantModel => ({
-  name: 'Variant',
-  type,
-  discriminatorValue: null,
-  deprecation: null,
-  reference: null,
-  excludedTargets: [],
-  namingOverrides: [],
-});
-
-/** A union of the given types, none discriminated, when nothing else about it matters to the test. */
-const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
-  kind: TypeReferenceKind.union,
-  variants: types.map(unionVariant),
-  discriminatorProperty: null,
-  isExclusive: false,
-  isNullable: false,
-  namingOverrides: [],
-});
 
 const roleEnum: IEnumTypeReference = {
   kind: TypeReferenceKind.enum,
@@ -748,136 +650,5 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
     };
 
     expect(service.renderValue(composed, 'count', context)).toBe('1');
-  });
-});
-
-describe('TestValueService: required values with no finite value (T44)', () => {
-  let context: ITestValueContext;
-
-  beforeAll(async () => {
-    context = await buildContext();
-  });
-
-  it('blocks the holder of a required non-nullable self-reference rather than dropping it (T44, ruling D4-b)', () => {
-    const shapes: IUnwritableShape[] = [];
-    const findings: ITestValueFindings = {
-      shapes,
-      subject: 'model Node',
-      specPointer: '/components/schemas/Node',
-    };
-    const node: IObjectTypeReference = {
-      kind: TypeReferenceKind.object,
-      properties: [
-        {
-          wireName: 'parent',
-          type: {
-            kind: TypeReferenceKind.model,
-            name: 'Node',
-            isNullable: false,
-            isEmptyObject: false,
-          },
-          isRequired: true,
-          description: null,
-          ...carriedNone,
-        },
-        {
-          wireName: 'next',
-          type: {
-            kind: TypeReferenceKind.model,
-            name: 'Node',
-            isNullable: true,
-            isEmptyObject: false,
-          },
-          isRequired: true,
-          description: null,
-          ...carriedNone,
-        },
-      ],
-      additionalProperties: null,
-      isClosed: false,
-      composedModels: [],
-      unmergedTypes: [],
-      objectConstraints: null,
-      isEmptyObject: false,
-      nestedName: null,
-      isNullable: false,
-      namingOverrides: [],
-      hasArraySuffix: false,
-    };
-    const inside = { ...context, findings, modelsInProgress: ['Node'] };
-
-    expect(service.renderPrunedValue(node, 'node', inside)).toMatchObject({
-      result: null,
-      leftOut: [],
-      blocking: [
-        {
-          kind: TestValueKind.omitted,
-          name: 'parent',
-          reason: 'a value with no finite value, such as a model that contains itself',
-          subject: 'model Node',
-          specPointer: '/components/schemas/Node',
-        },
-      ],
-    });
-    expect(shapes).toEqual([]);
-    expect(
-      service.renderValue(node, 'node', { ...context, modelsInProgress: ['Node'] }),
-    ).toBeNull();
-  });
-
-  it('skips a union variant that needs a model already being filled, for the next variant, and records nothing (T10)', () => {
-    const shapes: IUnwritableShape[] = [];
-    const findings: ITestValueFindings = { shapes, subject: 'model Node', specPointer: null };
-    const group: IObjectTypeReference = {
-      kind: TypeReferenceKind.object,
-      properties: [
-        {
-          wireName: 'parent',
-          type: {
-            kind: TypeReferenceKind.model,
-            name: 'Node',
-            isNullable: false,
-            isEmptyObject: false,
-          },
-          isRequired: true,
-          description: null,
-          ...carriedNone,
-        },
-      ],
-      additionalProperties: null,
-      isClosed: false,
-      composedModels: [],
-      unmergedTypes: [],
-      objectConstraints: null,
-      isEmptyObject: false,
-      nestedName: null,
-      isNullable: false,
-      namingOverrides: [],
-      hasArraySuffix: false,
-    };
-    const union = unionOf(group, text);
-    const inside = { ...context, modelsInProgress: ['Node'] };
-
-    expect(service.renderValue(union, 'leaf', { ...inside, findings })).toBe("'leaf'");
-    expect(shapes).toEqual([]);
-    expect(service.renderValue(union, 'leaf', inside)).toBe("'leaf'");
-    expect(
-      service.renderValue({ ...union, variants: [unionVariant(group)] }, 'leaf', {
-        ...inside,
-        findings,
-      }),
-    ).toBeNull();
-    expect(shapes).toEqual([]);
-  });
-
-  it('skips a union variant on any testValue refusal, not only recursion, and records nothing (T10)', () => {
-    const shapes: IUnwritableShape[] = [];
-    const findings: ITestValueFindings = { shapes, subject: 'parameter id', specPointer: null };
-    const lookahead = { ...text, constraints: { ...noValueConstraints, pattern: '(?=a)b' } };
-    const union = unionOf(lookahead, { ...text, primitive: PrimitiveKind.integer });
-
-    expect(service.renderValue(union, 'id', { ...context, findings })).toBe('0');
-    expect(shapes).toEqual([]);
-    expect(service.renderValue(union, 'id', context)).toBe('0');
   });
 });
