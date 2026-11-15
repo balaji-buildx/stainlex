@@ -129,6 +129,19 @@ export class ReleaseTitleService {
   }
 
   /**
+   * Reads the version a merged release PR released, from its title.
+   *
+   * @param title - the PR's title, as it stood when merged.
+   * @param titlePattern - the config's `pull-request-title-pattern`.
+   * @returns the version, or `null` when the title does not fit the pattern or its version is not a
+   *   semantic version.
+   */
+  readReleasedVersion(title: string, titlePattern: string): string | null {
+    const version = this.readTitleVersion(title, titlePattern);
+    return version !== null && this.versions.isValidVersion(version) ? version : null;
+  }
+
+  /**
    * Reads the version out of a title by the config's `pull-request-title-pattern`.
    *
    * @param title - the PR's title.

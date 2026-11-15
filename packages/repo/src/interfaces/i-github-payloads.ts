@@ -47,6 +47,12 @@ export interface IGithubCommentPayload {
   readonly body?: string;
 }
 
+/** A file attached to a release, as GitHub returns it inside the release. */
+export interface IGithubReleaseAssetPayload {
+  /** The file name. */
+  readonly name: string;
+}
+
 /** A release, as `repos/get-release-by-tag` and `repos/create-release` answer. */
 export interface IGithubReleasePayload {
   /** The release's identifier. */
@@ -61,6 +67,8 @@ export interface IGithubReleasePayload {
   readonly prerelease: boolean;
   /** The page a person opens. */
   readonly html_url: string;
+  /** The files attached to the release. */
+  readonly assets?: readonly IGithubReleaseAssetPayload[];
 }
 
 /** The error body GitHub sends with a failed request. */

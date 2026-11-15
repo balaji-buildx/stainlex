@@ -8,4 +8,6 @@ export interface IRelease extends IReleaseDraft {
   readonly id: string;
   /** Where a person opens the release, or `null` when the host has no web page. */
   readonly url: string | null;
+  /** The names of the files attached to the release, so a rerun uploads only those still missing. */
+  readonly assetNames: readonly string[];
 }

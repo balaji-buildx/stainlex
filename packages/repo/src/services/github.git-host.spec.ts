@@ -175,7 +175,7 @@ describe('GithubGitHost releases', () => {
       bytes: new Uint8Array([1, 2, 3]),
     });
 
-    expect(await host.findRelease('v1.0.0')).toEqual(created);
+    expect(await host.findRelease('v1.0.0')).toEqual({ ...created, assetNames: ['sdk.tgz'] });
     const [release] = api.listReleases('o', 'r');
     expect(release?.assets).toMatchObject([
       { name: 'sdk.tgz', content_type: 'application/gzip', size: 3 },

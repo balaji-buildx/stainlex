@@ -262,5 +262,6 @@ function toRelease(release: IGithubReleasePayload): IRelease {
     name: release.name ?? '',
     body: release.body ?? '',
     prerelease: release.prerelease,
+    assetNames: (release.assets ?? []).map((asset) => asset.name),
   };
 }

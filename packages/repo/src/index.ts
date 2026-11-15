@@ -82,6 +82,7 @@ export type { IAddedLine } from './interfaces/i-added-line.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
 export { GitBranchService } from './services/git-branch.service.js';
+export { GitTagService } from './services/git-tag.service.js';
 export { GithubGitHost } from './services/github.git-host.js';
 export { GitlabReviewRequestHost } from './services/gitlab.review-request-host.js';
 export { IntegrationChainService } from './services/integration-chain.service.js';

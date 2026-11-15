@@ -15,6 +15,8 @@ export { releaseBranchPrefix } from './constants/release-pull-request.constant.j
 export { VersionBump } from './enums/version-bump.enum.js';
 export { VersioningStrategy } from './enums/versioning-strategy.enum.js';
 export { ReleaseDoctorEnvironmentConflictException } from './exceptions/release-doctor-environment-conflict.exception.js';
+export { ReleasePublicationInvalidException } from './exceptions/release-publication-invalid.exception.js';
+export { ReleaseTagMovedException } from './exceptions/release-tag-moved.exception.js';
 export { ReleaseFileInvalidException } from './exceptions/release-file-invalid.exception.js';
 export { VersionInvalidException } from './exceptions/version-invalid.exception.js';
 export type { IBreakingChangeAcknowledgement } from './interfaces/i-breaking-change-acknowledgement.js';
@@ -27,6 +29,8 @@ export type { IJsonExtraFile, ReleaseExtraFile } from './interfaces/i-release-ex
 export type { IReleaseConfig } from './interfaces/i-release-config.js';
 export type { IReleaseFileFormat } from './interfaces/i-release-file-format.js';
 export type { IManifestEntry, IReleaseManifest } from './interfaces/i-release-manifest.js';
+export type { IReleasePublicationOutcome } from './interfaces/i-release-publication-outcome.js';
+export type { IReleasePublicationRequest } from './interfaces/i-release-publication-request.js';
 export type { IReleasePullRequestParts } from './interfaces/i-release-pull-request-parts.js';
 export type { IReleasePullRequestPlan } from './interfaces/i-release-pull-request-plan.js';
 export type { IReleasePullRequestSource } from './interfaces/i-release-pull-request-source.js';
@@ -46,6 +50,7 @@ export { ReleaseConfigService } from './services/release-config.service.js';
 export { ReleaseDoctorService } from './services/release-doctor.service.js';
 export { ReleaseJsonService } from './services/release-json.service.js';
 export { ReleaseManifestService } from './services/release-manifest.service.js';
+export { ReleasePublicationService } from './services/release-publication.service.js';
 export { ReleasePullRequestService } from './services/release-pull-request.service.js';
 export { ReleaseTitleService } from './services/release-title.service.js';
 export { VersionRulesService } from './services/version-rules.service.js';
