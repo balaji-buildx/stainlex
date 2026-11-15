@@ -26,26 +26,22 @@ if sys.version_info >= (3, 12):
     _TYPE_ALIAS_TYPES = (*_TYPE_ALIAS_TYPES, typing.TypeAliasType)
 
 
-def _origin_or_self(typ: type) -> Any:
-    return get_origin(typ) or typ
-
-
 def is_annotated_type(typ: type) -> bool:
     return get_origin(typ) == Annotated
 
 
 def is_list_type(typ: type) -> bool:
-    return _origin_or_self(typ) == list
+    return (get_origin(typ) or typ) == list
 
 
 def is_sequence_type(typ: type) -> bool:
-    origin = _origin_or_self(typ)
+    origin = get_origin(typ) or typ
     return any(origin == sequence for sequence in _SEQUENCE_ORIGINS)
 
 
 def is_iterable_type(typ: type) -> bool:
     """Whether the type is `typing.Iterable[T]` or `collections.abc.Iterable[T]`."""
-    origin = _origin_or_self(typ)
+    origin = get_origin(typ) or typ
     return origin == Iterable or origin == _c_abc.Iterable
 
 
@@ -121,7 +117,7 @@ def extract_type_var_from_base(
     extract_type_var_from_base(MyResponse, generic_bases=(Foo,), index=0)  # -> bytes
     ```
     """
-    cls = cast(object, _origin_or_self(typ))
+    cls = cast(object, get_origin(typ) or typ)
     if cls in generic_bases:  # pyright: ignore[reportUnnecessaryContains]
         return extract_type_arg(typ, index)
 

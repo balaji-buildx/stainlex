@@ -75,7 +75,7 @@ describe('the written authentication (M5a task 414)', () => {
       const records = readFile(files, 'src/acme/resources/records.py');
 
       expect(client).toContain(
-        '_ROOT_SECURITY = {"ApiKeyAuth": [], "BearerAuth": [], "QueryKey": []}',
+        '_ROOT_SECURITY: dict[str, list[str]] = {"ApiKeyAuth": [], "BearerAuth": [], "QueryKey": []}',
       );
       expect(client).toContain('"QueryKey": ["query_key"]');
       expect(client).toContain('alternatives = options.security');

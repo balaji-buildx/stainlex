@@ -22,15 +22,12 @@ def get_origin(tp: type[Any]) -> type[Any] | None:
 
 
 def is_union(tp: Optional[Type[Any]]) -> bool:
-    if tp is Union:  # type: ignore[comparison-overlap]
-        return True
     if sys.version_info < (3, 10):
-        return False
+        return tp is Union  # type: ignore[comparison-overlap]
+    else:
+        import types
 
-    # `X | Y` builds a `types.UnionType`, which exists from Python 3.10.
-    import types
-
-    return tp is types.UnionType  # type: ignore[comparison-overlap]
+        return tp is Union or tp is types.UnionType  # type: ignore[comparison-overlap]
 
 
 def is_typeddict(tp: Type[Any]) -> bool:
