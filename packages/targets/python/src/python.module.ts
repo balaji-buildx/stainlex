@@ -119,7 +119,10 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   return {
     pythonWriter,
     ruffFormatter,
-    pythonConformanceDriver: new PythonConformanceDriver(pythonLayoutService),
+    pythonConformanceDriver: new PythonConformanceDriver(
+      pythonLayoutService,
+      clientServices.clientEnvironmentService,
+    ),
   };
 }
 

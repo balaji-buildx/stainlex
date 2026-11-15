@@ -40,6 +40,7 @@ interface IStandInOutcomes {
 interface IDriverCallInput {
   target: string;
   args?: Record<string, JsonValue>;
+  requestOptions?: Record<string, JsonValue>;
   mode: string;
   concurrency?: number;
   abortAfterMs?: number;
@@ -84,19 +85,20 @@ function answer(request: IncomingMessage, response: ServerResponse, seen: ISeenR
  * client, through a stand-in for the scripted server.
  *
  * @remarks
- * - The prepare commands install `./sdk` into a uv venv on 3.14 from the wheelhouse; the seeded
- *   wheelhouse has no `hatchling` and no cp314 wheels yet (task 404), so this spec stands in for
- *   that install: a venv on the wheelhouse's Python with the pinned wheels, and a `.pth` file that
- *   puts `sdk/src` on its path, as an editable install would. The driver imports the SDK by name
- *   either way.
+ * - The prepare commands install `./sdk` into a uv venv on 3.14 from the wheelhouse, which holds
+ *   `hatchling` and the cp314 wheels (task 404); gate 425's conformance e2e runs that install. This
+ *   spec stands in for it, so no wheel is built here: a venv on the wheelhouse's Python with the
+ *   pinned wheels, and a `.pth` file that puts `sdk/src` on its path, as an editable install would.
+ *   The driver imports the SDK by name either way.
  * - The driver runs with only `ACME_API_KEY` and what Python needs to start in its environment, as
  *   the driver runner isolates it.
  * - The cases that import the SDK say `under Pydantic v2`, so the prerelease gate in
  *   `test/python-process.ts` skips them, with its reason, on a prerelease seeded interpreter; the
  *   stand-in cases import only the driver and always run.
- * - The abort tests wait 1.5 s, not a scenario's 100 ms: the SDK's first request computes its
- *   platform headers, and `platform.platform()` and `distro` take about 180 ms on Windows, so a
- *   100 ms abort can land before any request leaves.
+ * - The abort tests wait a scenario's 100 ms. The SDK's first request computes its platform
+ *   headers, and `platform.system()` alone takes about 190 ms on Windows (WMI), so the driver warms
+ *   that cache before the first call (task 425); otherwise the abort lands before any request
+ *   leaves.
  */
 describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   const seen: ISeenRequest[] = [];
@@ -220,6 +222,46 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     },
   );
 
+  it.each(['sync', 'async'])(
+    '%s: a max_retries request option reaches the call through with_options, so a hung call times out once, under Pydantic v2',
+    async (variant) => {
+      const before = seen.length;
+      const report = await runDriver(variant, [
+        {
+          target: 'cards.retrieve',
+          args: { card_id: 'hang' },
+          requestOptions: { timeout: 200, max_retries: 0 },
+          mode: 'await',
+        },
+      ]);
+
+      expect(report.faults).toEqual([]);
+      expect(report.outcomes).toMatchObject([{ error: { kind: 'timeout' } }]);
+      expect(seen.slice(before).map(({ url }) => url)).toEqual(['/cards/hang']);
+    },
+  );
+
+  it('passes a file argument as its content alone where the method takes FileContent, and as a tuple elsewhere', () => {
+    const filePath = join(root, 'content.bin');
+    writeFileSync(filePath, 'abc');
+    const script = [
+      'import io, json, sys',
+      `sys.path.insert(0, ${JSON.stringify(join(root, 'conformance'))})`,
+      'import driver_support',
+      `def file(source): return {"$file": {"name": "raw.bin", "path": ${JSON.stringify(filePath)}, "source": source}}`,
+      'content = driver_support.open_argument(file("bytes"), True)',
+      'stream = driver_support.open_argument(file("stream"), True)',
+      'pair = driver_support.open_argument(file("bytes"), False)',
+      'print(json.dumps({"content": content.decode(), "stream": stream.read().decode(), "pair": [pair[0], pair[1].decode()]}))',
+    ].join('\n');
+
+    expect(JSON.parse(execFileSync(python, ['-I', '-c', script], { encoding: 'utf8' }))).toEqual({
+      content: 'abc',
+      stream: 'abc',
+      pair: ['raw.bin', 'abc'],
+    });
+  });
+
   it('runs pages, iterateAll, consumeStream and downloadToFile on stand-in SDK objects, sync and async', () => {
     const script = [
       'import asyncio, hashlib, json, sys',
@@ -327,7 +369,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
         target: 'cards.retrieve',
         args: { card_id: 'hang' },
         mode: 'abortAfterMs',
-        abortAfterMs: 1500,
+        abortAfterMs: 100,
       },
     ]);
 
@@ -343,7 +385,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
         target: 'cards.retrieve',
         args: { card_id: 'hang' },
         mode: 'abortAfterMs',
-        abortAfterMs: 1500,
+        abortAfterMs: 100,
       },
     ]);
 

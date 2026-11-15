@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IResourceModel,
+  type ISdkModel,
+  ParameterLocation,
+  RequestEncoding,
+} from '@stainlex/sdk-model';
 import {
   ConformanceCallShape,
   type IConformanceDriver,
@@ -16,6 +22,8 @@ import {
 import {
   builtInClientOptionNames,
   builtInRequestOptionNames,
+  environmentClientOptionName,
+  idempotencyKeyRequestOptionName,
 } from '../constants/conformance-option-names.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
@@ -25,6 +33,7 @@ import {
 import type { IPythonConformanceMethodName } from '../interfaces/i-python-conformance-method-name.js';
 import type { IPythonConformanceNameMap } from '../interfaces/i-python-conformance-name-map.js';
 import type { IPythonEnvironmentFile } from '../interfaces/i-python-environment-file.js';
+import type { ClientEnvironmentService } from './client-environment.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
 /** This package's `conformance/` folder, which holds the driver scripts, from `src/services/` or `dist/services/`. */
@@ -84,6 +93,15 @@ const commonEntryFields = {
 } satisfies Partial<IPythonConformanceMethodName>;
 
 /**
+ * The body encodings sent raw as `content=` and typed `FileContent`, whose argument the driver passes
+ * as its content alone: binary and NDJSON (`UploadBodyService`; a text body is a `str`).
+ */
+const fileContentEncodings: ReadonlySet<RequestEncoding> = new Set([
+  RequestEncoding.binary,
+  RequestEncoding.ndjson,
+]);
+
+/**
  * The Python target's conformance driver (F20, D69; M5 task 424): Python scripts that run a
  * scenario's calls through the fixture's SDK, installed into a uv venv, on the sync or the async
  * client.
@@ -115,6 +133,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
 
   /**
    * @param pythonLayoutService - lists the written resources and methods.
+   * @param clientEnvironmentService - tells whether the client takes an `environment` argument.
    * @param scriptDirectory - the folder of the driver scripts; this package's `conformance/` by default.
    * @param repositoryRoot - where `.cache/uv-python`, `.cache/wheelhouse` and
    *   `tools/seeds/python-environment.json` are; this checkout's
@@ -122,6 +141,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
+    private readonly clientEnvironmentService: ClientEnvironmentService,
     private readonly scriptDirectory: string = defaultScriptDirectory,
     private readonly repositoryRoot: string = defaultRepositoryRoot,
   ) {}
@@ -193,7 +213,8 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * Builds the name map of one SDK.
    *
    * @param model - the SDK model of the fixture's SDK, inside the writer's scope.
-   * @returns the client options (the model's, then the built-ins it does not name), the request
+   * @returns the client options (the model's, then `environment` when the client takes one, then the
+   *   built-ins it does not name), the request
    *   options, one `request` entry per written HTTP method, then one `webhookUnwrap` entry per
    *   written webhook-unwrap method, the resources in config order.
    */
@@ -203,9 +224,15 @@ export class PythonConformanceDriver implements IConformanceDriver {
     return {
       clientOptions: [
         ...model.client.options.map(({ name }) => ({ neutral: name, target: name })),
+        ...(this.clientEnvironmentService.hasNamedEnvironments(model.client)
+          ? [environmentClientOptionName]
+          : []),
         ...builtInClientOptionNames.filter(({ neutral }) => !modelOptionNames.has(neutral)),
       ],
-      requestOptions: [...builtInRequestOptionNames],
+      requestOptions: [
+        ...builtInRequestOptionNames,
+        ...(model.client.idempotencyHeader === null ? [] : [idempotencyKeyRequestOptionName]),
+      ],
       methods: [
         ...pythonLayoutService
           .listWrittenResources(model)
@@ -222,6 +249,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
             argumentNames: [...webhookUnwrapArgumentNames],
             callShape: ConformanceCallShape.webhookUnwrap,
             hasRequestOptionsArgument: false,
+            contentArgument: null,
           })),
         ),
       ],
@@ -268,15 +296,22 @@ export class PythonConformanceDriver implements IConformanceDriver {
     resource: IResourceModel,
     method: IMethodModel,
   ): IPythonConformanceMethodName {
+    const parameters = method.parameters.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
+    );
+    const isFileContent =
+      method.requestEncoding !== null && fileContentEncodings.has(method.requestEncoding);
+    const contentParameter = parameters.find(
+      ({ isPositional, location }) => isPositional && location === ParameterLocation.body,
+    );
     return {
       ...commonEntryFields,
       neutral: `${resource.name}.${method.name}`,
       memberPath: [resource.name, method.name],
-      argumentNames: method.parameters
-        .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
-        .map(({ wireName, name }) => ({ neutral: wireName, target: name })),
+      argumentNames: parameters.map(({ wireName, name }) => ({ neutral: wireName, target: name })),
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,
+      contentArgument: isFileContent ? (contentParameter?.name ?? null) : null,
     };
   }
 }

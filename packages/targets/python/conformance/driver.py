@@ -13,6 +13,15 @@ Usage: python driver.py <sync|async> <input.json> <report.json>
 - The neutral client option `log_level` is no constructor option in Python: it sets the level of the
   SDK's logger and httpx's, as `<PREFIX>_LOG` does for `debug` and `info`, the two values it accepts
   (`O _utils/_logs.py:17-25@b90fe1f`); any other value is a fault.
+- The neutral request option `max_retries` is no method keyword in Python: the call runs on
+  `client.with_options(max_retries=...)`, as the README's per-request form does
+  (`O README.md:167@b90fe1f`, `O _client.py:437@b90fe1f`).
+- Before the first call the client's platform headers are computed once (`O _base_client.py:711@b90fe1f`,
+  cached by `platform_headers` at `:2058-2059`): `platform.system()` takes about 190 ms on Windows, a
+  one-off cost of the process, which would otherwise land inside a scenario's first call and its
+  `abortAfterMs` window.
+- A file argument of a method's `contentArgument` (a body sent raw, typed `FileContent`) is passed as its
+  content alone, since `FileContent` takes no `(name, content)` tuple (`O _types.py:60-77@b90fe1f`).
 - The report is written to the last argument, and the process exits 0: a call's error is an outcome,
   not a driver failure.
 """
@@ -71,6 +80,9 @@ VERB_OPTION_NAMES = [
     {"neutral": "timeout", "target": "timeout"},
     {"neutral": "body", "target": "extra_json"},
 ]
+
+# The neutral request options a call takes through `client.with_options(...)`, not as a keyword.
+CLIENT_COPY_OPTIONS = ("max_retries",)
 
 
 class RecordingHandler(logging.Handler):
@@ -155,15 +167,18 @@ def prepare_method(client: Any, entry: Dict[str, Any], call: Dict[str, Any], con
     if call.get("webhook") is not None:
         args.update(sign_webhook(call["webhook"]))
     keywords = map_arguments(entry, args)
-    options = map_request_options(call.get("requestOptions", {}), context["name_map"]["requestOptions"])
+    request_options = dict(call.get("requestOptions", {}))
+    copy_options = {name: request_options.pop(name) for name in CLIENT_COPY_OPTIONS if name in request_options}
+    options = map_request_options(request_options, context["name_map"]["requestOptions"])
+    caller = client.with_options(**copy_options) if copy_options else client
     try:
-        walk(client, entry["memberPath"], None)
+        walk(caller, entry["memberPath"], None)
     except AttributeError as error:
         raise DriverFault(f"the SDK has no method {'.'.join(entry['memberPath'])}: {error}") from error
 
     def start(wrapper: Optional[str]) -> Any:
-        opened = {name: open_argument(value) for name, value in keywords.items()}
-        return walk(client, entry["memberPath"], wrapper)(**opened, **options)
+        opened = {name: open_argument(value, name == entry["contentArgument"]) for name, value in keywords.items()}
+        return walk(caller, entry["memberPath"], wrapper)(**opened, **options)
 
     return PreparedCall(call, start, context["run_directory"])
 
@@ -232,6 +247,7 @@ def run_calls(sdk: Any, variant: str, options: Dict[str, Any], calls: List[Dict[
     except Exception as error:
         report["outcomes"] = [{"error": classify(error)} for _ in calls]
         return
+    client.platform_headers()
     if variant == "async":
         asyncio.run(run_async(client, calls, context, report))
     else:

@@ -71,7 +71,8 @@ const nameSeparatorPattern = /[.-]/;
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
- * as it is, or a wire name with a dot or a hyphen; a name a request option has (task 417); query and
+ * as it is, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
+ * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
  * body parameters together; and the streams
  * `ResourceStreamPartsService` refuses.
  */
@@ -213,6 +214,10 @@ export class ResourceMethodPartsService {
       {
         isRefused: nameSeparatorPattern.test(parameter.wireName),
         reason: 'a wire name with a dot or a hyphen',
+      },
+      {
+        isRefused: parameter.isDefaultSent,
+        reason: 'a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
       },
     ];
     const refusal = refusals.find(({ isRefused }) => isRefused);

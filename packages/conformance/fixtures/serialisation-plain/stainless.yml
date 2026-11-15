@@ -1,0 +1,13 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+resources:
+  items:
+    models: { item: Item }
+    methods:
+      list: get /items
+      count: get /items/count
+      retrieve: get /items/{item_id}
+      update: patch /items/{item_id}
+targets:
+  typescript: { package_name: conformance-serialisation-plain }

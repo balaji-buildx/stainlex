@@ -1,0 +1,25 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+  sandbox: https://sandbox.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+  idempotency:
+    header: Idempotency-Key
+  omit_stainless_headers: true
+resources:
+  cards:
+    models: { card: Card }
+    default_request_options:
+      headers: { X-Cards: '1' }
+    methods:
+      list: get /cards
+      retrieve: get /cards/{card_id}
+      create: post /cards
+      export:
+        endpoint: get /cards/export
+        default_request_options:
+          timeout: 2000
+targets:
+  typescript: { package_name: conformance-client-quiet-static }

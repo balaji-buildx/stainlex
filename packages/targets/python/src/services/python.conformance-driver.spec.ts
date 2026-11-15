@@ -111,6 +111,7 @@ describe('PythonConformanceDriver', () => {
       hasRequestOptionsArgument: true,
       webSocketEntry: null,
       browserWebSocketEntry: null,
+      contentArgument: null,
     };
 
     expect(nameMap.methods).toEqual([
@@ -134,11 +135,13 @@ describe('PythonConformanceDriver', () => {
       { neutral: 'query', target: 'extra_query' },
       { neutral: 'body', target: 'extra_body' },
       { neutral: 'timeout', target: 'timeout' },
+      { neutral: 'idempotency_key', target: 'idempotency_key' },
     ]);
     expect(nameMap.clientOptions.map(({ neutral }) => neutral)).toEqual([
       'api_key',
       'acme_version',
       'region',
+      'environment',
       'base_url',
       'timeout',
       'max_retries',
@@ -221,9 +224,37 @@ describe('PythonConformanceDriver', () => {
       hasRequestOptionsArgument: false,
       webSocketEntry: null,
       browserWebSocketEntry: null,
+      contentArgument: null,
     });
     for (const { target } of entry?.argumentNames ?? []) {
       expect(signature).toMatch(new RegExp(`\n {8}${target}: `));
     }
+  });
+
+  it('takes no idempotency_key request option for a client without an idempotency header', async () => {
+    const skeleton = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+
+    expect(
+      pythonConformanceDriver.buildNameMap(skeleton).requestOptions.map(({ neutral }) => neutral),
+    ).toEqual(['headers', 'query', 'body', 'timeout']);
+  });
+
+  it('names the content argument of a binary body, which the driver passes as bytes, and of no other method', async () => {
+    const uploads = withPythonPackage(
+      await buildFixtureModel(join(conformanceFixtures, 'uploads-files'), ['python']),
+      'acme',
+    );
+
+    expect(
+      pythonConformanceDriver
+        .buildNameMap(uploads)
+        .methods.map(({ neutral, contentArgument }) => [neutral, contentArgument]),
+    ).toEqual([
+      ['files.upload', null],
+      ['files.download', null],
+      ['files.put_raw', 'body'],
+      ['files.put_note', null],
+      ['files.summary', null],
+    ]);
   });
 });

@@ -184,8 +184,9 @@ def sign_webhook(signing: Dict[str, Any]) -> Dict[str, Any]:
     return {"body": body, "headers": headers}
 
 
-def open_argument(value: Any) -> Any:
-    """A file argument as the SDK takes it (`FileTypes`); any other value as it is.
+def open_argument(value: Any, is_content: bool) -> Any:
+    """A file argument as the SDK takes it: `FileTypes`, or its content alone where the method takes
+    `FileContent` (`is_content`); any other value as it is.
 
     A `stream` source is an in-memory stream of the file's bytes, so no file handle is left open.
     """
@@ -196,6 +197,8 @@ def open_argument(value: Any) -> Any:
         return pathlib.Path(file["path"])
     content = pathlib.Path(file["path"]).read_bytes()
     opened: Any = content if file["source"] == "bytes" else io.BytesIO(content)
+    if is_content:
+        return opened
     return (file["name"], opened, file["type"]) if "type" in file else (file["name"], opened)
 
 

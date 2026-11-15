@@ -1,0 +1,14 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+resources:
+  files:
+    models: { stored_file: StoredFile }
+    methods:
+      upload: post /files
+      download: get /files/{file_id}/content
+      put_raw: put /files/{file_id}/raw
+      put_note: put /files/{file_id}/note
+      summary: get /files/{file_id}/summary
+targets:
+  typescript: { package_name: conformance-uploads-files }

@@ -10,4 +10,11 @@ import type { IConformanceMethodName, IConformanceNamePair } from '@stainlex/wri
 export interface IPythonConformanceMethodName extends IConformanceMethodName {
   /** Each argument the method takes: its wire name, then its Python keyword, in parameter order. */
   argumentNames: IConformanceNamePair[];
+  /**
+   * The keyword of a body sent raw as `content=` and typed `FileContent` (a binary or NDJSON body,
+   * `UploadBodyService`), or `null`. `FileContent` takes bytes, a stream or a path but no
+   * `(name, content)` tuple (`O _types.py:60-77@b90fe1f`), so the driver passes a scenario's file
+   * argument there as its content alone (task 425).
+   */
+  contentArgument: string | null;
 }
