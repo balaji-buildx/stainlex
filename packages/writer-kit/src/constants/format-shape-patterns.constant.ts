@@ -36,11 +36,12 @@ export const formatShapePatterns: ReadonlyMap<string, RegExp> = new Map([
  * `full` mode's `time()` bounds it (`formats.js:94-105`, fix round 2, N1; the `23:59:60` branch is
  * kept). The `full` mode also checks that the date exists, which these patterns do not (a day 31 of
  * a 30-day month passes them), so `hasExistingDate` checks it beside them. The `full` mode accepts a
- * `date-time` with no zone, which this pattern refuses: only ever stricter. `uuid` and `ipv4` are the same in both modes. `email`, `hostname`, `ipv6`, `uri`
- * and `byte` are the `fullFormats` rules, copied from `dist/formats.js` (task 474 fix round 1):
- * `uri` folds the `NOT_URI_FRAGMENT` test (a `/` or a `:`) into a lookahead, and `byte` drops the
- * `gm` flags, which change nothing for a value of one line. Every format `formatShapePatterns`
- * lists has an exact rule here, so no example is judged by a loose shape alone.
+ * `date-time` with no zone, which this pattern refuses: only ever stricter. `uuid` and `ipv4` are
+ * the same in both modes. `email`, `hostname`, `ipv6`, `uri` and `byte` are the `fullFormats`
+ * rules, copied from `dist/formats.js` (task 474 fix round 1): `uri` folds the `NOT_URI_FRAGMENT`
+ * test (a `/` or a `:`) into a lookahead, and `byte` drops the `gm` flags, which change nothing for
+ * a value of one line. Every format `formatShapePatterns` lists has an exact rule here, so no
+ * example is judged by a loose shape alone.
  */
 export const exactFormatPatterns: ReadonlyMap<string, RegExp> = new Map([
   ['date', /^\d\d\d\d-[0-1]\d-[0-3]\d$/],
