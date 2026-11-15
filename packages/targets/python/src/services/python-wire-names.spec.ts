@@ -232,6 +232,20 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     );
   });
 
+  it('tests the resource through client.card_details (O tests/api_resources/test_trip_details.py:22,65@b90fe1f)', async () => {
+    const model = withCardDetails(skeleton);
+    const files = await createTestPythonModule().pythonWriter.write(model, {
+      generatorVersion: '0.0.0-spec',
+    });
+    const byPath = new Map(files.map(({ path, content }) => [path, content]));
+    const tests = byPath.get('tests/api_resources/test_card_details.py') ?? '';
+
+    expect(listTrimmedLines(tests)).toEqual(
+      expect.arrayContaining(['card_detail = client.card_details.retrieve(']),
+    );
+    expect(tests).toContain("Expected a non-empty value for `card_id` but received ''");
+  });
+
   it('cases a camelCase path or query parameter (task 476); still refuses a keyword, a camelCase body field, one Python name taken twice, and a cased name a request option has', () => {
     const [retrieve] = skeleton.resources[0]?.methods ?? [];
     const [cardId] = retrieve?.parameters ?? [];
