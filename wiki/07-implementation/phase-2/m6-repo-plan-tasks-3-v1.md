@@ -66,6 +66,7 @@ is [M6 design](m6-design-v1.md) §3.2.8–10.
 - **Commit:** `feat(action): fork-safe previews`. **Depends on:** 588.
 
 ### Task 590: `merge` mode (M)
+- **Dated 2026-11-15 (controller, from the 588 re-review).** A target with no editable block in the preview comment (588 omits an oversized message rather than cutting it) uses the computed commit message; an absent block is never an error and never an empty message.
 - **Files.** `apps/action/src/services/merge-mode.service.ts`; `commit-message-block.service.ts` (the parser).
 - **Behaviour.** Rebuild at the merge commit, read the edited messages from the comment, integrate with them. An
   unparsable block raises `Action/CommitMessageUnreadable` and the computed message (574) is used. The stainlex
