@@ -1,8 +1,6 @@
 import {
   type IClientModel,
-  type IHeaderEntryModel,
   type IMethodModel,
-  type IResourceModel,
   type ISdkModel,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -24,10 +22,12 @@ import {
   methodScopeRules,
   optionScopeRules,
   resourceScopeRules,
+  subresourceScopeRules,
   toNotYetWrittenShape,
   webhookKeyOptionScopeRules,
 } from '../constants/unwritable-shape-rules.constant.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
@@ -211,18 +211,20 @@ export class PythonUnwritableShapeFinder {
     model: ISdkModel,
     context: IMethodScopeContext,
   ): IUnwritableShape[] {
-    return this.parts.pythonLayoutService
-      .listWrittenResources(model)
-      .flatMap(({ resource }) => [
-        ...this.applyRules(
-          resourceScopeRules,
-          resource,
-          this.toConfigSubject(`resource ${resource.name}`, `resources.${resource.name}`),
-        ),
+    return this.parts.pythonLayoutService.listWrittenResources(model).flatMap((location) => {
+      const { resource, names } = location;
+      const subject = this.toConfigSubject(
+        `resource ${names.join('.')}`,
+        `resources.${names.join('.subresources.')}`,
+      );
+      return [
+        ...this.applyRules(resourceScopeRules, resource, subject),
+        ...(names.length > 1 ? this.applyRules(subresourceScopeRules, location, subject) : []),
         ...this.parts.pythonLayoutService
           .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.findMethodShapes(resource, method, context)),
-      ]);
+          .flatMap((method) => this.findMethodShapes(location, method, context)),
+      ];
+    });
   }
 
   /**
@@ -231,12 +233,12 @@ export class PythonUnwritableShapeFinder {
    * 410), so what is refused is exactly what the writer would throw on.
    */
   private findMethodShapes(
-    resource: IResourceModel,
+    location: IPythonResourceLocation,
     method: IMethodModel,
     context: IMethodScopeContext,
   ): IUnwritableShape[] {
     const subject: IShapeSubject = {
-      description: `method ${resource.name}.${method.name}`,
+      description: `method ${[...location.names, method.name].join('.')}`,
       specPointer: method.specPointer,
       configKeyPath: null,
     };
@@ -252,7 +254,7 @@ export class PythonUnwritableShapeFinder {
     if (shapes.length > 0) {
       return shapes;
     }
-    const reason = this.findUnwritableMethodReason(method, context, resource.defaultHeaders);
+    const reason = this.findUnwritableMethodReason(method, context, location);
     return reason === null ? [] : [toNotYetWrittenShape(subject, reason)];
   }
 
@@ -260,24 +262,27 @@ export class PythonUnwritableShapeFinder {
    * Writes a method, sync, its params module and its response alias module (task 436), and says
    * why any cannot be written.
    *
-   * @param resourceHeaders - the headers the method's resource sends on every request.
+   * @param location - the method's resource: the headers it sends on every request, and the
+   *   `types/` package of its methods' types.
    * @returns the first reason, or `null` when both are written.
    */
   private findUnwritableMethodReason(
     method: IMethodModel,
     context: IMethodScopeContext,
-    resourceHeaders: readonly IHeaderEntryModel[],
+    { resource, typesDirectory }: IPythonResourceLocation,
   ): string | null {
+    const { modelsByName } = context;
     try {
       this.parts.resourceMethodService.renderMethod(method, {
         ...context,
         isAsync: false,
-        resourceHeaders,
+        resourceHeaders: resource.defaultHeaders,
+        typesDirectory,
       });
       if (method.paramsTypeName !== null) {
-        this.parts.paramsFileService.buildParamsModule(method, context.modelsByName);
+        this.parts.paramsFileService.buildParamsModule(method, typesDirectory, modelsByName);
       }
-      this.parts.modelFileService.buildResponseModule(method, context.modelsByName);
+      this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName);
       return null;
     } catch (error) {
       if (error instanceof UnwritableSdkModelException) {
@@ -298,9 +303,9 @@ export class PythonUnwritableShapeFinder {
   private listShadowingParameterErrors(model: ISdkModel): ITargetWarning[] {
     const { pythonLayoutService } = this.parts;
     const hasIdempotencyHeader = model.client.idempotencyHeader !== null;
-    return pythonLayoutService.listWrittenResources(model).flatMap(({ resource }) =>
+    return pythonLayoutService.listWrittenResources(model).flatMap(({ resource, names }) =>
       pythonLayoutService.listWrittenMethods(resource.methods).flatMap((method) => {
-        const error = findShadowingParameterError(resource.name, method, hasIdempotencyHeader);
+        const error = findShadowingParameterError(names.join('.'), method, hasIdempotencyHeader);
         return error === null ? [] : [error];
       }),
     );

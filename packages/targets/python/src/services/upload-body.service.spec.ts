@@ -5,13 +5,10 @@ import {
   RequestEncoding,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import {
-  type IOutputFile,
-  type IWrittenResource,
-  UnwritableSdkModelException,
-} from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestResourceFileService,
@@ -30,7 +27,7 @@ function locateResource(
   resourceName: string,
   methodNames: readonly string[],
   patch: (method: IMethodModel) => IMethodModel,
-): IWrittenResource {
+): IPythonResourceLocation {
   const location = pythonLayoutService
     .listWrittenResources(model)
     .find(({ resource }) => resource.name === resourceName);
@@ -44,7 +41,7 @@ function locateResource(
 }
 
 /** Builds one resource module as the writer does. */
-function buildResource(model: ISdkModel, location: IWrittenResource): IOutputFile {
+function buildResource(model: ISdkModel, location: IPythonResourceLocation): IOutputFile {
   return resourceFileService.buildResourceFile(
     model,
     location,

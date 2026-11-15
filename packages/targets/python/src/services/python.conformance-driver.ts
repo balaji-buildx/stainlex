@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   type IMethodModel,
-  type IResourceModel,
   type ISdkModel,
   ParameterLocation,
   RequestEncoding,
@@ -236,10 +235,10 @@ export class PythonConformanceDriver implements IConformanceDriver {
       methods: [
         ...pythonLayoutService
           .listWrittenResources(model)
-          .flatMap(({ resource }) =>
+          .flatMap(({ resource, names }) =>
             pythonLayoutService
               .listWrittenMethods(resource.methods)
-              .map((method) => this.toRequestEntry(resource, method)),
+              .map((method) => this.toRequestEntry(names, method)),
           ),
         ...pythonLayoutService.listWebhookResources(model).flatMap(({ resource }) =>
           listWrittenWebhookMethods(resource).map(({ name }) => ({
@@ -293,7 +292,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * name the writer gives it (`ResourceMethodPartsService` writes `parameter.name`).
    */
   private toRequestEntry(
-    resource: IResourceModel,
+    names: readonly string[],
     method: IMethodModel,
   ): IPythonConformanceMethodName {
     const parameters = method.parameters.filter(
@@ -306,8 +305,8 @@ export class PythonConformanceDriver implements IConformanceDriver {
     );
     return {
       ...commonEntryFields,
-      neutral: `${resource.name}.${method.name}`,
-      memberPath: [resource.name, method.name],
+      neutral: [...names, method.name].join('.'),
+      memberPath: [...names, method.name],
       argumentNames: parameters.map(({ wireName, name }) => ({ neutral: wireName, target: name })),
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,

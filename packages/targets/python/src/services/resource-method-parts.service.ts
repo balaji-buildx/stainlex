@@ -3,7 +3,6 @@ import {
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
-  PrimitiveKind,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -11,7 +10,10 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
-import { findResponseAliasName } from '../constants/method-responses.constant.js';
+import {
+  findResponseAliasName,
+  findScalarResponseText,
+} from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
@@ -102,7 +104,10 @@ export class ResourceMethodPartsService {
     const paramsModulePath =
       method.paramsTypeName === null
         ? null
-        : this.pythonLayoutService.toMethodParamsModulePath(method.paramsTypeName);
+        : this.pythonLayoutService.toMethodParamsModulePath(
+            context.typesDirectory,
+            method.paramsTypeName,
+          );
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.argument,
       modelsByName: context.modelsByName,
@@ -139,7 +144,10 @@ export class ResourceMethodPartsService {
       path: this.toPath(method, parameters, scope),
       keywordArguments,
       paramsLocation: this.findParamsLocation(parameters, scope),
-      paramsModuleName: paramsModulePath?.at(-1) ?? null,
+      paramsModuleImport:
+        paramsModulePath === null
+          ? null
+          : this.pythonLayoutService.toModuleImport(paramsModulePath),
       paramsTypeName: method.paramsTypeName,
       ...bodyParts,
       securityArgument: this.toSecurityArgument(method, context),
@@ -177,7 +185,7 @@ export class ResourceMethodPartsService {
       bodyResponse?.response ??
       page?.returnType ??
       jsonLinesResponse ??
-      this.toResponse(method, scope);
+      this.toResponse(method, scope, context.typesDirectory);
     return {
       upload,
       bodyResponse,
@@ -354,53 +362,29 @@ export class ResourceMethodPartsService {
    * What the response is read as: its alias (imported from its module), `object` for a schema-less
    * one, or the declared model and its import.
    *
+   * @param typesDirectory - the `types/` package of the method's resource, where an alias is.
    * @throws UnwritableSdkModelException for any other response.
    */
-  private toResponse(method: IMethodModel, scope: IPythonTypeScope): IPythonAnnotation {
+  private toResponse(
+    method: IMethodModel,
+    scope: IPythonTypeScope,
+    typesDirectory: readonly string[],
+  ): IPythonAnnotation {
     const aliasName = findResponseAliasName(method);
     if (aliasName !== null) {
-      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(aliasName);
+      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
+        typesDirectory,
+        aliasName,
+      );
       return {
         text: aliasName,
         imports: [{ module: modulePath.join('.'), name: aliasName, isPackageModule: true }],
       };
     }
-    const scalarText = this.findScalarResponseText(method);
+    const scalarText = findScalarResponseText(method);
     return scalarText === null
       ? this.toModelResponse(method, scope)
       : { text: scalarText, imports: [] };
-  }
-
-  /**
-   * The Python type of a plain JSON response that is a scalar a pinned SDK writes: `object` for one
-   * of no schema (`H resources/workspaces/webhooks.py:108,135@9be4f05`), `str` for a string of no
-   * format (`P resources/files.py:339,363@5e36cd3`, async `:693,717`). Any other scalar is refused.
-   *
-   * @returns the type, or `null` for any other response.
-   */
-  private findScalarResponseText(method: IMethodModel): string | null {
-    const { responseType } = method;
-    if (!this.isPlainJsonResponse(method) || responseType?.kind !== TypeReferenceKind.primitive) {
-      return null;
-    }
-    const isPlainString =
-      responseType.primitive === PrimitiveKind.string && responseType.format === null;
-    if (responseType.isNullable) {
-      return null;
-    }
-    if (isPlainString) {
-      return 'str';
-    }
-    return responseType.primitive === PrimitiveKind.unknown ? 'object' : null;
-  }
-
-  /** Says whether the response is JSON, read whole: not streamed and not enveloped. */
-  private isPlainJsonResponse(method: IMethodModel): boolean {
-    return (
-      method.responseKind === ResponseKind.json &&
-      method.streaming === null &&
-      method.responseEnvelopeProperty === null
-    );
   }
 
   /**

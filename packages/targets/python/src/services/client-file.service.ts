@@ -140,7 +140,8 @@ export class ClientFileService {
 
   /**
    * The resources' classes, imported for the type checker only: the `resources` names, then each
-   * class (`L _client.py:84@a345491`), the webhooks resources' after the HTTP ones.
+   * class from its module (`L _client.py:84@a345491`; a resource with sub-resources from its
+   * package's module, `I _client.py:38-39@12b6674`), the webhooks resources' after the HTTP ones.
    */
   private renderTypeCheckingImports(
     model: ISdkModel,
@@ -155,12 +156,13 @@ export class ClientFileService {
             `    from .resources import ${resources.map(({ resource }) => resource.name).join(', ')}`,
           ]),
       ...[...resources, ...pythonLayoutService.listWebhookResources(model)].map(
-        ({ resource, className: resourceClass }) => {
+        ({ resource, className: resourceClass, filePath }) => {
           const asyncClass = pythonNamingService.toAsyncResourceClassName(
             resource.name,
             model.casing,
           );
-          return `    from .resources.${resource.name} import ${resourceClass}, ${asyncClass}`;
+          const modulePath = filePath.split('/').slice(2).join('.').replace(/\.py$/, '');
+          return `    from .${modulePath} import ${resourceClass}, ${asyncClass}`;
         },
       ),
     ];

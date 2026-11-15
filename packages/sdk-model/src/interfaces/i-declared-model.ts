@@ -14,6 +14,8 @@ export interface IDeclaredModel {
   configName: string;
   /** As `IModelDefinition.resourcePath`, for example `['accounts']` or `['$shared']`. */
   resourcePath: readonly string[];
+  /** As `IModelDefinition.isStandaloneApi`. */
+  isStandaloneApi: boolean;
   /**
    * The canonical schema reference, for example `#/components/schemas/Account`, or `null` for an
    * alias, which has no schema of its own.

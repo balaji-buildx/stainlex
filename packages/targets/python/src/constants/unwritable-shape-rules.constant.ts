@@ -11,11 +11,13 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import { isWritablePythonName } from './python-identifier.constant.js';
-import { pythonSkeletonOwner } from './python-target.constant.js';
+import { pythonSkeletonOwner, pythonTarget } from './python-target.constant.js';
+import { listWrittenWebhookMethods } from './webhook-method.constant.js';
 
 /**
  * Describes one shape M5a has still to write: kind `notYetWritten`, owner F22 (M5), located where its
@@ -100,16 +102,38 @@ export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionM
 ];
 
 /**
- * What the writer refuses about a top-level resource: anything but HTTP methods and, in a
- * resource of its own, one webhook-unwrap method. A WebSocket method and the webhook shapes are
- * `WebhookScopeService`'s (task 416).
+ * What the writer refuses about a resource: anything but HTTP methods, its written sub-resources
+ * and, in a top-level resource of its own, one webhook-unwrap method. A top-level resource's
+ * WebSocket method and webhook shapes are `WebhookScopeService`'s (task 416); a sub-resource's are
+ * `subresourceScopeRules`'.
  */
 export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
-  { reason: 'sub-resources', isRefused: (resource) => resource.subresources.length > 0 },
   { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
   {
     reason: 'a name that is no snake_case Python identifier',
     isRefused: (resource) => !isWritablePythonName(resource.name),
+  },
+];
+
+/**
+ * What the writer refuses about a sub-resource beside `resourceScopeRules`: a webhook-unwrap or
+ * WebSocket method, which no pinned Python SDK shows below the top level, and a name its parent
+ * shares, whose module would be the parent's own (`resources/<name>/<name>.py`). Each is
+ * re-owned on F22 with that reason.
+ */
+export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLocation>> = [
+  {
+    reason: 'webhook-unwrap methods in a sub-resource, which no pinned Python SDK shows',
+    isRefused: ({ resource }) => listWrittenWebhookMethods(resource).length > 0,
+  },
+  {
+    reason: 'a WebSocket method in a sub-resource, which no pinned Python SDK shows',
+    isRefused: ({ resource: { webSocketMethod } }) =>
+      webSocketMethod !== null && !webSocketMethod.excludedTargets.includes(pythonTarget),
+  },
+  {
+    reason: "a sub-resource named like its parent, whose module would be the parent's own",
+    isRefused: ({ names }) => names.at(-2) === names.at(-1),
   },
 ];
 

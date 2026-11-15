@@ -1,14 +1,13 @@
 import { type IModelDefinition, type ISdkModel, ResponseKind } from '@stainlex/sdk-model';
-import type { IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
 import type { IResourceFileParts } from '../interfaces/i-resource-file-parts.js';
 import type { IResourceExportedNames } from '../interfaces/i-resource-exported-names.js';
-
-/** The directory of the resource modules, as segments from the package root. */
-const resourcesDirectory: readonly string[] = ['resources'];
+import type { ISubresourceAccessor } from '../interfaces/i-subresource-accessor.js';
 
 /**
  * Writes the resource modules (`resources/<name>.py`) and `resources/__init__.py`.
@@ -21,9 +20,11 @@ const resourcesDirectory: readonly string[] = ['resources'];
  * twin, and the four wrapper classes. The methods are `ResourceMethodService`'s and the wrappers
  * `ResourceWrapperService`'s; the import order is the formatter's (the observed isort keys).
  *
- * `resources/__init__.py` imports each module's classes and lists them in `__all__`, in resource
- * order, six per resource (`I resources/__init__.py:3-75@12b6674`; the module imports are sorted by
- * the formatter).
+ * `resources/__init__.py` imports each top-level resource's classes and lists them in `__all__`, in
+ * resource order, six per resource (`I resources/__init__.py:3-75@12b6674`; the module imports are
+ * sorted by the formatter). A resource with sub-resources is a package whose `__init__.py` does the
+ * same for the resource's own six classes alone (`I resources/classifications/__init__.py:3-19`),
+ * and whose classes reach each sub-resource through a cached property (`ResourceWrapperService`).
  */
 export class ResourceFileService {
   /**
@@ -35,7 +36,7 @@ export class ResourceFileService {
    * Builds one resource's module.
    *
    * @param model - the SDK model, inside the writer's scope.
-   * @param location - the resource and its file.
+   * @param location - the resource, its file and its written sub-resources.
    * @param modelsByName - the written models.
    * @returns the file, unformatted and without its header.
    * @throws UnwritableSdkModelException for a method the writer does not write yet (the scope check
@@ -43,7 +44,7 @@ export class ResourceFileService {
    */
   buildResourceFile(
     model: ISdkModel,
-    location: IWrittenResource,
+    location: IPythonResourceLocation,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IOutputFile {
     const { resource } = location;
@@ -62,36 +63,91 @@ export class ResourceFileService {
           hasIdempotencyHeader: model.client.idempotencyHeader !== null,
           casing: model.casing,
           resourceHeaders: resource.defaultHeaders,
+          typesDirectory: location.typesDirectory,
           streamingHandlers: model.streamingHandlers,
         }),
       );
+    const subresources = this.listSubresourceAccessors(model, location);
+    const { resourceWrapperService } = this.parts;
+    const renderClass = (isAsync: boolean): IPythonCodeBlock =>
+      this.renderResourceClass(
+        classNames,
+        isAsync,
+        resourceWrapperService.renderSubresourceProperties(subresources, isAsync),
+        renderMethods(isAsync),
+      );
     const classBlocks = [
-      this.renderResourceClass(classNames, false, renderMethods(false)),
-      this.renderResourceClass(classNames, true, renderMethods(true)),
-      ...this.parts.resourceWrapperService.renderWrapperClasses(
+      renderClass(false),
+      renderClass(true),
+      ...resourceWrapperService.renderWrapperClasses(
         resource.name,
         classNames,
         methods.map(({ name, responseKind }) => ({
           name,
           isBinaryResponse: responseKind === ResponseKind.binary,
         })),
+        subresources,
       ),
     ];
     const publicNames = [classNames.sync, classNames.async];
     return {
       path: location.filePath,
-      content: this.assembleModule(classBlocks, publicNames, methods.length > 0),
+      content: this.assembleModule(
+        classBlocks,
+        publicNames,
+        methods.length > 0,
+        location.modulePath.slice(0, -1),
+      ),
     };
+  }
+
+  /**
+   * Builds the `__init__.py` of a resource with sub-resources: its own six classes, imported from
+   * its module and listed in `__all__` (`I resources/classifications/__init__.py:3-19@12b6674`).
+   *
+   * @param model - the SDK model, whose casing names the classes.
+   * @param location - a resource with written sub-resources.
+   * @returns the file, unformatted and without its header.
+   */
+  buildResourcePackageIndex(model: ISdkModel, location: IPythonResourceLocation): IOutputFile {
+    const { resource, modulePath } = location;
+    const names = this.listExportedClassNames(
+      this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
+    );
+    return {
+      path: this.parts.pythonLayoutService.toModuleFilePath(model, [
+        ...modulePath.slice(0, -1),
+        '__init__',
+      ]),
+      content: [
+        `from .${resource.name} import ${names.join(', ')}`,
+        '',
+        `__all__ = [${names.map((name) => JSON.stringify(name)).join(', ')}]`,
+        '',
+      ].join('\n'),
+    };
+  }
+
+  /** How a resource's module reaches each of its written sub-resources. */
+  private listSubresourceAccessors(
+    model: ISdkModel,
+    location: IPythonResourceLocation,
+  ): ISubresourceAccessor[] {
+    return location.subresources.map(({ resource, modulePath }) => ({
+      propertyName: resource.name,
+      modulePath: modulePath.join('.'),
+      classNames: this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
+    }));
   }
 
   /**
    * Builds `resources/__init__.py`.
    *
    * @param model - the SDK model, whose casing names the classes.
-   * @param resources - the written resources, in config order.
+   * @param resources - the written top-level resources, in config order.
    * @returns the file's content, unformatted and without its header.
    */
-  buildResourcesIndex(model: ISdkModel, resources: readonly IWrittenResource[]): string {
+  buildResourcesIndex(model: ISdkModel, resources: readonly IPythonResourceLocation[]): string {
     const namesByResource = resources.map(({ resource }): IResourceExportedNames => {
       const classNames = this.parts.pythonNamingService.toResourceClassNames(
         resource.name,
@@ -123,15 +179,17 @@ export class ResourceFileService {
   }
 
   /**
-   * One resource class: the wrapper properties, then the methods, each
-   * member after a blank line; `pass` when it has neither.
+   * One resource class: the sub-resource properties, the wrapper properties, then the methods, each
+   * member after a blank line; `pass` when it has none.
    */
   private renderResourceClass(
     classNames: IResourceClassNames,
     isAsync: boolean,
+    subresourceBlock: IPythonCodeBlock,
     methodBlocks: readonly IPythonCodeBlock[],
   ): IPythonCodeBlock {
     const members = [
+      ...(subresourceBlock.lines.length === 0 ? [] : [subresourceBlock]),
       this.parts.resourceWrapperService.renderWrapperProperties(classNames, isAsync),
       ...methodBlocks,
     ];
@@ -147,15 +205,19 @@ export class ResourceFileService {
     };
   }
 
-  /** The module: the imports, `__all__`, then each class after two blank lines. */
+  /**
+   * The module: the imports, written relative to its directory, `__all__`, then each class after
+   * two blank lines.
+   */
   private assembleModule(
     classBlocks: readonly IPythonCodeBlock[],
     publicNames: readonly string[],
     hasMethods: boolean,
+    directory: readonly string[],
   ): string {
     const importLines = this.parts.typesModuleService.renderImports(
       classBlocks.flatMap(({ imports }) => imports),
-      resourcesDirectory,
+      directory,
     );
     return [
       'from __future__ import annotations',

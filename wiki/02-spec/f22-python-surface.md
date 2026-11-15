@@ -24,8 +24,8 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 
 | SDK | Config | Written? |
 |---|---|---|
-| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals, and every resource is refused |
-| I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Only after the reduction below |
+| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
+| I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
 | O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 32 refusals, and every resource is refused |
 
 One refused shape stops the whole write. An SDK with no method is not built either (`NoHTTPMethodFound`), so A and O
@@ -33,18 +33,16 @@ have no reduction that writes anything. The refusals of each full config are an 
 `test/fixtures/target-python/surface/refusals.json`. When a refusal is lifted, the spec fails until the ledger is
 updated.
 
-**The I reduction.** The I reduction drops the three resources with sub-resources: `classifications`, `extractions` and
-`ilgs`. It also drops `enrichments`, whose response imports `Document` from the `ilgs.v1` types
-(`I types/enrichment_response.py:6`). With `ilgs` gone, stainlex writes those types as nested classes of
-`EnrichmentResponse`, which no comparison could fairly pass. The spec and every other config key stay as they are. What
-remains, `embeddings` and `rerankings`, is written with no refusal. The pinned modules the reduction removes are listed
-one by one in the spec, not filtered by prefix, and each is checked to exist in I.
+**The I reduction (task 428, retired by task 475).** Task 428 dropped the three resources with sub-resources,
+`classifications`, `extractions` and `ilgs`, and `enrichments`, whose response imports `Document` from the `ilgs.v1`
+types (`I types/enrichment_response.py:6`). Task 475 writes sub-resources, so the whole config is written and nothing is
+dropped; the fixture keeps the field, empty.
 
 ## Result per item
 
-| Item | A | I (reduced) | O |
+| Item | A | I (whole, task 475) | O |
 |---|---|---|---|
-| `src/<pkg>/` module names | not written | pass: I's `.py` modules, less the 33 listed modules of the dropped resources, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not written |
+| `src/<pkg>/` module names | not written | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not written |
 | `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | not written |
 | `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | not written |
 | Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not written |
@@ -63,12 +61,11 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
-| `sub-resources` | A (`messages`, `beta`), I (3) | Not yet written: a nested `resources/<name>/` package (`I resources/classifications/universal.py:27`) |
-| `a model declared by a sub-resource` | A (2), I (17) | Not yet written: a nested `types/<name>/` package (`I types/classifications/universal/universal_classification_response.py:77`) |
 | `a name that is no snake_case Python identifier` | O (27 parameters, the `trip-details` resource) | Not yet written: the snake_case rename of a camelCase name. A path parameter is renamed (`O resources/agency.py:45`), and a query parameter keeps its wire name in the query (`O resources/stops_for_location.py:48,94`) |
 | `a response that is not a declared model` | O (3) | Not yet written: a generated response model (`O resources/current_time.py:51,58`) |
 | `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
-| `sent by the client` | A (4 methods, `anthropic-version`) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
+| `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
+| `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
 | `naming overrides` | A (7) | Not yet written: a model the config renames (`A types/__init__.py:121,143`) |
 | `an alias of inline objects` | A (`ContentBlock`) | Not yet written (`A types/content_block.py:22`) |
 | `a list param of union items` | A (`ContentBlockSource`) | Not yet written (`A types/content_block_source_param.py:13`) |
@@ -85,3 +82,46 @@ can therefore show the next one.
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
+
+## Sub-resources and the models they declare (task 475, 2026-11-15)
+
+Task 475 lifted `sub-resources` and `a model declared by a sub-resource` (ruling ON-70). The writer now writes:
+
+- **Resources.** A resource with written sub-resources is a package, `resources/<name>/`: its classes in `<name>.py`,
+  one module per sub-resource beside it, and an `__init__.py` that exports the resource's own six classes
+  (`I resources/classifications/__init__.py:3-19`, `classifications.py`, `universal.py`). A's `__init__.py` also
+  re-exports its sub-resources' classes (`A resources/messages/__init__.py:3-10`); stainlex follows I, whose output the
+  checklist compares, and treats A's as a vintage difference for M7a parity, not a bug. Each of the six classes reaches
+  a sub-resource through a cached property: the resource classes build it from the client, before the wrapper
+  properties (`I resources/classifications/classifications.py:20-22,45-47`; `A resources/messages/messages.py:79-81`);
+  the wrapper classes wrap the resource's sub-resource, after the method assignments (`I classifications.py:73-75`;
+  `A messages.py:2975-2984`). `resources/__init__.py` and the client list only the top-level resources; the client's
+  type-checking import names the package's module (`I _client.py:38-39`).
+- **Types.** A sub-resource's params, response aliases and models are in a `types/` package: its whole path when it sets
+  `standalone_api: true` (`I types/classifications/universal/`, `types/ilgs/v1/`; every I sub-resource is standalone),
+  and its path without its own name otherwise (`A types/messages/message_batch.py`, `types/beta/file_metadata.py`; no A
+  sub-resource is standalone). Attributing the difference to `standalone_api` rather than to the SDKs' vintages is
+  **UNCONFIRMED**: no pinned SDK has both kinds. The SDK model carries the flag on the resource and on each model it
+  declares (`isStandaloneApi`). Each such package re-exports its own modules, a package above it that holds none has
+  only `from __future__ import annotations`, and `types/__init__.py` re-exports none of them
+  (`I types/classifications/universal/__init__.py:3-6`, `types/classifications/__init__.py:3`, `types/__init__.py:3-10`;
+  `A types/messages/__init__.py:3-15`). The tests follow, `tests/api_resources/<parent>/test_<name>.py`
+  (`I tests/api_resources/classifications/test_universal.py`).
+- **A resource whose tree only declares models is not written.** I's `ilgs`, whose `v1` declares fourteen models and no
+  method, has no resource module and no client property (`I _client.py:34`); its models are still written to
+  `types/ilgs/v1/`.
+
+Re-owned on F22 (no pinned Python SDK shows them), each a refusal with this reason: webhook-unwrap methods in a
+sub-resource, a WebSocket method in a sub-resource, and a sub-resource named like its parent, whose module would be the
+parent's own `resources/<name>/<name>.py`. Sub-resources of a webhooks resource are refused with the other webhook
+shapes, owned by phase 3 (`sub-resources in a webhooks resource`; L's webhooks resource has none).
+
+**Gaps left, outside sub-resources.**
+- I's `api.md` has an `ILGS` group of types with no method (`I api.md:65-72`). Python lists no models-only resource
+  path, so stainlex's `api.md` has no such group. This is an `api.md` (F34) gap, not a layout one.
+- Two I modules keep the name `toSnakeCase` gives an acronym: stainlex writes `types/ilgs/v1/idnumber.py` and
+  `types/extractions/qa/qacreate_params.py` where I writes `id_number.py` and `qa_create_params.py`. The checklist lists
+  both as naming gaps (`moduleNameGaps`), so the module-name item still passes on everything else.
+- Lifting the refusals showed four A rows the finder had not reached: `messages.batches.retrieve` and `.results` send
+  `anthropic-version` (`sent by the client`, task 478), and `beta.files.upload` and `.download` take `anthropic-beta`
+  (`a header parameter`, re-owned by task 436).

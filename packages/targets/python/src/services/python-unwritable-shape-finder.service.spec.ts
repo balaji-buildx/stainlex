@@ -7,6 +7,7 @@ import {
   HttpMethod,
   type IMethodModel,
   type IModelDefinition,
+  type IResourceModel,
   type ISdkModel,
   OptionTransportLocation,
   ParameterLocation,
@@ -22,6 +23,11 @@ import {
   skeletonFixtureDirectory,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
+
+/** The writer's sub-resource fixture (task 475). */
+const subresourcesFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/target-python/subresources/', import.meta.url),
+);
 
 /** The full conformance `client-core` fixture, which the skeleton cannot write. */
 const clientCoreDirectory = fileURLToPath(
@@ -442,6 +448,57 @@ describe('PythonUnwritableShapeFinder', () => {
     );
 
     expect(Object.fromEntries(refusals)).toEqual(refusalsByFixture);
+  });
+
+  it('writes sub-resources (task 475): a nested method is named and a nested resource located by its full path, and a nested webhook, WebSocket or parent-named sub-resource is refused', async () => {
+    const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const [accounts, ...rest] = model.resources;
+    const [cards] = accounts?.subresources ?? [];
+    if (accounts === undefined || cards === undefined) {
+      throw new Error('the sub-resource fixture has accounts.cards');
+    }
+    const withCards = (change: Partial<IResourceModel>): ISdkModel => ({
+      ...model,
+      resources: [{ ...accounts, subresources: [{ ...cards, ...change }] }, ...rest],
+    });
+    const webhooks = withPythonPackage(await buildConformanceFixtureModel('webhooks'), 'acme');
+    const websocket = withPythonPackage(await buildConformanceFixtureModel('websocket'), 'acme');
+    const webSocketMethod = websocket.resources.find(
+      (resource) => resource.webSocketMethod,
+    )?.webSocketMethod;
+    const webhookUnwrapMethods =
+      webhooks.resources.find((resource) => resource.webhookUnwrapMethods.length > 0)
+        ?.webhookUnwrapMethods ?? [];
+    const finder = createTestPythonModule().pythonWriter;
+
+    expect(describeShapes(model)).toEqual([]);
+    expect(
+      describeShapes(
+        withCards({ methods: cards.methods.map((method) => ({ ...method, aliasOf: 'x' })) }),
+      ),
+    ).toEqual(['method accounts.cards.create: an alias']);
+    expect(finder.inspect(withCards({ isCustom: true })).shapes).toMatchObject([
+      {
+        description: 'resource accounts.cards: custom: true',
+        configKeyPath: 'resources.accounts.subresources.cards',
+      },
+    ]);
+    expect(describeShapes(withCards({ name: 'accounts' }))).toEqual([
+      "resource accounts.accounts: a sub-resource named like its parent, whose module would be the parent's own",
+    ]);
+    expect(describeShapes(withCards({ webSocketMethod: webSocketMethod ?? null }))).toEqual([
+      'resource accounts.cards: a WebSocket method in a sub-resource, which no pinned Python SDK shows',
+    ]);
+    const [hooks, ...others] = webhooks.resources;
+    if (hooks === undefined) {
+      throw new Error('the webhooks fixture has a resource');
+    }
+    expect(
+      describeShapes({ ...webhooks, resources: [{ ...hooks, subresources: [cards] }, ...others] }),
+    ).toContain('resource webhooks: sub-resources in a webhooks resource');
+    expect(describeShapes(withCards({ methods: [], webhookUnwrapMethods }))).toEqual([
+      'resource accounts.cards: webhook-unwrap methods in a sub-resource, which no pinned Python SDK shows',
+    ]);
   });
 
   it('raises Python/RequestParamShadowsDefault for a param named timeout, at the param, and refuses its method', () => {

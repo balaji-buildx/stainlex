@@ -185,6 +185,7 @@ export class PythonWriter implements ITargetWriter {
     } = this.parts;
     const webhookResources = pythonLayoutService.listWebhookResources(model);
     const resources = pythonLayoutService.listWrittenResources(model);
+    const topLevelResources = resources.filter(({ names }) => names.length === 1);
     const modelsByName = modelFileService.mapModelsByName(model);
     const typeModules = [
       ...modelFileService.buildModelModules(model),
@@ -196,15 +197,18 @@ export class PythonWriter implements ITargetWriter {
     ];
     const paginationFile = paginationFileService.buildPaginationFile(model);
     return [
-      clientFileService.buildClientFile(model, resources),
+      clientFileService.buildClientFile(model, topLevelResources),
       ...packageFileService.buildPackageFiles(model),
       ...resources.map((location) =>
         resourceFileService.buildResourceFile(model, location, modelsByName),
       ),
+      ...resources
+        .filter(({ subresources }) => subresources.length > 0)
+        .map((location) => resourceFileService.buildResourcePackageIndex(model, location)),
       ...webhookResources.map((location) => webhookFileService.buildWebhooksFile(model, location)),
       {
         path: pythonLayoutService.toModuleFilePath(model, ['resources', '__init__']),
-        content: resourceFileService.buildResourcesIndex(model, resources),
+        content: resourceFileService.buildResourcesIndex(model, topLevelResources),
       },
       ...typeModules.map(({ modulePath, content }) => ({
         path: pythonLayoutService.toModuleFilePath(model, modulePath),

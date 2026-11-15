@@ -49,14 +49,16 @@ export class PythonApiMdLineService {
   ) {}
 
   /**
-   * Writes the fenced import of a resource's types.
+   * Writes the fenced import of a resource's types, from the resource's `types/` package
+   * (`from isaacus.types.classifications.universal import ...`, `I api.md:20@12b6674`).
    *
    * @param filePath - the resource's file, `src/<package>/resources/<name>.py`.
    * @param typeNames - the types' names.
+   * @param model - the SDK model, whose layout names the resource's `types/` package.
    * @returns the fence's lines; none when there is no type.
    * @throws UnwritableSdkModelException, as an internal guard, for a file outside `src/<package>/`.
    */
-  renderTypes(filePath: string, typeNames: readonly string[]): string[] {
+  renderTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[] {
     if (typeNames.length === 0) {
       return [];
     }
@@ -68,10 +70,14 @@ export class PythonApiMdLineService {
         'api.md names types of a file under src/<package>/',
       );
     }
-    const line = `from ${packageName}.types import ${typeNames.join(', ')}`;
+    const typesDirectory = this.pythonLayoutService
+      .listWrittenResources(model)
+      .find((location) => location.filePath === filePath)?.typesDirectory ?? ['types'];
+    const typesModule = [packageName, ...typesDirectory].join('.');
+    const line = `from ${typesModule} import ${typeNames.join(', ')}`;
     const importLines =
       line.length > apiMdImportLineLimit
-        ? [`from ${packageName}.types import (`, ...typeNames.map((name) => `    ${name},`), ')']
+        ? [`from ${typesModule} import (`, ...typeNames.map((name) => `    ${name},`), ')']
         : [line];
     return ['```python', ...importLines, '```'];
   }
@@ -94,11 +100,31 @@ export class PythonApiMdLineService {
         : [
             `\\*\\*<a href="${this.pythonLayoutService.toModuleFilePath(
               model,
-              this.pythonLayoutService.toMethodParamsModulePath(method.paramsTypeName),
+              this.pythonLayoutService.toMethodParamsModulePath(
+                this.findTypesDirectory(owner, model),
+                method.paramsTypeName,
+              ),
             )}">params</a>`,
           ];
     const name = this.pythonNamingService.toMemberName(method.name);
     return `- <code title="${method.httpMethod} ${method.path}">${owner.clientPath}.<a href="./${owner.filePath}">${name}</a>(${[...positional, ...paramsLink].join(', ')}) -> ${this.renderReturnType(method, model)}</code>`;
+  }
+
+  /**
+   * Finds the `types/` package of the resource an `api.md` entry's method is on, by its client path
+   * (`client.classifications.universal`), each property being the resource's name in Python.
+   *
+   * @param owner - the client path to the method and the file that holds it.
+   * @param model - the SDK model.
+   * @returns the package, or `types` for an owner that is no written resource.
+   */
+  private findTypesDirectory(owner: IApiMdMethodOwner, model: ISdkModel): readonly string[] {
+    const names = owner.clientPath.split('.').slice(1).join('.');
+    return (
+      this.pythonLayoutService
+        .listWrittenResources(model)
+        .find((location) => location.names.join('.') === names)?.typesDirectory ?? ['types']
+    );
   }
 
   /**

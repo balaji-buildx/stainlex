@@ -161,6 +161,7 @@ describe('IndexSignatureService', () => {
       name: 'Tags',
       specPointer: '',
       resourcePath: ['things'],
+      isStandaloneApi: false,
       properties: [],
       additionalProperties: text,
       isClosed: false,

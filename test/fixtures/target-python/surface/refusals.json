@@ -1,26 +1,5 @@
 {
-  "isaacus": [
-    "resource classifications: sub-resources",
-    "resource extractions: sub-resources",
-    "resource ilgs: sub-resources",
-    "model UniversalClassificationResponse: a model declared by a sub-resource",
-    "model AnswerExtractionResponse: a model declared by a sub-resource",
-    "model EnrichmentResponse: a model declared by a sub-resource",
-    "model Crossreference: a model declared by a sub-resource",
-    "model Date: a model declared by a sub-resource",
-    "model Email: a model declared by a sub-resource",
-    "model ExternalDocument: a model declared by a sub-resource",
-    "model IDNumber: a model declared by a sub-resource",
-    "model Location: a model declared by a sub-resource",
-    "model Person: a model declared by a sub-resource",
-    "model PhoneNumber: a model declared by a sub-resource",
-    "model Quote: a model declared by a sub-resource",
-    "model Segment: a model declared by a sub-resource",
-    "model Span: a model declared by a sub-resource",
-    "model Term: a model declared by a sub-resource",
-    "model Website: a model declared by a sub-resource",
-    "model Document: a model declared by a sub-resource"
-  ],
+  "isaacus": [],
   "onebusaway": [
     "client option api_key: sent beside its scheme",
     "method agencies_with_coverage.list: a response that is not a declared model",
@@ -56,12 +35,14 @@
     "method shape.retrieve: parameter shapeID: a name that is no snake_case Python identifier"
   ],
   "anthropic": [
-    "resource messages: sub-resources",
     "method messages.create: parameter anthropic-version: sent by the client",
     "method messages.count_tokens: parameter anthropic-version: sent by the client",
+    "method messages.batches.retrieve: parameter anthropic-version: sent by the client",
+    "method messages.batches.results: parameter anthropic-version: sent by the client",
     "method models.retrieve: parameter anthropic-version: sent by the client",
     "method models.list: parameter anthropic-version: sent by the client",
-    "resource beta: sub-resources",
+    "method beta.files.upload: parameter anthropic-beta: a header parameter",
+    "method beta.files.download: parameter anthropic-beta: a header parameter",
     "model ContentBlock: an alias of inline objects",
     "model ContentBlockSource: a list param of union items",
     "model ContentBlockStartEvent: naming overrides",
@@ -71,8 +52,6 @@
     "model MessageStreamEvent: naming overrides",
     "model MessageStartEvent: naming overrides",
     "model MessageStopEvent: naming overrides",
-    "model ContentBlockDeltaEvent: naming overrides",
-    "model MessageBatch: a model declared by a sub-resource",
-    "model MessageBatchIndividualResponse: a model declared by a sub-resource"
+    "model ContentBlockDeltaEvent: naming overrides"
   ]
 }

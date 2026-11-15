@@ -1,4 +1,5 @@
 import type { ISurfaceChecklistItem } from './i-surface-checklist-item.js';
+import type { ISurfaceModuleRename } from './i-surface-module-rename.js';
 
 /**
  * One SDK of the F22 structural checklist (test support, M5 task 428): a committed Stainless config,
@@ -19,8 +20,9 @@ export interface ISurfaceFixture {
   /** The Python package name, the directory below `src/`. */
   readonly packageName: string;
   /**
-   * The top-level resources the recorded reduction drops so the rest is written, or `null` when no
-   * reduction leaves a writable SDK and every checklist item is not written.
+   * The top-level resources the recorded reduction drops so the rest is written (none when the
+   * whole config is written), or `null` when no reduction leaves a writable SDK and every checklist
+   * item is not written.
    */
   readonly droppedResources: readonly string[] | null;
   /**
@@ -33,6 +35,8 @@ export interface ISurfaceFixture {
    * follows a newer vintage (each entry cited on the F22 surface page).
    */
   readonly runtimeVintageModules: readonly string[];
+  /** The pinned SDK's modules stainlex writes under another name, each a gap a later task owns. */
+  readonly moduleNameGaps: readonly ISurfaceModuleRename[];
   /** The checklist items with the pinned lines that show them. */
   readonly checklist: readonly ISurfaceChecklistItem[];
 }

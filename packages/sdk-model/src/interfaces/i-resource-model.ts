@@ -42,6 +42,11 @@ export interface IResourceModel {
    */
   isDocumented: boolean;
   /**
+   * `standalone_api: true`: the resource's generated types drop its ancestors' names (F7), and a
+   * Python writer gives its types a package of their own (`I types/classifications/universal/`).
+   */
+  isStandaloneApi: boolean;
+  /**
    * The `type: webhook_unwrap` methods (F17), in the config's source order. A method left out with
    * an Error (no `webhooks`, a missing operation, a body that is not JSON) is not listed.
    */

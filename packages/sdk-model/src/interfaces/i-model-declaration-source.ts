@@ -8,6 +8,8 @@ import type { IDiagnosticLocation } from '@stainlex/diagnostics';
 export interface IModelDeclarationSource {
   /** As `IModelDefinition.resourcePath`, for example `['accounts', 'cards']` or `['$shared']`. */
   resourcePath: readonly string[];
+  /** As `IModelDefinition.isStandaloneApi`: `false` for `$shared`. */
+  isStandaloneApi: boolean;
   /** The snake_case model name, for example `account`. */
   configName: string;
   /** The entry in object form: a string entry is read as its `openapi_uri`. */

@@ -1,7 +1,8 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
-import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestResourceFileService,
@@ -23,7 +24,7 @@ const { modelFileService, pythonLayoutService } = createTestTypesServices();
 function requireCountDefault(
   model: ISdkModel,
   change: (method: IMethodModel) => IMethodModel,
-): IWrittenResource {
+): IPythonResourceLocation {
   const location = pythonLayoutService
     .listWrittenResources(model)
     .find(({ resource }) => resource.name === 'items');
@@ -46,7 +47,7 @@ function requireCountDefault(
  * @param location - the resource to write.
  * @returns the refusal's subject and reason, or `written`.
  */
-function describeRefusal(model: ISdkModel, location: IWrittenResource): string {
+function describeRefusal(model: ISdkModel, location: IPythonResourceLocation): string {
   try {
     resourceFileService.buildResourceFile(model, location, modelFileService.mapModelsByName(model));
   } catch (error) {

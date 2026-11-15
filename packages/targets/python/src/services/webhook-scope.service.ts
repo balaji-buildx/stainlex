@@ -27,8 +27,9 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  * - Webhooks follow lithic-python 0.130.0 (ON-49), the one instance: one verified webhook-unwrap
  *   method on a resource of its own, with a base64 key. Refused, with no instance to write from: a
  *   second method on the resource, an unverified method (no key), a `utf-8` key, a resource that also
- *   has HTTP methods, a second webhooks resource, and an event that is neither a declared model nor
- *   an object.
+ *   has HTTP methods, a second webhooks resource, a webhooks resource with sub-resources (L's has
+ *   none; before task 475 they were refused as `sub-resources`), and an event that is neither a
+ *   declared model nor an object.
  * - An unset `standardwebhooks_extra_name` is refused, naming the key to set, because the default
  *   extra name is UNCONFIRMED (ON-49). ON-49 calls the finding `Config/NotYetHonoured`; a target
  *   writer's only refusal channel is the `Unsupported/NotYetWritten` shape (`ITargetInspection`),
@@ -80,6 +81,12 @@ export class WebhookScopeService {
       {
         isRefused: location !== undefined && location !== webhookResources[0],
         reason: 'a second webhooks resource, which would write the same event union module',
+      },
+      {
+        isRefused: resource.subresources.some(
+          ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
+        ),
+        reason: 'sub-resources in a webhooks resource',
       },
       { isRefused: method.key === null, reason: 'a webhook-unwrap method with no key' },
       {

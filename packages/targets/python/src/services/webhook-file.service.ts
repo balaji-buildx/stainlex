@@ -250,6 +250,7 @@ export class WebhookFileService {
       name,
       specPointer: null,
       resourcePath: [resourceName],
+      isStandaloneApi: false,
       properties: event.properties,
       additionalProperties: event.additionalProperties,
       isClosed: event.isClosed,

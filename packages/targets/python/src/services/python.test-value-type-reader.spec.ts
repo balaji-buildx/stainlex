@@ -51,6 +51,7 @@ const card: IModelDefinition = {
   name: 'Card',
   specPointer: null,
   resourcePath: [],
+  isStandaloneApi: false,
   nonObjectType: null,
   description: null,
   aliasOf: null,

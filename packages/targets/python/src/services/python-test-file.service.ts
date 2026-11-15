@@ -1,9 +1,10 @@
 import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
-import type { IOutputFile, ITargetWarning, IWrittenResource } from '@stainlex/writer-kit';
+import type { IOutputFile, ITargetWarning } from '@stainlex/writer-kit';
 
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
 import type { ITestFileParts } from '../interfaces/i-test-file-parts.js';
 import { PythonTestValueTypeReader } from './python.test-value-type-reader.js';
@@ -92,7 +93,7 @@ export class PythonTestFileService {
   /** What writing a resource's method tests depends on. */
   private toMethodTestContext(
     model: ISdkModel,
-    location: IWrittenResource,
+    location: IPythonResourceLocation,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IMethodTestContext {
     return {
@@ -112,6 +113,7 @@ export class PythonTestFileService {
         hasIdempotencyHeader: model.client.idempotencyHeader !== null,
         casing: model.casing,
         resourceHeaders: location.resource.defaultHeaders,
+        typesDirectory: location.typesDirectory,
         streamingHandlers: model.streamingHandlers,
       },
     };
@@ -133,7 +135,7 @@ export class PythonTestFileService {
   /** One resource's test module, or `null` when none of its methods is tested. */
   private buildResourceTestFile(
     model: ISdkModel,
-    location: IWrittenResource,
+    location: IPythonResourceLocation,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IOutputFile | null {
     const context = this.toMethodTestContext(model, location, modelsByName);

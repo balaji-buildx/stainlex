@@ -126,6 +126,7 @@ export class ModelDeclarationService {
       return [
         {
           resourcePath,
+          isStandaloneApi: resourceConfig?.standalone_api === true,
           configName,
           modelConfig: typeof value === 'string' ? { openapi_uri: value } : value,
           location: this.locateConfigKey([...keyTokens, 'models', configName], context),
@@ -196,6 +197,7 @@ export class ModelDeclarationService {
       name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
       configName: source.configName,
       resourcePath: source.resourcePath,
+      isStandaloneApi: source.isStandaloneApi,
       location: source.location,
     };
   }
