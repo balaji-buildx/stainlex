@@ -8,7 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { toPythonName } from '../constants/python-identifier.constant.js';
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
 import {
   findResponseAliasName,
@@ -18,7 +18,11 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
-import { toSentDefaultRefusal } from '../constants/unwritable-shape-rules.constant.js';
+import {
+  requirePythonNamedParameters,
+  toParameterNameRefusal,
+  toSentDefaultRefusal,
+} from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -53,6 +57,12 @@ const nameSeparatorPattern = /[.-]/;
  * @remarks
  * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1-2.md`,
  * topic 6):
+ * - each argument takes its parameter's Python name (`toPythonName`): O writes a camelCase path
+ *   parameter `agencyID` as `agency_id`, in the path template too (`O resources/agency.py:45,69@b90fe1f`),
+ *   and a camelCase query parameter `latSpan` as `lat_span`, its params field keeping the wire name
+ *   as its alias (`O resources/stops_for_location.py:48,94`,
+ *   `types/stops_for_location_list_params.py:16@b90fe1f`; task 476). A body field is not cased: no
+ *   pinned Python SDK shows a camelCase one (UNCONFIRMED);
  * - the path parameters are positional `str` arguments (`O resources/agency.py:45@b90fe1f`); the
  *   others are keyword-only, the required ones first, then the optional ones in spec order
  *   (`O resources/arrival_and_departure.py:52-56@b90fe1f`, `I resources/rerankings.py:50-56@12b6674`;
@@ -74,7 +84,8 @@ const nameSeparatorPattern = /[.-]/;
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
- * as it is, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
+ * once cased (a keyword, or a body field that is no snake_case name), two parameters of one Python
+ * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
  * body parameters together; and the streams
  * `ResourceStreamPartsService` refuses.
@@ -114,11 +125,12 @@ export class ResourceMethodPartsService {
       subject: `method ${method.name}`,
       nestedClassModule: paramsModulePath?.join('.') ?? null,
     };
-    const parameters = method.parameters.filter(
+    const declaredParameters = method.parameters.filter(
       ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
     );
-    parameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
+    declaredParameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
     this.assertNoShadowingParameter(method, context, scope);
+    const parameters = requirePythonNamedParameters(declaredParameters, scope.subject);
     const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
     if (keywordArguments.length > 0 && paramsModulePath === null) {
@@ -216,10 +228,7 @@ export class ResourceMethodPartsService {
         reason: 'positional, and no string path parameter',
       },
       { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
-      {
-        isRefused: !isWritablePythonName(parameter.name),
-        reason: 'a name that is no snake_case Python identifier',
-      },
+      toParameterNameRefusal(parameter),
       {
         isRefused: nameSeparatorPattern.test(parameter.wireName),
         reason: 'a wire name with a dot or a hyphen',
@@ -247,7 +256,7 @@ export class ResourceMethodPartsService {
     if (parameter !== null) {
       this.refuse(
         scope,
-        `parameter ${parameter.wireName}: the name of the request option ${parameter.name}`,
+        `parameter ${parameter.wireName}: the name of the request option ${toPythonName(parameter.name)}`,
       );
     }
   }

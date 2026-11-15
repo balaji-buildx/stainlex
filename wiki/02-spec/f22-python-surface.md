@@ -24,9 +24,9 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 
 | SDK | Config | Written? |
 |---|---|---|
-| A | the pinned spec `04225437â€¦`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
+| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
 | I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
-| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 32 refusals, and every resource is refused |
+| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 29 refusals (32 before task 476), the client and every resource but the two `report_problem_with_*` ones |
 
 One refused shape stops the whole write. An SDK with no method is not built either (`NoHTTPMethodFound`), so A and O
 have no reduction that writes anything. The refusals of each full config are an exact ledger in
@@ -61,8 +61,8 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
-| `a name that is no snake_case Python identifier` | O (27 parameters, the `trip-details` resource) | Not yet written: the snake_case rename of a camelCase name. A path parameter is renamed (`O resources/agency.py:45`), and a query parameter keeps its wire name in the query (`O resources/stops_for_location.py:48,94`) |
-| `a response that is not a declared model` | O (3) | Not yet written: a generated response model (`O resources/current_time.py:51,58`) |
+| `a response that is not a declared model` | O (26) | Not yet written: a generated response model (`O resources/current_time.py:51,58`) |
+| `a string of the date format` | O (`schedule_for_stop`, `schedule_for_route`) | Not yet written: a date param sent in ISO 8601 (`O types/schedule_for_stop_retrieve_params.py:15`, `resources/schedule_for_stop.py:51`). Found by task 476; no ON-70 task owns it yet |
 | `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
 | `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
 | `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
@@ -78,6 +78,17 @@ owns it.
 
 The finder reports the first refusal of each method and does not look inside a refused resource. Lifting one refusal
 can therefore show the next one.
+
+**Update 2026-11-15 (task 476).** `a name that is no snake_case Python identifier` is lifted for O. A camelCase path or
+query parameter takes its snake_case Python name (`toPythonName`): a path parameter is renamed in the signature, its
+guard and the path template (`O resources/agency.py:45,66-67,69`); a query parameter is passed under its Python name,
+and its params field keeps the wire name as a `PropertyInfo` alias (`O resources/stops_for_location.py:48,94`,
+`types/stops_for_location_list_params.py:16`). The `trip-details` resource is `resources/trip_details.py`,
+`TripDetailsResource` and `client.trip_details` (`O resources/trip_details.py:24,195`, `_client.py:299,971`). The
+spec is `packages/targets/python/src/services/python-wire-names.spec.ts`, which compares the cited lines. Lifting it
+showed 23 more `a response that is not a declared model` rows (every O response is an inline object, task 477) and two
+`a string of the date format` rows. The reason still refuses what no pinned SDK shows renamed (UNCONFIRMED): a keyword
+argument, a camelCase body field, a client option or a method; two parameters of one Python name are refused too.
 
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays

@@ -161,6 +161,12 @@ Map camelCase and hyphenated wire names to Python identifiers the way O does, ke
 (`O resources/agency.py:45`, `stops_for_location.py:48,94`; the `trip-details` resource). Lifts `a name that is no
 snake_case Python identifier`. Commit: `feat(target-python): wire names mapped to Python identifiers`.
 
+*Done, 2026-11-15.* A path or query parameter and a resource name are cased by `toPythonName`; the params field keeps
+the wire name as a `PropertyInfo` alias, as O does. O's 28 name rows are gone from the ledger. Lifting them exposed 23
+more `a response that is not a declared model` rows (477) and two `a string of the date format` rows, which pinned O
+evidence covers and no task owns yet (`f22-python-surface.md`). Still refused, no pinned SDK showing them renamed: a
+keyword argument, a camelCase body field, option or method name, and two parameters of one Python name.
+
 ### Task 477: responses that are not declared models (S)
 *Depends on:* 428.
 The remaining O cases (`O resources/current_time.py:51,58`), beyond what 436 wrote. Lifts `a response that is not a

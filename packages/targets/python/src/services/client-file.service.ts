@@ -153,7 +153,7 @@ export class ClientFileService {
       ...(resources.length === 0
         ? []
         : [
-            `    from .resources import ${resources.map(({ resource }) => resource.name).join(', ')}`,
+            `    from .resources import ${resources.map(({ names }) => names.join('.')).join(', ')}`,
           ]),
       ...[...resources, ...pythonLayoutService.listWebhookResources(model)].map(
         ({ resource, className: resourceClass, filePath }) => {
@@ -226,7 +226,7 @@ export class ClientFileService {
   /** One resource, built from the client on first use and imported in the property's body. */
   private renderResourceProperty(
     model: ISdkModel,
-    { resource, className }: IWrittenResource,
+    { resource, names, className, propertyPath }: IWrittenResource,
     flavour: IClientFlavour,
   ): string[] {
     const resourceClass = flavour.isAsync
@@ -234,8 +234,8 @@ export class ClientFileService {
       : className;
     return [
       '    @cached_property',
-      `    def ${resource.name}(self) -> ${resourceClass}:`,
-      `        from .resources.${resource.name} import ${resourceClass}`,
+      `    def ${propertyPath.join('.')}(self) -> ${resourceClass}:`,
+      `        from .resources.${names.join('.')} import ${resourceClass}`,
       '',
       `        return ${resourceClass}(self)`,
       '',

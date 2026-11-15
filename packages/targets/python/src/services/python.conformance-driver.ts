@@ -14,6 +14,7 @@ import {
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
+  type IWrittenResource,
   singleConformanceBuildVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -24,6 +25,7 @@ import {
   environmentClientOptionName,
   idempotencyKeyRequestOptionName,
 } from '../constants/conformance-option-names.constant.js';
+import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
   listWrittenWebhookMethods,
@@ -235,16 +237,16 @@ export class PythonConformanceDriver implements IConformanceDriver {
       methods: [
         ...pythonLayoutService
           .listWrittenResources(model)
-          .flatMap(({ resource, names }) =>
+          .flatMap((location) =>
             pythonLayoutService
-              .listWrittenMethods(resource.methods)
-              .map((method) => this.toRequestEntry(names, method)),
+              .listWrittenMethods(location.resource.methods)
+              .map((method) => this.toRequestEntry(location, method)),
           ),
-        ...pythonLayoutService.listWebhookResources(model).flatMap(({ resource }) =>
+        ...pythonLayoutService.listWebhookResources(model).flatMap(({ resource, propertyPath }) =>
           listWrittenWebhookMethods(resource).map(({ name }) => ({
             ...commonEntryFields,
             neutral: `${resource.name}.${name}`,
-            memberPath: [resource.name, name],
+            memberPath: [...propertyPath, name],
             argumentNames: [...webhookUnwrapArgumentNames],
             callShape: ConformanceCallShape.webhookUnwrap,
             hasRequestOptionsArgument: false,
@@ -289,10 +291,11 @@ export class PythonConformanceDriver implements IConformanceDriver {
 
   /**
    * One written HTTP method's entry: each parameter Python writes, by wire name and by the Python
-   * name the writer gives it (`ResourceMethodPartsService` writes `parameter.name`).
+   * name the writer gives it (`ResourceMethodPartsService` writes `toPythonName(parameter.name)`),
+   * reached through the resource's client property (`trip-details` is `trip_details`, task 476).
    */
   private toRequestEntry(
-    names: readonly string[],
+    { names, propertyPath }: IWrittenResource,
     method: IMethodModel,
   ): IPythonConformanceMethodName {
     const parameters = method.parameters.filter(
@@ -306,8 +309,11 @@ export class PythonConformanceDriver implements IConformanceDriver {
     return {
       ...commonEntryFields,
       neutral: [...names, method.name].join('.'),
-      memberPath: [...names, method.name],
-      argumentNames: parameters.map(({ wireName, name }) => ({ neutral: wireName, target: name })),
+      memberPath: [...propertyPath, method.name],
+      argumentNames: parameters.map(({ wireName, name }) => ({
+        neutral: wireName,
+        target: toPythonName(name),
+      })),
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,
       contentArgument: isFileContent ? (contentParameter?.name ?? null) : null,

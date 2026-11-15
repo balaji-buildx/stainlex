@@ -13,6 +13,7 @@ import type {
   TestValue,
 } from '@stainlex/writer-kit';
 
+import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonTestArgument } from '../interfaces/i-python-test-argument.js';
@@ -206,7 +207,7 @@ export class PythonTestArgumentsService {
     const [cause] = blocking;
     if (cause === undefined && result !== null) {
       outcome.result.push({
-        name: parameter.name,
+        name: toPythonName(parameter.name),
         value: this.pythonTestValueService.writeValue(result),
         isPath: parameter.location === ParameterLocation.path,
         isPositional: this.isPositionalPath(parameter),

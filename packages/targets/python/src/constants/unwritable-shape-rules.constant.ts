@@ -9,13 +9,17 @@ import {
   PrimitiveKind,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  UnwritableSdkModelException,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
-import { isWritablePythonName } from './python-identifier.constant.js';
+import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
 import { pythonSkeletonOwner, pythonTarget } from './python-target.constant.js';
 import { listWrittenWebhookMethods } from './webhook-method.constant.js';
 
@@ -47,6 +51,8 @@ export function toNotYetWrittenShape(subject: IShapeSubject, reason: string): IU
  * Re-owned on F22 by task 435, no pinned Python SDK showing them: a server variable (no `{var}` in a
  * pinned environment URL), a default value (no pinned client falls back to a literal), a credential
  * also sent beside its scheme, and an option of no scheme sent as a query, body or path parameter.
+ * An option name that is no snake_case identifier stays refused, not cased: no pinned Python SDK
+ * shows an option renamed (UNCONFIRMED, task 476).
  */
 export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
   { reason: 'not a string', isRefused: (option) => option.type !== PrimitiveKind.string },
@@ -105,13 +111,15 @@ export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionM
  * What the writer refuses about a resource: anything but HTTP methods, its written sub-resources
  * and, in a top-level resource of its own, one webhook-unwrap method. A top-level resource's
  * WebSocket method and webhook shapes are `WebhookScopeService`'s (task 416); a sub-resource's are
- * `subresourceScopeRules`'.
+ * `subresourceScopeRules`'. Its name is cased first (`toPythonName`: `trip-details` is
+ * `trip_details`, `O _client.py:299@b90fe1f`, task 476), so only a name casing makes no identifier
+ * of is refused.
  */
 export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
   { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
   {
     reason: 'a name that is no snake_case Python identifier',
-    isRefused: (resource) => !isWritablePythonName(resource.name),
+    isRefused: (resource) => !isWritablePythonName(toPythonName(resource.name)),
   },
 ];
 
@@ -140,7 +148,8 @@ export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLoca
 /**
  * What the writer refuses about a method before writing it: an alias, a `max_retries` request
  * default (task 435: no pinned Python SDK shows one, re-owned on F22), an unmodelled shape, or a name
- * Python does not take as it is. Everything else about a method is
+ * Python does not take as it is (no pinned Python SDK shows a method renamed: UNCONFIRMED, task
+ * 476). Everything else about a method is
  * refused by the code that writes it (`ResourceMethodService`, `ParamsFileService`), which the scope
  * check runs (task 410).
  */
@@ -156,6 +165,58 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
     isRefused: (method) => !isWritablePythonName(method.name),
   },
 ];
+
+/**
+ * The writer's refusal of a parameter's name. A path or query parameter is cased first
+ * (`toPythonName`), as O writes `agencyID` as `agency_id` and `latSpan` as `lat_span`
+ * (`O resources/agency.py:45`, `resources/stops_for_location.py:48@b90fe1f`, task 476), so only a
+ * keyword is refused. Any other parameter, a body field, must be a snake_case identifier as it is:
+ * no pinned Python SDK shows a camelCase body field (UNCONFIRMED).
+ *
+ * @param parameter - the parameter.
+ * @returns the refusal check, refused for a name Python does not take.
+ */
+export function toParameterNameRefusal(parameter: IParameterModel): IRefusalCheck {
+  const isCased =
+    parameter.location === ParameterLocation.path || parameter.location === ParameterLocation.query;
+  return {
+    isRefused: !isWritablePythonName(isCased ? toPythonName(parameter.name) : parameter.name),
+    reason: 'a name that is no snake_case Python identifier',
+  };
+}
+
+/**
+ * Names each of a method's parameters by its Python name (`toPythonName`), the name its argument is
+ * written under, and refuses two parameters of one Python name (`fooBar` beside `foo_bar`), which the
+ * signature would declare twice. No pinned SDK shows how Stainless tells them apart (UNCONFIRMED,
+ * task 476).
+ *
+ * @param parameters - the method's parameters, not excluded from Python, whose names
+ *   `toParameterNameRefusal` has passed.
+ * @param subject - the method, which the refusal names.
+ * @returns the parameters, each named by its Python name.
+ * @throws UnwritableSdkModelException for two parameters of one Python name.
+ */
+export function requirePythonNamedParameters(
+  parameters: readonly IParameterModel[],
+  subject: string,
+): IParameterModel[] {
+  const named = parameters.map((parameter) => ({
+    ...parameter,
+    name: toPythonName(parameter.name),
+  }));
+  const repeated = named.find(
+    ({ name }, index) => named.findIndex((other) => other.name === name) !== index,
+  );
+  if (repeated !== undefined) {
+    throw new UnwritableSdkModelException(
+      pythonTarget,
+      subject,
+      `parameter ${repeated.wireName}: the Python name ${repeated.name} of another parameter`,
+    );
+  }
+  return named;
+}
 
 /**
  * The writer's refusal of a default the SDK would send when the caller omits the value:

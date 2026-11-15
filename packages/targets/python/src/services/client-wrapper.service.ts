@@ -65,8 +65,8 @@ export class ClientWrapperService {
       `    def __init__(self, client: ${clientName}) -> None:`,
       '        self._client = client',
       '',
-      ...resources.flatMap(({ resource }) =>
-        this.renderResourceProperty(model, resource.name, flavour, kind),
+      ...resources.flatMap(({ propertyPath }) =>
+        this.renderResourceProperty(model, propertyPath.join('.'), flavour, kind),
       ),
       '',
     ];

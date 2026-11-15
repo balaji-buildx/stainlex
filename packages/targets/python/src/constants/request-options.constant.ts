@@ -1,6 +1,7 @@
 import { HttpMethod, type IMethodModel, type IParameterModel } from '@stainlex/sdk-model';
 import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
+import { toPythonName } from './python-identifier.constant.js';
 import { pythonTarget } from './python-target.constant.js';
 
 /**
@@ -24,8 +25,8 @@ const idempotencyKeyOptionName = 'idempotency_key';
 const requestParamShadowsDefaultCode = 'Python/RequestParamShadowsDefault';
 
 /**
- * Finds the first parameter of a method whose argument has a request option's name, which the
- * method's signature would then declare twice.
+ * Finds the first parameter of a method whose argument, named by its Python name (`toPythonName`,
+ * task 476), has a request option's name, which the method's signature would then declare twice.
  *
  * @remarks
  * Stainless renames such a param (`Python/RequestParamShadowsDefault`); the renaming rule is
@@ -47,7 +48,7 @@ export function findShadowingParameter(
   return (
     method.parameters.find(
       ({ name, excludedTargets }) =>
-        !excludedTargets.includes(pythonTarget) && optionNames.includes(name),
+        !excludedTargets.includes(pythonTarget) && optionNames.includes(toPythonName(name)),
     ) ?? null
   );
 }
@@ -73,6 +74,6 @@ export function findShadowingParameterError(
         code: requestParamShadowsDefaultCode,
         severity: DiagnosticSeverity.error,
         specPointer: parameter.specPointer,
-        description: `method ${resourceName}.${method.name}: parameter ${parameter.wireName} shadows the request option ${parameter.name}, and the rule Stainless renames it by is UNCONFIRMED`,
+        description: `method ${resourceName}.${method.name}: parameter ${parameter.wireName} shadows the request option ${toPythonName(parameter.name)}, and the rule Stainless renames it by is UNCONFIRMED`,
       };
 }

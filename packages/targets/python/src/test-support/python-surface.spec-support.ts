@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { ISdkModel } from '@stainlex/sdk-model';
+
 import type { IReferenceFixture } from '../../../../../test/reference/interfaces/i-reference-fixture.js';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import type { ISurfaceBuild } from '../interfaces/i-surface-build.js';
@@ -149,6 +151,28 @@ function buildConfigText(fixture: ISurfaceFixture, isReduced: boolean): string {
 }
 
 /**
+ * Builds a checklist SDK's model through the real pipeline, from its config and pinned spec.
+ * Nothing touches the network.
+ *
+ * @param fixture - the checklist SDK.
+ * @param isReduced - whether to drop the fixture's recorded resources first.
+ * @returns the SDK model.
+ */
+export async function buildSurfaceModel(
+  fixture: ISurfaceFixture,
+  isReduced: boolean,
+): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(tmpdir(), 'stainlex-python-surface-'));
+  try {
+    writeFileSync(join(directory, 'stainless.yml'), buildConfigText(fixture, isReduced));
+    writeFileSync(join(directory, 'openapi.yml'), readPinnedSpec(fixture));
+    return await buildFixtureModel(directory, ['python']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/**
  * Builds a checklist SDK through the real pipeline and the Python writer: it inspects the model,
  * and writes it when nothing is refused. Nothing touches the network.
  *
@@ -160,19 +184,12 @@ export async function buildSurface(
   fixture: ISurfaceFixture,
   isReduced: boolean,
 ): Promise<ISurfaceBuild> {
-  const directory = mkdtempSync(join(tmpdir(), 'stainlex-python-surface-'));
-  try {
-    writeFileSync(join(directory, 'stainless.yml'), buildConfigText(fixture, isReduced));
-    writeFileSync(join(directory, 'openapi.yml'), readPinnedSpec(fixture));
-    const model = await buildFixtureModel(directory, ['python']);
-    const { pythonWriter } = createTestPythonModule();
-    const refusals = pythonWriter.inspect(model).shapes.map(({ description }) => description);
-    if (refusals.length > 0) {
-      return { refusals, files: null };
-    }
-    const files = await pythonWriter.write(model, { generatorVersion });
-    return { refusals, files: new Map(files.map(({ path, content }) => [path, content])) };
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+  const model = await buildSurfaceModel(fixture, isReduced);
+  const { pythonWriter } = createTestPythonModule();
+  const refusals = pythonWriter.inspect(model).shapes.map(({ description }) => description);
+  if (refusals.length > 0) {
+    return { refusals, files: null };
   }
+  const files = await pythonWriter.write(model, { generatorVersion });
+  return { refusals, files: new Map(files.map(({ path, content }) => [path, content])) };
 }

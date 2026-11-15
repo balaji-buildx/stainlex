@@ -200,8 +200,8 @@ export const isaacusSurface: ISurfaceFixture = {
 
 /**
  * OneBusAway python-sdk v1.31.0 (`O`, `@b90fe1f`) against
- * `test/fixtures/config/real/OneBusAway-sdk-config`. Every resource is refused, and an SDK with no
- * method is not built (`NoHTTPMethodFound`), so no reduction is written.
+ * `test/fixtures/config/real/OneBusAway-sdk-config`. The client option `api_key` is refused, and
+ * every resource but the two `report_problem_with_*` ones (task 476), so no reduction is written.
  */
 export const oneBusAwaySurface: ISurfaceFixture = {
   name: 'onebusaway',
@@ -293,8 +293,8 @@ export const refusalReasons: ReadonlyMap<string, string> = new Map([
     'not yet written: a generated response model (O resources/current_time.py:51,58@b90fe1f)',
   ],
   [
-    'a name that is no snake_case Python identifier',
-    'not yet written: the snake_case rename of a camelCase name (O resources/agency.py:45, resources/stops_for_location.py:48,94@b90fe1f)',
+    'a string of the date format',
+    'not yet written: a date param sent in ISO 8601 (O types/schedule_for_stop_retrieve_params.py:15, resources/schedule_for_stop.py:51@b90fe1f)',
   ],
   [
     'sent by the client',
