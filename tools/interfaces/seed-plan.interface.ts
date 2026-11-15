@@ -27,6 +27,14 @@ export interface ISeedPlan {
 /** Environment variables a seed command adds to the calling process's: name to value. */
 export type ISeedEnvironment = Readonly<Record<string, string>>;
 
+/** `tools/seeds/python-environment.json`: the uv variables that pin installs to the seeded interpreters. */
+export interface IPythonEnvironmentFile {
+  /** Variables whose value is a path relative to the repository root, such as `UV_PYTHON_INSTALL_DIR`. */
+  readonly repositoryPaths: ISeedEnvironment;
+  /** Variables taken as they are, such as `UV_PYTHON_PREFERENCE`. */
+  readonly values: ISeedEnvironment;
+}
+
 /** A parsed pin list and the cache key it hashes to. */
 export interface ISeedPins {
   /** The pins, in file order. */

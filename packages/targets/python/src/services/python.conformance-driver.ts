@@ -24,8 +24,8 @@ import {
 } from '../constants/webhook-method.constant.js';
 import type { IPythonConformanceMethodName } from '../interfaces/i-python-conformance-method-name.js';
 import type { IPythonConformanceNameMap } from '../interfaces/i-python-conformance-name-map.js';
+import type { IPythonEnvironmentFile } from '../interfaces/i-python-environment-file.js';
 import type { PythonLayoutService } from './python-layout.service.js';
-import { resolvePythonEnvironment } from '../../../../../tools/lib/python-environment.mjs';
 
 /** This package's `conformance/` folder, which holds the driver scripts, from `src/services/` or `dist/services/`. */
 const defaultScriptDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
@@ -43,6 +43,9 @@ const driverScriptNames: readonly string[] = [
 
 /** The repository root, where the offline caches are, from `src/services/` or `dist/services/`. */
 const defaultRepositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
+
+/** The seeded-interpreter uv variables, relative to the repository root (`IPythonEnvironmentFile`). */
+const pythonEnvironmentFilePath = join('tools', 'seeds', 'python-environment.json');
 
 /**
  * The folder under the fixture root that the Python SDK is written to
@@ -86,10 +89,10 @@ const commonEntryFields = {
  * client.
  *
  * @remarks
- * - The prepare commands create `<root>/.venv` on the seeded Python 3.14 (`resolvePythonEnvironment`:
- *   `UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`, `UV_PYTHON_PREFERENCE=only-managed`, as task
- *   404's installs) and install `./sdk` into it offline from the seeded wheelhouse,
- *   `<repo>/.cache/wheelhouse`. They run in the fixture root.
+ * - The prepare commands create `<root>/.venv` on the seeded Python 3.14, with the uv variables of
+ *   `<repo>/tools/seeds/python-environment.json` (`UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`,
+ *   `UV_PYTHON_PREFERENCE=only-managed`, as task 404's installs), and install `./sdk` into it
+ *   offline from the seeded wheelhouse, `<repo>/.cache/wheelhouse`. They run in the fixture root.
  * - The run command is the venv's Python, a program the prepare commands made (`builtBinary`, ruling
  *   ON-11), with the script and the run variant, `sync` or `async`, before the runner's
  *   `<input.json> <report.json>`.
@@ -113,7 +116,8 @@ export class PythonConformanceDriver implements IConformanceDriver {
   /**
    * @param pythonLayoutService - lists the written resources and methods.
    * @param scriptDirectory - the folder of the driver scripts; this package's `conformance/` by default.
-   * @param repositoryRoot - where `.cache/uv-python` and `.cache/wheelhouse` are; this checkout's
+   * @param repositoryRoot - where `.cache/uv-python`, `.cache/wheelhouse` and
+   *   `tools/seeds/python-environment.json` are; this checkout's
    *   root by default.
    */
   constructor(
@@ -130,9 +134,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * then `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` into that venv.
    */
   prepareCommands(): readonly IToolCommand[] {
-    const env: IToolEnvironmentVariable[] = Object.entries(
-      resolvePythonEnvironment(this.repositoryRoot),
-    ).map(([name, value]) => ({ name, value }));
+    const env = this.resolvePythonEnvironment();
     const wheelhouse = join(this.repositoryRoot, '.cache', 'wheelhouse');
     const sdkArgument = `./${pythonSdkDirectoryName}`;
     return [
@@ -165,6 +167,25 @@ export class PythonConformanceDriver implements IConformanceDriver {
         ],
         env,
       },
+    ];
+  }
+
+  /**
+   * Reads the uv variables that pin the venv to the seeded interpreters, from the file the seed tools
+   * read too (`tools/seeds/python-environment.json`), so the two cannot drift.
+   *
+   * @returns `UV_PYTHON_INSTALL_DIR`, resolved against the repository root, and `UV_PYTHON_PREFERENCE`.
+   */
+  private resolvePythonEnvironment(): IToolEnvironmentVariable[] {
+    const { repositoryPaths, values } = JSON.parse(
+      readFileSync(join(this.repositoryRoot, pythonEnvironmentFilePath), 'utf8'),
+    ) as IPythonEnvironmentFile;
+    return [
+      ...Object.entries(repositoryPaths).map(([name, path]) => ({
+        name,
+        value: join(this.repositoryRoot, path),
+      })),
+      ...Object.entries(values).map(([name, value]) => ({ name, value })),
     ];
   }
 
