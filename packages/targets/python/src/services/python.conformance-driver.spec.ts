@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { ConformanceCallShape, ToolchainKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
+import { createPythonModule } from '../python.module.js';
 import {
   createTestPythonModule,
   graftWebhooks,
@@ -57,37 +58,54 @@ describe('PythonConformanceDriver', () => {
     expect(pythonConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
   });
 
-  it('prepares a uv venv on the seeded Python 3.14 and installs the SDK into it offline from the wheelhouse', () => {
-    const env = [
-      { name: 'UV_PYTHON_INSTALL_DIR', value: join(repositoryRoot, '.cache', 'uv-python') },
-      { name: 'UV_PYTHON_PREFERENCE', value: 'only-managed' },
-    ];
+  it.each([
+    { leg: undefined, pythonVersion: '3.14', pydanticRequirement: 'pydantic>=2' },
+    {
+      leg: { pythonVersion: '3.9', pydanticMajor: 2 },
+      pythonVersion: '3.9',
+      pydanticRequirement: 'pydantic>=2',
+    },
+    {
+      leg: { pythonVersion: '3.9', pydanticMajor: 1 },
+      pythonVersion: '3.9',
+      pydanticRequirement: 'pydantic<2',
+    },
+  ] as const)(
+    'prepares a uv venv on the seeded Python $pythonVersion and installs the SDK with $pydanticRequirement into it offline from the wheelhouse',
+    ({ leg, pythonVersion, pydanticRequirement }) => {
+      const env = [
+        { name: 'UV_PYTHON_INSTALL_DIR', value: join(repositoryRoot, '.cache', 'uv-python') },
+        { name: 'UV_PYTHON_PREFERENCE', value: 'only-managed' },
+      ];
+      const driver = createPythonModule(new ModelNamingService(), leg).pythonConformanceDriver;
 
-    expect(pythonConformanceDriver.prepareCommands()).toEqual([
-      {
-        command: 'uv',
-        toolchain: ToolchainKind.uv,
-        args: ['venv', '--offline', '--no-python-downloads', '--python', '3.14', '.venv'],
-        env,
-      },
-      {
-        command: 'uv',
-        toolchain: ToolchainKind.uv,
-        args: [
-          'pip',
-          'install',
-          '--offline',
-          '--no-index',
-          '-f',
-          join(repositoryRoot, '.cache', 'wheelhouse'),
-          '--python',
-          '.venv',
-          './sdk',
-        ],
-        env,
-      },
-    ]);
-  });
+      expect(driver.prepareCommands()).toEqual([
+        {
+          command: 'uv',
+          toolchain: ToolchainKind.uv,
+          args: ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, '.venv'],
+          env,
+        },
+        {
+          command: 'uv',
+          toolchain: ToolchainKind.uv,
+          args: [
+            'pip',
+            'install',
+            '--offline',
+            '--no-index',
+            '-f',
+            join(repositoryRoot, '.cache', 'wheelhouse'),
+            '--python',
+            '.venv',
+            './sdk',
+            pydanticRequirement,
+          ],
+          env,
+        },
+      ]);
+    },
+  );
 
   it.each(['sync', 'async'])(
     'runs the script with the venv Python as a built binary, naming the %s variant',

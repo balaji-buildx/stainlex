@@ -18,6 +18,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import { resolvePythonRuntimeLeg } from './constants/python-runtime-leg.constant.js';
 import type { ITargetBuildWiringInputs } from './interfaces/i-target-build-wiring-inputs.js';
 import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
 import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
@@ -38,10 +39,16 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param modelNamingService - the one model naming service, which every target cases names with.
  * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
  *   TypeScript, then the Python (M4 task 325) and Go (M4 task 326) walking skeletons, both preview.
+ *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
+ *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset.
+ * @throws PythonRuntimeLegInvalidException when either variable holds a value the leg cannot take.
  */
 export function createTargetModules(modelNamingService: ModelNamingService): ITargetModules {
   const typescriptModule = createTypescriptModule(modelNamingService);
-  const pythonModule = createPythonModule(modelNamingService);
+  const pythonModule = createPythonModule(
+    modelNamingService,
+    resolvePythonRuntimeLeg(new EnvService().resolveProcessEnvironment()),
+  );
   const goModule = createGoModule(modelNamingService);
   const writers = [typescriptModule.typeScriptWriter, pythonModule.pythonWriter, goModule.goWriter];
   return {

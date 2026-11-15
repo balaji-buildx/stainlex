@@ -21,6 +21,12 @@ export { MissingOutputPathException } from './exceptions/missing-output-path.exc
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
 export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exception.js';
+export { PythonRuntimeLegInvalidException } from './exceptions/python-runtime-leg-invalid.exception.js';
+export {
+  pydanticMajorVariable,
+  pythonVersionVariable,
+  resolvePythonRuntimeLeg,
+} from './constants/python-runtime-leg.constant.js';
 export { SpecFileNotFoundException } from '@stainlex/config';
 export { MaturityRung, type IMaturityPosition } from '@stainlex/release';
 // The conformance report carries these, and `runConformance` throws `ScenarioInvalidException`, so its
