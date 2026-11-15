@@ -358,3 +358,8 @@ resource's test file, and that every skip's reason (`-rs`) is one this page docu
   `cursor_page` and `search_page` and the resources that page by them (`cards`, `accounts`, `charges`). Nothing is
   added to either model, so Prism serves the spec the SDK was built from.
 - **Result:** `client-core` 68 passed, 0 skipped; `pagination` 108 passed, 0 skipped.
+- **Carried from the task 474 re-review.** Writer-kit exports `noFiniteValueReason` and `describeUndeclaredRequired`,
+  which Python's specs read instead of copied text. An omitted value carries `source`, the object keywords or the
+  property type it was derived from, by identity; Python's `rewordCause` rewords only the constraints and emptied
+  unions its type reader built, so a spec's own undeclared required name keeps the deriver's words. A TypeScript spec
+  proves the plain-call keyword block: a `minProperties` field with only an ambiguous `oneOf` value skips the test.
