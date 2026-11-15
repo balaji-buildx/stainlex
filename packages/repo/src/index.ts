@@ -2,6 +2,8 @@ export {
   generatedConflictBranch,
   integratedConflictBranch,
 } from './constants/conflict-review.constant.js';
+export { mergeGrammarSources } from './constants/merge-grammar-sources.constant.js';
+export { AstMergeVerdict } from './enums/ast-merge-verdict.enum.js';
 export { ConfigBranchStep } from './enums/config-branch-step.enum.js';
 export { ReviewRequestState } from './enums/review-request-state.enum.js';
 export { ConflictReviewMismatchReason } from './enums/conflict-review-mismatch-reason.enum.js';
@@ -32,6 +34,8 @@ export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound
 export { SpecPathInvalidException } from './exceptions/spec-path-invalid.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
 export { ReviewRequestNotFoundException } from './exceptions/review-request-not-found.exception.js';
+export type { IAstMergeOutcome } from './interfaces/i-ast-merge-outcome.js';
+export type { IAstMergeRequest } from './interfaces/i-ast-merge-request.js';
 export type { IConfigBranchConflict } from './interfaces/i-config-branch-conflict.js';
 export type { IConfigBranchNames } from './interfaces/i-config-branch-names.js';
 export type { IConfigBranchRequest } from './interfaces/i-config-branch-request.js';
@@ -57,10 +61,16 @@ export type { IReleaseDraft } from './interfaces/i-release-draft.js';
 export type { IReviewComment } from './interfaces/i-review-comment.js';
 export type { IReviewRequest } from './interfaces/i-review-request.js';
 export type { IReviewRequestDraft } from './interfaces/i-review-request-draft.js';
+export type { IMergeDeclaration } from './interfaces/i-merge-declaration.js';
+export type { IMergeGrammarSource } from './interfaces/i-merge-grammar-source.js';
+export type { ITree, ITreeRoot } from './interfaces/i-tree.js';
 export type { IGitHost } from './ports/git-host.port.js';
+export type { IMergeGrammar } from './ports/merge-grammar.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
+export { AstMergeService } from './services/ast-merge.service.js';
 export { ConfigBranchService } from './services/config-branch.service.js';
+export { ConflictResolutionService } from './services/conflict-resolution.service.js';
 export { ConflictReviewService } from './services/conflict-review.service.js';
 export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
 export { GitCommitReaderService } from './services/git-commit-reader.service.js';

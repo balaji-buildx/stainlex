@@ -56,7 +56,8 @@ const projectRoot = resolveProjectRoot();
  * `local.git-host.ts` (the `IGitHost` adapter for a laptop with no forge, M6b) and
  * `npm.registry-publisher.ts` (an `IRegistryPublisher` adapter, M6b task 579) and
  * `gitlab.review-request-host.ts` (an `IReviewRequestHost` adapter, M6b task 593) and
- * `typescript.test-value-type-reader.ts` (a target's `ITestValueTypeReader`, M5 task 473).
+ * `typescript.test-value-type-reader.ts` (a target's `ITestValueTypeReader`, M5 task 473) and
+ * `typescript.merge-grammar.ts` (an `IMergeGrammar` of the AST merge, M6 task 561).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -81,6 +82,7 @@ const folderBySuffix = [
   { suffix: '.surface-reader.ts', folder: 'services' },
   { suffix: '.compatibility-rules.ts', folder: 'services' },
   { suffix: '.test-value-type-reader.ts', folder: 'services' },
+  { suffix: '.merge-grammar.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

@@ -9,6 +9,8 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 
 import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
+import { ConflictResolutionService } from './conflict-resolution.service.js';
 import { ConflictReviewService } from './conflict-review.service.js';
 import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
 import { GeneratedBranchService } from './generated-branch.service.js';
@@ -102,18 +104,22 @@ export function createService(
 ): IntegrationChainService {
   const repositoryService = new GitRepositoryService(runner, gitExecutable);
   const branches = new GitBranchService(runner, gitExecutable);
-  return new IntegrationChainService({
-    git: repositoryService,
-    branches,
-    generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
-    mergeChain: new MergeChainService(repositoryService),
-    invariant: invariant?.(repositoryService) ?? new CustomCodeInvariantService(repositoryService),
-    conflictReview: new ConflictReviewService(
-      repositoryService,
+  return new IntegrationChainService(
+    {
+      git: repositoryService,
       branches,
-      new LocalGitHost((line) => printed.push(line)),
-    ),
-  });
+      generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
+      mergeChain: new MergeChainService(repositoryService),
+      invariant:
+        invariant?.(repositoryService) ?? new CustomCodeInvariantService(repositoryService),
+      conflictReview: new ConflictReviewService(
+        repositoryService,
+        branches,
+        new LocalGitHost((line) => printed.push(line)),
+      ),
+    },
+    new ConflictResolutionService(mergeGrammarSources),
+  );
 }
 
 /**

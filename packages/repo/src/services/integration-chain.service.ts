@@ -16,6 +16,7 @@ import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain
 import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
+import type { ConflictResolutionService } from './conflict-resolution.service.js';
 
 /**
  * Carries a clone's queued generated commits onto its integrated branch after `build --integrate`
@@ -28,8 +29,8 @@ import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
  *   `Repo/IntegrationPaused` (under `--resume`, it fails instead);
  * - a merged one resumes: the integrated branch fast-forwards to it, and once the invariant holds
  *   a `--push` run deletes both conflict branches, on `origin` and then here (ON-45);
- * - the queue is then cherry-picked in order; the first conflict stops it and opens a review. The AST
- *   merge (tasks 560–563, held by ON-36) is not wired yet, so every conflict goes to review;
+ * - the queue is then cherry-picked in order. The AST merge settles a pick's unmerged files, all or
+ *   none (tasks 560–563); the first conflict it does not settle stops the queue and opens a review;
  * - the invariant compares the custom code before and after the whole run. On a Fatal both local
  *   branches are reset, no review is opened, and nothing is pushed.
  *
@@ -40,8 +41,12 @@ import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 export class IntegrationChainService {
   /**
    * @param parts - git, the branches, the merge chain, the invariant and the conflict review.
+   * @param conflictResolution - the AST merge that settles a pick's unmerged files.
    */
-  constructor(private readonly parts: IIntegrationChainParts) {}
+  constructor(
+    private readonly parts: IIntegrationChainParts,
+    private readonly conflictResolution: ConflictResolutionService,
+  ) {}
 
   /**
    * Finds the clone's integrated branch before anything is built, creating the local branch from
@@ -81,8 +86,8 @@ export class IntegrationChainService {
    * Runs the merge chain for one clone, after its build was committed onto `generated`.
    *
    * @param request - the clone, its target and integrated branch, what was committed, and the flags.
-   * @param collector - receives `Repo/IntegrationPaused`, `Repo/ConflictPrOpened`,
-   *   `Repo/ConflictPrCloseDeferred` and `Repo/CustomCodeChanged`.
+   * @param collector - receives `Repo/IntegrationPaused`, `Repo/SemanticMergeApplied`,
+   *   `Repo/ConflictPrOpened`, `Repo/ConflictPrCloseDeferred` and `Repo/CustomCodeChanged`.
    * @returns `true` after starting a missing integrated branch at the `generated` tip (ON-42);
    *   `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
    *   branches reset, nothing pushed), else `true`: the branches are integrated and, under
@@ -112,8 +117,10 @@ export class IntegrationChainService {
       return true;
     }
     const before = await this.captureStateAndResume(request, review, mergedTip);
-    const picked = await this.pickQueue(request, before.isClosingReview);
-    if (!(await this.checkCustomCode(request, before, picked.newGenerated, collector))) {
+    const picked = await this.pickQueue(request, before.isClosingReview, collector);
+    const resolvedPaths = [...new Set([...before.resolvedPaths, ...picked.resolvedPaths])].sort();
+    const baseline = { ...before, resolvedPaths };
+    if (!(await this.checkCustomCode(request, baseline, picked.newGenerated, collector))) {
       return false;
     }
     await this.publish(request, review, picked.conflict, collector);
@@ -288,28 +295,29 @@ export class IntegrationChainService {
   }
 
   /**
-   * Cherry-picks the queue onto the integrated branch in order, stopping at the first conflict.
+   * Cherry-picks the queue onto the integrated branch in order, letting the AST merge settle each
+   * conflict, and stopping at the first it does not settle.
    *
-   * @param request - the clone and its integrated branch.
+   * @param request - the clone, its target and its integrated branch.
    * @param isRecordingPicks - whether the picks land on a resolution that is not checked yet, so
    *   each is recorded for a rerun to recognise as the build's own (ON-48).
-   * @returns the generated commit the integrated branch carries afterwards, and the conflict that
-   *   stopped the queue, or `null` when every commit landed.
+   * @param collector - receives `Repo/SemanticMergeApplied` for each file the AST merge settled.
+   * @returns the generated commit the integrated branch carries afterwards, the conflict that
+   *   stopped the queue (or `null` when every commit landed), and the paths the AST merge settled.
    */
   private pickQueue(
     request: IIntegrationChainRequest,
     isRecordingPicks: boolean,
+    collector: DiagnosticCollector,
   ): Promise<IQueuePickOutcome> {
     const { repositoryPath, integratedBranch } = request;
     const { mergeChain, conflictReview } = this.parts;
     const recordPick = (integratedCommit: string): Promise<void> =>
       conflictReview.closing.recordPick(repositoryPath, integratedCommit);
-    return mergeChain.pickQueue(
-      repositoryPath,
-      integratedBranch,
-      generatedBranch,
-      isRecordingPicks ? recordPick : undefined,
-    );
+    return mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
+      onPicked: isRecordingPicks ? recordPick : null,
+      resolver: this.conflictResolution.createResolver(request.target, collector),
+    });
   }
 
   /**
@@ -318,7 +326,8 @@ export class IntegrationChainService {
    * moved.
    *
    * @param request - the clone and what this build committed.
-   * @param before - the generated commit and tip the integrated branch had, and the resolved paths.
+   * @param before - the generated commit and tip the integrated branch had, and the paths a human
+   *   or the AST merge resolved.
    * @param newGenerated - the generated commit the integrated branch carries now.
    * @param collector - receives `Repo/CustomCodeChanged`.
    * @returns whether the custom code held; when not, both branches were reset.

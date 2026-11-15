@@ -239,6 +239,9 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `GitlabReviewRequestHost` (`gitlab.review-request-host.ts`), `GitlabApiClient`, `IGitlab*` interfaces (`i-gitlab-*.ts`), `gitlab-api.constant.ts` (`gitlabApiBaseUrl`, `gitlabTokenEnvironmentVariable`, `gitlabNotesPageSize`) | classes, interfaces, file | 593 | none | The GitLab review-request adapter; the GitHub adapter is `GithubGitHost`, so the family differs |
 | `.review-request-host.ts` | file suffix | 593 | none | New `check-file-placement` suffix and conventions row for `IReviewRequestHost` adapters |
 | `ForgeReviewerNotFoundException` | exception | 593 | none | A requested reviewer is not on the forge (exit 2) |
+| `TypeScriptMergeGrammar`, `TreeSitterMergeGrammar`, `.merge-grammar.ts`, `IDeclarationParse`, `IDeclarationShape`, `IShapedNode` | classes, file suffix, interfaces | 561 | none | The TypeScript grammar of the AST merge and the web-tree-sitter base |
+| `ConflictResolutionService.createResolver`, `IConflictResolver` (`canResolve`, `resolve`), `IConflictedFile`, `IMergeGrammarSource`, `mergeGrammarSources` | service, interfaces, constant | 561 | `AstConflictResolverService` | The AST merge as the cherry-pick's resolver, and the grammar list |
+| `GitConflictService` (`listUnmergedPaths`, `settle`), `ICherryPickRequest`, `IQueuePickOptions`, `ICherryPickOutcome.resolvedPaths`, `IQueuePickOutcome.resolvedPaths` | service, interfaces, fields | 561 | none | Reading and staging a pick's unmerged files |
 
 ## M7 (tasks 600–660)
 

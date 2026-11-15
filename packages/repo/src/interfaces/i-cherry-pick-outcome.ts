@@ -9,4 +9,9 @@ export interface ICherryPickOutcome {
    * AST merge, then the conflict PR). Empty when the pick landed.
    */
   readonly conflictingPaths: readonly string[];
+  /**
+   * The repo-relative paths git left unmerged that the resolver settled, sorted, so the custom-code
+   * invariant exempts them (task 559). Empty when git merged the pick alone, or when it conflicted.
+   */
+  readonly resolvedPaths: readonly string[];
 }

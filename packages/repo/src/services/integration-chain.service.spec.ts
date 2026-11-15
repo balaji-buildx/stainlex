@@ -12,6 +12,9 @@ import { ConflictReviewMismatchException } from '../exceptions/conflict-review-m
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
 import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
+import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
+import type { ICustomCodeInvariantRequest } from '../interfaces/i-custom-code-invariant-request.js';
+import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
 import { commitFiles, git } from './git-fixture.spec-support.js';
 import type { IntegrationChainService } from './integration-chain.service.js';
 import {
@@ -446,5 +449,50 @@ describe('IntegrationChainService, resuming and closing a review', () => {
       git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']),
     );
     expect(git(remotePath, ['rev-parse', 'generated'])).toBe(second);
+  });
+});
+
+/** The custom-code invariant, recording each request it checks. */
+class RecordingInvariant extends CustomCodeInvariantService {
+  readonly requests: ICustomCodeInvariantRequest[] = [];
+
+  override check(
+    request: ICustomCodeInvariantRequest,
+    checkCollector: DiagnosticCollector,
+  ): Promise<ICustomCodeInvariantOutcome> {
+    this.requests.push(request);
+    return super.check(request, checkCollector);
+  }
+}
+
+describe('IntegrationChainService: the AST merge', () => {
+  /** A generated class, then the same class with one method added at its end. */
+  const client = (method: string): [string, string] => [
+    'src/client.ts',
+    `export class Client {\n  get(): string {\n    return 'v1';\n  }${method}\n}\n`,
+  ];
+
+  it('lands a pick it settles and passes the path to the invariant as resolved', async () => {
+    const invariants: RecordingInvariant[] = [];
+    const chain = createService((git) => {
+      const invariant = new RecordingInvariant(git);
+      invariants.push(invariant);
+      return invariant;
+    });
+    await build([client('')], 'build 1');
+    commitOn('next', [client('\n\n  custom(): void {}')], 'custom method');
+    const conflicting = commitOn('generated', [client('\n\n  list(): void {}')], 'build 2');
+    resetCollector();
+
+    await chain.integrate(chainRequest({ committedGenerated: conflicting }), collector);
+
+    expect(listCodes()).toEqual(['Repo/SemanticMergeApplied']);
+    expect(git(repositoryPath, ['show', 'next:src/client.ts'])).toBe(
+      client('\n\n  list(): void {}\n\n  custom(): void {}')[1].trim(),
+    );
+    expect(listIntegratedTrailers()).toContain(conflicting);
+    expect(invariants[0]?.requests.map(({ resolvedPaths }) => resolvedPaths)).toEqual([
+      ['src/client.ts'],
+    ]);
   });
 });

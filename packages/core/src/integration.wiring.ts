@@ -1,4 +1,5 @@
 import {
+  ConflictResolutionService,
   ConflictReviewService,
   CustomCodeInvariantService,
   GeneratedBranchService,
@@ -8,6 +9,7 @@ import {
   IntegrationChainService,
   LocalGitHost,
   MergeChainService,
+  mergeGrammarSources,
   ProductionCloneService,
 } from '@stainlex/repo';
 
@@ -17,8 +19,8 @@ import { IntegrationService } from './services/integration.service.js';
 
 /**
  * Wires `build --integrate`: git over the one child-process service, the clone check, the generated
- * commit, the merge chain onto the integrated branch (cherry-pick, the custom-code invariant, the
- * conflict review), and the target build that fills the scratch directory.
+ * commit, the merge chain onto the integrated branch (cherry-pick, the AST merge, the custom-code
+ * invariant, the conflict review), and the target build that fills the scratch directory.
  *
  * @param wiring - the runner, the target build, the shipped targets and the version.
  * @returns the integration service.
@@ -42,14 +44,21 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       gitRepositoryService,
       generatedBranchService,
     ),
-    integrationChainService: new IntegrationChainService({
-      git: gitRepositoryService,
-      branches: gitBranchService,
-      generatedBranchService,
-      mergeChain: new MergeChainService(gitRepositoryService),
-      invariant: new CustomCodeInvariantService(gitRepositoryService),
-      conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
-    }),
+    integrationChainService: new IntegrationChainService(
+      {
+        git: gitRepositoryService,
+        branches: gitBranchService,
+        generatedBranchService,
+        mergeChain: new MergeChainService(gitRepositoryService),
+        invariant: new CustomCodeInvariantService(gitRepositoryService),
+        conflictReview: new ConflictReviewService(
+          gitRepositoryService,
+          gitBranchService,
+          reviewHost,
+        ),
+      },
+      new ConflictResolutionService(mergeGrammarSources),
+    ),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,
   });

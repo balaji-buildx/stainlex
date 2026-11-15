@@ -12,11 +12,12 @@ import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
+import type { ICherryPickRequest } from '../interfaces/i-cherry-pick-request.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
-import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import { GitCloneService } from './git-clone.service.js';
 import { GitCommandService } from './git-command.service.js';
+import { GitConflictService } from './git-conflict.service.js';
 import { GitHistoryService } from './git-history.service.js';
 import { GitPatchService } from './git-patch.service.js';
 import { GitPathHistoryService } from './git-path-history.service.js';
@@ -46,6 +47,9 @@ export class GitRepositoryService {
   /** Makes the scratch worktree each branch write happens in. */
   private readonly scratchWorktrees: ScratchWorktreeService;
 
+  /** Reads a pick's unmerged files and stages what a resolver settles them to. */
+  private readonly conflicts: GitConflictService;
+
   /** Reads trailers, merge bases and first-parent history (F37's queue and conflict review). */
   readonly history: GitHistoryService;
 
@@ -62,6 +66,7 @@ export class GitRepositoryService {
   constructor(runner: IProcessRunner, gitExecutable: string) {
     this.commands = new GitCommandService(runner, gitExecutable);
     this.scratchWorktrees = new ScratchWorktreeService(this.commands);
+    this.conflicts = new GitConflictService(this.commands);
     this.patches = new GitPatchService(this.commands);
     this.history = new GitHistoryService(this.commands);
     this.pathHistory = new GitPathHistoryService(this.commands);
@@ -224,13 +229,13 @@ export class GitRepositoryService {
 
   /**
    * Cherry-picks a commit onto a local branch without touching the user's checkout, adding a
-   * trailer to the picked commit's message.
+   * trailer to the picked commit's message, and lets a resolver settle the files it leaves unmerged.
    *
    * @param repositoryPath - the repository's working directory.
    * @param branch - the local branch that receives the commit, by name (no `refs/heads/`).
-   * @param commit - the commit to pick, as a full hash.
-   * @param trailer - appended to the picked message's trailer block.
-   * @returns the new commit and no paths; or, when git's 3-way merge leaves files unmerged, a `null`
+   * @param pick - the commit, its trailer, and the resolver or `null`.
+   * @returns the new commit and no conflicting paths, with the paths the resolver settled; or, when
+   *   git's 3-way merge leaves files unmerged and the resolver does not settle every one, a `null`
    *   commit and those paths, with the branch not moved.
    * @throws RevisionNotFoundException when the repository has no such local branch.
    * @throws GitCommandFailedException when the branch is checked out in any working tree, the pick
@@ -238,31 +243,35 @@ export class GitRepositoryService {
    * @remarks
    * Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. Rerere is off,
    * as on every command, so no recorded resolution replays and the user's `.git/rr-cache` is never
-   * read or written: every conflict goes to review (ON-59; replay is phase 3). The commit reuses the
-   * picked commit's message and author (`-C`), so the generated commit's trailers carry over. A pick
-   * that changes nothing still commits, empty, so the trailer records that the generated commit was
-   * integrated (a stainlex choice).
+   * read or written (ON-59; replay is phase 3). The commit reuses the picked commit's message and
+   * author (`-C`), so the generated commit's trailers carry over. A pick that changes nothing still
+   * commits, empty, so the trailer records that the generated commit was integrated (a stainlex
+   * choice). A settled file is staged with the mode all three versions share.
    */
   async cherryPick(
     repositoryPath: string,
     branch: string,
-    commit: string,
-    trailer: IGitTrailer,
+    pick: ICherryPickRequest,
   ): Promise<ICherryPickOutcome> {
     return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
-      const pickArguments = ['cherry-pick', '--no-commit', commit];
+      const pickArguments = ['cherry-pick', '--no-commit', pick.commit];
       const outcome = await this.commands.runGit(
         scratch.directory,
         pickArguments,
         scratch.hooksOff,
       );
-      const conflictingPaths = await this.listUnmergedPaths(scratch.directory);
-      if (conflictingPaths.length > 0) {
-        return { commit: null, conflictingPaths };
+      const conflictingPaths = await this.conflicts.listUnmergedPaths(scratch.directory);
+      const isSettled =
+        conflictingPaths.length > 0 &&
+        (await this.conflicts.settle(scratch.directory, conflictingPaths, pick.resolver));
+      if (conflictingPaths.length > 0 && !isSettled) {
+        return { commit: null, conflictingPaths, resolvedPaths: [] };
       }
-      this.commands.assertSucceeded(scratch.directory, pickArguments, outcome);
-      const trailerArgument = `${trailer.key}: ${trailer.value}`;
-      const commitArguments = ['commit', '--quiet', '--allow-empty', '-C', commit];
+      if (!isSettled) {
+        this.commands.assertSucceeded(scratch.directory, pickArguments, outcome);
+      }
+      const trailerArgument = `${pick.trailer.key}: ${pick.trailer.value}`;
+      const commitArguments = ['commit', '--quiet', '--allow-empty', '-C', pick.commit];
       await this.commands.runSucceeding(
         scratch.directory,
         [...commitArguments, '--trailer', trailerArgument],
@@ -270,7 +279,7 @@ export class GitRepositoryService {
       );
       const picked = await this.resolveRevision(scratch.directory, 'HEAD');
       await this.scratchWorktrees.moveBranch(repositoryPath, scratch, picked);
-      return { commit: picked, conflictingPaths: [] };
+      return { commit: picked, conflictingPaths: [], resolvedPaths: conflictingPaths };
     });
   }
 
@@ -344,25 +353,6 @@ export class GitRepositoryService {
    */
   resetBranches(repositoryPath: string, resets: readonly IBranchReset[]): Promise<void> {
     return this.scratchWorktrees.resetBranches(repositoryPath, resets);
-  }
-
-  /**
-   * Lists the files a merge left unmerged in a worktree.
-   *
-   * @param worktreeDirectory - the worktree.
-   * @returns their repo-relative paths, sorted; empty when there is none.
-   */
-  private async listUnmergedPaths(worktreeDirectory: string): Promise<readonly string[]> {
-    const printed = await this.commands.readSucceeding(worktreeDirectory, [
-      'diff',
-      '--name-only',
-      '--diff-filter=U',
-      '-z',
-    ]);
-    return printed
-      .split('\0')
-      .filter((path) => path !== '')
-      .sort();
   }
 
   /**

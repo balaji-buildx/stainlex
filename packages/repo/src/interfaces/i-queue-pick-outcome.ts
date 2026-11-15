@@ -12,4 +12,6 @@ export interface IQueuePickOutcome {
   readonly newGenerated: string;
   /** The conflict that stopped the queue, or `null` when every commit landed. */
   readonly conflict: IIntegrationConflict | null;
+  /** The paths the resolver settled in the picks that landed, sorted and each once. */
+  readonly resolvedPaths: readonly string[];
 }

@@ -137,6 +137,7 @@ describe('MergeChainService', () => {
     expect(outcome).toEqual({
       commit: git(repositoryPath, ['rev-parse', 'next']),
       conflictingPaths: [],
+      resolvedPaths: [],
     });
     expect(parseTrailers('next')).toBe(
       'Stainlex-Generator: 1.0.0\nStainlex-Spec-Hash: aaaa\nStainlex-Config-Hash: bbbb\n' +
@@ -212,7 +213,11 @@ describe('MergeChainService', () => {
 
     const outcome = await service.integrate(repositoryPath, 'next', conflicting);
 
-    expect(outcome).toEqual({ commit: null, conflictingPaths: ['src/client.ts'] });
+    expect(outcome).toEqual({
+      commit: null,
+      conflictingPaths: ['src/client.ts'],
+      resolvedPaths: [],
+    });
     await expect(
       service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
     ).resolves.toEqual([conflicting, later]);
@@ -247,7 +252,11 @@ describe('MergeChainService', () => {
 
     const outcome = await service.integrate(repositoryPath, 'next', conflicting);
 
-    expect(outcome).toEqual({ commit: null, conflictingPaths: ['src/client.ts'] });
+    expect(outcome).toEqual({
+      commit: null,
+      conflictingPaths: ['src/client.ts'],
+      resolvedPaths: [],
+    });
     expect(listRerereCache()).toEqual(cacheBefore);
     expect(readBlob('next:src/client.ts')).toBe('export const version = 1; // custom\n');
   });
@@ -280,6 +289,7 @@ describe('MergeChainService', () => {
     expect(outcome).toEqual({
       commit: git(repositoryPath, ['rev-parse', 'next']),
       conflictingPaths: [],
+      resolvedPaths: [],
     });
     expect(git(repositoryPath, ['rev-parse', 'next^{tree}'])).toBe(
       git(repositoryPath, ['rev-parse', 'next~1^{tree}']),

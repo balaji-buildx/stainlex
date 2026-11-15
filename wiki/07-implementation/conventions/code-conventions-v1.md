@@ -390,3 +390,10 @@ every target's own module wires the test-value deriver through it, and the targe
 of the wiring that task 473 left (its review, minor 5), and its return type `ITestValueModule` is a production
 interface, replacing the spec-only `ITestValueDeriverSetup` (minor 6). The placement checker already accepts any
 `*.module.ts` at a package root, so it does not change.
+
+## Amendment, 2026-11-15 (M6 task 561)
+
+This amends the §1 table; the text above stays as written. A new adapter suffix, `*.merge-grammar.ts`, goes in
+`services/`. It holds an `IMergeGrammar`, the port the AST merge (F37) parses a language through, for example
+`typescript.merge-grammar.ts`; `tree-sitter.merge-grammar.ts` is the base class the web-tree-sitter grammars share.
+The placement checker has the row.

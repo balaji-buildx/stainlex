@@ -1,7 +1,9 @@
 import { generatedCommitTrailerKey } from '../constants/generated-commit.constant.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
+import type { IConflictResolver } from '../interfaces/i-conflict-resolver.js';
 import type { IGeneratedQueue } from '../interfaces/i-generated-queue.js';
+import type { IQueuePickOptions } from '../interfaces/i-queue-pick-options.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
@@ -13,8 +15,8 @@ import type { GitRepositoryService } from './git-repository.service.js';
  * The integrated branch is `next`, or `main` before a first release; the caller names it. Each
  * integrated commit carries `Stainlex-Generated-Commit: <sha>`, and the queue is read from that
  * trailer alone, never from patch-ids, because a resolved conflict changes the patch (M6 design
- * §3.2.4). A conflict is reported, never resolved here: the AST merge (task 560) and the conflict
- * PR (task 564) are the next steps.
+ * §3.2.4). A conflict is settled by the resolver the caller passes (the AST merge, tasks 560–561),
+ * or else reported for the conflict PR (task 564).
  */
 export class MergeChainService {
   /**
@@ -24,14 +26,16 @@ export class MergeChainService {
 
   /**
    * Cherry-picks one generated commit onto the integrated branch with git's own 3-way merge; a
-   * conflict is reported for review (no recorded resolution is replayed: ON-59).
+   * conflict the resolver does not settle whole is reported for review (no recorded resolution is
+   * replayed: ON-59).
    *
    * @param repositoryPath - the SDK repository's working directory.
    * @param integratedBranch - the branch that receives it, by name (`next` or `main`).
    * @param generatedCommit - the generated commit, by any revision git accepts.
+   * @param resolver - settles the unmerged files, all or none; `null` reports every conflict.
    * @returns the integrated commit, carrying the generated commit's trailers and
-   *   `Stainlex-Generated-Commit: <its full hash>`; or, on a conflict, a `null` commit and the
-   *   conflicting paths, with the integrated branch not moved.
+   *   `Stainlex-Generated-Commit: <its full hash>`, and the paths the resolver settled; or, on a
+   *   conflict, a `null` commit and the conflicting paths, with the integrated branch not moved.
    * @throws RevisionNotFoundException when either revision is not in the repository.
    * @throws GitCommandFailedException when the integrated branch is checked out, or git fails for
    *   a reason other than a conflict.
@@ -40,11 +44,13 @@ export class MergeChainService {
     repositoryPath: string,
     integratedBranch: string,
     generatedCommit: string,
+    resolver: IConflictResolver | null = null,
   ): Promise<ICherryPickOutcome> {
     const commit = await this.git.resolveRevision(repositoryPath, generatedCommit);
-    return this.git.cherryPick(repositoryPath, integratedBranch, commit, {
-      key: generatedCommitTrailerKey,
-      value: commit,
+    return this.git.cherryPick(repositoryPath, integratedBranch, {
+      commit,
+      trailer: { key: generatedCommitTrailerKey, value: commit },
+      resolver,
     });
   }
 
@@ -54,11 +60,11 @@ export class MergeChainService {
    * @param repositoryPath - the SDK repository's working directory.
    * @param integratedBranch - the branch that receives the commits, by name.
    * @param generatedBranch - the branch the queue is read from, by name.
-   * @param onPicked - called with each integrated commit right after it lands and before the next
-   *   pick, for example to record it (ON-48); omitted when nothing is recorded.
+   * @param options - what records each pick, and what settles a conflict; neither by default.
    * @returns the queue's base, the commits that landed, the generated commit the integrated branch
-   *   carries afterwards, and the conflict that stopped the queue, or `null` when every commit
-   *   landed. A conflict moves nothing for its own commit; the commits before it have landed.
+   *   carries afterwards, the conflict that stopped the queue (or `null` when every commit landed),
+   *   and the paths the resolver settled. A conflict moves nothing for its own commit; the commits
+   *   before it have landed.
    * @throws IntegrationBaseNotFoundException when the queue has no base (ON-37).
    * @throws GitCommandFailedException when the integrated branch is checked out, or git fails.
    */
@@ -66,7 +72,7 @@ export class MergeChainService {
     repositoryPath: string,
     integratedBranch: string,
     generatedBranch: string,
-    onPicked?: (integratedCommit: string) => Promise<void>,
+    options: IQueuePickOptions = { onPicked: null, resolver: null },
   ): Promise<IQueuePickOutcome> {
     const { base, commits } = await this.listQueue(
       repositoryPath,
@@ -74,8 +80,14 @@ export class MergeChainService {
       generatedBranch,
     );
     const landed: string[] = [];
+    const resolved = new Set<string>();
     for (const commit of commits) {
-      const outcome = await this.integrate(repositoryPath, integratedBranch, commit);
+      const outcome = await this.integrate(
+        repositoryPath,
+        integratedBranch,
+        commit,
+        options.resolver,
+      );
       const newGenerated = landed.at(-1) ?? base;
       if (outcome.commit === null) {
         const { conflictingPaths } = outcome;
@@ -84,12 +96,14 @@ export class MergeChainService {
           conflictingCommit: commit,
           conflictingPaths,
         };
-        return { base, landed, newGenerated, conflict };
+        return { base, landed, newGenerated, conflict, resolvedPaths: [...resolved].sort() };
       }
-      await onPicked?.(outcome.commit);
+      await options.onPicked?.(outcome.commit);
       landed.push(commit);
+      outcome.resolvedPaths.forEach((path) => resolved.add(path));
     }
-    return { base, landed, newGenerated: landed.at(-1) ?? base, conflict: null };
+    const newGenerated = landed.at(-1) ?? base;
+    return { base, landed, newGenerated, conflict: null, resolvedPaths: [...resolved].sort() };
   }
 
   /**

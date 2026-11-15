@@ -191,9 +191,10 @@ export class ConfigBranchCopyService {
         trailers: [],
       },
     );
-    const outcome = await this.parts.git.cherryPick(repositoryPath, parentBranch, snapshot, {
-      key: configBranchTrailerKey,
-      value: `${configBranch} ${configTip}`,
+    const outcome = await this.parts.git.cherryPick(repositoryPath, parentBranch, {
+      commit: snapshot,
+      trailer: { key: configBranchTrailerKey, value: `${configBranch} ${configTip}` },
+      resolver: null,
     });
     if (outcome.commit === null) {
       throw new ConfigBranchConflictException(repositoryPath, {
