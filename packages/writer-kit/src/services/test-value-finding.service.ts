@@ -1,7 +1,9 @@
 import {
   declaresSuccessResponse,
   type IMethodModel,
+  type IObjectConstraintsModel,
   type IPropertyModel,
+  type TypeReference,
 } from '@stainlex/sdk-model';
 
 import {
@@ -114,7 +116,7 @@ export class TestValueFindingService {
     if (property.isRequired && property.type.isNullable) {
       return { kind: TestValueKind.scalar, value: null };
     }
-    return this.toOmittedValue(property.wireName, noFiniteValueReason, context);
+    return this.toOmittedValue(property.wireName, noFiniteValueReason, context, property.type);
   }
 
   /**
@@ -149,15 +151,23 @@ export class TestValueFindingService {
    * @param reason - why no value is derived, worded to follow `is`.
    * @param context - where the findings are collected, which names the subject; none on the writer
    *   pass.
+   * @param source - the object keywords or the type the value was derived from, by identity, when
+   *   the omission names one (`ITestOmittedValue.source`); none by default.
    * @returns the value, never written.
    */
-  toOmittedValue(name: string, reason: string, context: ITestValueContext): ITestOmittedValue {
+  toOmittedValue(
+    name: string,
+    reason: string,
+    context: ITestValueContext,
+    source?: IObjectConstraintsModel | TypeReference,
+  ): ITestOmittedValue {
     return {
       kind: TestValueKind.omitted,
       name,
       reason,
       subject: context.findings?.subject ?? null,
       specPointer: context.findings?.specPointer ?? null,
+      source,
     };
   }
 

@@ -1,3 +1,5 @@
+import type { IObjectConstraintsModel, TypeReference } from '@stainlex/sdk-model';
+
 import type { TestValueKind } from '../enums/test-value-kind.enum.js';
 
 /**
@@ -23,4 +25,12 @@ export interface ITestOmittedValue {
   subject: string | null;
   /** The spec node the findings locate, or `null`. */
   specPointer: string | null;
+  /**
+   * What the value was derived from, by identity, when the omission names one: the object keywords
+   * whose selection refused it (`FieldSelectionService.applyConstraints`), or the type of a property
+   * with no finite value (`TestValueFindingService.toPropertyValue`); absent otherwise. A type reader
+   * that rewrote the object or the type can tell its own cause from a spec's that reads the same
+   * (Python's `rewordCause`, task 431). It is never written.
+   */
+  source?: IObjectConstraintsModel | TypeReference;
 }

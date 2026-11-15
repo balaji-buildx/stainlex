@@ -806,7 +806,7 @@ describe('TestValueService: required values with no finite value (T44)', () => {
     };
     const inside = { ...context, findings, modelsInProgress: ['Node'] };
 
-    expect(service.renderPrunedValue(node, 'node', inside)).toEqual({
+    expect(service.renderPrunedValue(node, 'node', inside)).toMatchObject({
       result: null,
       leftOut: [],
       blocking: [

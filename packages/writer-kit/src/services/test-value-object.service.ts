@@ -229,7 +229,12 @@ export class TestValueObjectService {
     );
     if (selection.refusal !== null) {
       collection.omissions.push(
-        this.parts.testValueFindingService.toOmittedValue(name, selection.refusal, scope),
+        this.parts.testValueFindingService.toOmittedValue(
+          name,
+          selection.refusal,
+          scope,
+          source.objectConstraints ?? undefined,
+        ),
       );
     }
     this.parts.testValueEntryService.applyOwnEntries(
