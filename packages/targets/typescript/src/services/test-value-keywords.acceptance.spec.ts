@@ -647,6 +647,28 @@ describe('a test value with no valid derivation, through the writer (T11, D4)', 
   });
 });
 
+describe('a plain call whose body keywords need a field with no valid value, through the writer (task 474 fix round 2)', () => {
+  it('skips the test with only required params when minProperties selects an ambiguous field, and warns of it', async () => {
+    const { tests, warnings } = await writeThingsTests(
+      buildOmissionSpec(ambiguousSubnet).replace(
+        '              required: [name]',
+        '              minProperties: 2\n              required: [name]',
+      ),
+    );
+    const reason = 'subnet is a oneOf value that may match UnionVariant0, UnionVariant1';
+
+    expect(tests).toContain(
+      [
+        `  // skipped: ${reason}`,
+        "  test.skip('create: only required params', async () => {});",
+      ].join('\n'),
+    );
+    expect(warnings.map(({ description }) => description)).toContain(
+      `parameter subnet of method things.create: the test is skipped, because ${reason}`,
+    );
+  });
+});
+
 describe('object keywords no value satisfies, through the writer (ruling D2-c, D4)', () => {
   const specYaml = [
     'openapi: 3.0.3',
