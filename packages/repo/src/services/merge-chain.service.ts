@@ -73,7 +73,7 @@ export class MergeChainService {
     repositoryPath: string,
     integratedBranch: string,
     generatedBranch: string,
-    options: IQueuePickOptions = { onPicked: null, resolver: null, collector: null },
+    options: IQueuePickOptions = { onPicked: null, resolution: null },
   ): Promise<IQueuePickOutcome> {
     const { base, commits } = await this.listQueue(
       repositoryPath,
@@ -87,7 +87,7 @@ export class MergeChainService {
         repositoryPath,
         integratedBranch,
         commit,
-        options.resolver,
+        options.resolution?.resolver ?? null,
       );
       const newGenerated = landed.at(-1) ?? base;
       if (outcome.commit === null) {
@@ -108,8 +108,8 @@ export class MergeChainService {
   }
 
   /**
-   * Records a pick that landed: calls the `onPicked` hook, then records the resolver's notes, now
-   * that the pick is on the branch.
+   * Records a pick that landed: first the resolver's notes, now that the pick is on the branch, then
+   * the `onPicked` hook, so a hook that fails never loses the notes of a pick that landed.
    *
    * @param integratedCommit - the commit the pick landed as.
    * @param outcome - the pick's outcome, with the notes.
@@ -120,10 +120,10 @@ export class MergeChainService {
     outcome: ICherryPickOutcome,
     options: IQueuePickOptions,
   ): Promise<void> {
-    await options.onPicked?.(integratedCommit);
     for (const note of outcome.notes) {
-      options.collector?.add(note);
+      options.resolution?.collector.add(note);
     }
+    await options.onPicked?.(integratedCommit);
   }
 
   /**

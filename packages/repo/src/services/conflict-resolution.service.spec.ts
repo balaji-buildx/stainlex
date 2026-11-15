@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
+import type { IQueuePickOptions } from '../interfaces/i-queue-pick-options.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import { ConflictResolutionService } from './conflict-resolution.service.js';
 import {
@@ -102,13 +103,16 @@ function readBlob(revisionPath: string): string {
  * Picks the queued generated commits with the AST merge as the resolver.
  *
  * @param chain - the merge chain to pick with.
+ * @param onPicked - called with each landed pick, or `null`.
  * @returns the queue's outcome.
  */
-function pickWithAstMerge(chain = service): Promise<IQueuePickOutcome> {
+function pickWithAstMerge(
+  chain = service,
+  onPicked: IQueuePickOptions['onPicked'] = null,
+): Promise<IQueuePickOutcome> {
   return chain.pickQueue(repositoryPath, 'next', 'generated', {
-    onPicked: null,
-    resolver: resolution.createResolver('typescript'),
-    collector,
+    onPicked,
+    resolution: { resolver: resolution.createResolver('typescript'), collector },
   });
 }
 
@@ -173,6 +177,19 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
 
     expect(collector.list()).toEqual([]);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+  });
+
+  it("records a landed pick's notes before the onPicked hook, so a hook that fails keeps them", async () => {
+    commitOn('next', [['src/client.ts', addMethods(customMethod)]]);
+    commitOn('generated', [['src/client.ts', addMethods(generatedMethod)]]);
+    const hookFailure = new Error('the hook failed');
+
+    await expect(pickWithAstMerge(service, () => Promise.reject(hookFailure))).rejects.toBe(
+      hookFailure,
+    );
+
+    expect(readBlob('next:src/client.ts')).toBe(addMethods(generatedMethod, customMethod));
+    expect(collector.list().map(({ code }) => code)).toEqual(['Repo/SemanticMergeApplied']);
   });
 
   it('settles one pick and sends a later one to review, keeping the first pick and its path', async () => {

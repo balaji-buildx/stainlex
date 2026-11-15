@@ -317,8 +317,10 @@ export class IntegrationChainService {
       conflictReview.closing.recordPick(repositoryPath, integratedCommit);
     return mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
       onPicked: isRecordingPicks ? recordPick : null,
-      resolver: this.conflictResolution.createResolver(request.target),
-      collector,
+      resolution: {
+        resolver: this.conflictResolution.createResolver(request.target),
+        collector,
+      },
     });
   }
 
