@@ -2,11 +2,19 @@ import type { IDiagnostic } from '@stainlex/diagnostics';
 import type { IReviewComment, IReviewRequestHost } from '@stainlex/repo';
 
 import {
+  commentBodyBudget,
+  forgeCommentMaxLength,
   installHints,
+  maxCommitMessageLength,
+  maxInlineLength,
   maxListedEntries,
+  omissionNoticeReserve,
   previewCommentMarker,
+  summaryBudget,
+  summaryTruncatedNotice,
 } from '../constants/preview-comment-markdown.constant.js';
 import { PreviewArtefactKind } from '../enums/preview-artefact-kind.enum.js';
+import type { ICommitMessageBlock } from '../interfaces/i-commit-message-block.js';
 import type { IPreviewArtefact } from '../interfaces/i-preview-artefact.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
 import type { IPreviewTarget } from '../interfaces/i-preview-target.js';
@@ -25,8 +33,11 @@ import type { CommitMessageBlockService } from './commit-message-block.service.j
  *   string in it is put in an inline code span on one line: it cannot start a block, link a mention
  *   or forge an editable block. Only the commit messages are free text, and they sit in fences
  *   `CommitMessageBlockService` makes unbreakable.
- * - Size is bounded: each list shows at most `maxListedEntries` entries and counts the rest, so the
- *   comment grows with the number of targets, not with the size of the change.
+ * - Size is bounded below `commentBodyBudget` however large the document is, so `upsert` never
+ *   fails on the forge's size limit: each string is cut to `maxInlineLength`, each list shows at most
+ *   `maxListedEntries` entries, the summary stops at `summaryBudget` between lines, and the commit
+ *   messages get the rest. A commit message is shown whole or left out with a visible line, never
+ *   cut, so an editable block can never hold half a message or lose its closing fence.
  * - The output is a pure function of the document (P3): no time, no ordering the document did not
  *   already fix.
  */
@@ -60,15 +71,49 @@ export class PreviewCommentRendererService {
    * @returns LF-only Markdown ending in one newline.
    */
   render(comment: IPreviewComment): string {
-    const sections = [
-      `# stainlex preview\n\nPreview of ${this.inline(comment.headRef)} against ${this.inline(comment.base)}.`,
-      this.renderTargets(comment.targets),
-      this.renderDiagnostics(comment),
-      this.renderSdkDiff(comment),
-      this.renderBreaking(comment),
-      this.renderCommitMessages(comment),
-    ];
-    return `${sections.join('\n\n')}\n`;
+    const summary = this.limitSummary(
+      [
+        `# stainlex preview\n\nPreview of ${this.inline(comment.headRef)} against ${this.inline(comment.base)}.`,
+        this.renderTargets(comment.targets),
+        this.renderDiagnostics(comment),
+        this.renderSdkDiff(comment),
+        this.renderBreaking(comment),
+      ].join('\n\n'),
+    );
+    const remaining = commentBodyBudget - this.sizeOf(summary) - '\n\n\n'.length;
+    return `${summary}\n\n${this.renderCommitMessages(comment, remaining)}\n`;
+  }
+
+  /**
+   * Keeps the summary within `summaryBudget`, cutting only between lines.
+   *
+   * @param summary - the summary's Markdown, which holds no fence, so a line cut is a clean cut.
+   * @returns the summary, or its leading lines and `summaryTruncatedNotice`.
+   */
+  private limitSummary(summary: string): string {
+    if (this.sizeOf(summary) <= summaryBudget) {
+      return summary;
+    }
+    const kept: string[] = [];
+    let used = this.sizeOf(summaryTruncatedNotice);
+    for (const line of summary.split('\n')) {
+      used += this.sizeOf(line) + 1;
+      if (used > summaryBudget) {
+        break;
+      }
+      kept.push(line);
+    }
+    return [...kept, '', summaryTruncatedNotice].join('\n');
+  }
+
+  /**
+   * Measures text the way the budget counts it.
+   *
+   * @param text - any text.
+   * @returns its size in UTF-8 bytes.
+   */
+  private sizeOf(text: string): number {
+    return Buffer.byteLength(text, 'utf8');
   }
 
   /**
@@ -78,8 +123,10 @@ export class PreviewCommentRendererService {
    * @returns the section.
    */
   private renderTargets(targets: readonly IPreviewTarget[]): string {
-    const lines = targets.map(
-      ({ target, artefact }) => `- ${this.inline(target)}: ${this.describeArtefact(artefact)}`,
+    const lines = this.listLimited(
+      targets.map(
+        ({ target, artefact }) => `${this.inline(target)}: ${this.describeArtefact(artefact)}`,
+      ),
     );
     return ['## SDK targets', ...(lines.length === 0 ? ['No target was built.'] : lines)].join(
       '\n',
@@ -169,25 +216,84 @@ export class PreviewCommentRendererService {
   /**
    * Renders the editable commit-message blocks.
    *
+   * A block is shown whole or not at all: a message over `maxCommitMessageLength`, a block that does
+   * not fit the budget, and every target past `maxListedEntries` are left out, and a line says how
+   * many, so a cut message is never mistaken for the real one.
+   *
    * @param comment - the document.
+   * @param budget - the bytes this section may use.
    * @returns the section: the one shared block, or one block per target that has a message.
    */
-  private renderCommitMessages({ commitMessage, targets }: IPreviewComment): string {
-    const blocks =
-      commitMessage === null
-        ? targets.flatMap(({ target, commitMessage: message }) =>
-            message === null
-              ? []
-              : [
-                  `${this.inline(target)}\n\n${this.commitMessageBlockService.writeBlock(target, message)}`,
-                ],
-          )
-        : [this.commitMessageBlockService.writeBlock(null, commitMessage)];
-    return [
+  private renderCommitMessages(comment: IPreviewComment, budget: number): string {
+    const candidates = this.collectMessages(comment);
+    const intro = [
       '## Commit message',
       'Edit a block below before merging: the merge uses the message as it stands here.',
-      ...blocks,
-    ].join('\n\n');
+    ];
+    const shown = this.fitBlocks(
+      candidates,
+      budget - this.sizeOf(intro.join('\n\n')) - omissionNoticeReserve,
+    );
+    const omitted = candidates.length - shown.length;
+    const notice =
+      omitted === 0
+        ? []
+        : [
+            `_${String(omitted)} commit message(s) are not shown here: over the comment size limit (${String(forgeCommentMaxLength)} characters)._`,
+          ];
+    return [...intro, ...shown, ...notice].join('\n\n');
+  }
+
+  /**
+   * Lists the messages the comment would show: the one shared message, or each target's own.
+   *
+   * @param comment - the document.
+   * @returns one candidate per message, in target order.
+   */
+  private collectMessages({ commitMessage, targets }: IPreviewComment): ICommitMessageBlock[] {
+    if (commitMessage !== null) {
+      return [{ target: null, message: commitMessage }];
+    }
+    const candidates: ICommitMessageBlock[] = [];
+    for (const { target, commitMessage: message } of targets) {
+      if (message !== null) {
+        candidates.push({ target, message });
+      }
+    }
+    return candidates;
+  }
+
+  /**
+   * Renders the blocks that fit, whole.
+   *
+   * @param candidates - the messages, in order.
+   * @param budget - the bytes the blocks may use.
+   * @returns the rendered blocks; a candidate over `maxCommitMessageLength`, past
+   *   `maxListedEntries` or too big for what is left is skipped.
+   */
+  private fitBlocks(candidates: readonly ICommitMessageBlock[], budget: number): string[] {
+    const shown: string[] = [];
+    let used = 0;
+    for (const candidate of candidates.slice(0, maxListedEntries)) {
+      const text = this.renderBlock(candidate);
+      const size = this.sizeOf(text) + '\n\n'.length;
+      if (candidate.message.length <= maxCommitMessageLength && used + size <= budget) {
+        used += size;
+        shown.push(text);
+      }
+    }
+    return shown;
+  }
+
+  /**
+   * Renders one editable block, headed by its target.
+   *
+   * @param block - the target and its message.
+   * @returns the heading, when the block is one target's, and the fenced block.
+   */
+  private renderBlock({ target, message }: ICommitMessageBlock): string {
+    const block = this.commitMessageBlockService.writeBlock(target, message);
+    return target === null ? block : `${this.inline(target)}\n\n${block}`;
   }
 
   /**
@@ -222,7 +328,12 @@ export class PreviewCommentRendererService {
    * @returns the code span, whose delimiter is longer than any backtick run in the text.
    */
   private inline(text: string): string {
-    const flat = text.replace(/\s+/g, ' ').trim();
+    const collapsed = text.replace(/\s+/g, ' ').trim();
+    const characters = [...collapsed];
+    const flat =
+      characters.length > maxInlineLength
+        ? `${characters.slice(0, maxInlineLength - 1).join('')}…`
+        : collapsed;
     const longestRun = Math.max(0, ...(flat.match(/`+/g) ?? []).map((run) => run.length));
     const fence = '`'.repeat(longestRun + 1);
     const padding = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';

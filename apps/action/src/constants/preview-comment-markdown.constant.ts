@@ -40,3 +40,33 @@ export const commitMessageFenceInfo = 'text';
 
 /** The most entries a comment lists under one heading before it says how many more there are. */
 export const maxListedEntries = 25;
+
+/**
+ * GitHub's limit on a comment's body: 65,536 characters (the REST API's "create an issue comment"
+ * reference; UNCONFIRMED, not a pinned read). A longer body is refused with a 422. GitLab's is far
+ * higher, so the lower one binds both forges.
+ */
+export const forgeCommentMaxLength = 65_536;
+
+/**
+ * What the rendered body may use. The limit less a reserve for the marker line the host puts first.
+ * Sizes are counted in UTF-8 bytes, which are never fewer than characters, so the bound holds
+ * whichever unit the forge counts in.
+ */
+export const commentBodyBudget = forgeCommentMaxLength - 256;
+
+/** The most of the budget the summary (everything above the commit messages) may use. */
+export const summaryBudget = 30_000;
+
+/** The room kept for the line that says commit messages were left out. */
+export const omissionNoticeReserve = 400;
+
+/** The longest commit message the comment shows; a longer one is left out whole, never cut. */
+export const maxCommitMessageLength = 5_000;
+
+/** The longest untrusted string shown in one code span; a longer one ends in an ellipsis. */
+export const maxInlineLength = 300;
+
+/** Said when the summary is cut at the budget. */
+export const summaryTruncatedNotice =
+  '_The rest of this summary is not shown: the comment would exceed the forge size limit._';
