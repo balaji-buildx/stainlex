@@ -1,11 +1,4 @@
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
-  createSdkModelModule,
   type IMethodModel,
   type IPrimitiveTypeReference,
   type ISdkModel,
@@ -16,7 +9,6 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   createTestValueModule,
   type ITestValueContext,
@@ -107,59 +99,6 @@ export function findMethod(model: ISdkModel, name: string): IMethodModel {
     throw new Error(`${name} was not built`);
   }
   return method;
-}
-
-const acmeFixtureDirectory = fileURLToPath(
-  new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
-);
-
-/**
- * Builds the SDK model of the acme M1 fixture through the real pipeline, so the declared
- * `CardStatus` enum model is the one the writer sees.
- */
-export async function buildContext(): Promise<ITestValueContext> {
-  const { yamlSourceService } = createSourcePositionsModule();
-  const configModule = createConfigModule(yamlSourceService);
-  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(
-    join(acmeFixtureDirectory, 'stainless.yml'),
-    collector,
-  );
-  const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = await openapiModule.specLoaderService.load(
-    {
-      specPaths: [join(acmeFixtureDirectory, 'openapi/models.yaml')],
-      allowRemoteRefs: false,
-      readPaths: [],
-      transforms: [],
-      configPositions: null,
-    },
-    collector,
-  );
-  if (config === null || spec === null) {
-    throw new Error('the acme M1 fixture did not load');
-  }
-  const model = sdkModelBuilderService.build(
-    {
-      spec,
-      configDocument,
-      config,
-      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
-      reservedTypeNames: [],
-    },
-    collector,
-  );
-  return {
-    includesOptional: true,
-    model,
-    typeReader: readTypes(testTypePositionService.buildScope(TypePosition.request, model.models)),
-    isCoerced: false,
-    modelsInProgress: [],
-    findings: null,
-  };
 }
 
 export const text: IPrimitiveTypeReference = {

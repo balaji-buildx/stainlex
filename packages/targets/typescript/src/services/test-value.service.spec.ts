@@ -27,7 +27,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import {
-  buildContext,
   carriedNone,
   readTypes,
   testTypePositionService as typePositionService,
@@ -35,6 +34,7 @@ import {
   text,
   unionVariant,
 } from './test-value.spec-support.js';
+import { buildContext } from '../../test/acme-test-value-context.js';
 
 const roleEnum: IEnumTypeReference = {
   kind: TypeReferenceKind.enum,

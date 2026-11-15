@@ -13,13 +13,13 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  buildContext,
   carriedNone,
   testValueService as service,
   text,
   unionOf,
   unionVariant,
 } from './test-value.spec-support.js';
+import { buildContext } from '../../test/acme-test-value-context.js';
 
 describe('TestValueService: required values with no finite value (T44)', () => {
   let context: ITestValueContext;
