@@ -22,6 +22,10 @@ export {
 } from './constants/github-action-references.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
+export {
+  describeUndeclaredRequired,
+  noFiniteValueReason,
+} from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';

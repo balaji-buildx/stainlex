@@ -6,10 +6,12 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import type {
-  IScalarComposition,
-  ITestOmittedValue,
-  ITestValueTypeReader,
+import {
+  describeUndeclaredRequired,
+  type IScalarComposition,
+  type ITestOmittedValue,
+  type ITestValueTypeReader,
+  noFiniteValueReason,
 } from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -25,12 +27,6 @@ const noObjectConstraints: IObjectConstraintsModel = {
   forbiddenSets: [],
   composedRequired: [],
 };
-
-/**
- * The deriver's reason for a property with no finite value (`TestValueFindingService.toPropertyValue`),
- * which an optional union this reader emptied also gets.
- */
-const noFiniteValueReason = 'a value with no finite value, such as a model that contains itself';
 
 /** The reason an optional union with no variant Python writes is left out for (fix round 2, n4). */
 const emptiedUnionReason = 'a union every variant of which is excluded from Python';
@@ -215,7 +211,7 @@ export class PythonTestValueTypeReader implements IPythonTestValueTypeReader {
     if (current.undeclaredRequired.length === 0) {
       const listed = names.join(', ');
       this.rewordedReasons.set(
-        `an object whose required ${listed} no property declares`,
+        describeUndeclaredRequired(names),
         `an object whose required ${listed} Python's params type does not take (excluded from Python, or a union of excluded variants only)`,
       );
     }

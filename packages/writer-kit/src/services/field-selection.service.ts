@@ -1,5 +1,6 @@
 import type { IObjectConstraintsModel } from '@stainlex/sdk-model';
 
+import { describeUndeclaredRequired } from '../constants/test-value-omission-reason.constant.js';
 import type { ITestField } from '../interfaces/i-test-field.js';
 import type { ITestFieldSelection } from '../interfaces/i-test-field-selection.js';
 
@@ -98,11 +99,7 @@ export class FieldSelectionService {
     forcedNames: readonly string[],
   ): ITestFieldSelection<TField> {
     if (constraints.undeclaredRequired.length > 0) {
-      const names = constraints.undeclaredRequired.join(', ');
-      return {
-        fields: [],
-        refusal: `an object whose required ${names} no property declares`,
-      };
+      return { fields: [], refusal: describeUndeclaredRequired(constraints.undeclaredRequired) };
     }
     const chosen = this.chooseAlternatives(fields, constraints);
     if (chosen.refusal !== null) {

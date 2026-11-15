@@ -8,6 +8,7 @@ import {
   describeUnservedResponse,
   isStreamRead,
 } from '../constants/mock-unserved-operation.constant.js';
+import { noFiniteValueReason } from '../constants/test-value-omission-reason.constant.js';
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { testValueShapeOwner } from '../constants/test-value-shape-owner.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
@@ -113,8 +114,7 @@ export class TestValueFindingService {
     if (property.isRequired && property.type.isNullable) {
       return { kind: TestValueKind.scalar, value: null };
     }
-    const reason = 'a value with no finite value, such as a model that contains itself';
-    return this.toOmittedValue(property.wireName, reason, context);
+    return this.toOmittedValue(property.wireName, noFiniteValueReason, context);
   }
 
   /**
