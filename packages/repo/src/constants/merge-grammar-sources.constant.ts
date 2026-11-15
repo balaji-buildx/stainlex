@@ -8,5 +8,5 @@ import { TypeScriptMergeGrammar } from '../services/typescript.merge-grammar.js'
  */
 export const mergeGrammarSources: readonly IMergeGrammarSource[] = [
   TypeScriptMergeGrammar.source,
-  { extensions: ['.py'], load: async () => PythonMergeGrammar.load() },
+  PythonMergeGrammar.source,
 ];

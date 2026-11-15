@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { Language, Parser } from 'web-tree-sitter';
 
 import type { IMergeDeclaration } from '../interfaces/i-merge-declaration.js';
+import type { IMergeGrammarSource } from '../interfaces/i-merge-grammar-source.js';
 import type { IPythonParse } from '../interfaces/i-python-parse.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 import { PythonDeclarationService, pythonImportKind } from './python-declaration.service.js';
@@ -22,6 +23,15 @@ const grammarWasmFile = 'tree-sitter-python.wasm';
  * Offsets are web-tree-sitter's indices, which count UTF-16 code units, as JavaScript strings do.
  */
 export class PythonMergeGrammar implements IMergeGrammar<IPythonParse> {
+  /**
+   * Where the AST merge gets this grammar: Python files. `.pyi` is left out, because the Python
+   * target writes no stub file, so none can conflict.
+   */
+  static readonly source: IMergeGrammarSource = {
+    extensions: ['.py'],
+    load: () => PythonMergeGrammar.load(),
+  };
+
   /** The one load per process: the WASM is read and compiled once. */
   private static loading: Promise<PythonMergeGrammar> | null = null;
 

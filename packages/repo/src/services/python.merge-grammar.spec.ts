@@ -171,9 +171,10 @@ describe('PythonMergeGrammar: the AST merge over Python', () => {
     const base = file('__all__ = ["a", "b"]');
     const ours = file('__all__ = ["a", "b", "custom"]');
     const theirs = file('__all__ = ["a", "b", "c"]');
-    const { verdict, merged } = merge(base, ours, theirs);
-    expect(verdict).not.toBe(AstMergeVerdict.resolved);
-    expect(merged).toBeNull();
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.unsafeResult,
+      merged: null,
+    });
   });
 
   it('leaves a file that does not parse for the review', () => {
@@ -254,11 +255,72 @@ describe('PythonMergeGrammar: __all__ as a set-valued declaration', () => {
     });
   });
 
-  it('leaves a generated reorder of the members beside a custom export for the review', () => {
+  it('leaves for the review a reorder that moves a member next to an anchor that was last in the base', () => {
     const base = exportsFile('a', 'b');
     expect(merge(base, exportsFile('a', 'b', 'custom'), exportsFile('b', 'a')).verdict).toBe(
       AstMergeVerdict.conflict,
     );
+  });
+
+  it('takes a generated reorder when the text after the anchor is still a member both sides keep', () => {
+    expect(
+      merge(
+        exportsFile('a', 'b', 'z'),
+        exportsFile('a', 'b', 'custom', 'z'),
+        exportsFile('b', 'a', 'z'),
+      ),
+    ).toEqual({ verdict: AstMergeVerdict.resolved, merged: exportsFile('b', 'custom', 'a', 'z') });
+  });
+});
+
+describe('PythonMergeGrammar: scopes the grammar handles specially', () => {
+  it('merges a custom method into a nested class beside a generated method of the outer class', () => {
+    const base = file(
+      'class O:',
+      '    class I:',
+      '        def a(self): ...',
+      '    def b(self): ...',
+    );
+    const ours = file(
+      'class O:',
+      '    class I:',
+      '        def a(self): ...',
+      '        def mine(self): ...',
+      '    def b(self): ...',
+    );
+    const theirs = file(
+      'class O:',
+      '    class I:',
+      '        def a(self): ...',
+      '    def b(self): ...',
+      '    def c(self): ...',
+    );
+    expect(merge(base, ours, theirs)).toEqual({
+      verdict: AstMergeVerdict.resolved,
+      merged: file(
+        'class O:',
+        '    class I:',
+        '        def a(self): ...',
+        '        def mine(self): ...',
+        '    def b(self): ...',
+        '    def c(self): ...',
+      ),
+    });
+  });
+
+  it('refuses a custom function beside an if TYPE_CHECKING block the generator changed', () => {
+    const head = ['from typing import TYPE_CHECKING', 'if TYPE_CHECKING:', '    from .a import A'];
+    const base = file(...head, '', 'def x(): ...');
+    const ours = file(...head, '', 'def mine(): ...', '', 'def x(): ...');
+    const theirs = file(...head, '    from .b import B', '', 'def x(): ...');
+    expect(merge(base, ours, theirs).verdict).toBe(AstMergeVerdict.conflict);
+  });
+
+  it('rejects a file with two same-named functions that are not adjacent, whose keys collide', () => {
+    const base = file('def f(): ...', '', 'x = 1');
+    const ours = file('def f(): ...', '', 'x = 1', '', 'def f(): return 2');
+    const theirs = file('def f(): ...', '', 'x = 2');
+    expect(merge(base, ours, theirs).verdict).toBe(AstMergeVerdict.inputRejected);
   });
 });
 
