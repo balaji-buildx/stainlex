@@ -75,40 +75,51 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   },
 ];
 
-/** v2 files identical in H and A (go-output-observed-v1-2, "Admitted by identity"). */
-const v2IdenticalPaths: readonly string[] = [
-  'field.go',
-  'internal/apiform/richparam.go',
-  'internal/apiform/tag.go',
-  'internal/apijson/enum.go',
-  'internal/apijson/field.go',
-  'internal/apijson/port.go',
-  'internal/apijson/subfield.go',
-  'internal/apijson/tag.go',
-  'internal/apijson/union.go',
-  'internal/apiquery/query.go',
-  'internal/apiquery/richparam.go',
-  'internal/apiquery/tag.go',
-  'internal/encoding/json/sentinel/null.go',
-  'packages/param/null.go',
-  'packages/param/option.go',
-  'packages/param/param.go',
-  'packages/respjson/respjson.go',
-];
+/**
+ * v2 files identical in H and A (go-output-observed-v1-2, "Admitted by identity"), by H's line
+ * count, which is A's too.
+ */
+const v2IdenticalFiles: ReadonlyMap<string, number> = new Map([
+  ['field.go', 45],
+  ['internal/apiform/richparam.go', 20],
+  ['internal/apiform/tag.go', 88],
+  ['internal/apijson/enum.go', 140],
+  ['internal/apijson/field.go', 23],
+  ['internal/apijson/port.go', 120],
+  ['internal/apijson/subfield.go', 67],
+  ['internal/apijson/tag.go', 85],
+  ['internal/apijson/union.go', 208],
+  ['internal/apiquery/query.go', 55],
+  ['internal/apiquery/richparam.go', 19],
+  ['internal/apiquery/tag.go', 44],
+  ['internal/encoding/json/sentinel/null.go', 46],
+  ['internal/paramutil/field.go', 30],
+  ['internal/paramutil/union.go', 48],
+  ['packages/param/null.go', 19],
+  ['packages/param/option.go', 121],
+  ['packages/param/param.go', 186],
+  ['packages/respjson/respjson.go', 88],
+]);
 
-/** v2 files where H is A plus the `typ` field rename, a vintage change also seen K to O in v1. */
-const v2RenamePaths: readonly string[] = [
-  'internal/apiform/encoder.go',
-  'internal/apijson/decoder.go',
-  'internal/apijson/encoder.go',
-  'internal/apiquery/encoder.go',
-];
+/**
+ * v2 files where H is A plus the `typ` field rename, a vintage change also seen K to O in v1: each
+ * file's H line count, the two lines of the rename (H's, then A's), and what else A has that is not
+ * shipped.
+ */
+const v2RenameFiles: ReadonlyMap<string, readonly [number, string, string, string]> = new Map([
+  ['internal/apiform/encoder.go', [493, '61,79', '61,79', '']],
+  [
+    'internal/apijson/decoder.go',
+    [688, '83,111', '83,111', ", and A's custom-decoder hook :174-190, A's own, is not shipped"],
+  ],
+  ['internal/apijson/encoder.go', [379, '49,66', '49,66', '']],
+  ['internal/apiquery/encoder.go', [394, '32,45', '32,45', '']],
+]);
 
 /** v2 files where H is A plus H's skip-compaction option, H's newer vintage (M5 design §3.0.2). */
 const v2SkipCompactionPaths: readonly string[] = [
   'internal/encoding/json/opt.go',
   'internal/encoding/json/time.go',
-  'packages/param/encoder.go',
 ];
 
 /**
@@ -137,28 +148,41 @@ const v2VendoredGoJsonNotes: ReadonlyMap<string, string> = new Map([
   ['indent.go', " (shipped unchanged: H's appendCompact edit is carried by opt.go)"],
 ]);
 
-/** The v2 layer (`runtime/v2/`): still the walking skeleton's H files until task 446. */
+/**
+ * The v2 layer (`runtime/v2/`): written fresh to H (task 446), with Go 1.24.0's `encoding/json`
+ * vendored beside it (task 447).
+ */
 const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   {
     path: 'internal/apierror/apierror.go',
     citation: `H internal/apierror/apierror.go:1-50${hypeman}; A internal/apierror/apierror.go:1-57${anthropic} (A adds RequestID, a hand edit)`,
     clause: RuntimeAdmissionClause.a,
   },
-  ...v2IdenticalPaths.map((path) => ({
+  ...[...v2IdenticalFiles].map(([path, lineCount]) => ({
     path,
-    citation: `H ${path}${hypeman}; A ${path}${anthropic}`,
+    citation: `H ${path}:1-${lineCount}${hypeman}; A ${path}:1-${lineCount}${anthropic}`,
     clause: RuntimeAdmissionClause.a,
   })),
+  {
+    path: 'packages/ssestream/ssestream.go',
+    citation: `H packages/ssestream/ssestream.go:1-181${hypeman} (every event's data decoded, :152-158); A packages/ssestream/ssestream.go:1-198${anthropic} (A's event switch :153-175 is single-source, go-output-observed-v1-3, and task 456 writes it to F14)`,
+    clause: RuntimeAdmissionClause.a,
+  },
   {
     path: 'internal/apijson/registry.go',
     citation: `H internal/apijson/registry.go:1-51${hypeman}; A internal/apijson/registry.go:1-59${anthropic} (A's RegisterCustomDecoder is A's own, not shipped)`,
     clause: RuntimeAdmissionClause.a,
   },
-  ...v2RenamePaths.map((path) => ({
+  ...[...v2RenameFiles].map(([path, [lineCount, hypemanLines, anthropicLines, anthropicNote]]) => ({
     path,
-    citation: `H ${path}${hypeman}; A ${path}${anthropic}; K ${path}${knock}; O ${path}${oneBusAway}`,
+    citation: `H ${path}:1-${lineCount}${hypeman} (the typ field, :${hypemanLines}); A ${path}:${anthropicLines}${anthropic} (the embedded reflect.Type${anthropicNote}); K ${path}${knock}; O ${path}${oneBusAway}`,
     clause: RuntimeAdmissionClause.b,
   })),
+  {
+    path: 'packages/param/encoder.go',
+    citation: `H packages/param/encoder.go:1-109${hypeman} (WithSkipCompaction at :69,99); A packages/param/encoder.go:69,99${anthropic} (no skip-compaction)`,
+    clause: RuntimeAdmissionClause.b,
+  },
   ...v2SkipCompactionPaths.map((path) => ({
     path,
     citation: `H ${path}${hypeman}; A ${path}${anthropic} (H adds WithSkipCompaction)`,

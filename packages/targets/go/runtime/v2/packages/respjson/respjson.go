@@ -1,55 +1,36 @@
 package respjson
 
-// A Field provides metadata to indicate the presence of a value.
+// Field is the metadata of one decoded response field: whether the API sent
+// it, sent null, or sent a value of an unexpected type, and the raw JSON.
 //
-// Use [Field.Valid] to check if an optional value was null or omitted.
+// A response struct holds a Field per field in its JSON struct:
 //
-// A Field will always occur in the following structure, where it
-// mirrors the original field in its parent struct:
+//	type Account struct {
+//		Name    string `json:"name"`
+//		Balance int64  `json:"balance"`
 //
-//	type ExampleObject struct {
-//		Foo bool	`json:"foo"`
-//		Bar int		`json:"bar"`
-//		// ...
-//
-//		// JSON provides metadata about the object.
 //		JSON struct {
-//			Foo Field
-//			Bar Field
-//			// ...
+//			Name    respjson.Field
+//			Balance respjson.Field
 //		} `json:"-"`
 //	}
 //
-// To differentiate a "nullish" value from the zero value,
-// use the [Field.Valid] method.
+// A Go zero value cannot tell an absent field from a sent zero; [Field.Valid]
+// can:
 //
-//	if !example.JSON.Foo.Valid() {
-//		println("Foo is null or omitted")
+//	if !account.JSON.Balance.Valid() {
+//		// balance was omitted, null, or not a number
 //	}
 //
-//	if example.Foo {
-//		println("Foo is true")
-//	} else {
-//		println("Foo is false")
-//	}
-//
-// To differentiate if a field was omitted or the JSON value "null",
-// use the [Field.Raw] method.
-//
-//	if example.JSON.Foo.Raw() == "null" {
-//		println("Foo is null")
-//	}
-//
-//	if example.JSON.Foo.Raw() == "" {
-//		println("Foo was omitted")
-//	}
-//
-// Otherwise, if the field was invalid and couldn't be marshalled successfully,
-// [Field.Valid] will be false and [Field.Raw] will not be empty.
+// [Field.Raw] tells the remaining cases apart: it returns [Omitted] for an
+// absent field, [Null] for null, and otherwise the JSON as sent. A field whose
+// value could not be decoded is not valid, but its Raw is not empty.
 type Field struct {
 	status
 	raw string
 }
+
+type status int8
 
 const (
 	omitted status = iota
@@ -58,31 +39,33 @@ const (
 	valid
 )
 
-type status int8
-
-// Valid returns true if the parent field was set.
-// Valid returns false if the value doesn't exist, is JSON null, or
-// is an unexpected type.
-func (j Field) Valid() bool { return j.status > invalid }
-
+// Null is the raw JSON of a field sent as null.
 const Null string = "null"
+
+// Omitted is the raw JSON of a field the API did not send.
 const Omitted string = ""
 
-// Returns the raw JSON value of the field.
+// Valid reports whether the field holds a decoded value: false when it was
+// omitted, null, or of an unexpected type.
+func (j Field) Valid() bool { return j.status == valid }
+
+// Raw returns the field's JSON as the API sent it.
 func (j Field) Raw() string {
 	if j.status == omitted {
-		return ""
+		return Omitted
 	}
 	return j.raw
 }
 
+// NewField records a field the API sent, which is valid unless it is null.
 func NewField(raw string) Field {
-	if raw == "null" {
+	if raw == Null {
 		return Field{status: null, raw: Null}
 	}
 	return Field{status: valid, raw: raw}
 }
 
+// NewInvalidField records a field whose value could not be decoded.
 func NewInvalidField(raw string) Field {
 	return Field{status: invalid, raw: raw}
 }

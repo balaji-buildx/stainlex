@@ -2,185 +2,161 @@ package param
 
 import (
 	"encoding/json"
-	"stainlex.invalid/runtime/internal/encoding/json/sentinel"
 	"reflect"
+
+	"stainlex.invalid/runtime/internal/encoding/json/sentinel"
 )
 
-// NullStruct is used to set a struct to the JSON value null.
-// Check for null structs with [IsNull].
+// NullStruct returns a param struct that is sent as the JSON value null;
+// [IsNull] reports it. Give only T; PtrT is inferred.
 //
-// Only the first type parameter should be provided,
-// the type PtrT will be inferred.
+//	json.Marshal(param.NullStruct[ExampleParams]()) // null
 //
-//	json.Marshal(param.NullStruct[MyStruct]()) -> 'null'
-//
-// To send null to an [Opt] field use [Null].
+// An [Opt] field is set to null with [Null].
 func NullStruct[T ParamStruct, PtrT InferPtr[T]]() T {
-	var t T
-	pt := PtrT(&t)
-	pt.setMetadata(nil)
-	return *pt
+	var value T
+	PtrT(&value).setMetadata(nil)
+	return value
 }
 
-// Override replaces the value of a struct with any type.
+// Override returns a param struct that is sent as v instead of its fields,
+// which are left unset. Give only T; PtrT is inferred. It suits raw JSON:
 //
-// Only the first type parameter should be provided,
-// the type PtrT will be inferred.
+//	param.Override[ExampleParams](json.RawMessage(`{"name": "n"}`))
 //
-// It's often useful for providing raw JSON
-//
-//	param.Override[MyStruct](json.RawMessage(`{"foo": "bar"}`))
-//
-// The public fields of the returned struct T will be unset.
-//
-// To override a specific field in a struct, use its [SetExtraFields] method.
+// To replace one field instead, use the struct's SetExtraFields method.
 func Override[T ParamStruct, PtrT InferPtr[T]](v any) T {
-	var t T
-	pt := PtrT(&t)
-	pt.setMetadata(v)
-	return *pt
+	var value T
+	PtrT(&value).setMetadata(v)
+	return value
 }
 
-// SetJSON configures a param struct to serialize with the provided raw JSON data.
-// Use this when you have existing JSON that you want to send as request parameters.
+// SetJSON makes a param struct send rawJSON in place of its fields, which
+// are then ignored:
 //
-//	var req example.NewUserParams
-//	var rawJSON = []byte(`{"name": "...", "age": 40}`)
-//	param.SetJSON(rawJSON, &req)
-//	res, err := client.Users.New(ctx, req)
-//
-// Note: The struct's existing fields will be ignored; only the provided JSON is serialized.
+//	var params example.ExampleNewParams
+//	param.SetJSON([]byte(`{"name": "n", "count": 4}`), &params)
+//	res, err := client.Examples.New(ctx, params)
 func SetJSON(rawJSON []byte, ptr anyParamStruct) {
 	ptr.setMetadata(json.RawMessage(rawJSON))
 }
 
-// IsOmitted returns true if v is the zero value of its type.
-//
-// If IsOmitted is true, and the field uses a `json:"...,omitzero"` tag,
-// the field will be omitted from the request.
-//
-// If v is set explicitly to the JSON value "null", IsOmitted returns false.
+// IsOmitted reports whether v is its type's zero value, which a field
+// tagged `json:",omitzero"` leaves out of the request. A value set to null
+// is not omitted.
 func IsOmitted(v any) bool {
-	if v == nil {
+	switch value := v.(type) {
+	case nil:
 		return false
+	case Optional:
+		return value.isZero()
+	default:
+		return reflect.ValueOf(v).IsZero()
 	}
-	if o, ok := v.(Optional); ok {
-		return o.isZero()
-	}
-	return reflect.ValueOf(v).IsZero()
 }
 
-// IsNull returns true if v was set to the JSON value null.
-//
-// To set a param to null use [NullStruct], [Null], [NullMap], or [NullSlice]
-// depending on the type of v.
-//
-// IsNull returns false if the value is omitted.
+// IsNull reports whether v was set to the JSON value null, through
+// [NullStruct], [Null], [NullMap] or [NullSlice]. An omitted value is not
+// null.
 func IsNull[T any](v T) bool {
 	if nullable, ok := any(v).(ParamNullable); ok {
 		return nullable.null()
 	}
-
-	switch reflect.TypeOf(v).Kind() {
-	case reflect.Slice, reflect.Map:
-		return sentinel.IsNull(v)
-	}
-
-	return false
+	kind := reflect.TypeOf(v).Kind()
+	return (kind == reflect.Slice || kind == reflect.Map) && sentinel.IsNull(v)
 }
 
-// ParamNullable encapsulates all structs in parameters,
-// and all [Opt] types in parameters.
+// ParamNullable is any param struct or [Opt]: a param that can be null.
 type ParamNullable interface {
 	null() bool
 }
 
-// ParamStruct represents the set of all structs that are
-// used in API parameters, by convention these usually end in
-// "Params" or "Param".
+// ParamStruct is any struct sent as request params; their names usually end
+// in "Params" or "Param".
 type ParamStruct interface {
 	Overrides() (any, bool)
 	null() bool
 	extraFields() map[string]any
 }
 
-// A pointer to ParamStruct
+// anyParamStruct is a pointer to a param struct.
 type anyParamStruct interface {
 	setMetadata(any)
 }
 
-// This is an implementation detail and should never be explicitly set.
+// InferPtr lets the param struct functions infer the pointer to T; it is
+// never given explicitly.
 type InferPtr[T ParamStruct] interface {
 	setMetadata(any)
 	*T
 }
 
-// APIObject should be embedded in api object fields, preferably using an alias to make private
+// APIObject is embedded in each param struct, usually through an
+// unexported alias.
 type APIObject struct{ metadata }
 
-// APIUnion should be embedded in all api unions fields, preferably using an alias to make private
+// APIUnion is embedded in each param union, usually through an unexported
+// alias.
 type APIUnion struct{ metadata }
 
-// Overrides returns the value of the struct when it is created with
-// [Override], the second argument helps differentiate an explicit null.
+// Omit, set as an extra field's value through SetExtraFields, removes that
+// field from the request, which can drop a required field.
+//
+//	params.SetExtraFields(map[string]any{"name": param.Omit})
+const Omit forceOmit = -1
+
+// forceOmit is the type of [Omit].
+type forceOmit int
+
+// metadata is what a param struct carries besides its fields: nothing, a
+// null, an override, or extra fields.
+type metadata struct{ any }
+type metadataNull struct{}
+type metadataExtraFields map[string]any
+
+// Overrides returns the value set with [Override], and whether one was set,
+// which tells an override of nil from none.
 func (m metadata) Overrides() (any, bool) {
-	if _, ok := m.any.(metadataExtraFields); ok {
+	if _, isExtras := m.any.(metadataExtraFields); isExtras {
 		return nil, false
 	}
 	return m.any, m.any != nil
 }
 
-// ExtraFields returns the extra fields added to the JSON object.
+// ExtraFields returns the fields added with SetExtraFields.
 func (m metadata) ExtraFields() map[string]any {
-	if extras, ok := m.any.(metadataExtraFields); ok {
-		return extras
-	}
-	return nil
+	extras, _ := m.any.(metadataExtraFields)
+	return extras
 }
 
-// Omit can be used with [metadata.SetExtraFields] to ensure that a
-// required field is omitted. This is useful as an escape hatch for
-// when a required is unwanted for some unexpected reason.
-const Omit forceOmit = -1
-
-// SetExtraFields adds extra fields to the JSON object.
+// SetExtraFields adds fields to the JSON object, replacing any of the same
+// key; use it only with trusted input. [Omit] removes a field. It has no
+// effect on a struct that declares its own ExtraFields field.
 //
-// SetExtraFields will override any existing fields with the same key.
-// For security reasons, ensure this is only used with trusted input data.
-//
-// To intentionally omit a required field, use [Omit].
-//
-//	foo.SetExtraFields(map[string]any{"bar": Omit})
-//
-// If the struct already contains the field ExtraFields, then this
-// method will have no effect.
+//	params.SetExtraFields(map[string]any{"beta": true, "name": param.Omit})
 func (m *metadata) SetExtraFields(extraFields map[string]any) {
 	m.any = metadataExtraFields(extraFields)
 }
 
-// extraFields aliases [metadata.ExtraFields] to avoid name collisions.
+// extraFields is [metadata.ExtraFields] under a name no generated field
+// takes.
 func (m metadata) extraFields() map[string]any { return m.ExtraFields() }
 
 func (m metadata) null() bool {
-	if _, ok := m.any.(metadataNull); ok {
+	switch value := m.any.(type) {
+	case metadataNull:
 		return true
+	case json.RawMessage:
+		return string(value) == "null"
+	default:
+		return false
 	}
-
-	if msg, ok := m.any.(json.RawMessage); ok {
-		return string(msg) == "null"
-	}
-
-	return false
 }
-
-type metadata struct{ any }
-type metadataNull struct{}
-type metadataExtraFields map[string]any
 
 func (m *metadata) setMetadata(override any) {
 	if override == nil {
 		m.any = metadataNull{}
-		return
+	} else {
+		m.any = override
 	}
-	m.any = override
 }

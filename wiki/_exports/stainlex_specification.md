@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -1243,6 +1243,7 @@ code, except at Fatal severity.
 | `Build/TestsSkipped` | Note | `stainlex build --skip-tests` skipped a target's test step, so its SDK's tests were not run; one per target built, naming the target. The lint step (the type-check) still ran. Stainlex-only: Stainless has no such flag (2026-11-05) | [F42](f42-stainlex-cli.md) |
 | `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
 | `Toolchain/NotFound` | Error | A check or conformance step needs an external toolchain (Python, uv or Go) that is neither named by its `STAINLEX_TOOLCHAIN_*` variable nor on `PATH`; the message names the tool and an install hint (uv from astral.sh, Go from go.dev, Python through `uv python install`). Stainlex-only (M4 task 313, 2026-11-10) | [F20](f20-target-contract.md) |
+| `Toolchain/VersionMismatch` | Warning | An installed toolchain differs from the version stainlex pins for a step whose output depends on it, so the step does not run on it; the message names the installed and the pinned version. The Go AST merge pins `goGoldenToolchainVersion` for gofmt and `go vet`, and on a mismatch the conflicted Go files fall back to the conflict review. Stainlex-only ([phase 2 plan](../07-implementation/phase-2-plan-v1.md) decision 11; M6 task 563, 2026-11-15) | [F37](f37-custom-code-preservation.md) |
 | `Go/ModulePathConflict` | Error | `targets.go.module_path` and `targets.go.options.go_module_path_override` are both set to different values; the message names both keys. Stainlex-only: Stainless documents the override but no such check (UNCONFIRMED); the rule is F23 acceptance 5 (M5b task 443) | [F23](f23-go.md) |
 | `Conformance/ExceptionNowPasses` | Error | A conformance scenario with a `targetExceptions` entry for the target being run passes for that target, so the stale exception fails the run; it is reported in the scenario's failures, not in a build. Stainlex-only (M5 design §3.4, task 401, 2026-11-13) | [F20](f20-target-contract.md) |
 | `Go/ConflictingSurfaceOptions` | Error | `targets.go.options.enable_v2` and `targets.go.options.code_style` name different Go surfaces: `enable_v2: true` with `code_style: v1`, or `enable_v2: false` with `code_style: v2`; the message names both keys and values. Stainlex-only: the config reference states what `enable_v2` does but no effect of `code_style` (UNCONFIRMED), so the rule is a literal reading of the two names (M5b task 444) | [F23](f23-go.md) |
@@ -1265,10 +1266,17 @@ code, except at Fatal severity.
 | `Release/UnsupportedOption` | Error | `release-please-config.json` uses a field stainlex does not implement; names the field. Stainlex-only (M6 task 550, 2026-11-11) | [F38](f38-versioning-and-release.md) |
 | `Release/ExtraFileNotUpdated` | Warning | An `extra-files` entry was left unchanged because release-please would leave it unchanged: no `x-release-please-version` line or block in it, or no version number in the string at `$.version`; names the file. Stainlex-only (M6b task 572, 2026-11-13) | [F38](f38-versioning-and-release.md) |
 | `Release/TitleVersionInvalid` | Error | The edited release PR title is not `release: <semver>` above the current version; the computed version is kept. Stainlex-only (M6 task 550, 2026-11-11) | [F38](f38-versioning-and-release.md) |
+| `Release/TitleVersionBelowComputed` | Warning | A title override the release PR keeps (its hidden line present) is below the version the commits now ask for, for example after a later breaking commit; the override is released as the person's choice. Names the PR and both versions. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/ExtraFileMissing` | Error | A file the config's `extra-files` lists was not found, so its version cannot be bumped; no release PR is planned or opened. Names the file. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/ComputedVersionMarkerMissing` | Warning | The open release PR's body has no `stainlex:computed-version` line, so an edited title cannot be told apart: the computed version is released and any title override is dropped; putting the line back or editing the title again re-applies it. Names the PR. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/ExtraFileNotListed` | Note | A file was supplied as an extra file but the config's `extra-files` does not list it, so its version is left unchanged. Names the file. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
 | `Publish/OidcRequiresUv` | Error | PyPI OIDC is asked for on an SDK that does not use uv. Stainlex-only (M6 task 550, 2026-11-11) | [F39](f39-publishing.md) |
 | `Action/ForkPreviewReadOnly` | Note | A fork PR's preview ran without write tokens, so it produced artefacts only and no branches. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited commit-message block, so the computed message is used. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off, so `stainlex init` drafted the config. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/SyncBranchStale` | Note | `sync` mode fetched a spec equal to the base branch's while the spec-sync branch still holds a different one, so it committed nothing and left the branch and its pull request as they are; names the branch. Stainlex-only (M6b task 592, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/ArtefactPackFailed` | Error | `preview` could not package one target's artefact (the npm tarball, the Python wheel and sdist, or the Go module commit), so that target has no install from the CI artefacts. Stainlex-only (M6 task 587, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
@@ -5481,6 +5489,13 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 | Go | `Retry-After` has no upper bound in the reproduced vintage (H and O honour any value, floored at 0; K caps it below one minute, the contract's 60 s) | divergence | reproduced; the Go scenario waits the 61 s it is sent (evidence: [F23](f23-go.md) retry values, `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`, `K :363@4b86a0d`) |
 | Go | No logger and no log level: the observed Go output has no `logLevel`/`logger` option (observed absence; the debug-log middleware in `option/middleware.go` is not a logger option, and what it prints is UNCONFIRMED) | divergence | reproduced; the F18 logging scenarios expect no log line (evidence: [F18](f18-escape-hatches.md) options table, `<PREFIX>_LOG` UNCONFIRMED for Go; [Go output observed, part 2](../03-stainless-reference/go-output-observed-v1-2.md) `option/middleware.go`) |
 | Python | A method's `default_request_options.timeout` applies only while the client's own timeout is the default, so a constructor or `copy` timeout beats it (contract 2 has the method win) | divergence | reproduced (evidence: `A resources/completions.py:387-388@40155da`; [F22 client-core notes](f22-python-client-core.md)) |
+| Python | The idempotency retry key is `stainless-python-retry-<uuid4>`, not the Node prefix | divergence | reproduced; the idempotency scenario expects the Python prefix (evidence: `O _base_client.py:811@b90fe1f`, `I :807@12b6674`, `L :812@a345491`, `A :839`, `OA :866`) |
+| Python | No `log_level` client option: the level is the logger's, set by `<PREFIX>_LOG`, and a request is logged as `Sending HTTP Request: <method> <url>` | divergence | reproduced; the F18 logging scenarios expect that line and the same absences, the query-key scenario with its key redacted in the URL as `api_key=***` (task 415's ruling: `***` stands, UNCONFIRMED), and the conformance driver sets the logger level for `log_level` (evidence: `O _utils/_logs.py:17-25, _base_client.py:1003@b90fe1f`, `L _base_client.py:1004@a345491`) |
+| Python | A status error's message is `Error code: <status> - <body>` (the body as Python prints it), the body text, or `Error code: <status>`; the request ID is the `x-request-id` header, as contract | divergence (message only) | reproduced; `f16-acceptance-2` and `f16-message-forms` expect the Python messages, and `f16-acceptance-2` keeps its request ID (evidence: `O _base_client.py:413-422@b90fe1f`, I and L the same, `P _base_client.py:428-437`; request ID `P _exceptions.py:98,104@5e36cd3`; [F22 conformance gate](f22-python-conformance.md)) |
+| Python | The read timeout is sent as `x-stainless-read-timeout` on every call (the call's own, else the client's 60), and no `x-stainless-timeout` | divergence | reproduced (evidence: `O _base_client.py:452-457@b90fe1f`, `O _constants.py:9`) |
+| Python | A `None` query value or form field is left out, not sent as `key=` or refused | divergence | reproduced (evidence: `O _qs.py:115-127@b90fe1f`, I, L and A the same; `O _base_client.py:531,585-591`) |
+| Python | A form's fields are sent before its files | divergence | reproduced (evidence: `O _base_client.py:518-531@b90fe1f`; httpx 0.28.1 `_multipart.py:244-256`) |
+| Python | `x-stainless-lang` is `python` | divergence | reproduced (evidence: `O _base_client.py:2061@b90fe1f`) |
 | PHP | Timeout is declared but enforced only by the PSR-18 transport | divergence | reproduced, documented |
 | PHP (older output) | Connection errors not retried; `retry-after` HTTP-date sign inverted | **bug** | fixed |
 | C# | Whether a timeout is retried varied by generator vintage | divergence, **UNCONFIRMED** which is canonical | contract (retried) — an exception to rule 2, **pending decision**, because no single Stainless behaviour exists to reproduce |
@@ -6189,6 +6204,64 @@ the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-task
 
 Specs: `client-headers.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
 `python-client-core.process.spec.ts` (on the wire, both Pydantic majors).
+
+<!-- source: 02-spec/f22-python-conformance.md -->
+
+## Python target: the conformance gate (M5a task 425)
+
+Dated notes of gate task 425 (`f22-acceptance-1`, leg 1), kept out of [Python](f22-python.md) to hold that page
+under the 400-line budget. Front matter and `stainless_keys` stay on the main page. Evidence letters: O = OneBusAway
+python-sdk `@b90fe1f`, I = isaacus-python `@12b6674`, L = lithic-python `@a345491`, A = anthropic-sdk-python
+`@40155da`, P = openai-python 2.53.0 `@5e36cd3`.
+
+**Update 2026-11-15 (task 425).** `stainlex conformance --target python` runs green on CPython 3.14.3 with
+Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.ts`).
+
+- **Fixture split (dated ruling of 2026-11-14).** One refused shape refuses a whole fixture, so eight fixtures gained
+  a sibling without the refused shapes: `client-core-static`, `client-quiet-static` (no server variable, no option
+  default, no `acme_version`), `pagination-cursor` (the three cursor schemes), `serialisation-plain` and
+  `serialisation-plain-repeat-dots` (no constant, sent default or header parameter), `streaming-jsonl` (the JSON
+  Lines method only), `uploads-files` and `uploads-files-repeat` (no form body). The scenarios that need none of
+  the refused shapes moved to the sibling, each keeping its id, routes and expectations.
+- **Direction.** The ruling moves the refused-shape scenarios out. The split goes the other way: the original
+  fixtures stay byte-identical, because `go.writer.spec.ts` and several Python specs read `client-core` and
+  `pagination` directly. The TypeScript conformance e2e and the Go loader specs are unchanged and pass.
+- **Re-owned, `notWritten` (ON-65).** 20 scenarios stay on a refused fixture, each with its F22 reason: 2 on
+  `client-core`, 1 on `auth-shared-header`, 6 on `pagination`, 3 on `serialisation`, 1 on `streaming-default`, 5 on
+  `streaming-handlers` and 2 on `uploads`. With the 11 webhook and 4 WebSocket scenarios, `notWritten` is 35.
+- **A new refusal: a sent default.** The writer ignored `x-stainless-useDefault` without a diagnostic (P1). No
+  read of O, I, L, A or P cites a sent default either way, so the Python shape is UNCONFIRMED, and a parameter
+  with one is now refused, "a default sent by x-stainless-useDefault, which no pinned Python SDK shows", as task
+  436 refused the constant. The refusal holds only for a usable default (`isDefaultSent` and a non-null
+  `defaultValue`), the predicate the TypeScript writer sends a default on; a flag with no usable default is written
+  as a plain parameter (fix round 1). By the controller's ruling `f19-acceptance-3-b` is re-owned under ON-65,
+  UNCONFIRMED.
+- **`f16-acceptance-4`, sync.** `notApplicable` for `sync` only (`runVariant`, task 401's field, already in
+  place), `O _base_client.py:1026-1039`.
+- **Driver.** The name map gives `environment` to a client with two or more environments (`L _client.py:140@a345491`)
+  and `idempotency_key` to a client with an idempotency header. A `max_retries` request option runs the call on
+  `client.with_options(...)` (`O README.md:167`, `O _client.py:437`). A file argument of a `FileContent` body is
+  passed as its content alone (`O _types.py:60-77`). Before the first call the driver computes the client's
+  platform headers once (`O _base_client.py:711,2058-2059`): `platform.system()` takes about 190 ms on Windows, which
+  otherwise fell inside the 100 ms `abortAfterMs` window of `f16-acceptance-4`.
+- **Divergences, both Python editions** (on the [F20](f20-target-contract.md) table):
+  - `f16-acceptance-2` and `f16-message-forms`: the status message is `Error code: <status> - <body>`, the body
+    text, or `Error code: <status>` (`O _base_client.py:413-422`, I and L the same, `P _base_client.py:428-437`). Only
+    the message diverges: the runtime's `APIStatusError` carries `request_id` from the `x-request-id` header, as P's
+    does (`P _exceptions.py:98,104@5e36cd3`, fix round 1), so `f16-acceptance-2` keeps its request ID.
+  - `f18-acceptance-5-a`: `x-stainless-lang` is `python` (`O _base_client.py:2061`).
+  - `f12-acceptance-6`: the read timeout is sent as `x-stainless-read-timeout` on every call, the call's own, else
+    the client's `60` (`O _base_client.py:452-457`, `_constants.py:9`).
+  - `f19-query-null-omitted`: a `None` query value sends no pair (`O _qs.py:115-127`, I, L and A the same).
+  - `f15-null-in-form`: a `None` form field sends no part (`O _base_client.py:531,585-591`).
+  - `f15-acceptance-4`: the form fields come before the files (`O _base_client.py:518-531`; httpx 0.28.1
+    `_multipart.py:244-256`).
+- **Counts, per variant.** `sync`: 70 pass, 11 divergence, 5 notApplicable, 35 notWritten, 0 fail. `async`: 71
+  pass, 11 divergence, 4 notApplicable, 35 notWritten, 0 fail. `exceptedRows` is `webhooks`.
+- **The floor (controller ruling).** The gate's `pass + divergence ≥ 101` assumed 15 `notWritten`. ON-65 raises
+  that by the 20 listed rows, and the scenario set is fixed, so the controller reads the floor as every written
+  scenario covered: `121 − 35 − 5 = 81` on `sync` and `121 − 35 − 4 = 82` on `async`. The e2e asserts those counts
+  exactly, with 121 results per variant.
 
 <!-- source: 02-spec/f22-python-notes.md -->
 
@@ -7186,6 +7259,53 @@ The 447 review's minors are done:
 - Go tests now cover the `TimeMarshaler` hook and its `MarshalerError`, `WithSkipCompaction(false)`, and map-key
   overflow.
 - The provenance entries for `indent.go` and `shims/shims.go` carry a note.
+
+### Update, 2026-11-15: the v2 runtime (M5 task 446)
+
+The v2 runtime (`runtime/v2/`) was the skeleton's copy of H. It is now written fresh to H (hypeman-go `8dd4897`):
+`field.go`, `packages/{param,respjson,ssestream}`, `internal/paramutil` and the v2 `apijson`, `apiquery` and
+`apiform`. `internal/encoding/json` (task 447) and `internal/apierror` are unchanged.
+
+**Evidence.** Each file's citation and admission clause is its entry in the provenance manifest:
+- Where A and H are identical, clause (a) applies: most files.
+- H's deltas are clause (b): the `typ` field rename in the encoders and the decoder, and `WithSkipCompaction`
+  (`H packages/param/encoder.go:69,99@8dd4897`).
+- Not shipped:
+  - A's custom-decoder hook (`A internal/apijson/decoder.go:174-190@80df704`), which is A's own;
+  - A's SSE event switch (`A packages/ssestream/ssestream.go:153-175@80df704`), which is single-source. Task 456
+    writes the switch to F14.
+
+  `ssestream.go` is H's: it decodes every event's data (`H packages/ssestream/ssestream.go:152-158@8dd4897`). It keeps
+  H's banner, so it ships with the stainlex header.
+
+**Kept exactly as H has them:**
+- every exported name and signature;
+- the error and panic strings, including the build-time panic on the `indices` query format
+  (`H internal/apiquery/encoder.go:305-306@8dd4897`);
+- the tag options (`omitzero`, `default`, `inline`, `extrafields`);
+- the `respjson.Field` statuses. An undeclared property is recorded with its raw JSON, but is not valid;
+- `guardUnknown`'s constant check (`H internal/apijson/decoder.go:685-687@8dd4897`). It never fires:
+  `reflect.Value.Equal` compares the named constant type with a plain `string`, and values of different types are
+  never equal;
+- the content-type lookup. `ssestream.NewDecoder` looks up the `content-type` header exactly as sent, while
+  `RegisterDecoder` lowercases its key (`H packages/ssestream/ssestream.go:21-42@8dd4897`). A registered decoder is
+  therefore found only when the header is already lowercase;
+- extra fields applied in map order (`H packages/param/encoder.go:51-64@8dd4897`), so two new keys can come out in
+  either order. This is runtime fidelity to H: [P3](../01-principles/principles.md) covers generated files, not
+  request order at run time.
+
+**Written fresh (G20).** The structure is new: one channel stand-in per cache, table-driven primitive decoders, a
+struct-decoder plan, union decoder types, and `reflect.TypeFor` in place of H's `typeFor` shim.
+
+There are two internal differences, neither visible to callers: embedded-field index paths are copied, and struct
+fields are ordered with a stable sort.
+
+**Tests.** Go tests in the runtime tree, which never ship, cover:
+- the `param.Opt` round trip and skip-compaction;
+- `respjson` metadata on a struct shaped like task 448's output;
+- `paramutil` and `ssestream`.
+
+H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
 
 ---
 
@@ -9139,6 +9259,15 @@ No status change.
 No status change.
 **2026-11-14 (task 420 follow-up): executable files on the generated branch. Owner F37 (M6b).** `GeneratedBranchService.commitRootTree` stages the output directory with `git add --all`, which records the executable bit from the file system. That holds on Linux and macOS. On Windows (`core.fileMode` false) git records `100644`, so the Python `scripts/*` that writer-kit marks `isExecutable` lose the bit on the generated branch. Fix: the service stages the flagged files with `git update-index --chmod=+x`, which needs the flagged paths passed down from the writer (an `IOutputFile` list or the paths into `commitRootTree`). Not built. No status change.
 
+**2026-11-14 (M6 task 560): the AST-merge core.** `AstMergeService` settles one conflicted file from its three versions (base: the previous generated commit; ours: the integrated branch; theirs: the new generated commit) through an `IMergeGrammar` port (`parse`, `listDeclarations`, `isImport`), so the core is grammar-agnostic; the TypeScript, Python and Go grammars are tasks 561 to 563, and nothing calls the service yet: the merge chain still sends every conflict to review. Stainless's changelog publishes no method, so every rule below is stainlex's own and UNCONFIRMED against Stainless.
+- **Declarations.** The grammar lists top-level declarations and class or struct members; members are nested by span. A declaration is matched by its key (kind and name), compared byte for byte (whitespace included) as its *unit*: its text plus the whitespace before it. A version that does not parse cleanly, holds a NUL character, has two siblings sharing a key (overloads, several Go `init`s) or two spans that overlap without nesting leaves the file unresolved.
+- **The 3-way rule, per declaration.** A side that alone changed it wins; an identical change is taken once; one side deleting it while the other left it alone deletes it; a delete on one side and an edit on the other, or an addition on both sides with different text, is a conflict. A declaration both sides changed differently is settled one level down (its members), keeping its own text and the whitespace before it from the side that alone changed them; a declaration with no members changed differently on both sides is a conflict.
+- **Text outside declarations, and order.** A scope's own text (a class header and braces, the file's statements and comments) and the place of every declaration all three versions have are compared together. A side that alone changed them gives the skeleton the other side's settled declarations are spliced into; ours is preferred when neither changed them. Both changing them differently is a conflict.
+- **Imports are a set within a run of imports.** In that comparison a shared import counts by its place among the other text, not by which import it is, so moving an import across a statement is a change but reordering a run of imports is not. The skeleton keeps its import order, so the other side's order of the shared imports must be the base's or the skeleton's; otherwise it is a conflict, never a silent revert. Otherwise imports follow the per-declaration rule, which unions imports added on each side; how finely an import is keyed (per statement, per module, per name) is each grammar's choice.
+- **Placement.** A declaration only the non-skeleton side added is placed by its *anchor*: right after the nearest preceding sibling (in its own side's order) that the skeleton has, or, when none precedes it, right before the nearest following one. It is placed only when, on its own side, nothing lies between it and its anchor but whitespace and declarations the skeleton lacks, and the skeleton's text beside the anchor (up to the next declaration the base also has) is the base's text there, so the skeleton added nothing where it lands. Otherwise it is a conflict, because placing it could move it across a statement or comment (which can change import-time order). The result is spliced from the original text, never re-printed.
+- **Position, the guard of record.** These placement rules are a first filter; the decision is an invariant checked on the result. In each scope, every run of text outside declarations that holds more than whitespace is a *statement*, known by its text and its occurrence among equal texts. A container's leading gap (its header and any statements before its first member) and trailing gap (statements after its last member and its footer) are statements too, each by its whole text, because the port gives no boundary between a header and the body statements after it; so when one side changes a container's header or footer, a declaration the other side added beside that edge is refused (a review, never lost code). A declaration's or import's *segment* is the pair of statements around it. The result is accepted only when every declaration and import sits in the segment both sides agree on (the side that alone changed it against the base, or alone added it, decides; a segment both changed differently is refused), and the statements come in the order the side that alone changed it gave. **Order among declarations (2026-11-15, follow-up 560-C1):** the result is also accepted only when every pair of declarations in a scope comes in the order the side that alone changed that pair's order gave, or the side that alone added one of the two. A pair the two sides ordered differently is refused. A pair no side holds both of, one added on each side, is free. Two imports are exempt, because a run of imports is a set. Placement keeps an added declaration beside its anchor, so without this rule a skeleton that moved a shared declaration across it resolved with custom code above a definition it depends on: `class Mine(Base)` above `class Base`, `foo = wrap(foo)` above `def foo`, a class-body `alias = base` above `def base` (a `NameError` in Python, a TDZ error in TypeScript). A reorder by one side alone still resolves. The accepted cost is that a declaration the other side added is refused (a review, never moved code) when the skeleton's reorder crosses it. An added declaration therefore keeps its place relative to the statements and the shared declarations around it, and a skeleton that moves a statement or a neighbour across it leaves the file unresolved. A statement one side edited is a new statement there, so a declaration the other side added beside it is refused too (a review, never lost code).
+- **The safety rule**, checked on the result alone. It must re-parse with no `ERROR` node and keep each side's text for every declaration that side changed, drop every declaration either side deleted, and keep every declaration both sides agree on. Otherwise the file is returned unresolved, so a gap in the rules costs a review, never custom code (P5). Where a declaration sits relative to text outside declarations is the position invariant's to check (above). Each resolved file raises `Repo/SemanticMergeApplied` (Note), naming the file and the qualified names of the declarations it settled, or saying that only its text outside declarations was merged. The service returns a verdict, `resolved`, `inputRejected` (a version could not be outlined), `conflict` or `unsafeResult` (the safety rule or the position invariant failed), with the merged text only when resolved. No status change.
+
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
 ## F38 — Versioning, changelog and release PRs
@@ -9256,6 +9385,29 @@ Stainlex reads and writes `release-please-config.json`, `.release-please-manifes
 - **Newline.** The observed page says the manifest has no trailing newline in most repos. Rebuilt against the pinned SHA-256 values, `knock-go`, `anthropic-sdk-go` and `isaacus-typescript` have one and the others do not, and `isaacus-typescript`'s config has one too. Stainlex keeps whichever a file has.
 - **`extra-files`.** The updater sources are now pinned at `ea20bc26` (`src/updaters/generic.ts`, `generic-json.ts`, `generic-yaml.ts`, `composite.ts`, `src/util/json-stringify.ts`) and stainlex follows them. A path entry goes to `Generic`: the first version number on a line with `x-release-please-version`, or on each line from `x-release-please-start-version` to `x-release-please-end`, is replaced (`updaters/generic.ts:19-27`, `:155-190`); the content is split on CRLF or LF line ends and joined with LF; a file with no such marker comes back unchanged with no error, and stainlex raises `Release/ExtraFileNotUpdated` (Warning). An object entry `{type: json, path, jsonpath: $.version}` goes to `GenericJson`: the first version number inside the root `version` string is replaced and the body is re-indented by `JSON.stringify` (`updaters/generic-json.ts:37-58`, `util/json-stringify.ts:17-26`). A `.yml` path also goes to `GenericYaml` first (`strategies/base.ts:486-494`), which changes nothing when the file has no root `version` string (`updaters/generic-yaml.ts:63-79`): a `.yml` whose root mapping (block or flow style, quoted key or not) has a string `version` is refused. A string naming a `.json`, `.yaml`, `.toml` or `.xml` file, any other object type or `jsonpath`, and a config with more than one package are `Release/UnsupportedOption`, since none is observed. Still UNCONFIRMED: the indent `detect-indent` finds in a file that is not uniformly indented (its source is not pinned), and the marker scopes `major`, `minor`, `patch`, `date` and `version-date`, which are left unchanged.
 - **`bump-patch-for-minor-pre-major`.** Both `true` and `false` are accepted: F38 lists the field, the observed page records `true` in `anthropic-sdk-python`'s history, and `VersionRulesService` implements both. The observed page's line that keeps `true` as `Release/UnsupportedOption` is superseded (controller ruling, 2026-11-13).
+
+### Update, 2026-11-14: the changelog writer (M6b task 573)
+
+`ChangelogWriterService` writes one release's `CHANGELOG.md` section. The text above is left as written. Where it differs, this note governs.
+
+- **Oracle.** The cache pins no commit messages, only each fixture's `CHANGELOG.md` (hash-checked against `reference.json`). The spec reads each release section back into commits (type from the group, scope, subject, full hash from the link, pull-request number) and checks that the writer reproduces the section byte for byte, the date coming through `IClock`. It therefore proves the rendering (order, spacing, links, escaping, heading), not the grouping, which the replay takes from the file. All 21 newest releases of the seven histories match, and so does every release of the seven that can be replayed. Twelve cannot: four `anthropic-*` releases carry a `, closes #N` after an entry, and eight `anthropic-sdk-python` releases (0.3.4 to 0.3.11) predate Stainless and use release-please's own heading. release-please itself is dropped (it fails pnpm `trustPolicy`), so there is no second oracle.
+- **Sort within a group.** Entries sort by the lower-cased text `scope` followed by `subject` with nothing between, so `isaacus-typescript` 0.12.0's `mcpb:` entry falls between two `mcp:` ones and an unscoped `improve` falls between `client:` and `sdk:`. This is fitted to the fixtures: the writer's source is not pinned, so the rule is a stainlex reading (UNCONFIRMED beyond them).
+- **Spacing.** One blank line between the breaking list and the first group, two between groups; the breaking list comes first, its notes carry no commit link, and a note whose commit is of a hidden type appears with no group entry (`anthropic-sdk-python` 0.39.0).
+- **UNCONFIRMED.** The time zone of the heading's date (UTC here); the order of entries that compare equal and of breaking notes, which follows the input order (the cache holds no git order); a type in no section is left out; a first release has no compare line; a continuation line of a breaking footer is written as the parser gave it; a `#N` in a subject is linked to the repository's issue page, which matches the observed entries while the preset's source is not pinned.
+
+**Note, 2026-11-14 (M6b task 577): the maturity ladder in `release status`.** `MaturityLadderService` places an SDK on the ladder from the lint pass's findings after `diagnostics.ignored`: alpha with any Error or Fatal, `0.0.x` with any Warning, `0.x` with any Note, `1.0.0` when none remain. UNCONFIRMED (the publish docs were not re-fetched): that "unacknowledged" means "not suppressed by `diagnostics.ignored`", and that a Fatal counts as an Error. The release config's own findings (`Release/UnsupportedOption`) count too. `ConventionalCommitService.listCommitsSince` now returns each commit with its full hash, which the changelog links.
+
+### Update, 2026-11-14: the release PR and the title override (M6b task 575)
+
+`ReleasePullRequestService` keeps the release PR. The text above is left as written. Where it differs, this note governs.
+
+- **Two steps.** A forge opens a PR only from a branch that exists, so `planPullRequest` decides the version and renders the head branch's `CHANGELOG.md`, `.release-please-manifest.json` and `extra-files` at it, the caller commits and pushes them, and `publishPullRequest` opens or updates the PR. Committing and pushing the branch belongs to the action's `release` mode (M6 design §3.2.7).
+- **Head branch.** An existing `release-please--branches--<release branch>--*` branch is reused (the first in ordinal order), else `release-please--branches--<release branch>--changes--next`, observed for `main` only; another base is UNCONFIRMED. The `releaseBranchPrefix` constant moved from `@stainlex/migrate` to `@stainlex/release`, which migrate imports.
+- **Body.** `pull-request-header`, `---`, the changelog section (observed order, [release workflow observed](../03-stainless-reference/release-workflow-observed-v1.md) §3), then a `### Detected breaking changes` list of `symbol: reason`, then a hidden `<!-- stainlex:computed-version X -->` line. Spacing, the break list and the hidden line are stainlex's (UNCONFIRMED). Stainless's footer is not reproduced.
+- **Title override.** A title whose version differs from the hidden line's was edited by a person. A valid version above the manifest's wins and stays on later runs; a title that does not fit `pull-request-title-pattern`, is not a semantic version, or is not above the manifest's version (equal included) raises `Release/TitleVersionInvalid` (Error), and the computed version is kept. A kept override below the version the commits now ask for (say `1.4.0` after a later break computes `2.0.0`) is still released, as the person's choice, with `Release/TitleVersionBelowComputed` (Warning) naming the PR and both versions. How Stainless detected an edit is UNCONFIRMED.
+- **A missing hidden line is never read as an edit.** The computed version is released and `Release/ComputedVersionMarkerMissing` (Warning) names the PR and says any title override was dropped. The changelog heading cannot tell a person's edit from stainlex's own earlier render, so it is not consulted, and a later break always ships at its computed version. Putting the line back or editing the title again re-applies an override.
+- **Extra files.** A file `extra-files` lists that the caller does not supply raises `Release/ExtraFileMissing` (Error), and nothing is planned, so no PR opens with it unbumped. A supplied file the config does not list raises `Release/ExtraFileNotListed` (Note) and is left out.
+- **Reviewers.** On every publish, the `codeflow.reviewers` the PR does not already ask are requested, so a request that failed after the PR opened is retried. GitHub drops a reviewer from `requested_reviewers` once they review, so that person is asked again on the next run (UNCONFIRMED whether Stainless did); the local host lists no reviewers, so it prints its "not asked" line on every run (UNCONFIRMED, no Stainless counterpart). The mapping to `.github/CODEOWNERS` noted on 2026-11-11 stays UNCONFIRMED.
 
 <!-- source: 02-spec/f39-publishing.md -->
 
@@ -9490,6 +9642,8 @@ packages with a CI action that runs the local pipeline ([P8](../01-principles/pr
 3. `fail_on: warning` fails the job when the PR introduces a Warning; `fail_on: never` never fails it.
 4. A PR from a fork gets a preview comment without the build job holding any write token.
 5. After merge, `generated` and `next` receive the commit message as edited in the comment.
+
+**Note (2026-11-15, M6 task 587, coordinator ruling).** A target whose preview artefact cannot be packed (the npm tarball, the Python wheel and sdist, or the Go module commit) raises `Action/ArtefactPackFailed` at Error severity. A preview that cannot offer its install command is a failed preview, so under the default `fail_on: error` the job fails. A workflow that accepts previews without artefacts relaxes it through `fail_on`. This is stainlex's own choice. The acceptance criteria are unchanged.
 
 ---
 
@@ -10020,6 +10174,8 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
 **Note, 2026-11-14 (M7 task 619): `adopt --spec --config`, `--config-repo`, `--transformed-spec`.** `adopt` reads its candidate inputs from the global `--spec` and `--config`, given together (one without the other is a usage error, exit `2`, `stainlex.adoptCandidate`), and adds `--config-repo <path>` and `--transformed-spec <path>` for rungs 4 and 5 of the input-pinning ladder; either naming a path that does not exist is a usage error naming it (exit `2`, `stainlex.adoptInputPath`). It prints one `Inputs, rung N:` line per rung. Unpinned inputs raise `Adoption/InputsUnpinned` (Error) and a hash or count disagreement `Adoption/InputHashMismatch` (Error), so a run with no `--spec` and `--config` now exits `1`, unless a reasoned `diagnostics.ignored` entry in the candidate config suppresses `Adoption/InputsUnpinned`. Details in [F46](f46-stainless-migration.md).
 
 **Note, 2026-11-14 (M7 task 620): `adopt`'s scratch clone.** `adopt` makes its scratch clone at `.stainlex/adopt/<repo-name>/` under where stainlex was run and writes T1 there, printing a `Regeneration:` line; the repository itself is never written. An existing scratch clone, or running from inside the repository being adopted or the `--config-repo` repository, is `AdoptionWorkspaceUnavailableException` (`adoptionWorkspaceUnavailable`, exit `2`). Delete the scratch clone to roll a run back before `--push`. Details in [F46](f46-stainless-migration.md).
+
+**Note, 2026-11-14 (M6b task 577): `release status`.** `stainlex release status` replaces the `release` stub. Offline, from the local repository, it prints the root package's manifest version, the next version, the changelog section the next release would add, and the maturity-ladder rung with the counts behind it; the findings behind the rung go to stderr. It lints the config and spec to get them, so a missing config or spec fails as `lint` does. The commits run from the tag of the manifest's version (`v` per `include-v-in-tag`) to `HEAD` (UNCONFIRMED choice), and the compare link's address is the `origin` remote's (a repository with none is `releaseRepositoryUrl`, exit `2`; a tag the clone lacks surfaces as the repo package's revision-not-found error). With no manifest the next version is `0.1.0-alpha.1` and the preview is its heading alone. It honours the global `--fail-on` as `lint` does: a finding at or above the threshold exits `1` after the output is printed (default `error`). `--format json` prints a document of its own, registered in `schema --result` without a `schemaVersion` bump. Details in [F38](f38-versioning-and-release.md).
 
 <!-- source: 02-spec/f43-studio.md -->
 

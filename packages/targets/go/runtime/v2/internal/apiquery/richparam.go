@@ -1,19 +1,25 @@
 package apiquery
 
 import (
-	"stainlex.invalid/runtime/packages/param"
 	"reflect"
+
+	"stainlex.invalid/runtime/packages/param"
 )
 
+// newRichFieldTypeEncoder encodes a [param.Opt]: its value when it holds one,
+// the text null when it is null, and nothing when it is omitted.
 func (e *encoder) newRichFieldTypeEncoder(t reflect.Type) encoderFunc {
-	f, _ := t.FieldByName("Value")
-	enc := e.typeEncoder(f.Type)
+	valueField, _ := t.FieldByName("Value")
+	encodeValue := e.typeEncoder(valueField.Type)
 	return func(key string, value reflect.Value) ([]Pair, error) {
-		if opt, ok := value.Interface().(param.Optional); ok && opt.Valid() {
-			return enc(key, value.FieldByIndex(f.Index))
-		} else if ok && param.IsNull(opt) {
+		option, isOptional := value.Interface().(param.Optional)
+		switch {
+		case isOptional && option.Valid():
+			return encodeValue(key, value.FieldByIndex(valueField.Index))
+		case isOptional && param.IsNull(option):
 			return []Pair{{key, "null"}}, nil
+		default:
+			return nil, nil
 		}
-		return nil, nil
 	}
 }

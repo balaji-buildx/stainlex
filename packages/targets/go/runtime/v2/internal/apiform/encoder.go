@@ -16,33 +16,36 @@ import (
 	"stainlex.invalid/runtime/packages/param"
 )
 
-var encoders sync.Map // map[encoderEntry]encoderFunc
+// encoders caches one encoderFunc per encoderEntry.
+var encoders sync.Map
 
+var (
+	timeType       = reflect.TypeFor[time.Time]()
+	readerType     = reflect.TypeFor[io.Reader]()
+	optionalType   = reflect.TypeFor[param.Optional]()
+	paramUnionType = reflect.TypeFor[param.APIUnion]()
+)
+
+// Marshal writes params as the parts of a multipart form, with arrays in the
+// comma format.
 func Marshal(value any, writer *multipart.Writer) error {
-	e := &encoder{
-		dateFormat: time.RFC3339,
-		arrayFmt:   "comma",
-	}
-	return e.marshal(value, writer)
+	return (&encoder{dateFormat: time.RFC3339, arrayFmt: "comma"}).marshal(value, writer)
 }
 
+// MarshalRoot is [Marshal] for the params at the root of a request.
 func MarshalRoot(value any, writer *multipart.Writer) error {
-	e := &encoder{
-		root:       true,
-		dateFormat: time.RFC3339,
-		arrayFmt:   "comma",
-	}
-	return e.marshal(value, writer)
+	return (&encoder{dateFormat: time.RFC3339, arrayFmt: "comma", root: true}).marshal(value, writer)
 }
 
+// MarshalWithSettings is [Marshal] with arrays, and the keys of nested
+// objects, written in arrayFormat: "comma", "repeat", "brackets",
+// "indices:dots" or "indices:brackets".
 func MarshalWithSettings(value any, writer *multipart.Writer, arrayFormat string) error {
-	e := &encoder{
-		arrayFmt:   arrayFormat,
-		dateFormat: time.RFC3339,
-	}
-	return e.marshal(value, writer)
+	return (&encoder{dateFormat: time.RFC3339, arrayFmt: arrayFormat}).marshal(value, writer)
 }
 
+// encoder is the state an encoder is built with: the array format, the date
+// format the last `format` tag chose, and whether the value is the root.
 type encoder struct {
 	arrayFmt   string
 	dateFormat string
@@ -51,6 +54,8 @@ type encoder struct {
 
 type encoderFunc func(key string, value reflect.Value, writer *multipart.Writer) error
 
+// encoderField is one struct field to encode: its tag, its encoder, and its
+// index path from the struct.
 type encoderField struct {
 	tag parsedStructTag
 	fn  encoderFunc
@@ -65,143 +70,112 @@ type encoderEntry struct {
 }
 
 func (e *encoder) marshal(value any, writer *multipart.Writer) error {
-	val := reflect.ValueOf(value)
-	if !val.IsValid() {
+	reflected := reflect.ValueOf(value)
+	if !reflected.IsValid() {
 		return nil
 	}
-	typ := val.Type()
-	enc := e.typeEncoder(typ)
-	return enc("", val, writer)
+	return e.typeEncoder(reflected.Type())("", reflected, writer)
 }
 
+// typeEncoder returns the encoder of a type, building it once. A recursive
+// type meets its own entry while it is being built, and gets a stand-in that
+// waits for the finished encoder.
 func (e *encoder) typeEncoder(t reflect.Type) encoderFunc {
-	entry := encoderEntry{
-		typ:        t,
-		dateFormat: e.dateFormat,
-		arrayFmt:   e.arrayFmt,
-		root:       e.root,
+	entry := encoderEntry{typ: t, dateFormat: e.dateFormat, arrayFmt: e.arrayFmt, root: e.root}
+	if cached, ok := encoders.Load(entry); ok {
+		return cached.(encoderFunc)
 	}
-
-	if fi, ok := encoders.Load(entry); ok {
-		return fi.(encoderFunc)
+	built := make(chan struct{})
+	var finished encoderFunc
+	standIn := encoderFunc(func(key string, value reflect.Value, writer *multipart.Writer) error {
+		<-built
+		return finished(key, value, writer)
+	})
+	if cached, loaded := encoders.LoadOrStore(entry, standIn); loaded {
+		return cached.(encoderFunc)
 	}
-
-	// To deal with recursive types, populate the map with an
-	// indirect func before we build it. This type waits on the
-	// real func (f) to be ready and then calls it. This indirect
-	// func is only used for recursive types.
-	var (
-		wg sync.WaitGroup
-		f  encoderFunc
-	)
-	wg.Add(1)
-	fi, loaded := encoders.LoadOrStore(entry, encoderFunc(func(key string, v reflect.Value, writer *multipart.Writer) error {
-		wg.Wait()
-		return f(key, v, writer)
-	}))
-	if loaded {
-		return fi.(encoderFunc)
-	}
-
-	// Compute the real encoder and replace the indirect func with it.
-	f = e.newTypeEncoder(t)
-	wg.Done()
-	encoders.Store(entry, f)
-	return f
+	finished = e.newTypeEncoder(t)
+	close(built)
+	encoders.Store(entry, finished)
+	return finished
 }
 
 func (e *encoder) newTypeEncoder(t reflect.Type) encoderFunc {
-	if t.ConvertibleTo(reflect.TypeOf(time.Time{})) {
+	if t.ConvertibleTo(timeType) {
 		return e.newTimeTypeEncoder()
 	}
-	if t.Implements(reflect.TypeOf((*io.Reader)(nil)).Elem()) {
-		return e.newReaderTypeEncoder()
+	if t.Implements(readerType) {
+		return encodeReader
 	}
 	e.root = false
 	switch t.Kind() {
 	case reflect.Pointer:
-		inner := t.Elem()
-
-		innerEncoder := e.typeEncoder(inner)
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			if !v.IsValid() || v.IsNil() {
-				return nil
-			}
-			return innerEncoder(key, v.Elem(), writer)
-		}
+		return e.newPointerEncoder(t)
 	case reflect.Struct:
 		return e.newStructTypeEncoder(t)
 	case reflect.Slice, reflect.Array:
 		return e.newArrayTypeEncoder(t)
 	case reflect.Map:
-		return e.newMapEncoder(t)
+		return e.newMapEncoder()
 	case reflect.Interface:
 		return e.newInterfaceEncoder()
 	default:
-		return e.newPrimitiveTypeEncoder(t)
+		return newPrimitiveTypeEncoder(t)
 	}
 }
 
-func (e *encoder) newPrimitiveTypeEncoder(t reflect.Type) encoderFunc {
+// newPointerEncoder encodes what a pointer points at; a nil pointer is left
+// out.
+func (e *encoder) newPointerEncoder(t reflect.Type) encoderFunc {
+	pointee := e.typeEncoder(t.Elem())
+	return func(key string, value reflect.Value, writer *multipart.Writer) error {
+		if !value.IsValid() || value.IsNil() {
+			return nil
+		}
+		return pointee(key, value.Elem(), writer)
+	}
+}
+
+// newPrimitiveTypeEncoder writes a primitive as one text field.
+func newPrimitiveTypeEncoder(t reflect.Type) encoderFunc {
+	var format func(value reflect.Value) string
 	switch t.Kind() {
-	// Note that we could use `gjson` to encode these types but it would complicate our
-	// code more and this current code shouldn't cause any issues
 	case reflect.String:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			return writer.WriteField(key, v.String())
-		}
+		format = reflect.Value.String
 	case reflect.Bool:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			if v.Bool() {
-				return writer.WriteField(key, "true")
-			}
-			return writer.WriteField(key, "false")
-		}
+		format = func(value reflect.Value) string { return strconv.FormatBool(value.Bool()) }
 	case reflect.Int, reflect.Int16, reflect.Int32, reflect.Int64:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			return writer.WriteField(key, strconv.FormatInt(v.Int(), 10))
-		}
+		format = func(value reflect.Value) string { return strconv.FormatInt(value.Int(), 10) }
 	case reflect.Uint, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			return writer.WriteField(key, strconv.FormatUint(v.Uint(), 10))
-		}
-	case reflect.Float32:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			return writer.WriteField(key, strconv.FormatFloat(v.Float(), 'f', -1, 32))
-		}
-	case reflect.Float64:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			return writer.WriteField(key, strconv.FormatFloat(v.Float(), 'f', -1, 64))
-		}
+		format = func(value reflect.Value) string { return strconv.FormatUint(value.Uint(), 10) }
+	case reflect.Float32, reflect.Float64:
+		bitSize := t.Bits()
+		format = func(value reflect.Value) string { return strconv.FormatFloat(value.Float(), 'f', -1, bitSize) }
 	default:
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
+		return func(string, reflect.Value, *multipart.Writer) error {
 			return fmt.Errorf("unknown type received at primitive encoder: %s", t.String())
 		}
 	}
+	return func(key string, value reflect.Value, writer *multipart.Writer) error {
+		return writer.WriteField(key, format(value))
+	}
 }
 
+// newArrayTypeEncoder writes an array by the array format: the comma format
+// joins the items' printed values into one field, and an empty array writes
+// none; the other formats write each item under its own key.
 func (e *encoder) newArrayTypeEncoder(t reflect.Type) encoderFunc {
-	itemEncoder := e.typeEncoder(t.Elem())
-	keyFn := e.arrayKeyEncoder()
+	encodeItem := e.typeEncoder(t.Elem())
 	if e.arrayFmt == "comma" {
-		return func(key string, v reflect.Value, writer *multipart.Writer) error {
-			if v.Len() == 0 {
-				return nil
-			}
-			elements := make([]string, v.Len())
-			for i := 0; i < v.Len(); i++ {
-				elements[i] = fmt.Sprint(v.Index(i).Interface())
-			}
-			return writer.WriteField(key, strings.Join(elements, ","))
-		}
+		return encodeCommaArray
 	}
-	return func(key string, v reflect.Value, writer *multipart.Writer) error {
-		if keyFn == nil {
+	itemKey := e.arrayKeyEncoder()
+	return func(key string, value reflect.Value, writer *multipart.Writer) error {
+		if itemKey == nil {
 			return fmt.Errorf("apiform: unsupported array format")
 		}
-		for i := 0; i < v.Len(); i++ {
-			err := itemEncoder(keyFn(key, i), v.Index(i), writer)
-			if err != nil {
+		for i := 0; i < value.Len(); i++ {
+			if err := encodeItem(itemKey(key, i), value.Index(i), writer); err != nil {
 				return err
 			}
 		}
@@ -209,137 +183,181 @@ func (e *encoder) newArrayTypeEncoder(t reflect.Type) encoderFunc {
 	}
 }
 
+// encodeCommaArray writes an array's items, printed with fmt, as one field
+// of comma-separated values.
+func encodeCommaArray(key string, value reflect.Value, writer *multipart.Writer) error {
+	if value.Len() == 0 {
+		return nil
+	}
+	items := make([]string, value.Len())
+	for i := range items {
+		items[i] = fmt.Sprint(value.Index(i).Interface())
+	}
+	return writer.WriteField(key, strings.Join(items, ","))
+}
+
+// arrayKeyEncoder is the key each item of an array is written under, by the
+// array format, or nil for a format it does not know.
+func (e encoder) arrayKeyEncoder() func(string, int) string {
+	switch e.arrayFmt {
+	case "comma", "repeat":
+		return func(key string, _ int) string { return key }
+	case "brackets":
+		return func(key string, _ int) string { return key + "[]" }
+	case "indices:dots":
+		return func(key string, index int) string { return joinKey(key, strconv.Itoa(index), ".", "") }
+	case "indices:brackets":
+		return func(key string, index int) string { return joinKey(key, strconv.Itoa(index), "[", "]") }
+	default:
+		return nil
+	}
+}
+
+// objKeyEncoder is the key a nested object's member is written under:
+// `parent[child]` in the brackets format, `parent.child` otherwise, and the
+// member's own name at the root.
+func (e encoder) objKeyEncoder(parent string) func(string) string {
+	if e.arrayFmt == "brackets" {
+		return func(child string) string { return joinKey(parent, child, "[", "]") }
+	}
+	return func(child string) string { return joinKey(parent, child, ".", "") }
+}
+
+// joinKey writes child under parent between open and closing, or child alone
+// when there is no parent.
+func joinKey(parent string, child string, open string, closing string) string {
+	if parent == "" {
+		return child
+	}
+	return parent + open + child + closing
+}
+
+// structPlan is the encoders of a struct's fields, and of its extra-fields
+// map when it has one.
+type structPlan struct {
+	fields []encoderField
+	extras *encoderField
+}
+
+// newStructTypeEncoder writes a struct's fields in order of their names, then
+// its extra fields. An [param.Opt] and a param union have encoders of their
+// own.
 func (e *encoder) newStructTypeEncoder(t reflect.Type) encoderFunc {
-	if t.Implements(reflect.TypeOf((*param.Optional)(nil)).Elem()) {
+	if t.Implements(optionalType) {
 		return e.newRichFieldTypeEncoder(t)
 	}
-
-	for i := 0; i < t.NumField(); i++ {
-		if t.Field(i).Type == paramUnionType && t.Field(i).Anonymous {
-			return e.newStructUnionTypeEncoder(t)
-		}
+	if embedsParamUnion(t) {
+		return e.newStructUnionTypeEncoder(t)
 	}
-
-	encoderFields := []encoderField{}
-	extraEncoder := (*encoderField)(nil)
-
-	// This helper allows us to recursively collect field encoders into a flat
-	// array. The parameter `index` keeps track of the access patterns necessary
-	// to get to some field.
-	var collectEncoderFields func(r reflect.Type, index []int)
-	collectEncoderFields = func(r reflect.Type, index []int) {
-		for i := 0; i < r.NumField(); i++ {
-			idx := append(index, i)
-			field := t.FieldByIndex(idx)
-			if !field.IsExported() {
-				continue
-			}
-			// If this is an embedded struct, traverse one level deeper to extract
-			// the field and get their encoders as well.
-			if field.Anonymous {
-				collectEncoderFields(field.Type, idx)
-				continue
-			}
-			// If json tag is not present, then we skip, which is intentionally
-			// different behavior from the stdlib.
-			ptag, ok := parseFormStructTag(field)
-			if !ok {
-				continue
-			}
-			// We only want to support unexported field if they're tagged with
-			// `extras` because that field shouldn't be part of the public API. We
-			// also want to only keep the top level extras
-			if ptag.extras && len(index) == 0 {
-				extraEncoder = &encoderField{ptag, e.typeEncoder(field.Type.Elem()), idx}
-				continue
-			}
-			if ptag.name == "-" || ptag.name == "" {
-				continue
-			}
-
-			dateFormat, ok := parseFormatStructTag(field)
-			oldFormat := e.dateFormat
-			if ok {
-				switch dateFormat {
-				case "date-time":
-					e.dateFormat = time.RFC3339
-				case "date":
-					e.dateFormat = "2006-01-02"
-				}
-			}
-
-			var encoderFn encoderFunc
-			if ptag.omitzero {
-				typeEncoderFn := e.typeEncoder(field.Type)
-				encoderFn = func(key string, value reflect.Value, writer *multipart.Writer) error {
-					if value.IsZero() {
-						return nil
-					}
-					return typeEncoderFn(key, value, writer)
-				}
-			} else if ptag.defaultValue != nil {
-				typeEncoderFn := e.typeEncoder(field.Type)
-				encoderFn = func(key string, value reflect.Value, writer *multipart.Writer) error {
-					if value.IsZero() {
-						return typeEncoderFn(key, reflect.ValueOf(ptag.defaultValue), writer)
-					}
-					return typeEncoderFn(key, value, writer)
-				}
-			} else {
-				encoderFn = e.typeEncoder(field.Type)
-			}
-			encoderFields = append(encoderFields, encoderField{ptag, encoderFn, idx})
-			e.dateFormat = oldFormat
-		}
-	}
-	collectEncoderFields(t, []int{})
-
-	// Ensure deterministic output by sorting by lexicographic order
-	sort.Slice(encoderFields, func(i, j int) bool {
-		return encoderFields[i].tag.name < encoderFields[j].tag.name
+	plan := &structPlan{}
+	e.planStructFields(t, plan, nil)
+	// A stable sort keeps two fields of one name in their declared order.
+	sort.SliceStable(plan.fields, func(i, j int) bool {
+		return plan.fields[i].tag.name < plan.fields[j].tag.name
 	})
-
 	return func(key string, value reflect.Value, writer *multipart.Writer) error {
-		keyFn := e.objKeyEncoder(key)
-		for _, ef := range encoderFields {
-			field := value.FieldByIndex(ef.idx)
-			err := ef.fn(keyFn(ef.tag.name), field, writer)
-			if err != nil {
+		memberKey := e.objKeyEncoder(key)
+		for _, field := range plan.fields {
+			if err := field.fn(memberKey(field.tag.name), value.FieldByIndex(field.idx), writer); err != nil {
 				return err
 			}
 		}
-
-		if extraEncoder != nil {
-			err := e.encodeMapEntries(key, value.FieldByIndex(extraEncoder.idx), writer)
-			if err != nil {
-				return err
-			}
+		if plan.extras == nil {
+			return nil
 		}
-
-		return nil
+		return e.encodeMapEntries(key, value.FieldByIndex(plan.extras.idx), writer)
 	}
 }
 
-var paramUnionType = reflect.TypeOf((*param.APIUnion)(nil)).Elem()
+// embedsParamUnion reports whether a struct is a param union: it embeds
+// [param.APIUnion].
+func embedsParamUnion(t reflect.Type) bool {
+	for i := 0; i < t.NumField(); i++ {
+		if field := t.Field(i); field.Anonymous && field.Type == paramUnionType {
+			return true
+		}
+	}
+	return false
+}
 
-func (e *encoder) newStructUnionTypeEncoder(t reflect.Type) encoderFunc {
-	var fieldEncoders []encoderFunc
+// planStructFields adds the encoders of a struct's fields to plan, through
+// embedded structs. Only exported fields with a named `form` or `json` tag
+// are written; the extra-fields map counts only at the top level.
+func (e *encoder) planStructFields(t reflect.Type, plan *structPlan, parent []int) {
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
-		if field.Type == paramUnionType && field.Anonymous {
-			fieldEncoders = append(fieldEncoders, nil)
+		// Each field gets its own copy of the path: a shared backing array
+		// would let a field three embeddings deep overwrite its sibling's path.
+		index := append(append([]int{}, parent...), i)
+		if !field.IsExported() {
 			continue
 		}
-		fieldEncoders = append(fieldEncoders, e.typeEncoder(field.Type))
+		if field.Anonymous {
+			e.planStructFields(field.Type, plan, index)
+			continue
+		}
+		tag, ok := parseFormStructTag(field)
+		switch {
+		case !ok:
+		case tag.extras && len(parent) == 0:
+			plan.extras = &encoderField{tag, e.typeEncoder(field.Type.Elem()), index}
+		case tag.name != "-" && tag.name != "":
+			plan.fields = append(plan.fields, encoderField{tag, e.fieldEncoder(field, tag), index})
+		}
 	}
+}
 
-	return func(key string, value reflect.Value, writer *multipart.Writer) error {
-		for i := 0; i < t.NumField(); i++ {
-			if value.Field(i).Type() == paramUnionType {
-				continue
+// fieldEncoder builds a field's encoder under the date format its `format`
+// tag names, and leaves the encoder's own format as it was. An `omitzero`
+// field writes nothing when zero; otherwise a zero field with a `default`
+// tag writes the default.
+func (e *encoder) fieldEncoder(field reflect.StructField, tag parsedStructTag) encoderFunc {
+	previous := e.dateFormat
+	defer func() { e.dateFormat = previous }()
+	if format, ok := parseFormatStructTag(field); ok {
+		switch format {
+		case "date-time":
+			e.dateFormat = time.RFC3339
+		case "date":
+			e.dateFormat = "2006-01-02"
+		}
+	}
+	encode := e.typeEncoder(field.Type)
+	switch {
+	case tag.omitzero:
+		return func(key string, value reflect.Value, writer *multipart.Writer) error {
+			if value.IsZero() {
+				return nil
 			}
-			if !value.Field(i).IsZero() {
-				return fieldEncoders[i](key, value.Field(i), writer)
+			return encode(key, value, writer)
+		}
+	case tag.defaultValue != nil:
+		defaultValue := reflect.ValueOf(tag.defaultValue)
+		return func(key string, value reflect.Value, writer *multipart.Writer) error {
+			if value.IsZero() {
+				return encode(key, defaultValue, writer)
+			}
+			return encode(key, value, writer)
+		}
+	default:
+		return encode
+	}
+}
+
+// newStructUnionTypeEncoder writes a param union as its first variant field
+// that is set; a union with none set is an error.
+func (e *encoder) newStructUnionTypeEncoder(t reflect.Type) encoderFunc {
+	variants := make([]encoderFunc, t.NumField())
+	for i := range variants {
+		if field := t.Field(i); !field.Anonymous || field.Type != paramUnionType {
+			variants[i] = e.typeEncoder(field.Type)
+		}
+	}
+	return func(key string, value reflect.Value, writer *multipart.Writer) error {
+		for i, encode := range variants {
+			variant := value.Field(i)
+			if variant.Type() != paramUnionType && !variant.IsZero() {
+				return encode(key, variant, writer)
 			}
 		}
 		return fmt.Errorf("apiform: union %s has no field set", t.String())
@@ -347,147 +365,109 @@ func (e *encoder) newStructUnionTypeEncoder(t reflect.Type) encoderFunc {
 }
 
 func (e *encoder) newTimeTypeEncoder() encoderFunc {
-	format := e.dateFormat
+	layout := e.dateFormat
 	return func(key string, value reflect.Value, writer *multipart.Writer) error {
-		return writer.WriteField(key, value.Convert(reflect.TypeOf(time.Time{})).Interface().(time.Time).Format(format))
+		return writer.WriteField(key, value.Convert(timeType).Interface().(time.Time).Format(layout))
 	}
 }
 
-func (e encoder) newInterfaceEncoder() encoderFunc {
+// newInterfaceEncoder writes the value an interface holds, by its dynamic
+// type, with a copy of the encoder state as it is now.
+func (e *encoder) newInterfaceEncoder() encoderFunc {
+	state := *e
 	return func(key string, value reflect.Value, writer *multipart.Writer) error {
-		value = value.Elem()
-		if !value.IsValid() {
+		held := value.Elem()
+		if !held.IsValid() {
 			return nil
 		}
-		return e.typeEncoder(value.Type())(key, value, writer)
+		return state.typeEncoder(held.Type())(key, held, writer)
 	}
 }
 
-var quoteEscaper = strings.NewReplacer("\\", "\\\\", `"`, "\\\"")
+var quoteEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 
+// escapeQuotes escapes backslashes and double quotes for a quoted header
+// value.
 func escapeQuotes(s string) string {
 	return quoteEscaper.Replace(s)
 }
 
-func (e *encoder) newReaderTypeEncoder() encoderFunc {
-	return func(key string, value reflect.Value, writer *multipart.Writer) error {
-		reader, ok := value.Convert(reflect.TypeOf((*io.Reader)(nil)).Elem()).Interface().(io.Reader)
-		if !ok {
-			return nil
-		}
-		filename := "anonymous_file"
-		contentType := "application/octet-stream"
-		if named, ok := reader.(interface{ Filename() string }); ok {
-			filename = named.Filename()
-		} else if named, ok := reader.(interface{ Name() string }); ok {
-			filename = path.Base(named.Name())
-		}
-		if typed, ok := reader.(interface{ ContentType() string }); ok {
-			contentType = typed.ContentType()
-		}
+// encodeReader writes a reader as a file part. The file name is the reader's
+// Filename, else the base of its Name, else "anonymous_file"; the content
+// type is its ContentType, else "application/octet-stream".
+func encodeReader(key string, value reflect.Value, writer *multipart.Writer) error {
+	reader, ok := value.Convert(readerType).Interface().(io.Reader)
+	if !ok {
+		return nil
+	}
+	filename := "anonymous_file"
+	switch named := reader.(type) {
+	case interface{ Filename() string }:
+		filename = named.Filename()
+	case interface{ Name() string }:
+		filename = path.Base(named.Name())
+	}
+	contentType := "application/octet-stream"
+	if typed, ok := reader.(interface{ ContentType() string }); ok {
+		contentType = typed.ContentType()
+	}
 
-		// Below is taken almost 1-for-1 from [multipart.CreateFormFile]
-		h := make(textproto.MIMEHeader)
-		h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`, escapeQuotes(key), escapeQuotes(filename)))
-		h.Set("Content-Type", contentType)
-		filewriter, err := writer.CreatePart(h)
-		if err != nil {
-			return err
-		}
-		_, err = io.Copy(filewriter, reader)
+	// The part header is the one multipart.CreateFormFile writes, with the
+	// reader's own content type.
+	header := textproto.MIMEHeader{}
+	header.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`, escapeQuotes(key), escapeQuotes(filename)))
+	header.Set("Content-Type", contentType)
+	part, err := writer.CreatePart(header)
+	if err != nil {
 		return err
 	}
+	_, err = io.Copy(part, reader)
+	return err
 }
 
-func (e encoder) arrayKeyEncoder() func(string, int) string {
-	var keyFn func(string, int) string
-	switch e.arrayFmt {
-	case "comma", "repeat":
-		keyFn = func(k string, _ int) string { return k }
-	case "brackets":
-		keyFn = func(key string, _ int) string { return key + "[]" }
-	case "indices:dots":
-		keyFn = func(k string, i int) string {
-			if k == "" {
-				return strconv.Itoa(i)
-			}
-			return k + "." + strconv.Itoa(i)
-		}
-	case "indices:brackets":
-		keyFn = func(k string, i int) string {
-			if k == "" {
-				return strconv.Itoa(i)
-			}
-			return k + "[" + strconv.Itoa(i) + "]"
-		}
-	}
-	return keyFn
-}
-
-func (e encoder) objKeyEncoder(parent string) func(string) string {
-	if parent == "" {
-		return func(child string) string { return child }
-	}
-	switch e.arrayFmt {
-	case "brackets":
-		return func(child string) string { return parent + "[" + child + "]" }
-	default:
-		return func(child string) string { return parent + "." + child }
-	}
-}
-
-// Given a []byte of json (may either be an empty object or an object that already contains entries)
-// encode all of the entries in the map to the json byte array.
-func (e *encoder) encodeMapEntries(key string, v reflect.Value, writer *multipart.Writer) error {
-	type mapPair struct {
-		key   string
-		value reflect.Value
-	}
-
-	pairs := []mapPair{}
-
-	iter := v.MapRange()
-	for iter.Next() {
-		if iter.Key().Type().Kind() == reflect.String {
-			pairs = append(pairs, mapPair{key: iter.Key().String(), value: iter.Value()})
-		} else {
+// encodeMapEntries writes each entry of a map as a member of the object at
+// key, in order of the entry keys, which must be strings.
+func (e *encoder) encodeMapEntries(key string, value reflect.Value, writer *multipart.Writer) error {
+	keys := make([]string, 0, value.Len())
+	entries := map[string]reflect.Value{}
+	for iterator := value.MapRange(); iterator.Next(); {
+		if iterator.Key().Kind() != reflect.String {
 			return fmt.Errorf("cannot encode a map with a non string key")
 		}
+		entryKey := iterator.Key().String()
+		keys = append(keys, entryKey)
+		entries[entryKey] = iterator.Value()
 	}
+	sort.Strings(keys)
 
-	// Ensure deterministic output
-	sort.Slice(pairs, func(i, j int) bool {
-		return pairs[i].key < pairs[j].key
-	})
-
-	elementEncoder := e.typeEncoder(v.Type().Elem())
-	keyFn := e.objKeyEncoder(key)
-	for _, p := range pairs {
-		err := elementEncoder(keyFn(p.key), p.value, writer)
-		if err != nil {
+	encodeValue := e.typeEncoder(value.Type().Elem())
+	memberKey := e.objKeyEncoder(key)
+	for _, entryKey := range keys {
+		if err := encodeValue(memberKey(entryKey), entries[entryKey], writer); err != nil {
 			return err
 		}
 	}
-
 	return nil
 }
 
-func (e *encoder) newMapEncoder(_ reflect.Type) encoderFunc {
+func (e *encoder) newMapEncoder() encoderFunc {
 	return func(key string, value reflect.Value, writer *multipart.Writer) error {
 		return e.encodeMapEntries(key, value, writer)
 	}
 }
 
-func WriteExtras(writer *multipart.Writer, extras map[string]any) (err error) {
-	for k, v := range extras {
-		str, ok := v.(string)
-		if !ok {
-			break
+// WriteExtras writes extra string fields to a form. It stops at the first
+// value that is not a string, or that fails to write, and returns that
+// write's error.
+func WriteExtras(writer *multipart.Writer, extras map[string]any) error {
+	for key, value := range extras {
+		text, isText := value.(string)
+		if !isText {
+			return nil
 		}
-		err = writer.WriteField(k, str)
-		if err != nil {
-			break
+		if err := writer.WriteField(key, text); err != nil {
+			return err
 		}
 	}
-	return err
+	return nil
 }
