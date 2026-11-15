@@ -2,6 +2,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 
 import {
+  executableSuffix,
   type IToolchain,
   ToolchainKind,
   UnresolvableToolchainException,
@@ -11,9 +12,6 @@ import { externalToolchains } from '../constants/external-toolchains.constant.js
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
 import type { EnvService } from './env.service.js';
-
-/** Windows finds a program by its `.exe`, so the extension is part of the file searched for. */
-const executableSuffix = process.platform === 'win32' ? '.exe' : '';
 
 /**
  * A path inside a `WindowsApps` directory: Windows puts App Execution Alias stubs there, such as the

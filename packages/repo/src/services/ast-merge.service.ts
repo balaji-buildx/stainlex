@@ -88,6 +88,31 @@ export class AstMergeService {
   }
 
   /**
+   * Checks the safety rule, the position invariant included, on a text a caller derived from a
+   * resolved merge, such as the merged file after a formatter ran over it (the Go merge, task 563).
+   *
+   * @param grammar - the file's language.
+   * @param request - the file's three versions.
+   * @param result - the derived text.
+   * @returns whether every version outlines and the text passes the rule as `merge`'s result must.
+   */
+  isSafeResult<TTree extends ITree>(
+    grammar: IMergeGrammar<TTree>,
+    request: IAstMergeRequest,
+    result: string,
+  ): boolean {
+    const base = this.outlines.buildOutline(grammar, request.base);
+    const primary = this.outlines.buildOutline(grammar, request.ours);
+    const secondary = this.outlines.buildOutline(grammar, request.theirs);
+    return (
+      base !== null &&
+      primary !== null &&
+      secondary !== null &&
+      this.passesSafetyRule(grammar, result, { base, primary, secondary })
+    );
+  }
+
+  /**
    * Checks the safety rule on a merged file.
    *
    * @param grammar - the file's language.

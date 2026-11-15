@@ -1,83 +1,37 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import {
-  FormatterFailedException,
-  type IFormatter,
-  type IOutputFile,
-  type IToolchain,
-} from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { listUnformattedGoFiles } from '../../../../test/support/gofmt-check.mjs';
 import { AstMergeVerdict } from '../enums/ast-merge-verdict.enum.js';
 import type { IGoMergeOutcome } from '../interfaces/i-go-merge-outcome.js';
 import { createAstMergeService, file } from './ast-merge-stub.spec-support.js';
-import { RecordingProcessRunner } from './git-fixture.spec-support.js';
 import { GoAstMergeService } from './go-ast-merge.service.js';
-import { GoMergeGrammar } from './go.merge-grammar.js';
-import { GofmtFormatter } from './gofmt.formatter.js';
-
-/** The developer's Go, found from its GOROOT, as `IToolchain` resolves it in production. */
-class InstalledGoToolchain implements IToolchain {
-  /** The `go` executable under the installed GOROOT. */
-  private readonly goExecutable = join(
-    spawnSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).stdout.trim(),
-    'bin',
-    process.platform === 'win32' ? 'go.exe' : 'go',
-  );
-
-  resolve(): string {
-    return this.goExecutable;
-  }
-}
-
-/** A formatter that rejects every file, as gofmt rejects one it cannot parse. */
-class RejectingFormatter implements IFormatter {
-  format(outputFile: IOutputFile): Promise<IOutputFile> {
-    return Promise.reject(new FormatterFailedException(outputFile.path, 'rejected'));
-  }
-}
-
-/** The Go variables a developer's environment settles, read from `go env`. */
-const goVariableNames: readonly string[] = ['GOCACHE', 'GOMODCACHE', 'GOPATH'];
-
-/**
- * What core's unisolated runner would pass on that `go` needs, standing in for the developer's
- * environment: Go's cache directories (as `go env` settles them) and a temporary directory.
- */
-const userEnvironment: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(
-    spawnSync('go', ['env', ...goVariableNames], { encoding: 'utf8' })
-      .stdout.split(/\r?\n/)
-      .slice(0, goVariableNames.length)
-      .map((value, index): [string, string] => [goVariableNames[index] ?? '', value]),
-  ),
-  TEMP: tmpdir(),
-  TMP: tmpdir(),
-  TMPDIR: tmpdir(),
-};
+import {
+  createConflictedModule,
+  InheritingProcessRunner,
+  InstalledGoToolchain,
+} from './go-merge.spec-support.js';
 
 const toolchain = new InstalledGoToolchain();
-let grammar: GoMergeGrammar;
+const runner = new InheritingProcessRunner();
+let service: GoAstMergeService;
 let checkout: string;
 let collector: DiagnosticCollector;
-let runner: RecordingProcessRunner;
 
 beforeAll(async () => {
-  grammar = await GoMergeGrammar.load();
+  service = await GoAstMergeService.load(createAstMergeService(), toolchain, runner);
 });
 
 beforeEach(() => {
-  checkout = mkdtempSync(join(tmpdir(), 'stainlex-go-merge-spec-'));
-  writeFileSync(join(checkout, 'go.mod'), 'module example.com/sdk\n\ngo 1.22\n');
-  mkdirSync(join(checkout, 'widget'));
-  writeFileSync(join(checkout, 'widget', 'widget.go'), '<<<<<<< ours\n=======\n>>>>>>> theirs\n');
+  checkout = createConflictedModule();
   collector = new DiagnosticCollector(diagnosticCatalogue);
-  runner = new RecordingProcessRunner(userEnvironment);
+  runner.requests.length = 0;
+  runner.inherited = {};
+  runner.reportedGoVersion = null;
 });
 
 afterEach(() => {
@@ -85,31 +39,31 @@ afterEach(() => {
 });
 
 /**
- * Merges three versions of a Go file (`widget/widget.go` by default) with the Go merge, in the spec's checkout, whose
- * `widget.go` on disk still holds the pick's conflict markers.
+ * Merges three versions of a Go file with the Go merge, in the spec's checkout.
  *
  * @param versions - the base, ours and theirs.
- * @param formatter - the formatter; gofmt unless a spec says otherwise.
  * @param path - the file's path in the checkout.
  * @returns the outcome.
  */
 function merge(
   versions: readonly [string, string, string],
-  formatter?: IFormatter,
   path = 'widget/widget.go',
 ): Promise<IGoMergeOutcome> {
   const [base, ours, theirs] = versions;
-  const service = new GoAstMergeService(
-    createAstMergeService(),
-    formatter ?? new GofmtFormatter(toolchain, runner),
-    toolchain,
-    runner,
-  );
   return service.merge(
-    grammar,
     { checkout, files: [{ path, target: 'go', base, ours, theirs }] },
     collector,
   );
+}
+
+/**
+ * Tells whether the merge ran a `go` subcommand.
+ *
+ * @param subcommand - for example `vet`.
+ * @returns whether a request ran it.
+ */
+function hasRun(subcommand: string): boolean {
+  return runner.requests.some(({ args }) => args[0] === subcommand);
 }
 
 /**
@@ -140,10 +94,10 @@ const base = file(
   'func (c *Client) Get() string { return fmt.Sprint(1) }',
 );
 
-/** A generated method the new generated version adds. */
-const generatedList = 'func (c *Client) List() []string { return nil }';
+/** The new generated version, with one generated method added. */
+const theirsWithList = `${base}\nfunc (c *Client) List() []string { return nil }\n`;
 
-describe('GoAstMergeService', () => {
+describe('GoAstMergeService: resolving', () => {
   it('resolves, sorts the unioned imports with gofmt, and raises the Note only then', async () => {
     const custom = 'func (c *Client) Env() string { return os.Getenv("X") }';
     const generated = 'func (c *Client) Up() string { return strings.ToUpper("x") }';
@@ -162,50 +116,41 @@ describe('GoAstMergeService', () => {
     expect(collector.list().map(({ code }) => code)).toEqual(['Repo/SemanticMergeApplied']);
   });
 
-  it('vets offline, through an overlay, in the package of the merged file', async () => {
-    await merge([base, base, `${base}\n${generatedList}\n`]);
-    const vet = runner.requests.find(({ args }) => args[0] === 'vet');
-    expect(vet?.cwd).toBe(checkout);
-    expect(vet?.args.slice(2)).toEqual(['./widget']);
-    expect(vet?.args[1]).toMatch(/^-overlay=.+overlay\.json$/);
-    expect(vet?.environment).toEqual({ GOPROXY: 'off', GOTOOLCHAIN: 'local' });
-  });
-
-  it('conflicts, with no Note, when a side deleted an import custom code still uses', async () => {
-    const ours = `${base}\nfunc (c *Client) Describe() string { return fmt.Sprint(2) }\n`;
-    const theirs = base
-      .replace('import (\n\t"fmt"\n)\n\n', '')
-      .replace('return fmt.Sprint(1)', 'return "1"');
-    expect(await merge([base, ours, theirs])).toEqual({
-      verdict: AstMergeVerdict.conflict,
-      merged: null,
+  it('lists and vets offline, through an overlay, with the pinned environment', async () => {
+    await merge([base, base, theirsWithList]);
+    const checks = runner.requests.filter(({ args }) => ['list', 'vet'].includes(args[0] ?? ''));
+    expect(checks.map(({ args }) => [args[0], args.at(-1)])).toEqual([
+      ['list', './widget'],
+      ['vet', './widget'],
+    ]);
+    expect(checks.every(({ cwd }) => cwd === checkout)).toBe(true);
+    expect(checks[1]?.args[1]).toMatch(/^-overlay=.+overlay\.json$/);
+    expect(runner.requests.every(({ environment }) => environment.GOFLAGS === '')).toBe(true);
+    expect(checks[0]?.environment).toEqual({
+      GOPROXY: 'off',
+      GOTOOLCHAIN: 'local',
+      GOWORK: 'off',
+      CGO_ENABLED: '0',
+      GOFLAGS: '',
+      GOENV: 'off',
+      GOOS: 'linux',
+      GOARCH: 'amd64',
     });
-    expect(collector.list()).toEqual([]);
-    expect(runner.requests.some(({ args }) => args[0] === 'vet')).toBe(true);
   });
 
-  it('conflicts, with no Note, on an import left unused, which re-parses cleanly', async () => {
-    const ours = `${base}\nfunc (c *Client) Custom() int { return 2 }\n`;
-    const theirs = base.replace('return fmt.Sprint(1)', 'return "1"');
-    expect((await merge([base, ours, theirs])).verdict).toBe(AstMergeVerdict.conflict);
-    expect(collector.list()).toEqual([]);
-    expect(runner.requests.some(({ args }) => args[0] === 'vet')).toBe(true);
+  it.each([
+    ['GOFLAGS', { GOFLAGS: '-modfile=missing.mod' }],
+    ['GOOS and GOARCH', { GOOS: 'windows', GOARCH: '386' }],
+  ])('keeps the pinned verdict under a hostile %s', async (_, inherited) => {
+    runner.inherited = inherited;
+    const outcome = await merge([base, base, theirsWithList], 'platform/widget_linux.go');
+    expect(outcome.verdict).toBe(AstMergeVerdict.resolved);
   });
 
-  it('conflicts when gofmt rejects the merged file, and runs no vet', async () => {
-    const outcome = await merge(
-      [base, base, `${base}\n${generatedList}\n`],
-      new RejectingFormatter(),
-    );
-    expect(outcome.verdict).toBe(AstMergeVerdict.conflict);
-    expect(runner.requests).toEqual([]);
-  });
-
-  it('passes on the verdict of a file the AST merge left unresolved, and runs nothing', async () => {
-    const twoInits = `${base}\nfunc init() {}\n\nfunc init() {}\n`;
-    expect(await merge([twoInits, twoInits, base])).toEqual({
-      verdict: AstMergeVerdict.inputRejected,
-      merged: null,
+  it('resolves no files to an empty map, and runs nothing', async () => {
+    expect(await service.merge({ checkout, files: [] }, collector)).toEqual({
+      verdict: AstMergeVerdict.resolved,
+      merged: new Map(),
     });
     expect(runner.requests).toEqual([]);
   });
@@ -218,38 +163,97 @@ describe('GoAstMergeService', () => {
       readFixture(name, version),
     );
     const [baseVersion = '', ours = '', theirs = ''] = versions;
-    const outcome = await merge([baseVersion, ours, theirs], undefined, path);
+    const outcome = await merge([baseVersion, ours, theirs], path);
     expect(outcome.merged?.get(path)).toBe(readFixture(name, 'expected'));
   });
 });
 
-describe('GofmtFormatter', () => {
-  it('sorts imports with the gofmt beside go, without the -s rewrites', async () => {
-    const source = file(
-      'package widget',
-      '',
-      'import (',
-      '\t"os"',
-      '\t"fmt"',
-      ')',
-      '',
-      'var X = []int{int(1)}',
-      '',
-      'var _, _ = fmt.Sprint, os.Getenv',
-    );
-    const formatter = new GofmtFormatter(toolchain, runner);
-    expect(await formatter.format({ path: 'w.go', content: source })).toEqual({
-      path: 'w.go',
-      content: source.replace('\t"os"\n\t"fmt"', '\t"fmt"\n\t"os"'),
+describe('GoAstMergeService: the build checks', () => {
+  it('conflicts, with no Note, when a side deleted an import custom code still uses', async () => {
+    const ours = `${base}\nfunc (c *Client) Describe() string { return fmt.Sprint(2) }\n`;
+    const theirs = base
+      .replace('import (\n\t"fmt"\n)\n\n', '')
+      .replace('return fmt.Sprint(1)', 'return "1"');
+    expect(await merge([base, ours, theirs])).toEqual({
+      verdict: AstMergeVerdict.conflict,
+      merged: null,
     });
-    expect(runner.requests[0]?.args).toEqual([]);
-    expect(dirname(runner.requests[0]?.command ?? '')).toBe(dirname(toolchain.resolve()));
+    expect(collector.list()).toEqual([]);
+    expect(hasRun('vet')).toBe(true);
   });
 
-  it('rejects a file it cannot parse with FormatterFailedException', async () => {
-    const formatter = new GofmtFormatter(toolchain, runner);
-    await expect(
-      formatter.format({ path: 'w.go', content: 'package widget\n\nfunc {\n' }),
-    ).rejects.toBeInstanceOf(FormatterFailedException);
+  it('conflicts, with no Note, on an import left unused, which re-parses cleanly', async () => {
+    const ours = `${base}\nfunc (c *Client) Custom() int { return 2 }\n`;
+    const theirs = base.replace('return fmt.Sprint(1)', 'return "1"');
+    expect((await merge([base, ours, theirs])).verdict).toBe(AstMergeVerdict.conflict);
+    expect(collector.list()).toEqual([]);
+    expect(hasRun('vet')).toBe(true);
+  });
+
+  it('vets a _linux.go file on every host, so its unused import is a conflict', async () => {
+    const ours = `${base}\nfunc (c *Client) Custom() int { return 2 }\n`;
+    const theirs = base.replace('return fmt.Sprint(1)', 'return "1"');
+    expect((await merge([base, ours, theirs], 'platform/widget_linux.go')).verdict).toBe(
+      AstMergeVerdict.conflict,
+    );
+    expect(hasRun('vet')).toBe(true);
+  });
+
+  it('resolves a _linux.go file the pinned platform builds, on every host', async () => {
+    const outcome = await merge([base, base, theirsWithList], 'platform/widget_linux.go');
+    expect(outcome.verdict).toBe(AstMergeVerdict.resolved);
+  });
+
+  it('conflicts on a file the pinned platform does not build, on every host', async () => {
+    const outcome = await merge([base, base, theirsWithList], 'platform/widget_windows.go');
+    expect(outcome.verdict).toBe(AstMergeVerdict.conflict);
+    expect(hasRun('list')).toBe(true);
+    expect(hasRun('vet')).toBe(false);
+  });
+
+  it('conflicts, running no merge, on a Go other than the golden version', async () => {
+    runner.reportedGoVersion = 'go1.26.0';
+    expect((await merge([base, base, theirsWithList])).verdict).toBe(AstMergeVerdict.conflict);
+    expect(runner.requests).toHaveLength(1);
+  });
+
+  it('passes on the verdict of a file the AST merge left unresolved', async () => {
+    const twoInits = `${base}\nfunc init() {}\n\nfunc init() {}\n`;
+    expect(await merge([twoInits, twoInits, base])).toEqual({
+      verdict: AstMergeVerdict.inputRejected,
+      merged: null,
+    });
+    expect(hasRun('vet')).toBe(false);
+  });
+});
+
+describe('GoAstMergeService: gofmt never changes custom code', () => {
+  it.each([
+    ['redundant parentheses', 'if (n > 0) {\n\t\treturn n\n\t}\n\treturn 0'],
+    ['an upper-case number literal', 'return n + 0X1F'],
+  ])('conflicts when the custom version holds %s', async (_, body) => {
+    const ours = `${base}\nfunc (c *Client) Custom(n int) int {\n\t${body}\n}\n`;
+    expect((await merge([base, ours, theirsWithList])).verdict).toBe(AstMergeVerdict.conflict);
+    expect(hasRun('vet')).toBe(false);
+  });
+
+  it('conflicts on a custom // +build line, which gofmt would give a //go:build line', async () => {
+    const ours = `// +build linux\n\n${base}`;
+    expect((await merge([base, ours, theirsWithList])).verdict).toBe(AstMergeVerdict.conflict);
+  });
+
+  it('conflicts on a CRLF custom version, which gofmt would make LF', async () => {
+    const ours = `${base}\nfunc (c *Client) Custom() int { return 2 }\n`.replaceAll('\n', '\r\n');
+    expect((await merge([base, ours, theirsWithList])).verdict).toBe(AstMergeVerdict.conflict);
+  });
+
+  it('conflicts when gofmt would re-align a custom field beside a generated one', async () => {
+    const struct = (fields: readonly string[]): string =>
+      file('package widget', '', 'type Widget struct {', ...fields, '}');
+    const baseStruct = struct(['\tID   string', '\tName string']);
+    const ours = struct(['\tID   string', '\tName string', '\tTags []string']);
+    const theirs = struct(['\tID          string', '\tName        string', '\tDescription string']);
+    expect((await merge([baseStruct, ours, theirs])).verdict).toBe(AstMergeVerdict.conflict);
+    expect(collector.list()).toEqual([]);
   });
 });

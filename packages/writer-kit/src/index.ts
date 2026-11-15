@@ -7,6 +7,11 @@ export {
   singleConformanceRunVariants,
 } from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { executableSuffix } from './constants/executable-suffix.constant.js';
+export {
+  goGoldenToolchainVersion,
+  goOfflineEnvironment,
+} from './constants/go-toolchain.constant.js';
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {
   observedCheckoutActionReference,

@@ -1,6 +1,7 @@
 import { join, sep } from 'node:path';
 
 import {
+  goOfflineEnvironment,
   type IChildProcessOutcome,
   type IProcessRunner,
   type IToolchain,
@@ -23,16 +24,12 @@ const programDirectory = join(import.meta.dirname, '..', '..', 'readers', 'go');
 const programFiles = ['main.go', 'model.go', 'typetext.go', 'declarations.go'];
 
 /**
- * The environment `go run` gets on top of stainlex's own. `GOPROXY=off` makes a module download
- * impossible (the program imports only the standard library), `GOTOOLCHAIN=local` stops `go` fetching
- * another toolchain, `GOWORK=off` ignores any workspace above the program, and `CGO_ENABLED=0` needs no C compiler.
+ * The environment `go run` gets on top of stainlex's own: offline (`goOfflineEnvironment`; the
+ * program imports only the standard library), with `GOFLAGS=-mod=mod`.
  */
 const goEnvironment: Readonly<Record<string, string>> = {
-  GOPROXY: 'off',
+  ...goOfflineEnvironment,
   GOFLAGS: '-mod=mod',
-  GOTOOLCHAIN: 'local',
-  GOWORK: 'off',
-  CGO_ENABLED: '0',
 };
 
 /** How long the program may run, `go run` compiling it on a cold build cache included. */

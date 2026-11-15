@@ -13,7 +13,7 @@ export { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
 export { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
 export { SurfaceClassificationException } from './exceptions/surface-classification.exception.js';
 export { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
-export { goGoldenToolchainVersion } from './constants/go-golden-toolchain.constant.js';
+export { goGoldenToolchainVersion } from '@stainlex/writer-kit';
 export { pythonGoldenInterpreterVersion } from './constants/python-golden-interpreter.constant.js';
 export type { IBreakingClassification } from './interfaces/i-breaking-classification.js';
 export type { IClassifiedSurfaceChange } from './interfaces/i-classified-surface-change.js';

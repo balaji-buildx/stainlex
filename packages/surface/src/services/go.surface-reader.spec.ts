@@ -3,10 +3,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
-import type { IToolchain } from '@stainlex/writer-kit';
+import { goGoldenToolchainVersion, type IToolchain } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
-import { goGoldenToolchainVersion } from '../constants/go-golden-toolchain.constant.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';

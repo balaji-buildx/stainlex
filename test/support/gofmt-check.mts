@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 
-import { type IToolchain, ToolchainKind } from '../../packages/writer-kit/src/index.js';
-
-/** Windows finds a program by its `.exe`; the suffix is part of the file name. */
-const executableSuffix = process.platform === 'win32' ? '.exe' : '';
+import {
+  executableSuffix,
+  type IToolchain,
+  ToolchainKind,
+} from '../../packages/writer-kit/src/index.js';
 
 /**
  * Lists the Go files under a written tree that the pinned `gofmt -s -l` would change.
