@@ -17,4 +17,4 @@ targetExceptions:
   - target: python
     kind: notWritten
     owner: F22 (M5)
-    reason: 'method items.count_default: parameter limit: a default sent by x-stainless-useDefault, which no pinned Python SDK shows (task 425, UNCONFIRMED, ruling pending)'
+    reason: 'method items.count_default: parameter limit: a default sent by x-stainless-useDefault, which no pinned Python SDK shows, UNCONFIRMED (ON-65)'

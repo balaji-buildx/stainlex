@@ -13,7 +13,7 @@ stainless_keys: []
 Dated notes of gate task 425 (`f22-acceptance-1`, leg 1), kept out of [Python](f22-python.md) to hold that page
 under the 400-line budget. Front matter and `stainless_keys` stay on the main page. Evidence letters: O = OneBusAway
 python-sdk `@b90fe1f`, I = isaacus-python `@12b6674`, L = lithic-python `@a345491`, A = anthropic-sdk-python
-`@40155da`.
+`@40155da`, P = openai-python 2.53.0 `@5e36cd3`.
 
 **Update 2026-11-15 (task 425).** `stainlex conformance --target python` runs green on CPython 3.14.3 with
 Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.ts`).
@@ -33,8 +33,10 @@ Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.
 - **A new refusal: a sent default.** The writer ignored `x-stainless-useDefault` without a diagnostic (P1). No
   read of O, I, L, A or P cites a sent default either way, so the Python shape is UNCONFIRMED, and a parameter
   with one is now refused, "a default sent by x-stainless-useDefault, which no pinned Python SDK shows", as task
-  436 refused the constant. `f19-acceptance-3-b` is re-owned. No dated ruling covers this re-owning yet: it is
-  the controller's to confirm.
+  436 refused the constant. The refusal holds only for a usable default (`isDefaultSent` and a non-null
+  `defaultValue`), the predicate the TypeScript writer sends a default on; a flag with no usable default is written
+  as a plain parameter (fix round 1). By the controller's ruling `f19-acceptance-3-b` is re-owned under ON-65,
+  UNCONFIRMED.
 - **`f16-acceptance-4`, sync.** `notApplicable` for `sync` only (`runVariant`, task 401's field, already in
   place), `O _base_client.py:1026-1039`.
 - **Driver.** The name map gives `environment` to a client with two or more environments (`L _client.py:140@a345491`)
@@ -45,8 +47,9 @@ Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.
   otherwise fell inside the 100 ms `abortAfterMs` window of `f16-acceptance-4`.
 - **Divergences, both Python editions** (on the [F20](f20-target-contract.md) table):
   - `f16-acceptance-2` and `f16-message-forms`: the status message is `Error code: <status> - <body>`, the body
-    text, or `Error code: <status>` (`O _base_client.py:413-422`, I and L the same). No pinned Python error exposes a
-    request ID; A reads `request-id`, its own API's header.
+    text, or `Error code: <status>` (`O _base_client.py:413-422`, I and L the same, `P _base_client.py:428-437`). Only
+    the message diverges: the runtime's `APIStatusError` carries `request_id` from the `x-request-id` header, as P's
+    does (`P _exceptions.py:98,104@5e36cd3`, fix round 1), so `f16-acceptance-2` keeps its request ID.
   - `f18-acceptance-5-a`: `x-stainless-lang` is `python` (`O _base_client.py:2061`).
   - `f12-acceptance-6`: the read timeout is sent as `x-stainless-read-timeout` on every call, the call's own, else
     the client's `60` (`O _base_client.py:452-457`, `_constants.py:9`).
@@ -56,7 +59,7 @@ Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.
     `_multipart.py:244-256`).
 - **Counts, per variant.** `sync`: 70 pass, 11 divergence, 5 notApplicable, 35 notWritten, 0 fail. `async`: 71
   pass, 11 divergence, 4 notApplicable, 35 notWritten, 0 fail. `exceptedRows` is `webhooks`.
-- **The floor (open).** The gate's `pass + divergence ≥ 101` assumed 15 `notWritten`. ON-65 raises that by the 20
-  listed rows, and the scenario set is fixed, so the e2e asserts `≥ 101 − 20 = 81`. Of the 121 scenarios, 81 on
-  `sync` (82 on `async`) are neither `notWritten` nor `notApplicable`, so 81 is every remaining scenario covered,
-  not a margin: the brief's 101 is not met under ON-65. That reading is the controller's to confirm.
+- **The floor (controller ruling).** The gate's `pass + divergence ≥ 101` assumed 15 `notWritten`. ON-65 raises
+  that by the 20 listed rows, and the scenario set is fixed, so the controller reads the floor as every written
+  scenario covered: `121 − 35 − 5 = 81` on `sync` and `121 − 35 − 4 = 82` on `async`. The e2e asserts those counts
+  exactly, with 121 results per variant.

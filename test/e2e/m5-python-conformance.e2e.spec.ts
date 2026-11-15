@@ -26,9 +26,10 @@ import {
  * - The gate's floors (plan task 425): per variant 0 `fail`, `notWritten` the 11 webhook and 4
  *   WebSocket scenarios, and `pass + divergence` ≥ 101. Ruling ON-65 re-owns on F22 the shapes no
  *   pinned Python SDK shows and lists their scenarios `notWritten`; "the gate's `notWritten ≤ 15`
- *   then rises by exactly the listed rows". The scenarios are a fixed set, so each listed row is one
- *   scenario fewer that can pass: the floor is `101 − {@link reownedScenarioIds}.length`. That the
- *   floor follows is this suite's reading of ON-65, reported to the controller.
+ *   then rises by exactly the listed rows". The scenarios are a fixed set, so by the controller's
+ *   ruling on gate 425 (fix round 1) the floor is every written scenario covered: per variant,
+ *   `pass + divergence` is exactly the {@link scenarioCount} scenarios less the `notWritten` and
+ *   `notApplicable` ones (81 on `sync`, 82 on `async`), and every variant has a result for each.
  * - `notApplicable` is the 4 browser-only scenarios, and `errors/f16-acceptance-4` for `sync` only:
  *   the sync client has no cancellation surface (dated ruling of 2026-11-14 on task 425).
  * - A full run takes about two minutes on Windows, so the suite has its own limit.
@@ -37,8 +38,8 @@ import {
 /** How long the conformance run may take: the 11 Python fixtures each build a venv and an SDK. */
 const conformanceTimeoutMs = 900_000;
 
-/** The gate's `pass + divergence` floor per variant before any ON-65 row (plan task 425). */
-const passFloorBeforeReowning = 101;
+/** The shipped scenarios, each with one result per run variant. */
+const scenarioCount = 121;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [
@@ -177,8 +178,14 @@ describe.skipIf(prereleaseReason !== null)('M5a gate 425: Python conformance gre
     expect(listScenarioIds(report, variant, [ScenarioOutcomeKind.notApplicable])).toEqual(
       notApplicableScenarioIds[variant],
     );
-    expect(covered.length).toBeGreaterThanOrEqual(
-      passFloorBeforeReowning - reownedScenarioIds.length,
+    expect(report.results.filter(({ id }) => id.endsWith(`@default/${variant}`))).toHaveLength(
+      scenarioCount,
+    );
+    expect(covered).toHaveLength(
+      scenarioCount -
+        phase3ScenarioIds.length -
+        reownedScenarioIds.length -
+        (notApplicableScenarioIds[variant]?.length ?? 0),
     );
   });
 

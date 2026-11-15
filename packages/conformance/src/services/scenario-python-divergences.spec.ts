@@ -104,7 +104,7 @@ describe('the Python divergences of the shipped scenarios (M5a task 424)', () =>
       ],
     ],
   ])(
-    '%s diverges for Python under both editions (task 425): its status messages, and no request ID',
+    '%s diverges for Python under both editions (task 425): only its status messages, the request ID kept',
     async (key, messages) => {
       const loaded = await loadShipped(key);
       const divergence = pythonDivergenceOf(loaded);
@@ -112,8 +112,8 @@ describe('the Python divergences of the shipped scenarios (M5a task 424)', () =>
       expect(divergence.editions).toEqual(pythonEditions);
       expect(divergence.expect.requests).toEqual(loaded.scenario.expect.requests);
       expect(divergence.expect.outcomes).toEqual(
-        messages.map((message) => ({
-          error: { kind: 'status', status: 404, message: { equals: message } },
+        loaded.scenario.expect.outcomes.map((outcome, index) => ({
+          error: { ...outcome.error, message: { equals: messages[index] } },
         })),
       );
     },
