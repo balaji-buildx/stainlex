@@ -13,7 +13,8 @@ export type ExternalToolchainKind = Exclude<
 
 /**
  * Where each external toolchain comes from and how to install it. Python is installed through uv,
- * so its install hint is `uv python install`.
+ * so its install hint is `uv python install`. pyright comes from npm (stack decisions v3, S10), whose
+ * package is a Node script and not an executable, so its hint names the variable that points at it.
  */
 export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExternalToolchain>> = {
   python: {
@@ -44,6 +45,13 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     executableNames: ['bash'],
     environmentVariable: 'STAINLEX_TOOLCHAIN_BASH',
     installHint: 'Install bash; on Windows, Git for Windows ships one.',
+  },
+  pyright: {
+    tool: 'pyright',
+    executableNames: ['pyright'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_PYRIGHT',
+    installHint:
+      'Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
   },
 };
 

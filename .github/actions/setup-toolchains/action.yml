@@ -47,7 +47,9 @@ runs:
         node --input-type=module -e "
         import { computePythonCacheKey } from './tools/seed-python-wheelhouse.mjs';
         import { planGoSeed } from './tools/seed-go-modules.mjs';
+        import { planPyrightSeed } from './tools/seed-pyright.mjs';
         console.log('python=' + computePythonCacheKey(process.cwd()));
+        console.log('pyright=' + planPyrightSeed(process.cwd()).cacheKey);
         const goPlan = planGoSeed(process.cwd());
         console.log('go=' + goPlan.cacheKey);
         console.log('go-toolchains=' + goPlan.toolchainCacheKey);
@@ -76,6 +78,25 @@ runs:
           .cache/wheelhouse
           .cache/uv-python
         key: ${{ steps.python-seed-cache.outputs.cache-primary-key }}
+    # pyright, the Python type-check gate's checker (task 427), from npm (S10): one platform-independent
+    # cache keyed by its pin alone, restored with the wheelhouse the gate's venv is built from.
+    - name: Restore the pyright cache
+      if: inputs.python-wheelhouse == 'true'
+      id: pyright-seed-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/pyright
+        key: pyright-${{ steps.seed-keys.outputs.pyright }}
+    - name: Seed pyright
+      if: inputs.python-wheelhouse == 'true' && steps.pyright-seed-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm seed:pyright
+    - name: Save the pyright cache
+      if: inputs.python-wheelhouse == 'true' && steps.pyright-seed-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/pyright
+        key: ${{ steps.pyright-seed-cache.outputs.cache-primary-key }}
     - name: Restore the Go module cache
       id: go-seed-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
