@@ -109,4 +109,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Action/GuessConfigWithoutAssist', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
   { code: 'Action/InputNotUsed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
   { code: 'Action/SyncBranchStale', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
+  { code: 'Action/ArtefactPackFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F40' },
 ];

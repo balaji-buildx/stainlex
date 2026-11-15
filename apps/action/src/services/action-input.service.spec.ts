@@ -57,6 +57,19 @@ describe('ActionInputService', () => {
     );
   });
 
+  it('reads multiple_commit_messages as true, false or unset, and refuses any other value', () => {
+    expect(
+      service.readInputs({ INPUT_MULTIPLE_COMMIT_MESSAGES: 'true' }).multipleCommitMessages,
+    ).toBe(true);
+    expect(
+      service.readInputs({ INPUT_MULTIPLE_COMMIT_MESSAGES: 'FALSE' }).multipleCommitMessages,
+    ).toBe(false);
+    expect(service.readInputs({}).multipleCommitMessages).toBeNull();
+    expect(() => service.readInputs({ INPUT_MULTIPLE_COMMIT_MESSAGES: 'both' })).toThrow(
+      ActionInputInvalidException,
+    );
+  });
+
   it('the three hosted-service inputs give three Migration/HostedServiceKey Notes', () => {
     const environment = Object.fromEntries(
       hostedServiceActionInputs.map((name) => [toInputVariable(name), 'set']),

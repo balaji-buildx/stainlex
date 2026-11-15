@@ -1,5 +1,5 @@
 import { accessSync, constants, statSync } from 'node:fs';
-import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import {
   executableSuffix,
@@ -8,7 +8,11 @@ import {
   UnresolvableToolchainException,
 } from '@stainlex/writer-kit';
 
-import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import {
+  externalToolchains,
+  gitForWindowsBashPath,
+  npmCliScriptPaths,
+} from '../constants/external-toolchains.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
 import type { EnvService } from './env.service.js';
@@ -20,18 +24,33 @@ import type { EnvService } from './env.service.js';
 const appExecutionAliasPattern = /[\\/]WindowsApps[\\/]/i;
 
 /**
+ * Windows' `System32\bash.exe`: the WSL launcher, which runs a Linux distribution's bash (with its
+ * own Node and package managers) rather than a bash for this checkout, so a `PATH` search skips it.
+ */
+const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
+
+/**
  * Resolves the executable each toolchain runs on (`IToolchain`).
  *
  * @remarks
  * - `nodePackage` is `process.execPath`: a TypeScript command runs on the Node that runs stainlex.
  * - `builtBinary` names no toolchain (its command is the program), so asking for it is a wiring
  *   fault in stainlex: `UnresolvableToolchainException`.
- * - Python, uv and Go come from `STAINLEX_TOOLCHAIN_PYTHON`, `_UV` or `_GO` when set, otherwise the
+ * - `npm` is npm's CLI script, which the caller runs with the `nodePackage` Node: from
+ *   `STAINLEX_TOOLCHAIN_NPM` when set, otherwise where a Node.js distribution keeps it beside that
+ *   Node (`npmCliScriptPaths`). That is the npm bundled with the running Node, not a global npm
+ *   the user upgraded separately. A script, not an executable, because Windows installs `npm` as a
+ *   `.cmd` file that the process runner never starts.
+ * - Python, uv, Go and bash come from `STAINLEX_TOOLCHAIN_PYTHON`, `_UV`, `_GO` or `_BASH` when set, otherwise the
  *   first match on `PATH`. A variable that is set wins even when it names nothing, so a typo is
  *   reported rather than silently replaced by another install. On Windows the override must carry
  *   its extension (`python.exe`), or it names no file and throws.
  * - A zero-byte file or one under `WindowsApps` is a Microsoft Store alias stub, not a program: it is
  *   skipped, so a machine without Python is `Toolchain/NotFound` and not a failed spawn.
+ * - The WSL launcher `System32\bash.exe` is skipped on `PATH` for the same reason. When `PATH` has no
+ *   other bash, Git for Windows' own bash beside the `git` on `PATH` is used; without either, bash
+ *   is `Toolchain/NotFound` naming `STAINLEX_TOOLCHAIN_BASH`. The variable still wins, whatever it
+ *   names.
  * - Nothing is spawned and the network is never read. A missing program is a
  *   `ToolchainNotFoundException`, never an `ENOENT` from a later spawn.
  */
@@ -52,9 +71,12 @@ export class ToolchainService implements IToolchain {
     const toolchain = externalToolchains[kind];
     const environment = this.envService.resolveChildEnvironment({});
     const override = environment[toolchain.environmentVariable];
+    if (kind === ToolchainKind.npm) {
+      return this.resolveNpmScript(toolchain, override);
+    }
     const found =
       override === undefined || override === ''
-        ? this.findOnPath(toolchain, this.readPath(environment))
+        ? this.searchPath(kind, toolchain, this.readPath(environment))
         : this.toExecutablePath(resolve(override));
     if (found === null) {
       throw new ToolchainNotFoundException(toolchain);
@@ -63,23 +85,85 @@ export class ToolchainService implements IToolchain {
   }
 
   /**
-   * Finds the first of a toolchain's program names in the `PATH` directories, in order.
+   * Finds a toolchain on `PATH`; for bash, when `PATH` has none, the bash Git for Windows installs
+   * beside the `git` on `PATH` (its default install puts only `Git\cmd` on `PATH`).
    *
-   * @param toolchain - the toolchain searched for.
+   * @param kind - the toolchain.
+   * @param toolchain - its program names.
+   * @param pathValue - the `PATH` value.
+   * @returns the absolute path of the executable, or `null` when there is none.
+   */
+  private searchPath(
+    kind: ToolchainKind,
+    toolchain: IExternalToolchain,
+    pathValue: string,
+  ): string | null {
+    const found = this.findOnPath(toolchain.executableNames ?? [], pathValue);
+    if (found !== null || kind !== ToolchainKind.bash) {
+      return found;
+    }
+    const git = this.findOnPath(['git'], pathValue);
+    return git === null
+      ? null
+      : this.toExecutablePath(resolve(dirname(git), `${gitForWindowsBashPath}${executableSuffix}`));
+  }
+
+  /**
+   * Finds the first of some program names in the `PATH` directories, in order, never the WSL
+   * launcher.
+   *
+   * @param names - the program names, without a Windows extension.
    * @param pathValue - the `PATH` value.
    * @returns the absolute path of the first executable file, or `null` when none is there.
    */
-  private findOnPath(toolchain: IExternalToolchain, pathValue: string): string | null {
+  private findOnPath(names: readonly string[], pathValue: string): string | null {
     const directories = pathValue.split(delimiter).filter((directory) => isAbsolute(directory));
     for (const directory of directories) {
-      for (const name of toolchain.executableNames) {
+      for (const name of names) {
         const found = this.toExecutablePath(join(directory, `${name}${executableSuffix}`));
-        if (found !== null) {
+        if (found !== null && !wslLauncherPattern.test(found)) {
           return found;
         }
       }
     }
     return null;
+  }
+
+  /**
+   * Finds npm's CLI script: the override when set, else the first of the distribution's places
+   * beside the running Node.
+   *
+   * @param toolchain - npm's entry, for the exception.
+   * @param override - `STAINLEX_TOOLCHAIN_NPM`, or `undefined` when unset.
+   * @returns the absolute path of a non-empty file.
+   * @throws ToolchainNotFoundException when the override names no file, or no place holds one.
+   */
+  private resolveNpmScript(toolchain: IExternalToolchain, override: string | undefined): string {
+    const nodeDirectory = dirname(process.execPath);
+    const candidates =
+      override === undefined || override === ''
+        ? npmCliScriptPaths.map((path) => resolve(nodeDirectory, path))
+        : [resolve(override)];
+    const found = candidates.find((candidate) => this.isNonEmptyFile(candidate));
+    if (found === undefined) {
+      throw new ToolchainNotFoundException(toolchain);
+    }
+    return found;
+  }
+
+  /**
+   * Checks that a path is a file with content.
+   *
+   * @param candidate - an absolute path.
+   * @returns `true` for a non-empty regular file.
+   */
+  private isNonEmptyFile(candidate: string): boolean {
+    try {
+      const stats = statSync(candidate);
+      return stats.isFile() && stats.size > 0;
+    } catch {
+      return false;
+    }
   }
 
   /**

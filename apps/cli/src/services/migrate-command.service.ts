@@ -1,10 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import type { IBuildRequest, IMigrateExportCheckRequest, IMigrateOutcome } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  type IBuildRequest,
+  type IMigrateExportCheckRequest,
+  type IMigrateOutcome,
+} from '@stainlex/core';
 import { type Command, Option } from 'commander';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';

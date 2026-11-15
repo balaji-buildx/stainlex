@@ -1,7 +1,9 @@
 import type { IJsonObject } from '@stainlex/config';
 import {
   auditedContractRows,
+  cliResultSchemaVersion,
   coveringScenarioOutcomes,
+  type DiffReportService,
   type IAdoptOutcome,
   type IBuildOutcome,
   type IConformanceReport,
@@ -24,12 +26,10 @@ import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
 import { stringify } from 'yaml';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import { scenarioVerdicts } from '../constants/scenario-verdict.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
-import type { IDiffJsonReport } from '../interfaces/i-diff-json-report.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
@@ -59,8 +59,13 @@ import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-re
 export class DiagnosticsReporterService {
   /**
    * @param diagnosticJsonService - renders diagnostics in F4's JSON shape.
+   * @param diffReportService - writes the `diff --format json` document, which the action's
+   *   `preview` mode writes too.
    */
-  constructor(private readonly diagnosticJsonService: DiagnosticJsonService) {}
+  constructor(
+    private readonly diagnosticJsonService: DiagnosticJsonService,
+    private readonly diffReportService: DiffReportService,
+  ) {}
 
   /**
    * Prints a finished run.
@@ -195,26 +200,15 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the changes, the findings and the acknowledged breaks.
    * @param format - `--format`.
-   * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
-   *   is `1`.
    * @remarks
+   * Under `json` it prints `DiffReportService`'s document, whose `isFailing` is the outcome's
+   * verdict, the same verdict the exit code is decided from.
    * Under `pretty` it prints a line per change (`<verdict> <kind> <target>:<path>`), a line per
    * baseline check, each finding, a line per acknowledged break with its reason, and a summary.
    */
-  reportDiff(outcome: IDiffOutcome, format: OutputFormat, exitCode: ExitCode): void {
+  reportDiff(outcome: IDiffOutcome, format: OutputFormat): void {
     if (format === OutputFormat.json) {
-      const report: IDiffJsonReport = {
-        schemaVersion: cliResultSchemaVersion,
-        isFailing: exitCode === ExitCode.failed,
-        base: outcome.base,
-        head: outcome.head,
-        targets: outcome.targets,
-        modelDiff: outcome.modelDiff,
-        baselines: outcome.baselines,
-        diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(outcome.diagnostics),
-        acknowledged: outcome.acknowledged,
-      };
-      this.writeJson(report);
+      this.writeOut(this.diffReportService.renderJson(outcome));
       return;
     }
     const lines = [
@@ -356,12 +350,7 @@ export class DiagnosticsReporterService {
    */
   private writeJson(
     document:
-      | IJsonReport
-      | IConformanceJsonReport
-      | IDiffJsonReport
-      | IWorkspaceStatusReport
-      | SchemaObject
-      | IJsonObject,
+      IJsonReport | IConformanceJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
   ): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }

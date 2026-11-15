@@ -6,12 +6,15 @@
   "scripts": {
     "build": "node tools/bundle-action.mjs && node tools/generate-action-metadata.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --root ../.. --project unit apps/action/"
+    "test": "vitest run --root ../.. --project unit --project unit-process apps/action/"
   },
   "dependencies": {
     "@stainlex/core": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
-    "@stainlex/repo": "workspace:*"
+    "@stainlex/release": "workspace:*",
+    "@stainlex/repo": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*",
+    "ajv": "^8.20.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

@@ -3,7 +3,7 @@ import { basename, dirname } from 'node:path';
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import { hostedServiceActionInputs } from '@stainlex/repo';
 
-import { honouredActionInputs } from '../constants/action-inputs.constant.js';
+import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -50,10 +50,11 @@ export class ActionInputService {
    * Reads the inputs.
    *
    * @param environment - the process environment.
-   * @returns the honoured inputs that were set, `fail_on` and `guess_config` parsed, and the
+   * @returns the honoured inputs that were set, `fail_on`, `guess_config` and
+   *   `multiple_commit_messages` parsed, and the
    *   hosted-service inputs that were set.
-   * @throws ActionInputInvalidException when `fail_on` or `guess_config` has a value outside its
-   *   set.
+   * @throws ActionInputInvalidException when `fail_on`, `guess_config` or
+   *   `multiple_commit_messages` has a value outside its set.
    */
   readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
     const values = new Map<string, string>();
@@ -67,6 +68,9 @@ export class ActionInputService {
       values,
       failOn: this.readFailOn(values.get('fail_on')),
       guessConfig: this.readBoolean('guess_config', values.get('guess_config')),
+      multipleCommitMessages: values.has('multiple_commit_messages')
+        ? this.readBoolean('multiple_commit_messages', values.get('multiple_commit_messages'))
+        : null,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),
@@ -101,6 +105,36 @@ export class ActionInputService {
       );
     }
     return notes;
+  }
+
+  /**
+   * One `Action/InputNotUsed` Note per honoured input that is set but the mode does not use (P1:
+   * nothing is silently ignored). The one place every mode raises them.
+   *
+   * @param inputs - the inputs read by {@link readInputs}.
+   * @param mode - the mode that ran, named in the Note.
+   * @param modeInputs - the inputs the mode uses beyond `sharedModeInputs`.
+   * @param reasonByInput - a mode's own wording for an input whose generic Note would mislead.
+   * @returns the Notes, in the order the inputs are declared.
+   */
+  toUnusedInputNotes(
+    inputs: IActionInputs,
+    mode: ActionMode,
+    modeInputs: readonly string[],
+    reasonByInput: ReadonlyMap<string, string> = new Map(),
+  ): IDiagnostic[] {
+    const usedInputs = [...sharedModeInputs, ...modeInputs];
+    return honouredActionInputs
+      .map((input) => input.name)
+      .filter((name) => inputs.values.has(name) && !usedInputs.includes(name))
+      .map((name) =>
+        this.toNote(
+          'Action/InputNotUsed',
+          reasonByInput.get(name) ??
+            `\`${name}\` is set but ${mode} mode does not use it, so it had no effect.`,
+          `Remove \`${name}\` from the workflow.`,
+        ),
+      );
   }
 
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {

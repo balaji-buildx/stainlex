@@ -23,6 +23,8 @@ const processSpecs = [
   'apps/action/src/services/build-mode.acceptance.spec.ts',
   'packages/targets/python/src/services/python-generated-tests.process.spec.ts',
   'test/support/registry-fakes.spec.ts',
+  'apps/action/src/services/preview-mode.service.spec.ts',
+  'apps/action/src/services/artefact-pack.service.spec.ts',
 ];
 
 /**

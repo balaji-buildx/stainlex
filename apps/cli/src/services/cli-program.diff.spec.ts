@@ -5,13 +5,12 @@ import { join } from 'node:path';
 import { env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { createStainlexCore } from '@stainlex/core';
+import { createStainlexCore, type IDiffJsonReport } from '@stainlex/core';
 import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 import { ExitCode } from '../enums/exit-code.enum.js';
-import type { IDiffJsonReport } from '../interfaces/i-diff-json-report.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';

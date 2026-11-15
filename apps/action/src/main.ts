@@ -9,6 +9,7 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { SpecBranchService } from '@stainlex/repo';
 
+import { createPreviewModeRunner } from './action.module.js';
 import { ActionMode } from './enums/action-mode.enum.js';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
@@ -18,30 +19,27 @@ import { BuildModeService } from './services/build-mode.service.js';
 import { SyncModeService } from './services/sync-mode.service.js';
 
 // The action's entry point, bundled into `dist/main.mjs`. Each sub-action's `index.mjs` imports it,
-// so `process.argv[1]` is that file and its directory names the mode. No mode runner has landed
-// yet but `build` and `sync` (M6 tasks 587 to 591 add the rest), so every other mode is refused
-// until its task wires it here.
+// so `process.argv[1]` is that file and its directory names the mode. Each mode's runner is wired
+// here by its task (M6 586 to 592); a mode not yet wired is refused.
 // `process.exitCode` rather than `process.exit()`, so the output is flushed before the process ends.
 const diagnosticsModule = createDiagnosticsModule();
 const envService = new EnvService();
+const stainlexCore = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
+const actionInputService = new ActionInputService();
 const modeRunners = new Map<ActionMode, IActionModeRunner>([
-  [
-    ActionMode.build,
-    new BuildModeService(
-      createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() }),
-      process.cwd(),
-    ),
-  ],
+  [ActionMode.build, new BuildModeService(stainlexCore, process.cwd(), actionInputService)],
   [
     ActionMode.sync,
     new SyncModeService(
       new SpecBranchService(new ChildProcessService(envService, childProcessKillGraceMs), 'git'),
       process.cwd(),
+      actionInputService,
     ),
   ],
+  [ActionMode.preview, createPreviewModeRunner(stainlexCore, actionInputService)],
 ]);
 const actionProgramService = new ActionProgramService(
-  new ActionInputService(),
+  actionInputService,
   diagnosticsModule,
   new ActionReporterService(diagnosticsModule.diagnosticJsonService),
   modeRunners,

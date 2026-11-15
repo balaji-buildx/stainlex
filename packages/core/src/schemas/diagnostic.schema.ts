@@ -10,6 +10,9 @@ const position = { type: 'integer', minimum: 1 } as const;
  */
 export const nullValueSchema = { type: 'null', nullable: true } as const;
 
+/** A string or `null`: how a draft-07 validator reads a key that may be `null`. */
+export const nullableStringSchema = { anyOf: [nullValueSchema, { type: 'string' }] } as const;
+
 /**
  * One diagnostic in F4's JSON shape, as every `--format json` document that carries diagnostics
  * prints it: the run result and the `workspace status` document.

@@ -29,4 +29,12 @@ export interface IDiffOutcome {
   acknowledged: readonly IAcknowledgedBreak[];
   /** Whether the run failed: a kept diagnostic at or above `--fail-on`. */
   isFailing: boolean;
+  /**
+   * The base build's own findings, in the collector's order, their paths relative to the base's
+   * workspace root. Not the diff's findings: `stainlex diff` does not print them; the action's
+   * `preview` mode compares them with the head's to report what the change introduced and fixed.
+   */
+  baseBuildDiagnostics: readonly IDiagnostic[];
+  /** The head build's own findings, likewise, relative to the head's workspace root. */
+  headBuildDiagnostics: readonly IDiagnostic[];
 }

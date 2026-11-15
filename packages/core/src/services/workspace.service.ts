@@ -60,6 +60,7 @@ export class WorkspaceService {
       const scope = this.workspaceRelativePathService.createWorkspaceScope(workspace);
       return {
         workspace: this.workspaceRelativePathService.toRelativeWorkspace(workspace),
+        rootDirectory: workspace.rootDirectory,
         diagnostics: this.workspaceRelativePathService.toRelativeDiagnostics(
           collector.list(),
           scope,

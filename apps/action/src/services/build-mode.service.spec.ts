@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
+import { ActionInputService } from './action-input.service.js';
 import { BuildModeService } from './build-mode.service.js';
 
 const emptyOutcome: IBuildOutcome = {
@@ -37,6 +38,7 @@ function createInputs(values: Record<string, string> = {}): IActionInputs {
     values: new Map(Object.entries(values)),
     failOn: FailOnThreshold.error,
     guessConfig: false,
+    multipleCommitMessages: null,
     ignoredInputs: [],
   };
 }
@@ -73,7 +75,7 @@ describe('BuildModeService', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-build-mode-spec-'));
     core = new RecordingCore();
-    service = new BuildModeService(core, '/checkout');
+    service = new BuildModeService(core, '/checkout', new ActionInputService());
   });
 
   afterEach(() => {

@@ -1,12 +1,9 @@
-import { CompatibilityVerdict, SurfaceChangeKind } from '@stainlex/core';
+import { CompatibilityVerdict, SurfaceChangeKind } from '@stainlex/surface';
 import type { JSONSchemaType } from 'ajv';
 
 import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IDiffJsonReport } from '../interfaces/i-diff-json-report.js';
-import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
-
-/** A string or `null`: how a draft-07 validator reads a key that may be `null`. */
-const nullableStringSchema = { anyOf: [nullValueSchema, { type: 'string' }] } as const;
+import { diagnosticSchema, nullableStringSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /** A number or `null`. */
 const nullableNumberSchema = { anyOf: [nullValueSchema, { type: 'number' }] } as const;

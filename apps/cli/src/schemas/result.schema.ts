@@ -1,8 +1,8 @@
+import { diffResultSchema } from '@stainlex/core';
 import type { SchemaObject } from 'ajv';
 
 import { cliResultSchema } from './cli-result.schema.js';
 import { conformanceResultSchema } from './conformance-result.schema.js';
-import { diffResultSchema } from './diff-result.schema.js';
 import { migrateResultSchema } from './migrate-result.schema.js';
 import { releaseStatusResultSchema } from './release-status-result.schema.js';
 

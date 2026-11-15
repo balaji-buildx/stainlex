@@ -1,4 +1,4 @@
-import type { ISuppressionRule } from '@stainlex/diagnostics';
+import type { IDiagnostic, ISuppressionRule } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 
 import type { IRelativePathScope } from './i-relative-path-scope.js';
@@ -17,4 +17,6 @@ export interface IDiffSide {
   suppressionRules: readonly ISuppressionRule[];
   /** What the side's reported paths are made relative to. */
   pathScope: IRelativePathScope;
+  /** The side build's own findings, in the collector's order, their paths as the build reported them. */
+  diagnostics: readonly IDiagnostic[];
 }

@@ -83,7 +83,9 @@ describe('the action build mode', () => {
       new ActionInputService(),
       diagnosticsModule,
       new CapturingActionReporter(),
-      new Map([[ActionMode.build, new BuildModeService(core, workspace)]]),
+      new Map([
+        [ActionMode.build, new BuildModeService(core, workspace, new ActionInputService())],
+      ]),
     );
     return program.run(buildEntry, { [eventPathVariable]: eventPath });
   }

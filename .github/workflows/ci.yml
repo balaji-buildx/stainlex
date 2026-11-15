@@ -130,9 +130,9 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking m6-action-preview-ts-pack
           - name: python-go
-            files: m4-python-skeleton m4-go-skeleton m6-f41-readers
+            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-action-preview-python-pack
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

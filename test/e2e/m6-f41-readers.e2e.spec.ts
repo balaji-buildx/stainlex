@@ -31,7 +31,7 @@ import {
   type IDiagnostic,
 } from '../../packages/diagnostics/src/index.js';
 import { ExitCode } from '../../apps/cli/src/enums/exit-code.enum.js';
-import type { IDiffJsonReport } from '../../apps/cli/src/interfaces/i-diff-json-report.js';
+import type { IDiffJsonReport } from '../../packages/core/src/index.js';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { addOptionalParameter, renameModel } from '../support/spec-edits.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, runCli, testTimeoutMs } from './e2e-support.js';

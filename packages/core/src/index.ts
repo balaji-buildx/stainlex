@@ -1,5 +1,6 @@
 export { auditedContractRows } from './constants/audited-contract-rows.constant.js';
 export { coveringScenarioOutcomes } from './constants/covering-scenario-outcomes.constant.js';
+export { cliResultSchemaVersion } from './constants/cli-result-schema-version.constant.js';
 export { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 export { createStainlexCore } from './core.module.js';
@@ -46,6 +47,7 @@ export type { IConformanceReport } from './interfaces/i-conformance-report.js';
 export type { IConformanceRequest } from './interfaces/i-conformance-request.js';
 export type { IDiffBaseline } from './interfaces/i-diff-baseline.js';
 export type { IDiffChange } from './interfaces/i-diff-change.js';
+export type { IDiffJsonReport } from './interfaces/i-diff-json-report.js';
 export type { IDiffOutcome } from './interfaces/i-diff-outcome.js';
 export type { IReleaseStatusOutcome } from './interfaces/i-release-status-outcome.js';
 export type { IDiffRequest } from './interfaces/i-diff-request.js';
@@ -67,6 +69,7 @@ export type { IWrittenTarget } from './interfaces/i-written-target.js';
 export { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 export { ChildProcessService } from './services/child-process.service.js';
 export { CryptoRandom } from './services/crypto.random.js';
+export { DiffReportService } from './services/diff-report.service.js';
 export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
@@ -81,3 +84,9 @@ export type {
   IMigrationStatusCount,
   IMigrationSummary,
 } from '@stainlex/migrate';
+export {
+  diagnosticSchema,
+  nullableStringSchema,
+  nullValueSchema,
+} from './schemas/diagnostic.schema.js';
+export { diffResultSchema } from './schemas/diff-result.schema.js';

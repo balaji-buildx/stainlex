@@ -90,6 +90,74 @@ describe('ToolchainService', () => {
     expect(() => toolchainService.resolve(ToolchainKind.go)).toThrow(ToolchainNotFoundException);
   });
 
+  it('resolves npm to the CLI script of the Node distribution that runs stainlex, never a .cmd', () => {
+    vi.stubEnv('PATH', '');
+    vi.stubEnv('Path', '');
+
+    const script = toolchainService.resolve(ToolchainKind.npm);
+
+    expect(script.replaceAll('\\', '/')).toMatch(/\/node_modules\/npm\/bin\/npm-cli\.js$/);
+  });
+
+  it('STAINLEX_TOOLCHAIN_NPM names the npm script, and one that names nothing is Toolchain/NotFound', () => {
+    const script = join(binDirectory, 'npm-cli.js');
+    writeFileSync(script, '// npm\n');
+    vi.stubEnv('STAINLEX_TOOLCHAIN_NPM', script);
+
+    expect(toolchainService.resolve(ToolchainKind.npm)).toBe(script);
+
+    vi.stubEnv('STAINLEX_TOOLCHAIN_NPM', join(binDirectory, 'no-such-npm-cli.js'));
+
+    expect(() => toolchainService.resolve(ToolchainKind.npm)).toThrow(
+      externalToolchains.npm.environmentVariable,
+    );
+  });
+
+  it('skips the System32 WSL launcher on PATH and finds the next bash, or reports none', () => {
+    const systemDirectory = join(binDirectory, 'Windows', 'System32');
+    mkdirSync(systemDirectory, { recursive: true });
+    writeExecutable(systemDirectory, 'bash');
+    const gitDirectory = join(binDirectory, 'Git', 'usr', 'bin');
+    mkdirSync(gitDirectory, { recursive: true });
+    const gitBash = writeExecutable(gitDirectory, 'bash');
+    vi.stubEnv('PATH', [systemDirectory, gitDirectory].join(delimiter));
+    vi.stubEnv('Path', [systemDirectory, gitDirectory].join(delimiter));
+
+    expect(toolchainService.resolve(ToolchainKind.bash)).toBe(gitBash);
+
+    vi.stubEnv('PATH', systemDirectory);
+    vi.stubEnv('Path', systemDirectory);
+    const resolveMissing = (): string => toolchainService.resolve(ToolchainKind.bash);
+
+    expect(resolveMissing).toThrow(ToolchainNotFoundException);
+    expect(resolveMissing).toThrow(externalToolchains.bash.environmentVariable);
+  });
+
+  it("finds Git for Windows' bash beside the git on PATH when no other bash is there", () => {
+    const systemDirectory = join(binDirectory, 'Windows', 'System32');
+    mkdirSync(systemDirectory, { recursive: true });
+    writeExecutable(systemDirectory, 'bash');
+    const gitCommandDirectory = join(binDirectory, 'Git', 'cmd');
+    mkdirSync(gitCommandDirectory, { recursive: true });
+    writeExecutable(gitCommandDirectory, 'git');
+    const gitBinDirectory = join(binDirectory, 'Git', 'bin');
+    mkdirSync(gitBinDirectory, { recursive: true });
+    const gitBash = writeExecutable(gitBinDirectory, 'bash');
+    vi.stubEnv('PATH', [systemDirectory, gitCommandDirectory].join(delimiter));
+    vi.stubEnv('Path', [systemDirectory, gitCommandDirectory].join(delimiter));
+
+    expect(toolchainService.resolve(ToolchainKind.bash)).toBe(gitBash);
+  });
+
+  it('STAINLEX_TOOLCHAIN_BASH wins, even when it names the System32 launcher', () => {
+    const systemDirectory = join(binDirectory, 'Windows', 'System32');
+    mkdirSync(systemDirectory, { recursive: true });
+    const launcher = writeExecutable(systemDirectory, 'bash');
+    vi.stubEnv('STAINLEX_TOOLCHAIN_BASH', launcher);
+
+    expect(toolchainService.resolve(ToolchainKind.bash)).toBe(launcher);
+  });
+
   it('skips a Microsoft Store alias stub and finds the next real python', () => {
     const storeDirectory = join(binDirectory, 'Microsoft', 'WindowsApps');
     mkdirSync(storeDirectory, { recursive: true });

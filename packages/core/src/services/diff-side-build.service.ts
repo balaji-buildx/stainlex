@@ -21,7 +21,10 @@ import type { BuildService } from './build.service.js';
  *   step is skipped: the diff reads the surface, and the compile check reads the generated tests.
  *   Skipping the test step is stainlex's own choice, UNCONFIRMED against Stainless.
  * - The build runs with `--fail-on never`: only a failed build, not a finding, stops the diff. Its
- *   own diagnostics are not the diff's findings and are left out; `lint` and `build` report them.
+ *   own diagnostics are not the diff's findings; the side carries them for a caller that compares
+ *   the two builds (the action's `preview` mode), and `stainlex diff` leaves them out.
+ * - The head is written under `headOutputRoot` when the request names one, so it outlives the
+ *   scratch directory.
  */
 export class DiffSideBuildService {
   /**
@@ -49,7 +52,10 @@ export class DiffSideBuildService {
     scratchRoot: string,
   ): Promise<IDiffSide> {
     const revision = side === 'base' ? request.base : request.head;
-    const outputRoot = join(scratchRoot, `${side}-output`);
+    const outputRoot =
+      side === 'head' && request.headOutputRoot !== undefined
+        ? request.headOutputRoot
+        : join(scratchRoot, `${side}-output`);
     const buildRequest: IBuildRequest = {
       ...request,
       startDirectory: await this.resolveStartDirectory(request, revision, join(scratchRoot, side)),
@@ -83,6 +89,7 @@ export class DiffSideBuildService {
       writtenTargets: outcome.writtenTargets.map(({ target }) => target).sort(),
       suppressionRules,
       pathScope,
+      diagnostics: outcome.diagnostics,
     };
   }
 

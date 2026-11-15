@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createStainlexCore, CryptoRandom, SystemClock } from '@stainlex/core';
+import { createStainlexCore, CryptoRandom, DiffReportService, SystemClock } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
 import { CliProgramService } from './services/cli-program.service.js';
@@ -11,9 +11,13 @@ import { ExitCodeService } from './services/exit-code.service.js';
 // before the process ends. The pipeline is created inside the run, so a wiring failure exits 3,
 // and the process's own SIGINT and SIGTERM stop every child stainlex started (a repeat signal
 // kills them all at once and exits).
+const { diagnosticJsonService } = createDiagnosticsModule();
 const cliProgramService = new CliProgramService(
   () => createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() }),
-  new DiagnosticsReporterService(createDiagnosticsModule().diagnosticJsonService),
+  new DiagnosticsReporterService(
+    diagnosticJsonService,
+    new DiffReportService(diagnosticJsonService),
+  ),
   new ExitCodeService(),
   process,
 );

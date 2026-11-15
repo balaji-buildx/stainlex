@@ -1,7 +1,6 @@
-import type { IReleaseStatusOutcome } from '@stainlex/core';
+import { cliResultSchemaVersion, type IReleaseStatusOutcome } from '@stainlex/core';
 import type { DiagnosticJsonService } from '@stainlex/diagnostics';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IReleaseStatusJsonReport } from '../interfaces/i-release-status-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';

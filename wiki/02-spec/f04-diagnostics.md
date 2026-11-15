@@ -205,6 +205,7 @@ code, except at Fatal severity.
 | `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off, so `stainlex init` drafted the config. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/SyncBranchStale` | Note | `sync` mode fetched a spec equal to the base branch's while the spec-sync branch still holds a different one, so it committed nothing and left the branch and its pull request as they are; names the branch. Stainlex-only (M6b task 592, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/ArtefactPackFailed` | Error | `preview` could not package one target's artefact (the npm tarball, the Python wheel and sdist, or the Go module commit), so that target has no install from the CI artefacts. Stainlex-only (M6 task 587, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

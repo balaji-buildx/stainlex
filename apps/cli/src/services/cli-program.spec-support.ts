@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 
-import type { IStainlexCore } from '@stainlex/core';
+import { DiffReportService, type IStainlexCore } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
 import type { IHostProcess } from '../interfaces/i-host-process.js';
@@ -22,7 +22,8 @@ export class CapturingReporter extends DiagnosticsReporterService {
   stderr = '';
 
   constructor() {
-    super(createDiagnosticsModule().diagnosticJsonService);
+    const { diagnosticJsonService } = createDiagnosticsModule();
+    super(diagnosticJsonService, new DiffReportService(diagnosticJsonService));
   }
 
   override writeOut(text: string): void {

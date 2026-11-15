@@ -102,6 +102,8 @@ packages with a CI action that runs the local pipeline ([P8](../01-principles/pr
 4. A PR from a fork gets a preview comment without the build job holding any write token.
 5. After merge, `generated` and `next` receive the commit message as edited in the comment.
 
+**Note (2026-11-15, M6 task 587, coordinator ruling).** A target whose preview artefact cannot be packed (the npm tarball, the Python wheel and sdist, or the Go module commit) raises `Action/ArtefactPackFailed` at Error severity. A preview that cannot offer its install command is a failed preview, so under the default `fail_on: error` the job fails. A workflow that accepts previews without artefacts relaxes it through `fail_on`. This is stainlex's own choice. The acceptance criteria are unchanged.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),

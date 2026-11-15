@@ -23,4 +23,17 @@ export interface IDiffRequest extends Omit<
    * the base build's own generated tests.
    */
   sdkRepository: string | null;
+  /**
+   * Each target's own SDK repository, for a caller that knows them (the action's `preview` mode,
+   * M6 task 587). When given it replaces `sdkRepository`: a target it names is checked against its
+   * own repository, and a target it does not name against its own base build's tests, never
+   * another target's repository. Absent, `sdkRepository` serves every target, as `--sdk-repo` does.
+   */
+  sdkRepositoryByTarget?: ReadonlyMap<string, string>;
+  /**
+   * Where the head side's targets are written and kept after the diff, one subdirectory per
+   * target, so a caller can package them (the action's `preview` mode, M6 task 587). Absent, the
+   * head is written into the diff's scratch directory and removed with it, as `stainlex diff` does.
+   */
+  headOutputRoot?: string;
 }

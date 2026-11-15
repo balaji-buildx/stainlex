@@ -21,6 +21,7 @@ import {
   specSyncBranch,
 } from '../constants/sync-mode.constant.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
+import { ActionInputService } from './action-input.service.js';
 import { SyncModeService } from './sync-mode.service.js';
 
 /** The spec's path in the repository. */
@@ -48,6 +49,7 @@ export function inputsOf(values: Record<string, string>): IActionInputs {
     values: new Map(Object.entries(values)),
     failOn: FailOnThreshold.error,
     guessConfig: false,
+    multipleCommitMessages: null,
     ignoredInputs: [],
   };
 }
@@ -127,6 +129,7 @@ export class SyncModeFixture {
         'git',
       ),
       this.workspace,
+      new ActionInputService(),
     );
   }
 

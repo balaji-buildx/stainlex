@@ -1,10 +1,9 @@
-import type {
-  IAcknowledgedBreak,
-  IDiffBaseline,
-  IDiffTargetChanges,
-  ISdkModelDiff,
-} from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
+import type { ISdkModelDiff } from '@stainlex/sdk-model';
+
+import type { IAcknowledgedBreak } from './i-acknowledged-break.js';
+import type { IDiffBaseline } from './i-diff-baseline.js';
+import type { IDiffTargetChanges } from './i-diff-target-changes.js';
 
 /**
  * What `stainlex diff --format json` prints (F41, F42).

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { ContractRow, type IChildProcessOutcome, ScenarioOutcomeKind } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { cliResultSchemaVersion } from '../../apps/cli/src/constants/cli-result-schema-version.constant.js';
+import { cliResultSchemaVersion } from '../../packages/core/src/index.js';
 import type { IConformanceJsonReport } from '../../apps/cli/src/interfaces/i-conformance-json-report.js';
 import {
   discoverRuntimes,

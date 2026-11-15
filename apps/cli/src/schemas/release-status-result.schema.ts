@@ -1,9 +1,12 @@
-import { MaturityRung } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  diagnosticSchema,
+  MaturityRung,
+  nullValueSchema,
+} from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IReleaseStatusJsonReport } from '../interfaces/i-release-status-json-report.js';
-import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The published schema of the `release status` `--format json` result (F38, F42), one of the results

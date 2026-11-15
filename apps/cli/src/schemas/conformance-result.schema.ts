@@ -1,9 +1,12 @@
-import { ContractRow, ScenarioOutcomeKind } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  ContractRow,
+  nullValueSchema,
+  ScenarioOutcomeKind,
+} from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
-import { nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The schema of the `stainlex conformance --format json` document (F42, MB-14).

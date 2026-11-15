@@ -11,18 +11,19 @@ import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import {
   apiUrlVariable,
   repositoryVariable,
-  sharedModeInputs,
   specFetchTimeoutMs,
   specSyncBranch,
   specSyncTitle,
   syncModeInputs,
   tokenVariable,
 } from '../constants/sync-mode.constant.js';
+import { ActionMode } from '../enums/action-mode.enum.js';
 import { SyncSettingMissingException } from '../exceptions/sync-setting-missing.exception.js';
 import { SyncSpecFetchFailedException } from '../exceptions/sync-spec-fetch-failed.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
+import type { ActionInputService } from './action-input.service.js';
 
 /** Decodes UTF-8 and throws on a byte sequence that is not, keeping a leading byte-order mark. */
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -51,10 +52,12 @@ export class SyncModeService implements IActionModeRunner {
   /**
    * @param specBranchService - commits and pushes the spec onto the sync branch.
    * @param repositoryPath - the checkout the workflow runs in.
+   * @param actionInputService - raises the Notes for set inputs the mode does not use.
    */
   constructor(
     private readonly specBranchService: SpecBranchService,
     private readonly repositoryPath: string,
+    private readonly actionInputService: ActionInputService,
   ) {}
 
   /**
@@ -67,7 +70,11 @@ export class SyncModeService implements IActionModeRunner {
    *   build mode does. Anything else is a fault and is thrown.
    */
   async run(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<IActionModeOutcome> {
-    const diagnostics = this.toUnusedInputNotes(inputs);
+    const diagnostics = this.actionInputService.toUnusedInputNotes(
+      inputs,
+      ActionMode.sync,
+      syncModeInputs,
+    );
     try {
       diagnostics.push(...(await this.syncSpec(inputs, environment)));
       return { diagnostics, error: null };
@@ -201,18 +208,5 @@ export class SyncModeService implements IActionModeRunner {
       environmentToken: environment[tokenVariable],
       ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
     });
-  }
-
-  private toUnusedInputNotes(inputs: IActionInputs): IDiagnostic[] {
-    return [...inputs.values.keys()]
-      .filter((name) => ![...syncModeInputs, ...sharedModeInputs].includes(name))
-      .map((name) => ({
-        code: 'Action/InputNotUsed',
-        severity: DiagnosticSeverity.note,
-        message: `\`${name}\` is set but sync mode does not use it, so it had no effect.`,
-        location: { spec: null, config: null, surface: null },
-        target: null,
-        fix: `Remove \`${name}\` from the sync workflow.`,
-      }));
   }
 }

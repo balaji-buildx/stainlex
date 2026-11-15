@@ -66,6 +66,8 @@ export class DiffService {
         head: request.head,
         modelDiff,
         ...this.finalise(request, head, collector, surface),
+        baseBuildDiagnostics: this.toRelativeAll(base.diagnostics, base),
+        headBuildDiagnostics: this.toRelativeAll(head.diagnostics, head),
       };
     } finally {
       await rm(scratchRoot, { recursive: true, force: true });
@@ -113,6 +115,14 @@ export class DiffService {
         request.failOn,
       ),
     };
+  }
+
+  /** Makes a side build's diagnostics' paths relative to that side's workspace root. */
+  private toRelativeAll(diagnostics: readonly IDiagnostic[], side: IDiffSide): IDiagnostic[] {
+    return this.parts.workspaceRelativePathService.toRelativeDiagnostics(
+      diagnostics,
+      side.pathScope,
+    );
   }
 
   /** Makes one diagnostic's paths relative to the head's workspace root. */

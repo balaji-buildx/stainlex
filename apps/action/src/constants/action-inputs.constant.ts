@@ -88,3 +88,11 @@ export const actionOutputs: readonly IActionInputDefinition[] = [
   },
   { name: 'documented_spec_path', description: 'Path of the decorated spec.', defaultValue: null },
 ];
+
+/**
+ * The inputs every mode uses: `fail_on` is judged by the program and `guess_config` has its own
+ * Note, so neither is reported as unused. Each mode adds its own list (`buildModeInputs`,
+ * `previewModeInputs`), and every other honoured input that is set raises `Action/InputNotUsed`
+ * (P1).
+ */
+export const sharedModeInputs: readonly string[] = ['fail_on', 'guess_config'];

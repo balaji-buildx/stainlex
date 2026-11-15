@@ -10,6 +10,11 @@ export interface IActionInputs {
   failOn: FailOnThreshold;
   /** `guess_config`; `false` when unset. */
   guessConfig: boolean;
+  /**
+   * `multiple_commit_messages`: one editable commit message per SDK when `true`, one for every SDK
+   * when `false`; `null` when unset.
+   */
+  multipleCommitMessages: boolean | null;
   /** The hosted-service inputs that were set, each ignored with a Note, in declaration order. */
   ignoredInputs: readonly string[];
 }

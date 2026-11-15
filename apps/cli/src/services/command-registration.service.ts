@@ -231,7 +231,7 @@ export class CommandRegistrationService {
           targetOutputPaths: options.outputPath,
         });
         this.diagnosticsReporterService.reportWorkspace(
-          { workspace: written, diagnostics: [] },
+          { workspace: written, rootDirectory: commandRun.startDirectory, diagnostics: [] },
           globals.format,
           true,
         );

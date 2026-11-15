@@ -5,6 +5,7 @@ export {
 export { ConfigBranchStep } from './enums/config-branch-step.enum.js';
 export { ReviewRequestState } from './enums/review-request-state.enum.js';
 export { ConflictReviewMismatchReason } from './enums/conflict-review-mismatch-reason.enum.js';
+export { codegenBranchPrefix } from './constants/config-branch.constant.js';
 export {
   configHashTrailerKey,
   generatedBranch,

@@ -11,8 +11,8 @@ export const specSyncTitle = 'chore: update the OpenAPI spec';
 export const specFetchTimeoutMs = 30_000;
 
 /**
- * The inputs the sync mode reads. Every other honoured input except `fail_on` and `guess_config`
- * (the program judges both for every mode) gets an `Action/InputNotUsed` Note when set (P1).
+ * The inputs sync mode uses beyond `sharedModeInputs`; every other honoured input that is set
+ * raises `Action/InputNotUsed` (P1).
  */
 export const syncModeInputs: readonly string[] = [
   'spec_url',
@@ -21,9 +21,6 @@ export const syncModeInputs: readonly string[] = [
   'commit_message',
   'github_token',
 ];
-
-/** The inputs every mode shares, because `ActionProgramService` judges them itself. */
-export const sharedModeInputs: readonly string[] = ['fail_on', 'guess_config'];
 
 /** The variable GitHub sets to the `owner/repository` that runs the workflow. UNCONFIRMED: not a pinned read. */
 export const repositoryVariable = 'GITHUB_REPOSITORY';

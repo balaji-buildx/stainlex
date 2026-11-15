@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createBootstrapModule } from '@stainlex/bootstrap';
@@ -529,6 +529,41 @@ ${text}`,
       isFailing: true,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+});
+
+describe('createStainlexCore().describeWorkspace', () => {
+  it('exposes the workspace root its paths are relative to, found above the start directory', () => {
+    const workspaceRoot = mkdtempSync(join(tmpdir(), 'stainlex-core-root-'));
+    try {
+      cpSync(fixtureDirectory, workspaceRoot, { recursive: true });
+      const startDirectory = join(workspaceRoot, 'api/v1');
+      mkdirSync(startDirectory, { recursive: true });
+      const core = createStainlexCore({
+        clock: { now: () => new Date(0) },
+        random: { nextFloat: () => 0.5 },
+      });
+
+      const status = core.describeWorkspace({
+        startDirectory,
+        configOverride: null,
+        specOverrides: [],
+        isVerbose: false,
+        allowRemoteRefs: false,
+        failOn: FailOnThreshold.error,
+        isTestStepSkipped: true,
+        isIntegrating: false,
+        isPushing: false,
+        isResuming: false,
+      });
+
+      expect(resolve(status.rootDirectory)).toBe(resolve(workspaceRoot));
+      expect(status.workspace.targetOutputPaths).toEqual([
+        { target: 'typescript', outputPath: 'out/typescript' },
+      ]);
+    } finally {
+      rmSync(workspaceRoot, { recursive: true, force: true });
+    }
   });
 });
 

@@ -14,6 +14,7 @@ import {
 
 import type { IDiffBaseline } from '../interfaces/i-diff-baseline.js';
 import type { IDiffChange } from '../interfaces/i-diff-change.js';
+import type { IDiffRequest } from '../interfaces/i-diff-request.js';
 import type { IDiffSurfaceOutcome } from '../interfaces/i-diff-surface-outcome.js';
 import type { IDiffSurfaceParts } from '../interfaces/i-diff-surface-parts.js';
 import type { IDiffSurfaceRequest } from '../interfaces/i-diff-surface-request.js';
@@ -28,6 +29,10 @@ import type { IDiffTargetChanges } from '../interfaces/i-diff-target-changes.js'
  *   out of the diff.
  * - A surface that cannot be read is the `Breaking/SurfaceUnreadable` diagnostic for that target,
  *   and the other targets are still compared.
+ * - When `sdkRepositoryByTarget` is given, it alone decides each target's baseline: the target's own
+ *   SDK repository, or its own base build's tests when the map does not name it, never the
+ *   `--sdk-repo` repository. Without the map, `sdkRepository` serves every target, and without
+ *   either, each target's own base build's tests.
  * - Only with `--breaking` does a `breaking` change become a `Breaking/SurfaceChanged` diagnostic
  *   and the compile check run. Without it the changes are listed and nothing fails.
  */
@@ -143,8 +148,9 @@ export class DiffSurfaceService {
       checkCommands: this.parts.checkCommandsByTarget.get(target) ?? [],
     };
     const { baselineCompileCheckService } = this.parts;
+    const repositoryPath = this.resolveSdkRepository(request, target);
     const outcome: IBaselineCompileOutcome =
-      request.sdkRepository === null
+      repositoryPath === null
         ? await baselineCompileCheckService.checkDirectory(
             checkRequest,
             join(base.outputRoot, target),
@@ -153,7 +159,7 @@ export class DiffSurfaceService {
         : await baselineCompileCheckService.check(
             {
               ...checkRequest,
-              repositoryPath: request.sdkRepository,
+              repositoryPath,
               releaseBranch: this.parts.releaseBranch,
             },
             collector,
@@ -163,6 +169,19 @@ export class DiffSurfaceService {
       baselineRevision: outcome.baselineRevision,
       checkedFiles: outcome.checkedFiles,
     };
+  }
+
+  /**
+   * Picks the SDK repository whose baseline one target is checked against.
+   *
+   * @returns the target's own repository under `sdkRepositoryByTarget`, else `sdkRepository`; `null`
+   *   to check the base build's own tests.
+   */
+  private resolveSdkRepository(request: IDiffRequest, target: string): string | null {
+    if (request.sdkRepositoryByTarget === undefined) {
+      return request.sdkRepository;
+    }
+    return request.sdkRepositoryByTarget.get(target) ?? null;
   }
 }
 

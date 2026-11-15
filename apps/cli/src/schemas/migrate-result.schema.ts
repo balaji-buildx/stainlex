@@ -1,13 +1,14 @@
-import { type IClassifiedKey, MigrationKeyStatus } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  type IClassifiedKey,
+  MigrationKeyStatus,
+  nullableStringSchema,
+  nullValueSchema,
+} from '@stainlex/core';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { JSONSchemaType } from 'ajv';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
-import { nullValueSchema } from './diagnostic.schema.js';
-
-/** A string or `null`: how a draft-07 validator reads a key that may be `null`. */
-const nullableStringSchema = { anyOf: [nullValueSchema, { type: 'string' }] } as const;
 
 /** One count per status. */
 const statusCountsSchema = {

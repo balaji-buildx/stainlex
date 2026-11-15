@@ -1,19 +1,19 @@
 import { readFile } from 'node:fs/promises';
 
 import type { IStainlexCore } from '@stainlex/core';
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@stainlex/repo';
 
-import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import {
   buildModeInputs,
+  buildModeUnusedInputReasons,
   eventPathVariable,
-  githubTokenInput,
 } from '../constants/build-mode.constant.js';
+import { ActionMode } from '../enums/action-mode.enum.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
 import type { IPushEvent } from '../interfaces/i-push-event.js';
+import type { ActionInputService } from './action-input.service.js';
 
 /** The three trailers that mark a commit as stainlex's own output (M6 decision 4). */
 const generatedCommitTrailerKeys = [generatorTrailerKey, specHashTrailerKey, configHashTrailerKey];
@@ -26,10 +26,12 @@ export class BuildModeService implements IActionModeRunner {
   /**
    * @param stainlexCore - the pipeline; only its `build` is used.
    * @param startDirectory - the checkout the run starts in; the config and spec are found from it.
+   * @param actionInputService - raises the Notes for set inputs the mode does not use.
    */
   constructor(
     private readonly stainlexCore: Pick<IStainlexCore, 'build'>,
     private readonly startDirectory: string,
+    private readonly actionInputService: ActionInputService,
   ) {}
 
   /**
@@ -66,33 +68,17 @@ export class BuildModeService implements IActionModeRunner {
       isResuming: false,
     });
     return {
-      diagnostics: [...this.toUnusedInputNotes(inputs), ...outcome.diagnostics],
+      diagnostics: [
+        ...this.actionInputService.toUnusedInputNotes(
+          inputs,
+          ActionMode.build,
+          buildModeInputs,
+          buildModeUnusedInputReasons,
+        ),
+        ...outcome.diagnostics,
+      ],
       error: outcome.error,
     };
-  }
-
-  /**
-   * One Note per set input that build mode does not use (P1: nothing is silently ignored).
-   *
-   * @remarks
-   * `github_token` is not used: `--push` runs git, which uses the checkout's own credentials, and
-   * the token is never written into git config. The Note says so.
-   */
-  private toUnusedInputNotes(inputs: IActionInputs): IDiagnostic[] {
-    return honouredActionInputs
-      .map((input) => input.name)
-      .filter((name) => inputs.values.has(name) && !buildModeInputs.includes(name))
-      .map((name) => ({
-        code: 'Action/InputNotUsed',
-        severity: DiagnosticSeverity.note,
-        message:
-          name === githubTokenInput
-            ? `\`${name}\` is not used by build mode: the push uses the checkout's own git credentials.`
-            : `\`${name}\` is set but build mode does not use it, so it had no effect.`,
-        location: { spec: null, config: null, surface: null },
-        target: null,
-        fix: `Remove \`${name}\` from the workflow.`,
-      }));
   }
 
   private resolveSpecOverrides(inputs: IActionInputs): readonly string[] {

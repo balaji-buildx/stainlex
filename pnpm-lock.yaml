@@ -113,9 +113,18 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../../packages/diagnostics
+      '@stainlex/release':
+        specifier: workspace:*
+        version: link:../../packages/release
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../../packages/repo
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../../packages/writer-kit
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
     devDependencies:
       esbuild:
         specifier: 0.28.2

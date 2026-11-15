@@ -4,13 +4,25 @@
  *
  * @remarks
  * `nodePackage` is stainlex's own Node and the packages installed with it, so it is always present.
- * The others are programs on the user's machine, resolved from an environment variable or `PATH`.
+ * `npm` is the npm CLI script shipped with that Node, run by it. The others are programs on the
+ * user's machine, resolved from an environment variable or `PATH`.
  */
 export enum ToolchainKind {
   nodePackage = 'nodePackage',
   python = 'python',
   uv = 'uv',
   go = 'go',
+  /**
+   * npm, which packs the TypeScript artefact of a preview (M6 task 587). It resolves to npm's CLI
+   * script, not to an executable: the caller runs it with the `nodePackage` Node, because Windows
+   * installs `npm` as a `.cmd` file that is never started without a shell.
+   */
+  npm = 'npm',
+  /**
+   * bash, which runs a generated TypeScript SDK's own `scripts/bootstrap` and `scripts/build-all`
+   * before a preview packs it (M6 task 587).
+   */
+  bash = 'bash',
   /**
    * A program a conformance driver's prepare command built inside the fixture root: its `command`
    * is the absolute path of that program, run directly with no toolchain in front of it (controller

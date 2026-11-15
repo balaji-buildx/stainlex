@@ -34,4 +34,30 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     environmentVariable: 'STAINLEX_TOOLCHAIN_GO',
     installHint: 'Install Go from https://go.dev/dl.',
   },
+  npm: {
+    tool: 'npm',
+    environmentVariable: 'STAINLEX_TOOLCHAIN_NPM',
+    installHint: 'npm ships with Node.js; install Node from https://nodejs.org.',
+  },
+  bash: {
+    tool: 'bash',
+    executableNames: ['bash'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_BASH',
+    installHint: 'Install bash; on Windows, Git for Windows ships one.',
+  },
 };
+
+/**
+ * Where a Node.js distribution keeps npm's CLI script, relative to the directory of the Node
+ * executable: beside it on Windows, under `lib/` one level up on Linux and macOS.
+ */
+export const npmCliScriptPaths: readonly string[] = [
+  'node_modules/npm/bin/npm-cli.js',
+  '../lib/node_modules/npm/bin/npm-cli.js',
+];
+
+/**
+ * Where Git for Windows keeps its bash, relative to the directory of the `git` its default install
+ * puts on `PATH` (`Git\cmd\git.exe` beside `Git\bin\bash.exe`), without the Windows extension.
+ */
+export const gitForWindowsBashPath = '../bin/bash';
