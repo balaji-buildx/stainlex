@@ -1,14 +1,14 @@
-import { extname, posix } from 'node:path';
+import { extname } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import type { IProcessRunner, IToolchain } from '@stainlex/writer-kit';
+import { goTarget, type IProcessRunner, type IToolchain } from '@stainlex/writer-kit';
 
 import type { IAstMergeRequest } from '../interfaces/i-ast-merge-request.js';
 import type { IConflictResolution } from '../interfaces/i-conflict-resolution.js';
 import type { IConflictResolver } from '../interfaces/i-conflict-resolver.js';
 import type { IConflictedFile } from '../interfaces/i-conflicted-file.js';
 import type { IConflictedPick } from '../interfaces/i-conflicted-pick.js';
-import type { IGoPackageMergeScope } from '../interfaces/i-go-package-merge-scope.js';
+import type { IGoMergeScope } from '../interfaces/i-go-merge-scope.js';
 import type { IMergeGrammarSource } from '../interfaces/i-merge-grammar-source.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 import { AstMergeService } from './ast-merge.service.js';
@@ -18,7 +18,7 @@ import { MergeOutlineService } from './merge-outline.service.js';
 import { MergePlacementService } from './merge-placement.service.js';
 import { MergeSegmentService } from './merge-segment.service.js';
 
-/** The extension of the files task 563's Go merge settles, a package at a time. */
+/** The extension of the files task 563's Go merge settles, all of a pick's in one call. */
 const goExtension = '.go';
 
 /**
@@ -32,11 +32,13 @@ const goExtension = '.go';
  * review. The `Repo/SemanticMergeApplied` notes are returned, never recorded here: the merge chain
  * records them only once the pick has landed.
  *
- * Go is not a per-path grammar: the conflicted `.go` files are grouped by package directory, and
- * each package goes to task 563's `GoAstMergeService` in one call, in the pick's checkout, so its
- * gofmt and build checks see the package whole. The Go merge is loaded on the first Go conflict.
- * Its `Toolchain/VersionMismatch` Warning holds whether or not the pick lands, so it goes straight
- * to the run's collector; its notes are returned with the others.
+ * Go is not a per-path grammar: for a Go target, every conflicted `.go` file of the pick goes to task
+ * 563's `GoAstMergeService` in one call, in the pick's checkout, so its gofmt and build checks see
+ * each package whole, and a package beside the merged text of a package it imports. For any other
+ * target a `.go` file is not the SDK's own code, so it is not covered and the pick goes to review
+ * unchanged, with no Go run. The Go merge is loaded on the first Go conflict. Its
+ * `Toolchain/VersionMismatch` Warning holds whether or not the pick lands, so it goes straight to
+ * the run's collector; its notes are returned with the others.
  */
 export class ConflictResolutionService {
   /** Merges one file declaration by declaration. */
@@ -69,21 +71,23 @@ export class ConflictResolutionService {
   /**
    * Makes the resolver for one target's integration.
    *
-   * @param target - the output kind the clone holds, named on each diagnostic.
+   * @param target - the output kind the clone holds, named on each diagnostic; only a Go target's
+   *   `.go` files go to the Go merge.
    * @param collector - receives what holds whether or not a pick lands: the Go merge's
    *   `Toolchain/VersionMismatch` Warning. The notes are never recorded here.
    * @returns the resolver the cherry-pick calls.
    */
   createResolver(target: string, collector: DiagnosticCollector): IConflictResolver {
     return {
-      canResolve: (path) => this.isGo(path) || this.findSource(path) !== undefined,
+      canResolve: (path) =>
+        (target === goTarget && this.isGo(path)) || this.findSource(path) !== undefined,
       resolve: (pick) => this.resolvePick(pick, target, collector),
     };
   }
 
   /**
-   * Merges every file of a pick, all or none: each grammar file on its own, then each package's Go
-   * files in one Go merge, collecting a note for each file.
+   * Merges every file of a pick, all or none: each grammar file on its own, then every Go file in
+   * one Go merge, collecting a note for each file.
    *
    * @param pick - the unmerged files, and the checkout they are in.
    * @param target - the output kind, for each request and diagnostic.
@@ -102,14 +106,14 @@ export class ConflictResolutionService {
     if (mergedByPath === null) {
       return null;
     }
-    const scope: IGoPackageMergeScope = { checkout: checkoutDirectory, target, notes, collector };
-    for (const packageFiles of this.groupGoFilesByPackage(files)) {
-      const merged = await this.mergeGoPackage(packageFiles, scope);
-      if (merged === null) {
-        return null;
-      }
-      merged.forEach((text, path) => mergedByPath.set(path, text));
+    const goFiles = files.filter(({ path }) => this.isGo(path));
+    const scope: IGoMergeScope = { checkout: checkoutDirectory, target, notes, collector };
+    const goMerged =
+      goFiles.length === 0 ? new Map<string, string>() : await this.mergeGoFiles(goFiles, scope);
+    if (goMerged === null) {
+      return null;
     }
+    goMerged.forEach((text, path) => mergedByPath.set(path, text));
     return { mergedByPath, notes: notes.list() };
   }
 
@@ -144,18 +148,18 @@ export class ConflictResolutionService {
   }
 
   /**
-   * Merges one package's conflicted Go files in one Go merge. Its diagnostics are its notes when it
-   * resolved; otherwise they can only be the Warning (the Go merge raises its notes only once every
-   * check passed), which is recorded at once.
+   * Merges every conflicted Go file of a pick in one Go merge, whatever packages they are in. Its
+   * diagnostics are its notes when it resolved; otherwise they can only be the Warning (the Go
+   * merge raises its notes only once every check passed), which is recorded at once.
    *
-   * @param files - the package's conflicted `.go` files.
+   * @param files - the pick's conflicted `.go` files.
    * @param scope - the checkout, the target, the pick's notes and the run's collector.
    * @returns each file's merged, formatted text by path; `null` when the Go merge did not resolve.
    * @throws ToolchainNotFoundException when Go is not installed (toolchains are required, D103).
    */
-  private async mergeGoPackage(
+  private async mergeGoFiles(
     files: readonly IConflictedFile[],
-    scope: IGoPackageMergeScope,
+    scope: IGoMergeScope,
   ): Promise<ReadonlyMap<string, string> | null> {
     const goMerge = await this.loadGoMerge();
     const diagnostics = new DiagnosticCollector(diagnosticCatalogue);
@@ -175,21 +179,6 @@ export class ConflictResolutionService {
       destination.add(diagnostic);
     });
     return merged;
-  }
-
-  /**
-   * Groups a pick's conflicted Go files by their package directory.
-   *
-   * @param files - the pick's unmerged files, in path order.
-   * @returns each package's Go files, in path order; the packages in the order of their first file.
-   */
-  private groupGoFilesByPackage(files: readonly IConflictedFile[]): IConflictedFile[][] {
-    const byPackage = new Map<string, IConflictedFile[]>();
-    for (const file of files.filter(({ path }) => this.isGo(path))) {
-      const directory = posix.dirname(file.path);
-      byPackage.set(directory, [...(byPackage.get(directory) ?? []), file]);
-    }
-    return [...byPackage.values()];
   }
 
   /**

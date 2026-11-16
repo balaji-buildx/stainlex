@@ -312,7 +312,10 @@ func Get() string {
     const nextTip = commitOn('next', [goFile('mine')]);
     commitOn('generated', [goFile('v2')]);
 
-    const outcome = await pickWithAstMerge();
+    const outcome = await service.pickQueue(repositoryPath, 'next', 'generated', {
+      onPicked: null,
+      resolution: { resolver: resolution.createResolver('go', collector), collector },
+    });
 
     expect(outcome.conflict?.conflictingPaths).toEqual(['client/client.go']);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);

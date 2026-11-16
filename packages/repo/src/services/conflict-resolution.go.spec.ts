@@ -8,7 +8,7 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
-import { goGoldenToolchainVersion } from '@stainlex/writer-kit';
+import { goGoldenToolchainVersion, type IToolchain } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
@@ -170,20 +170,72 @@ describe('ConflictResolutionService: the Go merge in the cherry-pick', () => {
     ]);
   });
 
-  it('makes one Go merge per package when a pick conflicts in two packages', async () => {
+  it('settles a pick whose conflicts span a package and the package it imports, in one Go merge', async () => {
+    // client/uses.go imports widget; the generated side calls widget.List, which it adds to the
+    // conflicted widget.go, so client builds only with widget's merged text beside it.
+    const uses = (...calls: string[]): [string, string] => {
+      const bodies = calls.map(
+        (name) =>
+          `// Use${name} calls widget.${name}.\nfunc Use${name}() string {\n\treturn widget.${name}()\n}\n`,
+      );
+      const header = 'package client\n\nimport "example.com/sdk/widget"\n';
+      return ['client/uses.go', [header, ...bodies].join('\n')];
+    };
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+    commitFiles(repositoryPath, [uses('Get')], 'uses');
+    git(repositoryPath, ['branch', '--force', 'generated', 'main']);
+    git(repositoryPath, ['branch', '--force', 'next', 'main']);
     commitOn('next', [
-      ['client/a.go', goFile('client', 'GetA', 'CustomA')],
+      uses('Get', 'Custom'),
       ['widget/widget.go', goFile('widget', 'Get', 'Custom')],
     ]);
-    commitOn('generated', [
-      ['client/a.go', goFile('client', 'GetA', 'ListA')],
+    const conflicting = commitOn('generated', [
+      uses('Get', 'List'),
       ['widget/widget.go', goFile('widget', 'Get', 'List')],
     ]);
 
     const outcome = await pickWithAstMerge();
 
-    expect(outcome.resolvedPaths).toEqual(['client/a.go', 'widget/widget.go']);
-    expect(listVettedPackages()).toEqual([['./client'], ['./widget']]);
+    expect(outcome).toMatchObject({
+      landed: [conflicting],
+      resolvedPaths: ['client/uses.go', 'widget/widget.go'],
+    });
+    expect(readBlob('next:client/uses.go')).toBe(uses('Get', 'List', 'Custom')[1]);
+    expect(readBlob('next:widget/widget.go')).toBe(goFile('widget', 'Get', 'List', 'Custom'));
+    expect(listVettedPackages()).toEqual([['./client', './widget']]);
+  });
+
+  it('sends a conflicted .go file to review unchanged when the SDK is not a Go target, running no Go', async () => {
+    const nextTip = commitOn('next', [['client/a.go', goFile('client', 'GetA', 'CustomA')]]);
+    commitOn('generated', [['client/a.go', goFile('client', 'GetA', 'ListA')]]);
+
+    const outcome = await service.pickQueue(repositoryPath, 'next', 'generated', {
+      onPicked: null,
+      resolution: { resolver: resolution.createResolver('typescript', collector), collector },
+    });
+
+    expect(outcome.conflict?.conflictingPaths).toEqual(['client/a.go']);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+    expect(readBlob('next:client/a.go')).toBe(goFile('client', 'GetA', 'CustomA'));
+    expect(goRunner.requests).toEqual([]);
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('lets a missing Go toolchain throw for a Go target (D103), leaving next where it was', async () => {
+    const missing = new Error('go was not found');
+    const missingToolchain: IToolchain = {
+      resolve: () => {
+        throw missing;
+      },
+    };
+    resolution = new ConflictResolutionService(mergeGrammarSources, missingToolchain, goRunner);
+    const nextTip = commitOn('next', [['client/a.go', goFile('client', 'GetA', 'CustomA')]]);
+    commitOn('generated', [['client/a.go', goFile('client', 'GetA', 'ListA')]]);
+
+    await expect(pickWithAstMerge()).rejects.toBe(missing);
+
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
+    expect(collector.list()).toEqual([]);
   });
 
   it('lands a pick that conflicts in a TypeScript file and a Go file together', async () => {
