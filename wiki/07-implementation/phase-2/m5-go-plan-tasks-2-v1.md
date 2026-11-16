@@ -38,6 +38,7 @@ every task here.
 ## Features
 
 ### Task 457: uploads, query and path (M)
+- **Dated 2026-11-15 (controller, from the 446 review).** H's v2 runtime panics when the `indices` query format's encoder is built. 457 raises a diagnostic (refused shape) for a config or spec that selects `indices` on v2, so no generated SDK ships a runtime that panics.
 *Depends on:* 450, 455.
 Both surfaces: `File`/`FileParam` and JSON parts in `apiform`; query settings per params struct, comma and brackets
 when no `query_settings` is set (`H build.go:306-307@8dd4897`; design §3.0.3), the configured format otherwise;
