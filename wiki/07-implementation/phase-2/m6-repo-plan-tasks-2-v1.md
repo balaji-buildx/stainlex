@@ -129,6 +129,7 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
 - **Commit:** `feat(cli): stainlex release status`. **Depends on:** 573.
 
 ### Task 578: F38 and F41 release acceptance (M)
+- **Dated 2026-11-16 (controller, from the 591 report).** The release PR's `### Detected breaking changes` list (575) has no source in the SDK repo: F41's findings stay in the API repo's build. 578 makes release mode compute them offline with the F41 surface diff between the last released tag and `next`, so acceptance 5 (an acknowledged break is listed) holds in the SDK repo.
 - **Files.** `test/e2e/m6-f38-release.e2e.spec.ts`.
 - **Tests.** `f38-acceptance-1` to `-5` (versions, title override, manifest continuation, changelog, F41 major), each
   on fixture histories, the changelog against the pinned oracle; `f41-acceptance-3`: a break at `1.3.0` gives a PR
