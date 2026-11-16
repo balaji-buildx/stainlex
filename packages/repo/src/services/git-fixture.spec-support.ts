@@ -123,3 +123,28 @@ export function commitFiles(
   git(repositoryPath, ['commit', '--quiet', '-m', message]);
   return git(repositoryPath, ['rev-parse', 'HEAD']);
 }
+
+/**
+ * Reads a blob untrimmed, with git isolated as {@link git} runs it.
+ *
+ * @param repositoryPath - the repository.
+ * @param revisionPath - `<revision>:<path>`.
+ * @returns its content.
+ */
+export function readBlob(repositoryPath: string, revisionPath: string): string {
+  return spawnSync(gitExecutable, ['show', revisionPath], {
+    cwd: repositoryPath,
+    env: gitIdentityEnvironment,
+    encoding: 'utf8',
+  }).stdout;
+}
+
+/** Runs git as the recording runner does, but fails the commit that lands a pick. */
+export class FailingCommitRunner extends RecordingProcessRunner {
+  override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    if (request.args.includes('commit') && request.args.includes('-C')) {
+      return super.run({ ...request, args: [...request.args, '--no-such-option'] });
+    }
+    return super.run(request);
+  }
+}

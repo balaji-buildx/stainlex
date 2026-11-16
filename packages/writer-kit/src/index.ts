@@ -8,10 +8,10 @@ export {
 } from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
 export { executableSuffix } from './constants/executable-suffix.constant.js';
+export { goTarget } from './constants/go-target.constant.js';
 export {
   goGoldenToolchainVersion,
   goOfflineEnvironment,
-  goTarget,
 } from './constants/go-toolchain.constant.js';
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {

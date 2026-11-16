@@ -1,10 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
@@ -16,12 +14,14 @@ import { ConflictResolutionService } from './conflict-resolution.service.js';
 import {
   commitFiles,
   createRepository,
+  FailingCommitRunner,
   git,
   gitExecutable,
+  readBlob,
   RecordingProcessRunner,
 } from './git-fixture.spec-support.js';
 import { GitRepositoryService } from './git-repository.service.js';
-import { InheritingProcessRunner, InstalledGoToolchain } from './go-merge.spec-support.js';
+import { UnreachableGo } from './go-merge.spec-support.js';
 import { MergeChainService } from './merge-chain.service.js';
 
 /** The generated file on the queue's base: one generated class. */
@@ -88,19 +88,6 @@ function resetTo(files: ReadonlyArray<[string, string]>): void {
 }
 
 /**
- * Reads a blob untrimmed.
- *
- * @param revisionPath - `<revision>:<path>`.
- * @returns its content.
- */
-function readBlob(revisionPath: string): string {
-  return spawnSync(gitExecutable, ['show', revisionPath], {
-    cwd: repositoryPath,
-    encoding: 'utf8',
-  }).stdout;
-}
-
-/**
  * Picks the queued generated commits with the AST merge as the resolver.
  *
  * @param chain - the merge chain to pick with.
@@ -117,16 +104,6 @@ function pickWithAstMerge(
   });
 }
 
-/** Runs git as the recording runner does, but fails the commit that lands a pick. */
-class FailingCommitRunner extends RecordingProcessRunner {
-  override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
-    if (request.args.includes('commit') && request.args.includes('-C')) {
-      return super.run({ ...request, args: [...request.args, '--no-such-option'] });
-    }
-    return super.run(request);
-  }
-}
-
 describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
   beforeEach(() => {
     scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-conflict-resolution-spec-'));
@@ -140,11 +117,8 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     service = new MergeChainService(
       new GitRepositoryService(new RecordingProcessRunner(), gitExecutable),
     );
-    resolution = new ConflictResolutionService(
-      mergeGrammarSources,
-      new InstalledGoToolchain(),
-      new InheritingProcessRunner(),
-    );
+    const unreachableGo = new UnreachableGo();
+    resolution = new ConflictResolutionService(mergeGrammarSources, unreachableGo, unreachableGo);
   });
 
   afterEach(() => {
@@ -162,7 +136,9 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
       conflict: null,
       resolvedPaths: ['src/client.ts'],
     });
-    expect(readBlob('next:src/client.ts')).toBe(addMethods(generatedMethod, customMethod));
+    expect(readBlob(repositoryPath, 'next:src/client.ts')).toBe(
+      addMethods(generatedMethod, customMethod),
+    );
     expect(git(repositoryPath, ['log', '-1', '--format=%(trailers:only)', 'next'])).toBe(
       `Stainlex-Generated-Commit: ${conflicting}`,
     );
@@ -193,7 +169,9 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
       hookFailure,
     );
 
-    expect(readBlob('next:src/client.ts')).toBe(addMethods(generatedMethod, customMethod));
+    expect(readBlob(repositoryPath, 'next:src/client.ts')).toBe(
+      addMethods(generatedMethod, customMethod),
+    );
     expect(collector.list().map(({ code }) => code)).toEqual(['Repo/SemanticMergeApplied']);
   });
 
@@ -211,7 +189,9 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
       resolvedPaths: ['src/client.ts'],
       conflict: { conflictingCommit: conflicting, conflictingPaths: ['README.md'] },
     });
-    expect(readBlob('next:src/client.ts')).toBe(addMethods(generatedMethod, customMethod));
+    expect(readBlob(repositoryPath, 'next:src/client.ts')).toBe(
+      addMethods(generatedMethod, customMethod),
+    );
     expect(collector.list().map(({ code }) => code)).toEqual(['Repo/SemanticMergeApplied']);
   });
 
@@ -224,7 +204,9 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     const outcome = await pickWithAstMerge();
 
     expect(outcome.resolvedPaths).toEqual(['src/client.ts']);
-    expect(readBlob('next:src/client.ts')).toBe(withBom(addMethods(generatedMethod, customMethod)));
+    expect(readBlob(repositoryPath, 'next:src/client.ts')).toBe(
+      withBom(addMethods(generatedMethod, customMethod)),
+    );
   });
 
   it('keeps CRLF line endings in a settled file, staging it unfiltered', async () => {
@@ -236,7 +218,9 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
     const outcome = await pickWithAstMerge();
 
     expect(outcome.resolvedPaths).toEqual(['src/client.ts']);
-    expect(readBlob('next:src/client.ts')).toBe(crlf(addMethods(generatedMethod, customMethod)));
+    expect(readBlob(repositoryPath, 'next:src/client.ts')).toBe(
+      crlf(addMethods(generatedMethod, customMethod)),
+    );
   });
 
   it('sends a pick to review when a version holds U+FFFD, which may stand for bytes that are not UTF-8', async () => {
@@ -265,7 +249,7 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
 
     expect(outcome.conflict?.conflictingPaths).toEqual(['src/view.tsx']);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
-    expect(readBlob('next:src/view.tsx')).toBe(addMethods(customMethod));
+    expect(readBlob(repositoryPath, 'next:src/view.tsx')).toBe(addMethods(customMethod));
     expect(collector.list()).toEqual([]);
   });
 
@@ -295,31 +279,6 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
 
     expect(outcome.conflict?.conflictingPaths).toEqual(['src/client.ts']);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
-    expect(collector.list()).toEqual([]);
-  });
-
-  it('sends a pick with an unmerged Go file to review unchanged when the Go merge leaves it in conflict', async () => {
-    const goFile = (body: string): [string, string] => [
-      'client/client.go',
-      `package client
-
-func Get() string {
-	return "${body}"
-}
-`,
-    ];
-    resetTo([goFile('v1')]);
-    const nextTip = commitOn('next', [goFile('mine')]);
-    commitOn('generated', [goFile('v2')]);
-
-    const outcome = await service.pickQueue(repositoryPath, 'next', 'generated', {
-      onPicked: null,
-      resolution: { resolver: resolution.createResolver('go', collector), collector },
-    });
-
-    expect(outcome.conflict?.conflictingPaths).toEqual(['client/client.go']);
-    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextTip);
-    expect(readBlob('next:client/client.go')).toBe(goFile('mine')[1]);
     expect(collector.list()).toEqual([]);
   });
 

@@ -9,7 +9,7 @@ export interface IConflictResolver {
    * Tells whether a path could be settled at all, before its versions are read.
    *
    * @param path - the repo-relative path.
-   * @returns whether a grammar, or the Go merge for a `.go` file, covers it.
+   * @returns whether a grammar, or, for a Go target, the Go merge for a `.go` file, covers it.
    */
   canResolve(path: string): boolean;
 
