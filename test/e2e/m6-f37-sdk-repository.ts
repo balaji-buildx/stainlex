@@ -1,6 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import {
+  ChildProcessService,
+  childProcessKillGraceMs,
+  EnvService,
+  ToolchainService,
+} from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
   ConflictResolutionService,
@@ -75,7 +81,11 @@ export class F37SdkRepository {
         invariant: new CustomCodeInvariantService(git),
         conflictReview: new ConflictReviewService(git, branches, host),
       },
-      new ConflictResolutionService(mergeGrammarSources),
+      new ConflictResolutionService(
+        mergeGrammarSources,
+        new ToolchainService(new EnvService()),
+        new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+      ),
     );
   }
 
