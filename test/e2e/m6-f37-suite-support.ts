@@ -13,6 +13,7 @@ import {
 import type { IProcessRunner } from '@stainlex/writer-kit';
 import { expect } from 'vitest';
 
+import { findPushArguments } from '../support/forced-push-arguments.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { repositoryRoot, runJson } from './e2e-support.js';
 import type { IAcmeWorkspace } from './interfaces/i-acme-workspace.js';
@@ -89,9 +90,7 @@ export class RecordingGitRunner implements IProcessRunner {
    * @returns each push's arguments after the `-c` options.
    */
   listPushArguments(): ReadonlyArray<readonly string[]> {
-    return this.requests
-      .map(({ args }) => args.slice(args.indexOf('push')))
-      .filter((args) => args[0] === 'push');
+    return this.requests.map(({ args }) => findPushArguments(args)).filter((args) => args !== null);
   }
 }
 

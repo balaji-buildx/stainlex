@@ -2,10 +2,6 @@ import type { IMergeDeclaration } from '../interfaces/i-merge-declaration.js';
 import type { ITree, ITreeRoot } from '../interfaces/i-tree.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 import { AstMergeService } from './ast-merge.service.js';
-import { DeclarationMergeService } from './declaration-merge.service.js';
-import { MergeOutlineService } from './merge-outline.service.js';
-import { MergePlacementService } from './merge-placement.service.js';
-import { MergeSegmentService } from './merge-segment.service.js';
 
 /** One non-empty line of a stub file. */
 class StubLine {
@@ -172,15 +168,10 @@ export function file(...lines: string[]): string {
 }
 
 /**
- * Builds the AST merge with its real collaborators.
+ * Builds the AST merge with its real collaborators, through the one graph production uses.
  *
  * @returns the service.
  */
 export function createAstMergeService(): AstMergeService {
-  const outlines = new MergeOutlineService();
-  return new AstMergeService(
-    outlines,
-    new DeclarationMergeService(outlines, new MergePlacementService(outlines)),
-    new MergeSegmentService(outlines),
-  );
+  return AstMergeService.create();
 }
