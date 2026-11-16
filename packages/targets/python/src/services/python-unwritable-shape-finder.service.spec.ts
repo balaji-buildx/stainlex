@@ -610,3 +610,84 @@ describe('PythonUnwritableShapeFinder', () => {
     expect(warnings).toHaveLength(1);
   });
 });
+
+describe('PythonUnwritableShapeFinder: resource names (task 476 fix round)', () => {
+  it('refuses a webhooks resource name that is no identifier, which no pinned SDK shows renamed, rather than casing it (task 476 fix round, review B-1)', async () => {
+    const webhooks = withPythonPackage(await buildConformanceFixtureModel('webhooks'), 'acme');
+    const [hooks, ...others] = webhooks.resources;
+    if (hooks === undefined) {
+      throw new Error('the webhooks fixture has a resource');
+    }
+    const renamed = { ...webhooks, resources: [{ ...hooks, name: 'web-hooks' }, ...others] };
+
+    expect(describeShapes(renamed)).toContain(
+      'resource web-hooks: a webhooks resource name that is no snake_case Python identifier, which no pinned SDK shows renamed',
+    );
+    expect(describeShapes(webhooks).filter((shape) => shape.includes('identifier'))).toEqual([]);
+  });
+
+  it('refuses a resource of the Python name another resource has, at any depth, naming both, and a sub-resource of its cased parent name (task 476 fix round, review B-2)', async () => {
+    const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const [accounts, ...rest] = model.resources;
+    const [cards] = accounts?.subresources ?? [];
+    if (accounts === undefined || cards === undefined) {
+      throw new Error('the sub-resource fixture has accounts.cards');
+    }
+    const webhooks = withPythonPackage(await buildConformanceFixtureModel('webhooks'), 'acme');
+    const hooks = webhooks.resources.find(
+      ({ webhookUnwrapMethods }) => webhookUnwrapMethods.length > 0,
+    );
+    if (hooks === undefined) {
+      throw new Error('the webhooks fixture has a webhooks resource');
+    }
+
+    expect(
+      describeShapes({
+        ...model,
+        resources: [
+          { ...accounts, name: 'card-accounts' },
+          { ...accounts, name: 'card_accounts' },
+          ...rest,
+        ],
+      }),
+    ).toEqual(['resource card_accounts: the Python name card_accounts of resource card-accounts']);
+    expect(
+      describeShapes({
+        ...model,
+        resources: [
+          {
+            ...accounts,
+            subresources: [
+              { ...cards, name: 'cardList' },
+              { ...cards, name: 'card_list' },
+            ],
+          },
+          ...rest,
+        ],
+      }),
+    ).toEqual([
+      'resource accounts.card_list: the Python name accounts.card_list of resource accounts.cardList',
+    ]);
+    expect(
+      describeShapes({
+        ...webhooks,
+        resources: [...webhooks.resources, { ...accounts, name: hooks.name }],
+      }).filter((shape) => shape.includes('Python name')),
+    ).toEqual([`resource ${hooks.name}: the Python name ${hooks.name} of resource ${hooks.name}`]);
+    expect(
+      describeShapes({
+        ...model,
+        resources: [
+          {
+            ...accounts,
+            name: 'card-accounts',
+            subresources: [{ ...cards, name: 'card_accounts' }],
+          },
+          ...rest,
+        ],
+      }),
+    ).toEqual([
+      "resource card-accounts.card_accounts: a sub-resource named like its parent, whose module would be the parent's own",
+    ]);
+  });
+});

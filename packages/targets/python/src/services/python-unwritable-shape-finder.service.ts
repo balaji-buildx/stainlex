@@ -203,7 +203,45 @@ export class PythonUnwritableShapeFinder {
     return [
       ...this.parts.webhookScopeService.findShapes(model),
       ...this.findHttpResourceShapes(model, context),
+      ...this.findPythonNameClashShapes(model),
     ];
+  }
+
+  /**
+   * Refuses each resource whose Python path an earlier resource already has: two siblings whose
+   * names case to one Python name (`trip-details` beside `trip_details`, or a webhooks resource
+   * beside an HTTP one) would share a module, a file and a client property, so one would be lost
+   * (P1). No pinned SDK shows how Stainless tells them apart (task 476 fix round). Only siblings
+   * are compared, so the sub-resources of a refused resource are not refused again.
+   */
+  private findPythonNameClashShapes(model: ISdkModel): IUnwritableShape[] {
+    const { pythonLayoutService } = this.parts;
+    const locations = [
+      ...pythonLayoutService.listWrittenResources(model),
+      ...pythonLayoutService.listWebhookResources(model),
+    ];
+    return locations.flatMap(({ names, propertyPath }, index) => {
+      const pythonPath = propertyPath.join('.');
+      const parentPath = names.slice(0, -1).join('.');
+      const earlier = locations
+        .slice(0, index)
+        .find(
+          (candidate) =>
+            candidate.propertyPath.join('.') === pythonPath &&
+            candidate.names.slice(0, -1).join('.') === parentPath,
+        );
+      return earlier === undefined
+        ? []
+        : [
+            toNotYetWrittenShape(
+              this.toConfigSubject(
+                `resource ${names.join('.')}`,
+                `resources.${names.join('.subresources.')}`,
+              ),
+              `the Python name ${pythonPath} of resource ${earlier.names.join('.')}`,
+            ),
+          ];
+    });
   }
 
   /** Refuses the HTTP resources' shapes and their methods'. */

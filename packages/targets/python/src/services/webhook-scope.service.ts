@@ -11,6 +11,7 @@ import {
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
+import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
 import { resourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
@@ -28,8 +29,9 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   method on a resource of its own, with a base64 key. Refused, with no instance to write from: a
  *   second method on the resource, an unverified method (no key), a `utf-8` key, a resource that also
  *   has HTTP methods, a second webhooks resource, a webhooks resource with sub-resources (L's has
- *   none; before task 475 they were refused as `sub-resources`), and an event that is neither a
- *   declared model nor an object.
+ *   none; before task 475 they were refused as `sub-resources`), a name that is no snake_case
+ *   identifier (L's is `webhooks`, so no pinned SDK shows a webhooks resource renamed; task 476 fix
+ *   round), and an event that is neither a declared model nor an object.
  * - An unset `standardwebhooks_extra_name` is refused, naming the key to set, because the default
  *   extra name is UNCONFIRMED (ON-49). ON-49 calls the finding `Config/NotYetHonoured`; a target
  *   writer's only refusal channel is the `Unsupported/NotYetWritten` shape (`ITargetInspection`),
@@ -87,6 +89,11 @@ export class WebhookScopeService {
           ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
         ),
         reason: 'sub-resources in a webhooks resource',
+      },
+      {
+        isRefused: !isWritablePythonName(resource.name),
+        reason:
+          'a webhooks resource name that is no snake_case Python identifier, which no pinned SDK shows renamed',
       },
       { isRefused: method.key === null, reason: 'a webhook-unwrap method with no key' },
       {
