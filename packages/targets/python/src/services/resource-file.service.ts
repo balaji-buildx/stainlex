@@ -80,7 +80,7 @@ export class ResourceFileService {
       renderClass(false),
       renderClass(true),
       ...resourceWrapperService.renderWrapperClasses(
-        resource.name,
+        location.propertyPath.at(-1) ?? '',
         classNames,
         methods.map(({ name, responseKind }) => ({
           name,
@@ -115,16 +115,10 @@ export class ResourceFileService {
    * @returns the file, unformatted and without its header.
    */
   buildResourcePackageIndex(model: ISdkModel, location: IPythonResourceLocation): IOutputFile {
-    const { pythonNamingService } = this.parts;
     const exported = [
       ...location.subresources.filter(({ resource }) => !resource.isStandaloneApi),
       location,
-    ].map(({ resource }): IResourceExportedNames => ({
-      resourceName: resource.name,
-      names: this.listExportedClassNames(
-        pythonNamingService.toResourceClassNames(resource.name, model.casing),
-      ),
-    }));
+    ].map((exportedLocation) => this.toExportedNames(model, exportedLocation));
     return {
       path: this.parts.pythonLayoutService.toModuleFilePath(model, [
         ...location.modulePath.slice(0, -1),
@@ -139,8 +133,8 @@ export class ResourceFileService {
     model: ISdkModel,
     location: IPythonResourceLocation,
   ): ISubresourceAccessor[] {
-    return location.subresources.map(({ resource, modulePath }) => ({
-      propertyName: resource.name,
+    return location.subresources.map(({ resource, modulePath, propertyPath }) => ({
+      propertyName: propertyPath.at(-1) ?? '',
       modulePath: modulePath.join('.'),
       classNames: this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
     }));
@@ -154,14 +148,20 @@ export class ResourceFileService {
    * @returns the file's content, unformatted and without its header.
    */
   buildResourcesIndex(model: ISdkModel, resources: readonly IPythonResourceLocation[]): string {
-    return this.renderIndex(
-      resources.map(({ resource }): IResourceExportedNames => ({
-        resourceName: resource.name,
-        names: this.listExportedClassNames(
-          this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
-        ),
-      })),
-    );
+    return this.renderIndex(resources.map((location) => this.toExportedNames(model, location)));
+  }
+
+  /** A resource's six classes, under the module its package imports them from: its Python name. */
+  private toExportedNames(
+    model: ISdkModel,
+    { resource, propertyPath }: IPythonResourceLocation,
+  ): IResourceExportedNames {
+    return {
+      resourceName: propertyPath.at(-1) ?? '',
+      names: this.listExportedClassNames(
+        this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
+      ),
+    };
   }
 
   /** A resources package's index: each module's classes imported, then all of them in `__all__`. */

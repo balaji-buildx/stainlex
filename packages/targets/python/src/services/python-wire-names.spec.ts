@@ -161,7 +161,7 @@ describe('wire names mapped to Python identifiers, as O writes them (M5a task 47
     const location = requireLocation(oneBusAway, 'trip-details');
 
     expect(location).toMatchObject({
-      names: ['trip_details'],
+      names: ['trip-details'],
       className: 'TripDetailsResource',
       propertyPath: ['trip_details'],
       filePath: 'src/onebusaway/resources/trip_details.py',

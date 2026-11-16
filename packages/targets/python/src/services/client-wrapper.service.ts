@@ -65,8 +65,8 @@ export class ClientWrapperService {
       `    def __init__(self, client: ${clientName}) -> None:`,
       '        self._client = client',
       '',
-      ...resources.flatMap(({ propertyPath }) =>
-        this.renderResourceProperty(model, propertyPath.join('.'), flavour, kind),
+      ...resources.flatMap((location) =>
+        this.renderResourceProperty(model, location, flavour, kind),
       ),
       '',
     ];
@@ -84,11 +84,12 @@ export class ClientWrapperService {
   /** One resource's wrapper, imported in the property's body and built from the client's resource. */
   private renderResourceProperty(
     model: ISdkModel,
-    resourceName: string,
+    { resource, propertyPath }: IWrittenResource,
     flavour: IClientFlavour,
     kind: IClientWrapperKind,
   ): string[] {
-    const classNames = this.pythonNamingService.toResourceClassNames(resourceName, model.casing);
+    const resourceName = propertyPath.join('.');
+    const classNames = this.pythonNamingService.toResourceClassNames(resource.name, model.casing);
     const wrapperClass =
       classNames[flavour.isAsync ? kind.asyncResourceClassKey : kind.syncResourceClassKey];
     return [

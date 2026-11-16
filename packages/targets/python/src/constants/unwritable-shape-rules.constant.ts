@@ -125,8 +125,9 @@ export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
 
 /**
  * What the writer refuses about a sub-resource beside `resourceScopeRules`: a webhook-unwrap or
- * WebSocket method, which no pinned Python SDK shows below the top level, and a name its parent
- * shares, whose module would be the parent's own (`resources/<name>/<name>.py`). Each is
+ * WebSocket method, which no pinned Python SDK shows below the top level, and a Python name its
+ * parent shares (`foo_bar` under `foo-bar` too), whose module would be the parent's own
+ * (`resources/<name>/<name>.py`). Each is
  * re-owned on F22 with that reason.
  */
 export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLocation>> = [
@@ -141,7 +142,7 @@ export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLoca
   },
   {
     reason: "a sub-resource named like its parent, whose module would be the parent's own",
-    isRefused: ({ names }) => names.at(-2) === names.at(-1),
+    isRefused: ({ propertyPath }) => propertyPath.at(-2) === propertyPath.at(-1),
   },
 ];
 

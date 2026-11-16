@@ -100,7 +100,7 @@ export class PythonTestFileService {
       location,
       clientClassName: model.client.className,
       resultName: this.parts.modelNamingService.singularise(
-        location.names.at(-1) ?? '',
+        location.propertyPath.at(-1) ?? '',
         model.casing,
       ),
       model,
@@ -152,7 +152,7 @@ export class PythonTestFileService {
     }
     const packageName = this.parts.pythonLayoutService.requirePackageName(model);
     const className = this.parts.modelNamingService.toPascalCase(
-      location.names.at(-1) ?? '',
+      location.propertyPath.at(-1) ?? '',
       model.casing,
     );
     const lines = [
@@ -169,11 +169,13 @@ export class PythonTestFileService {
       '',
       ...asyncTests.lines,
     ];
-    const folders = location.names.slice(0, -1);
+    const folders = location.propertyPath.slice(0, -1);
     return {
-      path: [resourceTestsDirectory, ...folders, `test_${location.names.at(-1) ?? ''}.py`].join(
-        '/',
-      ),
+      path: [
+        resourceTestsDirectory,
+        ...folders,
+        `test_${location.propertyPath.at(-1) ?? ''}.py`,
+      ].join('/'),
       content: `${lines.join('\n')}\n`,
     };
   }

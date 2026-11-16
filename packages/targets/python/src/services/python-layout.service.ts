@@ -8,6 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
   isWebhookResource,
@@ -108,7 +109,14 @@ export class PythonLayoutService {
       }));
   }
 
-  /** Locates resources and, recursively, the sub-resources that have something to write. */
+  /**
+   * Locates resources and, recursively, the sub-resources that have something to write. `names`
+   * stays the config names (`IWrittenResource`); the client properties and the module and file paths
+   * take each segment's Python name (`toPythonName`), as O writes `trip-details` as
+   * `resources/trip_details.py` and `client.trip_details` (`O _client.py:299-300@b90fe1f`, task
+   * 476). A sub-resource segment is cased by the same rule, which no pinned SDK shows on a
+   * sub-resource (UNCONFIRMED).
+   */
   private locateResources(
     resources: readonly IResourceModel[],
     parentNames: readonly string[],
@@ -127,16 +135,17 @@ export class PythonLayoutService {
         packageName,
         casing,
       );
+      const propertyPath = names.map(toPythonName);
       const modulePath = [
         'resources',
-        ...names,
-        ...(subresources.length > 0 ? [resource.name] : []),
+        ...propertyPath,
+        ...(subresources.length > 0 ? propertyPath.slice(-1) : []),
       ];
       return {
         resource,
         names,
         className: this.toResourceClassName(resource.name, casing),
-        propertyPath: names,
+        propertyPath,
         filePath: `src/${packageName}/${modulePath.join('/')}.py`,
         modulePath,
         typesDirectory: this.toTypesDirectory(names, resource.isStandaloneApi),
@@ -181,7 +190,9 @@ export class PythonLayoutService {
    * difference on `standalone_api` is UNCONFIRMED, since no pinned SDK has both kinds; the resource
    * package's `__init__.py` is keyed on it the same way (`ResourceFileService`, F22 notes).
    *
-   * @param names - the resource's names from the top.
+   * Each segment is the name's Python name (`toPythonName`), as the resource modules are named.
+   *
+   * @param names - the resource's config names from the top.
    * @param isStandaloneApi - whether the resource sets `standalone_api: true`.
    * @returns the package, as segments from the package root.
    */
@@ -189,7 +200,7 @@ export class PythonLayoutService {
     if (names.length === 1) {
       return ['types'];
     }
-    return ['types', ...(isStandaloneApi ? names : names.slice(0, -1))];
+    return ['types', ...(isStandaloneApi ? names : names.slice(0, -1)).map(toPythonName)];
   }
 
   /**
