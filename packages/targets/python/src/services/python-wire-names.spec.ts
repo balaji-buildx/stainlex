@@ -4,6 +4,7 @@ import {
   ParameterLocation,
   type ISdkModel,
 } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -317,5 +318,89 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     expect(describeShapes({ ...skeleton, resources: [{ ...cards, name: 'import' }] })).toEqual([
       'resource import: a name that is no snake_case Python identifier',
     ]);
+  });
+});
+
+/**
+ * Lists the argument names of each method signature in a Python module, by method, in the order
+ * the module declares them: the names between `def <method>(self,` and the request options'
+ * comment, `*` left out. A sync class comes first in a resource module, so the first `def` of a
+ * name is the sync method's.
+ *
+ * @param lines - the module's trimmed lines.
+ * @returns the argument names of each method's first signature.
+ */
+function listSignatureArguments(lines: readonly string[]): Map<string, string[]> {
+  const signatures = new Map<string, string[]>();
+  lines.forEach((line, index) => {
+    const methodName = /^def (\w+)\($/.exec(line)?.[1];
+    if (methodName === undefined || signatures.has(methodName) || lines[index + 1] !== 'self,') {
+      return;
+    }
+    const end = lines.findIndex(
+      (candidate, candidateIndex) =>
+        candidateIndex > index && (candidate.startsWith('#') || candidate.startsWith(')')),
+    );
+    signatures.set(
+      methodName,
+      lines
+        .slice(index + 2, end)
+        .filter((argument) => argument !== '*,')
+        .map((argument) => argument.split(':')[0] ?? ''),
+    );
+  });
+  return signatures;
+}
+
+describe("every O method's signature, against the pinned one (task 476 fix round, review I-2)", () => {
+  let oneBusAway: ISdkModel;
+
+  beforeAll(async () => {
+    oneBusAway = await buildSurfaceModel(oneBusAwaySurface, false);
+  });
+
+  it('names the arguments of every O method as O does, the renamed ones among them, but the two date-format resources task 477 owns (names only: the keyword order is not compared)', async () => {
+    const skipped: string[] = [];
+    const compared = await Promise.all(
+      pythonLayoutService.listWrittenResources(oneBusAway).map(async (location) => {
+        const name = location.names.join('.');
+        const pinned = listSignatureArguments(
+          listTrimmedLines(
+            readPinnedFile(oneBusAwaySurface, `${location.modulePath.join('/')}.py`),
+          ),
+        );
+        const writtenLines = await writeResourceLines(oneBusAway, location.resource.name).catch(
+          (error: unknown) => {
+            if (error instanceof UnwritableSdkModelException) {
+              skipped.push(`${name}: ${error.reason}`);
+              return [];
+            }
+            throw error;
+          },
+        );
+        return [...listSignatureArguments(writtenLines)].map(([methodName, argumentNames]) => ({
+          method: `${name}.${methodName}`,
+          written: argumentNames,
+          pinned: pinned.get(methodName) ?? null,
+        }));
+      }),
+    );
+    const methods = compared.flat();
+    const renamedCount = methods
+      .flatMap(({ written }) => written)
+      .filter((argumentName) => argumentName.includes('_')).length;
+
+    expect(
+      methods.filter(
+        ({ written, pinned }) =>
+          pinned === null || [...written].sort().join() !== [...pinned].sort().join(),
+      ),
+    ).toEqual([]);
+    expect(skipped.sort()).toEqual([
+      'schedule_for_route: a string of the date format',
+      'schedule_for_stop: a string of the date format',
+    ]);
+    expect(methods.length).toBe(28);
+    expect(renamedCount).toBeGreaterThan(0);
   });
 });
