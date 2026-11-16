@@ -188,6 +188,11 @@ against is the emitted code, so the diff sees renames and signature changes the 
 diffed separately (task 542) to name the config-level cause. Alias handling and the per-language compatibility rules are
 in the ON-29 and ON-34 notes above.
 
+**Note, 2026-11-16 (M6-H): the baseline's release branch.** With no `breaking-change-baseline` tag, `diff --sdk-repo` baselines a
+target against its release branch as [F38](f38-versioning-and-release.md) orders it: `targets.<target>.publish.release.branch`
+from the head side's config, then `production_repo`'s `#branch`, then `main` (`resolveReleaseBranch`). It was `main` for every
+target before.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
