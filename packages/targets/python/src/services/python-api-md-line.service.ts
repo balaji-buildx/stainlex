@@ -108,8 +108,9 @@ export class PythonApiMdLineService {
   }
 
   /**
-   * Finds the `types/` package of the resource a file holds: a written resource's own
-   * (`PythonLayoutService`), or `types` for a webhooks resource.
+   * Finds the `types/` package of the written resource a file holds (`PythonLayoutService`). The
+   * artefacts writer passes only the files of `listWrittenResources`: Python lists no client
+   * method, no models-only resource and no webhook-unwrap method in `api.md`.
    *
    * @param filePath - the resource's file.
    * @param model - the SDK model.
@@ -117,19 +118,11 @@ export class PythonApiMdLineService {
    * @throws UnwritableSdkModelException, as an internal guard, for a file no written resource has.
    */
   private requireTypesDirectory(filePath: string, model: ISdkModel): readonly string[] {
-    const { pythonLayoutService } = this;
-    const location = pythonLayoutService
+    const location = this.pythonLayoutService
       .listWrittenResources(model)
       .find((candidate) => candidate.filePath === filePath);
     if (location !== undefined) {
       return location.typesDirectory;
-    }
-    if (
-      pythonLayoutService
-        .listWebhookResources(model)
-        .some((candidate) => candidate.filePath === filePath)
-    ) {
-      return ['types'];
     }
     throw new UnwritableSdkModelException(
       pythonTarget,

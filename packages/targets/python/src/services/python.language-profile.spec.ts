@@ -125,6 +125,9 @@ describe('PythonLanguageProfile', () => {
     expect(() => profile.renderApiMdTypes('types/cards.py', ['Card'], model)).toThrow(
       UnwritableSdkModelException,
     );
+    expect(() =>
+      profile.renderApiMdTypes('src/acme/resources/nowhere.py', ['Card'], model),
+    ).toThrow('api.md names the types of a written resource');
     const [method] = model.resources.flatMap(({ methods }) => methods);
     if (method === undefined) {
       throw new Error('the skeleton fixture lost its methods');
@@ -138,6 +141,13 @@ describe('PythonLanguageProfile', () => {
     ).toBe(
       '- <code title="get /cards/{card_id}">client.cards.<a href="./src/acme/resources/cards.py">retrieve</a>(card_id) -> <a href="./src/acme/types/card.py">Card</a></code>',
     );
+    expect(() =>
+      profile.renderApiMdMethodLine(
+        { ...method, paramsTypeName: 'CardRetrieveParams' },
+        { clientPath: 'client.cards', filePath: 'src/acme/resources/nowhere.py' },
+        model,
+      ),
+    ).toThrow('api.md names the types of a written resource');
   });
 
   it("imports a sub-resource's api.md types from its types package and links its params there (task 475; I api.md:20,25@12b6674)", async () => {
