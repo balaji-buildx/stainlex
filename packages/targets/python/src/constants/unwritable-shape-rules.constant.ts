@@ -120,6 +120,22 @@ export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
 ];
 
 /**
+ * What the writer refuses about a webhooks resource's own config, as `resourceScopeRules` but for
+ * its name, which is written as it is: one that is no snake_case identifier is refused, not cased,
+ * since the one pinned webhooks resource, L's `webhooks`, is already snake_case and no pinned SDK
+ * shows one renamed (`L resources/webhooks.py@a345491`; task 476 fix round). A keyword name is
+ * refused once, by this rule.
+ */
+export const webhookResourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
+  { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
+  {
+    reason:
+      'a webhooks resource name that is no snake_case Python identifier, which no pinned SDK shows renamed',
+    isRefused: (resource) => !isWritablePythonName(resource.name),
+  },
+];
+
+/**
  * What the writer refuses about a sub-resource beside `resourceScopeRules`: a webhook-unwrap or
  * WebSocket method, which no pinned Python SDK shows below the top level, and a Python name its
  * parent shares (`foo_bar` under `foo-bar` too), whose module would be the parent's own
@@ -139,6 +155,23 @@ export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLoca
   {
     reason: "a sub-resource named like its parent, whose module would be the parent's own",
     isRefused: ({ propertyPath }) => propertyPath.at(-2) === propertyPath.at(-1),
+  },
+];
+
+/**
+ * What the writer refuses about any written resource's members: a method named like one of its
+ * written sub-resources, whose cached property would replace the method in the class (or the other
+ * way round). No pinned Python SDK shows one (475 review M-3), so it is re-owned on F22.
+ */
+export const resourceMemberScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLocation>> = [
+  {
+    reason: 'a method named like one of its sub-resources, which no pinned Python SDK shows',
+    isRefused: ({ resource, subresources }) =>
+      resource.methods.some(
+        ({ name, excludedTargets }) =>
+          !excludedTargets.includes(pythonTarget) &&
+          subresources.some(({ propertyPath }) => propertyPath.at(-1) === name),
+      ),
   },
 ];
 

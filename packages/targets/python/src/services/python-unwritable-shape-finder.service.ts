@@ -12,6 +12,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { clientMemberNames } from '../constants/python-keywords.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
@@ -21,6 +22,7 @@ import {
 import {
   methodScopeRules,
   optionScopeRules,
+  resourceMemberScopeRules,
   resourceScopeRules,
   subresourceScopeRules,
   toNotYetWrittenShape,
@@ -212,7 +214,9 @@ export class PythonUnwritableShapeFinder {
    * names case to one Python name (`trip-details` beside `trip_details`, or a webhooks resource
    * beside an HTTP one) would share a module, a file and a client property, so one would be lost
    * (P1). No pinned SDK shows how Stainless tells them apart (task 476 fix round). Only siblings
-   * are compared, so the sub-resources of a refused resource are not refused again.
+   * are compared, so the sub-resources of a refused resource are not refused again. A top-level
+   * resource whose client property a client member or option already names is refused too
+   * (`clientMemberNames`).
    */
   private findPythonNameClashShapes(model: ISdkModel): IUnwritableShape[] {
     const { pythonLayoutService } = this.parts;
@@ -220,6 +224,7 @@ export class PythonUnwritableShapeFinder {
       ...pythonLayoutService.listWrittenResources(model),
       ...pythonLayoutService.listWebhookResources(model),
     ];
+    const memberNames = [...clientMemberNames, ...model.client.options.map(({ name }) => name)];
     return locations.flatMap(({ names, propertyPath }, index) => {
       const pythonPath = propertyPath.join('.');
       const parentPath = names.slice(0, -1).join('.');
@@ -230,17 +235,24 @@ export class PythonUnwritableShapeFinder {
             candidate.propertyPath.join('.') === pythonPath &&
             candidate.names.slice(0, -1).join('.') === parentPath,
         );
-      return earlier === undefined
-        ? []
-        : [
-            toNotYetWrittenShape(
-              this.toConfigSubject(
-                `resource ${names.join('.')}`,
-                `resources.${names.join('.subresources.')}`,
+      const subject = this.toConfigSubject(
+        `resource ${names.join('.')}`,
+        `resources.${names.join('.subresources.')}`,
+      );
+      const isClientMember = names.length === 1 && memberNames.includes(pythonPath);
+      return [
+        ...(earlier === undefined
+          ? []
+          : [
+              toNotYetWrittenShape(
+                subject,
+                `the Python name ${pythonPath} of resource ${earlier.names.join('.')}`,
               ),
-              `the Python name ${pythonPath} of resource ${earlier.names.join('.')}`,
-            ),
-          ];
+            ]),
+        ...(isClientMember
+          ? [toNotYetWrittenShape(subject, `the name of the client member ${pythonPath}`)]
+          : []),
+      ];
     });
   }
 
@@ -258,6 +270,7 @@ export class PythonUnwritableShapeFinder {
       return [
         ...this.applyRules(resourceScopeRules, resource, subject),
         ...(names.length > 1 ? this.applyRules(subresourceScopeRules, location, subject) : []),
+        ...this.applyRules(resourceMemberScopeRules, location, subject),
         ...this.parts.pythonLayoutService
           .listWrittenMethods(resource.methods)
           .flatMap((method) => this.findMethodShapes(location, method, context)),

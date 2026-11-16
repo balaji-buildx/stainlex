@@ -612,6 +612,69 @@ describe('PythonUnwritableShapeFinder', () => {
 });
 
 describe('PythonUnwritableShapeFinder: resource names (task 476 fix round)', () => {
+  it('refuses a webhooks resource with a keyword name once, not twice (fix round 2, concern 4)', async () => {
+    const webhooks = withPythonPackage(await buildConformanceFixtureModel('webhooks'), 'acme');
+    const [hooks, ...others] = webhooks.resources;
+    if (hooks === undefined) {
+      throw new Error('the webhooks fixture has a resource');
+    }
+
+    expect(
+      describeShapes({ ...webhooks, resources: [{ ...hooks, name: 'class' }, ...others] }).filter(
+        (shape) => shape.includes('identifier'),
+      ),
+    ).toEqual([
+      'resource class: a webhooks resource name that is no snake_case Python identifier, which no pinned SDK shows renamed',
+    ]);
+  });
+
+  it('refuses a top-level resource named like a client member or option, at any casing, and no sub-resource (fix round 2, concern 3)', async () => {
+    const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const [accounts, ...rest] = model.resources;
+    const [cards] = accounts?.subresources ?? [];
+    if (accounts === undefined || cards === undefined) {
+      throw new Error('the sub-resource fixture has accounts.cards');
+    }
+    const renamed = (name: string): ISdkModel => ({
+      ...model,
+      resources: [{ ...accounts, name }, ...rest],
+    });
+
+    expect(describeShapes(renamed('with-options'))).toEqual([
+      'resource with-options: the name of the client member with_options',
+    ]);
+    expect(describeShapes(renamed('copy'))).toEqual([
+      'resource copy: the name of the client member copy',
+    ]);
+    expect(describeShapes(renamed('api_key'))).toEqual([
+      'resource api_key: the name of the client member api_key',
+    ]);
+    expect(
+      describeShapes({
+        ...model,
+        resources: [{ ...accounts, subresources: [{ ...cards, name: 'copy' }] }, ...rest],
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses a method named like one of its sub-resources, whose property would replace it (fix round 2, 475 review M-3)', async () => {
+    const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const [accounts, ...rest] = model.resources;
+    const [retrieve] = accounts?.methods ?? [];
+    if (accounts === undefined || retrieve === undefined) {
+      throw new Error('the sub-resource fixture has accounts.retrieve');
+    }
+
+    expect(
+      describeShapes({
+        ...model,
+        resources: [{ ...accounts, methods: [{ ...retrieve, name: 'cards' }] }, ...rest],
+      }),
+    ).toEqual([
+      'resource accounts: a method named like one of its sub-resources, which no pinned Python SDK shows',
+    ]);
+  });
+
   it('refuses a webhooks resource name that is no identifier, which no pinned SDK shows renamed, rather than casing it (task 476 fix round, review B-1)', async () => {
     const webhooks = withPythonPackage(await buildConformanceFixtureModel('webhooks'), 'acme');
     const [hooks, ...others] = webhooks.resources;

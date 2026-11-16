@@ -11,9 +11,8 @@ import {
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
-import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
-import { resourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
+import { webhookResourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { IWebhookScopeParts } from '../interfaces/i-webhook-scope-parts.js';
@@ -90,11 +89,6 @@ export class WebhookScopeService {
         ),
         reason: 'sub-resources in a webhooks resource',
       },
-      {
-        isRefused: !isWritablePythonName(resource.name),
-        reason:
-          'a webhooks resource name that is no snake_case Python identifier, which no pinned SDK shows renamed',
-      },
       { isRefused: method.key === null, reason: 'a webhook-unwrap method with no key' },
       {
         isRefused: method.key?.encoding === WebhookKeyEncoding.utf8,
@@ -109,7 +103,7 @@ export class WebhookScopeService {
     const shapes = [
       ...(location === undefined
         ? []
-        : resourceScopeRules
+        : webhookResourceScopeRules
             .filter((rule) => rule.isRefused(resource))
             .map(({ reason }) => this.toShape(subject, reason))),
       ...reasons
