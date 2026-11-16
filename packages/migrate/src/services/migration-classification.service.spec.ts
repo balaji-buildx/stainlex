@@ -75,10 +75,18 @@ describe('MigrationClassificationService', () => {
   });
 
   it('classifies a known unbuilt key as notYetHonoured with Config/NotYetHonoured', () => {
-    expect(migrationClassificationService.classifyKey('codeflow.reviewers')).toMatchObject({
+    expect(migrationClassificationService.classifyKey('organization.github_org')).toMatchObject({
       status: MigrationKeyStatus.notYetHonoured,
-      owner: 'F38',
+      owner: 'F37',
       diagnosticCode: 'Config/NotYetHonoured',
+    });
+  });
+
+  it('classifies codeflow.reviewers, read by the release mode, as honouredLocal with Migration/HostedServiceKey (M6-H)', () => {
+    expect(migrationClassificationService.classifyKey('codeflow.reviewers')).toMatchObject({
+      status: MigrationKeyStatus.honouredLocal,
+      owner: 'F38',
+      diagnosticCode: 'Migration/HostedServiceKey',
     });
   });
 

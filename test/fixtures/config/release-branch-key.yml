@@ -1,0 +1,8 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+    publish:
+      release:
+        branch: develop
