@@ -242,6 +242,7 @@ Commit: `docs(wiki): the M5c proof`.
 ## The M5 close
 
 ### Task 520: M5 close (M, controller)
+- **Dated 2026-11-16 (controller, from the 584 review).** `stainlex build` runs shipped writers only; Python and Go are still preview. 520 promotes both to shipped once the M5a and M5b gates pass, then re-runs F39 acceptance 2 and 5 against a real Python build.
 *Depends on:* 433, 472, 517.
 - Run `pnpm check` (full, Windows), `pnpm check:matrix` (recorded), `python tools/verify-wiki.py`,
   `python tools/check-phase-gate.py`, `python tools/generate-exports.py`.
