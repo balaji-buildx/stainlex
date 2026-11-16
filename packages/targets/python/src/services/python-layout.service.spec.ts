@@ -6,7 +6,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createTestTypesServices } from './python-fixture.spec-support.js';
 
-/** The writer's sub-resource fixture: A's non-standalone shape, I's standalone shape and I's models-only `ilgs.v1`. */
+/**
+ * The writer's sub-resource fixture: A's non-standalone shape, nested one level further as A's
+ * `beta.messages.batches`, I's standalone shape and I's models-only `ilgs.v1`.
+ */
 const subresourcesFixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/target-python/subresources/', import.meta.url),
 );
@@ -44,8 +47,16 @@ describe('PythonLayoutService: sub-resources (M5a task 475)', () => {
         names: ['accounts', 'cards'],
         className: 'CardsResource',
         propertyPath: ['accounts', 'cards'],
-        filePath: 'src/acme/resources/accounts/cards.py',
-        modulePath: ['resources', 'accounts', 'cards'],
+        filePath: 'src/acme/resources/accounts/cards/cards.py',
+        modulePath: ['resources', 'accounts', 'cards', 'cards'],
+        subresources: ['accounts.cards.limits'],
+      },
+      {
+        names: ['accounts', 'cards', 'limits'],
+        className: 'LimitsResource',
+        propertyPath: ['accounts', 'cards', 'limits'],
+        filePath: 'src/acme/resources/accounts/cards/limits.py',
+        modulePath: ['resources', 'accounts', 'cards', 'limits'],
         subresources: [],
       },
       {
@@ -85,12 +96,14 @@ describe('PythonLayoutService: sub-resources (M5a task 475)', () => {
     expect(typesDirectories).toEqual([
       ['accounts', 'types'],
       ['accounts.cards', 'types/accounts'],
+      ['accounts.cards.limits', 'types/accounts/cards'],
       ['classifications', 'types'],
       ['classifications.universal', 'types/classifications/universal'],
     ]);
     expect(modulePaths).toEqual([
       ['Account', 'types/account'],
       ['Card', 'types/accounts/card'],
+      ['Limit', 'types/accounts/cards/limit'],
       ['Classification', 'types/classifications/universal/classification'],
       ['Entry', 'types/catalog/v1/entry'],
     ]);

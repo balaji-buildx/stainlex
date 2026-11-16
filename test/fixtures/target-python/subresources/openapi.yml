@@ -46,6 +46,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+  /cards/{card_id}/limits:
+    get:
+      operationId: getCardLimits
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card's limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Limit'
   /classifications/universal:
     post:
       operationId: classify
@@ -85,6 +101,13 @@ components:
           type: string
         name:
           type: string
+    Limit:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: integer
     Classification:
       type: object
       required:

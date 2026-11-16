@@ -246,6 +246,7 @@ describe('PythonConformanceDriver', () => {
     ).toEqual([
       ['accounts.retrieve', ['accounts', 'retrieve']],
       ['accounts.cards.create', ['accounts', 'cards', 'create']],
+      ['accounts.cards.limits.retrieve', ['accounts', 'cards', 'limits', 'retrieve']],
       ['classifications.universal.create', ['classifications', 'universal', 'create']],
     ]);
   });

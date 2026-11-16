@@ -160,16 +160,23 @@ describe('PythonLanguageProfile', () => {
       '```',
     ]);
     expect(
-      profile.renderApiMdTypes('src/acme/resources/accounts/cards.py', ['Card'], subresources),
+      profile.renderApiMdTypes(
+        'src/acme/resources/accounts/cards/cards.py',
+        ['Card'],
+        subresources,
+      ),
     ).toEqual(['```python', 'from acme.types.accounts import Card', '```']);
     expect(
       profile.renderApiMdMethodLine(
         create,
-        { clientPath: 'client.accounts.cards', filePath: 'src/acme/resources/accounts/cards.py' },
+        {
+          clientPath: 'client.accounts.cards',
+          filePath: 'src/acme/resources/accounts/cards/cards.py',
+        },
         subresources,
       ),
     ).toBe(
-      '- <code title="post /accounts/{account_id}/cards">client.accounts.cards.<a href="./src/acme/resources/accounts/cards.py">create</a>(account_id, \\*\\*<a href="src/acme/types/accounts/card_create_params.py">params</a>) -> <a href="./src/acme/types/accounts/card.py">Card</a></code>',
+      '- <code title="post /accounts/{account_id}/cards">client.accounts.cards.<a href="./src/acme/resources/accounts/cards/cards.py">create</a>(account_id, \\*\\*<a href="src/acme/types/accounts/card_create_params.py">params</a>) -> <a href="./src/acme/types/accounts/card.py">Card</a></code>',
     );
   });
 });
