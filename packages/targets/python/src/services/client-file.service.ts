@@ -5,6 +5,7 @@ import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavo
 import { clientWrapperKinds } from '../constants/client-wrapper-kinds.constant.js';
 import type { IClientFileParts } from '../interfaces/i-client-file-parts.js';
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IStatusErrorClass } from '../interfaces/i-status-error-class.js';
 
 /** The status errors the client maps a status to, in the stock mapper's order (`I _client.py:209-237@12b6674`). */
@@ -56,7 +57,7 @@ export class ClientFileService {
    * @param resources - the written resources.
    * @returns the file, unformatted and without its header.
    */
-  buildClientFile(model: ISdkModel, resources: readonly IWrittenResource[]): IOutputFile {
+  buildClientFile(model: ISdkModel, resources: readonly IPythonResourceLocation[]): IOutputFile {
     const packageName = this.parts.pythonLayoutService.requirePackageName(model);
     const { client } = model;
     const content = [
@@ -81,7 +82,7 @@ export class ClientFileService {
   }
 
   /** The imports, the resources' classes under `TYPE_CHECKING`, and `__all__`. */
-  private renderImports(model: ISdkModel, resources: readonly IWrittenResource[]): string[] {
+  private renderImports(model: ISdkModel, resources: readonly IPythonResourceLocation[]): string[] {
     const { client } = model;
     const { className } = client;
     const {
@@ -145,9 +146,16 @@ export class ClientFileService {
    */
   private renderTypeCheckingImports(
     model: ISdkModel,
-    resources: readonly IWrittenResource[],
+    resources: readonly IPythonResourceLocation[],
   ): string[] {
     const { pythonLayoutService, pythonNamingService } = this.parts;
+    const renderImport = (
+      { resource, className }: IWrittenResource,
+      modulePath: readonly string[],
+    ): string => {
+      const asyncClass = pythonNamingService.toAsyncResourceClassName(resource.name, model.casing);
+      return `    from .${modulePath.join('.')} import ${className}, ${asyncClass}`;
+    };
     return [
       'if TYPE_CHECKING:',
       ...(resources.length === 0
@@ -155,16 +163,10 @@ export class ClientFileService {
         : [
             `    from .resources import ${resources.map(({ propertyPath }) => propertyPath.join('.')).join(', ')}`,
           ]),
-      ...[...resources, ...pythonLayoutService.listWebhookResources(model)].map(
-        ({ resource, className: resourceClass, filePath }) => {
-          const asyncClass = pythonNamingService.toAsyncResourceClassName(
-            resource.name,
-            model.casing,
-          );
-          const modulePath = filePath.split('/').slice(2).join('.').replace(/\.py$/, '');
-          return `    from .${modulePath} import ${resourceClass}, ${asyncClass}`;
-        },
-      ),
+      ...resources.map((location) => renderImport(location, location.modulePath)),
+      ...pythonLayoutService
+        .listWebhookResources(model)
+        .map((location) => renderImport(location, ['resources', ...location.propertyPath])),
     ];
   }
 
