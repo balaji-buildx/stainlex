@@ -106,6 +106,21 @@ argument, a camelCase body field, a client option or a method; two parameters of
   an HTTP one) would share a module, a file and a client property, so the later one is refused, naming the other
   (`the Python name trip_details of resource trip-details`). No pinned SDK shows how Stainless tells them apart.
 
+**Fix round 2 (2026-11-16).**
+- A parameter's Python name is given in one place, `PythonLayoutService.listWrittenParameters` (a path or query
+  parameter cased, a body field as it is); the method, its refusals, the generated tests and the conformance driver
+  read it. A spec compares the argument names of every written O method (28) with the pinned signatures; the two
+  date-format resources (task 477) are left out. The pinned keyword order differs from the spec's order (O lists
+  them alphabetically within each group), which the spec does not compare: an ordering gap with no owner yet.
+- A declared model's `isStandaloneApi` is read in one place, `ModelDeclarationService`, for a config entry and for
+  `x-stainless-model` alike.
+- Newly refused, no pinned SDK showing either: a top-level resource whose client property a client member already
+  names (`the name of the client member with_options`; the members of the runtime's `BaseClient`,
+  `SyncAPIClient` and `AsyncAPIClient` in `runtime/src/_base_client.py`, the client's `copy`, `with_options`,
+  `with_raw_response` and `with_streaming_response`, and the client's options), and a method named like one of its
+  resource's sub-resources (`a method named like one of its sub-resources, which no pinned Python SDK shows`).
+- A webhooks resource takes its own scope rules (`webhookResourceScopeRules`), so a keyword name gives one shape.
+
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.

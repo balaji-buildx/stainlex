@@ -170,7 +170,9 @@ keyword argument, a camelCase body field, option or method name, and two paramet
 *Fix round, 2026-11-16 (combined with task 475 on `p2-lane-a`).* `IWrittenResource.names` stays the config names; only
 the client, module, file and `types/` paths are cased, segment by segment, so hyphenated sub-resources are written
 with Python names. Newly refused: a webhooks resource name that is no identifier, and two sibling resources of one
-Python name (`f22-python-surface.md`, fix round note).
+Python name (`f22-python-surface.md`, fix round note). Fix round 2 closes the open review items: one source for a
+parameter's Python name, every O signature compared, and two more refusals (a resource named like a client member, a
+method named like a sub-resource).
 
 ### Task 477: responses that are not declared models (S)
 *Depends on:* 428.
