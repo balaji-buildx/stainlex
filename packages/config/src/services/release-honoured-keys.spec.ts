@@ -35,9 +35,7 @@ describe('the release keys the action release mode reads (F38, F39, M6 tasks 575
     expect(reportReleaseFixture('release-honoured-keys.yml')).toEqual([]);
   });
 
-  it('still reports publish.release.branch: build --integrate and diff --sdk-repo do not read it yet (M6-H)', () => {
-    expect(reportReleaseFixture('release-branch-key.yml')).toEqual([
-      ['Config/NotYetHonoured', 'targets.typescript.publish.release.branch'],
-    ]);
+  it('raises nothing for targets.typescript.publish.release.branch: every release-branch reader resolves it (M6-H)', () => {
+    expect(reportReleaseFixture('release-branch-key.yml')).toEqual([]);
   });
 });

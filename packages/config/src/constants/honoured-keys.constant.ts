@@ -225,9 +225,13 @@
  * `release` mode reads them for the target whose `production_repo` names the repository, requests the
  * reviewers on the release pull request, marks the forge release a pre-release, and uploads each asset
  * under its `name` (a bare path under its file name). Release mode is the only place they have meaning;
- * `build` does not read them. `targets.*.publish.release.branch` stays unhonoured (M6-H): release mode
- * and `preview` read it, but `build --integrate` and `diff --sdk-repo` still take the release branch
- * from `production_repo`'s `#branch`, else `main`.
+ * `build` does not read them.
+ *
+ * `targets.*.publish.release.branch` is F38's (M6-H): `resolveReleaseBranch` takes it before
+ * `production_repo`'s `#branch` and `main`, and every reader of a release branch calls it:
+ * `build --integrate` (the integrated branch before a first release), the `diff --sdk-repo` baseline
+ * and the release mode (task 591, once it adopts the resolver). `preview` reads the key alone for its base, for
+ * `typescript`, `python` and `go`.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -462,6 +466,7 @@ export const honouredKeys: readonly string[] = [
   'targets.*.skip',
   'targets.*.production_repo',
   'targets.*.keep_files',
+  'targets.*.publish.release.branch',
   'targets.*.publish.release.prerelease',
   'targets.*.publish.github.release_assets',
   'targets.*.publish.github.release_assets[].name',
