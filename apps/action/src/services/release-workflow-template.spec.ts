@@ -22,9 +22,11 @@ describe('the release workflow template', () => {
     });
   });
 
-  it('can write contents and pull requests, and runs one release at a time', () => {
+  it('can write contents and pull requests, and queues publishing apart from keeping the PR current', () => {
     expect(workflow.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
-    expect(workflow.concurrency).toEqual({ group: 'stainlex-release' });
+    expect(workflow.concurrency).toEqual({
+      group: `stainlex-release-\${{ github.event.action == 'closed' && 'publish' || 'update' }}`,
+    });
   });
 
   it('gates pull request runs on the release head branch, a merge or a title edit', () => {
