@@ -37,6 +37,11 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
 - **Commit:** `feat(repo): config branches`. **Depends on:** 558, 565.
 
 ### Task 570: F37 acceptance (L)
+- **Dated 2026-11-16 (controller, from the 570 report): three follow-ups F37 acceptance needs, owned here.**
+  - **570-V, post-merge vetting.** A clean git merge can leave custom code that no longer compiles (measured: a renamed export a `src/lib` file imports lands silently and `tsc` fails on `next`). Before any push, `build --integrate` runs each target's type check over the integrated tree (TS `tsc --noEmit`, Python pyright when seeded else mypy, Go `go vet` through `IToolchain`); a failure turns the pick into a conflict PR (564) instead of landing, never a silent push (P5/P6).
+  - **569-R, config branches use the resolver.** `ConfigBranchService` picks with the AST-merge resolver like `build --integrate`, passing resolved paths to 559's invariant.
+  - **586-F, conflict PRs on the forge.** Build mode passes the action's forge host (`GithubGitHost`/GitLab) to `build --integrate`, so a conflict opens a real review request rather than only a local branch.
+  - Acceptance 4 (rerere replay) stays phase 3 under ON-59/ON-61; the never-force scan keeps its three-entry allowlist (`--force-with-lease` delete, mirror `+refs/*` fetch, `worktree remove --force`).
 - **Files.** `test/e2e/m6-f37-custom-code.e2e.spec.ts`; ten spec variants under `test/fixtures/repo/spec-variants/`.
 - **Tests.**
   - `f37-acceptance-1`: a `src/lib` method survives 10 regenerations; the invariant after each shows only it.
