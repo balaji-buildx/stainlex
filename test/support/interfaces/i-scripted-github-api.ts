@@ -319,6 +319,13 @@ export interface IScriptedGithubApi {
   /** The repository's releases. */
   listReleases(owner: string, repo: string): readonly IGithubRelease[];
   /**
+   * Makes a request whose `Authorization: Bearer <token>` names `token` act as `login`, as GitHub
+   * attributes a write to the token's identity: a comment it creates has that author, typed `Bot`
+   * for a login ending in `[bot]`. A request with any other token, or none, acts as the repository's
+   * owner.
+   */
+  authenticateAs(token: string, login: string): void;
+  /**
    * Merges an open pull request as a person would on the web: it becomes `closed`, `merged`, with
    * its merge time and the merge commit the caller names, which
    * `repos/list-pull-requests-associated-with-commit` then finds it by.
@@ -357,6 +364,8 @@ export interface IGithubCall {
   readonly owner: string;
   /** The repository, as `owner/repo`. */
   readonly repoName: string;
+  /** Who the request acts as: the login its token was mapped to, else the repository's owner. */
+  readonly actorLogin: string;
   /** The route's captured path parameters, named as the description names them. */
   readonly params: Readonly<Record<string, string>>;
   /** The query. */

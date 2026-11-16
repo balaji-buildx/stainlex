@@ -16,11 +16,17 @@
 //   step, and the probe's script reads the run id from the event payload, never from an expression,
 //   so the pull request's code and text are never run.
 // - `stainlex-push.yml` runs on `push` to the base branch (`branch`'s default) and runs the `push`
-//   sub-action, which runs `merge` when the pushed commit is a merged pull request with a preview
-//   comment and `build` otherwise. It checks out the pushed commit with its first parent
-//   (`fetch-depth: 2`), which `merge` diffs against when a target needs its computed message. Its
-//   `concurrency` group is one per SDK repository and branch, and never cancels a run in progress,
-//   so two pushes queue rather than race for the same branches.
+//   sub-action, which runs `merge` when the push brought one merged pull request with the action's
+//   own preview comment, as its tip, and `build` otherwise. It checks out the pushed commit with its
+//   first parent (`fetch-depth: 2`), which `merge` diffs against when a target needs its computed
+//   message. Its `concurrency` group is one per SDK repository and branch, with
+//   `cancel-in-progress: false` and `queue: max`, so that pushes are meant to wait their turn
+//   rather than race for the same branches. Without `queue: max` a group holds one pending run and
+//   a newer one cancels it, losing that push's merge (reviewer's unpinned source: GitHub changelog
+//   2026-05-07, "concurrency groups now allow larger queues"; UNCONFIRMED, as are `queue: max`'s
+//   ceiling and the order it runs in). `contents: write` lets the pipeline push when the SDK
+//   branches live in this repository; pushing to a separate SDK repository needs a token with
+//   access to it (UNCONFIRMED).
 //
 // The event payload fields the action reads, and the two REST operations named above, are from the
 // pinned REST description (`github/rest-api-description` at `e4d3628f`). Everything below about how
@@ -28,12 +34,16 @@
 // and that they cap the `GITHUB_TOKEN`; that a `pull_request` run from a fork gets a read-only token
 // and no secrets; that a `workflow_run` workflow runs from the default branch with a token that can
 // write; the `pull_request` activity types; the `push.branches`, `workflow_run.workflows` and `types`
-// filters; `concurrency` and `cancel-in-progress`; the `actions/checkout`, `actions/upload-artifact`,
-// `actions/download-artifact` and `actions/github-script` versions and inputs (`persist-credentials`,
-// `fetch-depth`, `if-no-files-found`, `run-id`, `github-token`, `script`), and github-script's
-// `github`, `context` and `core`; step `id`s and `steps.<id>.outputs`; `actions: read` being what a
+// filters; `concurrency`, `cancel-in-progress` and `queue`; `github.ref_name`; how soon after a push
+// GitHub associates a merge commit with its pull request (a run that looks before then builds);
+// the `actions/checkout`, `actions/upload-artifact`, `actions/download-artifact` and
+// `actions/github-script` versions and inputs (`persist-credentials`, `fetch-depth`,
+// `if-no-files-found`, `run-id`, `github-token`, `script`), and github-script's `github`,
+// `context` and `core`; step `id`s and `steps.<id>.outputs`; `actions: read` being what a
 // cross-run listing and download need; `pull-requests: write` being enough to comment;
-// `runner.temp`; and `cancelled()`.
+// `runner.temp`; and `cancelled()`. A fork's pull request can add its own workflow named
+// `stainlex preview`, which also starts the comment workflow: harmless, because the document is
+// untrusted either way and `comment`'s validation is the only gate.
 
 import { honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { sdkRepoConcurrencyGroupPrefix } from '../src/constants/build-mode.constant.ts';
@@ -225,9 +235,10 @@ function renderPushWorkflow(header) {
     '# Push: on a push to the base branch, merges a previewed pull request with the commit messages',
     '# edited in its preview comment, or builds any other push. It is the only workflow that runs on',
     '# that push: do not also run `build` on it. Replace `<sdk-owner>/<sdk-repository>` with the SDK',
-    '# repository the build pushes to, and `main` if your base branch differs. UNCONFIRMED, not a',
-    "# pinned read of GitHub's docs: the `push.branches` filter, `concurrency`, the `permissions` keys,",
-    "# and the actions' versions and inputs.",
+    '# repository the build pushes to, and `main` if your base branch differs. `queue: max` is meant',
+    '# to keep every push waiting its turn; without it a newer push cancels a pending one. UNCONFIRMED,',
+    "# not a pinned read of GitHub's docs: the `push.branches` filter, `concurrency` and `queue`, the",
+    "# `permissions` keys, and the actions' versions and inputs.",
     `name: ${JSON.stringify(pushWorkflowName)}`,
     'on:',
     '  push:',
@@ -238,6 +249,7 @@ function renderPushWorkflow(header) {
     'concurrency:',
     `  group: ${JSON.stringify(group)}`,
     '  cancel-in-progress: false',
+    '  queue: max',
     'jobs:',
     '  push:',
     '    runs-on: ubuntu-latest',

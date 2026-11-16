@@ -1,11 +1,15 @@
 import { readFile } from 'node:fs/promises';
 
-import { DomainException } from '@stainlex/diagnostics';
-import { GithubGitHost, ReviewRequestState, type IReviewRequest } from '@stainlex/repo';
+import { DiagnosticSeverity, DomainException, type IDiagnostic } from '@stainlex/diagnostics';
+import { GithubGitHost } from '@stainlex/repo';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
-import { branchRefPrefix, pushLookupInput } from '../constants/push-mode.constant.js';
+import {
+  branchRefPrefix,
+  pushLookupBatchSize,
+  pushLookupInput,
+} from '../constants/push-mode.constant.js';
 import { repositoryVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionModeNotYetAvailableException } from '../exceptions/action-mode-not-yet-available.exception.js';
@@ -16,24 +20,33 @@ import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
 import type { IMergedPullRequest } from '../interfaces/i-merged-pull-request.js';
 import type { IMergedPullRequestRunner } from '../interfaces/i-merged-pull-request-runner.js';
 import type { IPushEvent } from '../interfaces/i-push-event.js';
+import type { IPushedMerges } from '../interfaces/i-pushed-merges.js';
 import type { ActionInputService } from './action-input.service.js';
 
 /**
- * The action's `push` mode (F40; M6 task 589, fix round 2): the one generated workflow on a push to
- * the base branch runs it, so a push has exactly one owner. It runs `merge` when the pushed commit
- * is a merged pull request with a preview comment, and `build` otherwise.
+ * The action's `push` mode (F40; M6 task 589, fix rounds 2 and 3): the one generated workflow on a
+ * push to the base branch runs it, so a push has exactly one owner. It runs `merge` when the push
+ * brought exactly one merged, previewed pull request and its merge is the pushed tip, `build` when
+ * it brought none, and refuses anything else.
  *
  * @remarks
- * - The pull request comes from `repos/list-pull-requests-associated-with-commit` for the event's
- *   `after` (pinned description `e4d3628f`: on the default branch it lists the merged pull request
- *   that introduced the commit). It matches when it is merged into the pushed branch and holds the
- *   comment `previewCommentMarker` names. Its head is not compared with the commit: a merge or squash
- *   commit is not the pull request's head.
- * - A direct push, a pull request merged without a preview, or a run no push started (no event file,
- *   or no `after`) runs `build`. `github_token` is taken out of build's inputs, because push mode
- *   used it for the lookup and build would otherwise raise `Action/InputNotUsed` for it (P1).
- * - Two matching pull requests raise `PushModeRefusedException` and run neither mode.
- * - The merge runner is task 590's; until it is wired, a merged, previewed push raises
+ * - The candidates are the commits the push carried (`commits[].id`, pinned `webhook-push`, at most
+ *   2048). For each, `repos/list-pull-requests-associated-with-commit` (pinned `e4d3628f`) gives the
+ *   merged pull requests whose `merge_commit_sha` is that commit, kept when merged into the pushed
+ *   branch and holding a preview comment `previewCommentAuthor` wrote. A push that carries no commit
+ *   (a reset back to an old merge commit) has no candidate and builds, so an old merge is never run
+ *   again. The lookups run `pushLookupBatchSize` at a time.
+ * - A direct push, a merge without a preview, or a run no push started (no event file, or no `after`)
+ *   runs `build`, with `github_token` taken out of build's inputs: push mode used it for the lookup,
+ *   and build would otherwise raise `Action/InputNotUsed` for it (P1).
+ * - Several previewed merges in one push (a merge queue's batch, or a push of several merge
+ *   commits), or one below the tip, cannot be integrated one by one: `merge` rebuilds at the
+ *   checked-out tip, and the checkout holds only the tip and its first parent. So push mode raises
+ *   the `Action/PushMergesRefused` Note naming them in the push's commit order (oldest first,
+ *   UNCONFIRMED), plus `PushModeRefusedException`, and runs neither mode.
+ * - UNCONFIRMED: how soon after a push GitHub associates the merge commit with its pull request. A
+ *   run that looks before then finds no pull request and builds without the edited messages.
+ * - The merge runner is task 590's; until it is wired, a previewed merge raises
  *   `ActionModeNotYetAvailableException` for `merge` rather than falling back to `build`, which
  *   would lose the edited commit messages.
  */
@@ -52,14 +65,11 @@ export class PushModeService implements IActionModeRunner {
   /** {@inheritDoc IActionModeRunner.run} */
   async run(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<IActionModeOutcome> {
     try {
-      const pullRequest = await this.resolveMergedPullRequest(inputs, environment);
-      if (pullRequest === null) {
+      const pushed = await this.collectPushedMerges(inputs, environment);
+      if (pushed === null || pushed.pullRequests.length === 0) {
         return await this.buildRunner.run(this.toBuildInputs(inputs), environment);
       }
-      if (this.mergeRunner === null) {
-        throw new ActionModeNotYetAvailableException(ActionMode.merge);
-      }
-      return await this.mergeRunner.runMerged(inputs, environment, pullRequest);
+      return await this.runMerge(inputs, environment, pushed);
     } catch (error) {
       if (error instanceof DomainException) {
         return { diagnostics: [], error };
@@ -69,17 +79,44 @@ export class PushModeService implements IActionModeRunner {
   }
 
   /**
-   * Finds the merged, previewed pull request the pushed commit came from.
+   * Hands the one previewed merge at the pushed tip to `merge`; refuses any other set.
    *
-   * @returns it, or `null` when the push is not one (a direct push, or no push at all).
-   * @throws PushModeRefusedException when more than one matches, or the repository is unknown.
+   * @param inputs - the action's inputs, `github_token` included.
+   * @param environment - the process environment.
+   * @param pushed - the previewed merges, at least one, and the pushed tip.
+   * @throws ActionModeNotYetAvailableException when `merge` has not landed.
    */
-  private async resolveMergedPullRequest(
+  private runMerge(
     inputs: IActionInputs,
     environment: NodeJS.ProcessEnv,
-  ): Promise<IMergedPullRequest | null> {
+    pushed: IPushedMerges,
+  ): Promise<IActionModeOutcome> {
+    const [pullRequest] = pushed.pullRequests;
+    if (
+      pullRequest === undefined ||
+      pushed.pullRequests.length > 1 ||
+      pullRequest.mergeCommit !== pushed.after
+    ) {
+      return Promise.resolve(this.toRefusal(pushed));
+    }
+    if (this.mergeRunner === null) {
+      throw new ActionModeNotYetAvailableException(ActionMode.merge);
+    }
+    return this.mergeRunner.runMerged(inputs, environment, pullRequest);
+  }
+
+  /**
+   * Finds the merged, previewed pull requests whose merges the push carried, in commit order.
+   *
+   * @returns them with the pushed tip, or `null` when no push started the run.
+   * @throws PushModeRefusedException when the repository is unknown, before any request.
+   */
+  private async collectPushedMerges(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): Promise<IPushedMerges | null> {
     const event = await this.readEvent(environment);
-    if (event?.after === undefined || event.ref === undefined) {
+    if (event?.after === undefined || event.ref?.startsWith(branchRefPrefix) !== true) {
       return null;
     }
     const repository = environment[repositoryVariable] ?? '';
@@ -89,34 +126,87 @@ export class PushModeService implements IActionModeRunner {
     const host = new GithubGitHost(
       this.actionInputService.toGithubHostSettings(repository, inputs, environment),
     );
-    const branch = event.ref.replace(branchRefPrefix, '');
-    const merged = (await host.listReviewRequestsForCommit(event.after)).filter(
-      (request) => request.state === ReviewRequestState.merged && request.base === branch,
-    );
-    const previewed = await this.filterPreviewed(host, merged);
-    if (previewed.length > 1) {
-      throw new PushModeRefusedException(
-        `more than one merged pull request with a preview comment came in as ${event.after}`,
-      );
-    }
-    const [request] = previewed;
-    return request === undefined ? null : { id: request.id, mergeCommit: event.after };
+    const commits = (event.commits ?? []).map(({ id }) => id);
+    return {
+      after: event.after,
+      pullRequests: await this.listPreviewedMerges(
+        host,
+        commits,
+        event.ref.slice(branchRefPrefix.length),
+      ),
+    };
   }
 
   /**
-   * Keeps the pull requests that hold a preview comment.
+   * Looks the commits up `pushLookupBatchSize` at a time, keeping their order.
    *
    * @param host - the forge.
-   * @param requests - the merged pull requests.
+   * @param commits - the commits the push carried, in its order.
+   * @param branch - the pushed branch.
+   * @returns the previewed merges, in commit order.
    */
-  private async filterPreviewed(
+  private async listPreviewedMerges(
     host: GithubGitHost,
-    requests: readonly IReviewRequest[],
-  ): Promise<IReviewRequest[]> {
-    const comments = await Promise.all(
-      requests.map((request) => host.findComment(request.id, previewCommentMarker)),
+    commits: readonly string[],
+    branch: string,
+  ): Promise<IMergedPullRequest[]> {
+    const pullRequests: IMergedPullRequest[] = [];
+    for (let start = 0; start < commits.length; start += pushLookupBatchSize) {
+      const batch = commits.slice(start, start + pushLookupBatchSize);
+      const found = await Promise.all(
+        batch.map((commit) => this.findPreviewedMerges(host, commit, branch)),
+      );
+      pullRequests.push(...found.flat());
+    }
+    return pullRequests;
+  }
+
+  /**
+   * The merged pull requests into `branch` whose merge made `commit` and that hold the preview
+   * comment.
+   *
+   * @param host - the forge, which matches only the preview author's marked comment.
+   * @param commit - a commit the push carried.
+   * @param branch - the pushed branch.
+   */
+  private async findPreviewedMerges(
+    host: GithubGitHost,
+    commit: string,
+    branch: string,
+  ): Promise<IMergedPullRequest[]> {
+    const merged = (await host.listReviewRequestsMergedAs(commit)).filter(
+      (request) => request.base === branch,
     );
-    return requests.filter((_request, index) => comments[index] !== null);
+    const comments = await Promise.all(
+      merged.map((request) => host.findComment(request.id, previewCommentMarker)),
+    );
+    return merged
+      .filter((_request, index) => comments[index] !== null)
+      .map((request) => ({ id: request.id, mergeCommit: commit }));
+  }
+
+  /**
+   * The outcome of a push whose previewed merges cannot be integrated one by one: the Note naming
+   * them, and the refusal.
+   *
+   * @param pushed - the previewed merges and the pushed tip.
+   */
+  private toRefusal(pushed: IPushedMerges): IActionModeOutcome {
+    const names = pushed.pullRequests.map(({ id }) => `#${id}`).join(', ');
+    const note: IDiagnostic = {
+      code: 'Action/PushMergesRefused',
+      severity: DiagnosticSeverity.note,
+      message: `The push carries merged, previewed pull requests ${names} that cannot be integrated one by one: merge integrates only the pushed tip's own merge. Their edited commit messages were not used.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    };
+    return {
+      diagnostics: [note],
+      error: new PushModeRefusedException(
+        `it carries ${String(pushed.pullRequests.length)} previewed merge(s), ${names}, not one merge at its tip ${pushed.after}`,
+      ),
+    };
   }
 
   /**

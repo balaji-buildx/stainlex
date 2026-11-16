@@ -119,6 +119,26 @@ describe('the scripted GitHub API', () => {
     expect(await other.json()).toEqual([]);
   });
 
+  it('writes a comment as the user its bearer token is mapped to, a bot as a Bot, and keeps the author through an edit', async () => {
+    const running = await start();
+    running.authenticateAs('bot-token', 'github-actions[bot]');
+    const created = await fetch(`${running.origin}/repos/o/r/issues/1/comments`, {
+      method: 'POST',
+      headers: { ...jsonHeaders, authorization: 'Bearer bot-token' },
+      body: JSON.stringify({ body: 'v1' }),
+    });
+    const { id } = (await created.json()) as IGithubIssueComment;
+    await send('PATCH', `/repos/o/r/issues/comments/${String(id)}`, { body: 'edited' });
+    await send('POST', '/repos/o/r/issues/1/comments', { body: 'a person' });
+
+    expect(
+      running.listComments('o', 'r', 1).map(({ body, user }) => [body, user.login, user.type]),
+    ).toEqual([
+      ['edited', 'github-actions[bot]', 'Bot'],
+      ['a person', 'o', 'User'],
+    ]);
+  });
+
   it('replaces a comment in place when it is updated', async () => {
     const first = await send('POST', '/repos/o/r/issues/1/comments', { body: 'v1' });
     const { id } = (await first.json()) as IGithubIssueComment;

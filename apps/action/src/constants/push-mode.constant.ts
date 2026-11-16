@@ -7,3 +7,10 @@ export const pushLookupInput = 'github_token';
 
 /** The prefix of a pushed branch's full ref (pinned `webhook-push` schema, `ref`). */
 export const branchRefPrefix = 'refs/heads/';
+
+/**
+ * How many pushed commits push mode looks up at once: a merge-commit push carries the pull
+ * request's own commits too, one lookup each, so the lookups are bounded rather than all started
+ * together. A stainlex choice.
+ */
+export const pushLookupBatchSize = 8;

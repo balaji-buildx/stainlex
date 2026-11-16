@@ -55,20 +55,27 @@ export class GithubGitHost implements IGitHost {
   }
 
   /**
-   * Lists the pull requests associated with a commit
-   * (`repos/list-pull-requests-associated-with-commit`): on the default branch, the merged pull
-   * request that introduced it; elsewhere, the open and merged ones (pinned description
-   * `e4d3628f`). GitHub-only: the action's push mode reads it to tell a merge from a direct push.
+   * Lists the merged pull requests whose merge made a commit: those
+   * `repos/list-pull-requests-associated-with-commit` associates with it (on the default branch,
+   * the merged pull request that introduced it; pinned description `e4d3628f`) whose
+   * `merge_commit_sha` is the commit. A pull request whose own branch commit this is, or whose head
+   * is at it, is left out. GitHub-only: the action's push mode reads it to tell a merge from a
+   * direct push.
    *
    * @param commit - the commit's full SHA.
-   * @returns the pull requests, in GitHub's order; empty when none is associated.
+   * @returns the pull requests, in GitHub's order; empty when no merge made the commit.
+   * @remarks
+   * What `merge_commit_sha` holds after a rebase merge, and how soon after a push GitHub associates
+   * the commit with its pull request, are UNCONFIRMED.
    */
-  async listReviewRequestsForCommit(commit: string): Promise<readonly IReviewRequest[]> {
+  async listReviewRequestsMergedAs(commit: string): Promise<readonly IReviewRequest[]> {
     const pulls = await this.client.request<IGithubPullPayload[]>({
       method: 'GET',
-      route: `/commits/${commit}/pulls?per_page=${String(githubPullsPageSize)}`,
+      route: `/commits/${encodeURIComponent(commit)}/pulls?per_page=${String(githubPullsPageSize)}`,
     });
-    return pulls.map(toReviewRequest);
+    return pulls
+      .filter((pull) => pull.merged_at !== null && pull.merge_commit_sha === commit)
+      .map(toReviewRequest);
   }
 
   private listPulls(
@@ -216,7 +223,19 @@ export class GithubGitHost implements IGitHost {
   }
 
   /**
-   * Walks a request's comments, a page at a time, to the one whose body opens with the marker line.
+   * Tells whether a comment's author may hold a marker: anyone, unless `markedCommentAuthor` names
+   * the one login that may.
+   *
+   * @param comment - the comment.
+   */
+  private isMarkedCommentAuthor(comment: IGithubCommentPayload): boolean {
+    const author = this.settings.markedCommentAuthor;
+    return author === undefined || comment.user?.login === author;
+  }
+
+  /**
+   * Walks a request's comments, a page at a time, to the one whose body opens with the marker line
+   * and whose author may hold it (`isMarkedCommentAuthor`).
    *
    * @param id - the request's number.
    * @param marker - the marker text.
@@ -232,7 +251,9 @@ export class GithubGitHost implements IGitHost {
         method: 'GET',
         route: `/issues/${id}/comments?per_page=${String(githubCommentsPageSize)}&page=${String(page)}`,
       });
-      const found = comments.find((comment) => comment.body?.startsWith(line) === true);
+      const found = comments.find(
+        (comment) => comment.body?.startsWith(line) === true && this.isMarkedCommentAuthor(comment),
+      );
       if (found !== undefined) {
         return found;
       }

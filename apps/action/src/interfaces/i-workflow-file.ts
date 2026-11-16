@@ -24,6 +24,8 @@ export interface IWorkflowConcurrency {
   group: string;
   /** Whether a new run cancels the one in progress, rather than waiting for it. */
   'cancel-in-progress': boolean;
+  /** How many runs may wait in the group (`max`), when set; UNCONFIRMED. */
+  queue?: string;
 }
 
 /**

@@ -126,6 +126,9 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   private stopping: Promise<void> | undefined;
   private resolveTip: ((branch: string) => string) | undefined;
 
+  /** The login each mapped bearer token acts as. */
+  private readonly loginByToken = new Map<string, string>();
+
   /**
    * Binds the server to the loopback on an ephemeral port.
    *
@@ -170,6 +173,11 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   /** @inheritdoc */
   listReleases(owner: string, repo: string): readonly IGithubRelease[] {
     return [...this.repoStateOf(`${owner}/${repo}`).releases];
+  }
+
+  /** @inheritdoc */
+  authenticateAs(token: string, login: string): void {
+    this.loginByToken.set(token, login);
   }
 
   /** @inheritdoc */
@@ -319,6 +327,7 @@ class ScriptedGithubApi implements IScriptedGithubApi {
           repoState,
           owner,
           repoName: `${owner}/${repo}`,
+          actorLogin: this.resolveActorLogin(request, owner),
           params: match.groups ?? {},
           query: new URLSearchParams(request.rawQuery),
           request,
@@ -326,6 +335,18 @@ class ScriptedGithubApi implements IScriptedGithubApi {
       }
     }
     return undefined;
+  }
+
+  /**
+   * Finds who a request acts as, from its bearer token.
+   *
+   * @param request - the request.
+   * @param owner - the repository's owner, who any unmapped token acts as.
+   * @returns the login.
+   */
+  private resolveActorLogin(request: IRecordedGithubRequest, owner: string): string {
+    const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+    return this.loginByToken.get(token) ?? owner;
   }
 
   /**

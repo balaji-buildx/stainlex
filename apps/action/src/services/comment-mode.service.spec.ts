@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -141,6 +141,7 @@ describe('CommentModeService', () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-589-comment-'));
     api = await startScriptedGithubApi();
     assertLoopbackBaseUrl(api.origin);
+    api.authenticateAs('token', 'github-actions[bot]');
   });
 
   afterEach(async () => {
@@ -197,6 +198,45 @@ describe('CommentModeService', () => {
       expect(listWriteRequests(setupCount)).toEqual([]);
     },
   );
+
+  it('leaves a person’s comment that carries the marker alone, and posts and updates its own', async () => {
+    await openPull('fork-owner');
+    await fetch(`${api.origin}/repos/o/r/issues/1/comments`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ body: `<!-- ${previewCommentMarker} -->\nplanted` }),
+    });
+    writeDocument(JSON.stringify(buildComment()));
+    const environment = writeEvent(buildEvent('fork-owner'));
+
+    await service.run(createInputs(), environment);
+    await service.run(createInputs(), environment);
+
+    const comments = api.listComments('o', 'r', 1);
+    expect(comments.map(({ user }) => user.login)).toEqual(['o', 'github-actions[bot]']);
+    expect(comments[0]?.body).toBe(`<!-- ${previewCommentMarker} -->\nplanted`);
+    expect(comments[1]?.body).toContain('feat: add accounts.list');
+  });
+
+  it('refuses a run whose head repository names no owner, before any request', async () => {
+    const run = buildEvent('o').workflow_run;
+    writeDocument(JSON.stringify(buildComment()));
+
+    const outcome = await service.run(
+      createInputs(),
+      writeEvent({ workflow_run: { ...run, head_repository: { full_name: 'o/r', owner: null } } }),
+    );
+
+    expect(outcome.error).toBeInstanceOf(PreviewCommentRefusedException);
+    expect(api.listRecordedRequests()).toEqual([]);
+  });
+
+  it('surfaces a document it cannot read, rather than noting that there is none', async () => {
+    mkdirSync(join(root, previewCommentFileName));
+
+    await expect(service.run(createInputs(), writeEvent(buildEvent('o')))).rejects.toThrow();
+    expect(api.listRecordedRequests()).toEqual([]);
+  });
 
   it('refuses two open pull requests from the same branch at the run’s head commit, with no write', async () => {
     await openPull('o');

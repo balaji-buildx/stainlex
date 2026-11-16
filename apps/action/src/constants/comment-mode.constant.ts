@@ -13,5 +13,14 @@ export const commentModeInputs: readonly string[] = ['output_dir', 'github_token
 export const commentOutputDirectoryDescription =
   'The directory the preview comment document was downloaded into.';
 
+/**
+ * The login the preview comment is written as: the account the generated workflows'
+ * `secrets.GITHUB_TOKEN` acts as. Comment mode only updates, and push mode only trusts, a marked
+ * comment this login wrote, so a person's comment that carries the marker is never taken for it.
+ * UNCONFIRMED: not in the pinned REST description; a workflow that passes another token as
+ * `github_token` comments as that token's account and so is never matched.
+ */
+export const previewCommentAuthor = 'github-actions[bot]';
+
 /** The event a preview run must have been started by for its comment to be posted. */
 export const previewTriggerEvent = 'pull_request';

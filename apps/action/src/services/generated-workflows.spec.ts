@@ -184,10 +184,11 @@ describe('the generated push workflow', () => {
     expect(push.permissions).toEqual({ contents: 'write', 'pull-requests': 'read' });
   });
 
-  it('queues runs for one SDK repository and branch, never cancelling one in progress', () => {
+  it('queues every run for one SDK repository and branch (queue: max), never cancelling one in progress', () => {
     expect(push.concurrency).toEqual({
       group: `${sdkRepoConcurrencyGroupPrefix}/<sdk-owner>/<sdk-repository>/${toExpression('github.ref_name')}`,
       'cancel-in-progress': false,
+      queue: 'max',
     });
   });
 

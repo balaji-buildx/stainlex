@@ -4,6 +4,7 @@ import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex
 import { hostedServiceActionInputs, type IGithubHostSettings } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
 import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
@@ -144,8 +145,8 @@ export class ActionInputService {
   /**
    * The settings of the GitHub host a mode comments or opens pull requests through: the repository
    * that runs the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the
-   * REST API's base URL from `GITHUB_API_URL` when it is set. The one place sync and comment mode
-   * read them.
+   * REST API's base URL from `GITHUB_API_URL` when it is set, and `previewCommentAuthor` as the one
+   * author whose marked comment counts. The one place sync, comment and push mode read them.
    *
    * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
    * @param inputs - the inputs read by {@link readInputs}.
@@ -164,6 +165,7 @@ export class ActionInputService {
       repository: name,
       tokenInput: inputs.values.get('github_token'),
       environmentToken: environment[tokenVariable],
+      markedCommentAuthor: previewCommentAuthor,
       ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
     };
   }

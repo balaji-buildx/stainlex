@@ -199,11 +199,17 @@ export class CommentModeService implements IActionModeRunner {
   /**
    * Reads a file of at most `previewDocumentMaxBytes`, refusing a larger one before reading it whole.
    *
-   * @returns the text, or `null` when there is no file.
+   * @returns the text, or `null` when there is no file (`ENOENT`); any other failure to open or
+   *   read it is thrown as it is, so it fails the run rather than reading as no document.
    * @throws PreviewCommentRefusedException when it is too large.
    */
   private async readBoundedText(path: string): Promise<string | null> {
-    const handle = await open(path, 'r').catch(() => null);
+    const handle = await open(path, 'r').catch((error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return null;
+      }
+      throw error;
+    });
     if (handle === null) {
       return null;
     }
@@ -222,13 +228,17 @@ export class CommentModeService implements IActionModeRunner {
    * Finds the pull request the run built, from the event alone.
    *
    * @returns its identifier, or `null` when no open pull request is at the run's head commit.
-   * @throws PreviewCommentRefusedException when more than one is.
+   * @throws PreviewCommentRefusedException when more than one is, or when the event names no head
+   *   owner, before any request.
    */
   private async resolveRequestId(
     host: IReviewRequestHost,
     run: IWorkflowRunEventRun,
   ): Promise<string | null> {
     const headOwner = run.head_repository.owner?.login ?? '';
+    if (headOwner === '') {
+      throw new PreviewCommentRefusedException('the run names no head repository owner');
+    }
     const requests = await host.listReviewRequests(`${headOwner}:${run.head_branch ?? ''}`);
     const matching = requests.filter(
       (request) => request.state === ReviewRequestState.open && request.headCommit === run.head_sha,

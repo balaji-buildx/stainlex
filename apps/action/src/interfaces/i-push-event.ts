@@ -9,6 +9,11 @@ export interface IPushEvent {
   ref?: string;
   /** The commit at the tip of `ref` after the push; absent when no push started the run. */
   after?: string;
+  /**
+   * The commits the push carried, between `before` and `after`, at most 2048 (pinned
+   * `webhook-push`); their order, oldest first, is UNCONFIRMED. Absent when no push started the run.
+   */
+  commits?: readonly IPushEventCommit[];
   /** The commit at the tip of the push; absent for a run that no push started. */
   head_commit?: IPushEventHeadCommit | null;
 }
@@ -19,4 +24,12 @@ export interface IPushEvent {
 export interface IPushEventHeadCommit {
   /** The commit's full message, trailers included. */
   message?: string;
+}
+
+/**
+ * One commit a push carried (pinned `webhook-push` `commits[]`).
+ */
+export interface IPushEventCommit {
+  /** The commit's SHA. */
+  id: string;
 }
