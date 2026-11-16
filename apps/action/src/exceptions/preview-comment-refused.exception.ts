@@ -2,9 +2,10 @@ import { DomainException } from '@stainlex/diagnostics';
 
 /**
  * Raised when the comment mode refuses to post the preview comment: the downloaded document is
- * missing, larger than `previewDocumentMaxBytes`, not JSON, outside `previewCommentSchema`, or about
- * another branch than the run built; the run was not started by a pull request; or no open pull
- * request matches the run's head commit.
+ * larger than `previewDocumentMaxBytes`, not JSON, outside `previewCommentSchema`, or about another
+ * branch than the run built; the run was not started by a pull request; or more than one open pull
+ * request is at the run's head commit. No document, or no open pull request at that commit, is not
+ * a refusal: it raises the `Action/PreviewCommentNotPosted` Note.
  *
  * @remarks
  * Exit `1`: the run ran and failed. The document comes from a build of the pull request's own code,

@@ -1,7 +1,7 @@
 import { open, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { DomainException } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, DomainException, type IDiagnostic } from '@stainlex/diagnostics';
 import { GithubGitHost, ReviewRequestState, type IReviewRequestHost } from '@stainlex/repo';
 import { Ajv, type ValidateFunction } from 'ajv';
 
@@ -38,12 +38,16 @@ import type { PreviewCommentRendererService } from './preview-comment-renderer.s
  *   forge, the document must be at most `previewDocumentMaxBytes` (checked before it is read whole),
  *   parse as JSON, validate against `previewCommentSchema` (closed, every key required), and name
  *   the branch the run built as its `headRef`. Anything else raises
- *   `PreviewCommentRefusedException` and posts nothing.
+ *   `PreviewCommentRefusedException` and posts nothing. No document at all (the preview ran with
+ *   `make_comment: false`, or stopped before writing one) posts nothing and raises the
+ *   `Action/PreviewCommentNotPosted` Note, exit 0.
  * - Which pull request to comment on comes from the trusted event alone, never from the document:
  *   the one open pull request from `<head owner>:<head branch>` whose head is still the run's
  *   `head_sha`, for a fork's branch and this repository's alike. A run that finished after a newer
- *   push is refused, so a late, older run never overwrites the newer comment (and the commit
- *   messages `merge` reads back). The event's own `pull_requests` is not used: GitHub is widely
+ *   push, or after the pull request closed, finds none: it posts nothing and raises
+ *   `Action/PreviewCommentNotPosted` (exit 0), so a late, older run never overwrites the newer
+ *   comment (and the commit messages `merge` reads back). Two open pull requests from the same
+ *   branch at that commit are refused. The event's own `pull_requests` is not used: GitHub is widely
  *   reported to leave it empty for a run started from a fork (UNCONFIRMED), and it does not say
  *   whether the pull request has moved on.
  * - The event's fields follow the pinned webhook schema (`IWorkflowRunEvent`).
@@ -72,7 +76,7 @@ export class CommentModeService implements IActionModeRunner {
       commentModeInputs,
     );
     try {
-      await this.postComment(inputs, environment);
+      diagnostics.push(...(await this.postComment(inputs, environment)));
       return { diagnostics, error: null };
     } catch (error) {
       if (error instanceof DomainException) {
@@ -85,11 +89,19 @@ export class CommentModeService implements IActionModeRunner {
   /**
    * Validates the document against the run, finds the pull request and upserts the comment.
    *
+   * @returns nothing when the comment was posted; `Action/PreviewCommentNotPosted` when there was
+   *   no document or no open pull request at the run's head commit.
    * @throws PreviewCommentRefusedException when anything cannot be trusted.
    */
-  private async postComment(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<void> {
+  private async postComment(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): Promise<IDiagnostic[]> {
     const run = await this.readRun(environment);
     const comment = await this.readDocument(inputs, environment);
+    if (comment === null) {
+      return [this.toNotPostedNote(`no \`${previewCommentFileName}\` was downloaded`)];
+    }
     if (comment.headRef !== run.head_branch) {
       throw new PreviewCommentRefusedException(
         `the document is about \`${comment.headRef}\`, but the run built \`${String(run.head_branch)}\``,
@@ -100,7 +112,31 @@ export class CommentModeService implements IActionModeRunner {
       this.actionInputService.toGithubHostSettings(repository, inputs, environment),
     );
     const requestId = await this.resolveRequestId(host, run);
+    if (requestId === null) {
+      return [
+        this.toNotPostedNote(
+          `no open pull request from \`${String(run.head_branch)}\` is still at ${run.head_sha}`,
+        ),
+      ];
+    }
     await this.rendererService.upsert(host, requestId, comment);
+    return [];
+  }
+
+  /**
+   * The Note for a run that posted nothing and is not a failure.
+   *
+   * @param reason - why nothing was posted.
+   */
+  private toNotPostedNote(reason: string): IDiagnostic {
+    return {
+      code: 'Action/PreviewCommentNotPosted',
+      severity: DiagnosticSeverity.note,
+      message: `The preview comment was not posted: ${reason}.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    };
   }
 
   /**
@@ -123,18 +159,20 @@ export class CommentModeService implements IActionModeRunner {
   /**
    * Reads and validates the downloaded document: the size first, then JSON, then the schema.
    *
-   * @throws PreviewCommentRefusedException when it is missing, too large, not JSON or invalid.
+   * @returns the document, or `null` when none was downloaded.
+   * @throws PreviewCommentRefusedException when it is too large, not JSON or invalid.
    */
   private async readDocument(
     inputs: IActionInputs,
     environment: NodeJS.ProcessEnv,
-  ): Promise<IPreviewComment> {
+  ): Promise<IPreviewComment | null> {
     const workspace = environment.GITHUB_WORKSPACE ?? process.cwd();
     const directory = resolve(
       workspace,
       inputs.values.get('output_dir') ?? defaultPreviewDirectoryName,
     );
-    return this.parseDocument(await this.readBoundedText(join(directory, previewCommentFileName)));
+    const text = await this.readBoundedText(join(directory, previewCommentFileName));
+    return text === null ? null : this.parseDocument(text);
   }
 
   /**
@@ -161,12 +199,14 @@ export class CommentModeService implements IActionModeRunner {
   /**
    * Reads a file of at most `previewDocumentMaxBytes`, refusing a larger one before reading it whole.
    *
-   * @throws PreviewCommentRefusedException when it is missing or too large.
+   * @returns the text, or `null` when there is no file.
+   * @throws PreviewCommentRefusedException when it is too large.
    */
-  private async readBoundedText(path: string): Promise<string> {
-    const handle = await open(path, 'r').catch(() => {
-      throw new PreviewCommentRefusedException(`\`${previewCommentFileName}\` was not downloaded`);
-    });
+  private async readBoundedText(path: string): Promise<string | null> {
+    const handle = await open(path, 'r').catch(() => null);
+    if (handle === null) {
+      return null;
+    }
     try {
       const { size } = await handle.stat();
       this.assertWithinCap(size);
@@ -181,22 +221,25 @@ export class CommentModeService implements IActionModeRunner {
   /**
    * Finds the pull request the run built, from the event alone.
    *
-   * @returns its identifier.
-   * @throws PreviewCommentRefusedException when no open pull request has the run's head commit.
+   * @returns its identifier, or `null` when no open pull request is at the run's head commit.
+   * @throws PreviewCommentRefusedException when more than one is.
    */
   private async resolveRequestId(
     host: IReviewRequestHost,
     run: IWorkflowRunEventRun,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const headOwner = run.head_repository.owner?.login ?? '';
     const requests = await host.listReviewRequests(`${headOwner}:${run.head_branch ?? ''}`);
     const matching = requests.filter(
       (request) => request.state === ReviewRequestState.open && request.headCommit === run.head_sha,
     );
     const [request] = matching;
-    if (request === undefined || matching.length > 1) {
+    if (request === undefined) {
+      return null;
+    }
+    if (matching.length > 1) {
       throw new PreviewCommentRefusedException(
-        `no single open pull request from \`${headOwner}:${String(run.head_branch)}\` is at ${run.head_sha}`,
+        `more than one open pull request from \`${headOwner}:${String(run.head_branch)}\` is at ${run.head_sha}`,
       );
     }
     return request.id;

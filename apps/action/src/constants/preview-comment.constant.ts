@@ -9,8 +9,9 @@ export const previewCommentSchemaVersion = 1;
 
 /**
  * The inputs preview mode uses beyond `sharedModeInputs`; every other honoured input that is set
- * raises `Action/InputNotUsed` (P1). `commit_message`, `make_comment` and `github_token` belong to
- * the comment and merge steps (588, 590), not to the preview build.
+ * raises `Action/InputNotUsed` (P1). `make_comment: false` leaves the comment document unwritten,
+ * so nothing is uploaded and the comment job posts nothing (589). `commit_message` and
+ * `github_token` belong to the merge and comment steps, not to the preview build.
  */
 export const previewModeInputs: readonly string[] = [
   'config_path',
@@ -19,6 +20,7 @@ export const previewModeInputs: readonly string[] = [
   'base_branch',
   'output_dir',
   'multiple_commit_messages',
+  'make_comment',
 ];
 
 /** The comment document, written into the preview's output directory (F40, M6 design §3.2.9). */

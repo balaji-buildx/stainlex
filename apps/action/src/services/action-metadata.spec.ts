@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { hostedStainlessApiKeyInput } from '@stainlex/repo';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { commentOutputDirectoryDescription } from '../constants/comment-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputService } from './action-input.service.js';
 
@@ -80,5 +81,18 @@ describe('generate-action-metadata', () => {
     expect(readFileSync(join(distDirectory, 'action.yml'), 'utf8')).toContain(
       '  main: "build/index.mjs"\n',
     );
+  });
+
+  it('describes output_dir in the comment sub-action as the download directory, and elsewhere as before', () => {
+    const { distDirectory } = generate();
+
+    expect(readFileSync(join(distDirectory, 'comment', 'action.yml'), 'utf8')).toContain(
+      `  output_dir:\n    description: ${JSON.stringify(commentOutputDirectoryDescription)}\n`,
+    );
+    [ActionMode.build, ActionMode.preview].forEach((mode) => {
+      expect(readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8')).toContain(
+        '  output_dir:\n    description: "Where build outputs are written."\n',
+      );
+    });
   });
 });

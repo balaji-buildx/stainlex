@@ -51,11 +51,11 @@ export class ActionInputService {
    * Reads the inputs.
    *
    * @param environment - the process environment.
-   * @returns the honoured inputs that were set, `fail_on`, `guess_config` and
-   *   `multiple_commit_messages` parsed, and the
+   * @returns the honoured inputs that were set, `fail_on`, `guess_config`,
+   *   `multiple_commit_messages` and `make_comment` parsed, and the
    *   hosted-service inputs that were set.
-   * @throws ActionInputInvalidException when `fail_on`, `guess_config` or
-   *   `multiple_commit_messages` has a value outside its set.
+   * @throws ActionInputInvalidException when `fail_on`, `guess_config`,
+   *   `multiple_commit_messages` or `make_comment` has a value outside its set.
    */
   readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
     const values = new Map<string, string>();
@@ -72,6 +72,9 @@ export class ActionInputService {
       multipleCommitMessages: values.has('multiple_commit_messages')
         ? this.readBoolean('multiple_commit_messages', values.get('multiple_commit_messages'))
         : null,
+      makeComment: values.has('make_comment')
+        ? this.readBoolean('make_comment', values.get('make_comment'))
+        : true,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),

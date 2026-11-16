@@ -206,6 +206,7 @@ code, except at Fatal severity.
 | `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/SyncBranchStale` | Note | `sync` mode fetched a spec equal to the base branch's while the spec-sync branch still holds a different one, so it committed nothing and left the branch and its pull request as they are; names the branch. Stainlex-only (M6b task 592, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/ArtefactPackFailed` | Error | `preview` could not package one target's artefact (the npm tarball, the Python wheel and sdist, or the Go module commit), so that target has no install from the CI artefacts. Stainlex-only (M6 task 587, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/PreviewCommentNotPosted` | Note | The fork-safe comment job posted nothing and did not fail: no comment document was downloaded (the preview ran with `make_comment: false`, or stopped before writing one), or no open pull request is still at the run's head commit (a newer push or a close overtook the run); names the reason. Stainlex-only (M6b task 589, 2026-11-16) | [F40](f40-preview-builds-and-ci.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

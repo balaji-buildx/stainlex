@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -175,7 +175,7 @@ describe('PreviewModeService', () => {
 
   it('raises one Action/InputNotUsed Note for every set input preview does not use', async () => {
     const used = ['config_path', 'oas_path', 'base_revision', 'base_branch', 'output_dir'];
-    const flags = ['fail_on', 'guess_config', 'multiple_commit_messages'];
+    const flags = ['fail_on', 'guess_config', 'multiple_commit_messages', 'make_comment'];
     const unused = honouredActionInputs
       .map(({ name }) => name)
       .filter((name) => !used.includes(name) && !flags.includes(name));
@@ -189,9 +189,7 @@ describe('PreviewModeService', () => {
         (name) => `\`${name}\` is set but preview mode does not use it, so it had no effect.`,
       ),
     );
-    expect(unused).toEqual(
-      expect.arrayContaining(['spec_url', 'commit_message', 'make_comment', 'github_token']),
-    );
+    expect(unused).toEqual(expect.arrayContaining(['spec_url', 'commit_message', 'github_token']));
   });
 
   it('notes nothing for the inputs preview uses', async () => {
@@ -241,6 +239,20 @@ describe('PreviewModeService', () => {
     ]);
   });
 
+  it.each([
+    ['unset', {}, true],
+    ['true', { make_comment: 'true' }, true],
+    ['false', { make_comment: 'false' }, false],
+  ])(
+    'writes the comment document for the comment job only when make_comment is not false (%s), noting nothing',
+    async (_name, values, isWritten) => {
+      const outcome = await service.run(createInputs(values), pullRequestEnvironment());
+
+      expect(existsSync(join(root, 'preview', previewCommentFileName))).toBe(isWritten);
+      expect(outcome).toEqual({ diagnostics: [], error: null });
+    },
+  );
+
   it('writes one block for every SDK under multiple_commit_messages: false', async () => {
     await service.run(
       createInputs({ multiple_commit_messages: 'false' }),
@@ -260,7 +272,7 @@ describe('PreviewModeService', () => {
   it('returns a missing base revision as the outcome error, with the Notes collected so far', async () => {
     const environment = { ...pullRequestEnvironment(), GITHUB_BASE_REF: '' };
 
-    const outcome = await service.run(createInputs({ make_comment: 'true' }), environment);
+    const outcome = await service.run(createInputs({ commit_message: 'set' }), environment);
 
     expect(outcome.error).toBeInstanceOf(PreviewRefMissingException);
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/InputNotUsed']);

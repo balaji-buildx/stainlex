@@ -70,6 +70,15 @@ describe('ActionInputService', () => {
     );
   });
 
+  it('reads make_comment as true when unset, and refuses a value that is not a boolean', () => {
+    expect(service.readInputs({}).makeComment).toBe(true);
+    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'true' }).makeComment).toBe(true);
+    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'false' }).makeComment).toBe(false);
+    expect(() => service.readInputs({ INPUT_MAKE_COMMENT: 'sometimes' })).toThrow(
+      ActionInputInvalidException,
+    );
+  });
+
   it('the three hosted-service inputs give three Migration/HostedServiceKey Notes', () => {
     const environment = Object.fromEntries(
       hostedServiceActionInputs.map((name) => [toInputVariable(name), 'set']),

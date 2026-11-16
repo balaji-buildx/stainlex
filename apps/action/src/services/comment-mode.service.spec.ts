@@ -181,7 +181,7 @@ describe('CommentModeService', () => {
     ['this repository', 'o'],
     ['a fork', 'fork-owner'],
   ])(
-    'refuses a late run from %s whose pull request has moved on, with no write',
+    'posts nothing for a late run from %s whose pull request has moved on, exits 0 with a Note',
     async (_name, owner) => {
       await openPull(owner);
       writeDocument(JSON.stringify(buildComment()));
@@ -190,10 +190,29 @@ describe('CommentModeService', () => {
 
       const outcome = await service.run(createInputs(), environment);
 
-      expect(outcome.error).toBeInstanceOf(PreviewCommentRefusedException);
+      expect(outcome.error).toBeNull();
+      expect(outcome.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+        ['Action/PreviewCommentNotPosted', 'note'],
+      ]);
       expect(listWriteRequests(setupCount)).toEqual([]);
     },
   );
+
+  it('refuses two open pull requests from the same branch at the run’s head commit, with no write', async () => {
+    await openPull('o');
+    await fetch(`${api.origin}/repos/o/r/pulls`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 't', head: `o:${headRef}`, base: 'release' }),
+    });
+    writeDocument(JSON.stringify(buildComment()));
+    const setupCount = api.listRecordedRequests().length;
+
+    const outcome = await service.run(createInputs(), writeEvent(buildEvent('o')));
+
+    expect(outcome.error).toBeInstanceOf(PreviewCommentRefusedException);
+    expect(listWriteRequests(setupCount)).toEqual([]);
+  });
 
   it.each([
     ['an oversized document', (): string => ' '.repeat(previewDocumentMaxBytes + 1)],
@@ -222,14 +241,17 @@ describe('CommentModeService', () => {
     expect(api.listComments('o', 'r', 1)).toEqual([]);
   });
 
-  it('refuses a missing document and a run no pull request started, before any request', async () => {
+  it('posts nothing without a document (make_comment: false), and refuses a run no pull request started, before any request', async () => {
     const pushRun = { workflow_run: { ...buildEvent('o').workflow_run, event: 'push' } };
 
     const missing = await service.run(createInputs(), writeEvent(buildEvent('o')));
     writeDocument(JSON.stringify(buildComment()));
     const push = await service.run(createInputs(), writeEvent(pushRun));
 
-    expect(missing.error).toBeInstanceOf(PreviewCommentRefusedException);
+    expect(missing).toEqual({
+      diagnostics: [expect.objectContaining({ code: 'Action/PreviewCommentNotPosted' })],
+      error: null,
+    });
     expect(push.error).toBeInstanceOf(PreviewCommentRefusedException);
     expect(api.listRecordedRequests()).toEqual([]);
   });
@@ -239,7 +261,10 @@ describe('CommentModeService', () => {
       .map(({ name }) => name)
       .filter((name) => !['output_dir', 'github_token', 'fail_on', 'guess_config'].includes(name));
     const values = Object.fromEntries(
-      unused.map((name) => [name, name === 'multiple_commit_messages' ? 'true' : 'set']),
+      unused.map((name) => [
+        name,
+        ['multiple_commit_messages', 'make_comment'].includes(name) ? 'true' : 'set',
+      ]),
     );
     await openPull('o');
     writeDocument(JSON.stringify(buildComment()));

@@ -106,6 +106,14 @@ packages with a CI action that runs the local pipeline ([P8](../01-principles/pr
 
 **Note (2026-11-15, M6 task 589).** "Safety" is two generated workflows (`apps/action/dist/workflows/`). The `pull_request` one has `contents: read`, names no secret, runs `preview` and uploads `preview-comment.json` as its own artefact even when the preview failed; on a fork's pull request `preview` raises `Action/ForkPreviewReadOnly`. The `workflow_run` one has `actions: read` and `pull-requests: write`, has no checkout and no `run:` step, downloads that artefact and runs a new `comment` sub-action. `comment` refuses, before any request, a document above 1 MiB (16 times the forge's 65,536-character comment limit), one that is not JSON, one outside the closed schema, or one whose `headRef` is not the run's head branch. It takes the pull request from the trusted `workflow_run` event, never from the document: the one open pull request from `<head owner>:<head branch>` whose head is still the run's commit, so a late, older run is refused rather than overwriting a newer comment. The sub-action name and the cap are stainlex's own choices. GitHub's permission, fork-token and `workflow_run` semantics are UNCONFIRMED (no pinned read); the event fields are typed from the pinned REST description at `e4d3628f`. The acceptance criteria are unchanged.
 
+**Note (2026-11-16, M6 task 589 fix round 1, coordinator rulings).** This Note supersedes the 2026-11-15 Note on four points.
+- A late run whose pull request has moved on (a newer push, or a close) is no longer refused. `comment` posts nothing, raises the `Action/PreviewCommentNotPosted` Note and exits 0. Two open pull requests from the same branch at the run's commit are still refused.
+- `make_comment` is honoured by `preview` and defaults to `true` (a stainlex choice, UNCONFIRMED: the upstream action documents no default). With `false`, `preview` writes no comment document, the workflow uploads none, and `comment` posts nothing and raises the same Note. The download step tolerates the missing artefact (`continue-on-error`).
+- A third generated workflow, `stainlex-merge.yml`, runs `merge` on a merged pull request (`pull_request` `closed`). It checks out the merge commit with `fetch-depth: 2`, so the first parent that `merge` diffs against is present. Each event has exactly one owning workflow: preview runs on `opened`, `synchronize` and `reopened`, comment on `workflow_run`, and merge on `closed`. No generated workflow runs `build` on `push`, so the merge commit's push cannot build first and turn the edited message into a no-op.
+- `output_dir` in the `comment` sub-action's metadata is described as the directory the document was downloaded into.
+
+GitHub's activity types, `merged`, and `continue-on-error` semantics are UNCONFIRMED. The acceptance criteria are unchanged.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),

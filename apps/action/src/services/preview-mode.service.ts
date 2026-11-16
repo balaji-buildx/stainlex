@@ -48,6 +48,9 @@ const baseRevisionSources = ['base_revision', 'base_branch', 'GITHUB_BASE_REF'];
  * - `multiple_commit_messages` (585's meaning: one editable commit message per SDK) gives one block
  *   per target when `true` and unset, and one block for every SDK when `false`. Per target when
  *   unset is a stainlex choice, UNCONFIRMED: the upstream action documents no default.
+ * - `make_comment: false` composes the comment, for its diagnostics, but does not write
+ *   `preview-comment.json`, so the workflow uploads nothing and the comment job posts nothing.
+ *   Unset behaves as `true` (a stainlex choice, UNCONFIRMED).
  * - The diagnostics `fail_on` judges are an `Action/InputNotUsed` Note per set input preview does
  *   not use, the breaks the head did not acknowledge, the diagnostics the change introduced and
  *   each artefact that could not be packed. A deliberate failure is returned as the outcome's
@@ -160,7 +163,7 @@ export class PreviewModeService implements IActionModeRunner {
   }
 
   /**
-   * Writes `preview-comment.json`.
+   * Writes `preview-comment.json`, unless `make_comment` is `false`.
    *
    * @returns the unacknowledged breaks, the introduced diagnostics and the packing failures.
    */
@@ -170,10 +173,12 @@ export class PreviewModeService implements IActionModeRunner {
     packDiagnostics: readonly IDiagnostic[],
   ): Promise<readonly IDiagnostic[]> {
     const comment = this.parts.previewCommentService.compose(request);
-    await writeFile(
-      join(context.previewDirectory, previewCommentFileName),
-      `${JSON.stringify(comment, null, 2)}\n`,
-    );
+    if (context.isCommentWritten) {
+      await writeFile(
+        join(context.previewDirectory, previewCommentFileName),
+        `${JSON.stringify(comment, null, 2)}\n`,
+      );
+    }
     return [...comment.breaking.diagnostics, ...comment.diagnostics.introduced, ...packDiagnostics];
   }
 
@@ -219,6 +224,7 @@ export class PreviewModeService implements IActionModeRunner {
       previewDirectory,
       outputPathByTarget,
       isCommitMessagePerTarget: inputs.multipleCommitMessages ?? true,
+      isCommentWritten: inputs.makeComment,
     };
   }
 

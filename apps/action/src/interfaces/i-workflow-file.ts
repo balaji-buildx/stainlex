@@ -48,6 +48,8 @@ export interface IWorkflowStep {
   run?: string;
   /** The condition the step runs under. */
   if?: string;
+  /** Whether the job goes on, and stays green, when this step fails. */
+  'continue-on-error'?: boolean;
   /** The action's inputs. */
   with?: Readonly<Record<string, string | boolean>>;
 }
