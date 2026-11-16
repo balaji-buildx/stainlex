@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts:
+    post:
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                nickname:
+                  type: string
+      responses:
+        '200':
+          description: The created account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /internal/health:
+    get:
+      operationId: getHealth
+      responses:
+        '200':
+          description: The service is healthy.
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+        - id
+        - name
+        - nickname
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        nickname:
+          type: string
+          nullable: true
+          description: "The account's nickname."
+        field_01:
+          type: string
+          description: Field 01.
+        field_02:
+          type: string
+          description: Field 02.
+        field_03:
+          type: string
+          description: Field 03.
+        field_04:
+          type: string
+          description: Field 04.
+        field_05:
+          type: string
+          description: Field 05.
+        field_06:
+          type: string
+          description: Field 06.
+        field_07:
+          type: string
+          description: Field 07.
+        field_08:
+          type: string
+          description: Field 08.
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []
