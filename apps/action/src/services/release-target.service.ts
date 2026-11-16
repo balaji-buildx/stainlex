@@ -45,11 +45,14 @@ export class ReleaseTargetService {
    *
    * @param configPath - the `stainless.yml` the workflow names.
    * @param repository - `owner/repo`, the repository the run is in.
-   * @param collector - receives the config's Errors and Fatals when it is invalid. Its Notes and
-   *   Warnings (a default applied, a deprecated key) concern the build that reads the whole config,
-   *   which reports them, so they are not repeated in every release run.
+   * @param collector - receives the config's Errors and Fatals when it is invalid or malformed, each
+   *   with its location. Its Notes and Warnings (a default applied, a deprecated key) concern the
+   *   build that reads the whole config, which reports them, so they are not repeated in every
+   *   release run.
    * @returns the target's release settings.
    * @throws ConfigFileNotFoundException when the file does not exist.
+   * @throws PipelineStoppedException when the file is not well-formed YAML or JSON; its located
+   *   Fatal is in `collector`.
    * @throws ReleaseModeRefusedException when the config is invalid, or no target or more than one
    *   names the repository, or an asset entry has no path.
    */
@@ -60,14 +63,20 @@ export class ReleaseTargetService {
   ): IReleaseTarget {
     const { configLoaderService, configValidationService } = this.configModule;
     const configCollector = new DiagnosticCollector(diagnosticCatalogue);
-    const document = configLoaderService.load(configPath, configCollector);
-    const config = configValidationService.validate(document, configCollector);
+    let config: IStainlessConfig | null = null;
+    try {
+      const document = configLoaderService.load(configPath, configCollector);
+      config = configValidationService.validate(document, configCollector);
+    } finally {
+      if (config === null) {
+        const blocking = [DiagnosticSeverity.error, DiagnosticSeverity.fatal];
+        configCollector
+          .list()
+          .filter((finding) => blocking.includes(finding.severity))
+          .forEach((finding) => collector.add(finding));
+      }
+    }
     if (config === null) {
-      const blocking = [DiagnosticSeverity.error, DiagnosticSeverity.fatal];
-      configCollector
-        .list()
-        .filter((finding) => blocking.includes(finding.severity))
-        .forEach((finding) => collector.add(finding));
       throw new ReleaseModeRefusedException(`${configPath} is not a valid config`);
     }
     const [name, target] = this.findTarget(config, repository);

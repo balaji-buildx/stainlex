@@ -45,6 +45,9 @@ import { errorReply } from './scripted-github-replies.mts';
  *   and `page` with a `link` header and nothing more.
  */
 
+/** The merge time `mergePull` records: one fixed instant, as every other timestamp of the fake. */
+const mergedTimestamp = '1970-01-01T00:00:00Z';
+
 /** The only host the fake binds to and accepts as a base URL. */
 const loopbackHost = '127.0.0.1';
 
@@ -157,6 +160,20 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   /** @inheritdoc */
   listPulls(owner: string, repo: string): readonly IGithubPull[] {
     return [...this.repoStateOf(`${owner}/${repo}`).pulls];
+  }
+
+  /** @inheritdoc */
+  mergePull(owner: string, repo: string, pullNumber: number): void {
+    const pull = this.repoStateOf(`${owner}/${repo}`).pulls.find(
+      (candidate) => candidate.number === pullNumber,
+    );
+    if (pull === undefined) {
+      throw new ScriptedGithubApiError(`No pull request #${String(pullNumber)} to merge.`);
+    }
+    this.followBranchTips(this.repoStateOf(`${owner}/${repo}`));
+    pull.state = 'closed';
+    pull.merged = true;
+    pull.merged_at = mergedTimestamp;
   }
 
   /** @inheritdoc */

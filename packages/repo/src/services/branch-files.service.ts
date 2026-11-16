@@ -41,28 +41,23 @@ export class BranchFilesService {
   }
 
   /**
-   * Commits the source branch's tree with the files replaced onto the head branch, and pushes it.
+   * Commits the source commit's tree with the files replaced onto the head branch, and pushes it.
    *
-   * @param request - the clone, the two branches, the files and the message.
+   * @param request - the clone, the source commit, the head branch, the files and the message.
    * @returns the commit pushed; `null` when the head branch already holds exactly that tree, or when
    *   the remote refused the push because the head branch moved (`isRejected`).
-   * @throws GitCommandFailedException when `origin` has no source branch, a file's path is not one
+   * @throws GitCommandFailedException when the clone has no source commit, a file's path is not one
    *   git accepts in a tree, git cannot run, or the push fails for another reason.
    * @remarks
    * The commit's first parent is the head branch's tip when `origin` has one, so the push is a
-   * fast-forward; when the source branch moved past that tip, the source tip is a second parent, so
+   * fast-forward; when the head branch does not contain the source commit, it is a second parent, so
    * the head branch contains it. Release-please rebuilds its branch from the source and force-pushes
    * it; stainlex stacks instead, a stainlex choice (P5) whose history shape is UNCONFIRMED against
    * Stainless.
    */
   async pushFiles(request: IBranchFilesRequest): Promise<IBranchFilesOutcome> {
-    const { repositoryPath, sourceBranch, headBranch } = request;
+    const { repositoryPath, sourceCommit: sourceTip, headBranch } = request;
     await this.commands.runSucceeding(repositoryPath, ['fetch', '--quiet', productionRemote], {});
-    const sourceTip = await this.commands.readSucceeding(repositoryPath, [
-      'rev-parse',
-      '--verify',
-      `refs/remotes/${productionRemote}/${sourceBranch}`,
-    ]);
     const headTip = await this.branches.findTip(
       repositoryPath,
       `refs/remotes/${productionRemote}/${headBranch}`,

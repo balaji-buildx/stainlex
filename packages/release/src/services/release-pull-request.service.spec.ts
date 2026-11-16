@@ -52,6 +52,9 @@ const clock: IClock = { now: () => new Date('2026-11-14T10:00:00Z') };
 const json = new ReleaseJsonService();
 const manifests = new ReleaseManifestService(json);
 
+/** The `next` commit every planned source is read at. */
+const sourceCommit = 'c'.repeat(40);
+
 const sourceAt = (
   version: string | null,
   overrides: Partial<IReleasePullRequestSource> = {},
@@ -61,6 +64,7 @@ const sourceAt = (
     version === null
       ? null
       : { entries: [{ path: '.', version }], format: defaultReleaseFileFormat },
+  sourceCommit,
   commits: [commit('feat', 'a')],
   breaks: [],
   releaseBranch: 'main',
@@ -134,7 +138,7 @@ async function editBody(rewrite: (body: string) => string): Promise<void> {
 }
 
 const withoutMarker = (body: string): string =>
-  body.replace(/\n\n<!-- stainlex:computed-version \S+ -->$/, '');
+  body.replace(/\n\n<!-- stainlex:computed-version [^>]+ -->$/, '');
 
 const markerMissing = 'Release/ComputedVersionMarkerMissing warning';
 
@@ -170,7 +174,7 @@ describe('ReleasePullRequestService', () => {
         '',
         '* `go:Client.Messages.New`: the params type is renamed',
         '',
-        '<!-- stainlex:computed-version 1.3.0 -->',
+        `<!-- stainlex:computed-version 1.3.0 planned-from ${sourceCommit} -->`,
       ].join('\n'),
     );
     expect(pull?.requested_reviewers.map((user) => user.login)).toEqual(['alice', 'bob']);
@@ -225,7 +229,9 @@ describe('ReleasePullRequestService', () => {
     expect(files.get('internal/version.go')).toContain('"3.0.0" // x-release-please-version');
     expect(plan.draft.title).toBe('release: 3.0.0');
     expect(plan.draft.body).toContain('\n## 3.0.0 (2026-11-14)\n');
-    expect(plan.draft.body).toContain('<!-- stainlex:computed-version 1.3.0 -->');
+    expect(plan.draft.body).toContain(
+      `<!-- stainlex:computed-version 1.3.0 planned-from ${sourceCommit} -->`,
+    );
     expect(laterVersion).toBe('3.0.0');
     expect(api.listPulls('o', 'r')[0]?.title).toBe('release: 3.0.0');
     expect(collector.list()).toEqual([]);
@@ -272,7 +278,9 @@ describe('ReleasePullRequestService', () => {
     expect(listFindings()).toEqual([markerMissing]);
     expect(collector.list()[0]?.message).toContain('#1');
     expect(collector.list()[0]?.message).toContain('override, if any, was dropped');
-    expect(api.listPulls('o', 'r')[0]?.body).toContain('<!-- stainlex:computed-version 1.3.0 -->');
+    expect(api.listPulls('o', 'r')[0]?.body).toContain(
+      `<!-- stainlex:computed-version 1.3.0 planned-from ${sourceCommit} -->`,
+    );
   });
 
   it('keeps an override on a later run while the marker is present', async () => {
@@ -415,6 +423,20 @@ describe('ReleasePullRequestService', () => {
     expect(files.get('CHANGELOG.md')).toMatch(
       /^# Changelog\n\n## 0\.1\.0-alpha\.1 \(2026-11-14\)\n/,
     );
+  });
+
+  it('records the next commit it was planned from in the hidden line, which the title service reads back', async () => {
+    await runRelease(sourceAt('1.2.3'));
+
+    const body = api.listPulls('o', 'r')[0]?.body ?? '';
+    expect(new ReleaseTitleService(new VersionRulesService()).readPlannedFromCommit(body)).toBe(
+      sourceCommit,
+    );
+    expect(
+      new ReleaseTitleService(new VersionRulesService()).readPlannedFromCommit(
+        '<!-- stainlex:computed-version 1.3.0 -->',
+      ),
+    ).toBeNull();
   });
 
   it('writes nothing to the forge on a rerun whose title, body and reviewers are unchanged', async () => {

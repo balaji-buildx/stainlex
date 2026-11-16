@@ -46,9 +46,13 @@ describe('the action release mode', () => {
       fixture.withEvent(pushToNext),
     );
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(outcome.error).toBeNull();
+    expect(outcome.diagnostics.map((finding) => `${finding.code} ${finding.severity}`)).toEqual([
+      'Release/PlannedFromCommitMissing warning',
+    ]);
     const pulls = fixture.api.listPulls('o', 'r');
     expect(pulls).toHaveLength(1);
+    expect(pulls[0]?.body).toContain(`planned-from ${fixture.readRemoteTip('next')} -->`);
     expect(pulls[0]).toMatchObject({
       title: 'release: 1.3.0',
       head: { ref: releaseHead },
@@ -96,6 +100,7 @@ describe('the action release mode', () => {
 
     expect(edited.error).toBeNull();
     expect(edited.diagnostics.map((finding) => finding.code)).toEqual([
+      'Release/PlannedFromCommitMissing',
       'Release/TitleVersionBelowComputed',
     ]);
     expect(fixture.readRemote(releaseHead, 'CHANGELOG.md')).toContain('## 1.3.0-beta.1 (');
@@ -139,6 +144,39 @@ describe('the action release mode', () => {
     expect(fixture.listWritesSince(recordedBefore)).toEqual([]);
   });
 
+  it.each([
+    ['a squash merge', (): string => fixture.squashReleasePullRequest()],
+    ['a merge commit', (): string => fixture.mergeReleasePullRequest()],
+  ])('lists only the commits after the released PR was planned, after %s', async (_case, merge) => {
+    await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
+    const mergeCommit = merge();
+    fixture.api.mergePull('o', 'r', 1);
+    await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(releasePullRequestEvent('closed', 'release: 1.3.0', mergeCommit)),
+    );
+    fixture.pushToNext('mend.go', 'package sdk\n', 'fix: mend the widgets');
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome).toEqual({ diagnostics: [], error: null });
+    const pulls = fixture.api.listPulls('o', 'r');
+    expect(pulls.map((pull) => [pull.number, pull.state, pull.title])).toEqual([
+      [1, 'closed', 'release: 1.3.0'],
+      [2, 'open', 'release: 1.3.1'],
+    ]);
+    const changelog = fixture.readRemote(releaseHead, 'CHANGELOG.md');
+    const newSection = changelog.slice(
+      changelog.indexOf('## 1.3.1 ('),
+      changelog.indexOf('## 1.3.0 ('),
+    );
+    expect(newSection).toContain('mend the widgets');
+    expect(newSection).not.toContain('add widgets');
+  });
+
   const otherMerge = releasePullRequestEvent('closed', 'feat: x', 'c'.repeat(40));
 
   it.each<[string, IReleaseEvent]>([
@@ -177,6 +215,7 @@ describe('the action release mode', () => {
     expect(outcome.error).toBeNull();
     expect(outcome.diagnostics.map((finding) => `${finding.code} ${finding.severity}`)).toEqual([
       'Release/ExtraFileMissing error',
+      'Release/PlannedFromCommitMissing warning',
     ]);
     expect(fixture.listWritesSince(0)).toEqual([]);
     expect(git(fixture.remote, ['branch', '--list', releaseHead])).toBe('');

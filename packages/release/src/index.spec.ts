@@ -40,6 +40,7 @@ describe('@stainlex/release', () => {
       'defaultReleaseFileFormat',
       'observedChangelogCommitTypes',
       'observedChangelogSections',
+      'releaseBranchChangesInfix',
       'releaseBranchPrefix',
       'releaseConfigFileName',
       'releaseManifestFileName',

@@ -9,8 +9,11 @@ import type { IGitCommitMessage } from './i-git-commit-message.js';
 export interface IBranchFilesRequest {
   /** The clone's working directory. */
   readonly repositoryPath: string;
-  /** The branch whose tree the commit starts from, such as `next`. It is only read. */
-  readonly sourceBranch: string;
+  /**
+   * The commit whose tree the commit starts from, such as `next`'s tip as the caller read it. Pinned
+   * by the caller, so the files land on exactly the tree it planned from.
+   */
+  readonly sourceCommit: string;
   /** The branch that receives the commit. It is the only ref the request writes. */
   readonly headBranch: string;
   /** The files to write over the source tree, each by its repository-relative POSIX path. */

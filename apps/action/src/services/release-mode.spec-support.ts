@@ -157,6 +157,21 @@ export class ReleaseModeFixture {
     return git(this.seed, ['rev-parse', 'HEAD']);
   }
 
+  /**
+   * Squash-merges the release PR's head branch into the remote's `main`, as GitHub's squash button
+   * would: one new commit whose parent is `main`'s tip, so `next` never contains it.
+   *
+   * @returns the squash commit.
+   */
+  squashReleasePullRequest(): string {
+    git(this.seed, ['fetch', '--quiet', this.remote, `${releaseHead}:refs/remotes/r/head`]);
+    git(this.seed, ['checkout', '--quiet', 'main']);
+    git(this.seed, ['merge', '--quiet', '--squash', 'refs/remotes/r/head']);
+    git(this.seed, ['commit', '--quiet', '-m', 'release: 1.3.0 (#1)']);
+    git(this.seed, ['push', '--quiet', this.remote, 'main']);
+    return git(this.seed, ['rev-parse', 'HEAD']);
+  }
+
   private createRepositories(): void {
     this.remote = join(this.root, 'remote.git');
     git(this.root, ['init', '--quiet', '--bare', '--initial-branch=main', this.remote]);

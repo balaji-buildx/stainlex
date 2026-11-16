@@ -65,9 +65,10 @@ describe('BranchFilesService', () => {
   });
 
   function request(version: string): IBranchFilesRequest {
+    git(workspace, ['fetch', '--quiet', 'origin']);
     return {
       repositoryPath: workspace,
-      sourceBranch: 'next',
+      sourceCommit: git(workspace, ['rev-parse', 'refs/remotes/origin/next']),
       headBranch,
       files: [
         { path: 'CHANGELOG.md', content: `# Changelog\n\n## ${version}\n` },

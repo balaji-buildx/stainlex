@@ -122,7 +122,8 @@ export interface IGithubPull {
   readonly created_at: string;
   readonly updated_at: string;
   readonly closed_at: null;
-  readonly merged_at: null;
+  /** When the pull request was merged, or `null`; `mergePull` sets it. */
+  merged_at: string | null;
   readonly merge_commit_sha: null;
   readonly assignee: null;
   readonly assignees: readonly IGithubUser[];
@@ -134,7 +135,8 @@ export interface IGithubPull {
   readonly author_association: string;
   readonly auto_merge: null;
   readonly draft: boolean;
-  readonly merged: boolean;
+  /** Whether it was merged; `mergePull` sets it. */
+  merged: boolean;
   readonly mergeable: null;
   readonly rebaseable: null;
   readonly mergeable_state: string;
@@ -311,6 +313,11 @@ export interface IScriptedGithubApi {
   trackBranchTips(resolveTip: (branch: string) => string): void;
   /** The repository's pull requests, as the fake holds them. */
   listPulls(owner: string, repo: string): readonly IGithubPull[];
+  /**
+   * Marks a pull request merged, as GitHub's merge button would: `closed`, `merged` and a merge time.
+   * A test control, not an API route; its head keeps the tip it had.
+   */
+  mergePull(owner: string, repo: string, pullNumber: number): void;
   /** The comments on one issue or pull request. */
   listComments(owner: string, repo: string, issueNumber: number): readonly IGithubIssueComment[];
   /** The repository's releases. */

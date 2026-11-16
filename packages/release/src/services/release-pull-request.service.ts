@@ -13,6 +13,7 @@ import {
   computedVersionMarker,
   detectedBreaksHeading,
   missingBreakReason,
+  plannedFromLabel,
   releaseBranchChangesInfix,
   releaseBranchPrefix,
   releaseSourceBranch,
@@ -279,7 +280,9 @@ export class ReleasePullRequestService {
       );
       blocks.push([detectedBreaksHeading, '', ...lines].join('\n'));
     }
-    blocks.push(`<!-- ${computedVersionMarker} ${computedVersion} -->`);
+    blocks.push(
+      `<!-- ${computedVersionMarker} ${computedVersion} ${plannedFromLabel} ${source.sourceCommit} -->`,
+    );
     return blocks.join('\n\n');
   }
 

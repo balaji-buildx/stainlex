@@ -25,6 +25,15 @@ export const titleVersionPlaceholder = `$${'{version}'}`;
 export const computedVersionMarker = 'stainlex:computed-version';
 
 /**
+ * The word in the hidden line before the `next` commit the release PR was planned from:
+ * `<!-- stainlex:computed-version 1.3.0 planned-from <sha> -->`. After the PR merges, the next run
+ * lists `next`'s commits from that commit rather than from the release tag, so a squash merge (whose
+ * tag `next` never contains) and a merge commit list the same commits. A stainlex mechanism,
+ * UNCONFIRMED against Stainless (task 591 fix round 1, coordinator ruling, 2026-11-16).
+ */
+export const plannedFromLabel = 'planned-from';
+
+/**
  * The heading of the release PR's list of detected breaks, which follows the changelog section. The
  * wording and place are stainlex's (F38 includes the annotation free, P10): UNCONFIRMED as Stainless's.
  */

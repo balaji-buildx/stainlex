@@ -104,6 +104,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Release/ComputedVersionMarkerMissing', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F38' },
   { code: 'Release/ExtraFileNotListed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F38' },
   { code: 'Release/HeadBranchMoved', allowedSeverities: [DiagnosticSeverity.error], owner: 'F38' },
+  { code: 'Release/PlannedFromCommitMissing', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F38' },
   { code: 'Publish/OidcRequiresUv', allowedSeverities: [DiagnosticSeverity.error], owner: 'F39' },
   { code: 'Action/ForkPreviewReadOnly', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
   { code: 'Action/CommitMessageUnreadable', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F40' },

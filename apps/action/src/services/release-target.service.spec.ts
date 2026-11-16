@@ -93,6 +93,20 @@ describe('ReleaseTargetService', () => {
     );
   });
 
+  it('reports the located Fatal of a malformed config in the run collector', () => {
+    const path = join(root, 'stainless.yml');
+    writeFileSync(path, 'organization:\n  name: [acme\n');
+
+    expect(() => service.resolveTarget(path, 'acme/sdk', collector)).toThrow();
+    const [fatal] = collector.list();
+    expect(collector.list()).toHaveLength(1);
+    expect(fatal).toMatchObject({ severity: 'fatal', code: 'UserGeneratedFatalError' });
+    expect(fatal?.location.config).toMatchObject({
+      file: path,
+      line: expect.any(Number) as number,
+    });
+  });
+
   it('reads each asset, and refuses a path outside the repository or a missing file', async () => {
     mkdirSync(join(root, 'dist'));
     writeFileSync(join(root, 'dist', 'cli.tar.gz'), 'archive');

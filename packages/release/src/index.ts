@@ -13,6 +13,7 @@ export {
 export { MaturityRung } from './enums/maturity-rung.enum.js';
 export {
   changelogFileName,
+  releaseBranchChangesInfix,
   releaseBranchPrefix,
   releaseSourceBranch,
 } from './constants/release-pull-request.constant.js';
