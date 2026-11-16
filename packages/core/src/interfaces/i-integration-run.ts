@@ -15,8 +15,8 @@ export interface IIntegrationRun {
   readonly isPushing: boolean;
   /** `--resume`: a conflict review that is still open fails the run instead of pausing it. */
   readonly isResuming: boolean;
-  /** The text each target's generated commit carries in place of the fixed one, by target; absent for the fixed text. */
-  readonly commitMessageByTarget?: ReadonlyMap<string, string>;
+  /** The text each target's generated commit carries in place of the fixed one, by target; a target it leaves out gets the fixed text. */
+  readonly commitMessageByTarget: ReadonlyMap<string, string>;
   /** Receives the `Repo/KeepFileKept` notes and the merge chain's `Repo/*` diagnostics. */
   readonly collector: DiagnosticCollector;
 }

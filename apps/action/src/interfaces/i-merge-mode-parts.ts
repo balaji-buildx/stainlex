@@ -8,8 +8,8 @@ import type { PreviewCommentService } from '../services/preview-comment.service.
  * What the `merge` mode runs on (M6 task 590).
  */
 export interface IMergeModeParts {
-  /** Lists the targets, diffs for a computed message, then builds and integrates. */
-  stainlexCore: Pick<IStainlexCore, 'build' | 'diff' | 'describeWorkspace'>;
+  /** Builds and integrates, and diffs for a computed message. */
+  stainlexCore: Pick<IStainlexCore, 'build' | 'diff'>;
   /** Raises the Notes for set inputs merge mode does not use, and connects to the forge. */
   actionInputService: ActionInputService;
   /** Reads the edited commit-message blocks out of the preview comment. */

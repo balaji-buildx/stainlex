@@ -15,7 +15,7 @@ export interface IDiffRequest extends Omit<
   | 'isIntegrating'
   | 'isPushing'
   | 'isResuming'
-  | 'commitMessageByTarget'
+  | 'commitMessageSource'
 > {
   /** The revision of the repository holding the spec and the config that is built as the baseline side. */
   base: string;

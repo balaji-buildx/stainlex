@@ -1,13 +1,15 @@
 import { readFile } from 'node:fs/promises';
 
-import type { IBuildRequest } from '@stainlex/core';
+import type { IBuildRequest, IDiffOutcome, ITargetOutputPath } from '@stainlex/core';
 import { DiagnosticSeverity, DomainException } from '@stainlex/diagnostics';
+import { RevisionNotFoundException } from '@stainlex/repo';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { repositoryVariable } from '../constants/github-environment.constant.js';
 import { firstParentSuffix, mergeModeInputs } from '../constants/merge-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
+import { MergeBaseMissingException } from '../exceptions/merge-base-missing.exception.js';
 import { MergeSettingMissingException } from '../exceptions/merge-setting-missing.exception.js';
 import { PreviewCommentBlockMalformedException } from '../exceptions/preview-comment-block-malformed.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -94,41 +96,42 @@ export class MergeModeService implements IActionModeRunner {
     const comment = await host.findComment(pullRequest.id, previewCommentMarker);
     const edited = this.readEditedMessages(comment?.body ?? '');
     const request = this.createRequest(inputs);
-    const commitMessageByTarget = await this.resolveMessages(request, edited, {
+    const basis: IMergeMessageBasis = {
+      request,
+      blocks: edited.blocks,
       mergeCommit: pullRequest.mergeCommit,
       isPerTarget: inputs.multipleCommitMessages ?? true,
+    };
+    const outcome = await this.parts.stainlexCore.build({
+      ...request,
+      commitMessageSource: { resolveMessages: (targets) => this.resolveMessages(targets, basis) },
     });
-    const outcome = await this.parts.stainlexCore.build({ ...request, commitMessageByTarget });
     return { diagnostics: [...edited.diagnostics, ...outcome.diagnostics], error: outcome.error };
   }
 
   /**
-   * Picks each workspace target's message: its own block, the shared block, or the computed one.
+   * Picks the message of each target the build is about to commit: its own block, the shared block,
+   * or the computed one. The pipeline asks once the targets are built, so a target that is skipped,
+   * blocked or not shipped is never asked about and never forces the diff.
    *
-   * @param request - the build's request, which the workspace and the diff are read from.
-   * @param edited - the blocks read from the comment.
-   * @param basis - the merge commit, and whether a computed message is the target's own.
-   * @returns the message of every target the workspace names, by target.
+   * @param targets - the built targets, each with its clone, which is its own SDK repository.
+   * @param basis - the request, the blocks, the merge commit and whether a computed message is the
+   *   target's own.
+   * @returns the message of every built target, by target.
+   * @throws MergeBaseMissingException when a message must be computed and the merge commit's first
+   *   parent is not in the checkout.
    */
   private async resolveMessages(
-    request: IBuildRequest,
-    edited: IEditedCommitMessages,
+    targets: readonly ITargetOutputPath[],
     basis: IMergeMessageBasis,
   ): Promise<ReadonlyMap<string, string>> {
-    const { workspace } = this.parts.stainlexCore.describeWorkspace(request);
-    const targets = workspace.targetOutputPaths.map(({ target }) => target);
-    const messageByTarget = this.pickEditedMessages(targets, edited.blocks);
-    const missing = targets.filter((target) => !messageByTarget.has(target));
+    const names = targets.map(({ target }) => target);
+    const messageByTarget = this.pickEditedMessages(names, basis.blocks);
+    const missing = names.filter((target) => !messageByTarget.has(target));
     if (missing.length === 0) {
       return messageByTarget;
     }
-    const outcome = await this.parts.stainlexCore.diff({
-      ...request,
-      base: `${basis.mergeCommit}${firstParentSuffix}`,
-      head: null,
-      isBreaking: true,
-      sdkRepository: null,
-    });
+    const outcome = await this.diffFromMergeBase(targets, basis);
     for (const target of missing) {
       const messageTarget = basis.isPerTarget ? target : null;
       messageByTarget.set(
@@ -140,9 +143,44 @@ export class MergeModeService implements IActionModeRunner {
   }
 
   /**
+   * Diffs the merge commit's first parent against the checkout as preview diffed the pull request,
+   * each target's baseline compile check reading its own SDK repository, so a computed footer
+   * matches the one the preview proposed.
+   *
+   * @param targets - the built targets and their clones.
+   * @param basis - the request and the merge commit.
+   * @returns the diff.
+   * @throws MergeBaseMissingException when the first parent is not in the checkout, in place of the
+   *   pipeline's own revision error, so the fix is named.
+   */
+  private async diffFromMergeBase(
+    targets: readonly ITargetOutputPath[],
+    basis: IMergeMessageBasis,
+  ): Promise<IDiffOutcome> {
+    const base = `${basis.mergeCommit}${firstParentSuffix}`;
+    try {
+      return await this.parts.stainlexCore.diff({
+        ...basis.request,
+        base,
+        head: null,
+        isBreaking: true,
+        sdkRepository: null,
+        sdkRepositoryByTarget: new Map(
+          targets.map(({ target, outputPath }) => [target, outputPath]),
+        ),
+      });
+    } catch (error) {
+      if (error instanceof RevisionNotFoundException && error.revision === base) {
+        throw new MergeBaseMissingException(base);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Picks each target's edited message: its own block's, else the shared block's.
    *
-   * @param targets - the workspace's targets.
+   * @param targets - the built targets.
    * @param blocks - the blocks read from the comment.
    * @returns the edited message of each target that has a non-empty one, by target.
    */

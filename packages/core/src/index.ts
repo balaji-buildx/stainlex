@@ -21,7 +21,7 @@ export { MissingOutputPathException } from './exceptions/missing-output-path.exc
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
 export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exception.js';
-export { SpecFileNotFoundException } from '@stainlex/config';
+export { SpecFileNotFoundException, type ITargetOutputPath } from '@stainlex/config';
 export { MaturityRung, type IMaturityPosition } from '@stainlex/release';
 // The conformance report carries these, and `runConformance` throws `ScenarioInvalidException`, so its
 // callers need not import the conformance package.
@@ -40,6 +40,7 @@ export { CompatibilityVerdict, SurfaceChangeKind } from '@stainlex/surface';
 export type { ISdkModelDiff } from '@stainlex/sdk-model';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';
+export type { ICommitMessageSource } from './interfaces/i-commit-message-source.js';
 export type { ICheckCommandOutcome } from './interfaces/i-check-command-outcome.js';
 export type { ICheckCommandRequest } from './interfaces/i-check-command-request.js';
 export type { IAcknowledgedBreak } from './interfaces/i-acknowledged-break.js';

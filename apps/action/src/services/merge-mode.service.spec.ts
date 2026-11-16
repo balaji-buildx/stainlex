@@ -9,14 +9,16 @@ import {
   type IDiffOutcome,
   type IDiffRequest,
   type IStainlexCore,
-  type IWorkspaceStatus,
+  type ITargetOutputPath,
 } from '@stainlex/core';
 import {
   createDiagnosticsModule,
   DiagnosticSeverity,
+  DomainException,
   FailOnThreshold,
 } from '@stainlex/diagnostics';
 import { CommitMessageService } from '@stainlex/release';
+import { RevisionNotFoundException } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GithubFakeClient } from '../../../../test/support/github-fake-client.mjs';
@@ -28,6 +30,7 @@ import {
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { apiUrlVariable, repositoryVariable } from '../constants/github-environment.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
+import { MergeBaseMissingException } from '../exceptions/merge-base-missing.exception.js';
 import { MergeSettingMissingException } from '../exceptions/merge-setting-missing.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
@@ -47,24 +50,46 @@ const computedMessage = 'feat(api): api update';
 
 const mergeCommit = 'a'.repeat(40);
 
-/** A pipeline that records its requests and answers from a fixed workspace of two targets. */
-class StubCore implements Pick<IStainlexCore, 'build' | 'diff' | 'describeWorkspace'> {
+/**
+ * A pipeline that records its requests. Its build asks the commit-message source about the targets
+ * it "built", as the integration does, and turns a deliberate failure into the outcome's `error`.
+ */
+class StubCore implements Pick<IStainlexCore, 'build' | 'diff'> {
   readonly buildRequests: IBuildRequest[] = [];
   readonly diffRequests: IDiffRequest[] = [];
 
-  build(request: IBuildRequest): Promise<IBuildOutcome> {
+  /** The targets the build reports as built, with their clones. */
+  builtTargets: ITargetOutputPath[] = ['typescript', 'python'].map((target) => ({
+    target,
+    outputPath: `/sdks/${target}`,
+  }));
+
+  /** The messages the source gave the build. */
+  messages: ReadonlyMap<string, string> = new Map();
+
+  /** What the diff throws, when set. */
+  diffFailure: DomainException | null = null;
+
+  async build(request: IBuildRequest): Promise<IBuildOutcome> {
     this.buildRequests.push(request);
-    return Promise.resolve({
-      diagnostics: [],
-      isFailing: false,
-      writtenTargets: [],
-      failedTargets: [],
-      error: null,
-    });
+    let error: DomainException | null = null;
+    try {
+      this.messages =
+        (await request.commitMessageSource?.resolveMessages(this.builtTargets)) ?? new Map();
+    } catch (failure) {
+      if (!(failure instanceof DomainException)) {
+        throw failure;
+      }
+      error = failure;
+    }
+    return { diagnostics: [], isFailing: false, writtenTargets: [], failedTargets: [], error };
   }
 
   diff(request: IDiffRequest): Promise<IDiffOutcome> {
     this.diffRequests.push(request);
+    if (this.diffFailure !== null) {
+      return Promise.reject(this.diffFailure);
+    }
     return Promise.resolve({
       base: request.base,
       head: request.head,
@@ -77,23 +102,6 @@ class StubCore implements Pick<IStainlexCore, 'build' | 'diff' | 'describeWorksp
       baseBuildDiagnostics: [],
       headBuildDiagnostics: [],
     });
-  }
-
-  describeWorkspace(): IWorkspaceStatus {
-    return {
-      workspace: {
-        workspaceFilePath: null,
-        configPath: 'stainless.yml',
-        specPaths: ['openapi.yml'],
-        targetOutputPaths: ['typescript', 'python'].map((target) => ({
-          target,
-          outputPath: `sdks/${target}`,
-        })),
-        generatorVersion: null,
-      },
-      rootDirectory: '/workspace',
-      diagnostics: [],
-    };
   }
 }
 
@@ -157,7 +165,7 @@ function runMerge(
 
 /** The commit message each target's build was given, by target. */
 function readBuiltMessages(): Record<string, string> {
-  return Object.fromEntries(core.buildRequests[0]?.commitMessageByTarget ?? []);
+  return Object.fromEntries(core.messages);
 }
 
 beforeEach(async () => {
@@ -331,10 +339,51 @@ describe('MergeModeService: the run', () => {
     );
 
     expect(outcome.error).toBeNull();
-    expect(Object.fromEntries(core.buildRequests[0]?.commitMessageByTarget ?? [])).toEqual({
+    expect(readBuiltMessages()).toEqual({
       typescript: computedMessage,
       python: computedMessage,
     });
     expect(previewCommentService.messageTargets).toEqual([null, null]);
+  });
+
+  it('raises MergeBaseMissingException naming fetch-depth when the first parent is not checked out, committing nothing', async () => {
+    core.diffFailure = new RevisionNotFoundException(root, `${mergeCommit}^1`);
+
+    const outcome = await runMerge();
+
+    expect(outcome.error).toBeInstanceOf(MergeBaseMissingException);
+    expect(outcome.error?.message).toContain('fetch-depth: 2');
+    expect(readBuiltMessages()).toEqual({});
+  });
+
+  it('passes on a revision error about any other revision unchanged', async () => {
+    const failure = new RevisionNotFoundException(root, 'elsewhere');
+    core.diffFailure = failure;
+
+    expect((await runMerge()).error).toBe(failure);
+  });
+});
+
+describe('MergeModeService: the targets asked about', () => {
+  it('asks only about the built targets, so a disabled one never forces the diff', async () => {
+    core.builtTargets = [{ target: 'typescript', outputPath: '/sdks/typescript' }];
+    await postComment(blocks.writeBlock('typescript', 'feat: edited'));
+
+    const outcome = await runMerge();
+
+    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(readBuiltMessages()).toEqual({ typescript: 'feat: edited' });
+    expect(core.diffRequests).toEqual([]);
+  });
+
+  it("checks each built target's baseline against its own SDK repository, as preview does", async () => {
+    await runMerge();
+
+    expect(core.diffRequests[0]?.sdkRepositoryByTarget).toEqual(
+      new Map([
+        ['typescript', '/sdks/typescript'],
+        ['python', '/sdks/python'],
+      ]),
+    );
   });
 });

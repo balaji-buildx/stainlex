@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   createStainlexCore,
@@ -12,7 +12,6 @@ import {
   type IDiffOutcome,
   type IDiffRequest,
   type IStainlexCore,
-  type IWorkspaceStatus,
 } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -45,7 +44,7 @@ const generatedCommitTrailerKey = 'Stainlex-Generated-Commit';
 const mergeEntry = join('/action', 'dist', ActionMode.merge, 'index.mjs');
 
 /** The real pipeline with the SDK's test step skipped, as the build mode acceptance spec does. */
-class TestSkippingCore implements Pick<IStainlexCore, 'build' | 'diff' | 'describeWorkspace'> {
+class TestSkippingCore implements Pick<IStainlexCore, 'build' | 'diff'> {
   private readonly core = createStainlexCore({
     clock: { now: () => new Date(0) },
     random: { nextFloat: () => 0.5 },
@@ -57,10 +56,6 @@ class TestSkippingCore implements Pick<IStainlexCore, 'build' | 'diff' | 'descri
 
   diff(request: IDiffRequest): Promise<IDiffOutcome> {
     return this.core.diff(request);
-  }
-
-  describeWorkspace(request: IBuildRequest): IWorkspaceStatus {
-    return this.core.describeWorkspace(request);
   }
 }
 
@@ -171,6 +166,36 @@ describe('the action merge mode', () => {
     git(clone, ['push', '--quiet', 'origin', 'main', 'generated', 'next']);
   }
 
+  /**
+   * Replaces the API repository with a depth-1 clone of it, as `actions/checkout` makes by default,
+   * so the merge commit's first parent is not in the checkout. The SDK clone moves across with it.
+   */
+  function makeShallowCheckout(): void {
+    const shallow = join(root, 'shallow');
+    git(root, ['clone', '--quiet', '--depth', '1', pathToFileURL(workspace).href, shallow]);
+    cpSync(join(workspace, 'out'), join(shallow, 'out'), { recursive: true });
+    workspace = shallow;
+  }
+
+  /** Adds a `python` target that the config skips, with an output path in the workspace file. */
+  function addSkippedPythonTarget(): void {
+    const configPath = join(workspace, 'stainless.yml');
+    writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}  python: { skip: true }\n`);
+    writeFileSync(
+      join(workspace, '.stainless', 'workspace.json'),
+      JSON.stringify({
+        openapi_spec: '../openapi.yml',
+        stainless_config: '../stainless.yml',
+        targets: {
+          typescript: { output_path: '../out/typescript' },
+          python: { output_path: '../out/python' },
+        },
+      }),
+    );
+    git(workspace, ['add', '--all']);
+    git(workspace, ['commit', '--quiet', '-m', 'Merge pull request #7, with python skipped']);
+  }
+
   /** Lists the `Stainlex-*` trailers git parses from a commit's message. */
   function readStainlexTrailers(revision: string): string[] {
     return git(remote, ['log', '-1', '--format=%(trailers:only,unfold)', revision])
@@ -221,6 +246,8 @@ describe('the action merge mode', () => {
     expect(git(remote, ['ls-tree', '--name-only', 'next', '--', 'custom.ts'])).toBe('custom.ts');
   });
 
+  // The computed message builds both diff sides and compiles the clone's baseline before the
+  // integrating build, about 25 s alone: over the project's 30 s limit when the machine is busy.
   it('raises the Warning for a broken block and integrates with the computed message', async () => {
     await postComment('<!-- stainlex:commit-message target=typescript -->\n```text\nfeat: open');
 
@@ -229,5 +256,30 @@ describe('the action merge mode', () => {
     expect(reporter.stdout + reporter.stderr).toContain('Action/CommitMessageUnreadable');
     expect(git(remote, ['log', '-1', '--format=%s', 'generated'])).toBe('feat(api): api update');
     expect(git(remote, ['log', '-1', '--format=%s', 'next'])).toBe('feat(api): api update');
+  }, 60_000);
+
+  it('asks only about the enabled targets, so a skipped one never forces the diff', async () => {
+    addSkippedPythonTarget();
+    makeShallowCheckout();
+    await postComment(blocks.writeBlock('typescript', 'feat(api): edited by a person'));
+
+    expect(await runMerge()).toBe(ActionExitCode.success);
+
+    expect(git(remote, ['log', '-1', '--format=%s', 'generated'])).toBe(
+      'feat(api): edited by a person',
+    );
+    expect(git(remote, ['log', '-1', '--format=%s', 'next'])).toBe('feat(api): edited by a person');
+  });
+
+  it('names the fetch-depth fix when a computed message needs a first parent the checkout lacks', async () => {
+    makeShallowCheckout();
+    const before = git(remote, ['rev-parse', 'generated', 'next']);
+
+    expect(await runMerge()).toBe(ActionExitCode.usage);
+
+    const output = reporter.stdout + reporter.stderr;
+    expect(output).toContain('fetch-depth: 2');
+    expect(output).not.toContain("No commit '");
+    expect(git(remote, ['rev-parse', 'generated', 'next'])).toBe(before);
   });
 });
