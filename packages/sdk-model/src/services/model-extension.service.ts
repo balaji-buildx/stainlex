@@ -151,7 +151,6 @@ export class ModelExtensionService {
     return this.isDeclarableResource(modelPath.resourcePath, jsonPointer, context)
       ? {
           ...modelPath,
-          isStandaloneApi: this.isStandaloneResource(modelPath.resourcePath, context),
           modelConfig: {
             ...checked,
             openapi_uri: `#${this.parts.specPointerService.format(segments)}`,
@@ -259,22 +258,6 @@ export class ModelExtensionService {
       return null;
     }
     return modelPath;
-  }
-
-  /**
-   * Whether the resource a model is declared under sets `standalone_api: true`, walking `resources`
-   * and each `subresources` down to it; `false` for `$shared`, which has no config.
-   */
-  private isStandaloneResource(
-    resourcePath: readonly string[],
-    context: IModelDeclarationContext,
-  ): boolean {
-    const [topName, ...nestedNames] = resourcePath;
-    let config = topName === undefined ? undefined : context.config.resources?.[topName];
-    for (const name of nestedNames) {
-      config = config?.subresources?.[name];
-    }
-    return config?.standalone_api === true;
   }
 
   /**
