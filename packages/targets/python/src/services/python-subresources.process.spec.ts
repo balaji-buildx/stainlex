@@ -77,6 +77,16 @@ const checkScript = [
   'from acme.types.accounts.cards import Limit',
   'from acme.types.classifications.universal import Classification, UniversalCreateParams',
   'from acme.types.catalog.v1 import Entry',
+  'import acme.resources.accounts as accounts_package',
+  'import acme.resources.accounts.cards as cards_package',
+  'import acme.resources.classifications as classifications_package',
+  'def list_classes(name):',
+  '    return [f"{prefix}{name}Resource{suffix}" for prefix, suffix in [("", ""), ("Async", ""), ("", "WithRawResponse"),',
+  '            ("Async", "WithRawResponse"), ("", "WithStreamingResponse"), ("Async", "WithStreamingResponse")]]',
+  'assert accounts_package.__all__ == list_classes("Cards") + list_classes("Accounts"), accounts_package.__all__',
+  'assert cards_package.__all__ == list_classes("Limits") + list_classes("Cards"), cards_package.__all__',
+  'assert accounts_package.CardsResource is CardsResource',
+  'assert classifications_package.__all__ == list_classes("Classifications"), classifications_package.__all__',
   'sent = []',
   'def answer(request):',
   '    sent.append(request)',
@@ -179,6 +189,15 @@ describe('sub-resources and the models they declare, written and run offline (M5
       'tests/api_resources/classifications/test_universal.py',
       'tests/api_resources/test_accounts.py',
     ]);
+  });
+
+  it("re-exports a sub-resource's classes from its parent's package unless it is standalone (A resources/messages/__init__.py@40155da, I resources/classifications/__init__.py@12b6674)", () => {
+    const read = (path: string): string =>
+      files.find((file) => file.path === `src/acme/${path}`)?.content ?? '';
+
+    expect(read('resources/accounts/__init__.py')).toContain('from .cards import (');
+    expect(read('resources/accounts/cards/__init__.py')).toContain('from .limits import (');
+    expect(read('resources/classifications/__init__.py')).not.toContain('Universal');
   });
 
   it('reaches each sub-resource from its parent and its sub-resource modules from their package, as I does', () => {

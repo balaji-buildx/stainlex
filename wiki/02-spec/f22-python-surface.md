@@ -88,10 +88,11 @@ refused until both `sent by the client` and the header-parameter refusal are lif
 Task 475 lifted `sub-resources` and `a model declared by a sub-resource` (ruling ON-70). The writer now writes:
 
 - **Resources.** A resource with written sub-resources is a package, `resources/<name>/`: its classes in `<name>.py`,
-  one module per sub-resource beside it, and an `__init__.py` that exports the resource's own six classes
-  (`I resources/classifications/__init__.py:3-19`, `classifications.py`, `universal.py`). A's `__init__.py` also
-  re-exports its sub-resources' classes (`A resources/messages/__init__.py:3-10`); stainlex follows I, whose output the
-  checklist compares, and treats A's as a vintage difference for M7a parity, not a bug. Each of the six classes reaches
+  one module per sub-resource beside it, and an `__init__.py` that exports the six classes of each sub-resource that is
+  not standalone, then the resource's own six (`A resources/messages/__init__.py:3-34`, `resources/beta/__init__.py`).
+  A standalone sub-resource's classes are not re-exported (`I resources/classifications/__init__.py:3-19`,
+  `classifications.py`, `universal.py`). This is keyed on `standalone_api`, the same **UNCONFIRMED** cause as the types
+  layout below (fix round 2026-11-16). Each of the six classes reaches
   a sub-resource through a cached property: the resource classes build it from the client, before the wrapper
   properties (`I resources/classifications/classifications.py:20-22,45-47`; `A resources/messages/messages.py:79-81`);
   the wrapper classes wrap the resource's sub-resource, after the method assignments (`I classifications.py:73-75`;
@@ -100,8 +101,8 @@ Task 475 lifted `sub-resources` and `a model declared by a sub-resource` (ruling
 - **Types.** A sub-resource's params, response aliases and models are in a `types/` package: its whole path when it sets
   `standalone_api: true` (`I types/classifications/universal/`, `types/ilgs/v1/`; every I sub-resource is standalone),
   and its path without its own name otherwise (`A types/messages/message_batch.py`, `types/beta/file_metadata.py`; no A
-  sub-resource is standalone). Attributing the difference to `standalone_api` rather than to the SDKs' vintages is
-  **UNCONFIRMED**: no pinned SDK has both kinds. The SDK model carries the flag on the resource and on each model it
+  sub-resource is standalone). Keying the I/A split on `standalone_api`, here and in the resource package's
+  `__init__.py` above, is **UNCONFIRMED**: no pinned SDK has both kinds. The SDK model carries the flag on the resource and on each model it
   declares (`isStandaloneApi`). Each such package re-exports its own modules, a package above it that holds none has
   only `from __future__ import annotations`, and `types/__init__.py` re-exports none of them
   (`I types/classifications/universal/__init__.py:3-6`, `types/classifications/__init__.py:3`, `types/__init__.py:3-10`;

@@ -177,8 +177,9 @@ export class PythonLayoutService {
    * `standalone_api: true` (`I types/classifications/universal/universal_classification_response.py`,
    * `types/ilgs/v1/document.py@12b6674`, every I sub-resource being standalone), and the path
    * without its own name otherwise (`A types/messages/message_batch.py`,
-   * `types/beta/file_metadata.py@40155da`, no A sub-resource being standalone). Attributing the
-   * difference to `standalone_api` rather than to the SDKs' vintages is UNCONFIRMED (F22 notes).
+   * `types/beta/file_metadata.py@40155da`, no A sub-resource being standalone). Keying the
+   * difference on `standalone_api` is UNCONFIRMED, since no pinned SDK has both kinds; the resource
+   * package's `__init__.py` is keyed on it the same way (`ResourceFileService`, F22 notes).
    *
    * @param names - the resource's names from the top.
    * @param isStandaloneApi - whether the resource sets `standalone_api: true`.

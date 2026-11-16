@@ -23,8 +23,8 @@ import type { ISubresourceAccessor } from '../interfaces/i-subresource-accessor.
  * `resources/__init__.py` imports each top-level resource's classes and lists them in `__all__`, in
  * resource order, six per resource (`I resources/__init__.py:3-75@12b6674`; the module imports are
  * sorted by the formatter). A resource with sub-resources is a package whose `__init__.py` does the
- * same for the resource's own six classes alone (`I resources/classifications/__init__.py:3-19`),
- * and whose classes reach each sub-resource through a cached property (`ResourceWrapperService`).
+ * same for its non-standalone sub-resources' classes and its own (`buildResourcePackageIndex`), and
+ * whose classes reach each sub-resource through a cached property (`ResourceWrapperService`).
  */
 export class ResourceFileService {
   /**
@@ -102,29 +102,35 @@ export class ResourceFileService {
   }
 
   /**
-   * Builds the `__init__.py` of a resource with sub-resources: its own six classes, imported from
-   * its module and listed in `__all__` (`I resources/classifications/__init__.py:3-19@12b6674`).
+   * Builds the `__init__.py` of a resource with sub-resources: the six classes of each sub-resource
+   * that is not standalone, in config order, then the resource's own six, each imported from its
+   * module and listed in `__all__` (`A resources/messages/__init__.py:3-34`,
+   * `resources/beta/__init__.py@40155da`). A standalone sub-resource's classes are not re-exported
+   * (`I resources/classifications/__init__.py:3-19@12b6674`). Keying the difference on
+   * `standalone_api`, as the `types/` layout is keyed (`PythonLayoutService`), is UNCONFIRMED: every
+   * I sub-resource is standalone and no A sub-resource is, so no pinned SDK has both kinds (F22 notes).
    *
    * @param model - the SDK model, whose casing names the classes.
    * @param location - a resource with written sub-resources.
    * @returns the file, unformatted and without its header.
    */
   buildResourcePackageIndex(model: ISdkModel, location: IPythonResourceLocation): IOutputFile {
-    const { resource, modulePath } = location;
-    const names = this.listExportedClassNames(
-      this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
-    );
+    const { pythonNamingService } = this.parts;
+    const exported = [
+      ...location.subresources.filter(({ resource }) => !resource.isStandaloneApi),
+      location,
+    ].map(({ resource }): IResourceExportedNames => ({
+      resourceName: resource.name,
+      names: this.listExportedClassNames(
+        pythonNamingService.toResourceClassNames(resource.name, model.casing),
+      ),
+    }));
     return {
       path: this.parts.pythonLayoutService.toModuleFilePath(model, [
-        ...modulePath.slice(0, -1),
+        ...location.modulePath.slice(0, -1),
         '__init__',
       ]),
-      content: [
-        `from .${resource.name} import ${names.join(', ')}`,
-        '',
-        `__all__ = [${names.map((name) => JSON.stringify(name)).join(', ')}]`,
-        '',
-      ].join('\n'),
+      content: this.renderIndex(exported),
     };
   }
 
@@ -148,13 +154,18 @@ export class ResourceFileService {
    * @returns the file's content, unformatted and without its header.
    */
   buildResourcesIndex(model: ISdkModel, resources: readonly IPythonResourceLocation[]): string {
-    const namesByResource = resources.map(({ resource }): IResourceExportedNames => {
-      const classNames = this.parts.pythonNamingService.toResourceClassNames(
-        resource.name,
-        model.casing,
-      );
-      return { resourceName: resource.name, names: this.listExportedClassNames(classNames) };
-    });
+    return this.renderIndex(
+      resources.map(({ resource }): IResourceExportedNames => ({
+        resourceName: resource.name,
+        names: this.listExportedClassNames(
+          this.parts.pythonNamingService.toResourceClassNames(resource.name, model.casing),
+        ),
+      })),
+    );
+  }
+
+  /** A resources package's index: each module's classes imported, then all of them in `__all__`. */
+  private renderIndex(namesByResource: readonly IResourceExportedNames[]): string {
     const publicNames = namesByResource.flatMap(({ names }) => names);
     return [
       ...namesByResource.map(
