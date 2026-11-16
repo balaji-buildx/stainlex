@@ -155,3 +155,7 @@ Source: [Go modules reference](https://go.dev/ref/mod) ("Mapping versions to com
 **Proved.** A spec tags a scratch SDK repository, builds a `file://` `GOPROXY` from the tag with task 583's helper (`git archive` zip, `.info`, `.mod`, `list`) and has a consumer module `go get` and run it, with `GOSUMDB=off`, `GONOSUMDB=*`, `GOFLAGS=-mod=mod` and `GOTOOLCHAIN=local` pinned.
 
 **UNCONFIRMED.** That proxy.golang.org picks up a tag stainlex pushes as it does one a person pushes: no run against the public proxy is made (no network). A module in a repository subdirectory needs a directory-prefixed tag; the SDK module is the repository root, so that is not handled.
+
+## Update, 2026-11-16: `release_assets` stops raising `Config/NotYetHonoured` (M6-H)
+
+`targets.*.publish.github.release_assets`, with each entry's `name` and `path`, is honoured: the action's `release` mode (task 591) reads each file from the checkout and attaches it to the forge release under its `name`, a bare path under its file name (task 576, [F38](f38-versioning-and-release.md)). The registry keys of targets with no writer (`jsr`, `maven`, `rubygems`, `packagist`, `nuget`, `hashicorp_registry`, `homebrew`, `macos`, `pgxn`, the MCP `docker` image) and `publish.pypi.package_name` still raise it.
