@@ -1,7 +1,6 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
-  defaultReleaseBranch,
   generatedConflictBranch,
   integratedConflictBranch,
   nextBranch,
@@ -35,7 +34,7 @@ import type { ConflictResolutionService } from './conflict-resolution.service.js
  *   branches are reset, no review is opened, and nothing is pushed.
  *
  * Stainlex-own, UNCONFIRMED against Stainless: the integrated branch is `next` when the clone or
- * `origin` has one, else the release branch (`production_repo`'s `#branch`, else `main`); a review
+ * `origin` has one, else the release branch the caller resolved (F38's order); a review
  * still open under `--resume` fails the run.
  */
 export class IntegrationChainService {
@@ -53,15 +52,19 @@ export class IntegrationChainService {
    * `origin`'s copy when only that exists.
    *
    * @param clone - the target, its clone and its `production_repo`.
+   * @param releaseBranch - the target's release branch, as the caller resolved it from the config
+   *   (F38: `publish.release.branch`, then `production_repo`'s `#branch`, then `main`).
    * @returns the integrated branch's name: `next`, else the release branch. When neither exists
    *   (a new SDK), the release branch's name, and `integrate` starts it (ON-42).
    * @throws IntegrateRepoInvalidException when that branch is checked out, even unborn: moving or
    *   creating it would desync that checkout (P5). The message says to detach first.
    * @throws GitCommandFailedException when git cannot run.
    */
-  async prepareIntegratedBranch(clone: IProductionCloneRequest): Promise<string> {
-    const { outputPath, productionRepo } = clone;
-    const [, releaseBranch = defaultReleaseBranch] = (productionRepo ?? '').split('#');
+  async prepareIntegratedBranch(
+    clone: IProductionCloneRequest,
+    releaseBranch: string,
+  ): Promise<string> {
+    const { outputPath } = clone;
     const branches = this.parts.generatedBranchService;
     let integratedBranch = releaseBranch;
     for (const branch of [nextBranch, releaseBranch]) {

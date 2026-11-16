@@ -20,7 +20,6 @@ import { type IToolCommand, type ITargetWriter, TargetCheckStep } from '@stainle
 
 import { baselineCheckOutputLimitChars } from './constants/baseline-check-output-limit.constant.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
-import { defaultReleaseBranch } from './constants/default-release-branch.constant.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import type { CheckCommandRunnerService } from './services/check-command-runner.service.js';
@@ -93,7 +92,6 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
       checkCommandsByTarget,
       createConfigBuilder: (target, model): IScratchConfigBuilder | null =>
         createConfigBuilder(wiring, target, model),
-      releaseBranch: defaultReleaseBranch,
     }),
     sdkModelDiffService: new SdkModelDiffService(),
     diagnosticsModule: createDiagnosticsModule(),
