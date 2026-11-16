@@ -24,7 +24,7 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 
 | SDK | Config | Written? |
 |---|---|---|
-| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
+| A | the pinned spec `04225437â€¦`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
 | I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
 | O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 29 refusals (32 before task 476), the client and every resource but the two `report_problem_with_*` ones |
 
@@ -62,7 +62,7 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
 | `a response that is not a declared model` | O (26) | Not yet written: a generated response model (`O resources/current_time.py:51,58`) |
-| `a string of the date format` | O (`schedule_for_stop`, `schedule_for_route`) | Not yet written: a date param sent in ISO 8601 (`O types/schedule_for_stop_retrieve_params.py:15`, `resources/schedule_for_stop.py:51`). Found by task 476; no ON-70 task owns it yet |
+| `a string of the date format` | O (`schedule_for_stop`, `schedule_for_route`) | Not yet written: a date param sent in ISO 8601 (`O types/schedule_for_stop_retrieve_params.py:15`, `resources/schedule_for_stop.py:51`). Found by task 476; task 477 owns it (ruling 2026-11-15) |
 | `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
 | `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
 | `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
@@ -89,6 +89,22 @@ spec is `packages/targets/python/src/services/python-wire-names.spec.ts`, which 
 showed 23 more `a response that is not a declared model` rows (every O response is an inline object, task 477) and two
 `a string of the date format` rows. The reason still refuses what no pinned SDK shows renamed (UNCONFIRMED): a keyword
 argument, a camelCase body field, a client option or a method; two parameters of one Python name are refused too.
+
+**Fix round 2026-11-16 (tasks 475 and 476 combined, ruling ON-70).**
+- `IWrittenResource.names` stays the config names, as the port contract and the TypeScript writer have it: the finder's
+  config key path, the conformance `neutral` name, the `types/` package and the parent-name rule read them, and `api.md`
+  lists a resource's models by them, so a hyphenated resource that declares models keeps them in `api.md`. Only the
+  client properties (`propertyPath`), the module path and the file path are cased, one segment at a time, and every
+  segment of a `types/` package with them. A hyphenated sub-resource is cased by the same rule as O's top-level
+  `trip-details`; no pinned SDK shows a hyphenated sub-resource, so that extension is UNCONFIRMED. The wrapper classes,
+  the sub-resource properties, the package `__init__.py` and the test paths take the cased last segment. The spec is
+  `python-hyphenated-resources.process.spec.ts`.
+- A webhooks resource whose name is no snake_case identifier is refused (`a webhooks resource name that is no snake_case
+  Python identifier, which no pinned SDK shows renamed`), with the other webhook shapes (owner phase 3), instead of
+  being cased: the one pinned webhooks resource, L's `webhooks`, is already snake_case (`L resources/webhooks.py@a345491`).
+- Two resources of one Python name under one parent (`trip-details` beside `trip_details`, or a webhooks resource beside
+  an HTTP one) would share a module, a file and a client property, so the later one is refused, naming the other
+  (`the Python name trip_details of resource trip-details`). No pinned SDK shows how Stainless tells them apart.
 
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays

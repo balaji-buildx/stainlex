@@ -167,6 +167,11 @@ more `a response that is not a declared model` rows (477) and two `a string of t
 evidence covers and no task owns yet (`f22-python-surface.md`). Still refused, no pinned SDK showing them renamed: a
 keyword argument, a camelCase body field, option or method name, and two parameters of one Python name.
 
+*Fix round, 2026-11-16 (combined with task 475 on `p2-lane-a`).* `IWrittenResource.names` stays the config names; only
+the client, module, file and `types/` paths are cased, segment by segment, so hyphenated sub-resources are written
+with Python names. Newly refused: a webhooks resource name that is no identifier, and two sibling resources of one
+Python name (`f22-python-surface.md`, fix round note).
+
 ### Task 477: responses that are not declared models (S)
 *Depends on:* 428.
 The remaining O cases (`O resources/current_time.py:51,58`), beyond what 436 wrote. Lifts `a response that is not a
