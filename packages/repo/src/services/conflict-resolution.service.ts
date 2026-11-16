@@ -12,11 +12,7 @@ import type { IGoMergeScope } from '../interfaces/i-go-merge-scope.js';
 import type { IMergeGrammarSource } from '../interfaces/i-merge-grammar-source.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 import { AstMergeService } from './ast-merge.service.js';
-import { DeclarationMergeService } from './declaration-merge.service.js';
 import { GoAstMergeService } from './go-ast-merge.service.js';
-import { MergeOutlineService } from './merge-outline.service.js';
-import { MergePlacementService } from './merge-placement.service.js';
-import { MergeSegmentService } from './merge-segment.service.js';
 
 /** The extension of the files task 563's Go merge settles, all of a pick's in one call. */
 const goExtension = '.go';
@@ -60,12 +56,7 @@ export class ConflictResolutionService {
     private readonly toolchain: IToolchain,
     private readonly runner: IProcessRunner,
   ) {
-    const outlines = new MergeOutlineService();
-    this.astMerge = new AstMergeService(
-      outlines,
-      new DeclarationMergeService(outlines, new MergePlacementService(outlines)),
-      new MergeSegmentService(outlines),
-    );
+    this.astMerge = AstMergeService.create();
   }
 
   /**

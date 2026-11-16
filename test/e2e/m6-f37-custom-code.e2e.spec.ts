@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
+import { listForcedPushArguments } from '../support/forced-push-arguments.mjs';
+import { resolveSuiteScratchRoot, runJson, testTimeoutMs } from './e2e-support.js';
 import type { IF37Build } from './interfaces/i-f37-build.js';
 import { createdRemotes, F37SdkRepository, remoteTipMoves } from './m6-f37-sdk-repository.js';
 import {
@@ -11,16 +12,18 @@ import {
   listForceLiterals,
   recordedGit,
   runGit,
+  writeAcmeWorkspace,
 } from './m6-f37-suite-support.js';
 
 /**
  * F37 acceptance 1 to 5 on the TypeScript target, end to end (M6b task 570). The built CLI generates
  * the acme SDK from the acme spec (`00`), from each of the ten spec variants in
  * `test/fixtures/repo/spec-variants` (`01` to `10`, each adding one field to `Account`; `05` also
- * rewords the `nickname` doc line) and from the acme spec with `stainless-health.yml` (`health`).
- * Each scenario then commits those builds onto `generated` of a clone of a local bare repository
- * and runs the merge chain `build --integrate --push` runs, with the conflict review opened on the
- * scripted GitHub API. Every git command those services run is recorded for acceptance 5.
+ * rewords the `nickname` doc line). Acceptances 1, 2 and 5 then commit those builds onto `generated`
+ * of a clone of a local bare repository and run the merge chain `build --integrate --push` runs,
+ * with the conflict review opened on the scripted GitHub API; every git command those services run
+ * is recorded for acceptance 5. Acceptance 3 runs the built `stainlex build --integrate --push`
+ * itself, with `keep_files` in `stainless.yml`.
  */
 
 const scratchRoot = resolveSuiteScratchRoot('m6-f37-custom-code');
@@ -150,34 +153,22 @@ describe('F37 acceptance on TypeScript (custom-code preservation)', () => {
     async () => {
       const repository = await createSdk();
       await repository.regenerate(build('04'));
-      repository.commitByHand(
-        'next',
-        (worktree) => {
-          const text = F37SdkRepository.readFile(worktree, accountsPath);
-          const edited = text.replace('   * The nickname.', customNicknameLine);
-          expect(edited).not.toBe(text);
-          F37SdkRepository.writeFile(worktree, accountsPath, edited);
-        },
-        'reword the nickname doc line',
-      );
+      editNicknameOnNext(repository);
       const nextBeforeConflict = repository.git(['rev-parse', 'next']);
 
       const conflicting = await repository.regenerate(build('05'));
 
       expect(conflicting.codes).toContain('Repo/ConflictPrOpened');
-      const [pull] = repository.api.listPulls('acme', 'acme-sdk');
-      expect(pull).toMatchObject({ state: 'open' });
-      expect([pull?.head.ref, pull?.base.ref]).toEqual([
-        'generated--merge-conflict',
-        'integrated--merge-conflict',
-      ]);
+      expectOneOpenReview(repository);
 
       const queued: string[] = [];
       for (const variant of ['06', '07']) {
         const paused = await repository.regenerate(build(variant));
         expect(paused.codes, variant).toContain('Repo/IntegrationPaused');
+        expect(paused.committedGenerated, variant).not.toBeNull();
         queued.push(paused.committedGenerated ?? '');
       }
+      expectOneOpenReview(repository);
       expect(repository.git(['rev-parse', 'next'])).toBe(nextBeforeConflict);
       expect(runGit(repository.remote, ['rev-parse', 'generated'])).toBe(queued[1]);
 
@@ -206,20 +197,36 @@ describe('F37 acceptance on TypeScript (custom-code preservation)', () => {
   );
 
   it(
-    'f37-acceptance-3: a keep_files path the generator deletes is untouched, with Repo/KeepFileKept',
+    'f37-acceptance-3: a keep_files path in stainless.yml that the generator deletes is untouched, with Repo/KeepFileKept',
     async () => {
       const repository = await createSdk();
-      const keepFiles = ['src/resources/health.ts'];
-      await repository.regenerate(build('health'), keepFiles);
-      const keptBlob = repository.git(['rev-parse', 'generated:src/resources/health.ts']);
-      expect(existsSync(join(build('00').tree, 'src/resources/health.ts'))).toBe(false);
+      const workspace = join(repository.clone, '..', 'workspace');
+      const keptPath = 'src/resources/health.ts';
+      const runIntegrate = async (isBindingHealth: boolean): Promise<readonly string[]> => {
+        writeAcmeWorkspace(workspace, {
+          specVariant: '00',
+          isBindingHealth,
+          typescriptKeys: `, production_repo: acme/acme-sdk, keep_files: [${keptPath}]`,
+          outputPath: '../../clone',
+        });
+        const { result } = await runJson(workspace, [
+          'build',
+          '--integrate',
+          '--push',
+          '--skip-tests',
+        ]);
+        expect(result.error).toBeNull();
+        return result.diagnostics.map(({ code }) => code);
+      };
+      await runIntegrate(true);
+      const keptBlob = repository.git(['rev-parse', `generated:${keptPath}`]);
+      expect(existsSync(join(build('00').tree, keptPath))).toBe(false);
 
-      const regeneration = await repository.regenerate(build('00'), keepFiles);
+      const codes = await runIntegrate(false);
 
-      expect(regeneration.codes).toContain('Repo/KeepFileKept');
-      expect(regeneration.isIntegrated).toBe(true);
+      expect(codes).toContain('Repo/KeepFileKept');
       for (const branch of ['generated', 'next']) {
-        expect(repository.git(['rev-parse', `${branch}:src/resources/health.ts`]), branch).toBe(
+        expect(runGit(repository.remote, ['rev-parse', `${branch}:${keptPath}`]), branch).toBe(
           keptBlob,
         );
       }
@@ -233,24 +240,23 @@ describe('F37 acceptance on TypeScript (custom-code preservation)', () => {
   it.todo('f37-acceptance-4 (phase 3, ON-59): a resolution on feature-x is not reopened on next');
 
   it(
-    'f37-acceptance-5: never force-push: push arguments, receive.denyNonFastForwards, fast-forward tips, and no force literal',
+    'f37-acceptance-5: never force-push: push arguments, fast-forward tips, and no force literal',
     async () => {
       const repository = await createSdk();
-      await repository.regenerate(build('00'));
-      await repository.regenerate(build('01'));
+      const ownPushesFrom = recordedGit.listPushArguments().length;
+      await repository.regenerate(build('04'));
+      editNicknameOnNext(repository);
+      await repository.regenerate(build('05'));
+      await resolveReview(repository);
+      await repository.regenerate(null);
 
       const pushes = recordedGit.listPushArguments();
-      expect(pushes.length).toBeGreaterThan(0);
+      expect(pushes.slice(ownPushesFrom).some((args) => args.includes('--delete'))).toBe(true);
       for (const args of pushes) {
-        const leases = args.filter((arg) => arg.startsWith('--force-with-lease='));
-        expect(
-          args.filter((arg) => /^(?:--force|-f|--force-if-includes|\+.*)$/u.test(arg)),
-        ).toEqual([]);
-        expect(leases.every((lease) => /=refs\/heads\/[^:]+:[0-9a-f]{40}$/u.test(lease))).toBe(
-          true,
-        );
-        expect(leases.length === 0 || args.includes('--delete')).toBe(true);
+        expect(listForcedPushArguments(args), args.join(' ')).toEqual([]);
       }
+      // A fixture precondition, not a product check: the guard is that every push above succeeded
+      // against it, and that every tip a regeneration moved on a remote is a fast-forward.
       for (const remote of createdRemotes) {
         expect(runGit(remote, ['config', '--get', 'receive.denyNonFastForwards'])).toBe('true');
       }
@@ -295,4 +301,36 @@ async function resolveReview(repository: F37SdkRepository): Promise<void> {
     body: JSON.stringify({ state: 'closed' }),
   });
   expect(closed.status).toBe(200);
+}
+
+/**
+ * Rewords the generated `nickname` doc line on `next` by hand: custom code on a line variant 05
+ * changes too.
+ *
+ * @param repository - the SDK repository, integrated up to variant 04.
+ */
+function editNicknameOnNext(repository: F37SdkRepository): void {
+  repository.commitByHand(
+    'next',
+    (worktree) => {
+      const text = F37SdkRepository.readFile(worktree, accountsPath);
+      const edited = text.replace('   * The nickname.', customNicknameLine);
+      expect(edited).not.toBe(text);
+      F37SdkRepository.writeFile(worktree, accountsPath, edited);
+    },
+    'reword the nickname doc line',
+  );
+}
+
+/**
+ * Asserts the scripted API holds exactly one pull request, open, from `generated--merge-conflict`
+ * into `integrated--merge-conflict`.
+ *
+ * @param repository - the SDK repository.
+ */
+function expectOneOpenReview(repository: F37SdkRepository): void {
+  const pulls = repository.api.listPulls('acme', 'acme-sdk');
+  expect(pulls.map(({ state, head, base }) => [state, head.ref, base.ref])).toEqual([
+    ['open', 'generated--merge-conflict', 'integrated--merge-conflict'],
+  ]);
 }

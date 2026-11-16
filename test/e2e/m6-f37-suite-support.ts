@@ -13,7 +13,9 @@ import {
 import type { IProcessRunner } from '@stainlex/writer-kit';
 import { expect } from 'vitest';
 
+import { replaceOnce } from '../support/replace-once.mjs';
 import { repositoryRoot, runJson } from './e2e-support.js';
+import type { IAcmeWorkspace } from './interfaces/i-acme-workspace.js';
 import type { IF37Build } from './interfaces/i-f37-build.js';
 
 /**
@@ -24,11 +26,18 @@ import type { IF37Build } from './interfaces/i-f37-build.js';
 /** The acme fixture every build starts from. */
 const acmeFixture = join(repositoryRoot, 'test/fixtures/acme/m0');
 
-/** The ten spec variants and the config variant (`test/fixtures/repo/spec-variants`). */
+/** The ten spec variants (`test/fixtures/repo/spec-variants`). */
 const variantsDirectory = join(repositoryRoot, 'test/fixtures/repo/spec-variants');
 
-/** The fixed identity every setup or human commit gets. */
+/** The acme config's line the `health` resource is added after. */
+const healthAnchor = '      create: post /accounts\n';
+
+/** The `health` resource that binds the acme spec's `get /internal/health`. */
+const healthResource = '  health:\n    methods:\n      retrieve: get /internal/health\n';
+
+/** The fixed identity every setup or human commit gets, with no system gitconfig read. */
 const humanIdentity: Readonly<Record<string, string>> = {
+  GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'f37 human',
   GIT_AUTHOR_EMAIL: 'human@example.invalid',
   GIT_COMMITTER_NAME: 'f37 human',
@@ -100,29 +109,53 @@ function hashText(text: string): string {
 }
 
 /**
- * Builds the acme TypeScript SDK from one spec variant with the built CLI (`stainlex build
+ * Writes an acme workspace: the acme fixture, its spec replaced by a variant, its config derived
+ * from the acme config (so it never drifts from it), and `.stainless/workspace.json`.
+ *
+ * @param workspace - the directory; it is created, and files already there are overwritten.
+ * @param options - the spec variant, the config's variations and the output path.
+ */
+export function writeAcmeWorkspace(workspace: string, options: IAcmeWorkspace): void {
+  mkdirSync(join(workspace, '.stainless'), { recursive: true });
+  cpSync(acmeFixture, workspace, { recursive: true });
+  if (options.specVariant !== '00') {
+    const variantSpec = join(variantsDirectory, `openapi-${options.specVariant}.yml`);
+    cpSync(variantSpec, join(workspace, 'openapi.yml'));
+  }
+  const acmeConfig = readFileSync(join(acmeFixture, 'stainless.yml'), 'utf8');
+  const withHealth = options.isBindingHealth
+    ? replaceOnce(acmeConfig, healthAnchor, `${healthAnchor}${healthResource}`)
+    : acmeConfig;
+  const config = replaceOnce(
+    withHealth,
+    'typescript: { package_name: acme }',
+    `typescript: { package_name: acme${options.typescriptKeys} }`,
+  );
+  writeFileSync(join(workspace, 'stainless.yml'), config);
+  writeFileSync(
+    join(workspace, '.stainless/workspace.json'),
+    JSON.stringify({ targets: { typescript: { output_path: options.outputPath } } }),
+  );
+}
+
+/**
+ * Builds the acme TypeScript SDK from one variant with the built CLI (`stainlex build
  * --skip-tests`), into its own workspace.
  *
  * @param scratchRoot - the suite's scratch directory.
  * @param variant - `00` for the acme spec as it is, `01` to `10` for `openapi-<variant>.yml`, or
- *   `health` for the acme spec with `stainless-health.yml`, which also binds `get /internal/health`.
+ *   `health` for the acme spec with a config that also binds `get /internal/health`.
  * @returns the output tree and the hashes its generated commit records.
  */
 export async function buildSpecVariant(scratchRoot: string, variant: string): Promise<IF37Build> {
   const workspace = join(scratchRoot, 'builds', variant);
-  mkdirSync(join(workspace, '.stainless'), { recursive: true });
-  cpSync(acmeFixture, workspace, { recursive: true });
-  const isSpecVariant = /^\d+$/.test(variant) && variant !== '00';
-  if (isSpecVariant) {
-    cpSync(join(variantsDirectory, `openapi-${variant}.yml`), join(workspace, 'openapi.yml'));
-  }
-  if (variant === 'health') {
-    cpSync(join(variantsDirectory, 'stainless-health.yml'), join(workspace, 'stainless.yml'));
-  }
-  writeFileSync(
-    join(workspace, '.stainless/workspace.json'),
-    JSON.stringify({ targets: { typescript: { output_path: '../out/typescript' } } }),
-  );
+  const isBindingHealth = variant === 'health';
+  writeAcmeWorkspace(workspace, {
+    specVariant: isBindingHealth ? '00' : variant,
+    isBindingHealth,
+    typescriptKeys: '',
+    outputPath: '../out/typescript',
+  });
   const { result } = await runJson(workspace, ['build', '--skip-tests']);
   expect(result.error, `the ${variant} build`).toBeNull();
   expect(result.writtenTargets).toHaveLength(1);
@@ -160,6 +193,10 @@ function listProductionSources(directory: string): readonly string[] {
 /**
  * Finds every string or template literal in `packages/repo/src`'s production code that holds
  * `--force` or `+refs/` (F37 acceptance 5).
+ *
+ * The scan sees single-line literals only: a multi-line template literal, or a string with an
+ * escaped quote, is not matched. None exists in `packages/repo/src` today, and the pinned allowlist
+ * keeps a new single-line one from passing unnoticed.
  *
  * @returns each as `<repo-relative path>: <literal>`, in path order.
  */

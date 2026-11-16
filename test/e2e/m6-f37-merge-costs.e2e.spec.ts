@@ -6,10 +6,6 @@ import { AstMergeService, AstMergeVerdict, mergeGrammarSources } from '@stainlex
 import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DeclarationMergeService } from '../../packages/repo/src/services/declaration-merge.service.js';
-import { MergeOutlineService } from '../../packages/repo/src/services/merge-outline.service.js';
-import { MergePlacementService } from '../../packages/repo/src/services/merge-placement.service.js';
-import { MergeSegmentService } from '../../packages/repo/src/services/merge-segment.service.js';
 import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import { F37SdkRepository } from './m6-f37-sdk-repository.js';
 
@@ -20,12 +16,8 @@ import { F37SdkRepository } from './m6-f37-sdk-repository.js';
 
 const scratchRoot = resolveSuiteScratchRoot('m6-f37-merge-costs');
 
-const outlines = new MergeOutlineService();
-const astMerge = new AstMergeService(
-  outlines,
-  new DeclarationMergeService(outlines, new MergePlacementService(outlines)),
-  new MergeSegmentService(outlines),
-);
+/** The AST merge, wired as the merge chain's conflict resolution wires it. */
+const astMerge = AstMergeService.create();
 
 /**
  * Merges three versions of one file with the shipped grammar for its extension.
@@ -123,6 +115,10 @@ describe('F37 merge costs, measured (task 570)', () => {
     ]);
 
     expect(verdict).toBe(AstMergeVerdict.unsafeResult);
+    const fieldAdded = base.replace('    id: str\n', '    id: str\n    name: str\n');
+    expect(
+      await measureVerdict('src/acme/types/account.py', [base, `${base}${custom}`, fieldAdded]),
+    ).toBe(AstMergeVerdict.resolved);
   });
 
   it('measures: a generated __all__ reorder beside a custom export is refused', async () => {
