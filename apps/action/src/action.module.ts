@@ -1,16 +1,38 @@
+import { createConfigModule } from '@stainlex/config';
 import {
   ChildProcessService,
   childProcessKillGraceMs,
   DiffReportService,
   EnvService,
   type IStainlexCore,
+  SystemClock,
   ToolchainService,
 } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
-import { CommitMessageService } from '@stainlex/release';
-import { GeneratedBranchService, GitBranchService, GitRepositoryService } from '@stainlex/repo';
+import {
+  ChangelogWriterService,
+  CommitMessageService,
+  ConventionalCommitService,
+  ExtraFilesUpdaterService,
+  ReleaseConfigService,
+  ReleaseJsonService,
+  ReleaseManifestService,
+  ReleaseTitleService,
+  VersionRulesService,
+} from '@stainlex/release';
+import {
+  BranchFilesService,
+  GeneratedBranchService,
+  GitBranchService,
+  GitCommitReaderService,
+  GithubGitHost,
+  GitRepositoryService,
+  GitTagService,
+} from '@stainlex/repo';
+import { YamlSourceService } from '@stainlex/source-positions';
 
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
+import type { IReleaseModeParts } from './interfaces/i-release-mode-parts.js';
 import type { ActionInputService } from './services/action-input.service.js';
 import { ArtefactPackService } from './services/artefact-pack.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
@@ -18,6 +40,7 @@ import { GitlabPreviewNoteService } from './services/gitlab-preview-note.service
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { PreviewCommentService } from './services/preview-comment.service.js';
 import { PreviewModeService } from './services/preview-mode.service.js';
+import { ReleaseTargetService } from './services/release-target.service.js';
 
 /** The git the action runs: `git` from `PATH`, as the pipeline's own git services do. */
 const gitExecutable = 'git';
@@ -57,4 +80,43 @@ export function createPreviewModeRunner(
       generatedBranchService: new GeneratedBranchService(childProcessService, gitExecutable),
     }),
   });
+}
+
+/**
+ * Wires what the `release` mode runs (F38, F40, M6 task 591): git, the config, the release rules and
+ * the GitHub adapter. The mode itself is `new ReleaseModeService(parts)`.
+ *
+ * @param actionInputService - raises the Notes for set inputs and reads the forge settings.
+ * @param repositoryPath - the SDK repository's checkout.
+ * @returns the parts.
+ */
+export function createReleaseModeParts(
+  actionInputService: ActionInputService,
+  repositoryPath: string,
+): IReleaseModeParts {
+  const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
+  const yamlSourceService = new YamlSourceService();
+  const releaseJsonService = new ReleaseJsonService();
+  const versions = new VersionRulesService();
+  return {
+    repositoryPath,
+    actionInputService,
+    releaseTargetService: new ReleaseTargetService(createConfigModule(yamlSourceService)),
+    diagnosticsModule: createDiagnosticsModule(),
+    gitRepositoryService: new GitRepositoryService(childProcessService, gitExecutable),
+    branchFilesService: new BranchFilesService(childProcessService, gitExecutable),
+    gitTagService: new GitTagService(childProcessService, gitExecutable),
+    conventionalCommitService: new ConventionalCommitService(
+      new GitCommitReaderService(childProcessService, gitExecutable),
+    ),
+    releaseConfigService: new ReleaseConfigService(releaseJsonService, yamlSourceService),
+    releasePullRequestParts: {
+      versions,
+      changelog: new ChangelogWriterService(new SystemClock()),
+      manifests: new ReleaseManifestService(releaseJsonService),
+      extraFiles: new ExtraFilesUpdaterService(releaseJsonService, yamlSourceService),
+      titles: new ReleaseTitleService(versions),
+    },
+    createHost: (settings) => new GithubGitHost(settings),
+  };
 }

@@ -9,10 +9,12 @@
     "test": "vitest run --root ../.. --project unit --project unit-process apps/action/"
   },
   "dependencies": {
+    "@stainlex/config": "workspace:*",
     "@stainlex/core": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0"
   },

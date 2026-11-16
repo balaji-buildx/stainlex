@@ -9,13 +9,14 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { SpecBranchService } from '@stainlex/repo';
 
-import { createPreviewModeRunner } from './action.module.js';
+import { createPreviewModeRunner, createReleaseModeParts } from './action.module.js';
 import { ActionMode } from './enums/action-mode.enum.js';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
 import { ActionProgramService } from './services/action-program.service.js';
 import { ActionReporterService } from './services/action-reporter.service.js';
 import { BuildModeService } from './services/build-mode.service.js';
+import { ReleaseModeService } from './services/release-mode.service.js';
 import { SyncModeService } from './services/sync-mode.service.js';
 
 // The action's entry point, bundled into `dist/main.mjs`. Each sub-action's `index.mjs` imports it,
@@ -37,6 +38,10 @@ const modeRunners = new Map<ActionMode, IActionModeRunner>([
     ),
   ],
   [ActionMode.preview, createPreviewModeRunner(stainlexCore, actionInputService)],
+  [
+    ActionMode.release,
+    new ReleaseModeService(createReleaseModeParts(actionInputService, process.cwd())),
+  ],
 ]);
 const actionProgramService = new ActionProgramService(
   actionInputService,

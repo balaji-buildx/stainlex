@@ -11,7 +11,11 @@ export {
   rootPackagePath,
 } from './constants/release-files.constant.js';
 export { MaturityRung } from './enums/maturity-rung.enum.js';
-export { releaseBranchPrefix } from './constants/release-pull-request.constant.js';
+export {
+  changelogFileName,
+  releaseBranchPrefix,
+  releaseSourceBranch,
+} from './constants/release-pull-request.constant.js';
 export { VersionBump } from './enums/version-bump.enum.js';
 export { VersioningStrategy } from './enums/versioning-strategy.enum.js';
 export { ReleaseDoctorEnvironmentConflictException } from './exceptions/release-doctor-environment-conflict.exception.js';

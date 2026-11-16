@@ -106,6 +106,8 @@ packages with a CI action that runs the local pipeline ([P8](../01-principles/pr
 
 **Note (2026-11-15, M6b task 594, fix round 1, coordinator ruling).** Under GitLab CI each action input is the upper-case variable `STAINLEX_<NAME>` (`oas_path` is `STAINLEX_OAS_PATH`), not the bare `<NAME>`. GitLab injects project, group and instance variables into every job, so a bare `BRANCH`, `ORG` or `LOG_LEVEL` could silently become an input. The prefix is stainlex's own choice, UNCONFIRMED against any GitLab convention. A bare name is never read. The F40 text's "upper-case variables" is read with this prefix.
 
+**Note (2026-11-16, M6 task 591).** The action has a fifth mode, `release`, run in the SDK repository from `apps/action/templates/release-workflow.yml`: it keeps the release PR current and tags and releases on its merge ([F38](f38-versioning-and-release.md), note of 2026-11-16). It reads `config_path` and `github_token`; any other input that is set raises `Action/InputNotUsed`.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),

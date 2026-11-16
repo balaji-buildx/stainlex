@@ -417,6 +417,19 @@ describe('ReleasePullRequestService', () => {
     );
   });
 
+  it('writes nothing to the forge on a rerun whose title, body and reviewers are unchanged', async () => {
+    await runRelease(sourceAt('1.2.3'));
+    const recordedBefore = api.listRecordedRequests().length;
+
+    await runRelease(sourceAt('1.2.3'));
+
+    const writes = api
+      .listRecordedRequests()
+      .slice(recordedBefore)
+      .filter((request) => request.method !== 'GET');
+    expect(writes).toEqual([]);
+  });
+
   it('plans nothing and calls no forge when no commit would reach the changelog', async () => {
     const source = sourceAt('1.2.3', { commits: [commit('test', 'e'), commit('ci', 'f')] });
 

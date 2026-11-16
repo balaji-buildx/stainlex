@@ -55,6 +55,8 @@ export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
 export type { IRelease } from './interfaces/i-release.js';
 export type { IReleaseAsset } from './interfaces/i-release-asset.js';
+export type { IBranchFilesOutcome } from './interfaces/i-branch-files-outcome.js';
+export type { IBranchFilesRequest } from './interfaces/i-branch-files-request.js';
 export type { ISpecBranchOutcome } from './interfaces/i-spec-branch-outcome.js';
 export type { ISpecBranchRequest } from './interfaces/i-spec-branch-request.js';
 export type { IReleaseDraft } from './interfaces/i-release-draft.js';
@@ -92,6 +94,7 @@ export { GoAstMergeService } from './services/go-ast-merge.service.js';
 export type { IGoMergeRequest } from './interfaces/i-go-merge-request.js';
 export type { IGoMergeOutcome } from './interfaces/i-go-merge-outcome.js';
 
+export { BranchFilesService } from './services/branch-files.service.js';
 export { SpecBranchService } from './services/spec-branch.service.js';
 export { ProductionCloneService } from './services/production-clone.service.js';
 export {

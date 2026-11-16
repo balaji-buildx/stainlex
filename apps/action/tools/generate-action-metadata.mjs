@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the action's metadata into `dist/` (M6 design §3.2.8, task 585): the root `action.yml`, one
-// `action.yml` per sub-action (`build/`, `preview/`, `merge/`, `sync/`), and each sub-action's `index.mjs`,
+// `action.yml` per sub-action (`build/`, `preview/`, `merge/`, `sync/`, `release/`), and each sub-action's `index.mjs`,
 // which imports the bundle so that its own path names the mode, and the GitLab CI template
 // (`gitlab/stainlex.gitlab-ci.yml`, task 594, rendered by `render-gitlab-template.mjs`).
 //
@@ -25,8 +25,8 @@ import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { renderGitlabTemplate } from './render-gitlab-template.mjs';
 
-/** The `ActionMode` values that ship a sub-action so far; release adds its own later. */
-const subActionModes = ['build', 'preview', 'merge', 'sync'];
+/** The `ActionMode` values that ship a sub-action. */
+const subActionModes = ['build', 'preview', 'merge', 'sync', 'release'];
 
 /** The Node runtime the metadata asks for. UNCONFIRMED: not from a pinned read of GitHub's docs. */
 const nodeRuntime = 'node24';

@@ -127,12 +127,23 @@ export class ReleasePullRequestService {
    *
    * @param plan - what `planPullRequest` decided; its head branch is pushed already.
    * @returns the PR as the forge held it after the open or update, before the reviewer request.
+   * @remarks
+   * An open PR whose title and body already match is not updated, so a rerun on unchanged state
+   * writes nothing. On GitHub each update is a `pull_request` `edited` event, which starts the
+   * release workflow again; skipping the no-op update ends that loop.
    */
   async publishPullRequest(plan: IReleasePullRequestPlan): Promise<IReviewRequest> {
-    const request =
-      plan.openRequest === null
-        ? await this.host.openReviewRequest(plan.draft)
-        : await this.host.updateReviewRequest(plan.openRequest.id, plan.draft);
+    const { openRequest, draft } = plan;
+    const isCurrent =
+      openRequest !== null && openRequest.title === draft.title && openRequest.body === draft.body;
+    let request: IReviewRequest;
+    if (openRequest === null) {
+      request = await this.host.openReviewRequest(draft);
+    } else if (isCurrent) {
+      request = openRequest;
+    } else {
+      request = await this.host.updateReviewRequest(openRequest.id, draft);
+    }
     const missingReviewers = plan.reviewers.filter(
       (reviewer) => !request.reviewers.includes(reviewer),
     );
