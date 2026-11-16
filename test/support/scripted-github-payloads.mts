@@ -13,7 +13,7 @@ import type {
 } from './interfaces/i-scripted-github-api.js';
 
 /** The one timestamp the fake serves: fixed, so output is deterministic (P3). */
-const fixedTimestamp = '1970-01-01T00:00:00Z';
+export const fixedTimestamp = '1970-01-01T00:00:00Z';
 
 /** The one commit id the fake serves. */
 const zeroSha = '0'.repeat(40);

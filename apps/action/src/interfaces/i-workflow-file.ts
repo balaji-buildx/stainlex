@@ -10,14 +10,28 @@ export interface IWorkflowFile {
   on: Readonly<Record<string, IWorkflowTrigger | null>>;
   /** The token's permissions for every job, by scope. */
   permissions: Readonly<Record<string, string>>;
+  /** The group whose runs queue one at a time, when there is one. */
+  concurrency?: IWorkflowConcurrency;
   /** The jobs, by id. */
   jobs: Readonly<Record<string, IWorkflowJob>>;
+}
+
+/**
+ * A workflow's `concurrency`.
+ */
+export interface IWorkflowConcurrency {
+  /** The group's name. */
+  group: string;
+  /** Whether a new run cancels the one in progress, rather than waiting for it. */
+  'cancel-in-progress': boolean;
 }
 
 /**
  * The filters of one trigger.
  */
 export interface IWorkflowTrigger {
+  /** For `push`: the branches whose pushes start this one. */
+  branches?: readonly string[];
   /** For `workflow_run`: the workflows, by name, whose runs start this one. */
   workflows?: readonly string[];
   /** The activity types that start it. */
@@ -42,14 +56,14 @@ export interface IWorkflowJob {
  * One step.
  */
 export interface IWorkflowStep {
+  /** The step's id, which later steps read its outputs by. */
+  id?: string;
   /** The action it runs, as `<owner>/<repository>[/<path>]@<ref>`. */
   uses?: string;
   /** The shell script it runs. */
   run?: string;
   /** The condition the step runs under. */
   if?: string;
-  /** Whether the job goes on, and stays green, when this step fails. */
-  'continue-on-error'?: boolean;
   /** The action's inputs. */
   with?: Readonly<Record<string, string | boolean>>;
 }

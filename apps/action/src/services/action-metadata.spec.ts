@@ -60,6 +60,7 @@ describe('generate-action-metadata', () => {
 
   it.each([
     ActionMode.build,
+    ActionMode.push,
     ActionMode.preview,
     ActionMode.merge,
     ActionMode.comment,

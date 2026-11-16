@@ -8,35 +8,40 @@
 //   even when the preview failed `fail_on`, because a breaking change is when the comment matters
 //   most. Under `make_comment: false` there is no document, so nothing is uploaded for it.
 // - `stainlex-preview-comment.yml` runs on `workflow_run` when that workflow completes, only for a run
-//   a `pull_request` started. It downloads the comment artefact alone into the runner's temporary
-//   directory and runs the `comment` sub-action, which validates the document and posts it. It has no
-//   checkout and no `run:` step, so it never checks out or runs the pull request's code. The download
-//   step may fail without failing the job: with no artefact (`make_comment: false`) the `comment`
-//   sub-action finds no document, posts nothing and raises a Note.
-// - `stainlex-merge.yml` runs on `pull_request` `closed`, only for a merged pull request. It checks
-//   out the merge commit with its first parent (`fetch-depth: 2`), which `merge` diffs against when a
-//   target needs its computed message, and runs the `merge` sub-action. No generated workflow runs
-//   `build` on `push`, so the merge commit's push never starts a second build that would commit first
-//   and turn merge's edited message into a no-op.
+//   a `pull_request` started. A probe step asks whether that run uploaded the comment artefact
+//   (`actions/list-workflow-run-artifacts`, filtered by `name`); only when it did does the job
+//   download that artefact alone into the runner's temporary directory and run the `comment`
+//   sub-action, which validates the document and posts it. So `make_comment: false` posts nothing
+//   and stays green, while a download that fails stays red. The job has no checkout and no `run:`
+//   step, and the probe's script reads the run id from the event payload, never from an expression,
+//   so the pull request's code and text are never run.
+// - `stainlex-push.yml` runs on `push` to the base branch (`branch`'s default) and runs the `push`
+//   sub-action, which runs `merge` when the pushed commit is a merged pull request with a preview
+//   comment and `build` otherwise. It checks out the pushed commit with its first parent
+//   (`fetch-depth: 2`), which `merge` diffs against when a target needs its computed message. Its
+//   `concurrency` group is one per SDK repository and branch, and never cancels a run in progress,
+//   so two pushes queue rather than race for the same branches.
 //
-// The event payload fields the action reads are typed from the pinned REST description
-// (`github/rest-api-description` at `e4d3628f`). Everything below about how GitHub runs these files
-// is UNCONFIRMED, not a pinned read of GitHub's docs: the `permissions` keys and that they cap the
-// `GITHUB_TOKEN`; that a `pull_request` run from a fork gets a read-only token and no secrets; that a
-// `workflow_run` workflow runs from the default branch with a token that can write; the
-// `pull_request` activity types, and that `closed` with `merged` is a merge; the
-// `workflow_run.workflows` and `types` filters; the `actions/checkout`, `actions/upload-artifact` and
-// `actions/download-artifact` versions and inputs (`persist-credentials`, `fetch-depth`, `ref`,
-// `if-no-files-found`, `run-id`, `github-token`); that downloading a missing artefact fails the step
-// and that `continue-on-error` keeps the job green; `actions: read` being what a cross-run download
-// needs; `pull-requests: write` being enough to comment; `runner.temp`; and `cancelled()`.
+// The event payload fields the action reads, and the two REST operations named above, are from the
+// pinned REST description (`github/rest-api-description` at `e4d3628f`). Everything below about how
+// GitHub runs these files is UNCONFIRMED, not a pinned read of GitHub's docs: the `permissions` keys
+// and that they cap the `GITHUB_TOKEN`; that a `pull_request` run from a fork gets a read-only token
+// and no secrets; that a `workflow_run` workflow runs from the default branch with a token that can
+// write; the `pull_request` activity types; the `push.branches`, `workflow_run.workflows` and `types`
+// filters; `concurrency` and `cancel-in-progress`; the `actions/checkout`, `actions/upload-artifact`,
+// `actions/download-artifact` and `actions/github-script` versions and inputs (`persist-credentials`,
+// `fetch-depth`, `if-no-files-found`, `run-id`, `github-token`, `script`), and github-script's
+// `github`, `context` and `core`; step `id`s and `steps.<id>.outputs`; `actions: read` being what a
+// cross-run listing and download need; `pull-requests: write` being enough to comment;
+// `runner.temp`; and `cancelled()`.
 
+import { honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
+import { sdkRepoConcurrencyGroupPrefix } from '../src/constants/build-mode.constant.ts';
 import {
   defaultPreviewDirectoryName,
   previewArtefactsDirectoryName,
   previewCommentFileName,
 } from '../src/constants/preview-comment.constant.ts';
-import { mergeWorkflowName, mergeWorkflowPath } from '../src/constants/merge-workflow.constant.ts';
 import {
   previewCommentArtefactName,
   previewCommentWorkflowName,
@@ -45,6 +50,7 @@ import {
   previewWorkflowName,
   previewWorkflowPath,
 } from '../src/constants/preview-workflow.constant.ts';
+import { pushWorkflowName, pushWorkflowPath } from '../src/constants/push-workflow.constant.ts';
 
 /** Where the comment job downloads the document: a fresh directory outside the workspace. */
 const downloadDirectory = `\${{ runner.temp }}/${previewCommentArtefactName}`;
@@ -55,21 +61,47 @@ const workflowToken = `\${{ secrets.GITHUB_TOKEN }}`;
 /** Where a copied workflow names the published action. */
 const actionReference = (mode) => `<owner>/<repository>/${mode}@<ref>`;
 
+/** The comment job's probe step, whose output gates the download and the comment. */
+const probeStepId = 'probe';
+
+/** The comment job's gate: the preview run uploaded the comment artefact. */
+const uploadedCondition = `\${{ steps.${probeStepId}.outputs.uploaded == 'true' }}`;
+
+/**
+ * The probe's script: lists the completed run's artefacts by the comment artefact's name and says
+ * whether there is one. It reads the run id from the event payload, not from an expression.
+ */
+const probeScript = [
+  'const { data } = await github.rest.actions.listWorkflowRunArtifacts({',
+  '  owner: context.repo.owner,',
+  '  repo: context.repo.repo,',
+  '  run_id: context.payload.workflow_run.id,',
+  `  name: ${JSON.stringify(previewCommentArtefactName)},`,
+  '});',
+  "core.setOutput('uploaded', String(data.total_count > 0));",
+].join('\n');
+
+/** The base branch the push workflow runs on: `branch`'s declared default. */
+const baseBranch = honouredActionInputs.find(({ name }) => name === 'branch')?.defaultValue;
+
 /**
  * Renders one step. Every scalar is a JSON string, which is also a valid YAML scalar.
  *
  * @param {string} uses the action the step runs
  * @param {ReadonlyArray<[string, string | boolean]>} inputs the step's `with:` entries
  * @param {string | null} condition the step's `if:`, or `null`
- * @param {boolean} isFailureTolerated whether the step sets `continue-on-error: true`
+ * @param {string | null} id the step's `id:`, or `null`
  * @returns {string[]} the step's lines, indented for a job's `steps:`
  */
-function renderStep(uses, inputs, condition = null, isFailureTolerated = false) {
-  const lines = condition === null ? [] : [`      - if: ${JSON.stringify(condition)}`];
-  lines.push(`      ${condition === null ? '- ' : '  '}uses: ${JSON.stringify(uses)}`);
-  if (isFailureTolerated) {
-    lines.push('        continue-on-error: true');
-  }
+function renderStep(uses, inputs, condition = null, id = null) {
+  const keys = [
+    ['id', id],
+    ['if', condition],
+    ['uses', uses],
+  ].filter(([, value]) => value !== null);
+  const lines = keys.map(
+    ([key, value], index) => `      ${index === 0 ? '- ' : '  '}${key}: ${JSON.stringify(value)}`,
+  );
   lines.push('        with:');
   for (const [name, value] of inputs) {
     lines.push(`          ${name}: ${JSON.stringify(value)}`);
@@ -140,11 +172,10 @@ function renderCommentWorkflow(header) {
     header,
     '# Fork-safe preview, part 2 of 2: after the preview completes, downloads its comment document and',
     "# posts it. It never checks out or runs the pull request's code: the comment action validates the",
-    '# document against its schema and a size cap before anything is posted. UNCONFIRMED, not a pinned',
-    "# read of GitHub's docs: the `workflow_run` trigger running from the default branch with a token",
-    "# that can write, the `permissions` keys, and the actions' versions and inputs. A run that uploaded",
-    '# no document (`make_comment: false`) fails only the download step, and the comment action then',
-    '# posts nothing.',
+    '# document against its schema and a size cap before anything is posted. A preview that uploaded',
+    '# no document (`make_comment: false`) skips the download and the comment. UNCONFIRMED, not a',
+    "# pinned read of GitHub's docs: the `workflow_run` trigger running from the default branch with a",
+    "# token that can write, the `permissions` keys, and the actions' versions and inputs.",
     `name: ${JSON.stringify(previewCommentWorkflowName)}`,
     'on:',
     '  workflow_run:',
@@ -158,6 +189,7 @@ function renderCommentWorkflow(header) {
     `    if: ${JSON.stringify(`\${{ github.event.workflow_run.event == 'pull_request' }}`)}`,
     '    runs-on: ubuntu-latest',
     '    steps:',
+    ...renderStep('actions/github-script@v7', [['script', probeScript]], null, probeStepId),
     ...renderStep(
       'actions/download-artifact@v4',
       [
@@ -166,49 +198,52 @@ function renderCommentWorkflow(header) {
         ['run-id', `\${{ github.event.workflow_run.id }}`],
         ['github-token', workflowToken],
       ],
-      null,
-      true,
+      uploadedCondition,
     ),
-    ...renderStep(actionReference('comment'), [
-      ['output_dir', downloadDirectory],
-      ['github_token', workflowToken],
-    ]),
+    ...renderStep(
+      actionReference('comment'),
+      [
+        ['output_dir', downloadDirectory],
+        ['github_token', workflowToken],
+      ],
+      uploadedCondition,
+    ),
     '',
   ].join('\n');
 }
 
 /**
- * Renders the `merge` workflow, the one owner of a merged pull request.
+ * Renders the `push` workflow, the one owner of a push to the base branch.
  *
  * @param {string} header the generated-file line
  * @returns {string} the file's text, LF-terminated
  */
-function renderMergeWorkflow(header) {
+function renderPushWorkflow(header) {
+  const group = `${sdkRepoConcurrencyGroupPrefix}/<sdk-owner>/<sdk-repository>/\${{ github.ref_name }}`;
   return [
     header,
-    '# Merge: when a previewed pull request merges, rebuilds at the merge commit and integrates with',
-    '# the commit messages edited in the preview comment. It is the only workflow that runs on that',
-    '# merge: do not also run `build` on `push` to the same branch, or `build` can commit first and the',
-    "# edited message is lost. UNCONFIRMED, not a pinned read of GitHub's docs: the `closed` type and",
-    "# `merged`, the `permissions` keys, that a fork's merged pull request gets a token that can push,",
+    '# Push: on a push to the base branch, merges a previewed pull request with the commit messages',
+    '# edited in its preview comment, or builds any other push. It is the only workflow that runs on',
+    '# that push: do not also run `build` on it. Replace `<sdk-owner>/<sdk-repository>` with the SDK',
+    '# repository the build pushes to, and `main` if your base branch differs. UNCONFIRMED, not a',
+    "# pinned read of GitHub's docs: the `push.branches` filter, `concurrency`, the `permissions` keys,",
     "# and the actions' versions and inputs.",
-    `name: ${JSON.stringify(mergeWorkflowName)}`,
+    `name: ${JSON.stringify(pushWorkflowName)}`,
     'on:',
-    '  pull_request:',
-    '    types: [closed]',
+    '  push:',
+    `    branches: [${JSON.stringify(baseBranch)}]`,
     'permissions:',
     '  contents: write',
     '  pull-requests: read',
+    'concurrency:',
+    `  group: ${JSON.stringify(group)}`,
+    '  cancel-in-progress: false',
     'jobs:',
-    '  merge:',
-    `    if: ${JSON.stringify(`\${{ github.event.pull_request.merged == true }}`)}`,
+    '  push:',
     '    runs-on: ubuntu-latest',
     '    steps:',
-    ...renderStep('actions/checkout@v4', [
-      ['ref', `\${{ github.event.pull_request.merge_commit_sha }}`],
-      ['fetch-depth', '2'],
-    ]),
-    ...renderStep(actionReference('merge'), [['github_token', workflowToken]]),
+    ...renderStep('actions/checkout@v4', [['fetch-depth', '2']]),
+    ...renderStep(actionReference('push'), [['github_token', workflowToken]]),
     '',
   ].join('\n');
 }
@@ -223,6 +258,6 @@ export function renderWorkflows(header) {
   return [
     [previewWorkflowPath, renderPreviewWorkflow(header)],
     [previewCommentWorkflowPath, renderCommentWorkflow(header)],
-    [mergeWorkflowPath, renderMergeWorkflow(header)],
+    [pushWorkflowPath, renderPushWorkflow(header)],
   ];
 }

@@ -54,6 +54,23 @@ export class GithubGitHost implements IGitHost {
     return pulls.map(toReviewRequest);
   }
 
+  /**
+   * Lists the pull requests associated with a commit
+   * (`repos/list-pull-requests-associated-with-commit`): on the default branch, the merged pull
+   * request that introduced it; elsewhere, the open and merged ones (pinned description
+   * `e4d3628f`). GitHub-only: the action's push mode reads it to tell a merge from a direct push.
+   *
+   * @param commit - the commit's full SHA.
+   * @returns the pull requests, in GitHub's order; empty when none is associated.
+   */
+  async listReviewRequestsForCommit(commit: string): Promise<readonly IReviewRequest[]> {
+    const pulls = await this.client.request<IGithubPullPayload[]>({
+      method: 'GET',
+      route: `/commits/${commit}/pulls?per_page=${String(githubPullsPageSize)}`,
+    });
+    return pulls.map(toReviewRequest);
+  }
+
   private listPulls(
     state: 'open' | 'all',
     head: string,
@@ -134,6 +151,27 @@ export class GithubGitHost implements IGitHost {
           },
     );
     return { id: String(comment.id), marker, body };
+  }
+
+  /**
+   * Reads back the comment a marker names, as it stands now, after any edit a person made on the
+   * forge (`issues/list-comments`).
+   *
+   * @param id - the pull request's number.
+   * @param marker - the text that names the comment, as `upsertComment` was given it.
+   * @returns the comment, its body without the marker line `upsertComment` adds; or `null` when the
+   *   pull request holds no comment with that marker.
+   * @remarks
+   * A web edit can save the body with CRLF line endings, so the marker line's own line break is
+   * dropped in either form; the rest of the body is returned as GitHub holds it.
+   */
+  async findComment(id: string, marker: string): Promise<IReviewComment | null> {
+    const found = await this.findMarkedComment(id, marker);
+    if (found === null) {
+      return null;
+    }
+    const body = (found.body ?? '').slice(markerLine(marker).length).replace(/^\r?\n/, '');
+    return { id: String(found.id), marker, body };
   }
 
   /**

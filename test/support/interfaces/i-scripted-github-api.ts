@@ -121,9 +121,12 @@ export interface IGithubPull {
   readonly active_lock_reason: null;
   readonly created_at: string;
   readonly updated_at: string;
-  readonly closed_at: null;
-  readonly merged_at: null;
-  readonly merge_commit_sha: null;
+  /** When it was closed, or `null` while open. */
+  closed_at: string | null;
+  /** When it was merged, or `null`. */
+  merged_at: string | null;
+  /** The commit the merge made on the base branch, or `null` until it merged. */
+  merge_commit_sha: string | null;
   readonly assignee: null;
   readonly assignees: readonly IGithubUser[];
   readonly requested_reviewers: IGithubUser[];
@@ -134,7 +137,7 @@ export interface IGithubPull {
   readonly author_association: string;
   readonly auto_merge: null;
   readonly draft: boolean;
-  readonly merged: boolean;
+  merged: boolean;
   readonly mergeable: null;
   readonly rebaseable: null;
   readonly mergeable_state: string;
@@ -315,6 +318,12 @@ export interface IScriptedGithubApi {
   listComments(owner: string, repo: string, issueNumber: number): readonly IGithubIssueComment[];
   /** The repository's releases. */
   listReleases(owner: string, repo: string): readonly IGithubRelease[];
+  /**
+   * Merges an open pull request as a person would on the web: it becomes `closed`, `merged`, with
+   * its merge time and the merge commit the caller names, which
+   * `repos/list-pull-requests-associated-with-commit` then finds it by.
+   */
+  mergePull(owner: string, repo: string, pullNumber: number, mergeCommitSha: string): void;
   /**
    * Closes the server on every path, drops open connections, then fails loudly when any request
    * reached no route. Safe to call more than once.

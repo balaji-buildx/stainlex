@@ -74,6 +74,19 @@ describe('GithubGitHost pull requests', () => {
     expect((await host.listReviewRequests(draft.head)).map(({ id }) => id)).toEqual(['1']);
   });
 
+  it('lists the pull request merged as a commit, and nothing for a commit no pull request made', async () => {
+    const mergeCommit = 'm'.repeat(40);
+    await host.openReviewRequest(draft);
+    api.mergePull('o', 'r', 1, mergeCommit);
+
+    const listed = await host.listReviewRequestsForCommit(mergeCommit);
+
+    expect(listed.map(({ id, state, base }) => [id, state, base])).toEqual([
+      ['1', ReviewRequestState.merged, draft.base],
+    ]);
+    expect(await host.listReviewRequestsForCommit('a'.repeat(40))).toEqual([]);
+  });
+
   it('opens a pull request, finds it and updates its title and body', async () => {
     expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
 
@@ -170,6 +183,23 @@ describe('GithubGitHost comments', () => {
       .filter((comment) => comment.body.startsWith('<!--'));
     expect(marked).toHaveLength(1);
     expect(marked[0]?.body).toBe(`<!-- ${marker} -->\nsecond`);
+  });
+
+  it('reads a marked comment back as a person edited it, without the marker line, and null when there is none', async () => {
+    const opened = await host.openReviewRequest(draft);
+    expect(await host.findComment(opened.id, marker)).toBeNull();
+    const written = await host.upsertComment(opened.id, marker, 'first');
+
+    await fake.send('PATCH', `/repos/o/r/issues/comments/${written.id}`, {
+      body: `<!-- ${marker} -->\r\nedited by a person`,
+    });
+
+    expect(await host.findComment(opened.id, marker)).toEqual({
+      id: written.id,
+      marker,
+      body: 'edited by a person',
+    });
+    expect(await host.findComment(opened.id, 'stainlex:other')).toBeNull();
   });
 });
 

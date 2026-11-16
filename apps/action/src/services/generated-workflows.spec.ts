@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { commentModeInputs } from '../constants/comment-mode.constant.js';
-import { mergeWorkflowName, mergeWorkflowPath } from '../constants/merge-workflow.constant.js';
+import { sdkRepoConcurrencyGroupPrefix } from '../constants/build-mode.constant.js';
 import {
   previewCommentArtefactName,
   previewCommentWorkflowName,
@@ -17,13 +17,15 @@ import {
   previewWorkflowName,
   previewWorkflowPath,
 } from '../constants/preview-workflow.constant.js';
+import { pushWorkflowName, pushWorkflowPath } from '../constants/push-workflow.constant.js';
 import type { IWorkflowFile, IWorkflowStep } from '../interfaces/i-workflow-file.js';
 
 /**
  * M6 task 589: the generated workflows. The two of a fork-safe preview: the `pull_request` workflow
  * can only read and holds no secret; the `workflow_run` workflow may write a comment and never
- * checks out or runs the pull request's code. The merge workflow owns a merged pull request, and
- * every event has exactly one owning workflow.
+ * checks out or runs the pull request's code, and posts only what the preview uploaded. The push
+ * workflow owns every push to the base branch, merged pull request or not, and every event has
+ * exactly one owning workflow.
  */
 
 const generator = fileURLToPath(
@@ -34,7 +36,7 @@ let distDirectory = '';
 let previewText = '';
 let preview: IWorkflowFile;
 let comment: IWorkflowFile;
-let merge: IWorkflowFile;
+let push: IWorkflowFile;
 
 beforeAll(() => {
   distDirectory = mkdtempSync(join(tmpdir(), 'stainlex-589-workflows-'));
@@ -47,7 +49,7 @@ beforeAll(() => {
   comment = parse(
     readFileSync(join(distDirectory, previewCommentWorkflowPath), 'utf8'),
   ) as IWorkflowFile;
-  merge = parse(readFileSync(join(distDirectory, mergeWorkflowPath), 'utf8')) as IWorkflowFile;
+  push = parse(readFileSync(join(distDirectory, pushWorkflowPath), 'utf8')) as IWorkflowFile;
 });
 
 afterAll(() => {
@@ -120,7 +122,7 @@ describe('the generated comment workflow', () => {
     expect(comment.permissions).toEqual({ actions: 'read', 'pull-requests': 'write' });
   });
 
-  it('never checks out or runs code: it only downloads the document and runs the comment action', () => {
+  it('never checks out or runs code: it probes for the artefact, downloads the document and runs the comment action', () => {
     const steps = listSteps(comment);
 
     steps.forEach((step) => {
@@ -128,15 +130,31 @@ describe('the generated comment workflow', () => {
       expect(step.uses).not.toMatch(/^actions\/checkout@/);
     });
     expect(steps.map(({ uses }) => uses)).toEqual([
+      'actions/github-script@v7',
       'actions/download-artifact@v4',
       '<owner>/<repository>/comment@<ref>',
     ]);
   });
 
-  it('downloads only the comment artefact of the run that completed, and hands the action its directory; no artefact (make_comment: false) is not a failure', () => {
-    const [download, post] = listSteps(comment);
+  it('downloads and posts only when the preview uploaded the comment artefact (none under make_comment: false), and tolerates no failed download', () => {
+    const [probe, download, post] = listSteps(comment);
+    const script = String(probe?.with?.script);
 
-    expect(download?.['continue-on-error']).toBe(true);
+    expect(probe?.id).toBe('probe');
+    expect(script).toContain('github.rest.actions.listWorkflowRunArtifacts(');
+    expect(script).toContain('run_id: context.payload.workflow_run.id,');
+    expect(script).toContain(`name: ${JSON.stringify(previewCommentArtefactName)},`);
+    expect(script).toContain("core.setOutput('uploaded', String(data.total_count > 0));");
+    expect(script).not.toContain('${{');
+    [download, post].forEach((step) => {
+      expect(step?.if).toBe(toExpression("steps.probe.outputs.uploaded == 'true'"));
+      expect(Object.keys(step ?? {})).not.toContain('continue-on-error');
+    });
+  });
+
+  it('downloads only the comment artefact of the run that completed, and hands the action its directory', () => {
+    const [, download, post] = listSteps(comment);
+
     expect(download?.with).toEqual({
       name: previewCommentArtefactName,
       path: `${toExpression('runner.temp')}/${previewCommentArtefactName}`,
@@ -153,39 +171,48 @@ describe('the generated comment workflow', () => {
   });
 });
 
-describe('the generated merge workflow', () => {
-  it('runs on a closed pull request, only when it merged', () => {
-    expect(merge.name).toBe(mergeWorkflowName);
-    expect(merge.on).toEqual({ pull_request: { types: ['closed'] } });
-    Object.values(merge.jobs).forEach((job) => {
-      expect(job.if).toBe(toExpression('github.event.pull_request.merged == true'));
+describe('the generated push workflow', () => {
+  it('runs on a push to the base branch, the branch input’s default', () => {
+    expect(push.name).toBe(pushWorkflowName);
+    expect(push.on).toEqual({ push: { branches: ['main'] } });
+    Object.values(push.jobs).forEach((job) => {
+      expect(job.if).toBeUndefined();
     });
   });
 
   it('may push the build and read the comment, and nothing else', () => {
-    expect(merge.permissions).toEqual({ contents: 'write', 'pull-requests': 'read' });
+    expect(push.permissions).toEqual({ contents: 'write', 'pull-requests': 'read' });
   });
 
-  it('checks out the merge commit with its first parent, then runs the merge action', () => {
-    const [checkout, run] = listSteps(merge);
+  it('queues runs for one SDK repository and branch, never cancelling one in progress', () => {
+    expect(push.concurrency).toEqual({
+      group: `${sdkRepoConcurrencyGroupPrefix}/<sdk-owner>/<sdk-repository>/${toExpression('github.ref_name')}`,
+      'cancel-in-progress': false,
+    });
+  });
+
+  it('checks out the pushed commit with its first parent, then runs the push action', () => {
+    const [checkout, run] = listSteps(push);
 
     expect(checkout?.uses).toBe('actions/checkout@v4');
-    expect(checkout?.with?.ref).toBe(toExpression('github.event.pull_request.merge_commit_sha'));
+    expect(checkout?.with?.ref).toBeUndefined();
     expect(Number(checkout?.with?.['fetch-depth'])).toBeGreaterThanOrEqual(2);
-    expect(run?.uses).toBe('<owner>/<repository>/merge@<ref>');
+    expect(run?.uses).toBe('<owner>/<repository>/push@<ref>');
     expect(run?.with).toEqual({ github_token: toExpression('secrets.GITHUB_TOKEN') });
   });
 });
 
 describe('the generated workflows together', () => {
-  it('give each event exactly one owning workflow, and none runs build on the merge commit’s push', () => {
-    const owners = [preview, comment, merge].flatMap((workflow) =>
+  it('give each event exactly one owning workflow: one owns the push, and no merge runs on a closed pull request', () => {
+    const owners = [preview, comment, push].flatMap((workflow) =>
       Object.entries(workflow.on).flatMap(([event, trigger]) =>
         (trigger?.types ?? ['*']).map((type) => `${event}:${type}`),
       ),
     );
 
     expect(new Set(owners).size).toBe(owners.length);
-    expect(owners.some((owner) => owner.startsWith('push:'))).toBe(false);
+    expect(owners.filter((owner) => owner.startsWith('push:'))).toEqual(['push:*']);
+    expect(owners).not.toContain('pull_request:closed');
+    expect(owners.some((owner) => owner.startsWith('pull_request_target'))).toBe(false);
   });
 });

@@ -6,6 +6,11 @@
 export enum ActionMode {
   /** On a push: build, integrate and push. */
   build = 'build',
+  /**
+   * On a push to the base branch: `merge` when the pushed commit is a merged pull request with a
+   * preview comment, else `build`, so one workflow owns the push (F40, task 589).
+   */
+  push = 'push',
   /** On a pull request: build base and head, diff them and write the preview comment. */
   preview = 'preview',
   /** After a preview's pull request merges: rebuild and integrate with the edited messages. */

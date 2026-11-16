@@ -38,9 +38,9 @@ import type { PreviewCommentRendererService } from './preview-comment-renderer.s
  *   forge, the document must be at most `previewDocumentMaxBytes` (checked before it is read whole),
  *   parse as JSON, validate against `previewCommentSchema` (closed, every key required), and name
  *   the branch the run built as its `headRef`. Anything else raises
- *   `PreviewCommentRefusedException` and posts nothing. No document at all (the preview ran with
- *   `make_comment: false`, or stopped before writing one) posts nothing and raises the
- *   `Action/PreviewCommentNotPosted` Note, exit 0.
+ *   `PreviewCommentRefusedException` and posts nothing. No document in `output_dir` posts nothing
+ *   and raises the `Action/PreviewCommentNotPosted` Note, exit 0. (The generated workflow does not
+ *   run this mode when the preview uploaded no document, under `make_comment: false`.)
  * - Which pull request to comment on comes from the trusted event alone, never from the document:
  *   the one open pull request from `<head owner>:<head branch>` whose head is still the run's
  *   `head_sha`, for a fork's branch and this repository's alike. A run that finished after a newer

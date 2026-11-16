@@ -101,6 +101,24 @@ describe('the scripted GitHub API', () => {
     expect((await send('PATCH', '/repos/o/r/pulls/9', {})).status).toBe(404);
   });
 
+  it('merges a pull request, then lists it as associated with its merge commit', async () => {
+    await send('POST', '/repos/o/r/pulls', { title: 'Spec', head: 'spec', base: 'main' });
+    api?.mergePull('o', 'r', 1, 'm'.repeat(40));
+
+    const listed = await send('GET', `/repos/o/r/commits/${'m'.repeat(40)}/pulls`);
+    const other = await send('GET', `/repos/o/r/commits/${'a'.repeat(40)}/pulls`);
+
+    const [pull] = (await listed.json()) as IGithubPull[];
+    expect([pull?.number, pull?.state, pull?.merged, pull?.merge_commit_sha]).toEqual([
+      1,
+      'closed',
+      true,
+      'm'.repeat(40),
+    ]);
+    expect(pull?.merged_at).not.toBeNull();
+    expect(await other.json()).toEqual([]);
+  });
+
   it('replaces a comment in place when it is updated', async () => {
     const first = await send('POST', '/repos/o/r/issues/1/comments', { body: 'v1' });
     const { id } = (await first.json()) as IGithubIssueComment;

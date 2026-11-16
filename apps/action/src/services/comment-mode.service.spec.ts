@@ -241,7 +241,7 @@ describe('CommentModeService', () => {
     expect(api.listComments('o', 'r', 1)).toEqual([]);
   });
 
-  it('posts nothing without a document (make_comment: false), and refuses a run no pull request started, before any request', async () => {
+  it('posts nothing without a document, and refuses a run no pull request started, before any request', async () => {
     const pushRun = { workflow_run: { ...buildEvent('o').workflow_run, event: 'push' } };
 
     const missing = await service.run(createInputs(), writeEvent(buildEvent('o')));
