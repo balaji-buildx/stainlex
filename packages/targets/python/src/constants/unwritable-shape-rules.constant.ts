@@ -9,11 +9,7 @@ import {
   PrimitiveKind,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import {
-  type IUnwritableShape,
-  UnwritableSdkModelException,
-  UnwritableShapeKind,
-} from '@stainlex/writer-kit';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
@@ -168,55 +164,19 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
 ];
 
 /**
- * The writer's refusal of a parameter's name. A path or query parameter is cased first
- * (`toPythonName`), as O writes `agencyID` as `agency_id` and `latSpan` as `lat_span`
- * (`O resources/agency.py:45`, `resources/stops_for_location.py:48@b90fe1f`, task 476), so only a
- * keyword is refused. Any other parameter, a body field, must be a snake_case identifier as it is:
- * no pinned Python SDK shows a camelCase body field (UNCONFIRMED).
+ * The writer's refusal of a parameter's name, read as its argument is written
+ * (`PythonLayoutService.listWrittenParameters`): a path or query parameter already cased, so only a
+ * keyword is refused; a body field as it is, which must be a snake_case identifier, since no pinned
+ * Python SDK shows a camelCase body field (UNCONFIRMED, task 476).
  *
- * @param parameter - the parameter.
+ * @param parameter - the parameter, named as written.
  * @returns the refusal check, refused for a name Python does not take.
  */
 export function toParameterNameRefusal(parameter: IParameterModel): IRefusalCheck {
-  const isCased =
-    parameter.location === ParameterLocation.path || parameter.location === ParameterLocation.query;
   return {
-    isRefused: !isWritablePythonName(isCased ? toPythonName(parameter.name) : parameter.name),
+    isRefused: !isWritablePythonName(parameter.name),
     reason: 'a name that is no snake_case Python identifier',
   };
-}
-
-/**
- * Names each of a method's parameters by its Python name (`toPythonName`), the name its argument is
- * written under, and refuses two parameters of one Python name (`fooBar` beside `foo_bar`), which the
- * signature would declare twice. No pinned SDK shows how Stainless tells them apart (UNCONFIRMED,
- * task 476).
- *
- * @param parameters - the method's parameters, not excluded from Python, whose names
- *   `toParameterNameRefusal` has passed.
- * @param subject - the method, which the refusal names.
- * @returns the parameters, each named by its Python name.
- * @throws UnwritableSdkModelException for two parameters of one Python name.
- */
-export function requirePythonNamedParameters(
-  parameters: readonly IParameterModel[],
-  subject: string,
-): IParameterModel[] {
-  const named = parameters.map((parameter) => ({
-    ...parameter,
-    name: toPythonName(parameter.name),
-  }));
-  const repeated = named.find(
-    ({ name }, index) => named.findIndex((other) => other.name === name) !== index,
-  );
-  if (repeated !== undefined) {
-    throw new UnwritableSdkModelException(
-      pythonTarget,
-      subject,
-      `parameter ${repeated.wireName}: the Python name ${repeated.name} of another parameter`,
-    );
-  }
-  return named;
 }
 
 /**

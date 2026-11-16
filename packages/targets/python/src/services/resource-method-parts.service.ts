@@ -1,5 +1,4 @@
 import {
-  HttpMethod,
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
@@ -8,7 +7,6 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { toPythonName } from '../constants/python-identifier.constant.js';
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
 import {
   findResponseAliasName,
@@ -17,9 +15,9 @@ import {
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
+import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
 import {
-  requirePythonNamedParameters,
   toParameterNameRefusal,
   toSentDefaultRefusal,
 } from '../constants/unwritable-shape-rules.constant.js';
@@ -35,17 +33,6 @@ import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js'
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
-
-/**
- * The resource base's verb for each HTTP method it binds (`A _resource.py:17-21@40155da`).
- */
-const verbByHttpMethod: ReadonlyMap<HttpMethod, string> = new Map([
-  [HttpMethod.get, '_get'],
-  [HttpMethod.post, '_post'],
-  [HttpMethod.patch, '_patch'],
-  [HttpMethod.put, '_put'],
-  [HttpMethod.delete, '_delete'],
-]);
 
 /** A dot or a hyphen, which only a model field is observed to write as `_` (task 409 review, M7). */
 const nameSeparatorPattern = /[.-]/;
@@ -125,12 +112,15 @@ export class ResourceMethodPartsService {
       subject: `method ${method.name}`,
       nestedClassModule: paramsModulePath?.join('.') ?? null,
     };
-    const declaredParameters = method.parameters.filter(
-      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
+    const parameters = this.pythonLayoutService.listWrittenParameters(method);
+    parameters.forEach((parameter, index) =>
+      this.assertWritableParameter(
+        parameter,
+        parameters.findIndex(({ name }) => name === parameter.name) !== index,
+        scope,
+      ),
     );
-    declaredParameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
-    this.assertNoShadowingParameter(method, context, scope);
-    const parameters = requirePythonNamedParameters(declaredParameters, scope.subject);
+    this.assertNoShadowingParameter(method, parameters, context, scope);
     const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
     if (keywordArguments.length > 0 && paramsModulePath === null) {
@@ -208,11 +198,20 @@ export class ResourceMethodPartsService {
   }
 
   /**
-   * Refuses a parameter whose argument no pinned SDK shows (see the class remarks).
+   * Refuses a parameter whose argument no pinned SDK shows (see the class remarks), and one written
+   * under the Python name of an earlier parameter (`fooBar` beside `foo_bar`), which the signature
+   * would declare twice: no pinned SDK shows how Stainless tells them apart (UNCONFIRMED, task 476).
    *
+   * @param parameter - the parameter, named as written.
+   * @param isNameTaken - whether an earlier parameter is written under its name.
+   * @param scope - the method, which a refusal names.
    * @throws UnwritableSdkModelException for such a parameter.
    */
-  private assertWritableParameter(parameter: IParameterModel, scope: IPythonTypeScope): void {
+  private assertWritableParameter(
+    parameter: IParameterModel,
+    isNameTaken: boolean,
+    scope: IPythonTypeScope,
+  ): void {
     const { location, isPositional } = parameter;
     const isPath = location === ParameterLocation.path;
     const isRawBody = isPositional && location === ParameterLocation.body;
@@ -229,6 +228,10 @@ export class ResourceMethodPartsService {
       },
       { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
       toParameterNameRefusal(parameter),
+      {
+        isRefused: isNameTaken,
+        reason: `the Python name ${parameter.name} of another parameter`,
+      },
       {
         isRefused: nameSeparatorPattern.test(parameter.wireName),
         reason: 'a wire name with a dot or a hyphen',
@@ -249,14 +252,15 @@ export class ResourceMethodPartsService {
    */
   private assertNoShadowingParameter(
     method: IMethodModel,
+    parameters: readonly IParameterModel[],
     context: IResourceMethodContext,
     scope: IPythonTypeScope,
   ): void {
-    const parameter = findShadowingParameter(method, context.hasIdempotencyHeader);
+    const parameter = findShadowingParameter(method, parameters, context.hasIdempotencyHeader);
     if (parameter !== null) {
       this.refuse(
         scope,
-        `parameter ${parameter.wireName}: the name of the request option ${toPythonName(parameter.name)}`,
+        `parameter ${parameter.wireName}: the name of the request option ${parameter.name}`,
       );
     }
   }

@@ -343,7 +343,12 @@ export class PythonUnwritableShapeFinder {
     const hasIdempotencyHeader = model.client.idempotencyHeader !== null;
     return pythonLayoutService.listWrittenResources(model).flatMap(({ resource, names }) =>
       pythonLayoutService.listWrittenMethods(resource.methods).flatMap((method) => {
-        const error = findShadowingParameterError(names.join('.'), method, hasIdempotencyHeader);
+        const error = findShadowingParameterError(
+          names.join('.'),
+          method,
+          pythonLayoutService.listWrittenParameters(method),
+          hasIdempotencyHeader,
+        );
         return error === null ? [] : [error];
       }),
     );

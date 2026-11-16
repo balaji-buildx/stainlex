@@ -169,6 +169,7 @@ function createRuntimeParts(
         new PythonTestArgumentsService(
           testValueModule,
           new PythonTestValueService(parts.pythonNamingService),
+          parts.pythonLayoutService,
         ),
         testValueModule.parts.testValueFindingService,
       ),

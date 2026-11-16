@@ -2,6 +2,8 @@ import {
   type ICasingModel,
   type IMethodModel,
   type IModelDefinition,
+  type IParameterModel,
+  ParameterLocation,
   type IResourceModel,
   type ISdkModel,
   sharedResourceName,
@@ -211,6 +213,28 @@ export class PythonLayoutService {
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return methods.filter((method) => !method.excludedTargets.includes(pythonTarget));
+  }
+
+  /**
+   * Lists the parameters a method's signature takes, each under the name its argument is written
+   * as: a path or query parameter takes its Python name (`toPythonName`), as O writes `agencyID` as
+   * `agency_id` and `latSpan` as `lat_span` (`O resources/agency.py:45`,
+   * `resources/stops_for_location.py:48@b90fe1f`, task 476); a body field keeps its name, since no
+   * pinned SDK shows one renamed (UNCONFIRMED). This is the one place a parameter's Python name is
+   * given: the method, its refusals, the generated tests and the conformance driver all read it.
+   *
+   * @param method - a method.
+   * @returns the parameters not excluded from Python, in order, each named as written.
+   */
+  listWrittenParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters
+      .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+      .map((parameter) => {
+        const isCasedLocation =
+          parameter.location === ParameterLocation.path ||
+          parameter.location === ParameterLocation.query;
+        return isCasedLocation ? { ...parameter, name: toPythonName(parameter.name) } : parameter;
+      });
   }
 
   /**

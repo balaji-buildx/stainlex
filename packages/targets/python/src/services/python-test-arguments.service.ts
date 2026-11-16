@@ -13,11 +13,11 @@ import type {
   TestValue,
 } from '@stainlex/writer-kit';
 
-import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonTestArgument } from '../interfaces/i-python-test-argument.js';
 import type { IPythonTestCall } from '../interfaces/i-python-test-call.js';
+import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonTestValueService } from './python-test-value.service.js';
 
 /**
@@ -53,10 +53,12 @@ export class PythonTestArgumentsService {
   /**
    * @param testValueModule - the writer-kit deriver and its parts.
    * @param pythonTestValueService - writes each derived value as Python.
+   * @param pythonLayoutService - names each parameter as its argument is written.
    */
   constructor(
     private readonly testValueModule: ITestValueModule,
     private readonly pythonTestValueService: PythonTestValueService,
+    private readonly pythonLayoutService: PythonLayoutService,
   ) {}
 
   /**
@@ -73,12 +75,10 @@ export class PythonTestArgumentsService {
     context: IMethodTestContext,
     isAllParams: boolean,
   ): IPythonTestCall {
-    const parameters = method.parameters
-      .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
-      .map((parameter) => ({
-        ...parameter,
-        type: context.typeReader.toWrittenType(parameter.type),
-      }));
+    const parameters = this.pythonLayoutService.listWrittenParameters(method).map((parameter) => ({
+      ...parameter,
+      type: context.typeReader.toWrittenType(parameter.type),
+    }));
     const valueContext = this.buildValueContext(method, context, isAllParams);
     const isPositionalKeyword = parameters.length > 1;
     const { testValueFindingService } = this.testValueModule.parts;
@@ -207,7 +207,7 @@ export class PythonTestArgumentsService {
     const [cause] = blocking;
     if (cause === undefined && result !== null) {
       outcome.result.push({
-        name: toPythonName(parameter.name),
+        name: parameter.name,
         value: this.pythonTestValueService.writeValue(result),
         isPath: parameter.location === ParameterLocation.path,
         isPositional: this.isPositionalPath(parameter),
