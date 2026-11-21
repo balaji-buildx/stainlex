@@ -3,6 +3,7 @@ import type { ParameterLocation } from '@stainlex/sdk-model';
 import type { IPythonAnnotation } from './i-python-annotation.js';
 import type { IBodyResponseParts } from './i-body-response-parts.js';
 import type { IPythonArgument } from './i-python-argument.js';
+import type { IPythonHeaderArgument } from './i-python-header-argument.js';
 import type { IPythonImport } from './i-python-import.js';
 import type { IResourcePageParts } from './i-resource-page-parts.js';
 import type { IResourceStreamParts } from './i-resource-stream-parts.js';
@@ -24,6 +25,11 @@ export interface IResourceMethodParts {
   path: IPythonAnnotation;
   /** The keyword-only arguments, the required ones first. */
   keywordArguments: readonly IPythonArgument[];
+  /**
+   * The keyword-only arguments sent as headers, after the others in the signature
+   * (`A resources/models.py:48,95@40155da`) and merged into `extra_headers` before the call.
+   */
+  headerArguments: readonly IPythonHeaderArgument[];
   /** Where the keyword arguments travel, the body or the query; `null` when there are none. */
   paramsLocation: ParameterLocation | null;
   /**

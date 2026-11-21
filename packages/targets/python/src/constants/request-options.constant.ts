@@ -1,6 +1,9 @@
 import { HttpMethod, type IMethodModel, type IParameterModel } from '@stainlex/sdk-model';
 import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
+import type { IPythonImport } from '../interfaces/i-python-import.js';
+import { pythonImports } from './python-imports.constant.js';
+
 /**
  * The request options every written method takes after its own arguments, as written
  * (`O resources/agency.py:49-52,70-72@b90fe1f`).
@@ -74,3 +77,39 @@ export function findShadowingParameterError(
         description: `method ${resourceName}.${method.name}: parameter ${parameter.wireName} shadows the request option ${parameter.name}, and the rule Stainless renames it by is UNCONFIRMED`,
       };
 }
+
+/**
+ * The fixed keyword tail of every method (`O resources/agency.py:49-52@b90fe1f`), after a comment of
+ * stainlex's own wording.
+ */
+export const tailLines: readonly string[] = [
+  '        # Extra request parameters, for anything the arguments above do not cover.',
+  '        extra_headers: Headers | None = None,',
+  '        extra_query: Query | None = None,',
+  '        extra_body: Body | None = None,',
+  '        timeout: float | httpx.Timeout | None | NotGiven = not_given,',
+];
+
+/**
+ * The keyword a method of a client with an idempotency header takes after the tail, for the key its
+ * requests send. UNCONFIRMED: no pinned Python SDK sets an idempotency header, so no method shows it;
+ * the runtime's `make_request_options(idempotency_key=)` is the one thing observed
+ * (`O _base_client.py:1950-1978@b90fe1f`).
+ */
+export const idempotencyKeyLines: readonly string[] = [
+  '        idempotency_key: str | None = None,',
+];
+
+/** What the tail's annotations import (`O resources/agency.py:7@b90fe1f`). */
+export const tailImports: readonly IPythonImport[] = [
+  pythonImports.body,
+  pythonImports.query,
+  pythonImports.headers,
+  pythonImports.notGivenType,
+  pythonImports.notGiven,
+];
+
+/** The request options every call passes (`O resources/agency.py:70-72@b90fe1f`). */
+export const requestOptionArguments = requestOptionNames
+  .map((name) => `${name}=${name}`)
+  .join(', ');

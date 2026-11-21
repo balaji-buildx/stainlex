@@ -1,5 +1,6 @@
 import {
   type IClientOptionModel,
+  type IModelDefinition,
   type IMethodModel,
   type IParameterModel,
   type IResourceModel,
@@ -15,9 +16,11 @@ import type { IPythonResourceLocation } from '../interfaces/i-python-resource-lo
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
+import { isJoinedHeaderList } from './header-parameters.constant.js';
 import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
 import { pythonSkeletonOwner, pythonTarget } from './python-target.constant.js';
 import { listWrittenWebhookMethods } from './webhook-method.constant.js';
+import { findScalarAnnotation } from './written-primitives.constant.js';
 
 /**
  * Describes one shape M5a has still to write: kind `notYetWritten`, owner F22 (M5), located where its
@@ -46,7 +49,9 @@ export function toNotYetWrittenShape(subject: IShapeSubject, reason: string): IU
  * @remarks
  * Re-owned on F22 by task 435, no pinned Python SDK showing them: a server variable (no `{var}` in a
  * pinned environment URL), a default value (no pinned client falls back to a literal), a credential
- * also sent beside its scheme, and an option of no scheme sent as a query, body or path parameter.
+ * also sent beside its scheme (but for a repeat of its API key scheme's own query parameter, which
+ * `toSchemeSentOption` reads as the scheme's own, task 478), and an option of no scheme sent as a
+ * query, body or path parameter.
  * An option name that is no snake_case identifier stays refused, not cased: no pinned Python SDK
  * shows an option renamed (UNCONFIRMED, task 476).
  */
@@ -227,4 +232,60 @@ export function toSentDefaultRefusal(parameter: IParameterModel): IRefusalCheck 
     isRefused: parameter.isDefaultSent && parameter.defaultValue !== null,
     reason: 'a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
   };
+}
+
+/**
+ * The writer's refusal of a positional parameter that is neither a string path parameter nor a raw
+ * body's.
+ *
+ * @param parameter - the parameter.
+ * @returns the refusal check.
+ */
+function toPositionalRefusal({ location, isPositional, type }: IParameterModel): IRefusalCheck {
+  const isPath = location === ParameterLocation.path;
+  const isRawBody = location === ParameterLocation.body;
+  return {
+    isRefused: isPositional && !isRawBody && (!isPath || findScalarAnnotation(type) !== 'str'),
+    reason: 'positional, and no string path parameter',
+  };
+}
+
+/** A dot or a hyphen, which only a model field is observed to write as `_` (task 409 review, M7). */
+const nameSeparatorPattern = /[.-]/;
+
+/**
+ * The writer's refusals of a method parameter, the first that holds naming why it is refused
+ * (`ResourceMethodPartsService`, see its class remarks): a location that is neither a path, a
+ * keyword (query or body) nor a header written as A writes `betas` (`isJoinedHeaderList`, task 478;
+ * any other header is still `a header parameter`); a positional parameter that is no string path
+ * parameter; a path parameter that is not positional; a name Python does not take; the Python name
+ * of an earlier parameter, which the signature would declare twice (UNCONFIRMED, task 476); a wire
+ * name with a dot or a hyphen, but for such a header, sent under its wire name; and a sent default.
+ *
+ * @param parameter - the parameter, named as written.
+ * @param isNameTaken - whether an earlier parameter is written under its name.
+ * @param modelsByName - the written models, which a header list's item is looked up in.
+ * @returns the checks, in order.
+ */
+export function listParameterRefusals(
+  parameter: IParameterModel,
+  isNameTaken: boolean,
+  modelsByName: ReadonlyMap<string, IModelDefinition>,
+): readonly IRefusalCheck[] {
+  const { location, isPositional } = parameter;
+  const isPath = location === ParameterLocation.path;
+  const isKeyword = location === ParameterLocation.query || location === ParameterLocation.body;
+  const isHeader = isJoinedHeaderList(parameter, modelsByName);
+  return [
+    { isRefused: !isPath && !isKeyword && !isHeader, reason: `a ${location} parameter` },
+    toPositionalRefusal(parameter),
+    { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
+    toParameterNameRefusal(parameter),
+    { isRefused: isNameTaken, reason: `the Python name ${parameter.name} of another parameter` },
+    {
+      isRefused: !isHeader && nameSeparatorPattern.test(parameter.wireName),
+      reason: 'a wire name with a dot or a hyphen',
+    },
+    toSentDefaultRefusal(parameter),
+  ];
 }

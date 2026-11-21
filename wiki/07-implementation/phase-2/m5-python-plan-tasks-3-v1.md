@@ -194,6 +194,16 @@ and an API key sent once beside its scheme (`O _client.py:381-386`; TS already t
 `sent by the client` and `sent beside its scheme`; with the header-param work this unblocks A's `models.list`
 auto-paging. Commit: `feat(target-python): client-sent headers and a key beside its scheme`.
 
+*Done, 2026-11-22.* A header the client sends (`isClientManaged`) is left out of the method unless the SDK fills it as a
+constant (`A resources/messages/batches.py:89-99`, `_client.py:180`). A key whose `send_as_query_param` repeats its
+scheme's query parameter is sent by the scheme alone (`O _client.py:378-386`), so O is written whole. A header list
+renamed by `x-stainless-param` is written as A's `betas`: a keyword argument after the others, a params field under its
+alias, merged into `extra_headers` with `strip_not_given` (`A resources/models.py:12,48,77-80`). A's six
+`sent by the client` rows and two `a header parameter` rows are gone; `models.retrieve`, `models.list` and both
+`beta.files` methods now show `a list param of union items` (task 480), as do `messages.create` and `count_tokens`.
+Not written: `beta.files`' fixed `files-api-2025-04-14` beta, which neither input carries (`f22-python-surface.md`,
+task 478).
+
 ### Task 479: naming overrides (M)
 *Depends on:* 428.
 Honour the config's model naming overrides in Python type names and exports (`A types/__init__.py:121,143`). Lifts

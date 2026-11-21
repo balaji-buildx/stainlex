@@ -1,7 +1,13 @@
 import { type IHeaderEntryModel, type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
 
+import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
-import { requestOptionNames } from '../constants/request-options.constant.js';
+import {
+  idempotencyKeyLines,
+  requestOptionArguments,
+  tailImports,
+  tailLines,
+} from '../constants/request-options.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -13,38 +19,6 @@ import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts
 import type { IStreamOverload } from '../interfaces/i-stream-overload.js';
 import type { ResourceMethodPartsService } from './resource-method-parts.service.js';
 import type { UploadBodyService } from './upload-body.service.js';
-
-/**
- * The fixed keyword tail of every method (`O resources/agency.py:49-52@b90fe1f`), after a comment of
- * stainlex's own wording.
- */
-const tailLines: readonly string[] = [
-  '        # Extra request parameters, for anything the arguments above do not cover.',
-  '        extra_headers: Headers | None = None,',
-  '        extra_query: Query | None = None,',
-  '        extra_body: Body | None = None,',
-  '        timeout: float | httpx.Timeout | None | NotGiven = not_given,',
-];
-
-/**
- * The keyword a method of a client with an idempotency header takes after the tail, for the key its
- * requests send. UNCONFIRMED: no pinned Python SDK sets an idempotency header, so no method shows it;
- * the runtime's `make_request_options(idempotency_key=)` is the one thing observed
- * (`O _base_client.py:1950-1978@b90fe1f`).
- */
-const idempotencyKeyLines: readonly string[] = ['        idempotency_key: str | None = None,'];
-
-/** What the tail's annotations import (`O resources/agency.py:7@b90fe1f`). */
-const tailImports: readonly IPythonImport[] = [
-  pythonImports.body,
-  pythonImports.query,
-  pythonImports.headers,
-  pythonImports.notGivenType,
-  pythonImports.notGiven,
-];
-
-/** The request options every call passes (`O resources/agency.py:70-72@b90fe1f`). */
-const requestOptionArguments = requestOptionNames.map((name) => `${name}=${name}`).join(', ');
 
 /**
  * Writes one method of a resource class, sync or async, as a class member.
@@ -260,13 +234,19 @@ export class ResourceMethodService {
 
   /** The imports every method needs: the tail's, the response's, the path's and the call's. */
   private listCommonImports(parts: IResourceMethodParts): IPythonImport[] {
-    const hasOptional = parts.keywordArguments.some(({ isRequired }) => !isRequired);
+    const hasOptional = [...parts.keywordArguments, ...parts.headerArguments].some(
+      ({ isRequired }) => !isRequired,
+    );
     return [
       ...tailImports,
       ...parts.response.imports,
       ...parts.castTo.imports,
       ...parts.path.imports,
       ...parts.keywordArguments.flatMap(({ annotation }) => annotation.imports),
+      ...parts.headerArguments.flatMap((argument) => [
+        ...argument.annotation.imports,
+        ...renderHeaderMerge(argument).imports,
+      ]),
       ...(parts.upload?.positionalArgument?.annotation.imports ?? []),
       ...(hasOptional ? [pythonImports.omitType, pythonImports.omit] : []),
       pythonImports.makeRequestOptions,
@@ -291,6 +271,7 @@ export class ResourceMethodService {
       ...this.renderBodyArgument(parts.upload?.positionalArgument ?? null),
       '        *,',
       ...keywordLines,
+      ...this.renderKeywordArguments(parts.headerArguments),
       ...tailLines,
       ...(parts.hasIdempotencyKey ? idempotencyKeyLines : []),
       `    ) -> ${returnText}:`,

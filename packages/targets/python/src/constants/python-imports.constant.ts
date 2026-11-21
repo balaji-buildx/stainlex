@@ -140,6 +140,7 @@ export const pythonImports = {
   ),
   makeRequestOptions: toRuntimeImport('_base_client', 'make_request_options'),
   isGiven: toRuntimeImport('_utils', 'is_given'),
+  stripNotGiven: toRuntimeImport('_utils', 'strip_not_given'),
   defaultTimeout: toRuntimeImport('_constants', 'DEFAULT_TIMEOUT'),
   stream: toRuntimeImport('_streaming', 'Stream'),
   asyncStream: toRuntimeImport('_streaming', 'AsyncStream'),

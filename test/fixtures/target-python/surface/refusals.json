@@ -1,17 +1,13 @@
 {
   "isaacus": [],
-  "onebusaway": [
-    "client option api_key: sent beside its scheme"
-  ],
+  "onebusaway": [],
   "anthropic": [
-    "method messages.create: parameter anthropic-version: sent by the client",
-    "method messages.count_tokens: parameter anthropic-version: sent by the client",
-    "method messages.batches.retrieve: parameter anthropic-version: sent by the client",
-    "method messages.batches.results: parameter anthropic-version: sent by the client",
-    "method models.retrieve: parameter anthropic-version: sent by the client",
-    "method models.list: parameter anthropic-version: sent by the client",
-    "method beta.files.upload: parameter anthropic-beta: a header parameter",
-    "method beta.files.download: parameter anthropic-beta: a header parameter",
+    "method messages.create: a list param of union items",
+    "method messages.count_tokens: a list param of union items",
+    "method models.retrieve: a list param of union items",
+    "method models.list: a list param of union items",
+    "method beta.files.upload: a list param of union items",
+    "method beta.files.download: a list param of union items",
     "model ContentBlock: an alias of inline objects",
     "model ContentBlockSource: a list param of union items",
     "model ContentBlockStartEvent: naming overrides",

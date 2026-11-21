@@ -10,6 +10,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IBodyResponseParts } from '../interfaces/i-body-response-parts.js';
@@ -175,7 +176,9 @@ export class UploadBodyService {
 
   /**
    * Writes the statements a method runs after its guards and before its call: the `Accept` of a
-   * binary or text response, then the body's copy, file extraction and `Content-Type`.
+   * binary or text response, then each header argument's merge (`renderHeaderMerge`, after the
+   * `Accept` line as at `A resources/beta/files.py:215-216@40155da`; before the body as at
+   * `:312-325`), then the body's copy, file extraction and `Content-Type`.
    *
    * @param parts - the method.
    * @returns the lines, indented as a method body.
@@ -188,11 +191,15 @@ export class UploadBodyService {
         : [
             `        extra_headers = {"Accept": ${JSON.stringify(bodyResponse.acceptMediaType)}, **(extra_headers or {})}`,
           ];
+    const headerLines = parts.headerArguments.flatMap(
+      (argument) => renderHeaderMerge(argument).lines,
+    );
     if (upload === null) {
-      return acceptLines;
+      return [...acceptLines, ...headerLines];
     }
     return [
       ...acceptLines,
+      ...headerLines,
       ...(upload.encoding === RequestEncoding.multipart
         ? this.renderMultipart(parts, upload)
         : this.renderRawContentType(upload)),

@@ -24,9 +24,9 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 
 | SDK | Config | Written? |
 |---|---|---|
-| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
+| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 16 refusals (18 before task 478; task 475 lifted the four sub-resource rows, and four rows they hid showed) |
 | I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
-| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 1 refusal, the client's `api_key` (29 before task 477, 32 before task 476); every resource is written |
+| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | Yes, the whole config, since task 478 (1 refusal before it, 29 before task 477, 32 before task 476) |
 
 One refused shape stops the whole write. An SDK with no method is not built either (`NoHTTPMethodFound`), so A and O
 have no reduction that writes anything. The refusals of each full config are an exact ledger in
@@ -40,16 +40,16 @@ dropped; the fixture keeps the field, empty.
 
 ## Result per item
 
-| Item | A | I (whole, task 475) | O |
+| Item | A | I (whole, task 475) | O (whole, task 478) |
 |---|---|---|---|
-| `src/<pkg>/` module names | not written | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not written |
-| `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | not written |
-| `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | not written |
-| Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not written |
-| Auto-paging iteration | not written: `models.list` (`A resources/models.py:102`) is refused | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false` |
-| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | not written |
-| `with_options` | not written | pass (`I _client.py:206,404`) | not written |
-| `extra_headers`, `extra_query`, `extra_body` and `timeout` | not written | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | not written |
+| `src/<pkg>/` module names | not written | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
+| `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
+| `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
+| Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not compared yet (task 481) |
+| Auto-paging iteration | not written: `models.list` (`A resources/models.py:102`) is refused | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
+| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
+| `with_options` | not written | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
+| `extra_headers`, `extra_query`, `extra_body` and `timeout` | not written | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
 
 For A and O, the spec still checks the pinned lines it would compare against: `A _client.py:53,93,143,251,657`,
 `O _client.py:114,146,353,437,1590`, `A resources/models.py:98-101` and `O resources/agency.py:49-52`.
@@ -61,12 +61,9 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
-| `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
-| `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
-| `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
 | `naming overrides` | A (7) | Not yet written: a model the config renames (`A types/__init__.py:121,143`) |
 | `an alias of inline objects` | A (`ContentBlock`) | Not yet written (`A types/content_block.py:22`) |
-| `a list param of union items` | A (`ContentBlockSource`) | Not yet written (`A types/content_block_source_param.py:13`) |
+| `a list param of union items` | A (`ContentBlockSource`; since task 478 also `messages.create` and `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`, whose item the parity config leaves an inline union) | Not yet written (`A types/content_block_source_param.py:13`; task 480) |
 | `an object with no properties, or with properties and a map` | A (`Tool`) | Not yet written: a typed-or-map params alias (`A types/tool_param.py:15-30`) |
 
 **Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
@@ -122,6 +119,54 @@ argument, a camelCase body field, a client option or a method; two parameters of
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
+*Update 2026-11-22 (task 478):* both are lifted and O is written whole; `models.list` now waits only on its `betas`
+item, an inline union in the parity config (`a list param of union items`, task 480).
+
+## Client-sent headers and a key beside its scheme (task 478, 2026-11-22)
+
+Task 478 lifted `sent by the client` (6 A rows), `sent beside its scheme` (O's last row) and the `a header parameter`
+rows of A's `anthropic-beta` (controller note of 2026-11-15). O is written whole: no refusal, every resource.
+
+- **A header the client sends is left out of the method.** A header parameter named by a
+  `client_settings.default_headers` key, an option's `send_in_header` or a header an auth scheme bound to an option sends
+  (`IParameterModel.isClientManaged`) is not in the signature, the params type or the request: A's methods take no
+  `anthropic-version`, which its client sends from `default_headers` (`A resources/messages/batches.py:89-99`,
+  `A _client.py:180`). `PythonLayoutService.listWrittenParameters` drops it, so the generated tests and the conformance
+  driver drop it too. A client-sent header that the SDK fills as an `x-stainless-const` constant is kept, as the method
+  itself would send it, and stays refused (`a header parameter`).
+- **A key that repeats its scheme's query parameter is sent once.** O binds `api_key` to `ApiKeyAuth` (`in: query`,
+  `name: key`) and also names `send_as_query_param: key`. The scheme alone sends it, from `default_query`
+  (`O _client.py:378-386`), so the transport is read as the scheme's own (`toSchemeSentOption`), as the TypeScript writer
+  reads the same repeat. Still `sent beside its scheme`, no pinned Python SDK showing either: a transport to another
+  query name, and any repeat in a header.
+- **A header parameter written as A writes `betas`.** An optional list of string items (a string, a string enum, a
+  union of those, or a declared model aliasing one), renamed by `x-stainless-param` so its Python name differs from the
+  header name (`isJoinedHeaderList`), is:
+  - a keyword argument after the query or body ones, `betas: List[AnthropicBetaParam] | Omit = omit`
+    (`A resources/models.py:48`; `file` then `betas` on upload, `resources/beta/files.py:287-288`);
+  - a params field under its alias, `Annotated[List[...], PropertyInfo(alias="anthropic-beta")]`
+    (`A types/model_list_params.py:33`), kept out of the query dict and the upload body (`A resources/models.py:142-149`,
+    `resources/beta/files.py:325`);
+  - merged into `extra_headers` before the call, `**strip_not_given({"anthropic-beta": ",".join(str(e) for e in betas)
+    if is_given(betas) else not_given})`, the caller's headers winning (`A resources/models.py:12,77-80`), after a
+    binary response's `Accept` line (`A resources/beta/files.py:215-216`) and before an upload's body copy
+    (`:312-325`).
+
+  The spec is `python-client-sent-headers.spec.ts`, against A's model with `AnthropicBeta` declared as A's own config
+  declares it (`A types/anthropic_beta_param.py:10`).
+
+Still refused or left, each labelled:
+- `a header parameter`, re-owned on F22 (task 436): a scalar header, a required one, one its name does not rename, a
+  list of other items, and a client-sent constant. `two header parameters, which no pinned SDK shows`: a method with
+  more than one written header parameter.
+- A's `beta.files` add a fixed `files-api-2025-04-14` beta to the joined list and the default header
+  (`A resources/beta/files.py:105-115,216-226`). Neither the parity config nor the pinned spec carries that value
+  (`test/parity/anthropic-0.85.0/derivation-log.md:141`; the spec's `x-stainless-extend-default: true` alone does not
+  name it), so it is not written; the plain `models.py` form is (UNCONFIRMED for `beta.files`).
+- The parity config leaves `AnthropicBeta` inline, so `betas` is a list of an inline union, `a list param of union items`
+  (task 480) on `models.retrieve`, `models.list` and both `beta.files` methods; `messages.create` and `count_tokens` show
+  the same reason for their own params. A header list of plain strings, typed `SequenceNotStr[str]`, follows from the
+  cited forms but has no pinned instance (UNCONFIRMED).
 
 ## Responses that are not declared models, and date params (task 477, 2026-11-21)
 

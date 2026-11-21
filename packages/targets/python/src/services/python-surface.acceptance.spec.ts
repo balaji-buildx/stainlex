@@ -8,6 +8,7 @@ import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
 import {
   checklistItemNames,
   isaacusSurface,
+  oneBusAwaySurface,
   refusalReasons,
   surfaceFixtures,
 } from '../test-support/python-surface-fixtures.spec-support.js';
@@ -138,6 +139,28 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
       });
     },
   );
+
+  describe('onebusaway, written whole (task 478 wrote its api_key)', () => {
+    const fixture = oneBusAwaySurface;
+
+    it('the whole config is written with no refusal', async () => {
+      const { refusals, files } = await requireBuild(fixture, false);
+
+      expect(refusals).toEqual([]);
+      expect(files).not.toBeNull();
+    });
+
+    it.each(fixture.checklist)(
+      '$item: each cited line of O @b90fe1f is written',
+      async ({ lines }) => {
+        const files = await requireWrittenFiles(fixture);
+        for (const { path, line, text } of lines) {
+          const written = files.get(`src/${fixture.packageName}/${path}`) ?? '';
+          expect(listTrimmedLines(written), `${path}:${String(line)}@b90fe1f`).toContain(text);
+        }
+      },
+    );
+  });
 
   describe('isaacus, written whole (task 475 wrote its sub-resources)', () => {
     const fixture = isaacusSurface;

@@ -200,8 +200,8 @@ export const isaacusSurface: ISurfaceFixture = {
 
 /**
  * OneBusAway python-sdk v1.31.0 (`O`, `@b90fe1f`) against
- * `test/fixtures/config/real/OneBusAway-sdk-config`. The client option `api_key` is refused, and
- * every resource but the two `report_problem_with_*` ones (task 476), so no reduction is written.
+ * `test/fixtures/config/real/OneBusAway-sdk-config`, written whole since task 478 wrote its
+ * `api_key`, which `send_as_query_param` sends where its scheme already does: no resource is dropped.
  */
 export const oneBusAwaySurface: ISurfaceFixture = {
   name: 'onebusaway',
@@ -209,7 +209,7 @@ export const oneBusAwaySurface: ISurfaceFixture = {
   configPath: 'test/fixtures/config/real/OneBusAway-sdk-config/stainless.yml',
   pythonTargetOverlay: null,
   packageName: 'onebusaway',
-  droppedResources: null,
+  droppedResources: [],
   removedModules: [],
   runtimeVintageModules: [],
   moduleNameGaps: [],
@@ -285,24 +285,12 @@ export const surfaceFixtures: readonly ISurfaceFixture[] = [
  */
 export const refusalReasons: ReadonlyMap<string, string> = new Map([
   [
-    'sent beside its scheme',
-    'not yet written: a key both the scheme and send_as_query_param send (O _client.py:381-386@b90fe1f sends it once)',
-  ],
-  [
-    'sent by the client',
-    'not yet written: leaving out a header the client sends (A resources/models.py:89-101, _client.py:180@40155da)',
-  ],
-  [
     'an alias of inline objects',
     'not yet written: a union alias of inline objects (A types/content_block.py:22@40155da)',
   ],
   [
     'a list param of union items',
     'not yet written: a params twin of a list of union items (A types/content_block_source_param.py:13@40155da)',
-  ],
-  [
-    'a header parameter',
-    're-owned on F22 (task 436): the one pinned instance, A betas, is a list renamed by x-stainless-param and joined with commas (A resources/models.py:77-80@40155da)',
   ],
   [
     'naming overrides',
