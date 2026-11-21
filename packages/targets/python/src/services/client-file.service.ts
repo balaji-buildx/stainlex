@@ -161,7 +161,7 @@ export class ClientFileService {
       ...(resources.length === 0
         ? []
         : [
-            `    from .resources import ${resources.map(({ propertyPath }) => propertyPath.join('.')).join(', ')}`,
+            `    from .resources import ${resources.map(({ propertyPath }) => propertyPath.at(-1) ?? '').join(', ')}`,
           ]),
       ...resources.map((location) => renderImport(location, location.modulePath)),
       ...pythonLayoutService
@@ -225,7 +225,11 @@ export class ClientFileService {
     ];
   }
 
-  /** One resource, built from the client on first use and imported in the property's body. */
+  /**
+   * One resource, built from the client on first use and imported in the property's body. The
+   * property takes the resource's last Python segment and the import its per-segment package path
+   * (`propertyPath`), so neither depends on the resource being top-level (task 476 review M-3).
+   */
   private renderResourceProperty(
     model: ISdkModel,
     { resource, className, propertyPath }: IWrittenResource,
@@ -236,8 +240,8 @@ export class ClientFileService {
       : className;
     return [
       '    @cached_property',
-      `    def ${propertyPath.join('.')}(self) -> ${resourceClass}:`,
-      `        from .resources.${propertyPath.join('.')} import ${resourceClass}`,
+      `    def ${propertyPath.at(-1) ?? ''}(self) -> ${resourceClass}:`,
+      `        from ${['.resources', ...propertyPath].join('.')} import ${resourceClass}`,
       '',
       `        return ${resourceClass}(self)`,
       '',

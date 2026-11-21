@@ -40,8 +40,9 @@ const bodyResponseNames: ReadonlyMap<ResponseKind, string> = new Map([
  */
 export class PythonApiMdLineService {
   /**
-   * @param pythonLayoutService - names the files of the types and of the resource's package.
-   * @param pythonNamingService - names the method and its path arguments.
+   * @param pythonLayoutService - names the files of the types and of the resource's package, and
+   *   the path arguments (`listWrittenParameters`).
+   * @param pythonNamingService - names the method and the types.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
@@ -88,9 +89,10 @@ export class PythonApiMdLineService {
    * @returns the line.
    */
   renderMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    const positional = method.parameters
+    const positional = this.pythonLayoutService
+      .listWrittenParameters(method)
       .filter(isPositionalArgument)
-      .map(({ name }) => this.pythonNamingService.toMemberName(name));
+      .map(({ name }) => name);
     const paramsLink =
       method.paramsTypeName === null
         ? []
