@@ -79,16 +79,19 @@ export class AdoptionRollbackService {
       reviewRequestHost.listReviewRequests(adoptionReviewBranch),
     ]);
     this.assertAtAdoption(`${remote}/${generatedBranch}`, remoteGenerated, request);
+    const localGenerated = await this.readLocalGenerated(request);
     const proposals = adoptionRequests.filter((proposal) => proposal.base === integratedBranch);
     const mergedCommit = await this.findMergedAdoption(request, remoteIntegrated, proposals);
     const integratedRevert =
       mergedCommit === null
         ? null
         : await this.commitIntegratedRevert(request, remoteIntegrated, mergedCommit);
-    const generatedRevert = await this.commitGeneratedRevert(request);
-    const pushed =
-      integratedRevert === null ? [generatedBranch] : [generatedBranch, adoptionRevertBranch];
-    await gitRepositoryService.pushFastForward(repositoryPath, remote, pushed);
+    const generatedRevert = await this.commitGeneratedRevert(request, localGenerated);
+    // Both branches go in one push, after every commit is made, so a refusal comes before any push.
+    await gitRepositoryService.pushFastForward(repositoryPath, remote, [
+      generatedBranch,
+      ...(integratedRevert === null ? [] : [adoptionRevertBranch]),
+    ]);
     const openProposal = proposals.find((proposal) => proposal.state === ReviewRequestState.open);
     const closedRequest =
       mergedCommit === null && openProposal !== undefined
@@ -181,33 +184,49 @@ export class AdoptionRollbackService {
   }
 
   /**
-   * Commits G0's tree over G1 and points the local `generated` at it, compare-and-swapped; a local
-   * `generated` holding commits beyond G1 is refused, so none is dropped.
+   * Reads the local `generated`, refusing one that holds commits beyond G1, so none is dropped.
+   * It runs before anything is committed.
    *
-   * @param request - the clone and step 5's commits.
-   * @returns the revert commit.
-   * @throws AdoptionGeneratedMovedException when the local `generated` is not G1 or behind it.
+   * @param request - the clone and G1.
+   * @returns its tip, G1 or behind it; `null` when the clone has no local `generated`.
+   * @throws AdoptionGeneratedMovedException when it is neither G1 nor behind it.
    */
-  private async commitGeneratedRevert(request: IAdoptionRollbackRequest): Promise<string> {
+  private async readLocalGenerated(request: IAdoptionRollbackRequest): Promise<string | null> {
     const { repositoryPath, integration } = request;
     const { gitBranchService } = this.parts;
-    const { baseGenerated, adoptedGenerated } = integration;
     const ref = `refs/heads/${generatedBranch}`;
     const localTip = await gitBranchService.findTip(repositoryPath, ref);
-    const isBehind =
-      localTip === null ||
-      (await gitBranchService.isAncestor(repositoryPath, localTip, adoptedGenerated));
-    if (localTip !== null && !isBehind) {
+    if (localTip === null) {
+      return null;
+    }
+    const { adoptedGenerated } = integration;
+    if (!(await gitBranchService.isAncestor(repositoryPath, localTip, adoptedGenerated))) {
       throw new AdoptionGeneratedMovedException(ref, localTip, adoptedGenerated);
     }
+    return localTip;
+  }
+
+  /**
+   * Commits G0's tree over G1 and points the local `generated` at it, compare-and-swapped.
+   *
+   * @param request - the clone and step 5's commits.
+   * @param localGenerated - where the local `generated` was read, or `null` when it is created.
+   * @returns the revert commit.
+   */
+  private async commitGeneratedRevert(
+    request: IAdoptionRollbackRequest,
+    localGenerated: string | null,
+  ): Promise<string> {
+    const { repositoryPath, integration } = request;
+    const { gitBranchService } = this.parts;
     const generatedRevert = await gitBranchService.commitSnapshot(
       repositoryPath,
-      baseGenerated,
-      adoptedGenerated,
+      integration.baseGenerated,
+      integration.adoptedGenerated,
       { text: adoptionRevertSubject, trailers: [] },
     );
     await gitBranchService.updateBranches(repositoryPath, [
-      { branch: generatedBranch, expectedTip: localTip, target: generatedRevert },
+      { branch: generatedBranch, expectedTip: localGenerated, target: generatedRevert },
     ]);
     return generatedRevert;
   }

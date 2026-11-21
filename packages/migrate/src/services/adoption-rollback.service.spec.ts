@@ -372,6 +372,25 @@ describe('AdoptionRollbackService', () => {
     expect(git(remotePath, 'rev-parse', 'generated')).toBe(later);
   });
 
+  it('refuses a local generated past G1 after the merge before any commit, pushing nothing', async () => {
+    const adoption = createPushedAdoption('local-moved');
+    const { clonePath, remotePath, integration } = adoption;
+    git(remotePath, 'update-ref', 'refs/heads/next', integration.adoptedIntegrated ?? '');
+    git(clonePath, 'checkout', '--quiet', 'generated');
+    const unpushed = commitFiles(clonePath, { 'src/g2.ts': 'export {};\n' }, 'chore: unpushed G2');
+    git(clonePath, 'checkout', '--quiet', '--detach');
+
+    const refusal = await createService(new SpawnProcessRunner())
+      .revertPushed(createRequest(adoption))
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(AdoptionGeneratedMovedException);
+    expect(git(clonePath, 'branch', '--list', 'stainlex/revert-adopt')).toBe('');
+    expect(git(clonePath, 'rev-parse', 'generated')).toBe(unpushed);
+    expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
+    expect(git(remotePath, 'branch', '--list', 'stainlex/revert-adopt')).toBe('');
+  });
+
   it('refuses a revert that conflicts with the integrated tip, pushing nothing', async () => {
     const adoption = createPushedAdoption('clash');
     const { clonePath, remotePath, integration } = adoption;
