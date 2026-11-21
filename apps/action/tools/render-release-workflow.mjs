@@ -1,0 +1,99 @@
+// Renders the release workflow an SDK repository copies (F38, F41; M6 task 591): the committed
+// `templates/release-workflow.yml`, with the toolchain setup steps the SDK's targets' surface readers
+// need inserted before the release step, so release mode's break detection never fails only
+// because the runner lacks a toolchain.
+//
+// - `python`: uv and the Python the Python surface reader is verified against, handed to the reader
+//   through `STAINLEX_TOOLCHAIN_PYTHON`.
+// - `go`: the Go the Go surface reader is verified against.
+// - `typescript` (and its synonym `node`) needs no toolchain beyond the action's own Node, and a
+//   target with no surface reader gets none: release mode raises `Breaking/DetectionNotRun` for it.
+//
+// The actions and versions are the ones stainlex's own CI installs for the readers
+// (`.github/actions/setup-toolchains/action.yml`), pinned by SHA. UNCONFIRMED, not a pinned read of
+// GitHub's or the actions' docs: the `astral-sh/setup-uv` inputs `enable-cache` and `version`, the
+// `actions/setup-go` inputs `go-version` and `cache`, `uv python install` and `uv python find`, and
+// `$GITHUB_ENV`.
+
+import { readFileSync } from 'node:fs';
+
+import { externalToolchains } from '../../../packages/core/src/constants/external-toolchains.constant.ts';
+import { pythonGoldenInterpreterVersion } from '../../../packages/surface/src/constants/python-golden-interpreter.constant.ts';
+import {
+  pinnedSurfaceReaderSetupGoActionReference,
+  pinnedSurfaceReaderSetupUvActionReference,
+  surfaceReaderUvVersion,
+} from '../../../packages/writer-kit/src/constants/github-action-references.constant.ts';
+import { goGoldenToolchainVersion } from '../../../packages/writer-kit/src/constants/go-toolchain.constant.ts';
+
+/** The committed template: the release workflow of an SDK whose target needs no toolchain. */
+export const releaseWorkflowTemplate = readFileSync(
+  new URL('../templates/release-workflow.yml', import.meta.url),
+  'utf8',
+);
+
+/** The step the toolchain steps go before: the release mode itself. */
+const releaseStepLine = '      - uses: <owner>/<repository>/release@<ref>\n';
+
+/** Python, for the Python surface reader. */
+const pythonSteps = [
+  '      - name: Install uv for the Python surface reader',
+  `        uses: ${pinnedSurfaceReaderSetupUvActionReference}`,
+  '        with:',
+  '          enable-cache: false',
+  `          version: '${surfaceReaderUvVersion}'`,
+  `      - name: Install Python ${pythonGoldenInterpreterVersion} for the Python surface reader`,
+  '        run: |',
+  `          uv python install ${pythonGoldenInterpreterVersion}`,
+  `          echo "${externalToolchains.python.environmentVariable}=$(uv python find ${pythonGoldenInterpreterVersion})" >> "$GITHUB_ENV"`,
+];
+
+/** Go, for the Go surface reader; `go1.27.3` is written `1.27.3` for `go-version`. */
+const goSteps = [
+  `      - name: Install Go ${goGoldenToolchainVersion.replace(/^go/, '')} for the Go surface reader`,
+  `        uses: ${pinnedSurfaceReaderSetupGoActionReference}`,
+  '        with:',
+  `          go-version: '${goGoldenToolchainVersion.replace(/^go/, '')}'`,
+  '          cache: false',
+];
+
+/** The setup steps of each target that needs a toolchain, in the fixed order they are written. */
+const toolchainStepsByTarget = new Map([
+  ['python', pythonSteps],
+  ['go', goSteps],
+]);
+
+/**
+ * Renders the release workflow for an SDK's targets.
+ *
+ * @param {readonly string[]} targetNames the config's enabled target names, in any order
+ * @returns {string} the workflow: the template with the targets' toolchain steps before the
+ *   release step, Python before Go; the template itself when no target needs one
+ */
+export function renderReleaseWorkflow(targetNames) {
+  const steps = [...toolchainStepsByTarget]
+    .filter(([target]) => targetNames.includes(target))
+    .flatMap(([, targetSteps]) => targetSteps);
+  if (steps.length === 0) {
+    return releaseWorkflowTemplate;
+  }
+  return releaseWorkflowTemplate.replace(
+    releaseStepLine,
+    `${steps.join('\n')}\n${releaseStepLine}`,
+  );
+}
+
+/**
+ * The release workflows `dist/workflows/` ships, by path: one for an SDK whose target needs no
+ * toolchain, and one each for a Python and a Go SDK. The file names are a stainlex choice.
+ *
+ * @param {string} header the generated-file line
+ * @returns {Array<[string, string]>} the files' paths and text
+ */
+export function renderReleaseWorkflows(header) {
+  return [
+    ['workflows/stainlex-release.yml', `${header}\n${renderReleaseWorkflow([])}`],
+    ['workflows/stainlex-release-python.yml', `${header}\n${renderReleaseWorkflow(['python'])}`],
+    ['workflows/stainlex-release-go.yml', `${header}\n${renderReleaseWorkflow(['go'])}`],
+  ];
+}

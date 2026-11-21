@@ -45,6 +45,8 @@ export interface IWorkflowJob {
 export interface IWorkflowStep {
   /** The action the step runs. */
   readonly uses?: string;
+  /** The shell commands the step runs, when it runs no action. */
+  readonly run?: string;
   /** The action's inputs. */
   readonly with?: Readonly<Record<string, string | number>>;
 }

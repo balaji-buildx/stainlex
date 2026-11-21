@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
+import { pythonGoldenInterpreterVersion } from '@stainlex/surface';
+
+import {
+  releaseWorkflowTemplate,
+  renderReleaseWorkflow,
+} from '../../tools/render-release-workflow.mjs';
 import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import { releaseModeInputs } from '../constants/release-mode.constant.js';
 import type { IWorkflowTemplate } from '../interfaces/i-workflow-template.js';
@@ -57,5 +63,43 @@ describe('the release workflow template', () => {
       expect(honouredActionInputs.map((input) => input.name)).toContain(key);
     });
     expect(template).not.toContain('secrets.GITHUB_TOKEN');
+  });
+
+  describe("rendered for the SDK's targets", () => {
+    /** The steps of the rendered workflow's job, by what each uses or runs. */
+    function listSteps(text: string): string[] {
+      const rendered = parse(text) as IWorkflowTemplate;
+      return (rendered.jobs.release?.steps ?? []).map(
+        (step) => step.uses ?? step.run?.split('\n')[0] ?? '',
+      );
+    }
+
+    it.each([[['typescript']], [['node']], [['typescript', 'java']]])(
+      'adds no toolchain step for %j, whose readers need none: the committed template',
+      (targets) => {
+        const text = renderReleaseWorkflow(targets);
+
+        expect(text).toBe(releaseWorkflowTemplate);
+        expect(text).not.toContain('setup-uv');
+        expect(text).not.toContain('setup-go');
+      },
+    );
+
+    it('adds the pinned uv, Python and Go setup before the release step for a TypeScript, Python and Go SDK', () => {
+      const steps = listSteps(renderReleaseWorkflow(['go', 'typescript', 'python']));
+
+      expect(steps).toEqual([
+        'actions/checkout@v4',
+        'actions/checkout@v4',
+        'astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2',
+        `uv python install ${pythonGoldenInterpreterVersion}`,
+        'actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e',
+        '<owner>/<repository>/release@<ref>',
+      ]);
+      expect(renderReleaseWorkflow(['python', 'go'])).toContain(
+        `STAINLEX_TOOLCHAIN_PYTHON=$(uv python find ${pythonGoldenInterpreterVersion})`,
+      );
+      expect(renderReleaseWorkflow(['go'])).toContain("go-version: '1.27.3'");
+    });
   });
 });

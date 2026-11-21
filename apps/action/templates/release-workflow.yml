@@ -1,5 +1,8 @@
 # Release automation for an SDK repository (F38; M6 task 591). Copy this file to
 # `.github/workflows/stainlex-release.yml` in the SDK repository.
+# A Python or Go SDK copies the action's `workflows/stainlex-release-python.yml` or
+# `workflows/stainlex-release-go.yml` instead (rendered by `tools/render-release-workflow.mjs`),
+# which add the toolchain its surface reader needs for release mode's break detection.
 #
 # - A push to `next` keeps one release PR open from `next` to the release branch, at the next version,
 #   with its changelog, manifest and `extra-files` committed on top of the PR's head branch (never
