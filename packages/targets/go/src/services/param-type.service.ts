@@ -22,6 +22,7 @@ import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoTypeService } from './go-type.service.js';
+import type { ParamHeaderService } from './param-header.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 
 /** The format a multipart file field keeps in its `format` tag (H:build.go:247@8dd4897). */
@@ -29,10 +30,6 @@ export const goBinaryFormat = 'binary';
 
 /** The Go type of a multipart file field (H:build.go:247@8dd4897). */
 const fileType = 'io.Reader';
-
-/** Why a list of a declared closed enum is refused, in the diagnostic that names it. */
-const closedEnumListReason =
-  'no pin in A@80df704 or H@8dd4897; the census found 0 of 116 closed enums as list elements';
 
 /** How the v2 params forms of a struct are written, for a params form's own fields. */
 const paramFormScope: IGoParamsScope = {
@@ -62,11 +59,12 @@ const paramFormScope: IGoParamsScope = {
  *   inline string enum `[]string`, documented with its values (`AllowedCallers`,
  *   A:message.go:1039-1040@80df704). A list of a declared closed enum is refused, in a JSON body
  *   and in a header: no pin in A@80df704 or H@8dd4897 shows one (the census found 0 of 116 closed
- *   enums as list elements). A's one such list, `Betas []AnthropicBeta` (A:betafile.go:217@80df704),
- *   is an open enum written as an alias (A:beta.go:41@80df704), which the SDK model types as a
- *   union; writing it is task 450-E.
- * - **A header** is refused: the only pinned header is that open-enum list. The header plumbing
- *   (tag, `WithHeaderAdd` loop, argument naming, `nil`) is written and waits for 450-E.
+ *   enums as list elements). A list of a declared open enum, an alias of `string` (task 450-E),
+ *   is `[]<OpenEnum>` in a header, A's `Betas []AnthropicBeta` (A:betafile.go:217@80df704), and is
+ *   refused in a JSON body: A lists one only as a header.
+ * - **A header** is `ParamHeaderService`'s rule (task 450-E): an optional list of a declared open
+ *   enum. A field of an open enum itself is refused (A types one `Model Model`,
+ *   A:message.go:3383@80df704; no task writes it yet).
  * - **The query string** takes primitives and enums only (H:instance.go:1746-1756, 1811,
  *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list, a map or a struct.
  * - **A multipart body** takes primitives and a required file, `io.Reader` (H:build.go:247-273@8dd4897).
@@ -83,10 +81,12 @@ export class ParamTypeService {
   /**
    * @param responseTypeService - finds and classifies declared models, and names fields.
    * @param goTypeService - writes primitives, names enum constants and constant types.
+   * @param paramHeaderService - types header fields and finds the unpinned ones.
    */
   constructor(
     private readonly responseTypeService: ResponseTypeService,
     private readonly goTypeService: GoTypeService,
+    private readonly paramHeaderService: ParamHeaderService,
   ) {}
 
   /**
@@ -106,7 +106,7 @@ export class ParamTypeService {
   ): string | null {
     const { type } = field;
     if (field.location === ParameterLocation.header) {
-      return null;
+      return this.paramHeaderService.toHeaderFieldType(field, context);
     }
     if (type.kind === TypeReferenceKind.primitive) {
       return this.toPrimitiveFieldType(field, scope.encoding);
@@ -206,28 +206,28 @@ export class ParamTypeService {
     context: IGoTypeContext,
   ): string[] {
     const scope = this.toMethodScope(method, typeName);
-    return method.parameters
-      .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
-      .filter((parameter) => !this.isWrittenMethodParameter(parameter, method, scope, context))
-      .map((parameter) => this.describeUnwrittenParam(parameter, scope, context));
+    return [
+      ...method.parameters
+        .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+        .filter((parameter) => !this.isWrittenMethodParameter(parameter, method, scope, context))
+        .map((parameter) => this.describeUnwrittenParam(parameter, scope, context)),
+      ...this.paramHeaderService.listUnpinnedHeaders(method, scope.encoding, context),
+    ];
   }
 
   /**
-   * Describes a parameter v2 does not write: a list of a declared closed enum by its named shape
-   * and reason, a query beside a body by its own, any other by its location and wire name.
+   * Describes a parameter v2 does not write: a list of a declared closed enum, or of an open enum
+   * in a JSON body, by its named shape and reason, a query beside a body by its own, any other by
+   * its location and wire name.
    */
   private describeUnwrittenParam(
     { location, wireName, type }: IParameterModel,
     scope: IGoParamsScope,
     context: IGoTypeContext,
   ): string {
-    const isClosedEnumList =
-      (location === ParameterLocation.header || location === ParameterLocation.body) &&
-      type.kind === TypeReferenceKind.array &&
-      type.items.kind === TypeReferenceKind.model &&
-      this.responseTypeService.isDeclaredEnum(type.items.name, context);
-    if (isClosedEnumList) {
-      return `${location} parameter ${wireName}, a list of a declared closed enum (${closedEnumListReason})`;
+    const listReason = this.paramHeaderService.describeEnumList(location, type, context);
+    if (listReason !== null) {
+      return `${location} parameter ${wireName}, ${listReason}`;
     }
     return location === ParameterLocation.query && scope.encoding !== GoParamsEncoding.query
       ? `query parameter ${wireName} beside a body (no pin shows one)`

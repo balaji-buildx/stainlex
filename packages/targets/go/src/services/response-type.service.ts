@@ -74,7 +74,7 @@ export class ResponseTypeService {
    * @param context - the SDK model and its naming.
    * @returns its kind, or `null` when v2 cannot write it yet: an alias, an `allOf` composition,
    *   additional properties, a Go naming override, or a non-object type other than a written
-   *   string enum or response union.
+   *   string enum, open enum or response union.
    */
   toModelKind(definition: IModelDefinition, context: IGoTypeContext): GoModelKind | null {
     const type = definition.nonObjectType;
@@ -89,15 +89,12 @@ export class ResponseTypeService {
         ? null
         : GoModelKind.enum;
     }
-    const isWrittenUnion =
-      type.kind === TypeReferenceKind.union &&
-      definition.wireUse === ModelWireUse.response &&
-      this.listUnionFields(type, context) !== null;
-    return isWrittenUnion ? GoModelKind.union : null;
+    return this.toUnionKind(definition, context);
   }
 
   /**
-   * Writes the type of a response struct's field.
+   * Writes the type of a response struct's field. A field of an open enum is refused: no task
+   * writes its alias as a field yet (A types one `Model Model`, A:message.go:3383@80df704).
    *
    * @param type - the field's type.
    * @param ownerName - the struct's type name, which names an inline enum or union.
@@ -338,7 +335,7 @@ export class ResponseTypeService {
     const kind = this.toModelKind(definition, context);
     if (kind === null) {
       return [
-        'not a plain object, a string enum or a discriminated union of object models used only in responses',
+        'not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
       ];
     }
     if (kind !== GoModelKind.object || definition.wireUse === ModelWireUse.request) {
@@ -374,16 +371,17 @@ export class ResponseTypeService {
     return context.model.models.find((definition) => definition.name === name);
   }
 
-  /**
-   * Whether a model name is a declared enum v2 writes, as a list's element (task 450).
-   *
-   * @param name - a declared model's name.
-   * @param context - the SDK model and its naming.
-   * @returns whether it is written as an enum.
-   */
-  isDeclaredEnum(name: string, context: IGoTypeContext): boolean {
-    const definition = this.findModel(name, context);
-    return definition !== undefined && this.toModelKind(definition, context) === GoModelKind.enum;
+  /** A union model's kind: an open enum, else a flattened response union, else `null`. */
+  private toUnionKind(definition: IModelDefinition, context: IGoTypeContext): GoModelKind | null {
+    const type = definition.nonObjectType;
+    if (this.goTypeService.toOpenEnum(definition, context) !== null) {
+      return GoModelKind.openEnum;
+    }
+    const isWrittenUnion =
+      type?.kind === TypeReferenceKind.union &&
+      definition.wireUse === ModelWireUse.response &&
+      this.listUnionFields(type, context) !== null;
+    return isWrittenUnion ? GoModelKind.union : null;
   }
 
   /** A string constant's type, in package `constant`. */
@@ -416,7 +414,7 @@ export class ResponseTypeService {
     if (kind === GoModelKind.union) {
       return `${name}${responseUnionSuffix}`;
     }
-    return kind === null ? null : name;
+    return kind === null || kind === GoModelKind.openEnum ? null : name;
   }
 
   /** A list's type: of primitives, declared object or union models, or lists of those. */

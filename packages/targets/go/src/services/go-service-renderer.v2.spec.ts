@@ -25,9 +25,16 @@ const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.me
 const context = { generatorVersion: '0.0.0-test' };
 const toolchain = new ToolchainService(new EnvService());
 
-/** A header parameter holding an optional list of a declared closed enum: refused (no pin). */
+/** The header parameter every notes method takes: an optional list of a declared open enum. */
 const featureHeader =
   "        - { name: x-feature, in: header, description: The features to turn on., schema: { type: array, items: { $ref: '#/components/schemas/Feature' } } }";
+
+/** A header parameter holding an optional list of a declared closed enum: refused (no pin). */
+const modeHeader =
+  "        - { name: x-mode, in: header, schema: { type: array, items: { $ref: '#/components/schemas/Mode' } } }";
+
+/** A declared closed enum, `Mode`, that a refusal test declares in the spec and the config. */
+const modeSchema = '    Mode:\n      type: string\n      enum: [fast, slow]\n';
 
 /** The response every notes method returns. */
 const noteResponse = [
@@ -50,9 +57,9 @@ const extraPath = (path: string, operationId: string): string =>
   `  ${path}:\n    get:\n      operationId: ${operationId}\n${noteResponse}\n`;
 
 /**
- * A spec of the v2 services task 450 writes: a JSON body with a list of an inline enum, a query
- * string, path arguments, a DELETE and a multipart body. No header is written: the only pinned
- * header is a list of an open enum (450-E), and a list of a declared closed enum has no pin.
+ * A spec of every v2 service shape tasks 450 and 450-E write: a header, a list of an open enum,
+ * beside a JSON body, beside the query string and beside a multipart body, and alone on a GET, a
+ * DELETE and a POST; the JSON body also holds a list of an inline enum.
  */
 const notesSpec = `openapi: 3.0.3
 info: { title: Notes API, version: 1.0.0 }
@@ -60,6 +67,8 @@ paths:
   /notes:
     post:
       operationId: createNote
+      parameters:
+${featureHeader}
       requestBody:
         required: true
         content:
@@ -75,21 +84,33 @@ ${noteResponse}
       operationId: searchNotes
       parameters:
         - { name: limit, in: query, schema: { type: integer } }
+${featureHeader}
 ${noteResponse}
   /notes/{note_id}:
     get:
       operationId: getNote
       parameters:
         - { name: note_id, in: path, required: true, schema: { type: string } }
+${featureHeader}
 ${noteResponse}
     delete:
       operationId: deleteNote
       parameters:
         - { name: note_id, in: path, required: true, schema: { type: string } }
+${featureHeader}
+${noteResponse}
+  /notes/{note_id}/archive:
+    post:
+      operationId: archiveNote
+      parameters:
+        - { name: note_id, in: path, required: true, schema: { type: string } }
+${featureHeader}
 ${noteResponse}
   /notes/upload:
     post:
       operationId: uploadNote
+      parameters:
+${featureHeader}
       requestBody:
         required: true
         content:
@@ -108,9 +129,10 @@ components:
       properties:
         id: { type: string }
     Feature:
-      type: string
       description: A feature.
-      enum: [alpha, beta]
+      anyOf:
+        - { type: string }
+        - { type: string, enum: [alpha, beta], x-stainless-nominal: false }
   securitySchemes:
     BearerAuth: { type: http, scheme: bearer }
 security:
@@ -134,6 +156,7 @@ resources:
       search: get /notes
       retrieve: get /notes/{note_id}
       delete: delete /notes/{note_id}
+      archive: post /notes/{note_id}/archive
       upload: post /notes/upload
 targets:
   go: { package_name: noteco, options: { go_module_path_override: example.invalid/noteco-go, enable_v2: true } }
@@ -198,7 +221,7 @@ describe('the v2 services (M5b task 450)', () => {
   }
 
   it(
-    'writes the notes services as snapshotted; the SDK builds and sends each request as written',
+    'writes header params as snapshotted; the SDK builds and sends each header item once',
     { timeout: goColdBuildTimeoutMs },
     async () => {
       requireGoModuleCache(repositoryRoot);
@@ -222,6 +245,93 @@ describe('the v2 services (M5b task 450)', () => {
     },
   );
 
+  it('writes an open enum as an alias and its constants, as A does; a deprecated constant keeps its comment', async () => {
+    const tierSchema = [
+      '    Tier:',
+      '      description: The tier.',
+      '      anyOf:',
+      '        - { type: string }',
+      '        - { const: free, x-stainless-nominal: false }',
+      '        - { const: pro, x-stainless-nominal: false }',
+      '        - { const: legacy, x-stainless-nominal: false, deprecated: true, x-stainless-deprecation-message: Retired on 1 January. Please migrate to pro. }',
+      '',
+    ].join('\n');
+    const model = await buildInlineModel(
+      root,
+      notesSpec.replace('    Note:\n', `${tierSchema}    Note:\n`),
+      notesConfig.replace('      feature: Feature\n', '      feature: Feature\n      tier: Tier\n'),
+    );
+    const files = await goWriter.write(model, context);
+    const directory = join(root, 'open-enums-v2');
+    writeTree(directory, files);
+    const noteFile = files.find((file) => file.path === 'note.go')?.content;
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(noteFile).toContain(
+      [
+        '// A feature.',
+        'type Feature = string',
+        '',
+        'const (',
+        '\tFeatureAlpha Feature = "alpha"',
+        '\tFeatureBeta  Feature = "beta"',
+        ')',
+      ].join('\n'),
+    );
+    expect(noteFile).toContain(
+      [
+        '// The tier.',
+        'type Tier = string',
+        '',
+        'const (',
+        '\tTierFree Tier = "free"',
+        '\tTierPro  Tier = "pro"',
+        '\t// Deprecated: Retired on 1 January. Please migrate to pro.',
+        '\tTierLegacy Tier = "legacy"',
+        ')',
+      ].join('\n'),
+    );
+    expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
+  });
+
+  it.each([
+    {
+      reason: 'a oneOf, not an anyOf',
+      variants: ['oneOf', '- { type: string }', '- { type: string, enum: [a, b] }'],
+    },
+    {
+      reason: 'a nominal enum',
+      variants: [
+        'anyOf',
+        '- { type: string }',
+        '- { type: string, enum: [a, b], x-stainless-nominal: true }',
+      ],
+    },
+    {
+      reason: 'an integer variant',
+      variants: ['anyOf', '- { type: integer }', '- { type: string, enum: [a] }'],
+    },
+    {
+      reason: 'a deprecated enum member',
+      variants: [
+        'anyOf',
+        '- { type: string }',
+        '- { type: string, enum: [a, b], x-stainless-enum-deprecations: [gone, false] }',
+      ],
+    },
+  ])('refuses an open enum that is $reason', async ({ variants: [keyword, ...members] }) => {
+    const shapes = await inspectNotes((spec) =>
+      spec.replace(
+        / {4}Feature:\n[\s\S]*?(?= {2}securitySchemes:)/,
+        `    Feature:\n      ${keyword}:\n${members.map((member) => `        ${member}`).join('\n')}\n`,
+      ),
+    );
+
+    expect(shapes).toContain(
+      'model Feature: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
+    );
+  });
+
   it('refuses a list of a declared closed enum in a header and a JSON body, naming the shape', async () => {
     const reason =
       'a list of a declared closed enum (no pin in A@80df704 or H@8dd4897; the census found 0 of 116 closed enums as list elements)';
@@ -230,37 +340,72 @@ describe('the v2 services (M5b task 450)', () => {
         spec
           .replace(
             '                labels: {',
-            "                features: { type: array, items: { $ref: '#/components/schemas/Feature' } }\n                labels: {",
+            "                modes: { type: array, items: { $ref: '#/components/schemas/Mode' } }\n                labels: {",
           )
           .replace(
-            '      operationId: createNote\n',
             `      operationId: createNote\n      parameters:\n${featureHeader}\n`,
+            `      operationId: createNote\n      parameters:\n${modeHeader}\n`,
           )
+          .replace('    Note:\n', `${modeSchema}    Note:\n`),
+      (config) =>
+        config.replace('      feature: Feature\n', '      feature: Feature\n      mode: Mode\n'),
+    );
+
+    expect(shapes).toEqual([
+      `method notes.create: header parameter x-mode, ${reason}`,
+      `method notes.create: body parameter modes, ${reason}`,
+    ]);
+  });
+
+  it('refuses a list of an open enum in a JSON body: no pin shows one, naming the shape', async () => {
+    const shapes = await inspectNotes((spec) =>
+      spec.replace(
+        '                labels: {',
+        "                features: { type: array, items: { $ref: '#/components/schemas/Feature' } }\n                labels: {",
+      ),
+    );
+
+    expect(shapes).toEqual([
+      'method notes.create: body parameter features, a list of an open enum in a JSON body (no pin in A@80df704 or H@8dd4897: A lists one only as a header, `Betas []AnthropicBeta`, A:betafile.go:217@80df704)',
+    ]);
+  });
+
+  it('refuses each header shape no pin shows, naming it', async () => {
+    const shapes = await inspectNotes(
+      (spec) =>
+        spec
           .replace(
             '        - { name: limit, in: query, schema: { type: integer } }',
             [
               '        - { name: limit, in: query, schema: { type: integer } }',
               '        - { name: x-trace-id, in: header, schema: { type: string } }',
-              featureHeader,
+              '        - { name: x-tags, in: header, schema: { type: array, items: { type: string } } }',
+              "        - { name: x-must, in: header, required: true, schema: { type: array, items: { $ref: '#/components/schemas/Feature' } } }",
             ].join('\n'),
+          )
+          .replace('              required: [title]', '              required: [title, type]')
+          .replace(
+            '                title: { type: string }',
+            '                title: { type: string }\n                type: { type: string, enum: [note], x-stainless-const: true }',
           )
           .replace(
             '  /notes/upload:\n',
-            `  /notes/{note_id}/tag:\n    post:\n      operationId: tagNote\n      parameters:\n        - { name: note_id, in: path, required: true, schema: { type: string } }\n${featureHeader}\n${noteResponse}\n  /notes/upload:\n`,
+            `  /notes/{note_id}/pin:\n    put:\n      operationId: pinNote\n      parameters:\n        - { name: note_id, in: path, required: true, schema: { type: string } }\n${featureHeader}\n${noteResponse}\n  /notes/upload:\n`,
           ),
       (config) =>
         config.replace(
           '      upload: post /notes/upload\n',
-          '      upload: post /notes/upload\n      tag: post /notes/{note_id}/tag\n',
+          '      upload: post /notes/upload\n      pin: put /notes/{note_id}/pin\n',
         ),
     );
 
     expect(shapes).toEqual([
-      `method notes.create: header parameter x-feature, ${reason}`,
-      `method notes.create: body parameter features, ${reason}`,
+      'method notes.create: header parameter x-feature beside a constant (no pin shows one)',
       'method notes.search: header parameter x-trace-id',
-      `method notes.search: header parameter x-feature, ${reason}`,
-      `method notes.tag: header parameter x-feature, ${reason}`,
+      'method notes.search: header parameter x-tags',
+      'method notes.search: header parameter x-must',
+      'method notes.search: header parameter x-feature, a second header (no pin shows two)',
+      'method notes.pin: header parameter x-feature alone on a put method (no pin shows one)',
     ]);
   });
 

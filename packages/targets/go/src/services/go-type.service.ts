@@ -1,7 +1,10 @@
 import {
   type IEnumTypeReference,
+  type IModelDefinition,
   type IMethodModel,
   type INamingOverrideModel,
+  type IUnionTypeReference,
+  type IUnionVariantModel,
   PrimitiveKind,
   ResponseKind,
   type TypeReference,
@@ -179,6 +182,79 @@ export class GoTypeService {
   }
 
   /**
+   * Reads a union as an open enum: one plain string variant, and either one string enum or string
+   * constants (A's `AnthropicBeta`, spec anthropic-04225437-openapi.yml:15163-15166, and `Model`,
+   * :15492-15577@80df704), as a string enum whose members the constants are.
+   *
+   * @param definition - a declared model.
+   * @param context - the SDK model and its naming.
+   * @returns the enum its constants form, a constant's deprecation message being its member's, or
+   *   `null` when the model is not an open enum v2 writes: a `oneOf`, a discriminated, nullable or
+   *   renamed union, a variant that is not a plain string, a non-string, nominal, nullable or
+   *   deprecated-without-message variant, an enum member with a deprecation (no pin shows one), or
+   *   a value no constant name is observed for.
+   */
+  toOpenEnum(definition: IModelDefinition, context: IGoTypeContext): IEnumTypeReference | null {
+    const { nonObjectType: type, name } = definition;
+    const enumType = type?.kind === TypeReferenceKind.union ? this.readOpenEnumUnion(type) : null;
+    const isNamed = enumType !== null && this.toEnumConstantNames(enumType, name, context) !== null;
+    return isNamed ? enumType : null;
+  }
+
+  /** An open enum union's enum, or `null` when the union is not one. */
+  private readOpenEnumUnion(type: IUnionTypeReference): IEnumTypeReference | null {
+    const others = type.variants.filter(({ type: variant }) => !this.isPlainStringType(variant));
+    const [first] = others;
+    if (first === undefined || !this.isOpenEnumShape(type, others)) {
+      return null;
+    }
+    return first.type.kind === TypeReferenceKind.enum
+      ? this.toEnumVariantEnum(first.type, others.length)
+      : this.toConstantsEnum(others);
+  }
+
+  /** Whether a union is one open enum's shape: its non-string variants are plain and unrenamed. */
+  private isOpenEnumShape(
+    type: IUnionTypeReference,
+    others: readonly IUnionVariantModel[],
+  ): boolean {
+    return (
+      others.length === type.variants.length - 1 &&
+      !type.isExclusive &&
+      !type.isNullable &&
+      type.discriminatorProperty === null &&
+      type.namingOverrides.length === 0 &&
+      others.every(
+        ({ namingOverrides, excludedTargets }) =>
+          namingOverrides.length === 0 && excludedTargets.length === 0,
+      )
+    );
+  }
+
+  /** An open enum's one enum variant, when it is a plain, undeprecated one. */
+  private toEnumVariantEnum(
+    type: IEnumTypeReference,
+    variantCount: number,
+  ): IEnumTypeReference | null {
+    const isWritten =
+      variantCount === 1 &&
+      !type.isNullable &&
+      type.members.every(({ deprecation }) => deprecation === null);
+    return isWritten ? type : null;
+  }
+
+  /** Whether a type is a non-nullable string with no format or constraint: an open enum's open side. */
+  private isPlainStringType(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.primitive &&
+      type.primitive === PrimitiveKind.string &&
+      type.format === null &&
+      type.constraints === null &&
+      !type.isNullable
+    );
+  }
+
+  /**
    * Names the `shared/constant` type of a v2 string constant: its value in PascalCase, the
    * separators dropped and the initialisms kept, as `"char_location"` is `CharLocation`,
    * `"application/pdf"` `ApplicationPDF` and `"bash_20241022"` `Bash20241022`
@@ -200,6 +276,29 @@ export class GoTypeService {
     }
     const name = this.goNamingService.toEnumConstantName('', type.value, namingContext);
     return name === '' ? null : name;
+  }
+
+  /** The enum of an open enum's string constants, or `null` when any is not a written one. */
+  private toConstantsEnum(variants: readonly IUnionVariantModel[]): IEnumTypeReference | null {
+    const members = variants.flatMap(({ type, deprecation }) =>
+      type.kind === TypeReferenceKind.constant &&
+      typeof type.value === 'string' &&
+      !type.isNullable &&
+      !type.isNominal &&
+      deprecation !== ''
+        ? [{ value: type.value, name: null, description: null, deprecation }]
+        : [],
+    );
+    return members.length === variants.length
+      ? {
+          kind: TypeReferenceKind.enum,
+          primitive: PrimitiveKind.string,
+          members,
+          isNullable: false,
+          isNominal: false,
+          namingOverrides: [],
+        }
+      : null;
   }
 
   /**

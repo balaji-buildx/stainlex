@@ -331,7 +331,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
       'model Card: property events',
       'model Card: property either',
       'model Card: property version',
-      'model Event: not a plain object, a string enum or a discriminated union of object models used only in responses',
+      'model Event: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
       "the name CardOpened in package constant, declared by constant 'card_opened' and constant 'card.opened'",
       'the name CardOpened in the root package, declared by model Card property opened and model CardOpened',
     ]);

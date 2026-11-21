@@ -2427,7 +2427,7 @@ named `…Param` or `…Params`.
 
 ### The v2 services: headers and member clashes (task 450, dated 2026-11-21)
 
-M5 task 450 writes header params and lists of enums, and checks the members of `Client` and each service for
+M5 task 450 writes header params, as a list of a declared open enum (task 450-E), refuses lists of declared closed enums, and checks the members of `Client` and each service for
 clashes. Read at the pinned SHAs:
 
 | Shape | Citation |
@@ -2441,12 +2441,26 @@ clashes. Read at the pinned SHAs:
 | A service's `Options` field beside its methods | H health.go:23 |
 
 - **The element of A's header list is an open enum.** `type AnthropicBeta = string` (A beta.go:41) over
-  `anyOf [string, enum]` (spec 15163-15166), which the SDK model types as a union, so A's own header is not
-  reproducible. *Dated 2026-11-21 (task 450 fix round 1, reversing the 2026-11-16 ruling):* a list of a declared closed enum,
-  `[]<Enum>`, is **refused**, in a header and in a JSON body: no pin in A@80df704 or H@8dd4897 shows one (the census
-  found 0 of 116 closed enums as list elements), and A's one declared-enum list is this open-enum alias. Open enums
-  (an alias plus constants: A's `AnthropicBeta` and `Model`) are follow-up 450-E; until it lands no header is
-  written, and the header plumbing (tag, loop, argument naming, `nil`) waits for it.
+  `anyOf [string, enum]` (spec 15163-15166), which the SDK model types as a union. *Dated 2026-11-21 (task 450 fix
+  round 1, reversing the 2026-11-16 ruling):* a list of a declared closed enum, `[]<Enum>`, is **refused**, in a header
+  and in a JSON body: no pin in A@80df704 or H@8dd4897 shows one (the census found 0 of 116 closed enums as list
+  elements), and A's one declared-enum list is this open-enum alias.
+- **Open enums (task 450-E, dated 2026-11-22).** A declared `anyOf [string, enum]` or `anyOf [string, const...]` is
+  written as A writes it, an alias, then its constants: `type AnthropicBeta = string`, a blank line, and a `const (`
+  block of `AnthropicBeta<Value> AnthropicBeta = "<value>"` rows (A beta.go:41-62, message.go:4036-4055). Read at A@80df704:
+  - **No `// Any of` line**, on the alias or on a constant. A has none.
+  - **Doc comment.** The model's description heads the alias (`Model`, message.go:4033-4035; `AnthropicBeta` has none). A
+    constant's description is not written (the spec describes each `Model` constant, 15498-15566; message.go:4038-4053 has no comment on any). A
+    deprecated constant is preceded by `// Deprecated: <message>`, wrapped like any comment, and starts its own run of
+    aligned rows (message.go:4054-4056).
+  - **Refused** (no pin): a `oneOf`, a nominal, nullable, non-string or formatted variant, a union with two string
+    variants or an enum and constants together, a deprecated member of an *enum* variant (A's only deprecation is on a
+    `const`; UNCONFIRMED for an enum member), and a bare `deprecated: true` with no message.
+  - **As a list element.** `[]<OpenEnum>` is written as a header (`Betas []AnthropicBeta`, A betafile.go:217): optional,
+    last in its struct, and the plumbing in the table above applies. In a JSON body it is **refused**: all 26 `[]AnthropicBeta`
+    in A's Go are headers, and the spec's 39 `AnthropicBeta` array uses sit under its 39 `anthropic-beta` header parameters.
+  - **As a field** (`Model Model json:"model,omitzero" api:"required"`, A message.go:3383, 9171) it is pinned, but no task
+    writes it yet; v2 refuses such a field, so a model using one is refused with the field named.
 - **Query beside a header** appears only on A's paginated `List` methods; that pagination leaves the argument name
   `params` is UNCONFIRMED.
 
@@ -2466,10 +2480,10 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
     `OfBetaMCPToolResultBlockContent`).
 
   So a union in a request stays refused.
-- **Header parameters.** A's only header is a list of one declared enum, so a scalar header has no pin; the method's
-  `WithHeaderAdd` loop is task 450's. *Dated 2026-11-21 (task 450, fix round 1):* every header is refused. The one
-  pinned shape, A's optional list of an open enum, waits for 450-E, and a list of a closed declared enum has no pin
-  (above).
+- **Header parameters.** A's only header is a list of one declared open enum, so a scalar header has no pin; the
+  method's `WithHeaderAdd` loop is task 450's. *Dated 2026-11-22 (task 450-E):* an optional list of a declared open
+  enum is written (above); every other header is refused, and so is a list of a closed declared enum and a list of an
+  open enum in a JSON body.
 - **A query parameter beside a body**, a query list or struct, and a query constant the SDK fills in.
 - **A nullable model, enum or list.** Only a doc comment names `param.NullStruct`.
 - **A list of enums or of nullable items**, inline objects, maps, and formats other than a multipart file's

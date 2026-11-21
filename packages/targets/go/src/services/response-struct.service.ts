@@ -128,6 +128,60 @@ export class ResponseStructService {
   }
 
   /**
+   * Writes a declared open enum model: an alias of `string`, then a `const` block of its values,
+   * each deprecated one under its `Deprecated:` comment; no `Any of` line, as A has none.
+   *
+   * @param definition - a declared open enum model v2 writes.
+   * @param context - the SDK model and its naming.
+   * @returns the declarations.
+   * @throws UnwritableSdkModelException when v2 does not write it (a missed shape).
+   */
+  renderOpenEnumModel(definition: IModelDefinition, context: IGoTypeContext): string {
+    const { name, description } = definition;
+    const enumType = this.goTypeService.toOpenEnum(definition, context);
+    const names =
+      enumType === null ? null : this.goTypeService.toEnumConstantNames(enumType, name, context);
+    if (enumType === null || names === null) {
+      throw new UnwritableSdkModelException(goTarget, `enum ${name}`, 'its values');
+    }
+    return [
+      ...(description === null ? [] : this.goSourceService.wrapComment(description, '')),
+      `type ${name} = string`,
+      '',
+      'const (',
+      ...this.goSourceService.renderStructFields(
+        names.map((constantName, index) => ({
+          description: this.toDeprecationComment(enumType.members[index]?.deprecation ?? null),
+          cells: [
+            constantName,
+            name,
+            `= ${JSON.stringify(String(enumType.members[index]?.value))}`,
+          ],
+        })),
+      ),
+      ')',
+    ].join('\n');
+  }
+
+  /**
+   * Lists the names a declared open enum model declares in the root package: its alias and its
+   * constants.
+   *
+   * @param definition - a declared open enum model v2 writes.
+   * @param context - the SDK model and its naming.
+   * @param source - what declares it, for the description.
+   * @returns the names.
+   */
+  listOpenEnumNames(
+    definition: IModelDefinition,
+    context: IGoTypeContext,
+    source: string,
+  ): IGoDeclaredName[] {
+    const enumType = this.goTypeService.toOpenEnum(definition, context);
+    return enumType === null ? [] : this.listEnumNames(definition.name, enumType, context, source);
+  }
+
+  /**
    * Lists the names a declared object model's response struct declares, for the name-clash check:
    * its type in the root package; its fields, `JSON`, `RawJSON`, `UnmarshalJSON` and (when requests
    * use it too) `ToParam` on the type; the `JSON` metadata struct's fields, one per field plus
@@ -305,6 +359,11 @@ export class ResponseStructService {
       ...this.goSourceService.alignColumns(rows, '\t'),
       ')',
     ].join('\n');
+  }
+
+  /** A deprecated constant's comment, `Deprecated:` and its message (A:message.go:4054@80df704). */
+  private toDeprecationComment(deprecation: string | null): string | null {
+    return deprecation === null ? null : `Deprecated: ${deprecation}`;
   }
 
   /** A response field: its name, type and tags, and its doc with an enum's values. */

@@ -24,6 +24,7 @@ import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
+import { ParamHeaderService } from './services/param-header.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
 import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
@@ -111,7 +112,11 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     goSourceService,
   );
-  const paramTypeService = new ParamTypeService(responseTypeService, goTypeService);
+  const paramTypeService = new ParamTypeService(
+    responseTypeService,
+    goTypeService,
+    new ParamHeaderService(responseTypeService),
+  );
   const paramStructService = new ParamStructService({
     paramTypeService,
     responseTypeService,
