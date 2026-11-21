@@ -1,9 +1,9 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when push mode cannot tell which mode owns a push: more than one merged pull request with
- * a preview comment came in as the pushed commit, or `GITHUB_REPOSITORY` is not set, so the pull
- * request cannot be looked up.
+ * Raised when push mode cannot tell which mode owns a push: a previewed merge came in with any other
+ * merged pull request or below the pushed tip, the event's `commits[]` may be truncated, or
+ * `GITHUB_REPOSITORY` is not set, so the pull requests cannot be looked up.
  *
  * @remarks
  * Exit `1`: the run ran and failed. Neither `merge` nor `build` runs, because picking one could

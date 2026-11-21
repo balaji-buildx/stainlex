@@ -218,6 +218,28 @@ describe('CommentModeService', () => {
     expect(comments[1]?.body).toContain('feat: add accounts.list');
   });
 
+  it('with preview_comment_author set, posts and updates that login’s comment and leaves github-actions[bot]’s alone', async () => {
+    api.authenticateAs('pat', 'release-bot');
+    await openPull('o');
+    const botComment = `<!-- ${previewCommentMarker} -->\nthe bot's`;
+    await fetch(`${api.origin}/repos/o/r/issues/1/comments`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer token' },
+      body: JSON.stringify({ body: botComment }),
+    });
+    writeDocument(JSON.stringify(buildComment()));
+    const environment = writeEvent(buildEvent('o'));
+    const inputs = createInputs({ github_token: 'pat', preview_comment_author: 'release-bot' });
+
+    expect(await service.run(inputs, environment)).toEqual({ diagnostics: [], error: null });
+    await service.run(inputs, environment);
+
+    const comments = api.listComments('o', 'r', 1);
+    expect(comments.map(({ user }) => user.login)).toEqual(['github-actions[bot]', 'release-bot']);
+    expect(comments[0]?.body).toBe(botComment);
+    expect(comments[1]?.body).toContain('feat: add accounts.list');
+  });
+
   it('refuses a run whose head repository names no owner, before any request', async () => {
     const run = buildEvent('o').workflow_run;
     writeDocument(JSON.stringify(buildComment()));
@@ -299,7 +321,16 @@ describe('CommentModeService', () => {
   it('raises one Action/InputNotUsed Note for every set input the comment mode does not use', async () => {
     const unused = honouredActionInputs
       .map(({ name }) => name)
-      .filter((name) => !['output_dir', 'github_token', 'fail_on', 'guess_config'].includes(name));
+      .filter(
+        (name) =>
+          ![
+            'output_dir',
+            'github_token',
+            'preview_comment_author',
+            'fail_on',
+            'guess_config',
+          ].includes(name),
+      );
     const values = Object.fromEntries(
       unused.map((name) => [
         name,

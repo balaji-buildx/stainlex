@@ -121,6 +121,13 @@ packages with a CI action that runs the local pipeline ([P8](../01-principles/pr
 
 GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actions/github-script` semantics are UNCONFIRMED. The acceptance criteria are unchanged.
 
+**Note (2026-11-21, M6 task 589 fix round 4, coordinator rulings).** This Note supersedes the 2026-11-16 Note on the push decision and the comment author.
+- `push` counts every merged pull request into the pushed branch whose merge the push carried, previewed or not. It runs `merge` only when the tip's own previewed pull request is the only one. No previewed one runs `build`. Any other mix raises `Action/PushMergesRefused`, naming every pull request in commit order and marking those not previewed, and runs neither mode.
+- `push` always looks up `after` along with `commits[]`, so the tip is found even when the list leaves it out. A push that lists no commit still looks nothing up and builds, so a reset back to an old merge never runs it again. A push that lists 2048 or more commits (the pinned `webhook-push` cap) may be truncated, so it raises `Action/PushMergesRefused` naming the truncation, before any request.
+- Known limitation: a direct commit, from no pull request, pushed below a previewed tip merge cannot be found by pull-request lookup, so it is folded into that merge.
+- A new optional input, `preview_comment_author`, names the login whose marked comment counts; unset, it is `github-actions[bot]`. Like `spec_url` it is stainlex-only: the upload action has no such input. Only `comment` and `push` read it; every other mode raises `Action/InputNotUsed` when it is set. It is never inferred from the token. The generated comment and push workflows both pass it from one value, and the two must agree: a mismatch makes `push` build instead of merging. UNCONFIRMED (no pinned read): that `GITHUB_TOKEN` comments as `github-actions[bot]`, that no user can register a `[bot]` login, and that an installation token cannot read its own login from `GET /user`.
+- For task 590: the commit messages `merge` reads from the preview comment are, for a fork's pull request, text the fork supplied, and the comment job's validation is the only gate on them.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),

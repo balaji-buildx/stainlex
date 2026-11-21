@@ -84,9 +84,13 @@ describe('PushModeService', () => {
   let merge: RecordingMergeRunner;
   let service: PushModeService;
 
-  /** The inputs the generated push workflow passes. */
-  function createInputs(): IActionInputs {
-    return actionInputService.readInputs({ INPUT_GITHUB_TOKEN: 'token', INPUT_OAS_PATH: 'o.yml' });
+  /** The inputs the generated push workflow passes, with `extra` set too. */
+  function createInputs(extra: NodeJS.ProcessEnv = {}): IActionInputs {
+    return actionInputService.readInputs({
+      INPUT_GITHUB_TOKEN: 'token',
+      INPUT_OAS_PATH: 'o.yml',
+      ...extra,
+    });
   }
 
   /** Writes a push event and returns the environment a runner would give the job. */
@@ -127,10 +131,17 @@ describe('PushModeService', () => {
     });
   }
 
-  /** Opens a pull request, merges it as `mergeCommit` and gives it the bot's preview comment. */
-  async function openPreviewedPull(head: string, mergeCommit = pushedCommit): Promise<number> {
+  /**
+   * Opens a pull request, merges it as `mergeCommit` and gives it a preview comment written with
+   * `token`: the bot's, unless another is given.
+   */
+  async function openPreviewedPull(
+    head: string,
+    mergeCommit = pushedCommit,
+    token = 'bot-token',
+  ): Promise<number> {
     const number = await openPull(head, 'main', mergeCommit);
-    await comment(number, `<!-- ${previewCommentMarker} -->\nthe preview`);
+    await comment(number, `<!-- ${previewCommentMarker} -->\nthe preview`, token);
     return number;
   }
 
@@ -191,8 +202,11 @@ describe('PushModeService', () => {
     expect(merge.calls).toEqual([]);
   });
 
-  it('runs build for a direct push, with no github_token for build to note as unused', async () => {
-    const outcome = await service.run(createInputs(), writeEvent());
+  it('runs build for a direct push, with neither of its own inputs for build to note as unused', async () => {
+    const outcome = await service.run(
+      createInputs({ INPUT_PREVIEW_COMMENT_AUTHOR: botLogin }),
+      writeEvent(),
+    );
 
     expect(outcome).toEqual(quietOutcome);
     expect(merge.calls).toEqual([]);
@@ -239,6 +253,65 @@ describe('PushModeService', () => {
     expect(outcome.error).toBeInstanceOf(PushModeRefusedException);
     expect(outcome.diagnostics[0]?.message).toContain(`#${String(number)}`);
     expect([build.calls, merge.calls]).toEqual([[], []]);
+  });
+
+  it('refuses a push carrying a merged pull request with no preview below a previewed tip, naming both, and runs neither mode', async () => {
+    const unpreviewed = await openPull('first', 'main', earlierCommit);
+    const tip = await openPreviewedPull('second', pushedCommit);
+
+    const outcome = await service.run(
+      createInputs(),
+      writeEvent(buildEvent([earlierCommit, pushedCommit])),
+    );
+
+    expect(outcome.error).toBeInstanceOf(PushModeRefusedException);
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/PushMergesRefused']);
+    expect(outcome.diagnostics[0]?.message).toContain(
+      `#${String(unpreviewed)} (not previewed), #${String(tip)}`,
+    );
+    expect([build.calls, merge.calls]).toEqual([[], []]);
+  });
+
+  it('looks up the pushed tip even when commits[] leaves it out, and runs merge for its previewed pull request', async () => {
+    const number = await openPreviewedPull('add-endpoint');
+
+    await service.run(createInputs(), writeEvent(buildEvent([earlierCommit])));
+
+    expect(merge.calls).toEqual([{ id: String(number), mergeCommit: pushedCommit }]);
+    expect(build.calls).toEqual([]);
+  });
+
+  it('refuses a push whose commits[] may be truncated (2048 or more), before any request, and runs neither mode', async () => {
+    const commits = Array.from({ length: 2048 }, (_value, index) =>
+      index.toString(16).padStart(40, '0'),
+    );
+
+    const outcome = await service.run(createInputs(), writeEvent(buildEvent(commits)));
+
+    expect(outcome.error).toBeInstanceOf(PushModeRefusedException);
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/PushMergesRefused']);
+    expect(outcome.diagnostics[0]?.message).toContain('2048');
+    expect(api.listRecordedRequests()).toEqual([]);
+    expect([build.calls, merge.calls]).toEqual([[], []]);
+  });
+
+  it('trusts only the preview_comment_author login when it is set', async () => {
+    api.authenticateAs('pat', 'release-bot');
+    const number = await openPreviewedPull('add-endpoint', pushedCommit, 'pat');
+    const inputs = createInputs({
+      INPUT_GITHUB_TOKEN: 'pat',
+      INPUT_PREVIEW_COMMENT_AUTHOR: 'release-bot',
+    });
+
+    await service.run(inputs, writeEvent());
+
+    expect(merge.calls).toEqual([{ id: String(number), mergeCommit: pushedCommit }]);
+    expect(build.calls).toEqual([]);
+
+    await service.run(createInputs(), writeEvent());
+
+    expect(merge.calls).toHaveLength(1);
+    expect(build.calls).toHaveLength(1);
   });
 
   it('refuses a merge it has no merge runner for, running no build', async () => {

@@ -27,6 +27,9 @@
 //   ceiling and the order it runs in). `contents: write` lets the pipeline push when the SDK
 //   branches live in this repository; pushing to a separate SDK repository needs a token with
 //   access to it (UNCONFIRMED).
+// - Both the comment and the push workflow pass `preview_comment_author` from one entry, so the login
+//   that writes the comment and the login push mode trusts can only be changed together. It is
+//   rendered explicitly, though it equals the input's default, so a user who swaps the token sees it.
 //
 // The event payload fields the action reads, and the two REST operations named above, are from the
 // pinned REST description (`github/rest-api-description` at `e4d3628f`). Everything below about how
@@ -47,6 +50,7 @@
 
 import { honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { sdkRepoConcurrencyGroupPrefix } from '../src/constants/build-mode.constant.ts';
+import { previewCommentAuthor } from '../src/constants/comment-mode.constant.ts';
 import {
   defaultPreviewDirectoryName,
   previewArtefactsDirectoryName,
@@ -67,6 +71,15 @@ const downloadDirectory = `\${{ runner.temp }}/${previewCommentArtefactName}`;
 
 /** The workflow's token, which the comment job passes to the download and the comment action. */
 const workflowToken = `\${{ secrets.GITHUB_TOKEN }}`;
+
+/**
+ * The `preview_comment_author` entry, the one value both the comment workflow (which writes the
+ * comment) and the push workflow (which trusts it) pass, so the two are always rendered together.
+ * A user who passes another token as `github_token` changes it to that token's login in both.
+ *
+ * @type {[string, string]}
+ */
+const previewCommentAuthorInput = ['preview_comment_author', previewCommentAuthor];
 
 /** Where a copied workflow names the published action. */
 const actionReference = (mode) => `<owner>/<repository>/${mode}@<ref>`;
@@ -186,6 +199,8 @@ function renderCommentWorkflow(header) {
     '# no document (`make_comment: false`) skips the download and the comment. UNCONFIRMED, not a',
     "# pinned read of GitHub's docs: the `workflow_run` trigger running from the default branch with a",
     "# token that can write, the `permissions` keys, and the actions' versions and inputs.",
+    "# `preview_comment_author` must match the push workflow's: change both if `github_token` is not",
+    '# the workflow token (that `GITHUB_TOKEN` comments as github-actions[bot] is UNCONFIRMED).',
     `name: ${JSON.stringify(previewCommentWorkflowName)}`,
     'on:',
     '  workflow_run:',
@@ -215,6 +230,7 @@ function renderCommentWorkflow(header) {
       [
         ['output_dir', downloadDirectory],
         ['github_token', workflowToken],
+        previewCommentAuthorInput,
       ],
       uploadedCondition,
     ),
@@ -238,7 +254,8 @@ function renderPushWorkflow(header) {
     '# repository the build pushes to, and `main` if your base branch differs. `queue: max` is meant',
     '# to keep every push waiting its turn; without it a newer push cancels a pending one. UNCONFIRMED,',
     "# not a pinned read of GitHub's docs: the `push.branches` filter, `concurrency` and `queue`, the",
-    "# `permissions` keys, and the actions' versions and inputs.",
+    "# `permissions` keys, and the actions' versions and inputs. `preview_comment_author` must match",
+    "# the comment workflow's: change both if `github_token` is not the workflow token.",
     `name: ${JSON.stringify(pushWorkflowName)}`,
     'on:',
     '  push:',
@@ -255,7 +272,10 @@ function renderPushWorkflow(header) {
     '    runs-on: ubuntu-latest',
     '    steps:',
     ...renderStep('actions/checkout@v4', [['fetch-depth', '2']]),
-    ...renderStep(actionReference('push'), [['github_token', workflowToken]]),
+    ...renderStep(actionReference('push'), [
+      ['github_token', workflowToken],
+      previewCommentAuthorInput,
+    ]),
     '',
   ].join('\n');
 }

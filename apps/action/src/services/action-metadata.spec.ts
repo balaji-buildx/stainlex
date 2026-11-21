@@ -96,4 +96,14 @@ describe('generate-action-metadata', () => {
       );
     });
   });
+
+  it('declares preview_comment_author as stainlex-only with no default, so a sub-action gets it only when the workflow sets it', () => {
+    const { distDirectory } = generate();
+
+    const metadata = readFileSync(join(distDirectory, 'action.yml'), 'utf8');
+    const declaration = metadata.slice(metadata.indexOf('  preview_comment_author:\n')).split('\n');
+    expect(declaration[1]).toMatch(/^ {4}description: ".*Stainlex-only.*"$/);
+    expect(declaration[2]).toBe('    required: false');
+    expect(declaration[3]).not.toMatch(/^ {4}default:/);
+  });
 });

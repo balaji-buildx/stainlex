@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { commentModeInputs } from '../constants/comment-mode.constant.js';
+import { commentModeInputs, previewCommentAuthor } from '../constants/comment-mode.constant.js';
 import { sdkRepoConcurrencyGroupPrefix } from '../constants/build-mode.constant.js';
 import {
   previewCommentArtefactName,
@@ -164,6 +164,7 @@ describe('the generated comment workflow', () => {
     expect(post?.with).toEqual({
       output_dir: download?.with?.path,
       github_token: toExpression('secrets.GITHUB_TOKEN'),
+      preview_comment_author: previewCommentAuthor,
     });
     expect(Object.keys(post?.with ?? {}).every((key) => commentModeInputs.includes(key))).toBe(
       true,
@@ -199,11 +200,22 @@ describe('the generated push workflow', () => {
     expect(checkout?.with?.ref).toBeUndefined();
     expect(Number(checkout?.with?.['fetch-depth'])).toBeGreaterThanOrEqual(2);
     expect(run?.uses).toBe('<owner>/<repository>/push@<ref>');
-    expect(run?.with).toEqual({ github_token: toExpression('secrets.GITHUB_TOKEN') });
+    expect(run?.with).toEqual({
+      github_token: toExpression('secrets.GITHUB_TOKEN'),
+      preview_comment_author: previewCommentAuthor,
+    });
   });
 });
 
 describe('the generated workflows together', () => {
+  it('name the same preview_comment_author in the comment workflow that writes the comment and the push workflow that trusts it', () => {
+    const [, , post] = listSteps(comment);
+    const [, run] = listSteps(push);
+
+    expect(post?.with?.preview_comment_author).toBe(previewCommentAuthor);
+    expect(run?.with?.preview_comment_author).toBe(post?.with?.preview_comment_author);
+  });
+
   it('give each event exactly one owning workflow: one owns the push, and no merge runs on a closed pull request', () => {
     const owners = [preview, comment, push].flatMap((workflow) =>
       Object.entries(workflow.on).flatMap(([event, trigger]) =>
