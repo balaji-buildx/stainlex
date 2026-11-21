@@ -4,7 +4,11 @@ import { join } from 'node:path';
 
 import type { ISkippableTargetConfig, ITargetsConfig } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
-import { generatedBranch, type IProductionCloneRequest } from '@stainlex/repo';
+import {
+  generatedBranch,
+  type IntegrationChainService,
+  type IProductionCloneRequest,
+} from '@stainlex/repo';
 
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IIntegrationClone } from '../interfaces/i-integration-clone.js';
@@ -44,7 +48,8 @@ export class IntegrationService {
    *
    * @param inputs - the write-targets stage's inputs, whose output paths are the clones.
    * @param flags - `--push`: push the branches that moved to `origin` after each target,
-   *   fast-forward only; `--resume`: a conflict review still open fails the run.
+   *   fast-forward only; `--resume`: a conflict review still open fails the run; `reviewHost`: the
+   *   forge that holds the conflict review, else the local host.
    * @param collector - receives the build's findings, one `Repo/KeepFileKept` note per kept path,
    *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
@@ -55,17 +60,28 @@ export class IntegrationService {
    */
   async integrate(
     inputs: ITargetBuildInputs,
-    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming'>,
+    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming' | 'reviewHost'>,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-integrate-'));
     try {
-      const clones = await this.prepareClones(inputs, scratchRoot.replaceAll('\\', '/'));
+      const integrationChainService = this.parts.createIntegrationChainService(flags.reviewHost);
+      const clones = await this.prepareClones(
+        inputs,
+        scratchRoot.replaceAll('\\', '/'),
+        integrationChainService,
+      );
       const built = await this.parts.targetBuildService.buildTargets(
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
         collector,
       );
-      return await this.commitBuilt(built, { ...flags, inputs, clones, collector });
+      return await this.commitBuilt(built, {
+        ...flags,
+        inputs,
+        clones,
+        integrationChainService,
+        collector,
+      });
     } catch (error) {
       if (error instanceof DomainException) {
         return { writtenTargets: [], failedTargets: [], error };
@@ -81,6 +97,7 @@ export class IntegrationService {
    *
    * @param inputs - the stage's inputs.
    * @param scratchRoot - the run's scratch root, POSIX.
+   * @param integrationChainService - the run's merge chain.
    * @returns each one's clone, scratch path, `production_repo`, `keep_files` and integrated branch.
    *   A target without an output path is left out: the build stage reports it as a missing output
    *   path.
@@ -89,6 +106,7 @@ export class IntegrationService {
   private async prepareClones(
     inputs: ITargetBuildInputs,
     scratchRoot: string,
+    integrationChainService: IntegrationChainService,
   ): Promise<IIntegrationClone[]> {
     const clones: IIntegrationClone[] = [];
     for (const { target, outputPath } of this.listTargets(inputs)) {
@@ -103,8 +121,7 @@ export class IntegrationService {
         ...cloneRequest,
         scratchPath: `${scratchRoot}/${target}`,
         keepFiles: targetBlock?.keep_files ?? [],
-        integratedBranch:
-          await this.parts.integrationChainService.prepareIntegratedBranch(cloneRequest),
+        integratedBranch: await integrationChainService.prepareIntegratedBranch(cloneRequest),
       });
     }
     return clones;
@@ -246,7 +263,7 @@ export class IntegrationService {
       },
       run.collector,
     );
-    return this.parts.integrationChainService.integrate(
+    return run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
         target: clone.target,

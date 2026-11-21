@@ -14,17 +14,7 @@ export const sdkRepoConcurrencyGroupPrefix = 'stainlex-sdk-repo';
 
 /**
  * The inputs build mode uses beyond `sharedModeInputs`; every other honoured input that is set
- * raises `Action/InputNotUsed` (L1, P1).
+ * raises `Action/InputNotUsed` (L1, P1). `github_token` opens the conflict review's pull request
+ * (task 586-F); the push itself uses the checkout's own git credentials.
  */
-export const buildModeInputs: readonly string[] = ['config_path', 'oas_path'];
-
-/**
- * Why build mode does not use an input, where the generic Note would mislead: `--push` runs git,
- * which uses the checkout's own credentials, and the token is never written into git config.
- */
-export const buildModeUnusedInputReasons: ReadonlyMap<string, string> = new Map([
-  [
-    'github_token',
-    "`github_token` is not used by build mode: the push uses the checkout's own git credentials.",
-  ],
-]);
+export const buildModeInputs: readonly string[] = ['config_path', 'oas_path', 'github_token'];

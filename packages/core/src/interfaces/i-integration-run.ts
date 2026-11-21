@@ -1,4 +1,5 @@
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import type { IntegrationChainService } from '@stainlex/repo';
 
 import type { IIntegrationClone } from './i-integration-clone.js';
 import type { ITargetBuildInputs } from './i-target-build-inputs.js';
@@ -15,6 +16,8 @@ export interface IIntegrationRun {
   readonly isPushing: boolean;
   /** `--resume`: a conflict review that is still open fails the run instead of pausing it. */
   readonly isResuming: boolean;
+  /** The merge chain of this run, whose conflict review is on the run's forge or the local host. */
+  readonly integrationChainService: IntegrationChainService;
   /** Receives the `Repo/KeepFileKept` notes and the merge chain's `Repo/*` diagnostics. */
   readonly collector: DiagnosticCollector;
 }

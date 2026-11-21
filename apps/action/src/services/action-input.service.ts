@@ -1,10 +1,20 @@
 import { basename, dirname } from 'node:path';
 
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { hostedServiceActionInputs } from '@stainlex/repo';
+import {
+  hostedServiceActionInputs,
+  type IGithubHostSettings,
+  type IGitlabHostSettings,
+} from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
-import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
+import {
+  gitlabApiUrlVariable,
+  gitlabCiVariable,
+  gitlabInputVariablePrefix,
+  gitlabTokenVariable,
+} from '../constants/gitlab-ci.constant.js';
+import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -153,6 +163,51 @@ export class ActionInputService {
    */
   isGitlabCi(environment: NodeJS.ProcessEnv): boolean {
     return environment[gitlabCiVariable] === 'true';
+  }
+
+  /**
+   * The settings of the GitHub host a mode opens pull requests through: the repository that runs
+   * the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the REST API's
+   * base URL from `GITHUB_API_URL` when it is set.
+   *
+   * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
+   * @param inputs - the inputs read by {@link readInputs}.
+   * @param environment - the process environment.
+   * @returns the settings for `GithubGitHost`.
+   */
+  toGithubHostSettings(
+    repository: string,
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): IGithubHostSettings {
+    const [owner = '', name = ''] = repository.split('/');
+    const apiBaseUrl = environment[apiUrlVariable];
+    return {
+      owner,
+      repository: name,
+      tokenInput: inputs.values.get('github_token'),
+      environmentToken: environment[tokenVariable],
+      ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
+    };
+  }
+
+  /**
+   * The settings of the GitLab host a mode opens merge requests through: the project that runs the
+   * job, the `GITLAB_TOKEN` variable alone (a CI job token is not used, 593), and the REST API's
+   * base URL from `CI_API_V4_URL` when it is set.
+   *
+   * @param projectPath - the project's full path, as `CI_PROJECT_PATH` holds it.
+   * @param environment - the process environment.
+   * @returns the settings for `GitlabReviewRequestHost`.
+   */
+  toGitlabHostSettings(projectPath: string, environment: NodeJS.ProcessEnv): IGitlabHostSettings {
+    const apiBaseUrl = environment[gitlabApiUrlVariable];
+    return {
+      projectPath,
+      tokenInput: undefined,
+      environmentToken: environment[gitlabTokenVariable],
+      ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
+    };
   }
 
   /**

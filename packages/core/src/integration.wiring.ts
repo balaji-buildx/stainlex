@@ -7,6 +7,7 @@ import {
   GitBranchService,
   GitRepositoryService,
   IntegrationChainService,
+  type IReviewRequestHost,
   LocalGitHost,
   MergeChainService,
   mergeGrammarSources,
@@ -27,15 +28,16 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param wiring - the runner, the target build, the shipped targets and the version.
  * @returns the integration service.
  * @remarks
- * The review host is `LocalGitHost` until the GitHub adapter lands (task 568). Its printed lines
- * are dropped, because core writes nothing to stdout (`--format json` must stay parseable): the
- * branches and the local route reach the user through `Repo/ConflictPrOpened` instead.
+ * The review host is the forge a build request carries (the action's `build` mode, task 586-F),
+ * else `LocalGitHost`, which is the CLI's. The local host's printed lines are dropped, because core
+ * writes nothing to stdout (`--format json` must stay parseable): the branches and the local route
+ * reach the user through `Repo/ConflictPrOpened` instead.
  */
 export function createIntegrationService(wiring: IIntegrationWiring): IntegrationService {
   const gitRepositoryService = new GitRepositoryService(wiring.runner, gitExecutable);
   const generatedBranchService = new GeneratedBranchService(wiring.runner, gitExecutable);
   const gitBranchService = new GitBranchService(wiring.runner, gitExecutable);
-  const reviewHost = new LocalGitHost(() => undefined);
+  const localReviewHost = new LocalGitHost(() => undefined);
   return new IntegrationService({
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
@@ -46,25 +48,26 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       gitRepositoryService,
       generatedBranchService,
     ),
-    integrationChainService: new IntegrationChainService(
-      {
-        git: gitRepositoryService,
-        branches: gitBranchService,
-        generatedBranchService,
-        mergeChain: new MergeChainService(gitRepositoryService),
-        invariant: new CustomCodeInvariantService(gitRepositoryService),
-        conflictReview: new ConflictReviewService(
-          gitRepositoryService,
-          gitBranchService,
-          reviewHost,
+    createIntegrationChainService: (reviewHost?: IReviewRequestHost) =>
+      new IntegrationChainService(
+        {
+          git: gitRepositoryService,
+          branches: gitBranchService,
+          generatedBranchService,
+          mergeChain: new MergeChainService(gitRepositoryService),
+          invariant: new CustomCodeInvariantService(gitRepositoryService),
+          conflictReview: new ConflictReviewService(
+            gitRepositoryService,
+            gitBranchService,
+            reviewHost ?? localReviewHost,
+          ),
+        },
+        new ConflictResolutionService(
+          mergeGrammarSources,
+          new ToolchainService(new EnvService()),
+          wiring.runner,
         ),
-      },
-      new ConflictResolutionService(
-        mergeGrammarSources,
-        new ToolchainService(new EnvService()),
-        wiring.runner,
       ),
-    ),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,
   });

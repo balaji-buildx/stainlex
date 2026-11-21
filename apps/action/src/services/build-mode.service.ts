@@ -1,14 +1,21 @@
 import { readFile } from 'node:fs/promises';
 
 import type { IStainlexCore } from '@stainlex/core';
-import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@stainlex/repo';
-
 import {
-  buildModeInputs,
-  buildModeUnusedInputReasons,
-  eventPathVariable,
-} from '../constants/build-mode.constant.js';
-import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
+  configHashTrailerKey,
+  GithubGitHost,
+  GitlabReviewRequestHost,
+  generatorTrailerKey,
+  type IReviewRequestHost,
+  specHashTrailerKey,
+} from '@stainlex/repo';
+
+import { buildModeInputs, eventPathVariable } from '../constants/build-mode.constant.js';
+import {
+  gitlabCommitMessageVariable,
+  gitlabProjectPathVariable,
+} from '../constants/gitlab-ci.constant.js';
+import { repositoryVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
@@ -21,7 +28,8 @@ const generatedCommitTrailerKeys = [generatorTrailerKey, specHashTrailerKey, con
 
 /**
  * The action's `build` mode (F40; M6 design §3.2.9): on a push, runs `stainlex build --integrate
- * --push`, so the build is committed onto `generated`, integrated and pushed.
+ * --push`, so the build is committed onto `generated`, integrated and pushed. A conflict opens its
+ * review request on the forge the job runs in: GitHub, or GitLab under GitLab CI (task 586-F).
  */
 export class BuildModeService implements IActionModeRunner {
   /**
@@ -56,6 +64,7 @@ export class BuildModeService implements IActionModeRunner {
     if (headCommitMessage !== null && this.isGeneratedCommitMessage(headCommitMessage)) {
       return { diagnostics: [], error: null };
     }
+    const reviewHost = this.resolveReviewHost(inputs, environment);
     const outcome = await this.stainlexCore.build({
       startDirectory: this.startDirectory,
       configOverride: inputs.values.get('config_path') ?? null,
@@ -67,19 +76,39 @@ export class BuildModeService implements IActionModeRunner {
       isIntegrating: true,
       isPushing: true,
       isResuming: false,
+      ...(reviewHost === undefined ? {} : { reviewHost }),
     });
     return {
       diagnostics: [
-        ...this.actionInputService.toUnusedInputNotes(
-          inputs,
-          ActionMode.build,
-          buildModeInputs,
-          buildModeUnusedInputReasons,
-        ),
+        ...this.actionInputService.toUnusedInputNotes(inputs, ActionMode.build, buildModeInputs),
         ...outcome.diagnostics,
       ],
       error: outcome.error,
     };
+  }
+
+  /**
+   * Picks the forge the conflict review opens its request on: GitLab under GitLab CI, else GitHub
+   * where the workflow names its repository, else none, which leaves the review on local branches.
+   *
+   * @returns the forge's host, or `undefined` when no forge is configured.
+   */
+  private resolveReviewHost(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): IReviewRequestHost | undefined {
+    if (this.actionInputService.isGitlabCi(environment)) {
+      const projectPath = environment[gitlabProjectPathVariable] ?? '';
+      return new GitlabReviewRequestHost(
+        this.actionInputService.toGitlabHostSettings(projectPath, environment),
+      );
+    }
+    const repository = environment[repositoryVariable] ?? '';
+    return repository === ''
+      ? undefined
+      : new GithubGitHost(
+          this.actionInputService.toGithubHostSettings(repository, inputs, environment),
+        );
   }
 
   private resolveSpecOverrides(inputs: IActionInputs): readonly string[] {

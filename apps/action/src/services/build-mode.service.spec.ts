@@ -4,7 +4,13 @@ import { join } from 'node:path';
 
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@stainlex/repo';
+import {
+  configHashTrailerKey,
+  generatorTrailerKey,
+  GithubGitHost,
+  GitlabReviewRequestHost,
+  specHashTrailerKey,
+} from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
@@ -200,13 +206,32 @@ describe('BuildModeService', () => {
     expect(outcome.diagnostics).toEqual([]);
   });
 
-  it("says github_token is not used, because the push uses the checkout's git credentials", async () => {
+  it('uses github_token, so it raises no Note', async () => {
     const outcome = await service.run(createInputs({ github_token: 'ghs_secret' }), {});
 
-    expect(outcome.diagnostics).toHaveLength(1);
-    expect(outcome.diagnostics[0]?.message).toContain('`github_token` is not used by build mode');
-    expect(outcome.diagnostics[0]?.message).toContain("checkout's own git credentials");
-    expect(JSON.stringify(outcome.diagnostics)).not.toContain('ghs_secret');
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('passes no review host when neither GitHub nor GitLab CI is configured, so the CLI keeps the local host', async () => {
+    await service.run(createInputs(), {});
+
+    expect(core.requests[0]).not.toHaveProperty('reviewHost');
+  });
+
+  it('passes the GitHub host when the workflow names its repository', async () => {
+    await service.run(createInputs({ github_token: 't' }), { GITHUB_REPOSITORY: 'acme/acme-sdk' });
+
+    expect(core.requests[0]?.reviewHost).toBeInstanceOf(GithubGitHost);
+  });
+
+  it('passes the GitLab host under GitLab CI, even when GITHUB_REPOSITORY is set', async () => {
+    await service.run(createInputs(), {
+      GITLAB_CI: 'true',
+      CI_PROJECT_PATH: 'acme/acme-sdk',
+      GITHUB_REPOSITORY: 'acme/acme-sdk',
+    });
+
+    expect(core.requests[0]?.reviewHost).toBeInstanceOf(GitlabReviewRequestHost);
   });
 
   it('hands back the diagnostics and the error of a build that stopped, so both are reported', async () => {
