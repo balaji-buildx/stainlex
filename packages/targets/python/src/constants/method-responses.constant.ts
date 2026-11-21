@@ -85,8 +85,9 @@ export function findResponseAliasName(method: IMethodModel): string | null {
  * part an object cannot merge, and at most one composed model. The class lives in
  * `types/<snake name>.py`, extends the composed model (`O types/current_time_retrieve_response.py:9,26@b90fe1f`,
  * `ResponseWrapper`; every OneBusAway response) or `BaseModel` when it composes none
- * (`A types/beta/skill_create_response.py:10@40155da`, the inferred `<Resource><Method>Response`
- * name), and the method returns it (`O resources/current_time.py:17,51,58@b90fe1f`). Two composed
+ * (`H types/workspaces/peer_chat_response.py:8@9be4f05`, an inline object of the pinned honcho spec
+ * `d0fe5dad`, the non-streaming branch of `peers.chat`, `cast_to` at `H resources/workspaces/peers/peers.py:282`;
+ * `A types/beta/skill_create_response.py:10@40155da` corroborates), and the method returns it (`O resources/current_time.py:17,51,58@b90fe1f`). Two composed
  * models, which a class would extend together, are refused (UNCONFIRMED): no pinned SDK shows one.
  *
  * @param method - the method.

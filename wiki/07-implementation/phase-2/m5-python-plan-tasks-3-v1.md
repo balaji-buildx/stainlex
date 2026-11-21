@@ -181,7 +181,7 @@ declared model`. Commit: `feat(target-python): the remaining non-model responses
 
 *Done, 2026-11-21.* An inline-object response of properties composing at most one model is the class
 `<responseTypeName>` in its own `types/` module, extending the composed model (`O types/current_time_retrieve_response.py:26`)
-or `BaseModel` (`A types/beta/skill_create_response.py:10`); the method returns it and `api.md` links it. A date param is
+or `BaseModel` (`H types/workspaces/peer_chat_response.py:8@9be4f05`, task 477 review); the method returns it and `api.md` links it. A date param is
 `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]`, the `datetime` module imported whole, and
 `Union[str, date]` in the signature (`O types/schedule_for_stop_retrieve_params.py:5,15`, `resources/schedule_for_stop.py:6,51`).
 O's 26 response rows and 2 date rows are gone from the ledger; O keeps only `sent beside its scheme` (task 478).

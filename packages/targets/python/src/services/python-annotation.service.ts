@@ -73,7 +73,7 @@ const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format=
  *
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
- * format in a model, a file in a model, an inline object with no nested name, an object with no properties, a list of any
+ * format in a model or inside an inline object or map of a param (task 477 review I1), a file in a model, an inline object with no nested name, an object with no properties, a list of any
  * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
  */
 export class PythonAnnotationService {
@@ -323,13 +323,17 @@ export class PythonAnnotationService {
     );
   }
 
-  /** An object: its nested class, or `Dict[str, T]` for a map. */
+  /**
+   * An object: its nested class, or `Dict[str, T]` for a map. One holding a date is refused on every
+   * side, as a declared model's params twin is: no pinned SDK shows a date below a top-level field.
+   */
   private toObjectAnnotation(
     type: IObjectTypeReference,
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
-    if (type.composedModels.length > 0 || type.unmergedTypes.length > 0) {
-      return this.refuse(scope, 'an inline composition');
+    const refusal = this.findObjectRefusal(type);
+    if (refusal !== null) {
+      return this.refuse(scope, refusal);
     }
     const hasProperties = type.properties.length > 0;
     if (!hasProperties && type.additionalProperties !== null) {
@@ -346,6 +350,20 @@ export class PythonAnnotationService {
       this.pythonNamingService.toNestedTypeName(type.nestedName),
       scope,
     );
+  }
+
+  /**
+   * Says why an object is refused before its shape is read: an inline composition, or a date it
+   * holds (see `toObjectAnnotation`).
+   *
+   * @param type - the object.
+   * @returns the reason, or `null` when neither applies.
+   */
+  private findObjectRefusal(type: IObjectTypeReference): string | null {
+    if (type.composedModels.length > 0 || type.unmergedTypes.length > 0) {
+      return 'an inline composition';
+    }
+    return this.holdsDate(type) ? 'a string of the date format' : null;
   }
 
   /**

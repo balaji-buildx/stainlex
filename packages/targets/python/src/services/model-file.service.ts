@@ -167,7 +167,8 @@ export class ModelFileService {
   /**
    * What an inline-object response's class extends: the one model it composes, imported from its
    * module (`O types/current_time_retrieve_response.py:9,26@b90fe1f`), else `BaseModel`
-   * (`A types/beta/skill_create_response.py:10@40155da`).
+   * (`H types/workspaces/peer_chat_response.py:8@9be4f05`; `A types/beta/skill_create_response.py:10@40155da`
+   * corroborates).
    *
    * @throws UnwritableSdkModelException for a composed model that is no written object model, which
    *   no class can extend (UNCONFIRMED: no pinned SDK composes one into a response).

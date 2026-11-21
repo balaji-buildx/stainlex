@@ -1,6 +1,7 @@
 import {
   type IMethodModel,
   type IParameterModel,
+  type IPropertyModel,
   type ISdkModel,
   ModelWireUse,
   TypeReferenceKind,
@@ -81,6 +82,20 @@ function requireParameter(method: IMethodModel, wireName: string): IParameterMod
   return parameter;
 }
 
+/**
+ * Reads the first property of O's `ResponseWrapper`, a template for a property of another type.
+ *
+ * @param model - the O SDK model.
+ * @returns the property.
+ */
+function requireTextProperty(model: ISdkModel): IPropertyModel {
+  const [text] = modelFileService.mapModelsByName(model).get('ResponseWrapper')?.properties ?? [];
+  if (text === undefined) {
+    throw new Error('O declares ResponseWrapper with properties');
+  }
+  return text;
+}
+
 describe('date-format parameters, as O writes them (M5a task 477)', () => {
   let oneBusAway: ISdkModel;
 
@@ -145,6 +160,48 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
 
     expect(reason).toBe('a string of the date format');
   });
+
+  it.each(['an inline object', 'a map'])(
+    'refuses a date inside %s param, as on a declared model params twin (UNCONFIRMED: no pinned SDK shows a date below a top-level field)',
+    (shape) => {
+      const method = requireMethod(oneBusAway, 'schedule_for_stop');
+      const date = requireParameter(method, 'date');
+      const day = { ...requireTextProperty(oneBusAway), wireName: 'day', type: date.type };
+      const isMap = shape === 'a map';
+      const holder: IParameterModel = {
+        ...date,
+        type: {
+          kind: TypeReferenceKind.object,
+          properties: isMap ? [] : [day],
+          additionalProperties: isMap ? date.type : null,
+          isClosed: false,
+          composedModels: [],
+          unmergedTypes: [],
+          objectConstraints: null,
+          isNullable: false,
+          isEmptyObject: false,
+          nestedName: { parentNames: ['ScheduleForStopRetrieveParams'], name: 'date' },
+          hasArraySuffix: false,
+          namingOverrides: [],
+        },
+      };
+      const parameters = method.parameters.map((parameter) =>
+        parameter === date ? holder : parameter,
+      );
+      let reason = 'written';
+      try {
+        paramsFileService.buildParamsModule(
+          { ...method, parameters },
+          ['types'],
+          modelFileService.mapModelsByName(oneBusAway),
+        );
+      } catch (error) {
+        reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);
+      }
+
+      expect(reason).toBe('a string of the date format');
+    },
+  );
 
   it('refuses a date beside a date-time in one params module, where the datetime class would shadow the module (UNCONFIRMED: no pinned module has both)', () => {
     const method = requireMethod(oneBusAway, 'schedule_for_stop');

@@ -133,13 +133,16 @@ ruling ON-70. O now has one refusal, `sent beside its scheme` (task 478); every 
   most one composed model (`findResponseClassName`), is the class `<responseTypeName>` in
   `types/<snake name>.py`, re-exported from `types/__init__.py`. It extends the model it composes, imported from its
   module (`O types/current_time_retrieve_response.py:9,26`, `ResponseWrapper` from `.shared.response_wrapper`), or
-  `BaseModel` when it composes none (`A types/beta/skill_create_response.py:10@40155da`, the inferred
-  `<Resource><Method>Response` name). Its inline objects are classes before it and `__all__` lists them after it, as
+  `BaseModel` when it composes none (`H types/workspaces/peer_chat_response.py:8@9be4f05`, an inline object of the
+  pinned honcho spec `d0fe5dad`: the non-streaming branch of `peers.chat`, `cast_to=PeerChatResponse` at
+  `H resources/workspaces/peers/peers.py:282`, linked at `H api.md:44`; `A types/beta/skill_create_response.py:10@40155da`,
+  an inferred `<Resource><Method>Response` name, corroborates; task 477 review m1). Its inline objects are classes before it and `__all__` lists them after it, as
   in a declared model's module, with no `from __future__` line. The method returns it and passes it as `cast_to`
   (`O resources/current_time.py:17,51,58`); `api.md` links it to its module (`O api.md:65`). A declared model whose
   module a response class takes is refused (`a module name a method response has`, the reason the response aliases of
   task 436 now share). The spec is `python-object-responses.spec.ts`: all 28 O inline-object responses (the 26
-  refused rows and the two date-format methods') are compared with the pinned modules.
+  refused rows and the two date-format methods') are compared with the pinned modules class by class, each class's
+  lines as a multiset (task 477 review m2).
 - **Date params.** A `date` string is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a
   params module, which imports the `datetime` module whole (`O types/schedule_for_stop_retrieve_params.py:5,15`), and
   `Union[str, date]` in the method's signature, `date` imported from `datetime` (`O resources/schedule_for_stop.py:6,51`).
@@ -153,16 +156,18 @@ Re-owned on F22 (no pinned Python SDK shows them), each a refusal:
   model that is no object model (`a response composing <Model>, which is no written object model`);
 - an inline-object response of no properties, or with a map of other properties, or nullable (still `a response that
   is not a declared model`);
-- a date in a declared model, on both its sides, its params twin included, and in a response class (still `a string
-  of the date format`);
+- a date in a declared model, on both its sides, its params twin included, in a response class, and inside an inline
+  object or a map of a param (still `a string of the date format`; the last added by the task 477 review, I1);
 - a module that would import both the `datetime` module and the name `datetime` from it, as a date param beside a
   date-time param would (`the datetime module beside the name datetime imported from datetime, which no pinned SDK
   shows`).
 
-**Gaps left (no owner).**
-- Field order: 14 of the 28 response modules order a class's fields (and so its nested classes) differently from O,
-  the ordering gap task 476's fix round 2 found for keyword arguments (O sorts within each required/optional group,
-  with `id` first). The spec compares those modules' lines as sets.
+**Gaps left.**
+- Field order: 12 of the 28 response modules order a class's fields (and so its nested classes) differently from O
+  (O sorts within each required/optional group, with `id` first); two more differ only by acronym spelling. This is
+  the standing decision of [python output observed v1-3](../03-stainless-reference/python-output-observed-v1-3.md),
+  task 409 update item 7: the field order conflicts across the SDKs, so the writer keeps spec order (UNCONFIRMED).
+  The spec compares each class's lines as a multiset (task 477 review m3).
 - Acronyms in type names: O writes `StopIDsForAgencyListResponse`, `RouteIDsForAgencyListResponse` and
   `…NearbyStopID` where stainlex writes `StopIds…`, `RouteIds…` and `…NearbyStopId`; the module names agree. This is
   the type-name side of the acronym gap task 481 owns for module names.
