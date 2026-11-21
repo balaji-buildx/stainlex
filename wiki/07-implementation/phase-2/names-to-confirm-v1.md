@@ -325,5 +325,6 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `actionInputInvalid` | exception code | 585 | none | An action input is invalid (class `ActionInputInvalidException`; proposed, not created yet) |
 | `initConfigExists` (exit 2), `initConfigInvalid` (exit 1) | exception codes | 609 | none | `init` refuses to overwrite; the config is invalid |
 | `adoptionRepositoryUnsafe`, `adoptionWorkspaceUnavailable`, `gitFileTooLong` | exception codes | 618, 620 | none | `adopt` safety, workspace and file-size refusals |
+| `adoptionPublicDrift` (exit 1), `adoptionConflictBranches` (exit 2) | exception codes | 622 | none | `adopt` step 5 refusals: public-surface drift; Stainless merge-conflict branches still present |
 | `sent outside a header`, `a max_retries request default` | refusal reasons | 435 | none | Python client-core refusal texts |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |
