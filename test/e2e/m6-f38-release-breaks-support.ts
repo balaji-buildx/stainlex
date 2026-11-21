@@ -19,8 +19,26 @@ import { git } from './m6-f38-release-support.js';
 const acmeFixtureDirectory = join(repositoryRoot, 'test/fixtures/acme/m0');
 const breakingSdkFixtureDirectory = join(repositoryRoot, 'test/fixtures/breaking/sdk-repo');
 
-/** The reason every acknowledgement of the rename gives. */
-export const acknowledgedReason = 'renamed on purpose';
+/** The locations of every break renaming `Account` to `Customer` causes in the acme TypeScript SDK. */
+export const renameBreakSymbols: readonly string[] = [
+  'typescript:Acme.Accounts#create',
+  'typescript:Acme.Accounts#retrieve',
+  'typescript:Acme.Accounts.Customer',
+  'typescript:Acme.Customer',
+  'typescript:Acme.accounts.create',
+  'typescript:Acme.accounts.retrieve',
+];
+
+/**
+ * The reason acknowledging one break gives; distinct per symbol, so a reason found in an output names its break.
+ *
+ * @param symbol - a break's `<target>:<symbol>` location.
+ * @returns the reason.
+ */
+export const acknowledgedReasonFor = (symbol: string): string => `renamed on purpose (${symbol})`;
+
+/** The reason the blanket baseline-test acknowledgement gives. */
+const baselineReason = 'renamed on purpose';
 
 /**
  * Every break renaming `Account` to `Customer` causes in the acme TypeScript SDK, acknowledged with a
@@ -29,14 +47,11 @@ export const acknowledgedReason = 'renamed on purpose';
 const acknowledgeRename = `diagnostics:
   ignored:
     Breaking/SurfaceChanged:
-      - { location: 'typescript:Acme.Accounts#create', reason: ${acknowledgedReason} }
-      - { location: 'typescript:Acme.Accounts#retrieve', reason: ${acknowledgedReason} }
-      - { location: 'typescript:Acme.Accounts.Customer', reason: ${acknowledgedReason} }
-      - { location: 'typescript:Acme.Customer', reason: ${acknowledgedReason} }
-      - { location: 'typescript:Acme.accounts.create', reason: ${acknowledgedReason} }
-      - { location: 'typescript:Acme.accounts.retrieve', reason: ${acknowledgedReason} }
+${renameBreakSymbols
+  .map((symbol) => `      - { location: '${symbol}', reason: '${acknowledgedReasonFor(symbol)}' }`)
+  .join('\n')}
     Breaking/BaselineTestFailed:
-      - { reason: ${acknowledgedReason} }
+      - { reason: '${baselineReason}' }
 `;
 
 /**

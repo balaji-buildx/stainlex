@@ -177,7 +177,7 @@ describe('ReleasePullRequestService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('a detected break on a fix commit bumps major from 1.0.0, leaving the changelog input as written', async () => {
+  it('a detected break on a fix commit bumps major at or above 1.0.0, leaving the changelog input as written', async () => {
     const breaks = [{ symbol: 'go:Client.Messages.New', reason: null }];
 
     const plan = await service.planPullRequest(

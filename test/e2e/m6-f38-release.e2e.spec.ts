@@ -22,10 +22,11 @@ import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import type { IF38ReleaseServices } from './interfaces/i-f38-release-services.js';
 import type { IF38SdkHistory } from './interfaces/i-f38-sdk-history.js';
 import {
-  acknowledgedReason,
+  acknowledgedReasonFor,
   buildAcmeTypescript,
   readSuppressionRules,
   renameAcknowledged,
+  renameBreakSymbols,
   runAcknowledgedDiff,
   toAcknowledgements,
 } from './m6-f38-release-breaks-support.js';
@@ -317,23 +318,21 @@ describe('F38 and F41 release acceptance, end to end (M6b task 578)', () => {
 
         const plan = await keepReleasePullRequest(history, services, collector, { breaks });
 
-        const footer = `BREAKING CHANGE: typescript:Acme.Customer: ${acknowledgedReason}`;
+        const commitMessage = git(history.clonePath, ['log', '-1', '--format=%B', 'next']);
+        const changelog = readPlannedFile(plan, 'CHANGELOG.md');
+        const body = api.listPulls('o', 'r')[0]?.body;
         expect(build.exitCode).toBe(0);
         expect(build.report.diagnostics).toEqual([]);
-        expect(git(history.clonePath, ['log', '-1', '--format=%B', 'next'])).toContain(footer);
         expect(breaks.length).toBeGreaterThan(0);
-        expect(breaks.every(({ reason }) => reason === acknowledgedReason)).toBe(true);
+        expect(breaks.map(({ symbol }) => symbol).sort()).toEqual([...renameBreakSymbols].sort());
         expect(plan?.version).toBe('2.0.0');
-        expect(api.listPulls('o', 'r')[0]?.body).toContain(
-          `* \`typescript:Acme.Customer\`: ${acknowledgedReason}`,
-        );
-        // One note per breaking commit, from its first `BREAKING CHANGE` footer (task 573).
-        expect(readPlannedFile(plan, 'CHANGELOG.md')).toContain(
-          `### ⚠ BREAKING CHANGES
-
-* **api:** typescript:Acme.Accounts#create: ${acknowledgedReason}
-`,
-        );
+        for (const { symbol, reason } of breaks) {
+          expect(reason).toBe(acknowledgedReasonFor(symbol));
+          expect(commitMessage).toContain(`BREAKING CHANGE: ${symbol}: ${reason}`);
+          expect(body).toContain(`* \`${symbol}\`: ${reason}`);
+          // One note per `BREAKING CHANGE` footer, as the pinned oracle keeps every note.
+          expect(changelog).toContain(`* **api:** ${symbol}: ${reason}`);
+        }
       },
       testTimeoutMs * 2,
     );

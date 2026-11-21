@@ -218,6 +218,25 @@ describe('ChangelogWriterService', () => {
     );
   });
 
+  it('writes one note per BREAKING CHANGE footer of a commit', () => {
+    const written = service.writeSection(
+      release([
+        commit({
+          description: 'rename it',
+          isBreaking: true,
+          footers: [
+            { key: 'BREAKING CHANGE', value: 'first gone' },
+            { key: 'Reviewed-by', value: 'someone' },
+            { key: 'BREAKING-CHANGE', value: 'second gone' },
+          ],
+        }),
+      ]),
+    );
+
+    expect(written).toContain('### ⚠ BREAKING CHANGES\n\n* first gone\n* second gone\n');
+    expect(written).not.toContain('someone');
+  });
+
   it('lists a hidden breaking commit in the list only, never in a group', () => {
     const written = service.writeSection(
       release([commit({ type: 'ci', isBreaking: true, description: 'new runner' })]),

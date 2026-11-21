@@ -7,6 +7,9 @@ phase: 2
 depends_on: [F20, F35]
 stainless_keys: [codeflow.detect_breaking_changes]
 open_in_later_phase:
+  - criterion: Acceptance 3 in the product path, a detected break turns the release PR into the next major
+    owner: 591
+    reason: the service and its e2e on the scripted API are built (task 578); the action's `release` mode does not call `detectBreaks` until 591 wires it
   - criterion: Where results go, the preview PR comment and the Studio build view
     owner: F40, F43
     reason: the F40 action (M6b) and the Studio (F43) consume `stainlex diff --breaking`; neither is built
@@ -196,7 +199,9 @@ them and, from `1.0.0`, bumps major for them ([F38](f38-versioning-and-release.m
 listing it, on the scripted GitHub API) and 5 (an acknowledged break passes `diff --breaking`, and its
 reason reaches the `BREAKING CHANGE` footer, the PR body and `CHANGELOG.md`) on TypeScript. Stainlex-own,
 UNCONFIRMED: only the surface diff runs in release mode, not the baseline compile check, which needs the
-target's toolchain. Wiring the service into the action's `release` mode is task 591's.
+target's toolchain. Acceptance 3 stays open in the front matter, dated 2026-11-21: the e2e drives the services directly, and
+the release-mode wiring lands in task 591, which must also raise a Warning naming a target with no surface
+reader and saying detection did not run, never passing no breaks as if it had.
 
 ---
 
