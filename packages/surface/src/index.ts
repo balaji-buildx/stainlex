@@ -60,6 +60,7 @@ export { identifyDeclaration } from './services/surface-declaration.js';
 export { pairByKey, SurfaceDiffService } from './services/surface-diff.service.js';
 export { extractSurface } from './services/surface-extractor.js';
 export { describeSurfaceChange } from './services/surface-change-text.js';
+export { buildSurfaceBreakDiagnostic } from './services/surface-break-diagnostic.js';
 export { compareOrdinal, describeTypeText } from './services/surface-type-text.js';
 export { TypeScriptCompatibilityRules } from './services/typescript.compatibility-rules.js';
 export { TypeScriptSurfaceReader } from './services/typescript.surface-reader.js';
