@@ -19,7 +19,9 @@ const petStoreConfig = fileURLToPath(
 const configModule: IConfigModule = createConfigModule(
   createSourcePositionsModule().yamlSourceService,
 );
-const { migrationClassificationService } = createMigrateModule(configModule, exportCheckParts);
+const { migrationClassificationService } = createMigrateModule(configModule, exportCheckParts, {
+  now: (): Date => new Date(0),
+});
 
 /** Classifies a config file's keys and the given extensions, through the real config pipeline. */
 function classifyFile(path: string, extensionNames: readonly string[]): IMigrationClassification {

@@ -2,7 +2,7 @@ import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type { IOpenapiModule } from '@stainlex/openapi';
 import type { SdkModelBuilderService } from '@stainlex/sdk-model';
-import type { IWriterKitModule } from '@stainlex/writer-kit';
+import type { IClock, IWriterKitModule } from '@stainlex/writer-kit';
 
 import type { ChildProcessService } from '../services/child-process.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
@@ -29,4 +29,6 @@ export interface IPipelineParts {
   workspaceRelativePathService: WorkspaceRelativePathService;
   /** The stainlex version stamped into the output. */
   generatorVersion: string;
+  /** The only source of time; `adopt` ages release PRs by it. */
+  clock: IClock;
 }
