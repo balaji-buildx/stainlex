@@ -41,9 +41,24 @@ const layout: IAdoptionLayout = {
   stlcCrossCheckLine: null,
 };
 
+/** The lines of G0's client below the one the drift changes, far enough apart for a separate hunk. */
+const clientTail =
+  'export const d = 4;\nexport const e = 5;\nexport const f = 6;\nexport const g = 7;\n';
+
+/**
+ * Writes the client with a marker after its second line, the one the drift changes.
+ *
+ * @param marker - appended to `b`'s line; empty for G0's own line.
+ * @param tail - the lines below.
+ * @returns the file's text.
+ */
+function writeClient(marker: string, tail = clientTail): string {
+  return `export const a = 1;\nexport const b = 2;${marker}\nexport const c = 3;\n${tail}`;
+}
+
 /** G0's files: a generated client, a version file listed in `extra-files`, and the manifest. */
 const generatedFiles: Readonly<Record<string, string>> = {
-  'src/client.ts': 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\n',
+  'src/client.ts': writeClient(''),
   'src/version.ts': "export const VERSION = '1.0.0';\n",
   'package.json': '{\n  "name": "acme",\n  "version": "1.0.0",\n  "dependencies": {}\n}\n',
 };
@@ -185,7 +200,7 @@ afterAll(() => {
 
 describe('AdoptionInvariantService', () => {
   const drift = {
-    'src/client.ts': 'export const a = 1;\nexport const b = 2; // stainlex\nexport const c = 3;\n',
+    'src/client.ts': writeClient(' // stainlex'),
   };
   const custom = { [customFile]: 'export const custom = 1;\nexport const other = 2;\n' };
 
@@ -279,8 +294,7 @@ describe('AdoptionInvariantService', () => {
 
   it('exempts a mismatch on a path resolved in the adoption conflict PR', async () => {
     const adoption = createAdoption('resolved', custom, drift, {
-      'src/client.ts':
-        'export const a = 1;\nexport const b = 2; // resolved\nexport const c = 3;\n',
+      'src/client.ts': writeClient(' // resolved'),
     });
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
@@ -291,6 +305,26 @@ describe('AdoptionInvariantService', () => {
 
     expect(collector.list()).toEqual([]);
     expect(outcome?.isHeld).toBe(true);
+  });
+
+  it('raises for an extra hunk away from D on a resolved path', async () => {
+    const adoption = createAdoption('resolved-extra', custom, drift, {
+      'src/client.ts': writeClient(' // resolved', clientTail.replace('g = 7', 'g = 70')),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const outcome = await verify(
+      { ...adoption, integration: { ...adoption.integration, resolvedPaths: ['src/client.ts'] } },
+      collector,
+    );
+
+    expect(collector.list().map((diagnostic) => diagnostic.code)).toEqual([
+      'Adoption/CustomCodeChanged',
+    ]);
+    expect(outcome).toMatchObject({ isHeld: false, driftMismatchPaths: ['src/client.ts'] });
+    const { clonePath, integration } = adoption;
+    expect(git(clonePath, 'rev-parse', 'generated')).toBe(integration.baseGenerated);
+    expect(git(clonePath, 'rev-parse', 'next')).toBe(integration.baseIntegrated);
   });
 
   it('defers to the conflict review when D did not apply, raising nothing', async () => {
