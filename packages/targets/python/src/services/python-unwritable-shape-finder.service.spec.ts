@@ -832,14 +832,14 @@ describe('PythonUnwritableShapeFinder: Python identifier clashes (tasks 475 and 
   it('refuses a parameter named like an imported helper its method body calls (476-S)', async () => {
     for (const name of ['maybe_transform', 'make_request_options', 'cast']) {
       expect(await changeRetrieve(renameParameter(name))).toEqual([
-        `method accounts.retrieve: parameter account_id: the name ${name}, which the generated method body already uses for an imported helper`,
+        `method accounts.retrieve: parameter account_id: the name ${name}, which the generated code already binds for an imported helper or local`,
       ]);
     }
   });
 
   it("refuses a resource named like an imported helper its wrapper class's body calls (476-S)", async () => {
     const reason =
-      'the name to_raw_response_wrapper, which the generated method body already uses for an imported helper';
+      'the name to_raw_response_wrapper, which the generated code already binds for an imported helper or local';
 
     expect(await renameResource('top', 'to_raw_response_wrapper')).toEqual([
       `resource to_raw_response_wrapper: ${reason}`,
@@ -849,8 +849,18 @@ describe('PythonUnwritableShapeFinder: Python identifier clashes (tasks 475 and 
     ]);
   });
 
-  it('writes a method named like an imported helper: its class attribute shadows no module name (476-S)', async () => {
-    expect(await changeRetrieve((method) => ({ ...method, name: 'maybe_transform' }))).toEqual([]);
+  it("refuses a method named like a helper its class body's defaults and decorators evaluate (476-S)", async () => {
+    for (const name of ['not_given', 'omit', 'cached_property', 'required_args', 'overload']) {
+      expect(await changeRetrieve((method) => ({ ...method, name }))).toEqual([
+        `method accounts.${name}: the name ${name}, which the generated code already binds for an imported helper or local`,
+      ]);
+    }
+  });
+
+  it("refuses a parameter named like the multipart body's extracted_files local (476-S)", async () => {
+    expect(await changeRetrieve(renameParameter('extracted_files'))).toEqual([
+      'method accounts.retrieve: parameter account_id: the name extracted_files, which the generated code already binds for an imported helper or local',
+    ]);
   });
 
   it('refuses a parameter named like its own params module (476-S)', async () => {

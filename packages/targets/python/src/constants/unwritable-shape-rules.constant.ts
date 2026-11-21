@@ -263,10 +263,9 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
  * that name, which one definition would silently replace (P1), or when it is `self`, which a
  * parameter cannot take beside the method's own (`def __init__(self, self: ...)` does not parse). No
  * pinned Python SDK shows either renamed, so both are refused (tasks 475 and 476 fix round 3). A
- * parameter, or a resource's name where it is a wrapper `__init__` parameter, also clashes when the
- * body that follows calls a name of that spelling: an imported helper (`bodyBoundNames`) or the
- * method's params module (`IPythonNameScope.paramsModuleName`), which the parameter would shadow
- * (task 476-S).
+ * name of any scope also clashes when it is one the generated module binds (`bodyBoundNames`), and a
+ * parameter when it is its method's params module (`IPythonNameScope.paramsModuleName`), which the
+ * name would shadow or be shadowed by (task 476-S).
  *
  * @param name - the name, as Python writes it.
  * @param scope - where it lands.
@@ -287,8 +286,8 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
       reason: `a leading underscore, which the ${scope.owner}'s private members take`,
     },
     {
-      isRefused: scope.isParameter && bodyBoundNames.includes(name),
-      reason: `the name ${name}, which the generated method body already uses for an imported helper`,
+      isRefused: bodyBoundNames.includes(name),
+      reason: `the name ${name}, which the generated code already binds for an imported helper or local`,
     },
     {
       isRefused: scope.paramsModuleName === name,

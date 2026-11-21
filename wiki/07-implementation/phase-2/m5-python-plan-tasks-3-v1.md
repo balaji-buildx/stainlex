@@ -176,7 +176,7 @@ method named like a sub-resource).
 Fix round 3 (2026-11-21) adds one identifier-clash check over every resource, method and parameter name: refused are
 a name a resource-class or client member has, a leading underscore on a resource or method, a resource or parameter
 named `self`, and a `types/` module named like the package beside it (`f22-python-surface.md`, fix round 3 note).
-Follow-up 476-S (2026-11-22) refuses a parameter or wrapper-parameter resource named like an imported helper a body calls, and a 
+Follow-up 476-S (2026-11-22) refuses a method, resource or parameter named like a name the generated module binds (an imported helper, a class-scope default or decorator, `extracted_files`), and a
 parameter named like its method's params module (`f22-python-surface.md`, 2026-11-22 update).
 
 ### Task 477: responses that are not declared models (S)
