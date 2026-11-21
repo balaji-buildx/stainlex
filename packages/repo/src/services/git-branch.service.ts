@@ -361,14 +361,16 @@ export class GitBranchService {
   }
 
   /**
-   * Reads where a remote has a branch now, with `ls-remote`.
+   * Reads where a remote has a branch now, with `ls-remote`: unlike a remote-tracking ref, never
+   * stale after the remote deleted the branch, and it fetches no object.
    *
    * @param repositoryPath - the repository's working directory.
    * @param remote - the remote's name.
    * @param branch - the branch's name.
    * @returns its tip, or `null` when the remote has no such branch.
+   * @throws GitCommandFailedException when git cannot run or the remote cannot be read.
    */
-  private async readRemoteTip(
+  async readRemoteTip(
     repositoryPath: string,
     remote: string,
     branch: string,
