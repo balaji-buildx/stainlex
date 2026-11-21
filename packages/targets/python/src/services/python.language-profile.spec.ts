@@ -1,9 +1,16 @@
+import { fileURLToPath } from 'node:url';
+
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { ArtefactKind, ReadmeSectionKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
+
+/** The writer's sub-resource fixture (task 475). */
+const subresourcesFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/target-python/subresources/', import.meta.url),
+);
 
 describe('PythonLanguageProfile', () => {
   const profile = createTestPythonModule().pythonWriter.languageProfile;
@@ -96,28 +103,31 @@ describe('PythonLanguageProfile', () => {
   });
 
   it('writes the api.md Types fence, wrapped past 100 characters, and a method line', () => {
-    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', ['Card'])).toEqual([
+    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', ['Card'], model)).toEqual([
       '```python',
       'from acme.types import Card',
       '```',
     ]);
-    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', [])).toEqual([]);
+    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', [], model)).toEqual([]);
     const longNames = [
       'AReallyLongTypeNameOne',
       'AReallyLongTypeNameTwo',
       'AReallyLongTypeNameThree',
       'AReallyLongTypeNameFour',
     ];
-    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', longNames)).toEqual([
+    expect(profile.renderApiMdTypes('src/acme/resources/cards.py', longNames, model)).toEqual([
       '```python',
       'from acme.types import (',
       ...longNames.map((name) => `    ${name},`),
       ')',
       '```',
     ]);
-    expect(() => profile.renderApiMdTypes('types/cards.py', ['Card'])).toThrow(
+    expect(() => profile.renderApiMdTypes('types/cards.py', ['Card'], model)).toThrow(
       UnwritableSdkModelException,
     );
+    expect(() =>
+      profile.renderApiMdTypes('src/acme/resources/nowhere.py', ['Card'], model),
+    ).toThrow('api.md names the types of a written resource');
     const [method] = model.resources.flatMap(({ methods }) => methods);
     if (method === undefined) {
       throw new Error('the skeleton fixture lost its methods');
@@ -130,6 +140,53 @@ describe('PythonLanguageProfile', () => {
       ),
     ).toBe(
       '- <code title="get /cards/{card_id}">client.cards.<a href="./src/acme/resources/cards.py">retrieve</a>(card_id) -> <a href="./src/acme/types/card.py">Card</a></code>',
+    );
+    expect(() =>
+      profile.renderApiMdMethodLine(
+        { ...method, paramsTypeName: 'CardRetrieveParams' },
+        { clientPath: 'client.cards', filePath: 'src/acme/resources/nowhere.py' },
+        model,
+      ),
+    ).toThrow('api.md names the types of a written resource');
+  });
+
+  it("imports a sub-resource's api.md types from its types package and links its params there (task 475; I api.md:20,25@12b6674)", async () => {
+    const subresources = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const cards = subresources.resources[0]?.subresources[0];
+    const [create] = cards?.methods ?? [];
+    if (create === undefined) {
+      throw new Error('the sub-resource fixture has accounts.cards.create');
+    }
+
+    expect(
+      profile.renderApiMdTypes(
+        'src/acme/resources/classifications/universal.py',
+        ['Classification'],
+        subresources,
+      ),
+    ).toEqual([
+      '```python',
+      'from acme.types.classifications.universal import Classification',
+      '```',
+    ]);
+    expect(
+      profile.renderApiMdTypes(
+        'src/acme/resources/accounts/cards/cards.py',
+        ['Card'],
+        subresources,
+      ),
+    ).toEqual(['```python', 'from acme.types.accounts import Card', '```']);
+    expect(
+      profile.renderApiMdMethodLine(
+        create,
+        {
+          clientPath: 'client.accounts.cards',
+          filePath: 'src/acme/resources/accounts/cards/cards.py',
+        },
+        subresources,
+      ),
+    ).toBe(
+      '- <code title="post /accounts/{account_id}/cards">client.accounts.cards.<a href="./src/acme/resources/accounts/cards/cards.py">create</a>(account_id, \\*\\*<a href="src/acme/types/accounts/card_create_params.py">params</a>) -> <a href="./src/acme/types/accounts/card.py">Card</a></code>',
     );
   });
 });

@@ -81,3 +81,42 @@ export function findResponseAliasName(method: IMethodModel): string | null {
   }
   return responseTypeName;
 }
+
+/**
+ * Says whether a method's response is JSON, read whole: not streamed and not enveloped.
+ *
+ * @param method - the method.
+ * @returns `true` for a plain JSON response.
+ */
+function isPlainJsonResponse(method: IMethodModel): boolean {
+  return (
+    method.responseKind === ResponseKind.json &&
+    method.streaming === null &&
+    method.responseEnvelopeProperty === null
+  );
+}
+
+/**
+ * Finds the Python type of a plain JSON response that is a scalar a pinned SDK writes: `object` for
+ * one of no schema (`H resources/workspaces/webhooks.py:108,135@9be4f05`), `str` for a string of no
+ * format (`P resources/files.py:339,363@5e36cd3`, async `:693,717`). Any other scalar is refused
+ * (`ResourceMethodPartsService`).
+ *
+ * @param method - the method.
+ * @returns the type, or `null` for any other response.
+ */
+export function findScalarResponseText(method: IMethodModel): string | null {
+  const { responseType } = method;
+  if (!isPlainJsonResponse(method) || responseType?.kind !== TypeReferenceKind.primitive) {
+    return null;
+  }
+  const isPlainString =
+    responseType.primitive === PrimitiveKind.string && responseType.format === null;
+  if (responseType.isNullable) {
+    return null;
+  }
+  if (isPlainString) {
+    return 'str';
+  }
+  return responseType.primitive === PrimitiveKind.unknown ? 'object' : null;
+}

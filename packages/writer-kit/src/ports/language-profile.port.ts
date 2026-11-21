@@ -273,9 +273,11 @@ export interface ILanguageProfile {
    *
    * @param filePath - the file that declares the types, relative to the SDK's root.
    * @param typeNames - the types' names, in declaration order.
+   * @param model - the SDK model, for a target whose types are not in the file `filePath` names
+   *   (Python's are in a `types/` package of the resource's).
    * @returns the list's lines, in the target's form; none when there is no type.
    */
-  renderApiMdTypes(filePath: string, typeNames: readonly string[]): string[];
+  renderApiMdTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[];
   /**
    * Renders the entry of one HTTP method in `api.md`: the call as the SDK writes it, linked to the
    * file that holds it, and what it resolves to (F34).

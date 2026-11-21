@@ -6,13 +6,14 @@ import {
   PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
@@ -57,27 +58,29 @@ export class ParamsFileService {
    * @returns the modules, unformatted and without headers.
    */
   buildParamsModules(
-    resources: readonly IWrittenResource[],
+    resources: readonly IPythonResourceLocation[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IPythonTypeModule[] {
-    return resources
-      .flatMap(({ resource }) =>
-        this.parts.pythonLayoutService.listWrittenMethods(resource.methods),
-      )
-      .filter(({ paramsTypeName, aliasOf }) => paramsTypeName !== null && aliasOf === null)
-      .map((method) => this.buildParamsModule(method, modelsByName));
+    return resources.flatMap(({ resource, typesDirectory }) =>
+      this.parts.pythonLayoutService
+        .listWrittenMethods(resource.methods)
+        .filter(({ paramsTypeName, aliasOf }) => paramsTypeName !== null && aliasOf === null)
+        .map((method) => this.buildParamsModule(method, typesDirectory, modelsByName)),
+    );
   }
 
   /**
    * Builds one method's params module.
    *
    * @param method - a method with a params type.
+   * @param typesDirectory - the `types/` package of the method's resource.
    * @param modelsByName - the written models.
    * @returns the module.
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
   buildParamsModule(
     method: IMethodModel,
+    typesDirectory: readonly string[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = {
@@ -97,7 +100,7 @@ export class ParamsFileService {
         : this.toStreamingBody(typeName, discriminator, fields, scope);
     return this.parts.typesModuleService.assembleModule({
       ...body,
-      modulePath: this.parts.pythonLayoutService.toMethodParamsModulePath(typeName),
+      modulePath: this.parts.pythonLayoutService.toMethodParamsModulePath(typesDirectory, typeName),
       hasFutureAnnotations: true,
     });
   }

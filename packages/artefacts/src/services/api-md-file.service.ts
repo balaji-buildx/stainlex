@@ -79,6 +79,7 @@ export class ApiMdFileService {
           this.languageProfile
             .listWrittenModels(resourcePath, model)
             .map(({ name: typeName }) => typeName),
+          model,
         ),
         methodLines: [],
       };
@@ -101,6 +102,7 @@ export class ApiMdFileService {
         typeLines: this.languageProfile.renderApiMdTypes(
           location.filePath,
           this.listTypeNames(location, model),
+          model,
         ),
         methodLines: this.apiMdMethodLineService.listLocationLines(location, model),
       }));

@@ -356,9 +356,9 @@ export class ResourceMethodService {
     parts: IResourceMethodParts,
     stream: IResourceStreamParts | null,
   ): IPythonAnnotation {
-    const { paramsModuleName, paramsTypeName, keywordArguments } = parts;
+    const { paramsModuleImport, paramsTypeName, keywordArguments } = parts;
     const isAsync = this.isAwaited(parts);
-    if (keywordArguments.length === 0 || paramsModuleName === null || paramsTypeName === null) {
+    if (keywordArguments.length === 0 || paramsModuleImport === null || paramsTypeName === null) {
       return { text: '', imports: [] };
     }
     const entries = keywordArguments
@@ -367,14 +367,14 @@ export class ResourceMethodService {
     const transformed = parts.upload === null ? `{${entries}}` : 'body';
     const paramsType =
       stream === null
-        ? `${paramsModuleName}.${paramsTypeName}`
-        : `${paramsModuleName}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${paramsModuleName}.${stream.nonStreamingParamsTypeName}`;
+        ? `${paramsModuleImport.name}.${paramsTypeName}`
+        : `${paramsModuleImport.name}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${paramsModuleImport.name}.${stream.nonStreamingParamsTypeName}`;
     const transformName = isAsync ? 'await async_maybe_transform' : 'maybe_transform';
     return {
       text: `${transformName}(${transformed}, ${paramsType})`,
       imports: [
         isAsync ? pythonImports.asyncMaybeTransform : pythonImports.maybeTransform,
-        { module: 'types', name: paramsModuleName, isPackageModule: true },
+        paramsModuleImport,
       ],
     };
   }

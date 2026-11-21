@@ -332,6 +332,7 @@ describe('TestValueMatchService (T8b)', () => {
       name: 'Thing',
       specPointer: null,
       resourcePath: [],
+      isStandaloneApi: false,
       nonObjectType: null,
       description: null,
       aliasOf: null,
