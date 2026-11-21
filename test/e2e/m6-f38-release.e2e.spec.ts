@@ -200,7 +200,7 @@ describe('F38 and F41 release acceptance, end to end (M6b task 578)', () => {
       services = createReleaseServices(api, clockAt(replayed.date));
       const history = createSdkHistory(
         join(scratchRoot, 'f38-4'),
-        replayed.release.previousVersion,
+        replayed.release.previousVersion ?? '',
         null,
       );
       const hashes = replayed.release.commits.map((commit) =>
