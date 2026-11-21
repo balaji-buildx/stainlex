@@ -145,6 +145,18 @@ refused, no pinned SDK showing any of them renamed:
 The client's resource properties and their wrapper properties name a resource by its last Python segment and import it
 from its per-segment package path, and `api.md`'s positional arguments read `listWrittenParameters`.
 
+**Update, 2026-11-22 (task 476-S).** The same check refuses a name that would shadow an identifier a generated body
+calls, so the body would call the parameter. No pinned SDK shows either renamed (UNCONFIRMED), so both are refused:
+- a parameter, or a resource whose name is a wrapper `__init__` parameter, named like an imported helper the body
+  calls (`the name maybe_transform, which the generated method body already uses for an imported helper`): the
+  names are read from `pythonImports` (`constants/body-bound-names.constant.ts`), every runtime name written as a
+  snake_case identifier plus `cast`, so they follow the writer's imports (`maybe_transform`, `make_request_options`,
+  `path_template`, `to_raw_response_wrapper` and its siblings; `O resources/agency.py:11-21@b90fe1f`). A method of such
+  a name is written: it is a class attribute, which shadows no module name inside another method's body;
+- a parameter named like its method's own params module (`the name card_create_params, which the generated method
+  body already uses for its params module`), which the body reads as `card_create_params.CardCreateParams`.
+`httpx`, bound by `import httpx` but used only in a signature's annotation, is not refused.
+
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
