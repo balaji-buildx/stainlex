@@ -91,3 +91,4 @@ export { AdoptionRevertConflictException } from './exceptions/adoption-revert-co
 export { adoptionRevertTrailerKey } from './constants/adoption-rollback.constant.js';
 export type { IAdoptionRollbackState } from './interfaces/i-adoption-rollback-state.js';
 export { AdoptionRevertBranchTakenException } from './exceptions/adoption-revert-branch-taken.exception.js';
+export { AdoptionAlreadyRevertedException } from './exceptions/adoption-already-reverted.exception.js';

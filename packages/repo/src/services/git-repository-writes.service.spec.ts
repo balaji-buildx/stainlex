@@ -6,6 +6,7 @@ import { join, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
+import { RevertStatus } from '../enums/revert-status.enum.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
@@ -127,6 +128,9 @@ describe('GitRepositoryService writes', () => {
       picked = commitFiles(repositoryPath, [['a.txt', 'ONE\n']], 'adopt');
       git(repositoryPath, ['branch', 'later']);
       git(repositoryPath, ['branch', 'clash']);
+      git(repositoryPath, ['branch', 'undone']);
+      git(repositoryPath, ['checkout', '--quiet', 'undone']);
+      commitFiles(repositoryPath, [['a.txt', 'one\n']], 'undoes adopt by hand');
       git(repositoryPath, ['checkout', '--quiet', 'later']);
       commitFiles(repositoryPath, [['b.txt', 'TWO\n']], 'custom after adopt');
       git(repositoryPath, ['checkout', '--quiet', 'clash']);
@@ -138,13 +142,16 @@ describe('GitRepositoryService writes', () => {
       const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
       const laterTip = git(repositoryPath, ['rev-parse', 'later']);
 
-      const reverted = await service.revertCommit(repositoryPath, 'later', picked, {
+      const outcome = await service.revertCommit(repositoryPath, 'later', picked, {
         text: 'chore(internal): revert',
         trailers: [],
       });
 
-      expect(reverted).toBe(git(repositoryPath, ['rev-parse', 'later']));
-      expect(git(repositoryPath, ['rev-parse', `${reverted ?? ''}^`])).toBe(laterTip);
+      expect(outcome).toEqual({
+        status: RevertStatus.reverted,
+        commit: git(repositoryPath, ['rev-parse', 'later']),
+      });
+      expect(git(repositoryPath, ['rev-parse', `${outcome.commit ?? ''}^`])).toBe(laterTip);
       expect(git(repositoryPath, ['show', 'later:a.txt'])).toBe('one');
       expect(git(repositoryPath, ['show', 'later:b.txt'])).toBe('TWO');
       expect(git(repositoryPath, ['log', '-1', '--format=%s', 'later'])).toBe(
@@ -153,17 +160,20 @@ describe('GitRepositoryService writes', () => {
       expect(git(repositoryPath, ['worktree', 'list'])).not.toContain('\n');
     });
 
-    it('returns null and moves nothing when the inverse conflicts', async () => {
+    it.each([
+      ['conflicts', 'clash', RevertStatus.conflicted],
+      ['is already absent from the branch', 'undone', RevertStatus.nothingToRevert],
+    ])('commits nothing and moves nothing when the inverse %s', async (_case, branch, status) => {
       const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
-      const clashTip = git(repositoryPath, ['rev-parse', 'clash']);
+      const tip = git(repositoryPath, ['rev-parse', branch]);
 
-      const reverted = await service.revertCommit(repositoryPath, 'clash', picked, {
+      const outcome = await service.revertCommit(repositoryPath, branch, picked, {
         text: 'chore(internal): revert',
         trailers: [],
       });
 
-      expect(reverted).toBeNull();
-      expect(git(repositoryPath, ['rev-parse', 'clash'])).toBe(clashTip);
+      expect(outcome).toEqual({ status, commit: null });
+      expect(git(repositoryPath, ['rev-parse', branch])).toBe(tip);
       expect(git(repositoryPath, ['worktree', 'list'])).not.toContain('\n');
     });
   });

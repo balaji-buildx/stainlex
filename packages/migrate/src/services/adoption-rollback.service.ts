@@ -2,6 +2,8 @@ import {
   generatedBranch,
   type IGitCommitMessage,
   type IReviewRequest,
+  type IRevertOutcome,
+  RevertStatus,
   ReviewRequestState,
 } from '@stainlex/repo';
 
@@ -10,6 +12,7 @@ import {
   adoptionRevertSubject,
   adoptionRevertTrailerKey,
 } from '../constants/adoption-rollback.constant.js';
+import { AdoptionAlreadyRevertedException } from '../exceptions/adoption-already-reverted.exception.js';
 import { AdoptionRevertBranchTakenException } from '../exceptions/adoption-revert-branch-taken.exception.js';
 import { AdoptionRevertConflictException } from '../exceptions/adoption-revert-conflict.exception.js';
 import type { IAdoptionRollback } from '../interfaces/i-adoption-rollback.js';
@@ -179,16 +182,17 @@ export class AdoptionRollbackService {
   }
 
   /**
-   * Creates the revert branch at the integrated tip and commits N1's revert on it; on a conflict,
-   * deletes the branch again and refuses.
+   * Creates the revert branch at the integrated tip and commits N1's revert on it. Whenever no
+   * revert is committed, the branch is deleted again, so no later run reads it as foreign.
    *
    * @param request - the clone and the integrated branch.
    * @param remoteIntegrated - the remote integrated tip.
    * @param adoptedIntegrated - N1.
    * @returns the revert commit.
    * @throws AdoptionRevertConflictException when the revert conflicts.
-   * @throws GitCommandFailedException when the revert fails otherwise, such as nothing left to
-   *   revert; the branch is deleted again in every case.
+   * @throws AdoptionAlreadyRevertedException when N1's change is already gone from the branch.
+   * @throws GitCommandFailedException when the revert fails otherwise. That error is kept even if
+   *   the branch's cleanup fails too: the cleanup failure becomes its `cause` (when it has none).
    */
   private async commitIntegratedRevert(
     request: IAdoptionRollbackRequest,
@@ -201,26 +205,33 @@ export class AdoptionRollbackService {
     await gitBranchService.updateBranches(repositoryPath, [
       { branch, expectedTip: null, target: remoteIntegrated },
     ]);
-    let reverted: string | null = null;
+    const deleteBranch = (): Promise<void> =>
+      gitBranchService.updateBranches(repositoryPath, [
+        { branch, expectedTip: remoteIntegrated, target: null },
+      ]);
+    let outcome: IRevertOutcome;
     try {
-      reverted = await gitRepositoryService.revertCommit(
+      outcome = await gitRepositoryService.revertCommit(
         repositoryPath,
         branch,
         adoptedIntegrated,
         this.buildRevertMessage(adoptedIntegrated),
       );
-    } finally {
-      // A conflict or any failure leaves no branch behind for the next run to read as foreign.
-      if (reverted === null) {
-        await gitBranchService.updateBranches(repositoryPath, [
-          { branch, expectedTip: remoteIntegrated, target: null },
-        ]);
-      }
+    } catch (failure) {
+      await deleteBranch().catch((cleanupFailure: unknown) => {
+        if (failure instanceof Error && failure.cause === undefined) {
+          failure.cause = cleanupFailure;
+        }
+      });
+      throw failure;
     }
-    if (reverted === null) {
-      throw new AdoptionRevertConflictException(adoptedIntegrated, request.integratedBranch);
+    if (outcome.commit === null) {
+      await deleteBranch();
+      throw outcome.status === RevertStatus.nothingToRevert
+        ? new AdoptionAlreadyRevertedException(adoptedIntegrated, request.integratedBranch)
+        : new AdoptionRevertConflictException(adoptedIntegrated, request.integratedBranch);
     }
-    return reverted;
+    return outcome.commit;
   }
 
   /**

@@ -36,6 +36,7 @@ import {
 import type { IScriptedGithubApi } from '../../../../test/support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
 import { AdoptionRevertConflictException } from '../exceptions/adoption-revert-conflict.exception.js';
+import { AdoptionAlreadyRevertedException } from '../exceptions/adoption-already-reverted.exception.js';
 import { AdoptionGeneratedMovedException } from '../exceptions/adoption-generated-moved.exception.js';
 import { AdoptionRevertBranchTakenException } from '../exceptions/adoption-revert-branch-taken.exception.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
@@ -187,6 +188,58 @@ class MergedRevertHost extends GithubGitHost {
         ? { ...request, state: ReviewRequestState.merged }
         : request,
     );
+  }
+}
+
+/** GitHub, also holding a merged `stainlex/revert-adopt` PR from an earlier cycle, with another head. */
+class EarlierRevertHost extends GithubGitHost {
+  override async listReviewRequests(head: string): Promise<readonly IReviewRequest[]> {
+    const listed = await super.listReviewRequests(head);
+    if (head !== 'stainlex/revert-adopt') {
+      return listed;
+    }
+    const earlier: IReviewRequest = {
+      head,
+      base: 'next',
+      title: 'chore(internal): revert stainlex adoption',
+      body: 'An earlier rollback.',
+      id: '98',
+      url: null,
+      reviewers: [],
+      state: ReviewRequestState.merged,
+      headCommit: 'e'.repeat(40),
+    };
+    return [earlier, ...listed];
+  }
+}
+
+/**
+ * Runs git as the spawn runner does, but fails `git revert`, then every ref transaction after it,
+ * so the revert branch's cleanup fails too.
+ */
+class FailingRevertRunner extends SpawnProcessRunner {
+  private hasRevertFailed = false;
+
+  override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    const isRevert = request.args.includes('revert');
+    const isRefUpdate = request.args.includes('update-ref');
+    if (!isRevert && !(this.hasRevertFailed && isRefUpdate)) {
+      return super.run(request);
+    }
+    this.hasRevertFailed = true;
+    const stderr = isRevert ? 'fatal: revert broke\n' : 'fatal: cleanup broke\n';
+    return Promise.resolve({
+      exitCode: 128,
+      signal: null,
+      timedOut: false,
+      spawnError: null,
+      stdout: '',
+      stderr,
+      output: stderr,
+      outputHead: stderr,
+      outputChars: stderr.length,
+      isOutputCut: false,
+    });
   }
 }
 
@@ -663,7 +716,6 @@ describe('AdoptionRollbackService', () => {
   it('finishes as a no-op once the revert PR merged, making no new revert', async () => {
     const adoption = await rollBackMergedOnce('finished-pr');
     const { remotePath } = adoption;
-    git(remotePath, 'branch', '--delete', '--force', 'stainlex/revert-adopt');
     const refsBefore = git(remotePath, 'for-each-ref', '--format=%(refname) %(objectname)');
     const pullsBefore = api.listPulls('o', 'r').length;
 
@@ -701,7 +753,7 @@ describe('AdoptionRollbackService', () => {
     expect(git(remotePath, 'for-each-ref', '--format=%(refname) %(objectname)')).toBe(refsBefore);
   });
 
-  it('deletes the revert branch it created when the revert cannot commit', async () => {
+  it("raises AlreadyReverted when N1's change is already gone, deleting its branch", async () => {
     const adoption = createPushedAdoption('empty-revert');
     const { clonePath, remotePath, integration } = adoption;
     git(clonePath, 'checkout', '--quiet', '-B', 'next', integration.adoptedIntegrated ?? '');
@@ -713,7 +765,7 @@ describe('AdoptionRollbackService', () => {
       .revertPushed(createRequest(adoption))
       .catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(GitCommandFailedException);
+    expect(failure).toBeInstanceOf(AdoptionAlreadyRevertedException);
     expect(git(clonePath, 'branch', '--list', 'stainlex/revert-adopt')).toBe('');
     expect(git(clonePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
     expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
@@ -777,5 +829,52 @@ describe('AdoptionRollbackService', () => {
     expect(rollback.generatedRevert).toBe(localRevert);
     expectGeneratedRestored(adoption);
     expect(api.listPulls('o', 'r').map((pull) => pull.state)).toEqual(['closed']);
+  });
+  it('ignores a merged stainlex/revert-adopt PR from an earlier cycle and reverts N1', async () => {
+    const adoption = createPushedAdoption('earlier-revert');
+    const { clonePath, remotePath, integration } = adoption;
+    await openAdoptionRequest(remotePath);
+    git(
+      clonePath,
+      'push',
+      '--quiet',
+      'origin',
+      `${integration.adoptedIntegrated ?? ''}:refs/heads/next`,
+    );
+
+    const rollback = await createService(
+      new SpawnProcessRunner(),
+      new EarlierRevertHost(hostSettings),
+    ).revertPushed(createRequest(adoption));
+
+    expect(rollback.isFinished).toBe(false);
+    expect(rollback.integratedRevert).toBe(git(remotePath, 'rev-parse', 'stainlex/revert-adopt'));
+    expect(rollback.revertRequest).toMatchObject({ head: 'stainlex/revert-adopt', base: 'next' });
+  });
+
+  it('keeps the revert failure when the cleanup of its branch fails too', async () => {
+    const adoption = createPushedAdoption('cleanup-fails');
+    const { clonePath, remotePath, integration } = adoption;
+    git(
+      clonePath,
+      'push',
+      '--quiet',
+      'origin',
+      `${integration.adoptedIntegrated ?? ''}:refs/heads/next`,
+    );
+
+    const failure = await createService(new FailingRevertRunner())
+      .revertPushed(createRequest(adoption))
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(GitCommandFailedException);
+    const original = failure instanceof Error ? failure : null;
+    expect(original?.message).toContain('revert broke');
+    const cleanupFailure = original?.cause;
+    expect(cleanupFailure).toBeInstanceOf(GitCommandFailedException);
+    expect(cleanupFailure instanceof Error ? cleanupFailure.message : '').toContain(
+      'cleanup broke',
+    );
+    expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
   });
 });

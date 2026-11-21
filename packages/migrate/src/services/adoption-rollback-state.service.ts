@@ -138,8 +138,9 @@ export class AdoptionRollbackStateService {
 
   /**
    * Tells whether N1's revert has already landed on the integrated branch, so the rollback has
-   * finished there: a revert PR into it merged, or a commit the integrated tip reaches carries the
-   * trailer naming N1 (a merge, squash or rebase that kept the trailer).
+   * finished there: a commit the integrated tip reaches carries the trailer naming N1 (a merge,
+   * squash or rebase that kept the trailer), or a revert PR into it merged whose head is this
+   * adoption's revert (or unknown).
    *
    * @param request - the clone, the integrated branch and N1.
    * @param state - the remote integrated tip.
@@ -162,10 +163,39 @@ export class AdoptionRollbackStateService {
         adoptionRevertTrailerKey,
       ),
     ]);
+    if (revertedCommits.some((reverted) => reverted.value === adoptedIntegrated)) {
+      return true;
+    }
+    const merged = revertRequests.filter(
+      (revert) => revert.base === integratedBranch && revert.state === ReviewRequestState.merged,
+    );
+    const isOwn = await Promise.all(
+      merged.map((revert) => this.isOwnRevertHead(request, revert.headCommit, adoptedIntegrated)),
+    );
+    return isOwn.includes(true);
+  }
+
+  /**
+   * Tells whether a merged revert PR's head is this adoption's revert of N1, so a PR left by an
+   * earlier adopt-and-rollback cycle is never read as this one finishing.
+   *
+   * @param request - the clone.
+   * @param headCommit - the PR's head commit, or `null` from a host that cannot say.
+   * @param adoptedIntegrated - N1.
+   * @returns `true` for a `null` head; else whether the clone has the commit and it is a rollback
+   *   commit naming N1.
+   */
+  private async isOwnRevertHead(
+    request: IAdoptionRollbackRequest,
+    headCommit: string | null,
+    adoptedIntegrated: string,
+  ): Promise<boolean> {
+    if (headCommit === null) {
+      return true;
+    }
+    const known = await this.parts.gitBranchService.findTip(request.repositoryPath, headCommit);
     return (
-      revertRequests.some(
-        (revert) => revert.base === integratedBranch && revert.state === ReviewRequestState.merged,
-      ) || revertedCommits.some((reverted) => reverted.value === adoptedIntegrated)
+      known !== null && (await this.readRevertParent(request, known, adoptedIntegrated)) !== null
     );
   }
 

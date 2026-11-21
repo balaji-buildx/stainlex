@@ -9,12 +9,14 @@ import {
   releaseBranchRemote,
 } from '../constants/breaking-change-baseline.constant.js';
 import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
+import { RevertStatus } from '../enums/revert-status.enum.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { ICherryPickRequest } from '../interfaces/i-cherry-pick-request.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IPushOptions } from '../interfaces/i-push-options.js';
+import type { IRevertOutcome } from '../interfaces/i-revert-outcome.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import { GitCloneService } from './git-clone.service.js';
 import { GitCommandService } from './git-command.service.js';
@@ -297,8 +299,9 @@ export class GitRepositoryService {
    *   the branch: the inverse is a 3-way merge with the commit as base, so a squash-merged change
    *   is undone as well.
    * @param message - the revert's message and its trailers.
-   * @returns the new commit; or `null` when the inverse conflicts with what the branch holds now,
-   *   and then the branch is not moved. A conflict is never settled here.
+   * @returns `reverted` with the new commit; or, with no commit and the branch not moved,
+   *   `conflicted` when the inverse conflicts with what the branch holds now (a conflict is never
+   *   settled here), or `nothingToRevert` when the branch already lacks the change.
    * @throws RevisionNotFoundException when the repository has no such local branch.
    * @throws GitCommandFailedException when the branch is checked out in any working tree, the
    *   revert fails for a reason other than a conflict, or git cannot run.
@@ -310,7 +313,7 @@ export class GitRepositoryService {
     branch: string,
     commit: string,
     message: IGitCommitMessage,
-  ): Promise<string | null> {
+  ): Promise<IRevertOutcome> {
     return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
       const revertArguments = ['revert', '--no-commit', commit];
       const outcome = await this.commands.runGit(
@@ -319,13 +322,33 @@ export class GitRepositoryService {
         scratch.hooksOff,
       );
       if ((await this.conflicts.listUnmergedPaths(scratch.directory)).length > 0) {
-        return null;
+        return { status: RevertStatus.conflicted, commit: null };
       }
       this.commands.assertSucceeded(scratch.directory, revertArguments, outcome);
+      if (!(await this.hasStagedChanges(scratch.directory))) {
+        return { status: RevertStatus.nothingToRevert, commit: null };
+      }
       const reverted = await this.commitStaged(scratch.directory, message, scratch.hooksOff);
       await this.scratchWorktrees.moveBranch(repositoryPath, scratch, reverted);
-      return reverted;
+      return { status: RevertStatus.reverted, commit: reverted };
     });
+  }
+
+  /**
+   * Tells whether a scratch worktree's index differs from its `HEAD`.
+   *
+   * @param worktreeDirectory - the scratch worktree.
+   * @returns whether anything is staged.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  private async hasStagedChanges(worktreeDirectory: string): Promise<boolean> {
+    const diffArguments = ['diff', '--cached', '--quiet'];
+    const outcome = await this.commands.runGit(worktreeDirectory, diffArguments, {});
+    if (outcome.spawnError === null && !outcome.timedOut && outcome.exitCode === 1) {
+      return true;
+    }
+    this.commands.assertSucceeded(worktreeDirectory, diffArguments, outcome);
+    return false;
   }
 
   /**
