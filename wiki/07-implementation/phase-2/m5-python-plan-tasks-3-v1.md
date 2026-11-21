@@ -173,6 +173,9 @@ with Python names. Newly refused: a webhooks resource name that is no identifier
 Python name (`f22-python-surface.md`, fix round note). Fix round 2 closes the open review items: one source for a
 parameter's Python name, every O signature compared, and two more refusals (a resource named like a client member, a
 method named like a sub-resource).
+Fix round 3 (2026-11-21) adds one identifier-clash check over every resource, method and parameter name: refused are
+a name a resource-class or client member has, a leading underscore on a resource or method, a resource or parameter
+named `self`, and a `types/` module named like the package beside it (`f22-python-surface.md`, fix round 3 note).
 
 ### Task 477: responses that are not declared models (S)
 *Depends on:* 428.

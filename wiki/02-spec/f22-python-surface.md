@@ -121,6 +121,30 @@ argument, a camelCase body field, a client option or a method; two parameters of
   resource's sub-resources (`a method named like one of its sub-resources, which no pinned Python SDK shows`).
 - A webhooks resource takes its own scope rules (`webhookResourceScopeRules`), so a keyword name gives one shape.
 
+**Fix round 3 (2026-11-21).** One Python identifier-clash check (`toNameClashRefusal`,
+`constants/unwritable-shape-rules.constant.ts`) runs on every name the writer emits at every resource level: each
+resource's property name (top-level, sub-resource, webhooks), each method's name and each parameter's name. Newly
+refused, no pinned SDK showing any of them renamed:
+- a name the class it lands on already has as a member (`the name of the resource class member with_raw_response`):
+  every resource class has `with_raw_response` and `with_streaming_response` (`O resources/agency.py:24-41@b90fe1f`),
+  which would silently replace a sub-resource's property or a method of that name;
+- a leading underscore on a resource or method name (`a leading underscore, which the client's private members take`,
+  or the resource class's): the resource base's `_client`, `_get`, `_post`, `_patch`, `_put`, `_delete`,
+  `_get_api_list` and `_sleep` (`runtime/templates/_resource.py:12-41`), a wrapper class's `_<resource>`, and the
+  client's private attributes (`runtime/src/_base_client.py:321-356` and its private methods, the written
+  `_environment`, `_select_security` and each scheme's `_<scheme>_auth`, which no fixed list holds) all take one;
+- a resource or parameter whose Python name is `self` (`the name self, which a generated method's first parameter
+  already has`): a resource's name is its wrapper classes' `__init__` parameter, so `self` would write
+  `def __init__(self, self: ...)`, which does not parse; a cased `Self` is refused the same way.
+- a model, params twin, method params module or response alias whose module is named like a `types/` package beside
+  it (`a module named like the types package beside it, which no pinned Python SDK shows`), such as `types/beta.py`
+  beside a sub-resource's `types/beta/`, which shadows the module so `types/__init__.py` fails at import. None of A,
+  I, O, L or P has a module beside a package of its name in its whole `types/` tree at its pin, so it is refused rather
+  than laid out another way. Only a package a module is written in counts.
+
+The client's resource properties and their wrapper properties name a resource by its last Python segment and import it
+from its per-segment package path, and `api.md`'s positional arguments read `listWrittenParameters`.
+
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
