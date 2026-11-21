@@ -1,6 +1,7 @@
 import {
   type IClientOptionModel,
   type ICasingModel,
+  type ICustomCasingModel,
   type IEnvironmentModel,
   type IMethodModel,
   type ModelNamingService,
@@ -8,7 +9,8 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
-  goEnumValueInitialisms,
+  goEnumValueCasingOverridesBySurface,
+  goEnumValueInitialismsBySurface,
   goInitialismsBySurface,
 } from '../constants/go-initialisms.constant.js';
 import { goKeywords } from '../constants/go-keywords.constant.js';
@@ -28,6 +30,9 @@ const observedDigitLeadingSegmentPattern = /^[0-9]+[A-Z]*$/;
 
 /** A name that starts with a digit. */
 const digitStartPattern = /^[0-9]/;
+
+/** A segment of digits only. */
+const digitOnlyPattern = /^[0-9]+$/;
 
 /** A name that ends with a digit. */
 const digitEndPattern = /[0-9]$/;
@@ -174,13 +179,21 @@ export class GoNamingService {
     if (isDigitLeading && !this.isDigitLeadingSegmentWritten(firstSegment, namingContext.surface)) {
       return null;
     }
-    const goCasing = this.toGoCasing(namingContext, goEnumValueInitialisms);
+    const goCasing = this.toGoCasing(
+      namingContext,
+      goEnumValueInitialismsBySurface.get(namingContext.surface),
+      goEnumValueCasingOverridesBySurface.get(namingContext.surface),
+    );
+    const setOffSegments = segments.map(
+      (_, index) =>
+        namingContext.surface === GoSurface.v2 && this.isSetOffDigitSegment(segments, index),
+    );
     const words = segments.map((segment, index) =>
       isDigitLeading && index === 0 ? segment : this.toEnumWord(segment, goCasing),
     );
     return words.reduce(
-      (name, word) =>
-        `${name}${digitEndPattern.test(name) && digitStartPattern.test(word) ? '_' : ''}${word}`,
+      (name, word, index) =>
+        `${name}${this.isEnumWordJoined(name, word, setOffSegments, index) ? '_' : ''}${word}`,
       enumTypeName,
     );
   }
@@ -271,6 +284,47 @@ export class GoNamingService {
     return surface === GoSurface.v1 && observedDigitLeadingSegmentPattern.test(firstSegment);
   }
 
+  /**
+   * Whether an `_` is written before the enum word at `index`: between a name ending in a digit and a
+   * digit-leading word (`Opus4_6`), and around a digit-only segment `setOffSegments` marks, which is v2
+   * only (see {@link isSetOffDigitSegment}).
+   */
+  private isEnumWordJoined(
+    name: string,
+    word: string,
+    setOffSegments: readonly boolean[],
+    index: number,
+  ): boolean {
+    return (
+      (digitEndPattern.test(name) && digitStartPattern.test(word)) ||
+      setOffSegments[index] === true ||
+      setOffSegments[index - 1] === true
+    );
+  }
+
+  /**
+   * Whether the digit-only segment at `position` is set off with an `_` on each side: `claude-3-haiku-20240307`
+   * gives `Claude_3_Haiku_20240307` (A:message.go:4058@80df704). A run of digit-only segments is not
+   * (`opus-4-6` gives `Opus4_6`, `opus-4-20250514` gives `Opus4_20250514`), nor is a lone trailing one
+   * (`tool_search_tool_regex_20251119` gives `...Regex20251119`, A:message.go:7070@80df704) unless an
+   * earlier lone segment already was (`Haiku_20240307`).
+   *
+   * @remarks
+   * UNCONFIRMED as a rule: it fits the A and H constants of the census, and the trailing clause rests
+   * on `Haiku_20240307` alone. v1 shows none of it (lithic-go `GreaterThan30Days`, `Bulk2Day`), so v1
+   * never writes it.
+   */
+  private isSetOffDigitSegment(segments: readonly string[], position: number): boolean {
+    const isLone = (at: number): boolean =>
+      digitOnlyPattern.test(segments[at] ?? '') &&
+      !digitOnlyPattern.test(segments[at - 1] ?? '') &&
+      !digitOnlyPattern.test(segments[at + 1] ?? '');
+    return (
+      isLone(position) &&
+      (position < segments.length - 1 || segments.slice(0, position).some((_, at) => isLone(at)))
+    );
+  }
+
   /** Cases one enum value segment: a word in capitals (`DAY`) as a word, any other as written. */
   private toEnumWord(segment: string, goCasing: ICasingModel): string {
     const word = screamingWordPattern.test(segment) ? segment.toLowerCase() : segment;
@@ -279,11 +333,13 @@ export class GoNamingService {
 
   /**
    * Builds the casing Go names with: the surface's initialisms and `extraInitialisms`, less the default
-   * initialisms the config removed and plus those it added; the overrides are the config's own.
+   * initialisms the config removed and plus those it added; the overrides are the config's own, then
+   * `extraOverrides`, so a config override wins.
    */
   private toGoCasing(
     namingContext: IGoNamingContext,
     extraInitialisms: readonly string[] = [],
+    extraOverrides: readonly ICustomCasingModel[] = [],
   ): ICasingModel {
     const { casing, surface } = namingContext;
     const added = casing.initialisms.filter((word) => !defaultInitialisms.includes(word));
@@ -291,6 +347,6 @@ export class GoNamingService {
     const initialisms = [...(goInitialismsBySurface.get(surface) ?? []), ...extraInitialisms]
       .filter((word) => !removed.includes(word))
       .concat(added);
-    return { initialisms, overrides: casing.overrides };
+    return { initialisms, overrides: [...casing.overrides, ...extraOverrides] };
   }
 }

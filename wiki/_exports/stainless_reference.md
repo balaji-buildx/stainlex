@@ -2446,8 +2446,20 @@ clashes. Read at the pinned SHAs:
   and in a JSON body: no pin in A@80df704 or H@8dd4897 shows one (the census found 0 of 116 closed enums as list
   elements), and A's one declared-enum list is this open-enum alias.
 - **Open enums (task 450-E, dated 2026-11-22).** A declared `anyOf [string, enum]` or `anyOf [string, const...]` is
-  written as A writes it, an alias, then its constants: `type AnthropicBeta = string`, a blank line, and a `const (`
-  block of `AnthropicBeta<Value> AnthropicBeta = "<value>"` rows (A beta.go:41-62, message.go:4036-4055). Read at A@80df704:
+  written in A's form, an alias, then its constants: `type AnthropicBeta = string`, a blank line, and a `const (`
+  block of `AnthropicBeta<Value> AnthropicBeta = "<value>"` rows (A beta.go:41-62, message.go:4036-4055). Read at A@80df704.
+  The form is A's; the constant *names* come from the enum-constant rule (task 442), which task 450-N (dated 2026-11-22)
+  checked against every enum constant of A and H in the cache: 380 of 384 are written as pinned, and the other 4 are
+  the digit-leading `TTL5m` and `TTL1h` rows, refused on v2 (the form inserts the property name, UNCONFIRMED).
+  Before 450-N two A names differed (`ModelClaude3Haiku20240307` for A's `ModelClaude_3_Haiku_20240307`,
+  message.go:4058; `AnthropicBetaPdfs2024_09_25` for A's `AnthropicBetaPDFs2024_09_25`, beta.go:48).
+  - **The v2 enum-value rule 450-N pins** (census `packages/targets/go/test/go-enum-constant-census.json`). Upper-case
+    words in a value: `jpeg`, `png`, `gif`, `https`, `ttl`; fixed mixed case: `pdfs` is `PDFs`, `webp` is `WebP`; each
+    seen on v2 only and UNCONFIRMED beyond these words (lithic-go, v1, writes `Ttl`). A digit-only segment standing alone
+    between words is set off by `_` (`claude-3-haiku-20240307` gives `Claude_3_Haiku_20240307`) while a run of them is not
+    (`opus-4-6` gives `Opus4_6`); a lone trailing one is set off only after an earlier set-off one
+    (`tool_search_tool_regex_20251119` gives `Regex20251119`, A message.go:7070). The set-off rule rests on that one
+    A constant and is UNCONFIRMED as a rule; v1 shows none of it (`GreaterThan30Days`, `Bulk2Day`).
   - **No `// Any of` line**, on the alias or on a constant. A has none.
   - **Doc comment.** The model's description heads the alias (`Model`, message.go:4033-4035; `AnthropicBeta` has none). A
     constant's description is not written (the spec describes each `Model` constant, 15498-15566; message.go:4038-4053 has no comment on any). A

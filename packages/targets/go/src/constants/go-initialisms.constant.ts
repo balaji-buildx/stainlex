@@ -1,3 +1,5 @@
+import type { ICustomCasingModel } from '@stainlex/sdk-model';
+
 import { GoSurface } from '../enums/go-surface.enum.js';
 
 /**
@@ -31,9 +33,47 @@ export const goInitialismsBySurface: ReadonlyMap<GoSurface, readonly string[]> =
 ]);
 
 /**
- * The words an enum constant's value adds to `goInitialismsBySurface`: `"image/jpeg"` gives
- * `Base64ImageSourceMediaTypeImageJPEG` (go-output-observed-v1, "Naming"; v2,
- * anthropic-sdk-go-1.31.0-source/message.go:128). Seen only in an enum value, on v2 only, so a property
- * name is not given it. UNCONFIRMED beyond that one word and on v1.
+ * The words an enum constant's value adds to `goInitialismsBySurface`, by surface.
+ *
+ * @remarks
+ * - Both surfaces: `jpeg` (`Base64ImageSourceMediaTypeImageJPEG`, A:message.go:128@80df704).
+ * - v2 only, each seen upper-case in an enum constant of anthropic-sdk-go 1.31.0 (A, @80df704) or
+ *   hypeman-go 0.21.0 (H, @8dd4897) (census: `test/go-enum-constant-census.json`): `png`, `gif`
+ *   (`...ImagePNG`, `...ImageGIF`, A:message.go:129-130), `https` (`HealthCheckHTTPSchemeHTTPS`,
+ *   H:instance.go:566) and `ttl` (`AnthropicBetaExtendedCacheTTL2025_04_11`, A:beta.go:58). Not on v1,
+ *   whose census (lithic-go) writes `...IgnoredTtlExpiry`.
+ * Seen only in an enum value, so a property name is not given them. UNCONFIRMED beyond these words; the
+ * list is every word the census shows, not "any acronym".
  */
-export const goEnumValueInitialisms: readonly string[] = ['jpeg'];
+export const goEnumValueInitialismsBySurface: ReadonlyMap<GoSurface, readonly string[]> = new Map([
+  [GoSurface.v1, ['jpeg']],
+  [GoSurface.v2, ['jpeg', 'png', 'gif', 'https', 'ttl']],
+]);
+
+/**
+ * The words an enum constant's value spells in a fixed mixed case, which no initialism rule gives, v2
+ * only: `pdfs` is `PDFs` (`AnthropicBetaPDFs2024_09_25`, A:beta.go:48@80df704) and `webp` is `WebP`
+ * (`Base64ImageSourceMediaTypeImageWebP`, A:message.go:131@80df704). Each rests on one A constant and is
+ * UNCONFIRMED as a rule: a plural initialism is not generalised from `pdfs`.
+ */
+export const goEnumValueCasingOverridesBySurface: ReadonlyMap<
+  GoSurface,
+  readonly ICustomCasingModel[]
+> = new Map([
+  [GoSurface.v1, []],
+  [
+    GoSurface.v2,
+    [
+      { word: 'pdfs', pascal: 'PDFs' },
+      { word: 'webp', pascal: 'WebP' },
+    ].map(({ word, pascal }) => ({
+      word,
+      snake: null,
+      pascal,
+      capital: null,
+      camel: null,
+      singular: null,
+      plural: null,
+    })),
+  ],
+]);

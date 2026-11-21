@@ -315,6 +315,15 @@ describe('the v2 services (M5b task 450)', () => {
       variants: ['anyOf', '- { type: integer }', '- { type: string, enum: [a] }'],
     },
     {
+      reason: 'a deprecated constant with no message',
+      variants: [
+        'anyOf',
+        '- { type: string }',
+        '- { const: a, x-stainless-nominal: false }',
+        '- { const: b, x-stainless-nominal: false, deprecated: true }',
+      ],
+    },
+    {
       reason: 'a deprecated enum member',
       variants: [
         'anyOf',
@@ -360,7 +369,7 @@ describe('the v2 services (M5b task 450)', () => {
     ]);
   });
 
-  it('refuses an optional or nullable field of an open enum, in a response and in a JSON body', async () => {
+  it('refuses an optional field of an open enum, in a response and in a JSON body', async () => {
     const shapes = await inspectNotes((spec) =>
       spec
         .replace('required: [title, feature]', 'required: [title]')
@@ -370,6 +379,39 @@ describe('the v2 services (M5b task 450)', () => {
     expect(shapes).toEqual([
       'method notes.create: body parameter feature',
       'model Note: property feature',
+    ]);
+  });
+
+  it('refuses a required but nullable field of an open enum, in a response and in a JSON body', async () => {
+    const shapes = await inspectNotes((spec) =>
+      spec.replaceAll(
+        "feature: { $ref: '#/components/schemas/Feature' }",
+        "feature: { nullable: true, allOf: [{ $ref: '#/components/schemas/Feature' }] }",
+      ),
+    );
+
+    expect(shapes).toEqual([
+      'method notes.create: body parameter feature',
+      'model Note: property feature',
+    ]);
+  });
+
+  it('refuses a field of an open enum in a query and in a multipart body', async () => {
+    const shapes = await inspectNotes((spec) =>
+      spec
+        .replace(
+          '        - { name: limit, in: query, schema: { type: integer } }',
+          "        - { name: feature, in: query, schema: { $ref: '#/components/schemas/Feature' } }",
+        )
+        .replace(
+          '                file: { type: string, format: binary }',
+          "                file: { type: string, format: binary }\n                feature: { $ref: '#/components/schemas/Feature' }",
+        ),
+    );
+
+    expect(shapes).toEqual([
+      'method notes.search: query parameter feature',
+      'method notes.upload: body parameter feature',
     ]);
   });
 

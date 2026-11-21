@@ -150,13 +150,9 @@ export class ResponseStructService {
       '',
       'const (',
       ...this.goSourceService.renderStructFields(
-        names.map((constantName, index) => ({
-          description: this.toDeprecationComment(enumType.members[index]?.deprecation ?? null),
-          cells: [
-            constantName,
-            name,
-            `= ${JSON.stringify(String(enumType.members[index]?.value))}`,
-          ],
+        enumType.members.map((member, index) => ({
+          description: this.toDeprecationComment(member.deprecation),
+          cells: [names[index] ?? '', name, `= ${JSON.stringify(String(member.value))}`],
         })),
       ),
       ')',
