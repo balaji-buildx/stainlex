@@ -205,6 +205,11 @@ reader and saying detection did not run, never passing no breaks as if it had.
 
 **Note, 2026-11-22 (M6 task 591 fix round 4).** The action's release mode detects the release PR's breaks with task 578's `ReleaseBreakDetectionService`, through the target's surface reader (TypeScript, Python or Go; `node` reads as `typescript`), from the manifest version's tag against `next` ([F38](f38-versioning-and-release.md), note of 2026-11-16). When detection cannot run, it raises `Breaking/DetectionNotRun` (Warning) naming the target, never a silent empty list: the target has no surface reader, or the repository has no tag for the manifest's version.
 
+**Note, 2026-11-16 (M6-H): the baseline's release branch.** With no `breaking-change-baseline` tag, `diff --sdk-repo` baselines a
+target against its release branch as [F38](f38-versioning-and-release.md) orders it: `targets.<target>.publish.release.branch`
+from the head side's config, then `production_repo`'s `#branch`, then `main` (`resolveReleaseBranch`). It was `main` for every
+target before.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

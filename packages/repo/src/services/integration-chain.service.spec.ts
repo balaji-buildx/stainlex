@@ -258,28 +258,30 @@ describe('IntegrationChainService', () => {
     it('picks next, creating the local branch from origin/next when only that exists', async () => {
       git(repositoryPath, ['branch', '--delete', '--force', 'next']);
 
-      await expect(service.prepareIntegratedBranch(clone('acme/sdk'))).resolves.toBe('next');
+      await expect(service.prepareIntegratedBranch(clone('acme/sdk'), 'main')).resolves.toBe(
+        'next',
+      );
 
       expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(
         git(remotePath, ['rev-parse', 'next']),
       );
     });
 
-    it("falls back to production_repo's #branch before a first release", async () => {
+    it('falls back to the release branch it is given before a first release', async () => {
       git(repositoryPath, ['branch', 'release', firstGenerated]);
       git(repositoryPath, ['branch', '--delete', '--force', 'next']);
       git(repositoryPath, ['push', '--quiet', 'origin', '--delete', 'next']);
       git(repositoryPath, ['fetch', '--quiet', '--prune', 'origin']);
 
-      await expect(service.prepareIntegratedBranch(clone('acme/sdk#release'))).resolves.toBe(
-        'release',
-      );
+      await expect(
+        service.prepareIntegratedBranch(clone('acme/sdk#release'), 'release'),
+      ).resolves.toBe('release');
     });
 
     it('refuses an integrated branch that is checked out, and says to detach first', async () => {
       deleteNext();
 
-      const refusal = service.prepareIntegratedBranch(clone('acme/sdk'));
+      const refusal = service.prepareIntegratedBranch(clone('acme/sdk'), 'main');
 
       await expect(refusal).rejects.toBeInstanceOf(IntegrateRepoInvalidException);
       await expect(refusal).rejects.toThrow(/git switch --detach/);
@@ -288,11 +290,19 @@ describe('IntegrationChainService', () => {
     it('names the release branch for a new SDK that has neither, without creating it (ON-42)', async () => {
       deleteNext();
 
-      await expect(service.prepareIntegratedBranch(clone('acme/sdk#release'))).resolves.toBe(
-        'release',
-      );
+      await expect(
+        service.prepareIntegratedBranch(clone('acme/sdk#release'), 'release'),
+      ).resolves.toBe('release');
 
       expect(git(repositoryPath, ['branch', '--list', 'release'])).toBe('');
+    });
+
+    it('names the release branch it is given, not #branch or main: develop for publish.release.branch (F38, M6-H)', async () => {
+      deleteNext();
+
+      await expect(service.prepareIntegratedBranch(clone('acme/sdk'), 'develop')).resolves.toBe(
+        'develop',
+      );
     });
   });
 });

@@ -1,3 +1,4 @@
+import type { ITargetsConfig } from '@stainlex/config';
 import type { IDiagnostic, ISuppressionRule } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 
@@ -11,6 +12,8 @@ export interface IDiffSide {
   outputRoot: string;
   /** The SDK model the side was written from. */
   model: ISdkModel;
+  /** The side config's `targets` section, which names each target's release branch (F38). */
+  targets: ITargetsConfig;
   /** The targets the side wrote, sorted. */
   writtenTargets: readonly string[];
   /** The `diagnostics.ignored` rules of the side's config. */

@@ -2,7 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ISkippableTargetConfig, ITargetsConfig } from '@stainlex/config';
+import {
+  type ISkippableTargetConfig,
+  type ITargetsConfig,
+  resolveReleaseBranch,
+} from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import { generatedBranch, type IProductionCloneRequest } from '@stainlex/repo';
 
@@ -116,8 +120,10 @@ export class IntegrationService {
         ...cloneRequest,
         scratchPath: `${scratchRoot}/${target}`,
         keepFiles: targetBlock?.keep_files ?? [],
-        integratedBranch:
-          await this.parts.integrationChainService.prepareIntegratedBranch(cloneRequest),
+        integratedBranch: await this.parts.integrationChainService.prepareIntegratedBranch(
+          cloneRequest,
+          resolveReleaseBranch(inputs.config.targets, target),
+        ),
       });
     }
     return clones;

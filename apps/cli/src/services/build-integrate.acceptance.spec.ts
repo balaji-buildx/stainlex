@@ -240,6 +240,33 @@ describe('stainlex build --integrate', () => {
     expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
   });
 
+  it("starts a new SDK's release branch from publish.release.branch, not main, when production_repo names no #branch (F38, M6-H)", async () => {
+    const configPath = join(workspace, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      replaceOnce(
+        readFileSync(configPath, 'utf8'),
+        'production_repo: acme/acme-sdk#main }',
+        'production_repo: acme/acme-sdk, publish: { release: { branch: develop } } }',
+      ),
+    );
+    rmSync(clone, { recursive: true, force: true });
+    rmSync(remote, { recursive: true, force: true });
+    mkdirSync(remote, { recursive: true });
+    git(remote, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    mkdirSync(clone, { recursive: true });
+    git(clone, ['init', '--quiet', '--initial-branch=work']);
+    git(clone, ['remote', 'add', 'origin', remote]);
+
+    const run = await runCli(['build', '--integrate', '--skip-tests']);
+
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).not.toContain('Config/NotYetHonoured');
+    const generated = git(clone, ['rev-parse', 'generated']);
+    expect(git(clone, ['rev-parse', 'develop'])).toBe(generated);
+    expect(git(clone, ['branch', '--list', 'main'])).toBe('');
+  });
+
   it('fails the build, whatever --fail-on says, when resuming would drop custom code, and resets next', async () => {
     const conflicting = commitOnGenerated('resolved.txt', 'generated\n');
     const base = git(clone, ['rev-parse', `${conflicting}^`]);
