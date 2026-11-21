@@ -133,18 +133,14 @@ export class GoShapeFinderService {
   private listClientShapes(model: ISdkModel, surface: GoSurface): IUnwritableShape[] {
     const { client } = model;
     const [firstEnvironment] = client.environments;
+    const namingContext = { casing: model.casing, surface };
     return [
       ...listWrittenMethods(client.methods).map((method) =>
         this.toShape(`client method ${method.name}`, method.specPointer, null),
       ),
       ...client.options
         .filter(({ name }) =>
-          isGoOptionNameTaken(
-            this.parts.goNamingService.toExportedName(name, {
-              casing: model.casing,
-              surface,
-            }),
-          ),
+          isGoOptionNameTaken(this.parts.goNamingService.toExportedName(name, namingContext)),
         )
         .map(({ name }) =>
           this.toShape(
@@ -159,7 +155,7 @@ export class GoShapeFinderService {
           this.toShape(`client option ${name} of a non-string type`, null, 'client_settings.opts'),
         ),
       ...this.parts.goNamingService
-        .listClientFunctionNameCollisions(client, { casing: model.casing, surface })
+        .listClientFunctionNameCollisions(client, namingContext)
         .map((description) => this.toShape(description, null, 'client_settings.opts')),
       ...client.securitySchemes
         .filter(
@@ -209,18 +205,20 @@ export class GoShapeFinderService {
       .map(({ what }) => this.toShape(`resource ${resource.name}: ${what}`, null, configKeyPath));
   }
 
-  /** One method's verb, streaming, pagination, response and parameters. */
+  /** One method's verb, streaming, pagination, response and parameters; a paged method's response is its page's. */
   private listMethodShapes(
     resource: IResourceModel,
     method: IMethodModel,
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `method ${resource.name}.${method.name}`;
+    const isResponseRefused =
+      method.pagination === null && this.toMethodResultType(method, typeContext) === undefined;
     const problems = [
       ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
       ...(method.streaming === null ? [] : ['streaming']),
-      ...(method.pagination === null ? [] : ['pagination']),
-      ...(this.toMethodResultType(method, typeContext) === undefined ? ['its response'] : []),
+      ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
+      ...(isResponseRefused ? ['its response'] : []),
       ...(method.bodyParameterName === null ? [] : ['a named whole body']),
       ...this.listUnwrittenParameters(resource, method, typeContext),
     ];

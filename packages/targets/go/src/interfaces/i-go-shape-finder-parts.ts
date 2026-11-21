@@ -4,6 +4,7 @@ import type { NameCollisionService } from '../services/name-collision.service.js
 import type { ModulePathService } from '../services/module-path.service.js';
 import type { SharedFileService } from '../services/shared-file.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
@@ -22,6 +23,8 @@ export interface IGoShapeFinderParts {
   paramTypeService: ParamTypeService;
   /** Lists the models of the `shared` package and what they use. */
   sharedFileService: SharedFileService;
+  /** Says which paginated methods are written. */
+  paginationSchemeService: PaginationSchemeService;
   /** Finds the names the SDK would declare twice in one scope. */
   nameCollisionService: NameCollisionService;
   /** Names each client option's field and each params type. */

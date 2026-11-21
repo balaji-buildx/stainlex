@@ -7,6 +7,8 @@ import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoSourceRenderer } from '../services/go-source-renderer.service.js';
 import type { GoSourceService } from '../services/go-source.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
+import type { PaginationFileService } from '../services/pagination-file.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamStructService } from '../services/param-struct.service.js';
 import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
@@ -36,6 +38,10 @@ export interface IGoSharedServices {
   constantFileService: ConstantFileService;
   /** Writes the v2 flattened response unions. */
   unionService: UnionService;
+  /** Decides which schemes and paged methods are written. */
+  paginationSchemeService: PaginationSchemeService;
+  /** Writes `packages/pagination/pagination.go`. */
+  paginationFileService: PaginationFileService;
   /** Writes the v2 response structs and enums. */
   responseStructService: ResponseStructService;
   /** Writes `go.mod`, the version, the aliases and the client slots. */

@@ -87,7 +87,7 @@ clashes. Read at the pinned SHAs:
   (an alias plus constants: A's `AnthropicBeta` and `Model`) are follow-up 450-E; until it lands no header is
   written, and the header plumbing (tag, loop, argument naming, `nil`) waits for it.
 - **Query beside a header** appears only on A's paginated `List` methods; that pagination leaves the argument name
-  `params` is UNCONFIRMED.
+  `params` (A:betafile.go:48@80df704). *Dated 2026-11-22 (task 452):* confirmed; A's paged `List` with a header and query fields takes `params`.
 
 ## What stays refused
 

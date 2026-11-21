@@ -14,6 +14,7 @@ import {
 } from '../constants/go-initialisms.constant.js';
 import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
+import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodNameCollision } from '../interfaces/i-go-method-name-collision.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
@@ -210,9 +211,15 @@ export class GoNamingService {
     namingContext: IGoNamingContext,
   ): IGoMethodNameCollision[] {
     const namesByGoName = new Map<string, string[]>();
-    for (const { name } of methods) {
-      const goName = this.toMethodName(name, namingContext);
+    const declare = (goName: string, name: string): void => {
       namesByGoName.set(goName, [...(namesByGoName.get(goName) ?? []), name]);
+    };
+    for (const { name, pagination } of methods) {
+      const goName = this.toMethodName(name, namingContext);
+      declare(goName, name);
+      if (pagination !== null) {
+        declare(`${goName}${goAutoPagingSuffix}`, `${name} (auto-paging)`);
+      }
     }
     return [...namesByGoName]
       .filter(([, methodNames]) => methodNames.length > 1)

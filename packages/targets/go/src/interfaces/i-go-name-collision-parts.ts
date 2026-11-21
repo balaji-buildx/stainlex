@@ -3,6 +3,7 @@ import type { SharedFileService } from '../services/shared-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamStructService } from '../services/param-struct.service.js';
 import type { ResponseStructService } from '../services/response-struct.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
@@ -31,4 +32,6 @@ export interface IGoNameCollisionParts {
   goClientFileService: GoClientFileService;
   /** Lists the `$shared` models and the root aliases of their types. */
   sharedFileService: SharedFileService;
+  /** Lists the names the pagination package and paged methods declare. */
+  paginationSchemeService: PaginationSchemeService;
 }

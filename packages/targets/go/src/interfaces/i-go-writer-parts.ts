@@ -6,6 +6,7 @@ import type { GoClientFileService } from '../services/go-client-file.service.js'
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import type { GoShapeFinderService } from '../services/go-shape-finder.service.js';
+import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ModulePathService } from '../services/module-path.service.js';
 import type { SharedFileService } from '../services/shared-file.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
@@ -33,6 +34,8 @@ export interface IGoWriterParts {
   constantFileService: ConstantFileService;
   /** Writes the type files on v1. */
   v1ResourceFileService: V1ResourceFileService;
+  /** Writes `packages/pagination/pagination.go` on v2. */
+  paginationFileService: PaginationFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
   /** The target's language profile. */
