@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
 import type {
   IIntegratedTreeCheck,
@@ -24,6 +24,13 @@ import type { CheckCommandRunnerService } from './check-command-runner.service.j
 const configDirectoryPrefix = 'stainlex-vet-config-';
 
 /**
+ * A source file a type checker names before a position: `path(1,2)` (tsc), `path:1:2` (pyright,
+ * mypy, go vet), with an optional Windows drive. The path is relative to where the check ran, or
+ * absolute.
+ */
+const flaggedFilePattern = /((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi|go))(?=[(:])/gu;
+
+/**
  * Type-checks a tree the merge chain made, for `build --integrate`'s post-merge vetting (F37, M6b
  * task 570-V): the repo package's `IIntegratedTreeCheck`, run through the build's check runner.
  *
@@ -35,6 +42,8 @@ const configDirectoryPrefix = 'stainlex-vet-config-';
  *   whose toolchain resolves: pyright, else mypy, for Python; `go vet` for Go.
  * - A check that cannot run (its toolchain is missing, it cannot start, it times out) throws: no
  *   review can fix that, so the run fails before anything is pushed.
+ * - The files the output names inside the tree are its flagged paths, read from the excerpt the
+ *   runner keeps (its head and tail), so a file named only in a cut middle is missed.
  * - The config directory is removed on every path; the tree is only read.
  */
 export class IntegratedTreeCheckService {
@@ -99,10 +108,33 @@ export class IntegratedTreeCheckService {
         isPassed: outcome.succeeded,
         command: [command.command, ...command.args].join(' '),
         outputExcerpt: outcome.outputExcerpt,
+        flaggedPaths: this.listFlaggedPaths(outcome.outputExcerpt, workingDirectory, treeDirectory),
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Lists the tree's files a check's output names, so post-merge vetting can tell an error in
+   * custom code from one in generated code (controller ruling of 2026-11-21).
+   *
+   * @param output - what the check printed.
+   * @param workingDirectory - where it ran, which a relative path is relative to.
+   * @param treeDirectory - the tree.
+   * @returns each named file inside the tree, repo-relative with `/`, sorted and each once; a file
+   *   outside the tree (a type package, a standard library) is left out.
+   */
+  private listFlaggedPaths(
+    output: string,
+    workingDirectory: string,
+    treeDirectory: string,
+  ): readonly string[] {
+    const paths = [...output.matchAll(flaggedFilePattern)]
+      .map(([, path = '']) => relative(treeDirectory, resolve(workingDirectory, path)))
+      .filter((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path))
+      .map((path) => path.replaceAll('\\', '/'));
+    return [...new Set(paths)].sort();
   }
 
   /**

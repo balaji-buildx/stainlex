@@ -112,6 +112,7 @@ function request(
     releaseManagedPaths: [],
     resolvedPaths: [],
     isClosingReview: false,
+    isAcceptingCustomOnlyHunks: false,
     ...overrides,
   };
 }

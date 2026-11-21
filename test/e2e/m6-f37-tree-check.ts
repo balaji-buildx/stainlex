@@ -1,5 +1,5 @@
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { isAbsolute, join, relative } from 'node:path';
 
 import type {
   IIntegratedTreeCheck,
@@ -30,15 +30,21 @@ const compilerOptions: ts.CompilerOptions = {
 export class F37TreeCheck implements IIntegratedTreeCheck {
   /** {@inheritDoc IIntegratedTreeCheck.check} */
   check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
-    const sources = readdirSync(join(request.treeDirectory, 'src'), {
-      withFileTypes: true,
-      recursive: true,
-    })
+    // A tree with no `src` (the empty first commit, a pick's parent) has no sources: it passes.
+    const sourceDirectory = join(request.treeDirectory, 'src');
+    const entries = existsSync(sourceDirectory)
+      ? readdirSync(sourceDirectory, { withFileTypes: true, recursive: true })
+      : [];
+    const sources = entries
       .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
       .map((entry) => join(entry.parentPath, entry.name))
       .sort();
     const program = ts.createProgram(sources, compilerOptions);
     const errors = ts.getPreEmitDiagnostics(program);
+    const flaggedPaths = errors
+      .map(({ file }) => (file === undefined ? '' : relative(request.treeDirectory, file.fileName)))
+      .filter((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path))
+      .map((path) => path.replaceAll('\\', '/'));
     return Promise.resolve({
       isPassed: errors.length === 0,
       command: 'tsc --noEmit --strict src/**/*.ts',
@@ -48,6 +54,7 @@ export class F37TreeCheck implements IIntegratedTreeCheck {
             `TS${code}: ${ts.flattenDiagnosticMessageText(messageText, '\n')}`,
         )
         .join('\n'),
+      flaggedPaths: [...new Set(flaggedPaths)].sort(),
     });
   }
 }

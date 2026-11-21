@@ -506,6 +506,7 @@ describe('ConfigBranchService', () => {
       previousGenerated,
       conflictingCommit,
       conflictingPaths: ['src/api.ts'],
+      isMergeVetFailure: false,
     });
 
     await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toBeInstanceOf(

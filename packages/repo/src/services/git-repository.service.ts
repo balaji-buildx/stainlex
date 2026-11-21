@@ -239,7 +239,8 @@ export class GitRepositoryService {
    *   notes, which nothing has recorded; or, when
    *   git's 3-way merge leaves files unmerged and the resolver does not settle every one, a `null`
    *   commit and those paths, with the branch not moved. A pick its vetter refuses is committed
-   *   in the scratch worktree only: a `null` commit and every path it changed, the branch not moved.
+   *   in the scratch worktree only: a `null` commit, `isVetRefused`, and the files its check flagged,
+   *   the branch not moved.
    * @throws RevisionNotFoundException when the repository has no such local branch.
    * @throws GitCommandFailedException when the branch is checked out in any working tree, the pick
    *   fails for a reason other than a conflict (a merge commit, an unknown commit), or git cannot run.
@@ -269,7 +270,13 @@ export class GitRepositoryService {
           ? null
           : await this.conflicts.settle(scratch.directory, conflictingPaths, pick.resolver);
       if (conflictingPaths.length > 0 && resolution === null) {
-        return { commit: null, conflictingPaths, resolvedPaths: [], notes: [] };
+        return {
+          commit: null,
+          conflictingPaths,
+          resolvedPaths: [],
+          notes: [],
+          isVetRefused: false,
+        };
       }
       if (resolution === null) {
         this.commands.assertSucceeded(scratch.directory, pickArguments, outcome);
@@ -277,11 +284,22 @@ export class GitRepositoryService {
       const picked = await this.commitPick(scratch, pick);
       const refusedPaths = await this.vetPick(scratch.directory, pick, picked);
       if (refusedPaths !== null) {
-        return { commit: null, conflictingPaths: refusedPaths, resolvedPaths: [], notes: [] };
+        return {
+          commit: null,
+          conflictingPaths: refusedPaths,
+          resolvedPaths: [],
+          notes: [],
+          isVetRefused: true,
+        };
       }
       await this.scratchWorktrees.moveBranch(repositoryPath, scratch, picked);
-      const notes = resolution?.notes ?? [];
-      return { commit: picked, conflictingPaths: [], resolvedPaths: conflictingPaths, notes };
+      return {
+        commit: picked,
+        conflictingPaths: [],
+        resolvedPaths: conflictingPaths,
+        notes: resolution?.notes ?? [],
+        isVetRefused: false,
+      };
     });
   }
 
@@ -311,16 +329,18 @@ export class GitRepositoryService {
    * @param worktreeDirectory - the scratch worktree the pick was committed in.
    * @param pick - the pick, with its vetter.
    * @param picked - the committed pick, not yet on the branch.
-   * @returns `null` when the pick may land (no vetter, or it passed); otherwise every path the pick
-   *   changed, sorted, for the conflict review.
+   * @returns `null` when the pick may land (no vetter, or it passed); otherwise the files the check
+   *   flagged, sorted, for the conflict review, or every path the pick changed when it flagged none,
+   *   so a review always names a file.
    */
   private async vetPick(
     worktreeDirectory: string,
     pick: ICherryPickRequest,
     picked: string,
   ): Promise<readonly string[] | null> {
-    if (pick.vetter === null || (await pick.vetter.vet(picked))) {
-      return null;
+    const flaggedPaths = pick.vetter === null ? null : await pick.vetter.vet(picked);
+    if (flaggedPaths === null || flaggedPaths.length > 0) {
+      return flaggedPaths;
     }
     return this.conflicts.listChangedPaths(worktreeDirectory);
   }

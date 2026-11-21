@@ -31,4 +31,9 @@ export interface ICustomCodeInvariantRequest {
    * review may hold, and names the way out (ON-51).
    */
   readonly isClosingReview: boolean;
+  /**
+   * Whether the integration resumes from a merged post-merge vetting review (570-V): a violating
+   * hunk in a file `G_new` does not have (custom code only) is then accepted as new custom code.
+   */
+  readonly isAcceptingCustomOnlyHunks: boolean;
 }

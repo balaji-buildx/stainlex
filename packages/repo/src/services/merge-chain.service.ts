@@ -1,19 +1,15 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
-
 import { generatedCommitTrailerKey } from '../constants/generated-commit.constant.js';
+import { MergeVetVerdict } from '../enums/merge-vet-verdict.enum.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { IGeneratedQueue } from '../interfaces/i-generated-queue.js';
-import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IPickVetScope } from '../interfaces/i-pick-vet-scope.js';
 import type { IQueuePickOptions } from '../interfaces/i-queue-pick-options.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
+import type { IQueueRun } from '../interfaces/i-queue-run.js';
 import type { GitRepositoryService } from './git-repository.service.js';
+import { PickVetService } from './pick-vet.service.js';
 
 /**
  * Carries generated commits onto the integrated branch, where custom code lives (F37's merge
@@ -27,10 +23,15 @@ import type { GitRepositoryService } from './git-repository.service.js';
  * or else reported for the conflict PR (task 564).
  */
 export class MergeChainService {
+  /** Judges a merged tree that fails the type check (post-merge vetting, 570-V). */
+  readonly vetting: PickVetService;
+
   /**
    * @param git - reads the branches and makes the cherry-pick.
    */
-  constructor(private readonly git: GitRepositoryService) {}
+  constructor(private readonly git: GitRepositoryService) {
+    this.vetting = new PickVetService(git);
+  }
 
   /**
    * Cherry-picks one generated commit onto the integrated branch with git's own 3-way merge; a
@@ -71,97 +72,28 @@ export class MergeChainService {
 
   /**
    * Vets a merged pick before it lands (F37 post-merge vetting, M6b task 570-V): a clean git merge,
-   * or the AST merge, can leave custom code that no longer compiles.
+   * or the AST merge, can leave custom code that no longer compiles. {@link vetting} judges it.
    *
-   * @param vetting - the target's type check and the collector.
+   * @param vetting - the target's type check, the collector and the run's log.
    * @param scope - the repository, the integrated branch and the generated commit.
-   * @param picked - the committed pick, not yet on the branch.
-   * @returns whether the pick may land.
-   * @remarks
-   * The merged tree is checked first. Only when it fails is the generated commit's own tree checked,
-   * so the verdict is the merge's alone, whatever the machine lacks (P3):
-   * - the generated tree passes: the merge broke the build. `Repo/MergeVetFailed` (Warning), and
-   *   the pick goes to review as a conflict does, never pushed (P5);
-   * - it fails too: the check cannot tell the merge's errors from the output's or the machine's
-   *   (an SDK whose dependencies are not installed). `Repo/MergeVetInconclusive` (Warning), and the
-   *   pick lands, as it would with no vetting: the warning says so, so nothing lands silently.
-   *
-   * Both trees are written outside the user's checkout and removed afterwards.
+   * @param picked - the committed pick, not yet on the branch; its first parent is the tip.
+   * @returns `null` when the pick lands (it passed, or it landed unvetted and was logged for the
+   *   run's Warning); otherwise the flagged files, after `Repo/MergeVetFailed` was raised.
    */
   private async vetPick(
     vetting: IQueuePickVetting,
     scope: IPickVetScope,
     picked: string,
-  ): Promise<boolean> {
-    const merged = await this.checkRevision(vetting, scope.repositoryPath, picked);
-    if (merged.isPassed) {
-      return true;
+  ): Promise<readonly string[] | null> {
+    const judgement = await this.vetting.judge(vetting, scope, picked, `${picked}^`);
+    if (judgement.verdict === MergeVetVerdict.failed) {
+      vetting.collector.add(this.vetting.describeFailure(vetting, scope, judgement.merged, false));
+      return judgement.merged.flaggedPaths;
     }
-    const generated = await this.checkRevision(
-      vetting,
-      scope.repositoryPath,
-      scope.generatedCommit,
-    );
-    vetting.collector.add(this.describeVetFailure(vetting, scope, merged, generated.isPassed));
-    return !generated.isPassed;
-  }
-
-  /**
-   * Type-checks one commit's tree, written to a scratch directory that is removed afterwards.
-   *
-   * @param vetting - the target's type check.
-   * @param repositoryPath - the SDK repository's working directory.
-   * @param revision - the commit whose tree is checked.
-   * @returns how the check ended.
-   */
-  private async checkRevision(
-    vetting: IQueuePickVetting,
-    repositoryPath: string,
-    revision: string,
-  ): Promise<IIntegratedTreeCheckOutcome> {
-    const treeDirectory = await mkdtemp(join(tmpdir(), 'stainlex-merge-vet-'));
-    try {
-      await this.git.archiveRevision(repositoryPath, revision, treeDirectory);
-      return await vetting.check.check({ target: vetting.target, treeDirectory });
-    } finally {
-      await rm(treeDirectory, { recursive: true, force: true });
+    if (judgement.verdict !== MergeVetVerdict.passed) {
+      this.vetting.recordLanded(vetting.log, judgement, scope.generatedCommit);
     }
-  }
-
-  /**
-   * Builds the diagnostic of a merged tree that failed the type check.
-   *
-   * @param vetting - the target.
-   * @param scope - the integrated branch and the generated commit.
-   * @param merged - the merged tree's check, whose command and output the message quotes.
-   * @param isMergeBroken - whether the generated tree alone passed, so the merge broke the build.
-   * @returns `Repo/MergeVetFailed` when it did, else `Repo/MergeVetInconclusive`; both Warnings.
-   */
-  private describeVetFailure(
-    vetting: IQueuePickVetting,
-    scope: IPickVetScope,
-    merged: IIntegratedTreeCheckOutcome,
-    isMergeBroken: boolean,
-  ): IDiagnostic {
-    const { generatedCommit, integratedBranch } = scope;
-    const failure =
-      `Generated commit ${generatedCommit} merges onto '${integratedBranch}', but the merged ` +
-      `${vetting.target} code fails its type check (${merged.command})`;
-    const verdict = isMergeBroken
-      ? '; the generated code alone passes it, so custom code no longer compiles against it, ' +
-        'and the commit goes to a conflict review instead of landing.'
-      : '; the generated code alone fails it too, so the merge cannot be vetted here, and the ' +
-        'commit lands unvetted.';
-    return {
-      code: isMergeBroken ? 'Repo/MergeVetFailed' : 'Repo/MergeVetInconclusive',
-      severity: DiagnosticSeverity.warning,
-      message: `${failure}${verdict}\n${merged.outputExcerpt}`.trimEnd(),
-      location: { spec: null, config: null, surface: null },
-      target: vetting.target,
-      fix: isMergeBroken
-        ? 'Make the custom code compile against the new generated code in the review, then merge it.'
-        : `Run the ${vetting.target} type check on '${integratedBranch}' with the SDK's dependencies installed.`,
-    };
+    return null;
   }
 
   /**
@@ -190,17 +122,59 @@ export class MergeChainService {
       integratedBranch,
       generatedBranch,
     );
+    try {
+      return await this.pickEach({ repositoryPath, integratedBranch, base, commits }, options);
+    } finally {
+      if (options.vetting !== null) {
+        this.vetting.reportLanded(options.vetting, options.vetting.log, integratedBranch);
+      }
+    }
+  }
+
+  /**
+   * Sets the integrated branch back to a run's tip before it, after the run's queue threw (a type
+   * check that cannot run, a missing toolchain): the picks that landed before the throw never escape
+   * the custom-code invariant (570-V fix round 1). Guarded by the tip the branch has now; nothing
+   * moves when it is already there.
+   *
+   * @param repositoryPath - the SDK repository's working directory.
+   * @param integratedBranch - the integrated branch, by name.
+   * @param startTip - its tip before the run.
+   * @throws GitCommandFailedException when the branch is checked out or moved meanwhile.
+   */
+  async restoreTip(
+    repositoryPath: string,
+    integratedBranch: string,
+    startTip: string,
+  ): Promise<void> {
+    const tip = await this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`);
+    if (tip !== startTip) {
+      await this.git.resetBranches(repositoryPath, [
+        { branch: integratedBranch, expectedTip: tip, target: startTip },
+      ]);
+    }
+  }
+
+  /**
+   * Cherry-picks each queued commit in order, stopping at the first conflict or failed vetting.
+   *
+   * @param queue - the repository, the integrated branch, the queue's base and its commits.
+   * @param options - what records, settles and vets each pick.
+   * @returns how the queue ended, as {@link pickQueue} returns it.
+   */
+  private async pickEach(queue: IQueueRun, options: IQueuePickOptions): Promise<IQueuePickOutcome> {
+    const { repositoryPath, integratedBranch, base, commits } = queue;
     const landed: string[] = [];
     const resolved = new Set<string>();
     for (const commit of commits) {
       const outcome = await this.integrate(repositoryPath, integratedBranch, commit, options);
       const newGenerated = landed.at(-1) ?? base;
       if (outcome.commit === null) {
-        const { conflictingPaths } = outcome;
         const conflict = {
           previousGenerated: newGenerated,
           conflictingCommit: commit,
-          conflictingPaths,
+          conflictingPaths: outcome.conflictingPaths,
+          isMergeVetFailure: outcome.isVetRefused,
         };
         return { base, landed, newGenerated, conflict, resolvedPaths: [...resolved].sort() };
       }

@@ -11,7 +11,7 @@ export interface ICherryPickOutcome {
   readonly commit: string | null;
   /**
    * The repo-relative paths git left unmerged, sorted, for the next step of the merge chain (the
-   * AST merge, then the conflict PR); for a pick the vetter refused, every path it changed. Empty
+   * AST merge, then the conflict PR); for a pick the vetter refused, the files its check flagged. Empty
    * when the pick landed.
    */
   readonly conflictingPaths: readonly string[];
@@ -25,4 +25,9 @@ export interface ICherryPickOutcome {
    * record now that the pick has landed. Empty unless the resolver settled the pick.
    */
   readonly notes: readonly IDiagnostic[];
+  /**
+   * Whether the pick merged but its vetter refused it (F37 post-merge vetting), so `conflictingPaths`
+   * are the files its type check flagged, not unmerged files.
+   */
+  readonly isVetRefused: boolean;
 }

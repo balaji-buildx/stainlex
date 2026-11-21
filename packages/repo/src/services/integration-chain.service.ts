@@ -16,6 +16,7 @@ import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain
 import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
+import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
 import type { ConflictResolutionService } from './conflict-resolution.service.js';
 
 /**
@@ -114,13 +115,16 @@ export class IntegrationChainService {
       return true;
     }
     const review = await this.readReview(request);
-    const mergedTip = review?.mergedTip ?? null;
-    if (review !== null && mergedTip === null) {
-      await this.pause(request, review, collector);
+    const run = this.parts.mergeChain.vetting.createRun(request, collector);
+    if (
+      review !== null &&
+      !(await this.parts.mergeChain.vetting.isReviewReady(run, request, review))
+    ) {
+      await this.pause(request, review, review.mergedTip !== null, collector);
       return true;
     }
-    const before = await this.captureStateAndResume(request, review, mergedTip);
-    const picked = await this.pickQueue(request, before.isClosingReview, collector);
+    const before = await this.captureStateAndResume(request, review, review?.mergedTip ?? null);
+    const picked = await this.pickQueue(request, before, run);
     const resolvedPaths = [...new Set([...before.resolvedPaths, ...picked.resolvedPaths])].sort();
     const baseline = { ...before, resolvedPaths };
     if (!(await this.checkCustomCode(request, baseline, picked.newGenerated, collector))) {
@@ -198,21 +202,30 @@ export class IntegrationChainService {
    *
    * @param request - the clone and the flags.
    * @param review - the open review, with where its branches exist.
-   * @param collector - receives `Repo/IntegrationPaused` and `Repo/IntegratedBranchHeldBack`.
+   * @param isResolutionHeld - whether the review is merged but its resolution failed post-merge
+   *   vetting (`Repo/MergeVetFailed` already raised), so it stays open rather than being unmerged.
+   * @param collector - receives `Repo/IntegrationPaused` (for an unmerged review) and
+   *   `Repo/IntegratedBranchHeldBack`.
    * @throws ConflictReviewNotResumableException under `--resume`.
    */
   private async pause(
     request: IIntegrationChainRequest,
     review: IConflictReviewState,
+    isResolutionHeld: boolean,
     collector: DiagnosticCollector,
   ): Promise<void> {
+    const reviewName = `the review from '${generatedConflictBranch}' into '${integratedConflictBranch}'`;
     if (request.isResuming) {
       throw new ConflictReviewNotResumableException(
         request.repositoryPath,
-        `the review from '${generatedConflictBranch}' into '${integratedConflictBranch}' is not merged yet`,
+        isResolutionHeld
+          ? `${reviewName} is merged, but its result still fails the type check`
+          : `${reviewName} is not merged yet`,
       );
     }
-    this.parts.conflictReview.reportPaused(request, collector);
+    if (!isResolutionHeld) {
+      this.parts.conflictReview.reportPaused(request, collector);
+    }
     if (request.isPushing) {
       const { repositoryPath } = request;
       const unpublished = await this.parts.conflictReview.listUnpublishedBranches(
@@ -257,6 +270,7 @@ export class IntegrationChainService {
           previousGenerated: await git.resolveRevision(repositoryPath, `${review.openingMerge}^2`),
           resolvedPaths: review.conflictingPaths,
           isClosingReview: true,
+          isAcceptingCustomOnlyHunks: review.isMergeVetReview,
         };
       }
     }
@@ -272,6 +286,7 @@ export class IntegrationChainService {
       ),
       resolvedPaths: [],
       isClosingReview: false,
+      isAcceptingCustomOnlyHunks: false,
     };
   }
 
@@ -303,29 +318,36 @@ export class IntegrationChainService {
    * stopping at the first conflict it does not settle or pick that fails the check.
    *
    * @param request - the clone, its target, its integrated branch and its type check.
-   * @param isRecordingPicks - whether the picks land on a resolution that is not checked yet, so
-   *   each is recorded for a rerun to recognise as the build's own (ON-48).
-   * @param collector - receives `Repo/SemanticMergeApplied` for each file the AST merge settled, once
-   *   its pick has landed, and `Repo/MergeVetFailed` or `Repo/MergeVetInconclusive`.
+   * @param before - the run's baseline: whether the picks land on a resolution that is not checked
+   *   yet, so each is recorded for a rerun to recognise as the build's own (ON-48), and the tip
+   *   before the run, which the integrated branch is set back to when a pick throws (570-V fix
+   *   round 1), before the error is rethrown.
+   * @param vetting - the run's vetting, whose collector also receives `Repo/SemanticMergeApplied`
+   *   for each file the AST merge settled, once its pick has landed.
    * @returns the generated commit the integrated branch carries afterwards, the conflict that
    *   stopped the queue (or `null` when every commit landed), and the paths the AST merge settled.
    */
   private pickQueue(
     request: IIntegrationChainRequest,
-    isRecordingPicks: boolean,
-    collector: DiagnosticCollector,
+    before: IIntegrationBaseline,
+    vetting: IQueuePickVetting,
   ): Promise<IQueuePickOutcome> {
     const { repositoryPath, integratedBranch } = request;
+    const { collector } = vetting;
     const { mergeChain, conflictReview } = this.parts;
     const recordPick = (integratedCommit: string): Promise<void> =>
       conflictReview.closing.recordPick(repositoryPath, integratedCommit);
-    return mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
-      onPicked: isRecordingPicks ? recordPick : null,
+    const picking = mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
+      onPicked: before.isClosingReview ? recordPick : null,
       resolution: {
         resolver: this.conflictResolution.createResolver(request.target, collector),
         collector,
       },
-      vetting: { check: request.treeCheck, target: request.target, collector },
+      vetting,
+    });
+    return picking.catch(async (error: unknown) => {
+      await mergeChain.restoreTip(repositoryPath, integratedBranch, before.previousIntegrated);
+      throw error;
     });
   }
 

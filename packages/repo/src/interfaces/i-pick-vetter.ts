@@ -6,8 +6,10 @@ export interface IPickVetter {
   /**
    * Tells whether a pick may land.
    *
-   * @param pickedCommit - the pick, committed but not yet on the branch.
-   * @returns `false` to send the pick to the conflict review instead of landing it.
+   * @param pickedCommit - the pick, committed but not yet on the branch; its first parent is the
+   *   branch's tip.
+   * @returns `null` when it may land; otherwise the files the type check flagged, for the review
+   *   (empty when the check named none, and then the review lists every path the pick changed).
    */
-  vet(pickedCommit: string): Promise<boolean>;
+  vet(pickedCommit: string): Promise<readonly string[] | null>;
 }

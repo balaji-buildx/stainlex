@@ -90,7 +90,12 @@ export function commitOn(
 export class PassingTreeCheck implements IIntegratedTreeCheck {
   /** {@inheritDoc IIntegratedTreeCheck.check} */
   check(): Promise<IIntegratedTreeCheckOutcome> {
-    return Promise.resolve({ isPassed: true, command: 'tsc --noEmit', outputExcerpt: '' });
+    return Promise.resolve({
+      isPassed: true,
+      command: 'tsc --noEmit',
+      outputExcerpt: '',
+      flaggedPaths: [],
+    });
   }
 }
 

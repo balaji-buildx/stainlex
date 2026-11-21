@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IIntegratedTreeCheckRequest } from '../interfaces/i-integrated-tree-check-request.js';
+import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
 import {
   commitFiles,
@@ -21,28 +22,40 @@ import { MergeChainService } from './merge-chain.service.js';
 /** The custom file the scripted check reads, which imports `listAccounts` from the client. */
 const customPath = 'src/lib/report.ts';
 
+/** A custom file that never compiles: once on `next`, the integrated branch already fails. */
+const brokenPath = 'src/lib/broken.ts';
+
+/** The generated client. */
+const clientPath = 'src/client.ts';
+
 /**
- * A type check that fails a tree whose custom file imports a name the client no longer exports,
- * and every tree when told to, recording each tree it saw.
+ * A type check that flags the custom report when the client no longer exports `listAccounts`, a
+ * broken custom file whenever it is present, and the client in every tree when the machine lacks
+ * what the check needs; recording each tree it saw.
  */
 class ScriptedTreeCheck implements IIntegratedTreeCheck {
-  /** Each tree checked: whether it held the custom file, and whether its directory is gone now. */
+  /** Each tree checked, by directory. */
   readonly checkedTrees: string[] = [];
 
-  /** Whether every tree fails, as when the environment lacks the SDK's dependencies. */
-  isFailingEverything = false;
+  /** Whether the machine lacks the SDK's dependencies, so the client fails in every tree. */
+  isEnvironmentBroken = false;
 
   /** {@inheritDoc IIntegratedTreeCheck.check} */
   check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
-    this.checkedTrees.push(request.treeDirectory);
-    const client = readFileSync(join(request.treeDirectory, 'src/client.ts'), 'utf8');
-    const hasCustom = existsSync(join(request.treeDirectory, customPath));
-    const isBroken = hasCustom && !client.includes('listAccounts');
-    const isPassed = !this.isFailingEverything && !isBroken;
+    const { treeDirectory } = request;
+    this.checkedTrees.push(treeDirectory);
+    const has = (path: string): boolean => existsSync(join(treeDirectory, path));
+    const client = readFileSync(join(treeDirectory, clientPath), 'utf8');
+    const flaggedPaths = [
+      ...(this.isEnvironmentBroken ? [clientPath] : []),
+      ...(has(brokenPath) ? [brokenPath] : []),
+      ...(has(customPath) && !client.includes('listAccounts') ? [customPath] : []),
+    ].sort();
     return Promise.resolve({
-      isPassed,
+      isPassed: flaggedPaths.length === 0,
       command: 'tsc --noEmit -p tsconfig.json',
-      outputExcerpt: isPassed ? '' : "src/lib/report.ts(1,10): error TS2724: no 'listAccounts'",
+      outputExcerpt: flaggedPaths.map((path) => `${path}(1,1): error TS2724`).join('\n'),
+      flaggedPaths,
     });
   }
 }
@@ -69,23 +82,49 @@ function commitOn(branch: string, files: ReadonlyArray<[string, string]>, messag
 }
 
 /**
+ * Commits a generated client on `generated`.
+ *
+ * @param exported - the function the client exports.
+ * @param body - its body, so two builds differ.
+ * @returns the generated commit.
+ */
+function generate(exported: string, body: string): string {
+  const client = `export function ${exported}(): string[] {\n  return [${body}];\n}\n`;
+  return commitOn('generated', [[clientPath, client]], 'chore: update generated SDK');
+}
+
+/**
  * Cherry-picks the queue with the scripted check vetting each pick.
  *
  * @returns how the queue ended.
  */
-function pickVetted(): ReturnType<MergeChainService['pickQueue']> {
+function pickVetted(): Promise<IQueuePickOutcome> {
   return service.pickQueue(repositoryPath, 'next', 'generated', {
     onPicked: null,
     resolution: null,
-    vetting: { check, target: 'typescript', collector },
+    vetting: {
+      check,
+      target: 'typescript',
+      collector,
+      log: { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' },
+    },
   });
+}
+
+/**
+ * Lists the codes and severities raised.
+ *
+ * @returns each diagnostic's code and severity.
+ */
+function listRaised(): string[][] {
+  return collector.list().map(({ code, severity }) => [code, severity]);
 }
 
 describe('MergeChainService post-merge vetting (task 570-V)', () => {
   beforeEach(() => {
     scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-merge-vet-spec-'));
     repositoryPath = createRepository(scratchDirectory, 'sdk', 'main', [
-      ['src/client.ts', 'export function listAccounts(): string[] {\n  return [];\n}\n'],
+      [clientPath, 'export function listAccounts(): string[] {\n  return [];\n}\n'],
     ]);
     const root = git(repositoryPath, ['rev-parse', 'HEAD']);
     git(repositoryPath, ['branch', 'generated']);
@@ -107,11 +146,7 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
   });
 
   it('lands a pick whose merged tree passes the check, having checked that tree once', async () => {
-    commitOn(
-      'generated',
-      [['src/client.ts', 'export function listAccounts(): string[] {\n  return [""];\n}\n']],
-      'chore: update generated SDK',
-    );
+    generate('listAccounts', '""');
 
     const outcome = await pickVetted();
 
@@ -122,13 +157,9 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('sends a pick that merges cleanly but breaks custom code to review, with the branch unmoved', async () => {
+  it('sends a clean merge that breaks custom code to a marked review naming the flagged file', async () => {
     const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
-    const renaming = commitOn(
-      'generated',
-      [['src/client.ts', 'export function listAllAccounts(): string[] {\n  return [];\n}\n']],
-      'chore: update generated SDK',
-    );
+    const renaming = generate('listAllAccounts', '');
 
     const outcome = await pickVetted();
 
@@ -136,38 +167,84 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(outcome.conflict).toEqual({
       previousGenerated: outcome.base,
       conflictingCommit: renaming,
-      conflictingPaths: ['src/client.ts'],
+      conflictingPaths: [customPath],
+      isMergeVetFailure: true,
     });
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
-    expect(check.checkedTrees).toHaveLength(2);
+    expect(check.checkedTrees).toHaveLength(3);
     expect(check.checkedTrees.every((tree) => !existsSync(tree))).toBe(true);
+    expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
     const [diagnostic] = collector.list();
-    expect(collector.list()).toHaveLength(1);
-    expect(diagnostic).toMatchObject({
-      code: 'Repo/MergeVetFailed',
-      severity: 'warning',
-      target: 'typescript',
-    });
     expect(diagnostic?.message).toContain(renaming);
-    expect(diagnostic?.message).toContain('tsc --noEmit -p tsconfig.json');
-    expect(diagnostic?.message).toContain('TS2724');
+    expect(diagnostic?.message).toContain(`tsc --noEmit -p tsconfig.json) in ${customPath}`);
+    expect(diagnostic?.message).toContain('merges cleanly');
   });
 
-  it('lands a pick when the generated tree alone fails the check too, raising an inconclusive Warning', async () => {
-    check.isFailingEverything = true;
-    const pick = commitOn(
-      'generated',
-      [['src/client.ts', 'export function listAccounts(): number[] {\n  return [];\n}\n']],
-      'chore: update generated SDK',
-    );
+  it('lands picks onto a branch that already fails, with one Warning for the whole run', async () => {
+    commitOn('next', [[brokenPath, 'export const broken: number = "";\n']], 'broken custom code');
+    const first = generate('listAccounts', '"a"');
+    const second = generate('listAccounts', '"b"');
 
     const outcome = await pickVetted();
 
-    expect(outcome.conflict).toBeNull();
-    expect(outcome.landed).toEqual([pick]);
-    expect(collector.list().map(({ code, severity }) => [code, severity])).toEqual([
-      ['Repo/MergeVetInconclusive', 'warning'],
-    ]);
+    expect(outcome).toMatchObject({ conflict: null, landed: [first, second] });
+    expect(listRaised()).toEqual([['Repo/MergeVetAlreadyFailing', 'warning']]);
+    expect(collector.list()[0]?.message).toContain(`${first}, ${second}`);
+  });
+
+  it('lands a pick whose errors stay in generated files that fail alone too, raising Inconclusive', async () => {
+    const pick = generate('listAccounts', '"a"');
+
+    const outcome = await service.pickQueue(repositoryPath, 'next', 'generated', {
+      onPicked: null,
+      resolution: null,
+      vetting: {
+        check: new ScriptedGeneratorCheck(check),
+        target: 'typescript',
+        collector,
+        log: { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' },
+      },
+    });
+
+    expect(outcome).toMatchObject({ conflict: null, landed: [pick] });
+    expect(listRaised()).toEqual([['Repo/MergeVetInconclusive', 'warning']]);
     expect(collector.list()[0]?.message).toContain(pick);
   });
+
+  it('still reviews a new error in custom code when the machine fails every tree', async () => {
+    check.isEnvironmentBroken = true;
+    const renaming = generate('listAllAccounts', '');
+
+    const outcome = await pickVetted();
+
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: renaming,
+      conflictingPaths: [clientPath, customPath],
+      isMergeVetFailure: true,
+    });
+    expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
+  });
 });
+
+/**
+ * A check under which a generated client returning `"a"` or `"b"` fails, as a generator change that
+ * does not compile on this machine would: the tree before the pick passes, and the generated and
+ * merged trees fail in the generated client alone.
+ */
+class ScriptedGeneratorCheck implements IIntegratedTreeCheck {
+  /**
+   * @param inner - the scripted check, for the custom-code rules.
+   */
+  constructor(private readonly inner: ScriptedTreeCheck) {}
+
+  /** {@inheritDoc IIntegratedTreeCheck.check} */
+  async check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
+    const client = readFileSync(join(request.treeDirectory, clientPath), 'utf8');
+    const isGeneratorBroken = client.includes('"a"') || client.includes('"b"');
+    const outcome = await this.inner.check(request);
+    const flaggedPaths = isGeneratorBroken
+      ? [...new Set([...outcome.flaggedPaths, clientPath])].sort()
+      : outcome.flaggedPaths;
+    return { ...outcome, isPassed: flaggedPaths.length === 0, flaggedPaths };
+  }
+}

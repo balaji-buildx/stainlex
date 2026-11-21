@@ -3,11 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   type IChildProcessOutcome,
   type IChildProcessRequest,
-  type ITargetWriter,
   type IToolchain,
   TargetWriterRegistryService,
   ToolchainKind,
@@ -18,14 +16,12 @@ import { externalToolchains } from '../constants/external-toolchains.constant.js
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import { createTargetModules } from '../target-build.wiring.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { IntegratedTreeCheckService } from './integrated-tree-check.service.js';
-
-/** The TypeScript module, whose writer the stub writers are built over. */
-const typescriptModule = createTypescriptModule(new ModelNamingService());
 
 /**
  * Records every child it is asked to run and answers with one scripted ending.
@@ -59,25 +55,6 @@ class ScriptedChildProcessService extends ChildProcessService {
 }
 
 /**
- * A writer for a target with no lint step and no check-only configs, as the Python and Go writers
- * are, built over the TypeScript writer.
- *
- * @param target - the target's name.
- * @returns the writer.
- */
-function writerWithoutChecks(target: string): ITargetWriter {
-  const { typeScriptWriter } = typescriptModule;
-  return {
-    ...typeScriptWriter,
-    target,
-    checkCommands: [],
-    write: typeScriptWriter.write.bind(typeScriptWriter),
-    inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
-    buildCheckConfigFiles: () => [],
-  };
-}
-
-/**
  * A toolchain whose every kind resolves to a fake path, but for the kinds named missing.
  *
  * @param missing - the kinds that are not on the machine.
@@ -97,23 +74,21 @@ function toolchainWithout(...missing: ToolchainKind[]): IToolchain {
   };
 }
 
-/** The acme SDK model; the stub writers build no check-only configs from it. */
+/** The real writers, as `build` registers them: TypeScript, Python and Go. */
+const { writers } = createTargetModules(new ModelNamingService());
+
+/** The acme SDK model, which the TypeScript writer's check-only configs are built from. */
 let model: ISdkModel;
 let treeDirectory: string;
 let children: ScriptedChildProcessService;
 
 /**
- * Builds the service over the scripted children, the Python and Go stub writers and a toolchain.
+ * Builds the service over the scripted children, the real writers and a toolchain.
  *
  * @param toolchain - the toolchain both the runner and the service resolve with.
  * @returns the service.
  */
 function createService(toolchain: IToolchain): IntegratedTreeCheckService {
-  const writers = [
-    typescriptModule.typeScriptWriter,
-    writerWithoutChecks('python'),
-    writerWithoutChecks('go'),
-  ];
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService(writers),
     children,
@@ -142,7 +117,12 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
 
     const outcome = await check.check({ target: 'go', treeDirectory });
 
-    expect(outcome).toEqual({ isPassed: true, command: 'go vet ./...', outputExcerpt: '' });
+    expect(outcome).toEqual({
+      isPassed: true,
+      command: 'go vet ./...',
+      outputExcerpt: '',
+      flaggedPaths: [],
+    });
     const [request] = children.requests;
     expect(request).toMatchObject({
       command: '/opt/go/bin/go',
@@ -199,6 +179,25 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     });
   });
 
+  it('flags the tree files every checker names, relative or absolute, and nothing outside the tree', async () => {
+    children.ending = {
+      exitCode: 1,
+      output: [
+        `${join(treeDirectory, 'src', 'acme', 'client.py')}:4:1 - error: "x" is not defined`,
+        'src/acme/_models.py:9: error: Name "y" is not defined  [name-defined]',
+        `${join(treeDirectory, '..', 'outside.pyi')}:1:1 - error: outside the tree`,
+        'src/acme/_models.py:12: error: repeated',
+      ].join('\n'),
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.flaggedPaths).toEqual(['src/acme/_models.py', 'src/acme/client.py']);
+  });
+
   it('reports a failed check with its output, and throws when the check cannot run at all', async () => {
     const service = createService(toolchainWithout());
     children.ending = { exitCode: 1, output: 'vet: ./client.go:3:2: undefined: listAccounts\n' };
@@ -207,6 +206,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       isPassed: false,
       command: 'go vet ./...',
       outputExcerpt: 'vet: ./client.go:3:2: undefined: listAccounts',
+      flaggedPaths: ['client.go'],
     });
     children.ending = { exitCode: null, timedOut: true };
     await expect(service.check(model, { target: 'go', treeDirectory })).rejects.toThrow(
