@@ -30,6 +30,9 @@ var inputKeys = []string{"serverOrigin", "fixtureHostSuffix", "clientOptions", "
 // The keys of a call the driver reads; any other is a fault.
 var callKeys = []string{"target", "args", "requestOptions", "mode", "abortAfterMs", "concurrency", "waitMs"}
 
+// The client helpers an undocumented call names by its verb (F18 contract 3), by HTTP method.
+var verbMethods = map[string]string{"get": http.MethodGet, "post": http.MethodPost, "put": http.MethodPut, "patch": http.MethodPatch, "delete": http.MethodDelete}
+
 type driverInput struct {
 	ServerOrigin      string                     `json:"serverOrigin"`
 	FixtureHostSuffix string                     `json:"fixtureHostSuffix"`
@@ -179,7 +182,7 @@ func runCall(ctx context.Context, client *sdk.Client, rawCall json.RawMessage) c
 	if err != nil {
 		return callOutcome{fault: err.Error()}
 	}
-	invoke, err := prepareCall(client, call)
+	invoke, err := resolveCall(client, call)
 	if err != nil {
 		return callOutcome{fault: err.Error()}
 	}
@@ -187,6 +190,51 @@ func runCall(ctx context.Context, client *sdk.Client, rawCall json.RawMessage) c
 		return callOutcome{Missing: true}
 	}
 	return runMode(ctx, call, invoke, opts)
+}
+
+// resolveCall prepares the SDK method a call's target names, or else an undocumented call through
+// the client helper its verb names; nil when it names neither.
+func resolveCall(client *sdk.Client, call driverCall) (invocation, error) {
+	invoke, err := prepareCall(client, call)
+	method, isVerb := verbMethods[call.Target]
+	if err != nil || invoke != nil || !isVerb {
+		return invoke, err
+	}
+	return verbCall(client, method, call)
+}
+
+// verbCall reads an undocumented call's args, path, body and query, for client.Execute, which the
+// client's verb helpers call: the body is sent as its JSON, and the response read as its JSON.
+func verbCall(client *sdk.Client, method string, call driverCall) (invocation, error) {
+	if err := checkArgs(call.Args, "path", "body", "query"); err != nil {
+		return nil, err
+	}
+	path, err := requireArg[string](call.Args, "path")
+	if err != nil {
+		return nil, err
+	}
+	var query map[string]string
+	if _, err := decodeArg(call.Args, "query", false, &query); err != nil {
+		return nil, err
+	}
+	var params any
+	if body, ok := call.Args["body"]; ok {
+		params = body
+	}
+	return func(ctx context.Context, opts []option.RequestOption) callOutcome {
+		queryOpts := []option.RequestOption{}
+		for _, key := range sortedKeys(query) {
+			queryOpts = append(queryOpts, option.WithQuery(key, query[key]))
+		}
+		var res json.RawMessage
+		if err := client.Execute(ctx, method, path, params, &res, slices.Concat(queryOpts, opts)...); err != nil {
+			return errorOutcome(err)
+		}
+		if len(res) == 0 {
+			return emptyResult(nil)
+		}
+		return rawResult(string(res))
+	}, nil
 }
 
 // runMode makes the call as its mode says. The pages, iterateAll, consumeStream and downloadToFile

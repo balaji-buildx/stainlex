@@ -208,7 +208,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
   }
 
   it.each([GoSurface.v1, GoSurface.v2])(
-    'on %s, sends the path argument and the body with its model field, and reports each model raw',
+    'on %s, sends the path argument and the body with its model field, reports each model raw, and runs a verb call',
     { timeout: goColdBuildTimeoutMs },
     async (surface) => {
       requireGoModuleCache(repositoryRoot);
@@ -227,6 +227,11 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
           },
           { target: 'gadgets.list', mode: 'withResponse' },
           { target: 'gadgets.missing', mode: 'await' },
+          {
+            target: 'post',
+            args: { path: '/raw', body: { a: 1 }, query: { q: 'v' } },
+            mode: 'await',
+          },
         ],
       });
 
@@ -241,12 +246,15 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
             response: { status: 200, headers: { 'content-type': 'application/json' } },
           },
           { missing: true },
+          { result: { id: 'g3' } },
         ],
       });
       expect(received.map(({ target, authorization }) => ({ target, authorization }))).toEqual([
         { target: 'POST /shelves/s1/gadgets', authorization: 'Bearer k1' },
         { target: 'GET /gadgets', authorization: 'Bearer k1' },
+        { target: 'POST /raw?q=v', authorization: 'Bearer k1' },
       ]);
+      expect(received[2]?.body).toBe('{"a":1}');
       expect(JSON.parse(received[0]?.body ?? '')).toEqual({
         name: 'n',
         count: 2,
