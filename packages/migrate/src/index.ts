@@ -72,3 +72,19 @@ export type { IAdoptionIntegrationRequest } from './interfaces/i-adoption-integr
 export { AdoptionIntegrationService } from './services/adoption-integration.service.js';
 export { AdoptionConflictBranchesException } from './exceptions/adoption-conflict-branches.exception.js';
 export { AdoptionPublicDriftException } from './exceptions/adoption-public-drift.exception.js';
+export { customCodeChangedCode } from './constants/adoption-invariant.constant.js';
+export type { IAdoptionInvariant } from './interfaces/i-adoption-invariant.js';
+export type { IAdoptionInvariantParts } from './interfaces/i-adoption-invariant-parts.js';
+export type { IAdoptionInvariantRequest } from './interfaces/i-adoption-invariant-request.js';
+export { AdoptionInvariantService } from './services/adoption-invariant.service.js';
+export {
+  adoptionReviewBranch,
+  adoptionRevertBranch,
+  adoptionRevertSubject,
+} from './constants/adoption-rollback.constant.js';
+export type { IAdoptionRollback } from './interfaces/i-adoption-rollback.js';
+export type { IAdoptionRollbackParts } from './interfaces/i-adoption-rollback-parts.js';
+export type { IAdoptionRollbackRequest } from './interfaces/i-adoption-rollback-request.js';
+export { AdoptionRollbackService } from './services/adoption-rollback.service.js';
+export { AdoptionGeneratedMovedException } from './exceptions/adoption-generated-moved.exception.js';
+export { AdoptionRevertConflictException } from './exceptions/adoption-revert-conflict.exception.js';

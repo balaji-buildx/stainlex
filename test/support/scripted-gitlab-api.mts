@@ -30,7 +30,8 @@ import { gitlabRoutes } from './scripted-gitlab-routes.mts';
  * - an error body is `{ "message": string }` (only a 405 example shows it) and the statuses are
  *   400 for a missing required attribute and 404 for an unknown merge request or note;
  * - lists carry no pagination headers, and an invalid `per_page` or `page` falls back to the default;
- * - `state` is `opened` for every merge request, and timestamps and `author` are not served;
+ * - `state` is `opened` until a `state_event` closes or reopens it, and timestamps and `author`
+ *   are not served;
  * - `501` for a request that reaches no route, which makes `stop()` throw.
  */
 

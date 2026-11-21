@@ -326,5 +326,8 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `initConfigExists` (exit 2), `initConfigInvalid` (exit 1) | exception codes | 609 | none | `init` refuses to overwrite; the config is invalid |
 | `adoptionRepositoryUnsafe`, `adoptionWorkspaceUnavailable`, `gitFileTooLong` | exception codes | 618, 620 | none | `adopt` safety, workspace and file-size refusals |
 | `adoptionPublicDrift` (exit 1), `adoptionConflictBranches` (exit 2) | exception codes | 622 | none | `adopt` step 5 refusals: public-surface drift; Stainless merge-conflict branches still present |
+| `adoptionGeneratedMoved` (exit 2), `adoptionRevertConflict` (exit 1) | exception codes | 623 | none | rollback after `--push` refusals: `generated` is past G1; N1's revert conflicts with the integrated tip |
+| `stainlex/revert-adopt`, the revert PR's body | branch name, wording | 623 | none | the branch and PR a rollback after the merge proposes N1's revert from (M7 appendix §C names no branch) |
+| `closeReviewRequest` | port method | 623 | none | `IReviewRequestHost` method closing a request without merging (rollback before the merge) |
 | `sent outside a header`, `a max_retries request default` | refusal reasons | 435 | none | Python client-core refusal texts |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |

@@ -115,6 +115,59 @@ describe('GitRepositoryService writes', () => {
     });
   });
 
+  describe('revertCommit', () => {
+    let repositoryPath: string;
+    let picked: string;
+
+    beforeAll(() => {
+      repositoryPath = createRepository(scratchDirectory, 'revert', 'main', [
+        ['a.txt', 'one\n'],
+        ['b.txt', 'two\n'],
+      ]);
+      picked = commitFiles(repositoryPath, [['a.txt', 'ONE\n']], 'adopt');
+      git(repositoryPath, ['branch', 'later']);
+      git(repositoryPath, ['branch', 'clash']);
+      git(repositoryPath, ['checkout', '--quiet', 'later']);
+      commitFiles(repositoryPath, [['b.txt', 'TWO\n']], 'custom after adopt');
+      git(repositoryPath, ['checkout', '--quiet', 'clash']);
+      commitFiles(repositoryPath, [['a.txt', 'One edited\n']], 'edits the same line');
+      git(repositoryPath, ['checkout', '--quiet', 'main']);
+    });
+
+    it('commits the inverse of one commit on a branch, keeping the commits after it', async () => {
+      const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+      const laterTip = git(repositoryPath, ['rev-parse', 'later']);
+
+      const reverted = await service.revertCommit(repositoryPath, 'later', picked, {
+        text: 'chore(internal): revert',
+        trailers: [],
+      });
+
+      expect(reverted).toBe(git(repositoryPath, ['rev-parse', 'later']));
+      expect(git(repositoryPath, ['rev-parse', `${reverted ?? ''}^`])).toBe(laterTip);
+      expect(git(repositoryPath, ['show', 'later:a.txt'])).toBe('one');
+      expect(git(repositoryPath, ['show', 'later:b.txt'])).toBe('TWO');
+      expect(git(repositoryPath, ['log', '-1', '--format=%s', 'later'])).toBe(
+        'chore(internal): revert',
+      );
+      expect(git(repositoryPath, ['worktree', 'list'])).not.toContain('\n');
+    });
+
+    it('returns null and moves nothing when the inverse conflicts', async () => {
+      const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+      const clashTip = git(repositoryPath, ['rev-parse', 'clash']);
+
+      const reverted = await service.revertCommit(repositoryPath, 'clash', picked, {
+        text: 'chore(internal): revert',
+        trailers: [],
+      });
+
+      expect(reverted).toBeNull();
+      expect(git(repositoryPath, ['rev-parse', 'clash'])).toBe(clashTip);
+      expect(git(repositoryPath, ['worktree', 'list'])).not.toContain('\n');
+    });
+  });
+
   describe('fetch and pushFastForward', () => {
     it('fetches the remote, and pushes a fast-forward', async () => {
       const [remotePath, clonePath] = createRemoteAndClone('ff');

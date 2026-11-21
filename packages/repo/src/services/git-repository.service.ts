@@ -287,6 +287,47 @@ export class GitRepositoryService {
   }
 
   /**
+   * Commits the inverse of one commit's change on top of a local branch, as `git revert` does,
+   * without touching the user's checkout.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch that receives the revert, by name (no `refs/heads/`).
+   * @param commit - the one-parent commit whose change is undone, as a full hash. It need not be on
+   *   the branch: the inverse is a 3-way merge with the commit as base, so a squash-merged change
+   *   is undone as well.
+   * @param message - the revert's message and its trailers.
+   * @returns the new commit; or `null` when the inverse conflicts with what the branch holds now,
+   *   and then the branch is not moved. A conflict is never settled here.
+   * @throws RevisionNotFoundException when the repository has no such local branch.
+   * @throws GitCommandFailedException when the branch is checked out in any working tree, the
+   *   revert fails for a reason other than a conflict, or git cannot run.
+   * @remarks Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. Later
+   *   commits on the branch are kept: only the one commit's change is undone (P5).
+   */
+  async revertCommit(
+    repositoryPath: string,
+    branch: string,
+    commit: string,
+    message: IGitCommitMessage,
+  ): Promise<string | null> {
+    return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
+      const revertArguments = ['revert', '--no-commit', commit];
+      const outcome = await this.commands.runGit(
+        scratch.directory,
+        revertArguments,
+        scratch.hooksOff,
+      );
+      if ((await this.conflicts.listUnmergedPaths(scratch.directory)).length > 0) {
+        return null;
+      }
+      this.commands.assertSucceeded(scratch.directory, revertArguments, outcome);
+      const reverted = await this.commitStaged(scratch.directory, message, scratch.hooksOff);
+      await this.scratchWorktrees.moveBranch(repositoryPath, scratch, reverted);
+      return reverted;
+    });
+  }
+
+  /**
    * Pushes local branches to a remote, fast-forward only. Never forces.
    *
    * @param repositoryPath - the repository's working directory.

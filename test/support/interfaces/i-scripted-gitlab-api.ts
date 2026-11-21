@@ -19,7 +19,7 @@ export interface IGitlabMergeRequest {
   readonly target_branch: string;
   title: string;
   description: string;
-  readonly state: string;
+  state: string;
   reviewers: IGitlabUser[];
 }
 

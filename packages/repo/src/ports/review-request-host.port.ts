@@ -8,7 +8,8 @@ import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.j
  *
  * @remarks
  * Implemented by `LocalGitHost` for a laptop with no forge, by the GitHub and GitLab adapters, and by the
- * scripted GitHub fake's client side. No method moves, forces or deletes a branch: the branches are
+ * scripted GitHub fake's client side. No method moves, forces or deletes a branch, closing a request
+ * included: the branches are
  * the caller's, and a host only talks about them.
  */
 export interface IReviewRequestHost {
@@ -46,6 +47,14 @@ export interface IReviewRequestHost {
    * @returns the request after the update.
    */
   updateReviewRequest(id: string, draft: IReviewRequestDraft): Promise<IReviewRequest>;
+
+  /**
+   * Closes an open request without merging it; its branches are left as they are.
+   *
+   * @param id - the request's identifier, as `openReviewRequest` returned it.
+   * @returns the request after it was closed.
+   */
+  closeReviewRequest(id: string): Promise<IReviewRequest>;
 
   /**
    * Asks people to review an open request.
