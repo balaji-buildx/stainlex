@@ -1,14 +1,14 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when a rollback after `--push` finds `generated` somewhere other than G1, on the remote or
- * in the local clone.
+ * Raised when a rollback after `--push` finds `generated`, on the remote or in the local clone,
+ * at a commit that is neither G1 (or behind it) nor this rollback's own revert commit.
  *
  * @remarks
  * Exit `2`, invalid usage (F42): the revert commit has G0's tree, so committing it over a later
  * generated commit would silently undo that commit too, and moving a local branch that holds
- * unpushed commits would drop them. Nothing is committed or pushed; the user brings `generated`
- * back to G1 (or reverts by hand) and runs again.
+ * unpushed commits would drop them. Nothing is committed or pushed. The way on is always forward:
+ * a commit on top that undoes the adoption, pushed as a fast-forward, never moving a branch back.
  */
 export class AdoptionGeneratedMovedException extends DomainException {
   readonly code = 'adoptionGeneratedMoved';
@@ -18,7 +18,7 @@ export class AdoptionGeneratedMovedException extends DomainException {
   /**
    * @param ref - the ref read: the remote-tracking or the local `generated`.
    * @param tip - where it points.
-   * @param adoptedGenerated - G1, where it must point for the rollback.
+   * @param adoptedGenerated - G1, the adoption commit the rollback reverts.
    */
   constructor(
     readonly ref: string,
@@ -26,7 +26,7 @@ export class AdoptionGeneratedMovedException extends DomainException {
     readonly adoptedGenerated: string,
   ) {
     super(
-      `Cannot roll back the adoption: ${ref} is at ${tip}, not at the adoption commit ${adoptedGenerated}, so a revert to G0's tree would undo more than the adoption. Nothing was pushed. Bring it back to ${adoptedGenerated}, or revert the later commits by hand, then run the rollback again.`,
+      `Cannot roll back the adoption: ${ref} is at ${tip}, which is neither the adoption commit ${adoptedGenerated} nor this rollback's revert of it, so a revert to G0's tree would undo more than the adoption. Nothing was pushed. Undo the adoption by hand with a new commit on top of ${tip} and push it as a fast-forward; never move the branch back, which would need a force-push.`,
     );
   }
 }

@@ -88,3 +88,6 @@ export type { IAdoptionRollbackRequest } from './interfaces/i-adoption-rollback-
 export { AdoptionRollbackService } from './services/adoption-rollback.service.js';
 export { AdoptionGeneratedMovedException } from './exceptions/adoption-generated-moved.exception.js';
 export { AdoptionRevertConflictException } from './exceptions/adoption-revert-conflict.exception.js';
+export { adoptionRevertTrailerKey } from './constants/adoption-rollback.constant.js';
+export type { IAdoptionRollbackState } from './interfaces/i-adoption-rollback-state.js';
+export { AdoptionRevertBranchTakenException } from './exceptions/adoption-revert-branch-taken.exception.js';

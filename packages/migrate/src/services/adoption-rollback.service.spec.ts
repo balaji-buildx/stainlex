@@ -11,9 +11,13 @@ import {
   ReleaseManifestService,
 } from '@stainlex/release';
 import {
+  ForgeRequestFailedException,
   GitBranchService,
   GithubGitHost,
   GitRepositoryService,
+  type IGithubHostSettings,
+  type IReviewRequest,
+  type IReviewRequestHost,
   ReviewRequestState,
 } from '@stainlex/repo';
 import { YamlSourceService } from '@stainlex/source-positions';
@@ -32,6 +36,7 @@ import type { IScriptedGithubApi } from '../../../../test/support/interfaces/i-s
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
 import { AdoptionRevertConflictException } from '../exceptions/adoption-revert-conflict.exception.js';
 import { AdoptionGeneratedMovedException } from '../exceptions/adoption-generated-moved.exception.js';
+import { AdoptionRevertBranchTakenException } from '../exceptions/adoption-revert-branch-taken.exception.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionRollbackRequest } from '../interfaces/i-adoption-rollback-request.js';
 import { AdoptionReleasePathService } from './adoption-release-path.service.js';
@@ -158,6 +163,38 @@ function createPushedAdoption(name: string): IPushedAdoption {
 let api: IScriptedGithubApi;
 let host: GithubGitHost;
 
+/** The scripted API's settings, shared by every host the spec builds. */
+let hostSettings: IGithubHostSettings;
+
+/**
+ * GitHub, with every `stainlex/adopt` PR read back as merged: the scripted API cannot merge, so
+ * this stands in for a squash or rebase merge, after which N1 is not reachable from `next`.
+ */
+class MergedAdoptionHost extends GithubGitHost {
+  override async listReviewRequests(head: string): Promise<readonly IReviewRequest[]> {
+    const listed = await super.listReviewRequests(head);
+    return listed.map((request) => ({ ...request, state: ReviewRequestState.merged }));
+  }
+}
+
+/** GitHub, also holding a merged `stainlex/adopt` PR from an earlier adoption, with another head. */
+class EarlierAdoptionHost extends GithubGitHost {
+  override async listReviewRequests(head: string): Promise<readonly IReviewRequest[]> {
+    const earlier: IReviewRequest = {
+      head,
+      base: 'next',
+      title: 'chore(internal): adopt stainlex generator',
+      body: 'An earlier adoption.',
+      id: '99',
+      url: null,
+      reviewers: [],
+      state: ReviewRequestState.merged,
+      headCommit: 'f'.repeat(40),
+    };
+    return [earlier, ...(await super.listReviewRequests(head))];
+  }
+}
+
 /**
  * Builds the workspace service over the real release services.
  *
@@ -182,18 +219,22 @@ function createWorkspaceService(
 }
 
 /**
- * Builds the service over a runner and the scripted GitHub API.
+ * Builds the service over a runner and a review host.
  *
  * @param runner - runs every git command.
+ * @param reviewRequestHost - the forge; the scripted GitHub API by default.
  * @returns the service.
  */
-function createService(runner: IProcessRunner): AdoptionRollbackService {
+function createService(
+  runner: IProcessRunner,
+  reviewRequestHost: IReviewRequestHost = host,
+): AdoptionRollbackService {
   const gitRepositoryService = new GitRepositoryService(runner, gitExecutable);
   return new AdoptionRollbackService({
     adoptionWorkspaceService: createWorkspaceService(gitRepositoryService),
     gitRepositoryService,
     gitBranchService: new GitBranchService(runner, gitExecutable),
-    reviewRequestHost: host,
+    reviewRequestHost,
   });
 }
 
@@ -212,8 +253,29 @@ function createRequest(adoption: IPushedAdoption): IAdoptionRollbackRequest {
   };
 }
 
-/** Opens the adoption PR the way `--push` does. */
-async function openAdoptionRequest(): Promise<void> {
+/**
+ * Reads where the bare remote has a branch, as GitHub serves a pull request's head.
+ *
+ * @param remotePath - the bare remote.
+ * @param branch - the branch's name.
+ * @returns its tip, or the all-zero id when the remote has no such branch.
+ */
+function readRemoteTip(remotePath: string, branch: string): string {
+  const child = spawnSync(
+    gitExecutable,
+    ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`],
+    { cwd: remotePath, env: {}, encoding: 'utf8' },
+  );
+  return child.status === 0 ? child.stdout.trim() : '0'.repeat(40);
+}
+
+/**
+ * Opens the adoption PR the way `--push` does, its head following the remote's branch.
+ *
+ * @param remotePath - the scenario's bare remote.
+ */
+async function openAdoptionRequest(remotePath: string): Promise<void> {
+  api.trackBranchTips((branch) => readRemoteTip(remotePath, branch));
   await host.openReviewRequest({
     head: 'stainlex/adopt',
     base: 'next',
@@ -243,8 +305,9 @@ function expectGeneratedRestored(adoption: IPushedAdoption): void {
 
 /** Rolls back before `--push`: a scratch clone is made from the user's repository and deleted. */
 async function rollBackBeforePush(): Promise<void> {
-  const { clonePath: sourcePath, integration } = createPushedAdoption('before-push');
-  git(sourcePath, 'branch', '--force', 'generated', integration.baseGenerated);
+  const { clonePath: sourcePath, remotePath } = createPushedAdoption('before-push');
+  const refsBefore = git(sourcePath, 'for-each-ref', '--format=%(refname) %(objectname)');
+  const remoteRefsBefore = git(remotePath, 'for-each-ref', '--format=%(refname) %(objectname)');
   const startDirectory = join(scratchDirectory, 'start');
   mkdirSync(startDirectory);
   const service = createService(new SpawnProcessRunner());
@@ -255,15 +318,16 @@ async function rollBackBeforePush(): Promise<void> {
   await service.discardWorkspace(workspace);
 
   expect(existsSync(workspace.clonePath)).toBe(false);
-  expect(git(sourcePath, 'rev-parse', 'generated^{tree}')).toBe(
-    git(sourcePath, 'rev-parse', `${integration.baseGenerated}^{tree}`),
+  expect(git(sourcePath, 'for-each-ref', '--format=%(refname) %(objectname)')).toBe(refsBefore);
+  expect(git(remotePath, 'for-each-ref', '--format=%(refname) %(objectname)')).toBe(
+    remoteRefsBefore,
   );
 }
 
 /** Rolls back after `--push` with the adoption PR still open. */
 async function rollBackBeforeMerge(): Promise<void> {
   const adoption = createPushedAdoption('before-merge');
-  await openAdoptionRequest();
+  await openAdoptionRequest(adoption.remotePath);
 
   const rollback = await createService(new SpawnProcessRunner()).revertPushed(
     createRequest(adoption),
@@ -280,7 +344,7 @@ async function rollBackBeforeMerge(): Promise<void> {
 async function rollBackAfterMerge(): Promise<void> {
   const adoption = createPushedAdoption('after-merge');
   const { clonePath, remotePath, integration } = adoption;
-  await openAdoptionRequest();
+  await openAdoptionRequest(remotePath);
   git(clonePath, 'checkout', '--quiet', '-B', 'next', integration.adoptedIntegrated ?? '');
   commitFiles(clonePath, { 'src/later.ts': 'export const later = 1;\n' }, 'feat: after adoption');
   git(clonePath, 'push', '--quiet', 'origin', 'next');
@@ -302,14 +366,15 @@ async function rollBackAfterMerge(): Promise<void> {
 
 beforeEach(async () => {
   api = await startScriptedGithubApi();
-  host = new GithubGitHost({
+  hostSettings = {
     owner: 'o',
     repository: 'r',
     tokenInput: 'token',
     environmentToken: undefined,
     apiBaseUrl: api.origin,
     uploadBaseUrl: api.origin,
-  });
+  };
+  host = new GithubGitHost(hostSettings);
 });
 
 afterEach(async () => {
@@ -332,7 +397,7 @@ describe('AdoptionRollbackService', () => {
   it('builds no --force, --force-with-lease or + refspec', async () => {
     const runner = new RecordingRunner();
     const beforeMerge = createPushedAdoption('no-force-open');
-    await openAdoptionRequest();
+    await openAdoptionRequest(beforeMerge.remotePath);
     await createService(runner).revertPushed(createRequest(beforeMerge));
     const afterMerge = createPushedAdoption('no-force-merged');
     git(
@@ -407,6 +472,131 @@ describe('AdoptionRollbackService', () => {
     expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
     expect(git(remotePath, 'rev-parse', 'next')).toBe(later);
     expect(git(clonePath, 'branch', '--list', 'stainlex/revert-adopt')).toBe('');
+    expect(git(clonePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
+  });
+
+  it('finishes on a re-run after closing the adoption PR failed once', async () => {
+    const adoption = createPushedAdoption('resume-close');
+    const { remotePath, integration } = adoption;
+    await openAdoptionRequest(remotePath);
+    api.scriptFailure({
+      method: 'PATCH',
+      path: '/repos/o/r/pulls/1',
+      status: 500,
+      message: 'down',
+    });
+    const service = createService(new SpawnProcessRunner());
+
+    const failure = await service
+      .revertPushed(createRequest(adoption))
+      .catch((error: unknown) => error);
+    const rollback = await service.revertPushed(createRequest(adoption));
+
+    expect(failure).toBeInstanceOf(ForgeRequestFailedException);
+    expectGeneratedRestored(adoption);
+    expect(
+      git(remotePath, 'rev-list', '--count', `${integration.adoptedGenerated}..generated`),
+    ).toBe('1');
+    expect(rollback.closedRequest?.state).toBe(ReviewRequestState.closed);
+    expect(api.listPulls('o', 'r').map((pull) => pull.state)).toEqual(['closed']);
+  });
+
+  it('finishes on a re-run after opening the revert PR failed once, with no second revert', async () => {
+    const adoption = createPushedAdoption('resume-open');
+    const { clonePath, remotePath, integration } = adoption;
+    await openAdoptionRequest(remotePath);
+    git(
+      clonePath,
+      'push',
+      '--quiet',
+      'origin',
+      `${integration.adoptedIntegrated ?? ''}:refs/heads/next`,
+    );
+    api.scriptFailure({ method: 'POST', path: '/repos/o/r/pulls', status: 500, message: 'down' });
+    const service = createService(new SpawnProcessRunner());
+
+    const failure = await service
+      .revertPushed(createRequest(adoption))
+      .catch((error: unknown) => error);
+    const generatedAfterFailure = git(remotePath, 'rev-parse', 'generated');
+    const revertAfterFailure = git(remotePath, 'rev-parse', 'stainlex/revert-adopt');
+    const rollback = await service.revertPushed(createRequest(adoption));
+    const again = await service.revertPushed(createRequest(adoption));
+
+    expect(failure).toBeInstanceOf(ForgeRequestFailedException);
+    expect(git(remotePath, 'rev-parse', 'generated')).toBe(generatedAfterFailure);
+    expect(git(remotePath, 'rev-parse', 'stainlex/revert-adopt')).toBe(revertAfterFailure);
+    expectGeneratedRestored(adoption);
+    expect(rollback).toMatchObject({
+      generatedRevert: generatedAfterFailure,
+      integratedRevert: revertAfterFailure,
+    });
+    expect(again.revertRequest?.id).toBe(rollback.revertRequest?.id);
+    const revertPulls = api
+      .listPulls('o', 'r')
+      .filter((pull) => pull.head.ref === 'stainlex/revert-adopt');
+    expect(revertPulls).toHaveLength(1);
+  });
+
+  it('reverts a squash-merged adoption through the merged PR state, keeping later commits', async () => {
+    const adoption = createPushedAdoption('squashed');
+    const { clonePath, remotePath, integration } = adoption;
+    await openAdoptionRequest(remotePath);
+    git(clonePath, 'checkout', '--quiet', '-B', 'next', integration.baseIntegrated);
+    git(clonePath, 'checkout', integration.adoptedIntegrated ?? '', '--', '.');
+    commitFiles(clonePath, {}, 'chore(internal): adopt stainlex generator (#1)');
+    commitFiles(clonePath, { 'src/later.ts': 'export const later = 1;\n' }, 'feat: after adoption');
+    git(clonePath, 'push', '--quiet', 'origin', 'next');
+    git(clonePath, 'checkout', '--quiet', '--detach');
+
+    const rollback = await createService(
+      new SpawnProcessRunner(),
+      new MergedAdoptionHost(hostSettings),
+    ).revertPushed(createRequest(adoption));
+
+    expectGeneratedRestored(adoption);
+    const revertTip = git(remotePath, 'rev-parse', 'stainlex/revert-adopt');
+    expect(git(remotePath, 'rev-parse', `${revertTip}^`)).toBe(
+      git(remotePath, 'rev-parse', 'next'),
+    );
+    expect(git(remotePath, 'show', `${revertTip}:src/client.ts`)).toBe('export const a = 1;');
+    expect(git(remotePath, 'show', `${revertTip}:src/later.ts`)).toBe('export const later = 1;');
+    expect(rollback.revertRequest).toMatchObject({ head: 'stainlex/revert-adopt', base: 'next' });
+  });
+
+  it('ignores a merged stainlex/adopt PR whose head is not N1', async () => {
+    const adoption = createPushedAdoption('earlier');
+    await openAdoptionRequest(adoption.remotePath);
+
+    const rollback = await createService(
+      new SpawnProcessRunner(),
+      new EarlierAdoptionHost(hostSettings),
+    ).revertPushed(createRequest(adoption));
+
+    expect(rollback).toMatchObject({ integratedRevert: null, revertRequest: null });
+    expect(rollback.closedRequest?.state).toBe(ReviewRequestState.closed);
+    expect(readRemoteTip(adoption.remotePath, 'stainlex/revert-adopt')).toBe('0'.repeat(40));
+  });
+
+  it('refuses a stainlex/revert-adopt that is not this adoption revert, pushing nothing', async () => {
+    const adoption = createPushedAdoption('taken');
+    const { clonePath, remotePath, integration } = adoption;
+    const n1 = integration.adoptedIntegrated ?? '';
+    git(clonePath, 'push', '--quiet', 'origin', `${n1}:refs/heads/next`);
+    git(
+      clonePath,
+      'push',
+      '--quiet',
+      'origin',
+      `${integration.baseIntegrated}:refs/heads/stainlex/revert-adopt`,
+    );
+
+    const refusal = await createService(new SpawnProcessRunner())
+      .revertPushed(createRequest(adoption))
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(AdoptionRevertBranchTakenException);
+    expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
     expect(git(clonePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
   });
 });
