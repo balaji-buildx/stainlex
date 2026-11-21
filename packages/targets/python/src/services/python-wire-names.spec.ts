@@ -4,7 +4,6 @@ import {
   ParameterLocation,
   type ISdkModel,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -17,7 +16,6 @@ import {
   createTestTypesServices,
   formatPythonSource,
   skeletonFixtureDirectory,
-  toModelReference,
 } from './python-fixture.spec-support.js';
 
 const resourceFileService = createTestResourceFileService();
@@ -63,25 +61,16 @@ function requireLocation(model: ISdkModel, name: string): IPythonResourceLocatio
 }
 
 /**
- * Writes a resource's module, each method's response read as O's declared `ResponseWrapper` model:
- * every O response is an inline object, which task 477 writes, and only the names are compared here.
+ * Writes a resource's module.
  *
  * @param model - the SDK model.
  * @param name - the resource's config name.
  * @returns the formatted module's trimmed lines.
  */
 async function writeResourceLines(model: ISdkModel, name: string): Promise<string[]> {
-  const location = requireLocation(model, name);
-  const toWrapperResponse = (method: IMethodModel): IMethodModel => ({
-    ...method,
-    responseType: toModelReference('ResponseWrapper'),
-  });
   const file = resourceFileService.buildResourceFile(
     model,
-    {
-      ...location,
-      resource: { ...location.resource, methods: location.resource.methods.map(toWrapperResponse) },
-    },
+    requireLocation(model, name),
     modelFileService.mapModelsByName(model),
   );
   return listTrimmedLines(await formatPythonSource(file));
@@ -359,8 +348,7 @@ describe("every O method's signature, against the pinned one (task 476 fix round
     oneBusAway = await buildSurfaceModel(oneBusAwaySurface, false);
   });
 
-  it('names the arguments of every O method as O does, the renamed ones among them, but the two date-format resources task 477 owns (names only: the keyword order is not compared)', async () => {
-    const skipped: string[] = [];
+  it('names the arguments of every O method as O does, the renamed ones among them (names only: the keyword order is not compared)', async () => {
     const compared = await Promise.all(
       pythonLayoutService.listWrittenResources(oneBusAway).map(async (location) => {
         const name = location.names.join('.');
@@ -369,15 +357,7 @@ describe("every O method's signature, against the pinned one (task 476 fix round
             readPinnedFile(oneBusAwaySurface, `${location.modulePath.join('/')}.py`),
           ),
         );
-        const writtenLines = await writeResourceLines(oneBusAway, location.resource.name).catch(
-          (error: unknown) => {
-            if (error instanceof UnwritableSdkModelException) {
-              skipped.push(`${name}: ${error.reason}`);
-              return [];
-            }
-            throw error;
-          },
-        );
+        const writtenLines = await writeResourceLines(oneBusAway, location.resource.name);
         return [...listSignatureArguments(writtenLines)].map(([methodName, argumentNames]) => ({
           method: `${name}.${methodName}`,
           written: argumentNames,
@@ -396,11 +376,7 @@ describe("every O method's signature, against the pinned one (task 476 fix round
           pinned === null || [...written].sort().join() !== [...pinned].sort().join(),
       ),
     ).toEqual([]);
-    expect(skipped.sort()).toEqual([
-      'schedule_for_route: a string of the date format',
-      'schedule_for_stop: a string of the date format',
-    ]);
-    expect(methods.length).toBe(28);
+    expect(methods.length).toBe(30);
     expect(renamedCount).toBeGreaterThan(0);
   });
 });

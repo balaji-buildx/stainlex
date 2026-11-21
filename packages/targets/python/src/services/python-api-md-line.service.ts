@@ -9,6 +9,7 @@ import {
 import { type IApiMdMethodOwner, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiMdImportLineLimit } from '../constants/api-md-import.constant.js';
+import { findResponseClassName } from '../constants/method-responses.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
@@ -34,6 +35,7 @@ const bodyResponseNames: ReadonlyMap<ResponseKind, string> = new Map([
  * positional (`O api.md:20@b90fe1f`) and the other arguments travel as `**params`. A paginated
  * method returns its sync page class of the item, linked to the item's file
  * (`SyncCursorPage[Account]`, `L api.md:41@a345491`; `SyncPage[Peer]`, `H api.md:42@9be4f05`).
+ * An inline-object response's class is linked to its module (`O api.md:65@b90fe1f`, task 477).
  * A method that streams only when a param says so is shown by its non-streaming response, as A
  * shows `messages.create`; the writer refuses a stream no param switches on, so none reaches
  * here. A long `Types:` import is wrapped at `apiMdImportLineLimit`.
@@ -104,7 +106,8 @@ export class PythonApiMdLineService {
             )}">params</a>`,
           ];
     const name = this.pythonNamingService.toMemberName(method.name);
-    return `- <code title="${method.httpMethod} ${method.path}">${owner.clientPath}.<a href="./${owner.filePath}">${name}</a>(${[...positional, ...paramsLink].join(', ')}) -> ${this.renderReturnType(method, model)}</code>`;
+    const returnType = this.renderReturnType(method, model, owner.filePath);
+    return `- <code title="${method.httpMethod} ${method.path}">${owner.clientPath}.<a href="./${owner.filePath}">${name}</a>(${[...positional, ...paramsLink].join(', ')}) -> ${returnType}</code>`;
   }
 
   /**
@@ -132,18 +135,29 @@ export class PythonApiMdLineService {
   }
 
   /**
-   * Writes what a method resolves to: a page of its item, the binary or text body, or a declared
-   * model, each model linked to its file; `None` for a response that is no model.
+   * Writes what a method resolves to: a page of its item, the binary or text body, an inline
+   * object's class or a declared model, each class linked to its file; `None` for any other
+   * response.
    *
    * @param method - the method.
    * @param model - the SDK model.
+   * @param filePath - the method's resource file, whose `types/` package holds a response class.
    * @returns the return type, as the HTML of the line.
    */
-  private renderReturnType(method: IMethodModel, model: ISdkModel): string {
+  private renderReturnType(method: IMethodModel, model: ISdkModel, filePath: string): string {
     if (method.pagination !== null) {
       const { itemType, schemeName } = method.pagination;
       const pageClass = `Sync${this.pythonNamingService.toTypeName(schemeName, model.casing)}`;
       return this.renderModelLink(itemType, model, (name) => `${pageClass}[${name}]`);
+    }
+    const className = findResponseClassName(method);
+    if (className !== null) {
+      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
+        this.requireTypesDirectory(filePath, model),
+        className,
+      );
+      const classPath = this.pythonLayoutService.toModuleFilePath(model, modulePath);
+      return `<a href="./${classPath}">${className}</a>`;
     }
     return (
       bodyResponseNames.get(method.responseKind) ??

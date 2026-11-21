@@ -24,11 +24,14 @@ import type { PythonNamingService } from './python-naming.service.js';
 /** The OpenAPI string format written as a `datetime` (python-output-observed-v1.md, topic 5). */
 const dateTimeFormat = 'date-time';
 
-/** The string format whose Python form is UNCONFIRMED (only `O`'s `datetime.date`, once). */
+/** The string format written as a `date`, in a param and an argument only (task 477). */
 const dateFormat = 'date';
 
 /** The `PropertyInfo` format a date-time param is sent in (`A _utils/_transform.py:41-44@40155da`). */
 const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]';
+
+/** The `PropertyInfo` format a date param is sent in (`O types/schedule_for_stop_retrieve_params.py:15@b90fe1f`). */
+const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]';
 
 /**
  * Writes the Python annotation of an SDK model type, for a response model, a params type or a
@@ -40,7 +43,11 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  * - a scalar is `str`, `int`, `float` or `bool`; `date-time` is `datetime` in a model
  *   (`A types/model_info.py:4,20@40155da`) and `Annotated[Union[str, datetime],
  *   PropertyInfo(format="iso8601")]` in a param (`O types/arrival_and_departure_list_params.py:21@b90fe1f`);
- *   a schema-less value is `object`;
+ *   `date` is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a param, the
+ *   `datetime` module imported whole (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`),
+ *   and `Union[str, date]` in an argument (`O resources/schedule_for_stop.py:6,51@b90fe1f`); both
+ *   pinned instances are a field named `date`, so whether another name takes the same form is
+ *   UNCONFIRMED; a schema-less value is `object`;
  * - a nullable type is `Optional[T]`;
  * - an enum or a constant is `Literal[...]`;
  * - a list is `List[T]` in a model; in a param, a list of strings is `SequenceNotStr[str]`
@@ -66,7 +73,7 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  *
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
- * format, a file in a model, an inline object with no nested name, an object with no properties, a list of any
+ * format in a model, a file in a model, an inline object with no nested name, an object with no properties, a list of any
  * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
  */
 export class PythonAnnotationService {
@@ -160,7 +167,7 @@ export class PythonAnnotationService {
       return this.toDateTimeAnnotation(scope.side);
     }
     if (isString && type.format === dateFormat) {
-      return this.refuse(scope, 'a string of the date format');
+      return this.toDateAnnotation(scope);
     }
     if (type.primitive === PrimitiveKind.unknown) {
       return { text: 'object', imports: [] };
@@ -188,6 +195,21 @@ export class PythonAnnotationService {
     return side === PythonTypeSide.params
       ? { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] }
       : { text: 'Union[str, datetime]', imports: [union, datetime] };
+  }
+
+  /**
+   * A date: in a param, sent as an ISO 8601 string from a string or a `datetime.date`; in an
+   * argument, the bare union (see the class remarks). A date in a model is refused: no pinned SDK
+   * shows one.
+   */
+  private toDateAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
+    const { annotated, union, propertyInfo, date, datetimeModule } = pythonImports;
+    if (scope.side === PythonTypeSide.model) {
+      return this.refuse(scope, 'a string of the date format');
+    }
+    return scope.side === PythonTypeSide.params
+      ? { text: dateParamText, imports: [annotated, union, datetimeModule, propertyInfo] }
+      : { text: 'Union[str, date]', imports: [union, date] };
   }
 
   /** A declared model: its class in a model, its params twin in a param. */

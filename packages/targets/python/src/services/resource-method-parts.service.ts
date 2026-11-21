@@ -9,7 +9,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
 import {
-  findResponseAliasName,
+  findResponseModuleTypeName,
   findScalarResponseText,
 } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
@@ -62,12 +62,14 @@ const nameSeparatorPattern = /[.-]/;
  * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`), or the
  *   page a paginated method returns (`ResourcePagePartsService`, task 434), or, task 436, a list or
  *   map response's alias (`findResponseAliasName`,
- *   `H resources/workspaces/workspaces.py:54,298,334@9be4f05`), `object` for a schema-less one or
+ *   `H resources/workspaces/workspaces.py:54,298,334@9be4f05`), task 477, an inline object's class
+ *   (`findResponseClassName`, `O resources/current_time.py:17,51,58@b90fe1f`), `object` for a schema-less one or
  *   `str` for a plain string (`findScalarResponseText`), or `None` for one with no content
  *   (`UploadBodyService.readResponse`).
  *
  * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): any other response
- * that is not a declared JSON model (another scalar, a union, an inline object, a nullable one), as
+ * that is not a declared JSON model (another scalar, a union, a nullable one, an inline object of no
+ * properties, a map or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
@@ -372,8 +374,8 @@ export class ResourceMethodPartsService {
   }
 
   /**
-   * What the response is read as: its alias (imported from its module), `object` for a schema-less
-   * one, or the declared model and its import.
+   * What the response is read as: its alias or inline object's class (imported from its module),
+   * `object` for a schema-less one, or the declared model and its import.
    *
    * @param typesDirectory - the `types/` package of the method's resource, where an alias is.
    * @throws UnwritableSdkModelException for any other response.
@@ -383,15 +385,15 @@ export class ResourceMethodPartsService {
     scope: IPythonTypeScope,
     typesDirectory: readonly string[],
   ): IPythonAnnotation {
-    const aliasName = findResponseAliasName(method);
-    if (aliasName !== null) {
+    const typeName = findResponseModuleTypeName(method);
+    if (typeName !== null) {
       const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
         typesDirectory,
-        aliasName,
+        typeName,
       );
       return {
-        text: aliasName,
-        imports: [{ module: modulePath.join('.'), name: aliasName, isPackageModule: true }],
+        text: typeName,
+        imports: [{ module: modulePath.join('.'), name: typeName, isPackageModule: true }],
       };
     }
     const scalarText = findScalarResponseText(method);

@@ -26,7 +26,7 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 |---|---|---|
 | A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
 | I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
-| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 29 refusals (32 before task 476), the client and every resource but the two `report_problem_with_*` ones |
+| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 1 refusal, the client's `api_key` (29 before task 477, 32 before task 476); every resource is written |
 
 One refused shape stops the whole write. An SDK with no method is not built either (`NoHTTPMethodFound`), so A and O
 have no reduction that writes anything. The refusals of each full config are an exact ledger in
@@ -61,8 +61,6 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
-| `a response that is not a declared model` | O (26) | Not yet written: a generated response model (`O resources/current_time.py:51,58`) |
-| `a string of the date format` | O (`schedule_for_stop`, `schedule_for_route`) | Not yet written: a date param sent in ISO 8601 (`O types/schedule_for_stop_retrieve_params.py:15`, `resources/schedule_for_stop.py:51`). Found by task 476; task 477 owns it (ruling 2026-11-15) |
 | `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
 | `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
 | `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
@@ -124,6 +122,50 @@ argument, a camelCase body field, a client option or a method; two parameters of
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
+
+## Responses that are not declared models, and date params (task 477, 2026-11-21)
+
+Task 477 lifted `a response that is not a declared model` (26 O rows) and `a string of the date format` (2 O rows),
+ruling ON-70. O now has one refusal, `sent beside its scheme` (task 478); every O resource is written.
+
+- **An inline-object response is a class module.** A plain JSON response, not streamed, paginated or enveloped, whose
+  type is a non-nullable object of properties with no map of other properties, no part an object cannot merge and at
+  most one composed model (`findResponseClassName`), is the class `<responseTypeName>` in
+  `types/<snake name>.py`, re-exported from `types/__init__.py`. It extends the model it composes, imported from its
+  module (`O types/current_time_retrieve_response.py:9,26`, `ResponseWrapper` from `.shared.response_wrapper`), or
+  `BaseModel` when it composes none (`A types/beta/skill_create_response.py:10@40155da`, the inferred
+  `<Resource><Method>Response` name). Its inline objects are classes before it and `__all__` lists them after it, as
+  in a declared model's module, with no `from __future__` line. The method returns it and passes it as `cast_to`
+  (`O resources/current_time.py:17,51,58`); `api.md` links it to its module (`O api.md:65`). A declared model whose
+  module a response class takes is refused (`a module name a method response has`, the reason the response aliases of
+  task 436 now share). The spec is `python-object-responses.spec.ts`: all 28 O inline-object responses (the 26
+  refused rows and the two date-format methods') are compared with the pinned modules.
+- **Date params.** A `date` string is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a
+  params module, which imports the `datetime` module whole (`O types/schedule_for_stop_retrieve_params.py:5,15`), and
+  `Union[str, date]` in the method's signature, `date` imported from `datetime` (`O resources/schedule_for_stop.py:6,51`).
+  Both pinned instances are a field named `date`; that another field name takes the same form is UNCONFIRMED. The
+  spec is `python-date-params.spec.ts`. The generated tests send a date as a string (`"2024-01-01"`, the writer-kit
+  deriver's value), where O's tests call `parse_date` (`O tests/api_resources/test_schedule_for_stop.py:32`); both
+  reach the same wire value.
+
+Re-owned on F22 (no pinned Python SDK shows them), each a refusal:
+- an inline-object response composing two or more models (still `a response that is not a declared model`), or a
+  model that is no object model (`a response composing <Model>, which is no written object model`);
+- an inline-object response of no properties, or with a map of other properties, or nullable (still `a response that
+  is not a declared model`);
+- a date in a response model (still `a string of the date format`, model side only);
+- a module that would import both the `datetime` module and the name `datetime` from it, as a date param beside a
+  date-time param would (`the datetime module beside the name datetime imported from datetime, which no pinned SDK
+  shows`).
+
+**Gaps left (no owner).**
+- Field order: 14 of the 28 response modules order a class's fields (and so its nested classes) differently from O,
+  the ordering gap task 476's fix round 2 found for keyword arguments (O sorts within each required/optional group,
+  with `id` first). The spec compares those modules' lines as sets.
+- Acronyms in type names: O writes `StopIDsForAgencyListResponse`, `RouteIDsForAgencyListResponse` and
+  `…NearbyStopID` where stainlex writes `StopIds…`, `RouteIds…` and `…NearbyStopId`; the module names agree. This is
+  the type-name side of the acronym gap task 481 owns for module names.
+- `api.md` still writes `None` as the return type of a task 436 response alias; only the response classes are linked.
 
 ## Sub-resources and the models they declare (task 475, 2026-11-15)
 

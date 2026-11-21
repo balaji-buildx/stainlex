@@ -1,16 +1,23 @@
 import {
   type IMethodModel,
   type IModelDefinition,
+  type IObjectTypeReference,
+  type IPropertyModel,
   type ISdkModel,
   ModelWireUse,
   type TypeReference,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { findResponseAliasName } from '../constants/method-responses.constant.js';
+import {
+  findResponseAliasName,
+  findResponseClassName,
+} from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
@@ -35,7 +42,10 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   written when a request sends the model (`wireUse`): a model only requests use has the twin alone
  *   (`A types/metadata_param.py@40155da`, with no `metadata.py`);
  * - a method's list or map response is a `TypeAlias` of its inferred name in its own module, with no
- *   `from __future__` line (`H types/workspace_search_response.py:1-10@9be4f05`), task 436.
+ *   `from __future__` line (`H types/workspace_search_response.py:1-10@9be4f05`), task 436;
+ * - a method's inline-object response is a class of its inferred name in its own module, extending
+ *   the model it composes, its inline objects' classes before it, as a model's are
+ *   (`O types/current_time_retrieve_response.py:3-27@b90fe1f`), task 477.
  *
  * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
  * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
@@ -85,9 +95,9 @@ export class ModelFileService {
   }
 
   /**
-   * Builds the response alias module of every written method whose response is read as one
-   * (`findResponseAliasName`), in resource and method order. An alias method is refused, so only
-   * its target's is built, as for the params modules.
+   * Builds the response module of every written method whose response is read as an alias
+   * (`findResponseAliasName`) or a class (`findResponseClassName`), in resource and method order. An
+   * alias method is refused, so only its target's is built, as for the params modules.
    *
    * @param resources - the written resources.
    * @param modelsByName - the written models.
@@ -106,36 +116,78 @@ export class ModelFileService {
   }
 
   /**
-   * Builds one method's response alias module: `<Name>: TypeAlias = <annotation>`, the annotation
-   * the response side writes.
+   * Builds one method's response module: `<Name>: TypeAlias = <annotation>`, the annotation the
+   * response side writes, or the class of an inline-object response and its inline objects'.
    *
    * @param method - the method.
    * @param typesDirectory - the `types/` package of the method's resource.
    * @param modelsByName - the written models.
-   * @returns the module, or `null` when the response is not read as an alias.
-   * @throws UnwritableSdkModelException for an alias of inline objects, or a type the annotation
-   *   service refuses.
+   * @returns the module, or `null` when the response is neither an alias nor such a class.
+   * @throws UnwritableSdkModelException for an alias of inline objects, a class composing a model
+   *   that is no written object model, or a type the annotation service refuses.
    */
   buildResponseModule(
     method: IMethodModel,
     typesDirectory: readonly string[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IPythonTypeModule | null {
-    const name = findResponseAliasName(method);
-    if (name === null || method.responseType === null) {
-      return null;
-    }
-    const scope: IPythonTypeScope = {
+    const body = this.toResponseBody(method, {
       side: PythonTypeSide.model,
       modelsByName,
       subject: `method ${method.name}`,
       nestedClassModule: null,
-    };
-    return this.parts.typesModuleService.assembleModule({
-      ...this.toAliasBody(method.responseType, name, scope),
-      modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(typesDirectory, name),
-      hasFutureAnnotations: false,
     });
+    return body === null
+      ? null
+      : this.parts.typesModuleService.assembleModule({
+          ...body,
+          modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(
+            typesDirectory,
+            body.exportedName,
+          ),
+          hasFutureAnnotations: false,
+        });
+  }
+
+  /** A method response's alias or class, or `null` when it is written as neither. */
+  private toResponseBody(method: IMethodModel, scope: IPythonTypeScope): IPythonModuleBody | null {
+    const { responseType } = method;
+    const aliasName = findResponseAliasName(method);
+    if (aliasName !== null && responseType !== null) {
+      return this.toAliasBody(responseType, aliasName, scope);
+    }
+    const className = findResponseClassName(method);
+    if (className === null || responseType?.kind !== TypeReferenceKind.object) {
+      return null;
+    }
+    const base = this.toResponseClassBase(responseType, scope);
+    return this.toClassBody(responseType.properties, className, base, scope);
+  }
+
+  /**
+   * What an inline-object response's class extends: the one model it composes, imported from its
+   * module (`O types/current_time_retrieve_response.py:9,26@b90fe1f`), else `BaseModel`
+   * (`A types/beta/skill_create_response.py:10@40155da`).
+   *
+   * @throws UnwritableSdkModelException for a composed model that is no written object model, which
+   *   no class can extend (UNCONFIRMED: no pinned SDK composes one into a response).
+   */
+  private toResponseClassBase(
+    responseType: IObjectTypeReference,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const [composed] = responseType.composedModels;
+    if (composed === undefined) {
+      return this.parts.pythonClassService.toDefaultBase(scope);
+    }
+    if (scope.modelsByName.get(composed.name)?.nonObjectType !== null) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        `a response composing ${composed.name}, which is no written object model`,
+      );
+    }
+    return this.parts.pythonAnnotationService.toAnnotation(composed, scope);
   }
 
   /**
@@ -171,7 +223,12 @@ export class ModelFileService {
       : this.parts.pythonNamingService.toParamTypeName(definition.name);
     const body =
       definition.nonObjectType === null
-        ? this.toClassBody(definition, name, scope)
+        ? this.toClassBody(
+            definition.properties,
+            name,
+            this.parts.pythonClassService.toDefaultBase(scope),
+            scope,
+          )
         : this.toAliasBody(definition.nonObjectType, name, scope);
     return this.parts.typesModuleService.assembleModule({
       ...body,
@@ -180,20 +237,16 @@ export class ModelFileService {
     });
   }
 
-  /** An object model: its inline objects' classes and its own. */
+  /** An object model or response: its inline objects' classes and its own, extending `base`. */
   private toClassBody(
-    definition: IModelDefinition,
+    properties: readonly IPropertyModel[],
     name: string,
+    base: IPythonAnnotation,
     scope: IPythonTypeScope,
   ): IPythonModuleBody {
-    const fields = this.parts.pythonClassService.toFields(definition.properties, scope.side);
+    const fields = this.parts.pythonClassService.toFields(properties, scope.side);
     const nested = this.parts.pythonClassService.renderNestedClasses(fields, scope);
-    const root = this.parts.pythonClassService.renderClass(
-      name,
-      this.parts.pythonClassService.toDefaultBase(scope),
-      fields,
-      scope,
-    );
+    const root = this.parts.pythonClassService.renderClass(name, base, fields, scope);
     const isModelSide = scope.side === PythonTypeSide.model;
     return {
       exportedName: name,

@@ -71,15 +71,57 @@ function isAliasedType(responseType: TypeReference): boolean {
  */
 export function findResponseAliasName(method: IMethodModel): string | null {
   const { responseType, responseTypeName } = method;
-  const isPlainJson =
-    method.responseKind === ResponseKind.json &&
-    method.streaming === null &&
-    method.pagination === null &&
-    method.responseEnvelopeProperty === null;
+  const isPlainJson = isPlainJsonResponse(method) && method.pagination === null;
   if (!isPlainJson || responseType === null || !isAliasedType(responseType)) {
     return null;
   }
   return responseTypeName;
+}
+
+/**
+ * Finds the name of the class a method's response is read as when it is an inline object (M5a task
+ * 477): its inferred `responseTypeName`, for a plain JSON response, not streamed, paginated or
+ * enveloped, whose type is a non-nullable object of properties, with no map of other properties, no
+ * part an object cannot merge, and at most one composed model. The class lives in
+ * `types/<snake name>.py`, extends the composed model (`O types/current_time_retrieve_response.py:9,26@b90fe1f`,
+ * `ResponseWrapper`; every OneBusAway response) or `BaseModel` when it composes none
+ * (`A types/beta/skill_create_response.py:10@40155da`, the inferred `<Resource><Method>Response`
+ * name), and the method returns it (`O resources/current_time.py:17,51,58@b90fe1f`). Two composed
+ * models, which a class would extend together, are refused (UNCONFIRMED): no pinned SDK shows one.
+ *
+ * @param method - the method.
+ * @returns the class name, or `null` when the response is not written as such a class.
+ */
+export function findResponseClassName(method: IMethodModel): string | null {
+  const isPlainJson = isPlainJsonResponse(method) && method.pagination === null;
+  return isPlainJson && isClassObject(method.responseType) ? method.responseTypeName : null;
+}
+
+/**
+ * Says whether a response type is an object `findResponseClassName` writes as a class: not
+ * nullable, of properties, with no map of other properties, no part an object cannot merge and at
+ * most one composed model.
+ */
+function isClassObject(responseType: TypeReference | null): boolean {
+  return (
+    responseType?.kind === TypeReferenceKind.object &&
+    !responseType.isNullable &&
+    responseType.properties.length > 0 &&
+    responseType.additionalProperties === null &&
+    responseType.unmergedTypes.length === 0 &&
+    responseType.composedModels.length <= 1
+  );
+}
+
+/**
+ * Finds the name of the `types/` module type a method's response is read as: its alias
+ * (`findResponseAliasName`) or its class (`findResponseClassName`).
+ *
+ * @param method - the method.
+ * @returns the type's name, or `null` when the response has no module of its own.
+ */
+export function findResponseModuleTypeName(method: IMethodModel): string | null {
+  return findResponseAliasName(method) ?? findResponseClassName(method);
 }
 
 /**

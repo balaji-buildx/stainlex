@@ -289,14 +289,6 @@ export const refusalReasons: ReadonlyMap<string, string> = new Map([
     'not yet written: a key both the scheme and send_as_query_param send (O _client.py:381-386@b90fe1f sends it once)',
   ],
   [
-    'a response that is not a declared model',
-    'not yet written: a generated response model (O resources/current_time.py:51,58@b90fe1f)',
-  ],
-  [
-    'a string of the date format',
-    'not yet written: a date param sent in ISO 8601 (O types/schedule_for_stop_retrieve_params.py:15, resources/schedule_for_stop.py:51@b90fe1f)',
-  ],
-  [
     'sent by the client',
     'not yet written: leaving out a header the client sends (A resources/models.py:89-101, _client.py:180@40155da)',
   ],

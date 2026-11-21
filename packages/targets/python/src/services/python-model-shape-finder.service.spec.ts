@@ -20,6 +20,6 @@ describe('PythonModelShapeFinder', () => {
       createTestPythonModule()
         .pythonWriter.inspect(colliding)
         .shapes.map(({ description }) => description),
-    ).toEqual(['model RecordListResponse: a module name a response alias has']);
+    ).toEqual(['model RecordListResponse: a module name a method response has']);
   });
 });
