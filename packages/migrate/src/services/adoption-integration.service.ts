@@ -1,16 +1,21 @@
 import {
   configHashTrailerKey,
   generatedBranch,
+  generatedConflictBranch,
   generatorTrailerKey,
   type IGitCommitMessage,
+  integratedConflictBranch,
   specHashTrailerKey,
 } from '@stainlex/repo';
 
+import { publicSurfaceDriftCode } from '../constants/adoption-drift.constant.js';
 import {
   adoptionCommitSubject,
   driftClassLabels,
   driftSummaryOrder,
 } from '../constants/adoption-integration.constant.js';
+import { AdoptionConflictBranchesException } from '../exceptions/adoption-conflict-branches.exception.js';
+import { AdoptionPublicDriftException } from '../exceptions/adoption-public-drift.exception.js';
 import type { IAdoptionDrift } from '../interfaces/i-adoption-drift.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionIntegrationParts } from '../interfaces/i-adoption-integration-parts.js';
@@ -23,6 +28,9 @@ import type { IAdoptionInputPinning } from '../interfaces/i-adoption-input-pinni
  * merge chain, all in the scratch clone.
  *
  * @remarks
+ * - **Refusals first, before anything is written.** Public-surface drift blocks adoption before G1
+ *   (repo adoption §4 step 3). Stainless's merge-conflict branches, which §6 step 2 archives, are
+ *   refused while any copy remains, because adoption's own conflict review reuses their names.
  * - **G1.** One commit, parent G0, tree T1 exactly as the drift classification read it (the working
  *   tree staged over G0), authored by `--bot-identity`. The committer is stainlex's fixed git
  *   identity (UNCONFIRMED: Stainless's own committer is not recorded). Its message is
@@ -53,20 +61,21 @@ export class AdoptionIntegrationService {
    *
    * @param request - the clone holding T1, its layout, the bot, the inputs and the drift.
    * @returns G0, G1, N0, and N1 or the conflict whose branches now exist.
+   * @throws AdoptionPublicDriftException when the drift touches the public surface; nothing is
+   *   committed.
+   * @throws AdoptionConflictBranchesException when the layout lists a Stainless merge-conflict
+   *   branch, local or remote-tracking; nothing is committed.
    * @throws GitCommandFailedException when git cannot write the clone, a branch moved meanwhile, or
    *   a conflict branch already exists (nothing is replaced).
    */
   async integrate(request: IAdoptionIntegrationRequest): Promise<IAdoptionIntegration> {
+    this.assertAdoptable(request);
     const { clonePath, layout } = request;
     const { gitRepositoryService, mergeChainService } = this.parts;
-    const baseGenerated = await gitRepositoryService.resolveRevision(
-      clonePath,
-      layout.generatedRef,
-    );
-    const baseIntegrated = await gitRepositoryService.resolveRevision(
-      clonePath,
-      layout.integratedRef,
-    );
+    const [baseGenerated, baseIntegrated] = await Promise.all([
+      gitRepositoryService.resolveRevision(clonePath, layout.generatedRef),
+      gitRepositoryService.resolveRevision(clonePath, layout.integratedRef),
+    ]);
     const adoptedGenerated = await this.commitAdoptedGenerated(request, baseGenerated);
     await this.moveBranch(clonePath, layout.integratedBranch, baseIntegrated, null);
     const outcome = await mergeChainService.integrate(
@@ -97,6 +106,8 @@ export class AdoptionIntegrationService {
    * @param request - the clone, its layout, the target and the collector.
    * @param integration - what {@link integrate} returned.
    * @returns once the request is open; at once when D applied with no conflict.
+   * @remarks Call it once per run: the request is found rather than reopened, but every call raises
+   *   `Repo/ConflictPrOpened` again.
    */
   async requestConflictReview(
     request: IAdoptionIntegrationRequest,
@@ -117,6 +128,26 @@ export class AdoptionIntegrationService {
       integration.conflict,
       request.collector,
     );
+  }
+
+  /**
+   * Refuses an adoption step 5 must not write: public-surface drift, or Stainless's merge-conflict
+   * branches still present.
+   *
+   * @param request - the drift and the layout.
+   * @throws AdoptionPublicDriftException when the drift touches the public surface.
+   * @throws AdoptionConflictBranchesException when the layout lists a merge-conflict branch.
+   */
+  private assertAdoptable(request: IAdoptionIntegrationRequest): void {
+    if (request.drift.hasPublicDrift) {
+      throw new AdoptionPublicDriftException(publicSurfaceDriftCode);
+    }
+    const leftoverBranches = [generatedConflictBranch, integratedConflictBranch]
+      .filter((branch) => request.layout.workingBranches.includes(branch))
+      .sort();
+    if (leftoverBranches.length > 0) {
+      throw new AdoptionConflictBranchesException(leftoverBranches);
+    }
   }
 
   /**

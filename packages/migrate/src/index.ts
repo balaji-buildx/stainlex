@@ -70,3 +70,5 @@ export type { IAdoptionIntegration } from './interfaces/i-adoption-integration.j
 export type { IAdoptionIntegrationParts } from './interfaces/i-adoption-integration-parts.js';
 export type { IAdoptionIntegrationRequest } from './interfaces/i-adoption-integration-request.js';
 export { AdoptionIntegrationService } from './services/adoption-integration.service.js';
+export { AdoptionConflictBranchesException } from './exceptions/adoption-conflict-branches.exception.js';
+export { AdoptionPublicDriftException } from './exceptions/adoption-public-drift.exception.js';

@@ -35,7 +35,10 @@ import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import { DriftClass } from '../enums/drift-class.enum.js';
 import type { IAdoptionIntegrationRequest } from '../interfaces/i-adoption-integration-request.js';
 import type { IAdoptionLayout } from '../interfaces/i-adoption-layout.js';
+import { AdoptionConflictBranchesException } from '../exceptions/adoption-conflict-branches.exception.js';
+import { AdoptionPublicDriftException } from '../exceptions/adoption-public-drift.exception.js';
 import { AdoptionIntegrationService } from './adoption-integration.service.js';
+import { AdoptionLayoutService } from './adoption-layout.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-adoption-integration-'));
@@ -229,6 +232,22 @@ function createService(host: IReviewRequestHost): AdoptionIntegrationService {
   });
 }
 
+/**
+ * Asserts a refused run wrote nothing: both branches where the layout read them, no conflict
+ * branch, and no commit beyond them.
+ *
+ * @param clonePath - the clone.
+ * @param g0 - where `generated` must still be.
+ * @param n0 - where `next` must still be.
+ */
+function expectNothingWritten(clonePath: string, g0: string, n0: string): void {
+  expect(git(clonePath, 'rev-parse', 'generated')).toBe(g0);
+  expect(git(clonePath, 'rev-parse', 'next')).toBe(n0);
+  expect(git(clonePath, 'for-each-ref', '--format=%(refname)', 'refs/heads/')).toBe(
+    'refs/heads/generated\nrefs/heads/next',
+  );
+}
+
 afterAll(() => {
   rmSync(scratchDirectory, { recursive: true, force: true });
 });
@@ -262,6 +281,10 @@ describe('AdoptionIntegrationService', () => {
     expect(git(clonePath, 'log', '-1', '--format=%an <%ae>', g1)).toBe(
       'acme-codegen[bot] <codegen@acme.invalid>',
     );
+    // The committer is stainlex's fixed identity, a stainlex choice (UNCONFIRMED).
+    expect(git(clonePath, 'log', '-1', '--format=%cn <%ce>', g1)).toBe(
+      'stainlex <stainlex@stainlex.invalid>',
+    );
     expect(git(clonePath, 'log', '-1', '--format=%s', g1)).toBe(
       'chore(internal): adopt stainlex generator',
     );
@@ -286,6 +309,8 @@ describe('AdoptionIntegrationService', () => {
     );
 
     const g1 = integration.adoptedGenerated;
+    // The candidate's MD5s are measured by the pipeline (task 620); this proves G1 records them
+    // unchanged, recomputed here from S's and C's bytes.
     const specMd5 = createHash('md5').update(Buffer.from(specBytes)).digest('hex');
     const configMd5 = createHash('md5').update(Buffer.from(configBytes)).digest('hex');
     const hashTrailers = [
@@ -375,6 +400,79 @@ describe('AdoptionIntegrationService', () => {
     );
     const trailers = await gitRepositoryService.history.readTrailers(clonePath, n1);
     expect(trailers.at(-1)).toEqual({ key: generatedCommitTrailerKey, value: g1 });
+  });
+
+  it('refuses public drift before G1, committing nothing', async () => {
+    const clonePath = createClone(
+      'public-drift',
+      { 'src/custom.ts': 'export const custom = 1;\n' },
+      regenerated,
+    );
+    const g0 = git(clonePath, 'rev-parse', 'generated');
+    const n0 = git(clonePath, 'rev-parse', 'next');
+    const request = createRequest(clonePath, new DiagnosticCollector(diagnosticCatalogue));
+    const publicRequest = { ...request, drift: { ...request.drift, hasPublicDrift: true } };
+
+    await expect(
+      createService(new LocalGitHost(() => undefined)).integrate(publicRequest),
+    ).rejects.toThrow(AdoptionPublicDriftException);
+
+    expectNothingWritten(clonePath, g0, n0);
+  });
+
+  it.each([
+    ['a local branch', 'refs/heads/integrated--merge-conflict'],
+    ['a remote-tracking copy only', 'refs/remotes/origin/generated--merge-conflict'],
+  ])(
+    "refuses Stainless's merge-conflict branches left as %s, committing nothing",
+    async (_case, ref) => {
+      const clonePath = createClone(
+        `leftover-${ref.split('/')[1] ?? ''}`,
+        { 'src/custom.ts': 'export const custom = 1;\n' },
+        regenerated,
+      );
+      const g0 = git(clonePath, 'rev-parse', 'generated');
+      const n0 = git(clonePath, 'rev-parse', 'next');
+      git(clonePath, 'update-ref', ref, n0);
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const run = await new AdoptionLayoutService({ gitRepositoryService }).detect({
+        repositoryPath: clonePath,
+        collector,
+      });
+      const detected = run.layout ?? layout;
+      const request = { ...createRequest(clonePath, collector), layout: detected };
+
+      await expect(
+        createService(new LocalGitHost(() => undefined)).integrate(request),
+      ).rejects.toThrow(AdoptionConflictBranchesException);
+
+      expect(git(clonePath, 'rev-parse', ref)).toBe(n0);
+      expect(git(clonePath, 'rev-parse', 'generated')).toBe(g0);
+      expect(git(clonePath, 'rev-parse', 'next')).toBe(n0);
+    },
+  );
+
+  it('refuses to move a local generated that is not at the G0 the layout read', async () => {
+    const clonePath = createClone(
+      'moved-generated',
+      { 'src/custom.ts': 'export const custom = 1;\n' },
+      regenerated,
+    );
+    const g0 = git(clonePath, 'rev-parse', 'generated');
+    const n0 = git(clonePath, 'rev-parse', 'next');
+    git(clonePath, 'update-ref', 'refs/remotes/origin/generated', g0);
+    git(clonePath, 'update-ref', 'refs/heads/generated', n0, g0);
+    const request = {
+      ...createRequest(clonePath, new DiagnosticCollector(diagnosticCatalogue)),
+      layout: { ...layout, generatedRef: 'refs/remotes/origin/generated' },
+    };
+
+    await expect(
+      createService(new LocalGitHost(() => undefined)).integrate(request),
+    ).rejects.toThrow();
+
+    expect(git(clonePath, 'rev-parse', 'refs/heads/generated')).toBe(n0);
+    expect(git(clonePath, 'rev-parse', 'next')).toBe(n0);
   });
 
   describe('on a conflict', () => {
