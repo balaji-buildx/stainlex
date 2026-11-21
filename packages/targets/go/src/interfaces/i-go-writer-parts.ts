@@ -7,6 +7,7 @@ import type { GoResourceFileService } from '../services/go-resource-file.service
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import type { GoShapeFinderService } from '../services/go-shape-finder.service.js';
 import type { ModulePathService } from '../services/module-path.service.js';
+import type { SharedFileService } from '../services/shared-file.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
 import type { V1ResourceFileService } from '../services/v1-resource-file.service.js';
 
@@ -26,6 +27,8 @@ export interface IGoWriterParts {
   goClientFileService: GoClientFileService;
   /** Writes each resource's file on v2. */
   goResourceFileService: GoResourceFileService;
+  /** Writes `shared/shared.go` and the root aliases of its types on v2. */
+  sharedFileService: SharedFileService;
   /** Writes `shared/constant/constants.go` on v2. */
   constantFileService: ConstantFileService;
   /** Writes the type files on v1. */

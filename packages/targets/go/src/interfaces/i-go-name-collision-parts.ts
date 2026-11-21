@@ -1,4 +1,5 @@
 import type { ConstantFileService } from '../services/constant-file.service.js';
+import type { SharedFileService } from '../services/shared-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
@@ -28,4 +29,6 @@ export interface IGoNameCollisionParts {
   goRuntimeFilesService: GoRuntimeFilesService;
   /** Lists the root names `aliases.go` and the client declare. */
   goClientFileService: GoClientFileService;
+  /** Lists the `$shared` models and the root aliases of their types. */
+  sharedFileService: SharedFileService;
 }
