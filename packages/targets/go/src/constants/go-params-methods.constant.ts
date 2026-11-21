@@ -1,5 +1,38 @@
 import { ArrayFormat, NestedFormat } from '@stainlex/sdk-model';
 
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+
+/** What the embedded `paramObj` promotes onto every params struct (`param.APIObject`'s methods). */
+export const promotedMethodNames: readonly string[] = [
+  'ExtraFields',
+  'Overrides',
+  'SetExtraFields',
+];
+
+/** The methods a params struct declares, by its encoding; header fields alone take none. */
+export const encodingMethodNames: Readonly<Record<GoParamsEncoding, readonly string[]>> = {
+  [GoParamsEncoding.json]: ['MarshalJSON', 'UnmarshalJSON'],
+  [GoParamsEncoding.query]: ['URLQuery'],
+  [GoParamsEncoding.multipart]: ['MarshalMultipart'],
+  [GoParamsEncoding.headers]: [],
+};
+
+/**
+ * A v2 JSON params struct's shadow `MarshalJSON` and `UnmarshalJSON` (H:volume.go:163-169@8dd4897).
+ *
+ * @param typeName - the struct's type name.
+ * @returns the methods' lines.
+ */
+export const toJsonMarshalMethodLines = (typeName: string): string[] => [
+  `func (r ${typeName}) MarshalJSON() (data []byte, err error) {`,
+  `\ttype shadow ${typeName}`,
+  '\treturn param.MarshalObject(r, (*shadow)(&r))',
+  '}',
+  `func (r *${typeName}) UnmarshalJSON(data []byte) error {`,
+  '\treturn apijson.UnmarshalRoot(data, r)',
+  '}',
+];
+
 /** The `apiquery` constant of each `query_settings.array_format` (H:volume.go:179-182@8dd4897). */
 export const arrayQueryFormats: Readonly<Record<ArrayFormat, string>> = {
   [ArrayFormat.comma]: 'ArrayQueryFormatComma',

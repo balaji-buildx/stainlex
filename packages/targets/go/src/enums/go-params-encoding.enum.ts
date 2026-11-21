@@ -10,4 +10,9 @@ export enum GoParamsEncoding {
   query = 'query',
   /** A `multipart/form-data` body: `json:"x"` tags and `MarshalMultipart()` (H:build.go:245-295@8dd4897). */
   multipart = 'multipart',
+  /**
+   * Header fields alone: no encoding method, and the method sends `nil` in the struct's place
+   * (`BetaFileDeleteParams`, A:betafile.go:229-233@80df704).
+   */
+  headers = 'headers',
 }

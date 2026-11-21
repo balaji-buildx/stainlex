@@ -3,6 +3,8 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type IResourceModel,
+  ParameterLocation,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -12,8 +14,11 @@ import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js
 import { listParamsFields, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
   arrayQueryFormats,
+  encodingMethodNames,
   multipartMarshalBodyLines,
   nestedQueryFormats,
+  promotedMethodNames,
+  toJsonMarshalMethodLines,
 } from '../constants/go-params-methods.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
@@ -24,16 +29,6 @@ import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { goBinaryFormat } from './param-type.service.js';
-
-/** What the embedded `paramObj` promotes onto every params struct (`param.APIObject`'s methods). */
-const promotedMethodNames: readonly string[] = ['ExtraFields', 'Overrides', 'SetExtraFields'];
-
-/** The methods a params struct declares, by its encoding. */
-const encodingMethodNames: Readonly<Record<GoParamsEncoding, readonly string[]>> = {
-  [GoParamsEncoding.json]: ['MarshalJSON', 'UnmarshalJSON'],
-  [GoParamsEncoding.query]: ['URLQuery'],
-  [GoParamsEncoding.multipart]: ['MarshalMultipart'],
-};
 
 /** The prefix of an optional or nullable primitive's Go type. */
 const optPrefix = 'param.Opt[';
@@ -95,12 +90,13 @@ export class ParamStructService {
       ...this.parts.paramTypeService.toMethodScope(method, typeName),
       typeName,
       docLines: [],
-      fields: fields.map(({ wireName, name, type, isRequired, description }) => ({
+      fields: fields.map(({ wireName, name, type, isRequired, description, location }) => ({
         wireName,
         name,
         type,
         isRequired,
         description,
+        location,
       })),
     };
   }
@@ -120,6 +116,7 @@ export class ParamStructService {
         type,
         isRequired,
         description,
+        location: ParameterLocation.body,
       }),
     );
     const requiredNames = orderGoFields(fields)
@@ -149,6 +146,7 @@ export class ParamStructService {
    */
   renderParamsStruct(struct: IGoParamsStruct, context: IGoTypeContext): string {
     const fields = this.orderParamsFields(struct, context);
+    const methods = this.renderMethods(struct.typeName, struct.encoding, context);
     return [
       [
         ...struct.docLines,
@@ -158,8 +156,7 @@ export class ParamStructService {
         ),
         '\tparamObj',
         '}',
-        '',
-        ...this.renderMethods(struct.typeName, struct.encoding, context),
+        ...(methods.length === 0 ? [] : ['', ...methods]),
       ].join('\n'),
       ...this.listInlineEnumFields(fields, struct, context).map((field) =>
         this.parts.responseStructService.renderEnum(
@@ -225,6 +222,7 @@ export class ParamStructService {
       [GoParamsEncoding.json]: [`${modulePath}/internal/apijson`, `${modulePath}/packages/param`],
       [GoParamsEncoding.query]: ['net/url', `${modulePath}/internal/apiquery`],
       [GoParamsEncoding.multipart]: ['bytes', 'mime/multipart', `${modulePath}/internal/apiform`],
+      [GoParamsEncoding.headers]: [],
     };
     return [
       ...encodingImports[struct.encoding],
@@ -239,9 +237,9 @@ export class ParamStructService {
   }
 
   /**
-   * Orders a params struct's fields in five runs, each in `orderGoFields` order: the required
+   * Orders a params struct's fields in six runs, each in `orderGoFields` order: the required
    * `param.Opt` fields, the other required fields, the optional `param.Opt` fields, the other
-   * optional fields, then the constants.
+   * optional fields, the constants, then the header fields.
    *
    * @remarks
    * - Required `param.Opt` first: in all 10 of A's params structs whose required fields mix a
@@ -251,6 +249,9 @@ export class ParamStructService {
    *   fields (`HealthCheckParam`, H:instance.go:449-466@8dd4897; task 448 review, I1).
    * - Constants last: in all 123 of A's params structs with a constant field, the constants follow
    *   every other field, in wire order (`PlainTextSourceParam`, A:message.go:4120-4126@80df704).
+   * - Headers last: in all 26 of A's params structs with a header field, it follows every other
+   *   field (`BetaFileListParams`, A:betafile.go:205-219@80df704); none has a constant too, and a
+   *   header beside a constant is refused.
    * - A required run mixing primitives with models keeps wire order, UNCONFIRMED: H's one such
    *   struct, `SetSnapshotScheduleRequestParam`, is in both wire and kind order
    *   (H:instance.go:1116-1121@8dd4897).
@@ -270,6 +271,9 @@ export class ParamStructService {
 
   /** The run a field is ordered in, by its requiredness and Go type. */
   private toFieldRun(field: IGoParamsField, goType: string): GoParamsFieldRun {
+    if (field.location === ParameterLocation.header) {
+      return GoParamsFieldRun.header;
+    }
     if (goType.startsWith(constantPrefix)) {
       return GoParamsFieldRun.constant;
     }
@@ -302,7 +306,10 @@ export class ParamStructService {
     context: IGoTypeContext,
   ): IGoStructField {
     const goType = this.requireFieldType(field, struct, context);
-    const enumValues = this.parts.responseStructService.listEnumValues(field.type, context);
+    const enumValues = this.parts.responseStructService.listEnumValues(
+      this.toDocumentedEnumType(field.type),
+      context,
+    );
     const isConstant = goType.startsWith(constantPrefix);
     const valueLine = isConstant
       ? `This field can be elided, and will marshal its zero value as ${JSON.stringify(this.toConstantValue(field))}.`
@@ -322,9 +329,22 @@ export class ParamStructService {
     };
   }
 
-  /** A field's tags, by its encoding and Go type. */
+  /**
+   * The type whose values a field's doc lists: a list's inline enum items, whose `[]string` names
+   * no enum (`AllowedCallers`, A:message.go:1039-1040@80df704), else the field's own type.
+   */
+  private toDocumentedEnumType(type: TypeReference): TypeReference {
+    return type.kind === TypeReferenceKind.array && type.items.kind === TypeReferenceKind.enum
+      ? type.items
+      : type;
+  }
+
+  /** A field's tags, by its location, encoding and Go type. */
   private toTag(field: IGoParamsField, goType: string, encoding: GoParamsEncoding): string {
     const { wireName } = field;
+    if (field.location === ParameterLocation.header) {
+      return `\`header:"${wireName},omitzero" json:"-"\``;
+    }
     if (goType.startsWith(constantPrefix)) {
       return `\`json:"${wireName}" default:${JSON.stringify(this.toConstantValue(field))}\``;
     }
@@ -363,6 +383,9 @@ export class ParamStructService {
         '}',
       ];
     }
+    if (encoding === GoParamsEncoding.headers) {
+      return [];
+    }
     if (encoding === GoParamsEncoding.multipart) {
       return [
         `func (r ${typeName}) MarshalMultipart() (data []byte, contentType string, err error) {`,
@@ -370,15 +393,7 @@ export class ParamStructService {
         '}',
       ];
     }
-    return [
-      `func (r ${typeName}) MarshalJSON() (data []byte, err error) {`,
-      `\ttype shadow ${typeName}`,
-      '\treturn param.MarshalObject(r, (*shadow)(&r))',
-      '}',
-      `func (r *${typeName}) UnmarshalJSON(data []byte) error {`,
-      '\treturn apijson.UnmarshalRoot(data, r)',
-      '}',
-    ];
+    return toJsonMarshalMethodLines(typeName);
   }
 
   /**

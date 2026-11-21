@@ -354,7 +354,6 @@ describe('the v2 params (M5b task 449)', () => {
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method items.create: body parameter owner',
-      'method items.create: body parameter kinds',
       'method items.create: body parameter either',
       'method items.create: body parameter parent',
       'method items.list: query parameter ids',

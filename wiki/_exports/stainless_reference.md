@@ -2425,6 +2425,31 @@ named `…Param` or `…Params`.
 - **Headers.** Every header field in A is `Betas []AnthropicBeta`, the method adding `option.WithHeaderAdd` per
   element (A model.go:47-50, 298-307). H has none.
 
+### The v2 services: headers and member clashes (task 450, dated 2026-11-21)
+
+M5 task 450 writes header params and lists of enums, and checks the members of `Client` and each service for
+clashes. Read at the pinned SHAs:
+
+| Shape | Citation |
+|---|---|
+| Header field `[]<OpenEnum>` (A's `Betas`), tagged `header:"x,omitzero" json:"-"`, optional, last in its struct (26 of 26 A structs, one header each, none with a constant) | A betafile.go:205-219, 229-233 |
+| `for _, v := range <arg>.<Field> { opts = append(opts, option.WithHeaderAdd("x", fmt.Sprintf("%v", v))) }` before `slices.Concat` | A betamessage.go:55-58 |
+| Header beside body or query fields: argument `params`, sent | A betamessage.go:54, betafile.go:48, 122 |
+| Header alone: argument `query` on GET, `body` on DELETE and POST, `nil` sent, no encoding method | A betafile.go:74-85, 90-101, betamessagebatch.go:153 |
+| List of an inline enum: `[]string` with an `Any of` doc line (the items' schema is a component no config declares) | A message.go:1039-1040; spec 3356-3361, 3416-3420 |
+| `Client` methods `Execute`, `Get`, `Post`, `Put`, `Patch`, `Delete` beside its `Options` and resource fields | runtime/common/client.go:49-83; H client.go:19-20 |
+| A service's `Options` field beside its methods | H health.go:23 |
+
+- **The element of A's header list is an open enum.** `type AnthropicBeta = string` (A beta.go:41) over
+  `anyOf [string, enum]` (spec 15163-15166), which the SDK model types as a union, so A's own header is not
+  reproducible. *Dated 2026-11-21 (task 450 fix round 1, reversing the 2026-11-16 ruling):* a list of a declared closed enum,
+  `[]<Enum>`, is **refused**, in a header and in a JSON body: no pin in A@80df704 or H@8dd4897 shows one (the census
+  found 0 of 116 closed enums as list elements), and A's one declared-enum list is this open-enum alias. Open enums
+  (an alias plus constants: A's `AnthropicBeta` and `Model`) are follow-up 450-E; until it lands no header is
+  written, and the header plumbing (tag, loop, argument naming, `nil`) waits for it.
+- **Query beside a header** appears only on A's paginated `List` methods; that pagination leaves the argument name
+  `params` is UNCONFIRMED.
+
 ### What stays refused
 
 Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
@@ -2442,11 +2467,15 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
 
   So a union in a request stays refused.
 - **Header parameters.** A's only header is a list of one declared enum, so a scalar header has no pin; the method's
-  `WithHeaderAdd` loop is task 450's.
+  `WithHeaderAdd` loop is task 450's. *Dated 2026-11-21 (task 450, fix round 1):* every header is refused. The one
+  pinned shape, A's optional list of an open enum, waits for 450-E, and a list of a closed declared enum has no pin
+  (above).
 - **A query parameter beside a body**, a query list or struct, and a query constant the SDK fills in.
 - **A nullable model, enum or list.** Only a doc comment names `param.NullStruct`.
 - **A list of enums or of nullable items**, inline objects, maps, and formats other than a multipart file's
-  `binary`.
+  `binary`. *Dated 2026-11-21 (task 450):* a JSON body list of an inline string enum is written
+  (above); a list of a declared closed enum is refused (fix round 1, above), and a list of enums stays refused in the
+  query string and a multipart body.
 - **An optional constant** (no pin shows one), and an optional single file (no pin; A's optional list of files,
   `Files []io.Reader`, A betaskill.go:298, is not written yet).
 - **In a multipart body**, anything but primitives and a required file.
@@ -2455,13 +2484,15 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
 - **A name declared twice**, now including each params struct's `URLQuery` or `MarshalMultipart`, its inline enums,
   and the `ExtraFields`, `Overrides` and `SetExtraFields` that `paramObj` promotes; and, in each method's body, a
   path argument named like the params argument (`body`, `query`), the receiver, `ctx`, `opts`, `res`, `err`, `path`
-  or a package the body calls (task 449 review, Q2).
+  or a package the body calls (task 449 review, Q2). *Dated 2026-11-21 (task 450):* also a resource named like a
+  member of `Client` (`get`, `options`, `execute`, `post`, `put`, `patch`, `delete`), and a method named `options`,
+  which clashes with its service's `Options` field.
 
 ### Related
 
 - [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
   [3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md) and [5](go-output-observed-v1-5.md).
-- [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 449).
+- [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (tasks 449 and 450).
 
 <!-- source: 03-stainless-reference/go-output-observed-v1.md -->
 

@@ -117,7 +117,7 @@ export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
  */
-const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
+export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   method.parameters.filter(
     (parameter) =>
       parameter.location === ParameterLocation.body &&
@@ -125,27 +125,81 @@ const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
- * The fields of a v2 method's params struct: its body fields, else its query fields. A method with
- * both is refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
+ * A v2 method's header fields: its header parameters the SDK does not fill itself and Go does not
+ * exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
+ * query string (A:betamessage.go:55-57@80df704).
+ *
+ * @param method - a written method.
+ * @returns the parameters, in the SDK model's order.
+ */
+export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
+  method.parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.header &&
+      !isParameterFilledBySdk(parameter) &&
+      !parameter.excludedTargets.includes(goTarget),
+  );
+
+/**
+ * The fields of a v2 method's body or query string: its body fields, else its query fields. A
+ * method with both is refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
  *
  * @param method - a written method.
  * @returns the fields.
  */
-export const listParamsFields = (method: IMethodModel): IParameterModel[] => {
+export const listEncodedFields = (method: IMethodModel): IParameterModel[] => {
   const bodyFields = listV2BodyFields(method);
   return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
 };
 
 /**
- * The name of a v2 method's params argument: `query` when it sends only query fields, else `body`,
- * as in all 26 H methods with a params argument and no path field in it (H:volume.go:46,
- * 54@8dd4897).
+ * The fields of a v2 method's params struct: its body or query fields, then its header fields,
+ * which follow every other field in all 26 of A's params structs with one
+ * (`BetaFileListParams`, A:betafile.go:205-219@80df704).
+ *
+ * @param method - a written method.
+ * @returns the fields.
+ */
+export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
+  ...listEncodedFields(method),
+  ...listHeaderFields(method),
+];
+
+/**
+ * The name of a v2 method's params argument.
+ *
+ * @remarks
+ * - With no header field: `query` when it sends only query fields, else `body`, as in all 26 H
+ *   methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
+ * - With a header field beside body or query fields: `params` (A:betamessage.go:54,
+ *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods;
+ *   that pagination leaves the name alone is UNCONFIRMED.
+ * - With header fields alone: `query` on a GET (A:betafile.go:90, 106@80df704), `body` on a
+ *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
  *
  * @param method - a written method with params fields.
  * @returns the argument name.
  */
-export const toParamsArgumentName = (method: IMethodModel): string =>
-  listV2BodyFields(method).length > 0 ? 'body' : 'query';
+export const toParamsArgumentName = (method: IMethodModel): string => {
+  const hasEncodedFields = listEncodedFields(method).length > 0;
+  if (listHeaderFields(method).length > 0) {
+    if (hasEncodedFields) {
+      return 'params';
+    }
+    return method.httpMethod === HttpMethod.get ? 'query' : 'body';
+  }
+  return listV2BodyFields(method).length > 0 ? 'body' : 'query';
+};
+
+/**
+ * Whether a v2 method sends its params argument to `requestconfig`: not when it holds only header
+ * fields, which the method sends itself, so `nil` goes in its place (A:betafile.go:85@80df704).
+ *
+ * @param method - a written method with params fields.
+ * @returns whether the argument is sent.
+ */
+export const isParamsArgumentSent = (method: IMethodModel): boolean =>
+  listEncodedFields(method).length > 0;
 
 /**
  * The properties a model's response struct declares: those Go does not exclude, less the

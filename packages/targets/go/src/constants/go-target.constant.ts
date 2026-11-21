@@ -22,6 +22,9 @@ export const runtimeLayerNames: Readonly<Record<GoSurface, readonly string[]>> =
   [GoSurface.v2]: ['common', 'v2'],
 };
 
+/** The options member the client and every service hold (H:client.go:20, health.go:23@8dd4897). */
+export const goOptionsMemberName = 'Options';
+
 /** The suffix of a Go test file: the runtime's own tests, which no SDK is shipped. */
 export const goTestFileSuffix = '_test.go';
 

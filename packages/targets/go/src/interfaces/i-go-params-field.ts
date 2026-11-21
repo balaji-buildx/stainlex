@@ -1,4 +1,4 @@
-import type { TypeReference } from '@stainlex/sdk-model';
+import type { ParameterLocation, TypeReference } from '@stainlex/sdk-model';
 
 /**
  * One field of a v2 params struct, read from a method's parameter or a declared model's request
@@ -15,4 +15,6 @@ export interface IGoParamsField {
   isRequired: boolean;
   /** What the spec says it is, or `null`. */
   description: string | null;
+  /** Where it travels: a params form's property is a body field; a header field has its own tag. */
+  location: ParameterLocation;
 }

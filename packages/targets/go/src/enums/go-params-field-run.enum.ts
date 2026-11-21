@@ -13,6 +13,8 @@ export enum GoParamsFieldRun {
   optionalOther = 'optionalOther',
   /** A constant, last in every A params struct that has one (A:message.go:4120-4126@80df704). */
   constant = 'constant',
+  /** A header field, last in every A params struct that has one (A:betafile.go:205-219@80df704). */
+  header = 'header',
 }
 
 /** The runs in the order a params struct writes them. */
@@ -22,4 +24,5 @@ export const goParamsFieldRunOrder: readonly GoParamsFieldRun[] = [
   GoParamsFieldRun.optionalOpt,
   GoParamsFieldRun.optionalOther,
   GoParamsFieldRun.constant,
+  GoParamsFieldRun.header,
 ];

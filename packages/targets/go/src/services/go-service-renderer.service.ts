@@ -1,9 +1,11 @@
 import type { IMethodModel, IResourceModel } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
+  isParamsArgumentSent,
   listBodyFields,
+  listHeaderFields,
   listParamsFields,
   listPathArguments,
   listWrittenMethods,
@@ -43,6 +45,10 @@ const pathParameterPattern = /\{[^}]+\}/g;
  * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf); on v2,
  *   one with only query fields takes `query <Prefix><Method>Params` (H:volume.go:54@8dd4897), which
  *   `requestconfig` encodes through its `URLQuery` (task 449).
+ * - **Header fields** (v2, task 450): each item of a header list is added through
+ *   `option.WithHeaderAdd` before the options merge (A:betamessage.go:55-58@80df704). Beside body
+ *   or query fields the argument is `params`; alone it is `query` on a GET and `body` otherwise, and
+ *   `nil` is sent in its place (A:betafile.go:74-85, 90-101@80df704); see `toParamsArgumentName`.
  * - O documents each method with its operation's description (O:agency.go:37@f279718); the SDK
  *   model carries none, so no method doc is written.
  */
@@ -80,8 +86,8 @@ export class GoServiceRenderer {
 
   /**
    * The packages a resource's service section uses (O:agency.go:5-15@f279718): the service always
-   * names `option`; a method also uses `context`, `net/http`, `slices` and `requestconfig`, and a
-   * path argument `errors` and `fmt`.
+   * names `option`; a method also uses `context`, `net/http`, `slices` and `requestconfig`, a path
+   * argument `errors` and `fmt`, and a v2 header field `fmt` (A:betamessage.go:56@80df704).
    *
    * @param resource - a written top-level resource.
    * @param context - the SDK.
@@ -90,12 +96,16 @@ export class GoServiceRenderer {
   listImports(resource: IResourceModel, context: IGoSdkContext): string[] {
     const methods = listWrittenMethods(resource.methods);
     const hasPathArguments = methods.some((method) => listPathArguments(method).length > 0);
+    const hasHeaderFields =
+      context.namingContext.surface === GoSurface.v2 &&
+      methods.some((method) => listHeaderFields(method).length > 0);
     const { modulePath } = context;
     return [
       ...(methods.length > 0
         ? ['context', 'net/http', 'slices', `${modulePath}/internal/requestconfig`]
         : []),
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
+      ...(hasHeaderFields ? ['fmt'] : []),
       `${modulePath}/option`,
     ];
   }
@@ -115,7 +125,7 @@ export class GoServiceRenderer {
         '',
       ),
       `type ${serviceName} struct {`,
-      '\tOptions []option.RequestOption',
+      `\t${goOptionsMemberName} []option.RequestOption`,
       '}',
       '',
       ...this.goSourceService.wrapComment(
@@ -124,7 +134,7 @@ export class GoServiceRenderer {
       ),
       `func ${constructorName}(opts ...option.RequestOption) (r ${isPointer ? '*' : ''}${serviceName}) {`,
       `\tr = ${isPointer ? '&' : ''}${serviceName}{}`,
-      '\tr.Options = opts',
+      `\tr.${goOptionsMemberName} = opts`,
       '\treturn',
       '}',
     ].join('\n');
@@ -158,7 +168,8 @@ export class GoServiceRenderer {
     const methodName = this.goNamingService.toMethodName(method.name, namingContext);
     return [
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
-      '\topts = slices.Concat(r.Options, opts)',
+      ...this.renderHeaderLoops(method, paramsArgument, context),
+      `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter, index) => [
         `\tif ${argumentNames[index] ?? ''} == "" {`,
@@ -167,7 +178,7 @@ export class GoServiceRenderer {
         '\t}',
       ]),
       `\tpath := ${this.toPathExpression(method.path, argumentNames)}`,
-      `\terr = requestconfig.ExecuteNewRequest(ctx, ${requireHttpMethodConstant(method)}, path, ${paramsArgument ?? 'nil'}, ${result.destination}, opts...)`,
+      `\terr = requestconfig.ExecuteNewRequest(ctx, ${requireHttpMethodConstant(method)}, path, ${this.toSentArgument(method, paramsArgument)}, ${result.destination}, opts...)`,
       result.finalReturn,
       '}',
     ].join('\n');
@@ -182,6 +193,34 @@ export class GoServiceRenderer {
       return listBodyFields(method).length > 0 ? 'body' : null;
     }
     return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
+  }
+
+  /**
+   * The loops that add each item of a v2 header list as a header of its own
+   * (A:betamessage.go:55-57@80df704); none on v1, which refuses headers.
+   */
+  private renderHeaderLoops(
+    method: IMethodModel,
+    paramsArgument: string | null,
+    context: IGoSdkContext,
+  ): string[] {
+    const { namingContext } = context;
+    if (paramsArgument === null || namingContext.surface === GoSurface.v1) {
+      return [];
+    }
+    return listHeaderFields(method).flatMap(({ name, wireName }) => [
+      `\tfor _, v := range ${paramsArgument}.${this.responseTypeService.toFieldName(name, context)} {`,
+      `\t\topts = append(opts, option.WithHeaderAdd("${wireName}", fmt.Sprintf("%v", v)))`,
+      '\t}',
+    ]);
+  }
+
+  /**
+   * What a method sends `requestconfig` as its params: the argument, or `nil` when it has none or
+   * holds header fields alone.
+   */
+  private toSentArgument(method: IMethodModel, paramsArgument: string | null): string {
+    return paramsArgument !== null && isParamsArgumentSent(method) ? paramsArgument : 'nil';
   }
 
   /**
