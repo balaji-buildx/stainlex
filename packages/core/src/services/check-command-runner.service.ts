@@ -110,20 +110,7 @@ export class CheckCommandRunnerService {
     if (invocation === null) {
       return false;
     }
-    const outcome = this.toCheckCommandOutcome(
-      await this.childProcessService.run({
-        ...invocation,
-        cwd: request.workingDirectory,
-        environment: {
-          ...plainOutputEnvironment,
-          ...toToolEnvironment(checkCommand),
-          ...request.environment,
-        },
-        timeoutMs: this.timeoutMs,
-        outputLimitChars: outputEndChars,
-        isEnvironmentIsolated: false,
-      }),
-    );
+    const outcome = this.toCheckCommandOutcome(await this.spawn(request, checkCommand, invocation));
     if (outcome.succeeded) {
       return true;
     }
@@ -136,6 +123,61 @@ export class CheckCommandRunnerService {
       fix: null,
     });
     return false;
+  }
+
+  /**
+   * Runs one command a caller chose for a target, beside the writer's declared steps: the type
+   * check post-merge vetting runs over an integrated tree (F37, M6b task 570-V).
+   *
+   * @param request - the target, the working directory and the extra environment variables; the
+   *   step only names what the command is.
+   * @param checkCommand - the command.
+   * @returns how it ended; nothing is reported, so the caller decides what a failure means.
+   * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
+   * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed, or the
+   *   command did not run to its end (it could not start, or ran past the time limit): no verdict.
+   */
+  async runCommand(
+    request: ICheckCommandRequest,
+    checkCommand: IToolCommand,
+  ): Promise<ICheckCommandOutcome> {
+    const invocation = this.resolveInvocation(request.target, checkCommand);
+    const childOutcome = await this.spawn(request, checkCommand, invocation);
+    if (childOutcome.timedOut || childOutcome.spawnError !== null) {
+      throw new CheckCommandUnavailableException(
+        request.target,
+        `${checkCommand.command} ${this.describeEnding(childOutcome)}`,
+      );
+    }
+    return this.toCheckCommandOutcome(childOutcome);
+  }
+
+  /**
+   * Starts a resolved command in the request's directory, within the time and output limits, with
+   * colour off and the command's and the request's variables set.
+   *
+   * @param request - the working directory and the extra environment variables.
+   * @param checkCommand - the command, for its own variables.
+   * @param invocation - what to start.
+   * @returns how the child ended.
+   */
+  private spawn(
+    request: ICheckCommandRequest,
+    checkCommand: IToolCommand,
+    invocation: IToolInvocation,
+  ): Promise<IChildProcessOutcome> {
+    return this.childProcessService.run({
+      ...invocation,
+      cwd: request.workingDirectory,
+      environment: {
+        ...plainOutputEnvironment,
+        ...toToolEnvironment(checkCommand),
+        ...request.environment,
+      },
+      timeoutMs: this.timeoutMs,
+      outputLimitChars: outputEndChars,
+      isEnvironmentIsolated: false,
+    });
   }
 
   /**
@@ -169,7 +211,8 @@ export class CheckCommandRunnerService {
 
   /**
    * Works out what to start for a command: Node with the installed bin for a `nodePackage`
-   * command, the toolchain's own executable with the command's arguments for any other kind.
+   * command, Node with the script for a pyright that resolves to its `index.js`, and the
+   * toolchain's own executable with the command's arguments for any other kind.
    *
    * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
    * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed.
@@ -181,6 +224,11 @@ export class CheckCommandRunnerService {
         command: executable,
         args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
       };
+    }
+    if (checkCommand.toolchain === ToolchainKind.pyright && executable.endsWith('.js')) {
+      // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v3, S10).
+      const node = this.toolchain.resolve(ToolchainKind.nodePackage);
+      return { command: node, args: [executable, ...checkCommand.args] };
     }
     return { command: executable, args: checkCommand.args };
   }

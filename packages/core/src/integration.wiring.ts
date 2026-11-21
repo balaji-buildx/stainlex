@@ -16,15 +16,18 @@ import {
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
 import { EnvService } from './services/env.service.js';
+import { IntegratedTreeCheckService } from './services/integrated-tree-check.service.js';
 import { IntegrationService } from './services/integration.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
  * Wires `build --integrate`: git over the one child-process service, the clone check, the generated
- * commit, the merge chain onto the integrated branch (cherry-pick, the AST merge, the custom-code
- * invariant, the conflict review), and the target build that fills the scratch directory.
+ * commit, the merge chain onto the integrated branch (cherry-pick, the AST merge, the post-merge
+ * type check, the custom-code invariant, the conflict review), and the target build that fills the
+ * scratch directory.
  *
- * @param wiring - the runner, the target build, the shipped targets and the version.
+ * @param wiring - the runner, the target build, the shipped targets, the writers, the check runner
+ *   and the version.
  * @returns the integration service.
  * @remarks
  * The review host is `LocalGitHost` until the GitHub adapter lands (task 568). Its printed lines
@@ -36,6 +39,7 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
   const generatedBranchService = new GeneratedBranchService(wiring.runner, gitExecutable);
   const gitBranchService = new GitBranchService(wiring.runner, gitExecutable);
   const reviewHost = new LocalGitHost(() => undefined);
+  const toolchain = new ToolchainService(new EnvService());
   return new IntegrationService({
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
@@ -59,11 +63,12 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
           reviewHost,
         ),
       },
-      new ConflictResolutionService(
-        mergeGrammarSources,
-        new ToolchainService(new EnvService()),
-        wiring.runner,
-      ),
+      new ConflictResolutionService(mergeGrammarSources, toolchain, wiring.runner),
+    ),
+    integratedTreeCheckService: new IntegratedTreeCheckService(
+      wiring.writers,
+      wiring.checkCommandRunnerService,
+      toolchain,
     ),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,

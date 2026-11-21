@@ -254,6 +254,7 @@ export class IntegrationService {
         committedGenerated,
         isPushing: run.isPushing,
         isResuming: run.isResuming,
+        treeCheck: this.parts.integratedTreeCheckService.bindModel(run.inputs.model),
       },
       run.collector,
     );

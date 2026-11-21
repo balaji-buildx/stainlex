@@ -15,6 +15,7 @@ import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js'
 import type { ICherryPickRequest } from '../interfaces/i-cherry-pick-request.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
+import type { IScratchWorktree } from '../interfaces/i-scratch-worktree.js';
 import { GitCloneService } from './git-clone.service.js';
 import { GitCommandService } from './git-command.service.js';
 import { GitConflictService } from './git-conflict.service.js';
@@ -237,7 +238,8 @@ export class GitRepositoryService {
    * @returns the new commit and no conflicting paths, with the paths the resolver settled and its
    *   notes, which nothing has recorded; or, when
    *   git's 3-way merge leaves files unmerged and the resolver does not settle every one, a `null`
-   *   commit and those paths, with the branch not moved.
+   *   commit and those paths, with the branch not moved. A pick its vetter refuses is committed
+   *   in the scratch worktree only: a `null` commit and every path it changed, the branch not moved.
    * @throws RevisionNotFoundException when the repository has no such local branch.
    * @throws GitCommandFailedException when the branch is checked out in any working tree, the pick
    *   fails for a reason other than a conflict (a merge commit, an unknown commit), or git cannot run.
@@ -272,18 +274,55 @@ export class GitRepositoryService {
       if (resolution === null) {
         this.commands.assertSucceeded(scratch.directory, pickArguments, outcome);
       }
-      const trailerArgument = `${pick.trailer.key}: ${pick.trailer.value}`;
-      const commitArguments = ['commit', '--quiet', '--allow-empty', '-C', pick.commit];
-      await this.commands.runSucceeding(
-        scratch.directory,
-        [...commitArguments, '--trailer', trailerArgument],
-        scratch.hooksOff,
-      );
-      const picked = await this.resolveRevision(scratch.directory, 'HEAD');
+      const picked = await this.commitPick(scratch, pick);
+      const refusedPaths = await this.vetPick(scratch.directory, pick, picked);
+      if (refusedPaths !== null) {
+        return { commit: null, conflictingPaths: refusedPaths, resolvedPaths: [], notes: [] };
+      }
       await this.scratchWorktrees.moveBranch(repositoryPath, scratch, picked);
       const notes = resolution?.notes ?? [];
       return { commit: picked, conflictingPaths: [], resolvedPaths: conflictingPaths, notes };
     });
+  }
+
+  /**
+   * Commits a merged pick in its scratch worktree, reusing the picked commit's message and author
+   * and appending the pick's trailer; empty when it changes nothing.
+   *
+   * @param scratch - the scratch worktree, with the user's hooks suppressed.
+   * @param pick - the picked commit and its trailer.
+   * @returns the new commit, not yet on any branch.
+   */
+  private async commitPick(scratch: IScratchWorktree, pick: ICherryPickRequest): Promise<string> {
+    const trailerArgument = `${pick.trailer.key}: ${pick.trailer.value}`;
+    const commitArguments = ['commit', '--quiet', '--allow-empty', '-C', pick.commit];
+    await this.commands.runSucceeding(
+      scratch.directory,
+      [...commitArguments, '--trailer', trailerArgument],
+      scratch.hooksOff,
+    );
+    return this.resolveRevision(scratch.directory, 'HEAD');
+  }
+
+  /**
+   * Lets the pick's vetter refuse a committed pick before the branch moves to it (F37 post-merge
+   * vetting). A refused pick's resolver notes are dropped with it: it never landed.
+   *
+   * @param worktreeDirectory - the scratch worktree the pick was committed in.
+   * @param pick - the pick, with its vetter.
+   * @param picked - the committed pick, not yet on the branch.
+   * @returns `null` when the pick may land (no vetter, or it passed); otherwise every path the pick
+   *   changed, sorted, for the conflict review.
+   */
+  private async vetPick(
+    worktreeDirectory: string,
+    pick: ICherryPickRequest,
+    picked: string,
+  ): Promise<readonly string[] | null> {
+    if (pick.vetter === null || (await pick.vetter.vet(picked))) {
+      return null;
+    }
+    return this.conflicts.listChangedPaths(worktreeDirectory);
   }
 
   /**

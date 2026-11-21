@@ -30,7 +30,9 @@ import type { ConflictResolutionService } from './conflict-resolution.service.js
  * - a merged one resumes: the integrated branch fast-forwards to it, and once the invariant holds
  *   a `--push` run deletes both conflict branches, on `origin` and then here (ON-45);
  * - the queue is then cherry-picked in order. The AST merge settles a pick's unmerged files, all or
- *   none (tasks 560–563); the first conflict it does not settle stops the queue and opens a review;
+ *   none (tasks 560–563); the first conflict it does not settle stops the queue and opens a review.
+ *   Each merged pick is type-checked before it lands (570-V); one that breaks custom code stops
+ *   the queue and opens a review the same way;
  * - the invariant compares the custom code before and after the whole run. On a Fatal both local
  *   branches are reset, no review is opened, and nothing is pushed.
  *
@@ -87,7 +89,8 @@ export class IntegrationChainService {
    *
    * @param request - the clone, its target and integrated branch, what was committed, and the flags.
    * @param collector - receives `Repo/IntegrationPaused`, `Repo/SemanticMergeApplied`,
-   *   `Repo/ConflictPrOpened`, `Repo/ConflictPrCloseDeferred` and `Repo/CustomCodeChanged`.
+   *   `Repo/ConflictPrOpened`, `Repo/ConflictPrCloseDeferred`, `Repo/CustomCodeChanged`, and the
+   *   post-merge vetting's `Repo/MergeVetFailed` and `Repo/MergeVetInconclusive`.
    * @returns `true` after starting a missing integrated branch at the `generated` tip (ON-42);
    *   `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
    *   branches reset, nothing pushed), else `true`: the branches are integrated and, under
@@ -296,13 +299,14 @@ export class IntegrationChainService {
 
   /**
    * Cherry-picks the queue onto the integrated branch in order, letting the AST merge settle each
-   * conflict, and stopping at the first it does not settle.
+   * conflict, vetting each merged pick with the target's type check before it lands (570-V), and
+   * stopping at the first conflict it does not settle or pick that fails the check.
    *
-   * @param request - the clone, its target and its integrated branch.
+   * @param request - the clone, its target, its integrated branch and its type check.
    * @param isRecordingPicks - whether the picks land on a resolution that is not checked yet, so
    *   each is recorded for a rerun to recognise as the build's own (ON-48).
    * @param collector - receives `Repo/SemanticMergeApplied` for each file the AST merge settled, once
-   *   its pick has landed.
+   *   its pick has landed, and `Repo/MergeVetFailed` or `Repo/MergeVetInconclusive`.
    * @returns the generated commit the integrated branch carries afterwards, the conflict that
    *   stopped the queue (or `null` when every commit landed), and the paths the AST merge settled.
    */
@@ -321,6 +325,7 @@ export class IntegrationChainService {
         resolver: this.conflictResolution.createResolver(request.target, collector),
         collector,
       },
+      vetting: { check: request.treeCheck, target: request.target, collector },
     });
   }
 

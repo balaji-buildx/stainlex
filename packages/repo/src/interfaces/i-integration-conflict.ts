@@ -7,6 +7,9 @@ export interface IIntegrationConflict {
   readonly previousGenerated: string;
   /** The generated commit that conflicted. */
   readonly conflictingCommit: string;
-  /** The repo-relative paths git left unmerged, sorted. */
+  /**
+   * The repo-relative paths, sorted: those git left unmerged, or, for a pick that merged but failed
+   * the type check (post-merge vetting), every path the pick changed.
+   */
   readonly conflictingPaths: readonly string[];
 }
