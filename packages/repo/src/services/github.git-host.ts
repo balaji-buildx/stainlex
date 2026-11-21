@@ -227,10 +227,12 @@ export class GithubGitHost implements IGitHost {
    * the one login that may.
    *
    * @param comment - the comment.
+   * @remarks The logins are compared case-insensitively, because GitHub logins are case-insensitive
+   * (UNCONFIRMED, no pinned read), so `Release-Bot` names the account `release-bot`.
    */
   private isMarkedCommentAuthor(comment: IGithubCommentPayload): boolean {
     const author = this.settings.markedCommentAuthor;
-    return author === undefined || comment.user?.login === author;
+    return author === undefined || comment.user?.login.toLowerCase() === author.toLowerCase();
   }
 
   /**

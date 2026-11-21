@@ -21,6 +21,15 @@ export interface IPullRequestEventPull {
   head: IPullRequestEventBranch;
   /** The branch it merges into, and the repository that holds it. */
   base: IPullRequestEventBranch;
+  /**
+   * The pull request's number, which is also its issue number for comments. Read by the `merge`
+   * mode on a `closed` event (task 590; that event's schema is not pinned, so UNCONFIRMED).
+   */
+  number?: number;
+  /** Whether it was merged; a pull request closed without merging is `false` (task 590, UNCONFIRMED). */
+  merged?: boolean;
+  /** The commit the merge made on the base branch (task 590, UNCONFIRMED). */
+  merge_commit_sha?: string | null;
 }
 
 /**

@@ -1,5 +1,7 @@
 import type { FailOnThreshold } from '@stainlex/diagnostics';
 
+import type { ICommitMessageSource } from './i-commit-message-source.js';
+
 /**
  * What a front end asks the pipeline to build or lint.
  */
@@ -45,4 +47,12 @@ export interface IBuildRequest {
    * `isIntegrating`.
    */
   isResuming: boolean;
+  /**
+   * Under `--integrate`, what supplies the subject and body each target's generated commit carries
+   * in place of the fixed `chore: update generated SDK`: the commit messages the action's `merge`
+   * mode read from the preview comment (F40, M6 task 590). It is asked once, for the targets that
+   * were built. A target it does not name, and every target when it is absent (the CLI), gets the
+   * fixed text. The `Stainlex-*` trailers are always the pipeline's own, never taken from it.
+   */
+  commitMessageSource?: ICommitMessageSource;
 }
