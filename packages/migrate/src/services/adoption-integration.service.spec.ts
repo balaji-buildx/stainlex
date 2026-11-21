@@ -320,6 +320,63 @@ describe('AdoptionIntegrationService', () => {
     );
   });
 
+  it('creates local branches when the clone holds only remote-tracking copies, leaving those alone', async () => {
+    const clonePath = createClone(
+      'remote-only',
+      { 'src/custom.ts': 'export const custom = 1;\n' },
+      regenerated,
+    );
+    const g0 = git(clonePath, 'rev-parse', 'generated');
+    const n0 = git(clonePath, 'rev-parse', 'next');
+    git(clonePath, 'update-ref', 'refs/remotes/origin/generated', g0);
+    git(clonePath, 'update-ref', 'refs/remotes/origin/next', n0);
+    git(clonePath, 'branch', '--quiet', '-D', 'generated', 'next');
+    const request = {
+      ...createRequest(clonePath, new DiagnosticCollector(diagnosticCatalogue)),
+      layout: {
+        ...layout,
+        generatedRef: 'refs/remotes/origin/generated',
+        integratedRef: 'refs/remotes/origin/next',
+      },
+    };
+
+    const integration = await createService(new LocalGitHost(() => undefined)).integrate(request);
+
+    expect(git(clonePath, 'rev-parse', 'refs/heads/generated')).toBe(integration.adoptedGenerated);
+    expect(git(clonePath, 'rev-parse', `${integration.adoptedGenerated}^`)).toBe(g0);
+    expect(git(clonePath, 'rev-parse', 'refs/heads/next')).toBe(integration.adoptedIntegrated);
+    expect(git(clonePath, 'rev-parse', 'refs/heads/next^')).toBe(n0);
+    expect(git(clonePath, 'rev-parse', 'refs/remotes/origin/generated')).toBe(g0);
+    expect(git(clonePath, 'rev-parse', 'refs/remotes/origin/next')).toBe(n0);
+  });
+
+  it('still commits G1 and carries its trailer onto next when T1 equals G0', async () => {
+    const clonePath = createClone(
+      'no-drift',
+      { 'src/custom.ts': 'export const custom = 1;\n' },
+      generatedFiles,
+    );
+    const g0 = git(clonePath, 'rev-parse', 'generated');
+    const n0 = git(clonePath, 'rev-parse', 'next');
+
+    const integration = await createService(new LocalGitHost(() => undefined)).integrate(
+      createRequest(clonePath, new DiagnosticCollector(diagnosticCatalogue)),
+    );
+
+    const g1 = integration.adoptedGenerated;
+    expect(git(clonePath, 'rev-parse', `${g1}^{tree}`)).toBe(
+      git(clonePath, 'rev-parse', `${g0}^{tree}`),
+    );
+    expect(integration.conflict).toBeNull();
+    const n1 = integration.adoptedIntegrated ?? '';
+    expect(git(clonePath, 'rev-parse', 'next')).toBe(n1);
+    expect(git(clonePath, 'rev-parse', `${n1}^{tree}`)).toBe(
+      git(clonePath, 'rev-parse', `${n0}^{tree}`),
+    );
+    const trailers = await gitRepositoryService.history.readTrailers(clonePath, n1);
+    expect(trailers.at(-1)).toEqual({ key: generatedCommitTrailerKey, value: g1 });
+  });
+
   describe('on a conflict', () => {
     let api: IScriptedGithubApi;
 
