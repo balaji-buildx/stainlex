@@ -5,6 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 
 import type { IAddedLine } from '../interfaces/i-added-line.js';
+import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
+import type { IGitIdentity } from '../interfaces/i-git-identity.js';
 import type { IRevisionFetch } from '../interfaces/i-revision-fetch.js';
 import type { GitCommandService } from './git-command.service.js';
 
@@ -301,6 +303,57 @@ export class GitCloneService {
         environment,
       ),
     );
+  }
+
+  /**
+   * Commits the tree that staging the whole working tree over a commit would give, as that
+   * commit's only child: exactly the tree {@link listChangedPaths} and {@link archiveWorkingTree}
+   * read, so the commit's change is what they report. No branch moves and the clone's own index is
+   * never written.
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param parent - the commit staged over and made the only parent, by full hash.
+   * @param message - the commit message and its trailers.
+   * @param author - who the commit records as its author; the committer stays the fixed identity.
+   * @returns the new commit. A working tree equal to the parent's still commits, empty, so a record
+   *   carried in the message is never skipped.
+   * @throws GitCommandFailedException when git cannot run or there is no such commit.
+   * @remarks `commit-tree` runs no hooks, so the commit is the same on every machine (ON-35, P3).
+   */
+  async commitWorkingTree(
+    repositoryPath: string,
+    parent: string,
+    message: IGitCommitMessage,
+    author: IGitIdentity,
+  ): Promise<string> {
+    return this.stageWorkingTree(repositoryPath, parent, async (environment) => {
+      const tree = await this.readOutput(repositoryPath, ['write-tree'], environment);
+      const commitArguments = ['commit-tree', tree, '-p', parent];
+      return this.readOutput(
+        repositoryPath,
+        [...commitArguments, '-m', this.commands.formatCommitMessage(message)],
+        { ...environment, GIT_AUTHOR_NAME: author.name, GIT_AUTHOR_EMAIL: author.email },
+      );
+    });
+  }
+
+  /**
+   * Runs a git command that must succeed and reads its one-line output.
+   *
+   * @param repositoryPath - the scratch clone.
+   * @param gitArguments - the subcommand and its arguments.
+   * @param environment - the variables it needs, such as the temporary index.
+   * @returns stdout, trimmed.
+   * @throws GitCommandFailedException when git fails.
+   */
+  private async readOutput(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ): Promise<string> {
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, environment);
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
   }
 
   /**

@@ -65,3 +65,8 @@ export { AdoptionDriftService } from './services/adoption-drift.service.js';
 export type { IAdoptionWorkflowScanParts } from './interfaces/i-adoption-workflow-scan-parts.js';
 export type { IAdoptionWorkflowScanRequest } from './interfaces/i-adoption-workflow-scan-request.js';
 export { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
+export { adoptionCommitSubject } from './constants/adoption-integration.constant.js';
+export type { IAdoptionIntegration } from './interfaces/i-adoption-integration.js';
+export type { IAdoptionIntegrationParts } from './interfaces/i-adoption-integration-parts.js';
+export type { IAdoptionIntegrationRequest } from './interfaces/i-adoption-integration-request.js';
+export { AdoptionIntegrationService } from './services/adoption-integration.service.js';

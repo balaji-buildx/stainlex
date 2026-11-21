@@ -11,6 +11,7 @@ export { codegenBranchPrefix } from './constants/config-branch.constant.js';
 export {
   configHashTrailerKey,
   generatedBranch,
+  generatedCommitTrailerKey,
   generatorTrailerKey,
   productionRemote,
   specHashTrailerKey,
@@ -47,6 +48,8 @@ export type { IGitlabHostSettings } from './interfaces/i-gitlab-host-settings.js
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
+export type { IGitIdentity } from './interfaces/i-git-identity.js';
+export type { IIntegrationConflict } from './interfaces/i-integration-conflict.js';
 export type { IWorkingTreeStatus } from './interfaces/i-working-tree-status.js';
 export type { ICommitWindow } from './interfaces/i-commit-window.js';
 export type { IDatedCommit } from './interfaces/i-dated-commit.js';
