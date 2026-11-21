@@ -30,6 +30,9 @@
 // - Both the comment and the push workflow pass `preview_comment_author` from one entry, so the login
 //   that writes the comment and the login push mode trusts can only be changed together. It is
 //   rendered explicitly, though it equals the input's default, so a user who swaps the token sees it.
+// - The preview and push jobs install the check toolchain (`check-toolchain.mjs`, M6 task 596) before
+//   the action step, because their modes run the TypeScript lint and test steps and a runner has no
+//   `node_modules` beside the action. The comment job runs no check, so it installs nothing.
 //
 // The event payload fields the action reads, and the two REST operations named above, are from the
 // pinned REST description (`github/rest-api-description` at `e4d3628f`). Everything below about how
@@ -65,6 +68,7 @@ import {
   previewWorkflowPath,
 } from '../src/constants/preview-workflow.constant.ts';
 import { pushWorkflowName, pushWorkflowPath } from '../src/constants/push-workflow.constant.ts';
+import { renderToolchainInstallStep } from './check-toolchain.mjs';
 
 /** Where the comment job downloads the document: a fresh directory outside the workspace. */
 const downloadDirectory = `\${{ runner.temp }}/${previewCommentArtefactName}`;
@@ -136,9 +140,10 @@ function renderStep(uses, inputs, condition = null, id = null) {
  * Renders the unprivileged `pull_request` workflow.
  *
  * @param {string} header the generated-file line
+ * @param {readonly string[]} toolchainSpecifiers the pinned check toolchain packages
  * @returns {string} the file's text, LF-terminated
  */
-function renderPreviewWorkflow(header) {
+function renderPreviewWorkflow(header, toolchainSpecifiers) {
   const uploadCondition = `\${{ !cancelled() }}`;
   return [
     header,
@@ -161,6 +166,7 @@ function renderPreviewWorkflow(header) {
       ['fetch-depth', '0'],
       ['persist-credentials', false],
     ]),
+    ...renderToolchainInstallStep(toolchainSpecifiers),
     ...renderStep(actionReference('preview'), [['output_dir', defaultPreviewDirectoryName]]),
     ...renderStep(
       'actions/upload-artifact@v4',
@@ -242,9 +248,10 @@ function renderCommentWorkflow(header) {
  * Renders the `push` workflow, the one owner of a push to the base branch.
  *
  * @param {string} header the generated-file line
+ * @param {readonly string[]} toolchainSpecifiers the pinned check toolchain packages
  * @returns {string} the file's text, LF-terminated
  */
-function renderPushWorkflow(header) {
+function renderPushWorkflow(header, toolchainSpecifiers) {
   const group = `${sdkRepoConcurrencyGroupPrefix}/<sdk-owner>/<sdk-repository>/\${{ github.ref_name }}`;
   return [
     header,
@@ -272,6 +279,7 @@ function renderPushWorkflow(header) {
     '    runs-on: ubuntu-latest',
     '    steps:',
     ...renderStep('actions/checkout@v4', [['fetch-depth', '2']]),
+    ...renderToolchainInstallStep(toolchainSpecifiers),
     ...renderStep(actionReference('push'), [
       ['github_token', workflowToken],
       previewCommentAuthorInput,
@@ -284,12 +292,13 @@ function renderPushWorkflow(header) {
  * Every generated workflow, by path relative to the output directory.
  *
  * @param {string} header the generated-file line
+ * @param {readonly string[]} toolchainSpecifiers the pinned check toolchain packages
  * @returns {Array<[string, string]>} the files' paths and text
  */
-export function renderWorkflows(header) {
+export function renderWorkflows(header, toolchainSpecifiers) {
   return [
-    [previewWorkflowPath, renderPreviewWorkflow(header)],
+    [previewWorkflowPath, renderPreviewWorkflow(header, toolchainSpecifiers)],
     [previewCommentWorkflowPath, renderCommentWorkflow(header)],
-    [pushWorkflowPath, renderPushWorkflow(header)],
+    [pushWorkflowPath, renderPushWorkflow(header, toolchainSpecifiers)],
   ];
 }
