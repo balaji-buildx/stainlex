@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toNamingOverrideRefusals } from '../constants/naming-override-refusals.constant.js';
 import { findResponseAliasName } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -38,8 +39,9 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   `from __future__` line (`H types/workspace_search_response.py:1-10@9be4f05`), task 436.
  *
  * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
- * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
- * overrides apply.
+ * through `allOf`, a model with a map of additional properties, and a model whose `python`
+ * `x-stainless-naming` override is not a writable `type_name` (`toNamingOverrideRefusals`, task 479).
+ * A `type_name` is applied before this service sees the model (`PythonNamingOverrideService`).
  */
 export class ModelFileService {
   /**
@@ -275,7 +277,7 @@ export class ModelFileService {
         reason: 'a composition',
       },
       { isRefused: definition.additionalProperties !== null, reason: 'additional properties' },
-      { isRefused: definition.namingOverrides.length > 0, reason: 'naming overrides' },
+      ...toNamingOverrideRefusals(definition),
     ];
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {

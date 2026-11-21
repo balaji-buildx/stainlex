@@ -313,10 +313,6 @@ export const refusalReasons: ReadonlyMap<string, string> = new Map([
     're-owned on F22 (task 436): the one pinned instance, A betas, is a list renamed by x-stainless-param and joined with commas (A resources/models.py:77-80@40155da)',
   ],
   [
-    'naming overrides',
-    'not yet written: a model renamed by the config (A types/__init__.py:121,143@40155da)',
-  ],
-  [
     'an object with no properties, or with properties and a map',
     'not yet written: a typed-or-map params alias (A types/tool_param.py:15-30@40155da)',
   ],
