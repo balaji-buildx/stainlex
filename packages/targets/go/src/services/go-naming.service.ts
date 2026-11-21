@@ -1,4 +1,5 @@
 import {
+  type IClientModel,
   type IClientOptionModel,
   type ICasingModel,
   type IEnvironmentModel,
@@ -260,6 +261,42 @@ export class GoNamingService {
     namingContext: IGoNamingContext,
   ): string {
     return `WithEnvironment${this.toExportedName(environment.name, namingContext)}`;
+  }
+
+  /**
+   * Describes the option-package functions that take one Go name, which Go cannot declare twice: an
+   * environment's `WithEnvironment<Name>` and an option's `With<Option>` share package `option` on
+   * both surfaces. Only the environments the client writes are counted, so one whose URL holds a
+   * `{variable}` is left out, as `GoClientOptionsService` leaves it out.
+   *
+   * @param client - the client model.
+   * @param namingContext - the SDK model's casing and the Go surface.
+   * @returns one description per shared name, for example `client functions environment sandbox and
+   *   option environment_sandbox, both written as WithEnvironmentSandbox`.
+   */
+  listClientFunctionNameCollisions(
+    client: Pick<IClientModel, 'environments' | 'options'>,
+    namingContext: IGoNamingContext,
+  ): string[] {
+    const subjectsByGoName = new Map<string, string[]>();
+    const declare = (goName: string, subject: string): void => {
+      subjectsByGoName.set(goName, [...(subjectsByGoName.get(goName) ?? []), subject]);
+    };
+    for (const environment of client.environments.filter(({ baseUrl }) => !baseUrl.includes('{'))) {
+      declare(
+        this.toEnvironmentFunctionName(environment, namingContext),
+        `environment ${environment.name}`,
+      );
+    }
+    for (const option of client.options) {
+      declare(this.toOptionFunctionName(option, namingContext), `option ${option.name}`);
+    }
+    return [...subjectsByGoName]
+      .filter(([, subjects]) => subjects.length > 1)
+      .map(
+        ([goName, subjects]) =>
+          `client functions ${subjects.join(' and ')}, both written as ${goName}`,
+      );
   }
 
   /**

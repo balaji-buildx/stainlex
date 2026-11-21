@@ -158,6 +158,9 @@ export class GoShapeFinderService {
         .map(({ name }) =>
           this.toShape(`client option ${name} of a non-string type`, null, 'client_settings.opts'),
         ),
+      ...this.parts.goNamingService
+        .listClientFunctionNameCollisions(client, { casing: model.casing, surface })
+        .map((description) => this.toShape(description, null, 'client_settings.opts')),
       ...client.securitySchemes
         .filter(
           ({ kind, name }) => kind !== SecuritySchemeKind.bearer || !this.isBound(model, name),

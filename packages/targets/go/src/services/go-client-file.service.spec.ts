@@ -236,4 +236,43 @@ describe('the v2 client (M5b task 451)', () => {
     expect(requestOption).toContain('func WithEnvironmentSandbox()');
     expect(requestOption).not.toContain('WithEnvironmentRegional');
   });
+
+  it('refuses an option whose function takes the name of an environment function', async () => {
+    const config = notesConfig.replace(
+      '    alpha_id:',
+      `    environment_sandbox: { type: string }
+    alpha_id:`,
+    );
+    const model = await buildNotesModel(root, config);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'client functions environment sandbox and option environment_sandbox, both written as WithEnvironmentSandbox',
+    ]);
+  });
+
+  it('refuses two environments whose functions take one name', async () => {
+    const config = notesConfig.replace(
+      'sandbox: https://sandbox.notes.invalid',
+      `sandbox: https://sandbox.notes.invalid
+  Sandbox: https://other.notes.invalid`,
+    );
+    const model = await buildNotesModel(root, config);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'client functions environment sandbox and environment Sandbox, both written as WithEnvironmentSandbox',
+    ]);
+  });
+
+  it('does not count an environment with a server variable, which is not written', async () => {
+    const config = notesConfig
+      .replace('sandbox: https://sandbox.notes.invalid', 'sandbox: https://{region}.notes.invalid')
+      .replace(
+        '    alpha_id:',
+        `    environment_sandbox: { type: string }
+    alpha_id:`,
+      );
+    const model = await buildNotesModel(root, config);
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+  });
 });
