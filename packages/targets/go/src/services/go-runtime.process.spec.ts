@@ -15,7 +15,7 @@ import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
 import { runGoOffline } from '../../test/go-process.js';
-import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
+import { buildClientCoreModel } from '../../test/fixture-model.js';
 import {
   goTestFileSuffix,
   runtimeLayerNames,
@@ -26,7 +26,6 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
-const clientCoreDirectory = join(repositoryRoot, 'packages/conformance/fixtures/client-core');
 const toolchain = new ToolchainService(new EnvService());
 
 /**
@@ -84,7 +83,7 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
       createConfigModule(yamlSourceService),
     );
     const { goWriter } = createGoModule(modelNamingService);
-    const model = await buildFixtureModel(clientCoreDirectory, ['go']);
+    const model = await buildClientCoreModel(repositoryRoot, GoSurface.v2);
     root = mkdtempSync(join(tmpdir(), 'stainlex-go-runtime-'));
 
     // v2: the whole SDK the writer writes.

@@ -1,7 +1,8 @@
-// The stainlex conformance driver for a generated Go SDK (F20, M4 task 326). It reads one
-// scenario's input from the file named by its first argument, runs the calls through the SDK, and
-// writes the report to the file named by its second. The calls and options it knows are written
-// into the two slots below for each SDK.
+// The stainlex conformance driver for a generated Go SDK (F20; M4 task 326, M5 task 461). It reads
+// one scenario's input from the file named by its first argument, runs the calls through the SDK,
+// and writes the report to the file named by its second. This file is the same for every SDK and
+// both surfaces; calls.go, written for each SDK, holds the client constructor, the client options
+// and one call case per method.
 
 package main
 
@@ -15,17 +16,19 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	sdk "stainlex.invalid/runtime"
 	"stainlex.invalid/runtime/option"
-	"stainlex.invalid/runtime/packages/param"
 )
 
-// The keys of the input the driver reads; any other is a fault, never silently ignored.
-var inputKeys = []string{"serverOrigin", "fixtureHostSuffix", "clientOptions", "calls"}
+// The keys of the input the driver reads; any other is a fault, never silently ignored. Go has no
+// logger, so captureLogs leaves the report's logs empty (F20 divergence, M5 task 462).
+var inputKeys = []string{"serverOrigin", "fixtureHostSuffix", "clientOptions", "calls", "captureLogs"}
 
 // The keys of a call the driver reads; any other is a fault.
-var callKeys = []string{"target", "args", "mode"}
+var callKeys = []string{"target", "args", "requestOptions", "mode", "abortAfterMs", "concurrency", "waitMs"}
 
 type driverInput struct {
 	ServerOrigin      string                     `json:"serverOrigin"`
@@ -35,9 +38,13 @@ type driverInput struct {
 }
 
 type driverCall struct {
-	Target string                     `json:"target"`
-	Args   map[string]json.RawMessage `json:"args"`
-	Mode   string                     `json:"mode"`
+	Target         string                     `json:"target"`
+	Args           map[string]json.RawMessage `json:"args"`
+	RequestOptions map[string]json.RawMessage `json:"requestOptions"`
+	Mode           string                     `json:"mode"`
+	AbortAfterMs   int64                      `json:"abortAfterMs"`
+	Concurrency    int                        `json:"concurrency"`
+	WaitMs         int64                      `json:"waitMs"`
 }
 
 type driverError struct {
@@ -49,11 +56,18 @@ type driverError struct {
 	ErrorClass *string `json:"errorClass"`
 }
 
+type driverResponse struct {
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+}
+
 type callOutcome struct {
-	Result  json.RawMessage `json:"result,omitempty"`
-	Error   *driverError    `json:"error,omitempty"`
-	Missing bool            `json:"missing,omitempty"`
-	fault   string
+	Result   json.RawMessage `json:"result,omitempty"`
+	Error    *driverError    `json:"error,omitempty"`
+	Response *driverResponse `json:"response,omitempty"`
+	Runs     []callOutcome   `json:"runs,omitempty"`
+	Missing  bool            `json:"missing,omitempty"`
+	fault    string
 }
 
 type driverReport struct {
@@ -64,23 +78,30 @@ type driverReport struct {
 	Logs             []string      `json:"logs"`
 }
 
+// invocation runs one prepared call through the SDK with a context and the call's request options.
+type invocation func(ctx context.Context, opts []option.RequestOption) callOutcome
+
 // guardTransport records every origin the SDK asks for, sends a conformance host to the scripted
 // server, and refuses any other origin without reaching the network.
 type guardTransport struct {
 	server *url.URL
 	suffix string
 	report *driverReport
+	mutex  sync.Mutex
 }
 
 func (t *guardTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	origin := req.URL.Scheme + "://" + req.URL.Host
+	isFixtureHost := strings.HasSuffix(req.URL.Hostname(), t.suffix)
+	t.mutex.Lock()
 	if !slices.Contains(t.report.RequestedOrigins, origin) {
 		t.report.RequestedOrigins = append(t.report.RequestedOrigins, origin)
 	}
-	if !strings.HasSuffix(req.URL.Hostname(), t.suffix) {
-		if !slices.Contains(t.report.RefusedOrigins, origin) {
-			t.report.RefusedOrigins = append(t.report.RefusedOrigins, origin)
-		}
+	if !isFixtureHost && !slices.Contains(t.report.RefusedOrigins, origin) {
+		t.report.RefusedOrigins = append(t.report.RefusedOrigins, origin)
+	}
+	t.mutex.Unlock()
+	if !isFixtureHost {
 		return nil, errors.New("conformance: refused origin " + origin)
 	}
 	rewritten := req.Clone(req.Context())
@@ -127,16 +148,16 @@ func run(inputPath string) (*driverReport, error) {
 	report.Faults = append(report.Faults, unknownKeys("input", text, inputKeys)...)
 	opts := []option.RequestOption{option.WithHTTPClient(&http.Client{Transport: &guardTransport{server: server, suffix: input.FixtureHostSuffix, report: report}})}
 	for _, name := range sortedKeys(input.ClientOptions) {
-		opt, err := clientOption(name, input.ClientOptions[name])
+		named, err := clientOption(name, input.ClientOptions[name])
 		if err != nil {
 			report.Faults = append(report.Faults, err.Error())
 			continue
 		}
-		opts = append(opts, opt)
+		opts = append(opts, named...)
 	}
-	client := sdk.NewClient(opts...)
+	client := newClient(opts...)
 	for index, rawCall := range input.Calls {
-		outcome := runCall(context.Background(), &client, rawCall)
+		outcome := runCall(context.Background(), client, rawCall)
 		if outcome.fault != "" {
 			report.Faults = append(report.Faults, fmt.Sprintf("call %d: %s", index, outcome.fault))
 		}
@@ -153,48 +174,173 @@ func runCall(ctx context.Context, client *sdk.Client, rawCall json.RawMessage) c
 	if keys := unknownKeys("call", rawCall, callKeys); len(keys) > 0 {
 		return callOutcome{fault: strings.Join(keys, "; ")}
 	}
-	if call.Mode != "await" {
-		return callOutcome{fault: "the Go driver runs only the await mode, not " + call.Mode}
+	time.Sleep(time.Duration(call.WaitMs) * time.Millisecond)
+	opts, err := requestOptions(call.RequestOptions)
+	if err != nil {
+		return callOutcome{fault: err.Error()}
 	}
-	return callMethod(ctx, client, call)
+	invoke, err := prepareCall(client, call)
+	if err != nil {
+		return callOutcome{fault: err.Error()}
+	}
+	if invoke == nil {
+		return callOutcome{Missing: true}
+	}
+	return runMode(ctx, call, invoke, opts)
 }
 
-// clientOption maps one neutral client option to the SDK's option function.
-func clientOption(name string, value json.RawMessage) (option.RequestOption, error) {
+// runMode makes the call as its mode says. The pages, iterateAll, consumeStream and downloadToFile
+// modes need a paginated, streaming or binary method, which the Go writer does not write yet.
+func runMode(ctx context.Context, call driverCall, invoke invocation, opts []option.RequestOption) callOutcome {
+	switch call.Mode {
+	case "await":
+		return invoke(ctx, opts)
+	case "withResponse":
+		return withResponse(ctx, invoke, opts)
+	case "concurrent":
+		return concurrent(ctx, invoke, opts, call.Concurrency)
+	case "abortAfterMs":
+		abortable, cancel := context.WithCancel(ctx)
+		defer cancel()
+		timer := time.AfterFunc(time.Duration(call.AbortAfterMs)*time.Millisecond, cancel)
+		defer timer.Stop()
+		return invoke(abortable, opts)
+	default:
+		return callOutcome{fault: "the Go driver does not run the " + call.Mode + " mode"}
+	}
+}
+
+// withResponse reads the raw response through option.WithResponseInto, with each header's values
+// joined by ", " under its lower-cased name, as a fetch Headers object reads them.
+func withResponse(ctx context.Context, invoke invocation, opts []option.RequestOption) callOutcome {
+	var response *http.Response
+	outcome := invoke(ctx, append(slices.Clone(opts), option.WithResponseInto(&response)))
+	if outcome.Error != nil || outcome.fault != "" {
+		return outcome
+	}
+	if response == nil {
+		return callOutcome{fault: "the call returned no response"}
+	}
+	headers := map[string]string{}
+	for name, values := range response.Header {
+		headers[strings.ToLower(name)] = strings.Join(values, ", ")
+	}
+	outcome.Response = &driverResponse{Status: response.StatusCode, Headers: headers}
+	return outcome
+}
+
+// concurrent starts every run in a goroutine of its own before waiting for any, and reports each
+// run's outcome in start order.
+func concurrent(ctx context.Context, invoke invocation, opts []option.RequestOption, count int) callOutcome {
+	runs := make([]callOutcome, count)
+	var group sync.WaitGroup
+	for index := range runs {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			runs[index] = invoke(ctx, slices.Clone(opts))
+		}()
+	}
+	group.Wait()
+	for _, outcome := range runs {
+		if outcome.fault != "" {
+			return callOutcome{fault: outcome.fault}
+		}
+	}
+	return callOutcome{Runs: runs}
+}
+
+// builtInClientOption maps a neutral client option every SDK takes to its option functions. The
+// neutral log_level has no Go equivalent, since the Go SDK has no logger (F20 divergence, M5 task
+// 462), so it is dropped; any other name is an error naming it.
+func builtInClientOption(name string, value json.RawMessage) ([]option.RequestOption, error) {
 	switch name {
-	// stainlex:slot client-options
+	case "base_url":
+		text, err := decodeOption[string](name, value)
+		return []option.RequestOption{option.WithBaseURL(text)}, err
+	case "default_headers":
+		return headerOptions(name, value)
+	case "default_query":
+		query, err := decodeOption[map[string]string](name, value)
+		opts := []option.RequestOption{}
+		for _, key := range sortedKeys(query) {
+			opts = append(opts, option.WithQuery(key, query[key]))
+		}
+		return opts, err
+	case "max_retries", "timeout":
+		return limitOption(name, value)
+	case "log_level":
+		return nil, nil
 	default:
 		return nil, errors.New("unknown client option " + name)
 	}
 }
 
-// callMethod runs one call through the SDK method its neutral target names.
-func callMethod(ctx context.Context, client *sdk.Client, call driverCall) callOutcome {
-	switch call.Target {
-	// stainlex:slot calls
-	default:
-		return callOutcome{Missing: true}
+// requestOptions maps a call's neutral request options to option functions, by name; an option
+// with no Go mapping is an error naming it.
+func requestOptions(values map[string]json.RawMessage) ([]option.RequestOption, error) {
+	opts := []option.RequestOption{}
+	for _, name := range sortedKeys(values) {
+		var named []option.RequestOption
+		var err error
+		switch name {
+		case "headers":
+			named, err = headerOptions(name, values[name])
+		case "max_retries", "timeout":
+			named, err = limitOption(name, values[name])
+		default:
+			err = errors.New("unknown request option " + name)
+		}
+		if err != nil {
+			return nil, err
+		}
+		opts = append(opts, named...)
 	}
+	return opts, nil
 }
 
-type rawJSONer interface {
-	RawJSON() string
+// headerOptions sets each header, and removes one whose value is null.
+func headerOptions(name string, value json.RawMessage) ([]option.RequestOption, error) {
+	headers, err := decodeOption[map[string]*string](name, value)
+	opts := []option.RequestOption{}
+	for _, key := range sortedKeys(headers) {
+		if headers[key] == nil {
+			opts = append(opts, option.WithHeaderDel(key))
+		} else {
+			opts = append(opts, option.WithHeader(key, *headers[key]))
+		}
+	}
+	return opts, err
 }
 
-func modelResult[T rawJSONer](res *T, err error) callOutcome {
-	if err != nil {
-		return errorOutcome(err)
+// limitOption maps max_retries to option.WithMaxRetries and timeout, in milliseconds, to
+// option.WithRequestTimeout.
+func limitOption(name string, value json.RawMessage) ([]option.RequestOption, error) {
+	count, err := decodeOption[int64](name, value)
+	if name == "max_retries" {
+		return []option.RequestOption{option.WithMaxRetries(int(count))}, err
 	}
-	return callOutcome{Result: json.RawMessage((*res).RawJSON())}
+	return []option.RequestOption{option.WithRequestTimeout(time.Duration(count) * time.Millisecond)}, err
 }
 
-func listResult[T rawJSONer](res *[]T, err error) callOutcome {
-	if err != nil {
-		return errorOutcome(err)
+func decodeOption[T any](name string, value json.RawMessage) (T, error) {
+	var decoded T
+	if err := json.Unmarshal(value, &decoded); err != nil {
+		return decoded, fmt.Errorf("option %s: %w", name, err)
 	}
-	items := make([]json.RawMessage, 0, len(*res))
-	for _, item := range *res {
-		items = append(items, json.RawMessage(item.RawJSON()))
+	return decoded, nil
+}
+
+// rawResult reports a model by the JSON the API sent for it.
+func rawResult(raw string) callOutcome {
+	return callOutcome{Result: json.RawMessage(raw)}
+}
+
+// rawListResult reports a list of models by the JSON the API sent for each.
+func rawListResult(raws []string) callOutcome {
+	items := make([]json.RawMessage, 0, len(raws))
+	for _, raw := range raws {
+		items = append(items, json.RawMessage(raw))
 	}
 	text, err := json.Marshal(items)
 	if err != nil {
@@ -203,6 +349,7 @@ func listResult[T rawJSONer](res *[]T, err error) callOutcome {
 	return callOutcome{Result: text}
 }
 
+// valueResult reports any other result as Go encodes it.
 func valueResult[T any](res *T, err error) callOutcome {
 	if err != nil {
 		return errorOutcome(err)
@@ -214,6 +361,7 @@ func valueResult[T any](res *T, err error) callOutcome {
 	return callOutcome{Result: text}
 }
 
+// emptyResult reports a method with no response.
 func emptyResult(err error) callOutcome {
 	if err != nil {
 		return errorOutcome(err)
@@ -221,8 +369,9 @@ func emptyResult(err error) callOutcome {
 	return callOutcome{Result: json.RawMessage("null")}
 }
 
-// errorOutcome classifies an error: the SDK's one error type is a status error of class "api",
-// since the Go SDK has no per-status error types.
+// errorOutcome classifies an error. The SDK's one error type is a status error of class "api",
+// since the Go SDK has no per-status error types (go-output-observed-v1, "Errors"). A cancelled
+// context is an abort, a deadline a timeout, any other transport error a connection error.
 func errorOutcome(err error) callOutcome {
 	var apiError *sdk.Error
 	if errors.As(err, &apiError) {
@@ -230,14 +379,17 @@ func errorOutcome(err error) callOutcome {
 		errorClass := "api"
 		return callOutcome{Error: &driverError{Kind: "status", ClassName: "Error", Message: err.Error(), Status: &status, ErrorClass: &errorClass}}
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return callOutcome{Error: &driverError{Kind: "timeout", ClassName: fmt.Sprintf("%T", err), Message: err.Error()}}
-	}
+	kind := "client"
 	var urlError *url.Error
-	if errors.As(err, &urlError) {
-		return callOutcome{Error: &driverError{Kind: "connection", ClassName: fmt.Sprintf("%T", err), Message: err.Error()}}
+	switch {
+	case errors.Is(err, context.Canceled):
+		kind = "abort"
+	case errors.Is(err, context.DeadlineExceeded):
+		kind = "timeout"
+	case errors.As(err, &urlError):
+		kind = "connection"
 	}
-	return callOutcome{Error: &driverError{Kind: "client", ClassName: fmt.Sprintf("%T", err), Message: err.Error()}}
+	return callOutcome{Error: &driverError{Kind: kind, ClassName: fmt.Sprintf("%T", err), Message: err.Error()}}
 }
 
 // checkArgs refuses an argument the method does not take.
@@ -250,35 +402,57 @@ func checkArgs(args map[string]json.RawMessage, known ...string) error {
 	return nil
 }
 
-// decodeArg reads one argument, reporting whether it was given.
-func decodeArg[T any](args map[string]json.RawMessage, name string) (T, bool, error) {
-	var value T
+// decodeArg reads one argument, reporting whether it was given; a required one must be.
+func decodeArg[T any](args map[string]json.RawMessage, name string, required bool, dst *T) (bool, error) {
 	raw, ok := args[name]
 	if !ok {
-		return value, false, nil
+		if required {
+			return false, errors.New("missing argument " + name)
+		}
+		return false, nil
 	}
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return value, true, fmt.Errorf("argument %s: %w", name, err)
+	if err := json.Unmarshal(raw, dst); err != nil {
+		return true, fmt.Errorf("argument %s: %w", name, err)
 	}
-	return value, true, nil
+	return true, nil
 }
 
-// requireArg reads one argument the method requires.
+// requireArg reads a path argument.
 func requireArg[T any](args map[string]json.RawMessage, name string) (T, error) {
-	value, ok, err := decodeArg[T](args, name)
-	if err == nil && !ok {
-		err = errors.New("missing argument " + name)
-	}
+	var value T
+	_, err := decodeArg(args, name, true, &value)
 	return value, err
 }
 
-// optionalArg reads one argument the method may leave out, as a param.Opt.
-func optionalArg[T comparable](args map[string]json.RawMessage, name string) (param.Opt[T], error) {
-	value, ok, err := decodeArg[T](args, name)
-	if err != nil || !ok {
-		return param.Opt[T]{}, err
+// setField reads one v1 params field as its value type and sets it through the SDK's F, or Null
+// for a JSON null.
+func setField[F any, T any](args map[string]json.RawMessage, name string, required bool, dst *F, wrap func(T) F, null func() F) error {
+	var raw json.RawMessage
+	given, err := decodeArg(args, name, required, &raw)
+	if err != nil || !given {
+		return err
 	}
-	return param.NewOpt(value), nil
+	if string(raw) == "null" {
+		*dst = null()
+		return nil
+	}
+	var value T
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return fmt.Errorf("argument %s: %w", name, err)
+	}
+	*dst = wrap(value)
+	return nil
+}
+
+// setRawField sets one v1 params field of a model type through the SDK's Raw, which sends the
+// argument's JSON as it is: a v1 params struct cannot be decoded from JSON.
+func setRawField[F any](args map[string]json.RawMessage, name string, required bool, dst *F, wrap func(any) F) error {
+	var raw json.RawMessage
+	given, err := decodeArg(args, name, required, &raw)
+	if err == nil && given {
+		*dst = wrap(raw)
+	}
+	return err
 }
 
 func unknownKeys(subject string, text []byte, known []string) []string {

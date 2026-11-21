@@ -1,0 +1,144 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+
+import { listWrittenEnvironments } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
+import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { GoDriverCallService } from './go-driver-call.service.js';
+
+/** The neutral client option that picks one of the client's environments by its config name. */
+const environmentOptionName = 'environment';
+
+/**
+ * Writes the driver's `calls.go` for one SDK on its surface (M5 task 461): the client constructor,
+ * the client options and the call cases, everything of the driver that differs between SDKs and
+ * surfaces; `main.go` is the same for all.
+ *
+ * @remarks
+ * - `newClient` returns the client `main.go` calls through: v1's `NewClient` returns a pointer,
+ *   which is passed as it is; v2's returns the value, whose address is passed.
+ * - A client option the model declares maps to its `With<Option>` function, and `environment` to
+ *   the chosen environment's `WithEnvironment<Name>` function, when the client has written
+ *   environments and declares no option of that name. Any other name falls to `main.go`'s built-in
+ *   options, which refuse a name with no Go mapping.
+ * - Every line is gofmt-canonical and LF only, so the file is the same bytes on every platform (P3).
+ */
+export class GoDriverFileService {
+  /**
+   * @param parts - the writer's naming, result-type and surface services.
+   * @param goDriverCallService - writes the call cases.
+   */
+  constructor(
+    private readonly parts: IGoDriverFileParts,
+    private readonly goDriverCallService: GoDriverCallService,
+  ) {}
+
+  /**
+   * Writes `calls.go`.
+   *
+   * @param model - the SDK model of the fixture's SDK.
+   * @param modulePath - the SDK's module path, which the driver imports as `sdk`.
+   * @returns the file's content.
+   */
+  buildCallsFile(model: ISdkModel, modulePath: string): string {
+    const context: IGoTypeContext = {
+      model,
+      namingContext: this.parts.surfaceSelectionService.resolveNamingContext(model),
+    };
+    const callCases = this.goDriverCallService.buildCallCases(context);
+    const environmentCase = this.buildEnvironmentCase(context);
+    const standardImports = [
+      ...(callCases.length > 0 ? ['context'] : []),
+      'encoding/json',
+      ...(environmentCase.length > 0 ? ['errors'] : []),
+    ];
+    return [
+      '// The calls of the stainlex conformance driver for one generated Go SDK (M5 task 461): its',
+      '// client, its client options and one case per method, written for the SDK and its surface.',
+      '',
+      'package main',
+      '',
+      'import (',
+      ...standardImports.map((path) => `\t"${path}"`),
+      '',
+      `\tsdk "${modulePath}"`,
+      `\t"${modulePath}/option"`,
+      ')',
+      '',
+      ...this.buildClientConstructor(context.namingContext.surface),
+      '',
+      '// clientOption maps one neutral client option the SDK declares to its option function; any',
+      '// other is a built-in option.',
+      'func clientOption(name string, value json.RawMessage) ([]option.RequestOption, error) {',
+      '\tswitch name {',
+      ...this.buildOptionCases(context),
+      ...environmentCase,
+      '\tdefault:',
+      '\t\treturn builtInClientOption(name, value)',
+      '\t}',
+      '}',
+      '',
+      "// prepareCall reads a call's arguments for the method its neutral target names, and returns",
+      '// the invocation; it returns nil when the SDK has no such method.',
+      'func prepareCall(client *sdk.Client, call driverCall) (invocation, error) {',
+      '\tswitch call.Target {',
+      ...callCases,
+      '\tdefault:',
+      '\t\treturn nil, nil',
+      '\t}',
+      '}',
+      '',
+    ].join('\n');
+  }
+
+  /** `newClient`: v1's pointer as it is, v2's value by address. */
+  private buildClientConstructor(surface: GoSurface): string[] {
+    return [
+      "// newClient builds the SDK's client.",
+      'func newClient(opts ...option.RequestOption) *sdk.Client {',
+      ...(surface === GoSurface.v1
+        ? ['\treturn sdk.NewClient(opts...)']
+        : ['\tclient := sdk.NewClient(opts...)', '\treturn &client']),
+      '}',
+    ];
+  }
+
+  /** One case per declared client option, its string value passed to its `With<Option>` function. */
+  private buildOptionCases(context: IGoTypeContext): string[] {
+    const { namingContext } = context;
+    return context.model.client.options.flatMap((option) => [
+      `\tcase "${option.name}":`,
+      '\t\ttext, err := decodeOption[string](name, value)',
+      `\t\treturn []option.RequestOption{option.${this.parts.goNamingService.toOptionFunctionName(option, namingContext)}(text)}, err`,
+    ]);
+  }
+
+  /**
+   * The `environment` case: each written environment, by its config name, to its
+   * `WithEnvironment<Name>` function; none when the client has no written environment or declares
+   * an option of that name.
+   */
+  private buildEnvironmentCase(context: IGoTypeContext): string[] {
+    const { client } = context.model;
+    const environments = listWrittenEnvironments(client);
+    const isDeclared = client.options.some(({ name }) => name === environmentOptionName);
+    if (environments.length === 0 || isDeclared) {
+      return [];
+    }
+    return [
+      `\tcase "${environmentOptionName}":`,
+      '\t\ttext, err := decodeOption[string](name, value)',
+      '\t\tif err != nil {',
+      '\t\t\treturn nil, err',
+      '\t\t}',
+      '\t\tswitch text {',
+      ...environments.flatMap((environment) => [
+        `\t\tcase "${environment.name}":`,
+        `\t\t\treturn []option.RequestOption{option.${this.parts.goNamingService.toEnvironmentFunctionName(environment, context.namingContext)}()}, nil`,
+      ]),
+      '\t\tdefault:',
+      '\t\t\treturn nil, errors.New("unknown environment " + text)',
+      '\t\t}',
+    ];
+  }
+}

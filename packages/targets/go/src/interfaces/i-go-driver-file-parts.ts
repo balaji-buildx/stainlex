@@ -1,0 +1,19 @@
+import type { GoNamingService } from '../services/go-naming.service.js';
+import type { ResponseTypeService } from '../services/response-type.service.js';
+import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
+import type { V1TypeService } from '../services/v1-type.service.js';
+
+/**
+ * The writer's services the driver's `calls.go` is written with, so it names, types and selects
+ * the surface as the SDK's own files do.
+ */
+export interface IGoDriverFileParts {
+  /** Names the client's resources, methods, params, options and environments. */
+  goNamingService: GoNamingService;
+  /** Says what a method returns on v2. */
+  responseTypeService: ResponseTypeService;
+  /** Says what a method returns on v1. */
+  v1TypeService: V1TypeService;
+  /** Selects the surface the SDK is written on. */
+  surfaceSelectionService: SurfaceSelectionService;
+}

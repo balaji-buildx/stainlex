@@ -1,6 +1,7 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { IGoModule } from './interfaces/i-go-module.js';
+import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
 import type { IGoShapeFinderParts } from './interfaces/i-go-shape-finder-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
@@ -18,6 +19,8 @@ import { ModulePathService } from './services/module-path.service.js';
 import { SurfaceSelectionService } from './services/surface-selection.service.js';
 import { GoTypeService } from './services/go-type.service.js';
 import { GoConformanceDriver } from './services/go.conformance-driver.js';
+import { GoDriverCallService } from './services/go-driver-call.service.js';
+import { GoDriverFileService } from './services/go-driver-file.service.js';
 import { GoLanguageProfile } from './services/go.language-profile.js';
 import { GoWriter } from './services/go.writer.js';
 import { V1ResourceFileService } from './services/v1-resource-file.service.js';
@@ -92,11 +95,14 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   return {
     goWriter,
     goConformanceDriver: new GoConformanceDriver({
-      goNamingService,
-      goTypeService,
+      goDriverFileService: createDriverFileService({
+        goNamingService,
+        responseTypeService,
+        v1TypeService,
+        surfaceSelectionService,
+      }),
       goSourceService,
       modulePathService,
-      surfaceSelectionService,
     }),
   };
 }
@@ -228,4 +234,14 @@ function createResourceFileServices(
       goSourceService,
     }),
   };
+}
+
+/**
+ * Builds the writer of the conformance driver's `calls.go` and its call cases (M5 task 461).
+ *
+ * @param parts - the writer's naming, result-type and surface services.
+ * @returns the driver file service.
+ */
+function createDriverFileService(parts: IGoDriverFileParts): GoDriverFileService {
+  return new GoDriverFileService(parts, new GoDriverCallService(parts));
 }
