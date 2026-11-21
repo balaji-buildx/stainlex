@@ -45,19 +45,37 @@ const generatedCommitTrailerKey = 'Stainlex-Generated-Commit';
 
 const mergeEntry = join('/action', 'dist', ActionMode.merge, 'index.mjs');
 
-/** The real pipeline with the SDK's test step skipped, as the build mode acceptance spec does. */
+/**
+ * The real pipeline with the SDK's test step skipped, as the build mode acceptance spec does. Around
+ * each diff it records the state of every SDK repository the diff's baseline check reads, so a spec
+ * can prove the check leaves those live clones as it found them.
+ */
 class TestSkippingCore implements Pick<IStainlexCore, 'build' | 'diff'> {
+  /** Each clone's state just before a diff, in the order the diffs read them. */
+  readonly cloneStatesBeforeDiff: string[] = [];
+  /** Each clone's state just after a diff, in the same order. */
+  readonly cloneStatesAfterDiff: string[] = [];
+
   private readonly core = createStainlexCore({
     clock: { now: () => new Date(0) },
     random: { nextFloat: () => 0.5 },
   });
 
+  /**
+   * @param readCloneState - reads a clone's refs, worktrees, status, `HEAD` and stashes as text.
+   */
+  constructor(private readonly readCloneState: (clonePath: string) => string) {}
+
   build(request: IBuildRequest): Promise<IBuildOutcome> {
     return this.core.build({ ...request, isTestStepSkipped: true });
   }
 
-  diff(request: IDiffRequest): Promise<IDiffOutcome> {
-    return this.core.diff(request);
+  async diff(request: IDiffRequest): Promise<IDiffOutcome> {
+    const clonePaths = [...(request.sdkRepositoryByTarget?.values() ?? [])];
+    this.cloneStatesBeforeDiff.push(...clonePaths.map((path) => this.readCloneState(path)));
+    const outcome = await this.core.diff(request);
+    this.cloneStatesAfterDiff.push(...clonePaths.map((path) => this.readCloneState(path)));
+    return outcome;
   }
 }
 
@@ -76,6 +94,7 @@ describe('the action merge mode', () => {
   let clone: string;
   let remote: string;
   let reporter: CapturingActionReporter;
+  let core: TestSkippingCore;
 
   /** Runs git in an isolated environment, so no inherited `GIT_*` variable reaches it. */
   function git(cwd: string, args: readonly string[]): string {
@@ -119,9 +138,7 @@ describe('the action merge mode', () => {
       inputService,
       createDiagnosticsModule(),
       reporter,
-      new Map([
-        [ActionMode.merge, createMergeModeRunner(new TestSkippingCore(), inputService, workspace)],
-      ]),
+      new Map([[ActionMode.merge, createMergeModeRunner(core, inputService, workspace)]]),
     );
     return program.run(mergeEntry, {
       [eventPathVariable]: eventPath,
@@ -129,6 +146,23 @@ describe('the action merge mode', () => {
       [apiUrlVariable]: api.origin,
       INPUT_GITHUB_TOKEN: 'token',
     });
+  }
+
+  /**
+   * A clone's state as text: every ref, the worktrees, the working tree's status with ignored
+   * files, `HEAD` and the stashes, so any write a baseline check made would change it.
+   */
+  function readCloneState(clonePath: string): string {
+    return [
+      ['for-each-ref', '--format=%(refname) %(objectname)'],
+      ['worktree', 'list', '--porcelain'],
+      ['status', '--porcelain', '--ignored'],
+      ['rev-parse', 'HEAD'],
+      ['symbolic-ref', '--quiet', 'HEAD'],
+      ['stash', 'list'],
+    ]
+      .map((args) => git(clonePath, args))
+      .join('\n---\n');
   }
 
   /** Creates the API repository with a base commit and a merge commit on top. */
@@ -219,6 +253,7 @@ describe('the action merge mode', () => {
     fake.api = api;
     assertLoopbackBaseUrl(api.origin);
     reporter = new CapturingActionReporter();
+    core = new TestSkippingCore(readCloneState);
   });
 
   afterEach(async () => {
@@ -256,10 +291,14 @@ describe('the action merge mode', () => {
 
   // The computed message builds both diff sides and compiles the clone's baseline before the
   // integrating build, about 25 s alone: over the project's 30 s limit when the machine is busy.
+  // It also proves the baseline check leaves the live clone's refs, worktrees and files untouched.
   it('raises the Warning for a broken block and integrates with the computed message', async () => {
     await postComment('<!-- stainlex:commit-message target=typescript -->\n```text\nfeat: open');
 
     expect(await runMerge()).toBe(ActionExitCode.success);
+
+    expect(core.cloneStatesBeforeDiff).toHaveLength(1);
+    expect(core.cloneStatesAfterDiff).toEqual(core.cloneStatesBeforeDiff);
 
     expect(reporter.stdout + reporter.stderr).toContain('Action/CommitMessageUnreadable');
     expect(git(remote, ['log', '-1', '--format=%s', 'generated'])).toBe('feat(api): api update');
