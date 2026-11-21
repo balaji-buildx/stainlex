@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -6,11 +6,17 @@ import { DiffBuildFailedException } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  assertLoopbackBaseUrl,
+  startScriptedGithubApi,
+} from '../../../../test/support/scripted-github-api.mjs';
+
 import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import { previewCommentFileName } from '../constants/preview-comment.constant.js';
 import { PreviewRefMissingException } from '../exceptions/preview-ref-missing.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
+import type { IPullRequestEvent } from '../interfaces/i-pull-request-event.js';
 import { ActionInputService } from './action-input.service.js';
 import {
   createRecordingPacker,
@@ -76,7 +82,7 @@ describe('PreviewModeService', () => {
 
   it('raises one Action/InputNotUsed Note for every set input preview does not use', async () => {
     const used = ['config_path', 'oas_path', 'base_revision', 'base_branch', 'output_dir'];
-    const flags = ['fail_on', 'guess_config', 'multiple_commit_messages'];
+    const flags = ['fail_on', 'guess_config', 'multiple_commit_messages', 'make_comment'];
     const unused = honouredActionInputs
       .map(({ name }) => name)
       .filter((name) => !used.includes(name) && !flags.includes(name));
@@ -92,9 +98,7 @@ describe('PreviewModeService', () => {
         (name) => `\`${name}\` is set but preview mode does not use it, so it had no effect.`,
       ),
     );
-    expect(unused).toEqual(
-      expect.arrayContaining(['spec_url', 'commit_message', 'make_comment', 'github_token']),
-    );
+    expect(unused).toEqual(expect.arrayContaining(['spec_url', 'commit_message', 'github_token']));
   });
 
   it('notes nothing for the inputs preview uses', async () => {
@@ -144,6 +148,20 @@ describe('PreviewModeService', () => {
     ]);
   });
 
+  it.each([
+    ['unset', {}, true],
+    ['true', { make_comment: 'true' }, true],
+    ['false', { make_comment: 'false' }, false],
+  ])(
+    'writes the comment document for the comment job only when make_comment is not false (%s), noting nothing',
+    async (_name, values, isWritten) => {
+      const outcome = await service.run(createInputs(values), pullRequestEnvironment());
+
+      expect(existsSync(join(root, 'preview', previewCommentFileName))).toBe(isWritten);
+      expect(outcome).toEqual({ diagnostics: [], error: null });
+    },
+  );
+
   it('writes one block for every SDK under multiple_commit_messages: false', async () => {
     await service.run(
       createInputs({ multiple_commit_messages: 'false' }),
@@ -163,7 +181,7 @@ describe('PreviewModeService', () => {
   it('returns a missing base revision as the outcome error, with the Notes collected so far', async () => {
     const environment = { ...pullRequestEnvironment(), GITHUB_BASE_REF: '' };
 
-    const outcome = await service.run(createInputs({ make_comment: 'true' }), environment);
+    const outcome = await service.run(createInputs({ commit_message: 'set' }), environment);
 
     expect(outcome.error).toBeInstanceOf(PreviewRefMissingException);
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/InputNotUsed']);
@@ -188,5 +206,54 @@ describe('PreviewModeService', () => {
     await service.run(createInputs({ fail_on: 'warning' }), pullRequestEnvironment());
 
     expect(core.diffRequests[0]?.failOn).toBe(FailOnThreshold.warning);
+  });
+
+  /**
+   * Writes a `pull_request` event from `headRepository` into `o/r` and returns the variables a
+   * runner gives the preview job.
+   *
+   * @param headRepository - the repository that holds the head branch.
+   */
+  function writePullRequestEvent(headRepository: string): NodeJS.ProcessEnv {
+    const event: IPullRequestEvent = {
+      pull_request: {
+        head: { repo: { full_name: headRepository } },
+        base: { repo: { full_name: 'o/r' } },
+      },
+    };
+    const eventPath = join(root, 'event.json');
+    writeFileSync(eventPath, JSON.stringify(event));
+    return { ...pullRequestEnvironment(), GITHUB_EVENT_PATH: eventPath };
+  }
+
+  it("raises Action/ForkPreviewReadOnly on a fork's pull request and records zero write calls", async () => {
+    const api = await startScriptedGithubApi();
+    try {
+      assertLoopbackBaseUrl(api.origin);
+      const environment = {
+        ...writePullRequestEvent('fork-owner/r'),
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_API_URL: api.origin,
+      };
+
+      const outcome = await service.run(createInputs(), environment);
+
+      expect(outcome.error).toBeNull();
+      expect(outcome.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+        ['Action/ForkPreviewReadOnly', 'note'],
+      ]);
+      expect(readComment().headRef).toBe('add-note');
+      expect(api.listRecordedRequests()).toEqual([]);
+    } finally {
+      await api.stop();
+    }
+  });
+
+  it('raises nothing for a pull request from the same repository, or a run with no event', async () => {
+    const sameRepository = await service.run(createInputs(), writePullRequestEvent('o/r'));
+    const noEvent = await service.run(createInputs(), pullRequestEnvironment());
+
+    expect(sameRepository.diagnostics).toEqual([]);
+    expect(noEvent.diagnostics).toEqual([]);
   });
 });

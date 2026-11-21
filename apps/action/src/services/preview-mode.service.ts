@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import type { IDiffRequest } from '@stainlex/core';
-import { DomainException, type IDiagnostic } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, DomainException, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { eventPathVariable } from '../constants/build-mode.constant.js';
 import {
   gitlabPreviewUnusedInputReasons,
   gitlabProjectDirectoryVariable,
@@ -28,6 +29,7 @@ import type { IPreviewResult } from '../interfaces/i-preview-result.js';
 import type { IPreviewContext } from '../interfaces/i-preview-context.js';
 import type { IPreviewModeParts } from '../interfaces/i-preview-mode-parts.js';
 import type { IPreviewTarget } from '../interfaces/i-preview-target.js';
+import type { IPullRequestEvent } from '../interfaces/i-pull-request-event.js';
 
 /**
  * The variables the run's revisions and workspace are read from, in order: GitHub's, then GitLab's
@@ -62,13 +64,20 @@ const baseRevisionSources = ['base_revision', 'base_branch', ...baseVariables];
  * - `multiple_commit_messages` (585's meaning: one editable commit message per SDK) gives one block
  *   per target when `true` and unset, and one block for every SDK when `false`. Per target when
  *   unset is a stainlex choice, UNCONFIRMED: the upstream action documents no default.
- * - Under GitLab CI (M6b task 594), after the comment document is written, one note is created or
- *   updated on the merge request unless `make_comment` is `false`; `make_comment` is used only there
- *   until the GitHub comment (588) lands.
+ * - `make_comment: false` composes the comment, for its diagnostics, but does not write
+ *   `preview-comment.json`, so the workflow uploads nothing and the comment job posts nothing.
+ *   Unset behaves as `true` (a stainlex choice, UNCONFIRMED).
+ * - Under GitLab CI (M6b task 594) the comment document is always written, and one note is created
+ *   or updated on the merge request unless `make_comment` is `false`.
  * - The diagnostics `fail_on` judges are an `Action/InputNotUsed` Note per set input preview does
  *   not use, the breaks the head did not acknowledge, the diagnostics the change introduced and
  *   each artefact that could not be packed. A deliberate failure is returned as the outcome's
  *   `error`, with the Notes.
+ * - On a pull request from a fork (the event's head repository is not its base repository), it
+ *   raises `Action/ForkPreviewReadOnly`: the run has no write token, so the preview is the CI
+ *   artefacts and the comment document only, no preview branch is pushed, and the separate
+ *   `workflow_run` job posts the comment (F40 "Safety", task 589). The mode itself never calls the
+ *   forge, so a fork's run makes no request at all.
  */
 export class PreviewModeService implements IActionModeRunner {
   /**
@@ -82,15 +91,19 @@ export class PreviewModeService implements IActionModeRunner {
     const notes = this.parts.actionInputService.toUnusedInputNotes(
       inputs,
       ActionMode.preview,
-      isGitlab ? [...previewModeInputs, 'make_comment'] : previewModeInputs,
+      previewModeInputs,
       isGitlab ? gitlabPreviewUnusedInputReasons : undefined,
     );
     let diagnostics: readonly IDiagnostic[] = notes;
     try {
-      const result = await this.preview(this.resolveContext(inputs, environment));
+      const result = await this.preview(this.resolveContext(inputs, environment, isGitlab));
       diagnostics = [...notes, ...result.diagnostics];
-      if (isGitlab && inputs.makeComment !== false) {
-        await this.parts.gitlabPreviewNoteService.upsertNote(environment, result.comment);
+      if (isGitlab) {
+        if (inputs.makeComment) {
+          await this.parts.gitlabPreviewNoteService.upsertNote(environment, result.comment);
+        }
+      } else {
+        diagnostics = [...diagnostics, ...(await this.resolveForkNotes(environment))];
       }
       return { diagnostics, error: null };
     } catch (error) {
@@ -99,6 +112,37 @@ export class PreviewModeService implements IActionModeRunner {
       }
       throw error;
     }
+  }
+
+  /**
+   * Tells a fork's pull request from the event the runner wrote.
+   *
+   * @returns `Action/ForkPreviewReadOnly` when the head repository is not the base repository;
+   *   nothing for a pull request in the same repository or a run with no pull request event.
+   */
+  private async resolveForkNotes(environment: NodeJS.ProcessEnv): Promise<IDiagnostic[]> {
+    const eventPath = this.readVariable(environment, eventPathVariable);
+    if (eventPath === undefined) {
+      return [];
+    }
+    const event = JSON.parse(await readFile(eventPath, 'utf8')) as IPullRequestEvent;
+    const pull = event.pull_request;
+    if (pull === undefined || pull.head.repo.full_name === pull.base.repo.full_name) {
+      return [];
+    }
+    return [
+      {
+        code: 'Action/ForkPreviewReadOnly',
+        severity: DiagnosticSeverity.note,
+        message:
+          `This pull request comes from the fork \`${pull.head.repo.full_name}\`, so its preview ran ` +
+          'without write tokens: it produced the CI artefacts and the comment document only, and no ' +
+          'preview branch was pushed.',
+        location: { spec: null, config: null, surface: null },
+        target: null,
+        fix: 'Add the generated preview comment workflow, which posts the comment from a separate job.',
+      },
+    ];
   }
 
   /**
@@ -147,7 +191,7 @@ export class PreviewModeService implements IActionModeRunner {
   }
 
   /**
-   * Writes `preview-comment.json`.
+   * Writes `preview-comment.json`, unless `make_comment` is `false` outside GitLab CI.
    *
    * @returns the comment document and the unacknowledged breaks, the introduced diagnostics and the
    *   packing failures.
@@ -158,10 +202,13 @@ export class PreviewModeService implements IActionModeRunner {
     packDiagnostics: readonly IDiagnostic[],
   ): Promise<IPreviewResult> {
     const comment = this.parts.previewCommentService.compose(request);
-    await writeFile(
-      join(context.previewDirectory, previewCommentFileName),
-      `${JSON.stringify(comment, null, 2)}\n`,
-    );
+    if (context.isCommentWritten) {
+      await writeFile(
+        join(context.previewDirectory, previewCommentFileName),
+        `${JSON.stringify(comment, null, 2)}
+`,
+      );
+    }
     return {
       comment,
       diagnostics: [
@@ -175,9 +222,14 @@ export class PreviewModeService implements IActionModeRunner {
   /**
    * Reads the workspace, the revisions, the output directory and each target's SDK repository.
    *
+   * @param isGitlab - whether the run is a GitLab CI job, which always writes the comment document.
    * @throws PreviewRefMissingException when there is no base revision or no head branch.
    */
-  private resolveContext(inputs: IActionInputs, environment: NodeJS.ProcessEnv): IPreviewContext {
+  private resolveContext(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+    isGitlab: boolean,
+  ): IPreviewContext {
     const startDirectory = this.readFirstVariable(environment, workspaceVariables) ?? process.cwd();
     const base = this.resolveBase(inputs, environment);
     const headRef = this.readFirstVariable(environment, headVariables);
@@ -214,6 +266,7 @@ export class PreviewModeService implements IActionModeRunner {
       previewDirectory,
       outputPathByTarget,
       isCommitMessagePerTarget: inputs.multipleCommitMessages ?? true,
+      isCommentWritten: isGitlab || inputs.makeComment,
     };
   }
 
