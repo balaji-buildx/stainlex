@@ -28,10 +28,16 @@ const brokenPath = 'src/lib/broken.ts';
 /** The generated client. */
 const clientPath = 'src/client.ts';
 
+/** A custom file that imports a package the machine may lack: flagged whenever the environment is broken. */
+const helpersPath = 'src/lib/helpers.ts';
+
+/** Git's empty tree, which every repository holds. */
+const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
 /**
  * A type check that flags the custom report when the client no longer exports `listAccounts`, a
- * broken custom file whenever it is present, and the client in every tree when the machine lacks
- * what the check needs; recording each tree it saw.
+ * broken custom file whenever it is present, and the client and the custom helpers in every tree
+ * when the machine lacks what the check needs; recording each tree it saw.
  */
 class ScriptedTreeCheck implements IIntegratedTreeCheck {
   /** Each tree checked, by directory. */
@@ -48,6 +54,7 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
     const client = readFileSync(join(treeDirectory, clientPath), 'utf8');
     const flaggedPaths = [
       ...(this.isEnvironmentBroken ? [clientPath] : []),
+      ...(this.isEnvironmentBroken && has(helpersPath) ? [helpersPath] : []),
       ...(has(brokenPath) ? [brokenPath] : []),
       ...(has(customPath) && !client.includes('listAccounts') ? [customPath] : []),
     ].sort();
@@ -192,20 +199,31 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(collector.list()[0]?.message).toContain(`${first}, ${second}`);
   });
 
-  it('skips the parent check on a first pick with no baseline, so a broken first merge goes to review', async () => {
-    git(repositoryPath, ['branch', '--force', 'next', 'main']);
-    commitOn('next', [[brokenPath, 'export const broken: number = "";\n']], 'broken custom code');
-    const first = generate('listAccounts', '"a"');
+  it('skips the parent check on a first pick onto an empty tree, never calling it already failing', async () => {
+    const emptyRoot = git(repositoryPath, ['commit-tree', emptyTree, '-m', 'empty first commit']);
+    git(repositoryPath, ['branch', '--force', 'generated', emptyRoot]);
+    git(repositoryPath, ['branch', '--force', 'next', emptyRoot]);
+    check.isEnvironmentBroken = true;
+    const first = generate('listAccounts', '');
 
     const outcome = await pickVetted();
 
-    expect(outcome.conflict).toMatchObject({
-      conflictingCommit: first,
-      conflictingPaths: [brokenPath],
-      isMergeVetFailure: true,
-    });
+    expect(outcome).toMatchObject({ conflict: null, landed: [first] });
     expect(check.checkedTrees).toHaveLength(2);
-    expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
+    expect(listRaised()).toEqual([['Repo/MergeVetInconclusive', 'warning']]);
+  });
+
+  it('checks a full SDK parent with no generated trailer, landing an environment failure as already failing', async () => {
+    git(repositoryPath, ['branch', '--force', 'next', 'main']);
+    commitOn('next', [[helpersPath, "import httpx from 'httpx';\n"]], 'custom helpers');
+    check.isEnvironmentBroken = true;
+    const pick = generate('listAccounts', '"a"');
+
+    const outcome = await pickVetted();
+
+    expect(outcome).toMatchObject({ conflict: null, landed: [pick] });
+    expect(check.checkedTrees).toHaveLength(3);
+    expect(listRaised()).toEqual([['Repo/MergeVetAlreadyFailing', 'warning']]);
   });
 
   it('lands a pick whose errors stay in generated files that fail alone too, raising Inconclusive', async () => {

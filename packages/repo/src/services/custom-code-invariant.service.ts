@@ -98,7 +98,8 @@ export class CustomCodeInvariantService {
 
   /**
    * Accepts, on the resume of a post-merge vetting review, every violating hunk in a file only
-   * custom code has (the file is not in `G_new`'s tree): the human's fix of custom code that no
+   * custom code has (the file is not in `G_new`'s tree) that the review listed (its flagged files,
+   * in `resolvedPaths`; fix round 2): the human's fix of custom code that no
    * longer compiled is new custom code, not a loss (570-V; controller ruling of 2026-11-21, a
    * deliberate relaxation of ON-40 for that review alone).
    *
@@ -114,7 +115,10 @@ export class CustomCodeInvariantService {
     if (!request.isAcceptingCustomOnlyHunks || verdict.violations.length === 0) {
       return verdict;
     }
-    const paths = [...new Set(verdict.violations.map((hunk) => hunk.path))];
+    const listed = new Set(request.resolvedPaths);
+    const paths = [...new Set(verdict.violations.map((hunk) => hunk.path))].filter((path) =>
+      listed.has(path),
+    );
     const generatedFiles = await Promise.all(
       paths.map((path) =>
         this.git.history.readFileAt(request.repositoryPath, request.newGenerated, path),

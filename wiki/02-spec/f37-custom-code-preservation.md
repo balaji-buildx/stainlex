@@ -305,12 +305,21 @@ No status change.
 - **A throw mid-queue (ruling on I4).** A check that cannot run throws. Local `next` is then set back to its tip before the run, guarded by the tip it has, and the error is rethrown. So no pick landed before the throw escapes the custom-code invariant.
 - **Acceptance 3 now pins the production check.** It runs the built `build --integrate`, so the production TypeScript check (`tsc --noEmit` from the writer's check-only configs) vets its pick. It asserts that none of the three vetting codes is raised.
 - **UNCONFIRMED: the SDK model of an older queued commit.** The check-only configs are built from the current run's SDK model, including for picks of older queued commits after a review closes. Their type packages and runtime paths can differ, which could make a merge inconclusive that would otherwise be vetted. This is not fixed: it would need each queued commit's model.
-- **The first pick of a new SDK.** Its parent can be a tree with no SDK in it, such as the empty first commit. A real target's check fails there, so a failing first merge is `alreadyFailing` unless it adds a new error in a custom file (changed in fix round 1b, below). The F37 scenarios' compiler stand-in passes a tree with no `src`.
+- **The first pick of a new SDK.** Its parent can be a tree with no SDK in it, such as the empty first commit. Since fix round 2 (below), only such an empty tree is skipped as a parent; any tree holding files is checked. The F37 scenarios' compiler stand-in passes a tree with no `src`.
 - **Toolchains are now required for integrate.** A Python SDK's `build --integrate` fails when neither pyright nor Python is on the machine (`Toolchain/NotFound`, before any push), as a Go SDK's does without Go. It did not before 570-V.
 No status change.
 
 **2026-11-22 (M6b task 570-V, fix round 1b, controller ruling).** The controller accepted the verdict order and asked for two changes, both built.
-- **The first pick.** The tree a merge was made on has no baseline when its first-parent history carries no generated commit (`Stainlex-Generated-Commit`), as an empty or initial tree under a new SDK's first pick does. Such a tree is not checked, so rule 2 (`alreadyFailing`) never applies to it: a failing first merge is `failed` (sent to review) when the generated tree passes or a custom file fails, and is otherwise `inconclusive`.
+- **The first pick.** The tree a merge was made on has no baseline when it holds no SDK. Such a tree is not checked, so rule 2 (`alreadyFailing`) never applies to it: a failing first merge is `failed` (sent to review) when the generated tree passes or a custom file fails, and is otherwise `inconclusive`. Round 1b detected this by the absence of a `Stainlex-Generated-Commit` in the tree's history, which wrongly covered full SDK trees too; fix round 2, below, corrects the test.
 - **Flagged files from the full output.** `CheckCommandRunnerService.runCommand` captures up to 8,000,000 characters at each end of the check's output and reads the flagged files from all of it. Only the excerpt in the diagnostic is cut to the display limit, so a file named only in the middle of a long report is flagged.
+No status change.
+
+**2026-11-22 (M6b task 570-V, fix round 2, controller rulings on the re-review).**
+- **"No baseline" means an empty tree (R1).** The trailer test of round 1b also skipped full SDK trees that carry no `Stainlex-Generated-Commit` yet: a new SDK's `next` started at a generated tip (ON-42), and an adopted repository (ON-37). Skipping them blamed an existing failure on the first pick. On a machine without the SDK's dependencies, an environment error in a custom file would then open a review no commit could fix, on every run.
+  - The parent is now skipped only when its tree is empty (`git ls-tree` lists nothing), which is deterministic and costs one git call.
+  - A full SDK parent is checked, so the environment failure above lands with `Repo/MergeVetAlreadyFailing`.
+- **No second vetting of a checked resolution (R2).** A kept review whose merged resolution `next` already contains, and whose record names it as checked (ON-45), is not vetted again. So a machine that changed between runs never pauses a resolution that has already landed.
+- **Custom-only acceptance is limited to the listed files (R3).** On the resume of a vetting review, only custom-only files the review listed (its flagged files) are accepted. An edit to any other custom file is still a violation.
+- **Colour is stripped (R4).** Terminal colour escapes are removed from the check's output before flagged files are read.
 No status change.
 

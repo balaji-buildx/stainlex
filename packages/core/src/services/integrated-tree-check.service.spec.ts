@@ -198,6 +198,21 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     expect(outcome.flaggedPaths).toEqual(['src/acme/_models.py', 'src/acme/client.py']);
   });
 
+  it('reads a coloured path without its escape codes', async () => {
+    const escape = String.fromCharCode(27);
+    children.ending = {
+      exitCode: 1,
+      output: `${escape}[96msrc/acme/client.py${escape}[0m:${escape}[93m4${escape}[0m:1 - error\n`,
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.flaggedPaths).toEqual(['src/acme/client.py']);
+  });
+
   it('flags a file named only in the middle of a long output, which the excerpt cuts', async () => {
     const filler = (word: string): string => `${word} note: nothing to see here\n`.repeat(200);
     const output = `${filler('head')}src/acme/middle.py:3: error: renamed\n${filler('tail')}`;

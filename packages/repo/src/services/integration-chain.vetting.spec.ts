@@ -36,8 +36,12 @@ const fixedCustom = 'export const custom = "fixed";\n';
  * whose last line is `throws`, as a check that cannot run would.
  */
 class RenameCheck implements IIntegratedTreeCheck {
+  /** How many trees it checked. */
+  checkCount = 0;
+
   /** {@inheritDoc IIntegratedTreeCheck.check} */
   check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
+    this.checkCount += 1;
     const api = readFileSync(join(request.treeDirectory, 'src/api.ts'), 'utf8');
     if (api.includes("f = 'throws'")) {
       return Promise.reject(new Error('the check timed out'));
@@ -58,16 +62,19 @@ class RenameCheck implements IIntegratedTreeCheck {
 }
 
 /**
- * Runs the chain with the rename check, as `build --integrate --push` does.
+ * Runs the chain with a rename check, as `build --integrate` does.
  *
  * @param committedGenerated - what the build committed, or `null`.
+ * @param isPushing - `--push`.
+ * @param treeCheck - the check, a fresh one by default.
  * @returns whether the integration held.
  */
-function integrateVetted(committedGenerated: string | null): Promise<boolean> {
-  return service.integrate(
-    chainRequest({ committedGenerated, treeCheck: new RenameCheck() }),
-    collector,
-  );
+function integrateVetted(
+  committedGenerated: string | null,
+  isPushing = true,
+  treeCheck: RenameCheck = new RenameCheck(),
+): Promise<boolean> {
+  return service.integrate(chainRequest({ committedGenerated, isPushing, treeCheck }), collector);
 }
 
 /**
@@ -75,15 +82,20 @@ function integrateVetted(committedGenerated: string | null): Promise<boolean> {
  * asked, fixes the custom file in a commit of its own on the review's base branch, and pushes.
  *
  * @param isFixing - whether the human fixes the custom file.
+ * @param alsoEdited - other files the human's fix commit rewrites.
  * @returns the review base branch's new tip.
  */
-function mergeVetReviewOnForge(isFixing: boolean): string {
+function mergeVetReviewOnForge(
+  isFixing: boolean,
+  alsoEdited: ReadonlyArray<[string, string]> = [],
+): string {
   const human = join(scratchDirectory, 'human');
   git(scratchDirectory, ['clone', '--quiet', remotePath, human]);
   git(human, ['checkout', '--quiet', 'integrated--merge-conflict']);
   git(human, ['merge', '--quiet', '--no-edit', 'origin/generated--merge-conflict']);
   if (isFixing) {
     writeFileSync(join(human, customPath), fixedCustom);
+    alsoEdited.forEach(([path, content]) => writeFileSync(join(human, path), content));
     git(human, ['commit', '--quiet', '--all', '-m', 'make custom code compile']);
   }
   git(human, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
@@ -146,6 +158,38 @@ describe('IntegrationChainService post-merge vetting (task 570-V fix round 1)', 
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
     expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(resolution);
     expect(git(repositoryPath, ['rev-parse', 'generated--merge-conflict'])).toBe(renaming);
+  });
+
+  it('does not vet again a kept review whose resolution next already holds and the record checked', async () => {
+    const renaming = commitOn('generated', [apiFile('v0', 'renamed')], 'rename');
+    await integrateVetted(renaming);
+    const resolution = mergeVetReviewOnForge(true);
+    expect(await integrateVetted(null, false)).toBe(true);
+    expect(listCodes()).toContain('Repo/ConflictPrCloseDeferred');
+    const check = new RenameCheck();
+    resetCollector();
+
+    expect(await integrateVetted(null, false, check)).toBe(true);
+
+    expect(check.checkCount).toBe(0);
+    expect(listCodes()).not.toContain('Repo/MergeVetFailed');
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(resolution);
+  });
+
+  it('accepts only the listed custom files on resume, so an unlisted custom edit is still a violation', async () => {
+    const otherPath = 'src/lib/other.ts';
+    commitOn('next', [[otherPath, 'export const other = 1;\n']], 'other custom code');
+    const renaming = commitOn('generated', [apiFile('v0', 'renamed')], 'rename');
+    await integrateVetted(renaming);
+    mergeVetReviewOnForge(true, [[otherPath, 'export const other = 2;\n']]);
+    resetCollector();
+
+    expect(await integrateVetted(null)).toBe(false);
+
+    expect(listCodes()).toContain('Repo/CustomCodeChanged');
+    expect(
+      collector.list().find(({ code }) => code === 'Repo/CustomCodeChanged')?.message,
+    ).toContain(otherPath);
   });
 
   it('sets next back to its tip before the run when a check throws on a later pick', async () => {

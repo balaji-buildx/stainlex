@@ -10,7 +10,6 @@ import {
 } from '@stainlex/diagnostics';
 
 import { integratedConflictBranch } from '../constants/conflict-review.constant.js';
-import { generatedCommitTrailerKey } from '../constants/generated-commit.constant.js';
 import { MergeVetVerdict } from '../enums/merge-vet-verdict.enum.js';
 import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
@@ -33,8 +32,8 @@ import type { GitRepositoryService } from './git-repository.service.js';
  * 1. a file the merged check flags that the generated tree lacks (custom code) and the tree before
  *    did not flag: the merge broke custom code (`failed`), whatever else fails;
  * 2. the tree before it already fails: the merge did not cause the failure (`alreadyFailing`), so
- *    the pick lands. A tree before it with no baseline (no generated commit integrated yet, as under
- *    a new SDK's first pick) is not checked, so this rule never applies to it;
+ *    the pick lands. An empty tree before it (it holds no SDK) is not checked, so this rule never
+ *    applies to it;
  * 3. the generated tree passes: the merge broke the build (`failed`);
  * 4. otherwise the errors are confined to generated files that fail without custom code too
  *    (`inconclusive`), and the pick lands.
@@ -85,29 +84,25 @@ export class PickVetService {
   }
 
   /**
-   * Tells whether the tree a merge was made on is a baseline: its first-parent history carries a
-   * generated commit (`Stainlex-Generated-Commit`). An empty or initial tree, as under the first pick
-   * of a new SDK, carries none, so its check would fail for want of an SDK and is skipped
-   * (controller ruling of 2026-11-22, fix round 1b).
+   * Tells whether the tree a merge was made on is a baseline: it holds any file. Only an empty tree,
+   * such as the empty first commit a new SDK's first pick can land on, holds no SDK, so its check
+   * would fail for want of one and is skipped (controller rulings of 2026-11-22, fix rounds 1b and
+   * 2). A full SDK tree with no `Stainlex-Generated-Commit` yet (a new SDK's `next` started at a
+   * generated tip, ON-42; an adopted repository, ON-37) is a baseline and is checked.
    *
    * @param repositoryPath - the SDK repository's working directory.
    * @param parent - the commit the merge was made on.
-   * @returns whether it has integrated a generated commit.
+   * @returns whether its tree is not empty.
    */
   private async hasBaseline(repositoryPath: string, parent: string): Promise<boolean> {
-    const integrated = await this.git.history.findNewestTrailerValue(
-      repositoryPath,
-      parent,
-      generatedCommitTrailerKey,
-    );
-    return integrated !== null;
+    return (await this.git.history.listRootEntries(repositoryPath, parent)).length > 0;
   }
 
   /**
    * Decides a failing merged tree's verdict from the other two checks.
    *
-   * @param parentCheck - the check of the tree the merge was made on, or `null` when that tree has no
-   *   baseline (no generated commit integrated yet), so it is not checked.
+   * @param parentCheck - the check of the tree the merge was made on, or `null` when that tree is
+   *   empty, so it is not checked.
    * @param generated - the generated tree's check, with the merged check's flagged files it lacks.
    * @param newCustomFailures - those custom files the parent's check did not flag.
    * @returns `failed` for a new failure in custom code, else `alreadyFailing` when the parent fails,
@@ -148,6 +143,8 @@ export class PickVetService {
    * @param vetting - the run's vetting; receives `Repo/MergeVetFailed` for a failing resolution.
    * @param request - the clone and its integrated branch.
    * @param review - the review.
+   * @param isChecked - whether the integrated branch already contains the merged resolution and
+   *   the review's record names it as checked (ON-45): it is not vetted again (fix round 2).
    * @returns `false` while the review is unmerged, or merged with a resolution that still fails.
    * @throws DomainException when the check cannot run at all.
    */
@@ -155,8 +152,9 @@ export class PickVetService {
     vetting: IQueuePickVetting,
     request: IIntegrationChainRequest,
     review: IConflictReviewState,
+    isChecked: boolean,
   ): Promise<boolean> {
-    if (review.mergedTip === null || !review.isMergeVetReview) {
+    if (review.mergedTip === null || !review.isMergeVetReview || isChecked) {
       return review.mergedTip !== null;
     }
     const scope: IPickVetScope = {

@@ -116,12 +116,12 @@ export class IntegrationChainService {
     }
     const review = await this.readReview(request);
     const run = this.parts.mergeChain.vetting.createRun(request, collector);
+    const isChecked = await this.parts.conflictReview.closing.isResolutionChecked(request, review);
     if (
       review !== null &&
-      !(await this.parts.mergeChain.vetting.isReviewReady(run, request, review))
+      !(await this.parts.mergeChain.vetting.isReviewReady(run, request, review, isChecked))
     ) {
-      await this.pause(request, review, review.mergedTip !== null, collector);
-      return true;
+      return this.pause(request, review, review.mergedTip !== null, collector).then(() => true);
     }
     const before = await this.captureStateAndResume(request, review, review?.mergedTip ?? null);
     const picked = await this.pickQueue(request, before, run);

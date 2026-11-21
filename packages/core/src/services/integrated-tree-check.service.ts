@@ -23,6 +23,9 @@ import type { CheckCommandRunnerService } from './check-command-runner.service.j
 /** The name prefix of the directory a vetting check's check-only configs are written to. */
 const configDirectoryPrefix = 'stainlex-vet-config-';
 
+/** A terminal colour escape (`ESC[...m`), stripped before paths are read, so colour never garbles one. */
+const colourEscapePattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu');
+
 /**
  * A source file a type checker names before a position: `path(1,2)` (tsc), `path:1:2` (pyright,
  * mypy, go vet), with an optional Windows drive. The path is relative to where the check ran, or
@@ -130,7 +133,7 @@ export class IntegratedTreeCheckService {
     workingDirectory: string,
     treeDirectory: string,
   ): readonly string[] {
-    const paths = [...output.matchAll(flaggedFilePattern)]
+    const paths = [...output.replace(colourEscapePattern, '').matchAll(flaggedFilePattern)]
       .map(([, path = '']) => relative(treeDirectory, resolve(workingDirectory, path)))
       .filter((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path))
       .map((path) => path.replaceAll('\\', '/'));
