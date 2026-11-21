@@ -94,6 +94,60 @@ export const listBodyFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
+ * A method's query fields: its query parameters the SDK does not fill itself and Go does not
+ * exclude. v2 writes them into the params struct (task 449); v1 refuses them. A query constant the
+ * SDK fills is refused on v2 (`ParamTypeService`), as no pin shows one.
+ *
+ * @param method - a written method.
+ * @returns the parameters, in the SDK model's order.
+ */
+export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
+  method.parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.query &&
+      !isParameterFilledBySdk(parameter) &&
+      !parameter.excludedTargets.includes(goTarget),
+  );
+
+/**
+ * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
+ * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
+ * (A:message.go:6613-6614@80df704), so it is a field, never dropped.
+ *
+ * @param method - a written method.
+ * @returns the parameters, in the SDK model's order.
+ */
+const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
+  method.parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.body &&
+      !parameter.excludedTargets.includes(goTarget),
+  );
+
+/**
+ * The fields of a v2 method's params struct: its body fields, else its query fields. A method with
+ * both is refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
+ *
+ * @param method - a written method.
+ * @returns the fields.
+ */
+export const listParamsFields = (method: IMethodModel): IParameterModel[] => {
+  const bodyFields = listV2BodyFields(method);
+  return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
+};
+
+/**
+ * The name of a v2 method's params argument: `query` when it sends only query fields, else `body`,
+ * as in all 26 H methods with a params argument and no path field in it (H:volume.go:46,
+ * 54@8dd4897).
+ *
+ * @param method - a written method with params fields.
+ * @returns the argument name.
+ */
+export const toParamsArgumentName = (method: IMethodModel): string =>
+  listV2BodyFields(method).length > 0 ? 'body' : 'query';
+
+/**
  * The properties a model's response struct declares: those Go does not exclude, less the
  * write-only ones, which the server never returns (F19).
  *

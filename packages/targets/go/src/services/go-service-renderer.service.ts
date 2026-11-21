@@ -4,9 +4,11 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   listBodyFields,
+  listParamsFields,
   listPathArguments,
   listWrittenMethods,
   requireHttpMethodConstant,
+  toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
@@ -38,7 +40,9 @@ const pathParameterPattern = /\{[^}]+\}/g;
  *   (L:authrulev2.go:106-116@008aeaf). K's older v1 vintage merges with
  *   `append(r.Options[:], opts...)` and returns bare (K:audience.go:38-47@4b86a0d), a vintage
  *   difference, not written.
- * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf).
+ * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf); on v2,
+ *   one with only query fields takes `query <Prefix><Method>Params` (H:volume.go:54@8dd4897), which
+ *   `requestconfig` encodes through its `URLQuery` (task 449).
  * - O documents each method with its operation's description (O:agency.go:37@f279718); the SDK
  *   model carries none, so no method doc is written.
  */
@@ -138,7 +142,7 @@ export class GoServiceRenderer {
     const argumentNames = pathArguments.map(({ name }) =>
       this.goNamingService.toLocalName(name, namingContext),
     );
-    const hasBody = listBodyFields(method).length > 0;
+    const paramsArgument = this.toParamsArgument(method, namingContext.surface);
     const paramsTypeName = this.goNamingService.toParamsTypeName(
       resource.name,
       method.name,
@@ -147,7 +151,7 @@ export class GoServiceRenderer {
     const parameters = [
       'ctx context.Context',
       ...argumentNames.map((name) => `${name} string`),
-      ...(hasBody ? [`body ${paramsTypeName}`] : []),
+      ...(paramsArgument === null ? [] : [`${paramsArgument} ${paramsTypeName}`]),
       'opts ...option.RequestOption',
     ];
     const result = this.toMethodResult(method, context);
@@ -163,10 +167,21 @@ export class GoServiceRenderer {
         '\t}',
       ]),
       `\tpath := ${this.toPathExpression(method.path, argumentNames)}`,
-      `\terr = requestconfig.ExecuteNewRequest(ctx, ${requireHttpMethodConstant(method)}, path, ${hasBody ? 'body' : 'nil'}, ${result.destination}, opts...)`,
+      `\terr = requestconfig.ExecuteNewRequest(ctx, ${requireHttpMethodConstant(method)}, path, ${paramsArgument ?? 'nil'}, ${result.destination}, opts...)`,
       result.finalReturn,
       '}',
     ].join('\n');
+  }
+
+  /**
+   * A method's params argument name, or `null` when it has none: on v1 `body` for JSON body fields;
+   * on v2 `body` or `query` by its params fields (task 449).
+   */
+  private toParamsArgument(method: IMethodModel, surface: GoSurface): string | null {
+    if (surface === GoSurface.v1) {
+      return listBodyFields(method).length > 0 ? 'body' : null;
+    }
+    return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
   }
 
   /**

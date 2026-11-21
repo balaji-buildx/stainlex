@@ -73,7 +73,7 @@ export class GoTypeService {
    * @param isRequired - whether the field is required.
    * @returns the Go type, or `null` when the skeleton cannot write it: anything but a non-nullable
    *   primitive or model. Whether the model's params form is written is the shape finder's
-   *   question (`ParamStructService.isWrittenParamForm`).
+   *   question (`ParamTypeService.isWrittenParamForm`).
    */
   toParamsFieldType(type: TypeReference, isRequired: boolean): string | null {
     if (type.kind === TypeReferenceKind.model && !type.isNullable) {
