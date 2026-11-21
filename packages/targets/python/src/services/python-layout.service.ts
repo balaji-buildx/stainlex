@@ -4,6 +4,7 @@ import {
   type IModelDefinition,
   type IParameterModel,
   isParameterFilledBySdk,
+  isParamsField,
   ParameterLocation,
   type IResourceModel,
   type ISdkModel,
@@ -11,6 +12,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { isJoinedHeaderList } from '../constants/header-parameters.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
@@ -241,6 +243,41 @@ export class PythonLayoutService {
           parameter.location === ParameterLocation.query;
         return isCasedLocation ? { ...parameter, name: toPythonName(parameter.name) } : parameter;
       });
+  }
+
+  /**
+   * Finds the params type a method's Python writes a module for: its `paramsTypeName`, unless it has
+   * params fields and every one is a header list the method merges into `extra_headers` itself
+   * (`isJoinedHeaderList`). A writes no params module then (no `model_retrieve_params.py` or
+   * `file_download_params.py` beside `A types/model_list_params.py@40155da`; `A api.md:244,541`
+   * link none; task 478 review I1).
+   *
+   * @param method - a method.
+   * @param modelsByName - the written models, which a header list's item is looked up in.
+   * @returns the params type name, or `null` when the method has no params module.
+   */
+  findParamsTypeName(
+    method: IMethodModel,
+    modelsByName: ReadonlyMap<string, IModelDefinition>,
+  ): string | null {
+    const fields = method.parameters.filter(
+      (parameter) => isParamsField(parameter) && !parameter.excludedTargets.includes(pythonTarget),
+    );
+    const isHeadersOnly =
+      fields.length > 0 && fields.every((field) => isJoinedHeaderList(field, modelsByName));
+    return isHeadersOnly ? null : method.paramsTypeName;
+  }
+
+  /**
+   * Maps the declared models the skeleton writes by name.
+   *
+   * @param model - the SDK model.
+   * @returns the models not excluded from Python, by name, in model order.
+   */
+  mapWrittenModels(model: ISdkModel): ReadonlyMap<string, IModelDefinition> {
+    return new Map(
+      this.listWrittenModels(model).map((definition) => [definition.name, definition]),
+    );
   }
 
   /**

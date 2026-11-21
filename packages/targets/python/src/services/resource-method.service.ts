@@ -72,7 +72,7 @@ export class ResourceMethodService {
    */
   renderMethod(method: IMethodModel, context: IResourceMethodContext): IPythonCodeBlock {
     const parts = this.resourceMethodPartsService.readMethodParts(method, context);
-    const defaults = this.renderRequestDefaults(method, context.resourceHeaders);
+    const defaults = this.renderRequestDefaults(method, context.resourceHeaders, parts);
     return parts.stream === null
       ? this.renderPlainMethod(parts, defaults)
       : this.renderStreamingMethod(parts, parts.stream, defaults);
@@ -84,24 +84,28 @@ export class ResourceMethodService {
    *   sets one (`A resources/completions.py:387-388@40155da`). The client's own timeout therefore
    *   beats the method's, against F12 contract 2, as the pinned shape does; a fractional second is
    *   written as a decimal (UNCONFIRMED);
+   * - each header argument's merge (`renderHeaderMerge`, task 478), after the timeout
+   *   (`A resources/completions.py:387-392@40155da`);
    * - its resource's `default_request_options.headers`, merged under every header the method or
    *   the caller sets, so theirs win (`P resources/beta/assistants.py:158,213@5e36cd3`, openai-python
-   *   v2.53.0; the chain after an `Accept` line `A resources/beta/files.py:215-226@40155da`).
-   *   Several headers in one line, and the placement after an upload's `Content-Type` line, are
-   *   UNCONFIRMED: A's uploads write the resource header before the body copy
-   *   (`A resources/beta/files.py:322,325,329@40155da`), an order its mutating form forces.
+   *   v2.53.0), after the header merge (`A resources/beta/files.py:216-226@40155da`). Several
+   *   headers in one line are UNCONFIRMED.
    *
-   * Both come after the path guards and the upload prelude; for the timeout that placement is
-   * UNCONFIRMED, A's one plain instance having neither.
+   * They come after the path guards and an `Accept` line, and before an upload's body
+   * (`UploadBodyService.renderPrelude`; `A resources/beta/files.py:215-226,312-325@40155da`). For
+   * the timeout beside an upload or an `Accept` line that placement is UNCONFIRMED, no pinned method
+   * having both.
    */
   private renderRequestDefaults(
     method: IMethodModel,
     resourceHeaders: readonly IHeaderEntryModel[],
+    { headerArguments }: IResourceMethodParts,
   ): IPythonCodeBlock {
     const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
     const headers = resourceHeaders.map(
       ({ name, value }) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`,
     );
+    const merges = headerArguments.map((argument) => renderHeaderMerge(argument));
     return {
       lines: [
         ...(timeoutMs === null
@@ -110,11 +114,15 @@ export class ResourceMethodService {
               '        if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT:',
               `            timeout = ${timeoutMs / 1000}`,
             ]),
+        ...merges.flatMap(({ lines }) => lines),
         ...(headers.length === 0
           ? []
           : [`        extra_headers = {${headers.join(', ')}, **(extra_headers or {})}`]),
       ],
-      imports: timeoutMs === null ? [] : [pythonImports.isGiven, pythonImports.defaultTimeout],
+      imports: [
+        ...(timeoutMs === null ? [] : [pythonImports.isGiven, pythonImports.defaultTimeout]),
+        ...merges.flatMap(({ imports }) => imports),
+      ],
     };
   }
 
@@ -137,8 +145,7 @@ export class ResourceMethodService {
           parts.response.text,
         ),
         ...this.renderGuards(parts),
-        ...this.uploadBodyService.renderPrelude(parts),
-        ...defaults.lines,
+        ...this.uploadBodyService.renderPrelude(parts, defaults.lines),
         `        return ${call}`,
       ],
       imports: [
@@ -243,10 +250,7 @@ export class ResourceMethodService {
       ...parts.castTo.imports,
       ...parts.path.imports,
       ...parts.keywordArguments.flatMap(({ annotation }) => annotation.imports),
-      ...parts.headerArguments.flatMap((argument) => [
-        ...argument.annotation.imports,
-        ...renderHeaderMerge(argument).imports,
-      ]),
+      ...parts.headerArguments.flatMap(({ annotation }) => annotation.imports),
       ...(parts.upload?.positionalArgument?.annotation.imports ?? []),
       ...(hasOptional ? [pythonImports.omitType, pythonImports.omit] : []),
       pythonImports.makeRequestOptions,

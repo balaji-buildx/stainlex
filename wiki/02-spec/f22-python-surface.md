@@ -119,8 +119,11 @@ argument, a camelCase body field, a client option or a method; two parameters of
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
-*Update 2026-11-22 (task 478):* both are lifted and O is written whole; `models.list` now waits only on its `betas`
-item, an inline union in the parity config (`a list param of union items`, task 480).
+*Update 2026-11-22 (task 478):* both are lifted and O is written whole; `models.list` is now refused only for its
+`betas` item, an inline union in the parity config (`a list param of union items`, task 480). Task 480 alone does not
+give A's line: the parity config declares no `anthropic_beta` model, so even then it would write
+`List[Union[str, Literal[...]]]`, not `List[AnthropicBetaParam]` (`A resources/models.py:48`). Whether the parity config
+declares it is a ruling owed at task 481.
 
 ## Client-sent headers and a key beside its scheme (task 478, 2026-11-22)
 
@@ -148,12 +151,17 @@ rows of A's `anthropic-beta` (controller note of 2026-11-15). O is written whole
     (`A types/model_list_params.py:33`), kept out of the query dict and the upload body (`A resources/models.py:142-149`,
     `resources/beta/files.py:325`);
   - merged into `extra_headers` before the call, `**strip_not_given({"anthropic-beta": ",".join(str(e) for e in betas)
-    if is_given(betas) else not_given})`, the caller's headers winning (`A resources/models.py:12,77-80`), after a
-    binary response's `Accept` line (`A resources/beta/files.py:215-216`) and before an upload's body copy
-    (`:312-325`).
+    if is_given(betas) else not_given})`, the caller's headers winning (`A resources/models.py:12,77-80`), in this
+    order: a binary response's `Accept` line, a timeout default, the merge, a resource header, then an upload's body
+    copy (`A resources/beta/files.py:215-226,312-325`, `resources/completions.py:387-392`). A streaming method merges it
+    in its implementation, after the timeout default, as A's streaming `completions.create` does
+    (`A resources/completions.py:387-392`; fix round 1, C1).
+  - no params module of its own: a method whose every params field is a header list writes none, re-exports none and
+    links none in `api.md` (`PythonLayoutService.findParamsTypeName`; A has no `model_retrieve_params.py` or
+    `file_download_params.py`, `A api.md:244,541`; fix round 1, I1).
 
-  The spec is `python-client-sent-headers.spec.ts`, against A's model with `AnthropicBeta` declared as A's own config
-  declares it (`A types/anthropic_beta_param.py:10`).
+  The spec is `python-client-sent-headers.spec.ts`, against A's model with `AnthropicBeta` declared, as A's generated
+  output shows it declared (`AnthropicBetaParam`, `A types/anthropic_beta_param.py:10`).
 
 Still refused or left, each labelled:
 - `a header parameter`, re-owned on F22 (task 436): a scalar header, a required one, one its name does not rename, a
@@ -162,7 +170,8 @@ Still refused or left, each labelled:
 - A's `beta.files` add a fixed `files-api-2025-04-14` beta to the joined list and the default header
   (`A resources/beta/files.py:105-115,216-226`). Neither the parity config nor the pinned spec carries that value
   (`test/parity/anthropic-0.85.0/derivation-log.md:141`; the spec's `x-stainless-extend-default: true` alone does not
-  name it), so it is not written; the plain `models.py` form is (UNCONFIRMED for `beta.files`).
+  name it), so it is not written; the plain `models.py` form is. This differs from A; neither input carries the
+  value.
 - The parity config leaves `AnthropicBeta` inline, so `betas` is a list of an inline union, `a list param of union items`
   (task 480) on `models.retrieve`, `models.list` and both `beta.files` methods; `messages.create` and `count_tokens` show
   the same reason for their own params. A header list of plain strings, typed `SequenceNotStr[str]`, follows from the

@@ -93,15 +93,19 @@ export class PythonApiMdLineService {
     const positional = method.parameters
       .filter(isPositionalArgument)
       .map(({ name }) => this.pythonNamingService.toMemberName(name));
+    const paramsTypeName = this.pythonLayoutService.findParamsTypeName(
+      method,
+      this.pythonLayoutService.mapWrittenModels(model),
+    );
     const paramsLink =
-      method.paramsTypeName === null
+      paramsTypeName === null
         ? []
         : [
             `\\*\\*<a href="${this.pythonLayoutService.toModuleFilePath(
               model,
               this.pythonLayoutService.toMethodParamsModulePath(
                 this.requireTypesDirectory(owner.filePath, model),
-                method.paramsTypeName,
+                paramsTypeName,
               ),
             )}">params</a>`,
           ];

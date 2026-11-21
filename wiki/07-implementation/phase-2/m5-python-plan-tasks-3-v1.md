@@ -202,7 +202,10 @@ alias, merged into `extra_headers` with `strip_not_given` (`A resources/models.p
 `sent by the client` rows and two `a header parameter` rows are gone; `models.retrieve`, `models.list` and both
 `beta.files` methods now show `a list param of union items` (task 480), as do `messages.create` and `count_tokens`.
 Not written: `beta.files`' fixed `files-api-2025-04-14` beta, which neither input carries (`f22-python-surface.md`,
-task 478).
+task 478). Task 480 alone will not give A's `List[AnthropicBetaParam]`: the parity config declares no `anthropic_beta`,
+so a ruling on declaring it is owed at task 481. *Fix round 1:* a streaming method merges the header list after its
+timeout default (`A resources/completions.py:387-392`); a method whose only params field is a header list writes no
+params module; the upload order is A's (merge, resource header, body; `A resources/beta/files.py:312-325`).
 
 ### Task 479: naming overrides (M)
 *Depends on:* 428.

@@ -4,6 +4,7 @@ import {
   type IParameterModel,
   type IResourceModel,
   type ISdkModel,
+  ModelNamingService,
   ModelWireUse,
   OptionTransportLocation,
   ParameterLocation,
@@ -27,8 +28,24 @@ import {
   formatTypeModule,
   toModelReference,
 } from './python-fixture.spec-support.js';
+import { PythonApiMdLineService } from './python-api-md-line.service.js';
+import { PythonLayoutService } from './python-layout.service.js';
+import { PythonNamingService } from './python-naming.service.js';
 
 const resourceFileService = createTestResourceFileService();
+
+/**
+ * Builds the `api.md` line writer.
+ *
+ * @returns the service.
+ */
+function createApiMdLineService(): PythonApiMdLineService {
+  const pythonNamingService = new PythonNamingService(new ModelNamingService());
+  return new PythonApiMdLineService(
+    new PythonLayoutService(pythonNamingService),
+    pythonNamingService,
+  );
+}
 const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
 
 /** A plain string, an item a header list joins as it is. */
@@ -103,6 +120,38 @@ function describeShapes(model: ISdkModel): string[] {
 }
 
 /**
+ * Rewrites every resource, sub-resources included.
+ *
+ * @param model - the SDK model.
+ * @param change - maps a resource to its replacement.
+ * @returns the changed model.
+ */
+function mapResources(
+  model: ISdkModel,
+  change: (resource: IResourceModel) => IResourceModel,
+): ISdkModel {
+  const mapResource = (resource: IResourceModel): IResourceModel =>
+    change({ ...resource, subresources: resource.subresources.map(mapResource) });
+  return { ...model, resources: model.resources.map(mapResource) };
+}
+
+/**
+ * Lists the lines of a written file that follow a line, contiguous.
+ *
+ * @param lines - the file's trimmed lines.
+ * @param first - the line to start at, which must occur.
+ * @param count - how many lines to take, the first included.
+ * @returns the lines.
+ */
+function listLinesFrom(lines: readonly string[], first: string, count: number): string[] {
+  const index = lines.indexOf(first);
+  if (index < 0) {
+    throw new Error(`no line ${first}`);
+  }
+  return lines.slice(index, index + count);
+}
+
+/**
  * Rewrites every parameter of every method, sub-resources included.
  *
  * @param model - the SDK model.
@@ -125,9 +174,10 @@ function mapParameters(
 }
 
 /**
- * A's model as A's own config declares `AnthropicBeta`: the union of a string and its betas, a
- * declared model whose params twin is `AnthropicBetaParam` (`A types/anthropic_beta_param.py:10@40155da`).
- * The parity config leaves it inline, a list param of union items (task 480).
+ * A's model with `AnthropicBeta` declared, as A's generated output shows it declared: the union of a
+ * string and its betas, whose params twin is `AnthropicBetaParam` (`A types/anthropic_beta_param.py:10@40155da`).
+ * The parity config leaves it inline, a list param of union items (task 480), and declares no such
+ * model, so it cannot write `List[AnthropicBetaParam]` (a ruling owed at task 481).
  *
  * @param model - A's SDK model from the parity config.
  * @returns the model, each `betas` list item the declared model.
@@ -228,6 +278,84 @@ describe('a header the client sends, and a header parameter, as A writes them (M
     expect(files[accept + 1]).toBe('extra_headers = {');
     expect(files[accept + 2]).toBe(readPinnedLines('resources/models.py', [78])[0]);
     expect(files).toContain('body = deepcopy_with_paths({"file": file}, [["file"]])');
+  });
+
+  it('writes betas after the query or body arguments, last before the tail (A resources/models.py:94-96, resources/beta/files.py:287-288@40155da)', async () => {
+    const models = await listResourceLines(declared, 'models');
+    const files = await listResourceLines(declared, 'beta.files');
+    const [limit, betas] = readPinnedLines('resources/models.py', [94, 95]);
+
+    expect(listLinesFrom(models, limit ?? '', 3).slice(0, 2)).toEqual([limit, betas]);
+    expect(listLinesFrom(models, limit ?? '', 3)[2]).toMatch(/^# /);
+    expect(listLinesFrom(files, 'file: FileTypes,', 2)).toEqual(
+      readPinnedLines('resources/beta/files.py', [287, 288]),
+    );
+  });
+
+  it('writes no params module, and no params link, for a method whose only params field is the header list (A has no model_retrieve_params.py or file_download_params.py; A api.md:244,541@40155da)', () => {
+    const resources = [
+      requireLocation(declared, 'models'),
+      requireLocation(declared, 'beta.files'),
+    ];
+    const modules = paramsFileService
+      .buildParamsModules(resources, modelFileService.mapModelsByName(declared))
+      .map(({ modulePath }) => modulePath.join('/'));
+    const owner = { clientPath: 'client.models', filePath: 'src/anthropic/resources/models.py' };
+    const retrieve = createApiMdLineService().renderMethodLine(
+      requireMethod(declared, 'models', 'retrieve'),
+      owner,
+      declared,
+    );
+
+    expect(modules).toEqual(
+      expect.arrayContaining(['types/model_list_params', 'types/beta/file_upload_params']),
+    );
+    expect(modules).not.toContain('types/model_retrieve_params');
+    expect(modules).not.toContain('types/beta/file_download_params');
+    expect(retrieve).toContain('>retrieve</a>(model_id) -> ');
+  });
+
+  it('merges betas in a streaming implementation, after its timeout default (A resources/completions.py:387-392@40155da)', async () => {
+    const betas = requireBetas(declared);
+    const streaming = mapResources(declared, (resource) =>
+      resource.name === 'messages'
+        ? {
+            ...resource,
+            methods: resource.methods.map((method) => {
+              const parameters = method.parameters.filter(({ wireName }) => wireName !== 'tools');
+              return method.name === 'create'
+                ? {
+                    ...method,
+                    requestDefaults: { timeoutMs: 600_000, maxRetries: null },
+                    parameters: [...parameters, betas],
+                  }
+                : { ...method, parameters };
+            }),
+          }
+        : resource,
+    );
+    const messages = await listResourceLines(streaming, 'messages');
+    const pinned = readPinnedLines('resources/completions.py', range(387, 392));
+
+    expect(listLinesFrom(messages, pinned[0] ?? '', 6)).toEqual(pinned);
+    expect(messages.filter((line) => line === pinned[0])).toHaveLength(2);
+  });
+
+  it('merges betas before the resource header and the upload body (A resources/beta/files.py:312-325@40155da)', async () => {
+    const withHeader = mapResources(declared, (resource) =>
+      resource.name === 'files'
+        ? {
+            ...resource,
+            defaultHeaders: [{ name: 'anthropic-beta', value: 'files-api-2025-04-14' }],
+          }
+        : resource,
+    );
+    const files = await listResourceLines(withHeader, 'beta.files');
+    const merge = listLinesFrom(files, 'extra_headers = {', 6);
+
+    expect(merge.slice(1, 4)).toEqual(readPinnedLines('resources/models.py', [78, 79, 80]));
+    expect(merge[4]).toBe(readPinnedLines('resources/beta/files.py', [322])[0]);
+    expect(merge[5]).toMatch(/^body = /);
   });
 
   it('leaves the parity config refused only by its inline union item, a list param of union items (task 480)', () => {

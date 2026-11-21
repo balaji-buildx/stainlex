@@ -10,7 +10,6 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IBodyResponseParts } from '../interfaces/i-body-response-parts.js';
@@ -176,14 +175,15 @@ export class UploadBodyService {
 
   /**
    * Writes the statements a method runs after its guards and before its call: the `Accept` of a
-   * binary or text response, then each header argument's merge (`renderHeaderMerge`, after the
-   * `Accept` line as at `A resources/beta/files.py:215-216@40155da`; before the body as at
-   * `:312-325`), then the body's copy, file extraction and `Content-Type`.
+   * binary or text response, then the request defaults (the header merges and the resource header
+   * among them), then the body's copy, file extraction and `Content-Type`, the order A writes
+   * (`A resources/beta/files.py:215-226,312-325@40155da`).
    *
    * @param parts - the method.
+   * @param requestDefaults - the request default lines (`ResourceMethodService.renderRequestDefaults`).
    * @returns the lines, indented as a method body.
    */
-  renderPrelude(parts: IResourceMethodParts): string[] {
+  renderPrelude(parts: IResourceMethodParts, requestDefaults: readonly string[]): string[] {
     const { upload, bodyResponse } = parts;
     const acceptLines =
       bodyResponse === null
@@ -191,15 +191,12 @@ export class UploadBodyService {
         : [
             `        extra_headers = {"Accept": ${JSON.stringify(bodyResponse.acceptMediaType)}, **(extra_headers or {})}`,
           ];
-    const headerLines = parts.headerArguments.flatMap(
-      (argument) => renderHeaderMerge(argument).lines,
-    );
     if (upload === null) {
-      return [...acceptLines, ...headerLines];
+      return [...acceptLines, ...requestDefaults];
     }
     return [
       ...acceptLines,
-      ...headerLines,
+      ...requestDefaults,
       ...(upload.encoding === RequestEncoding.multipart
         ? this.renderMultipart(parts, upload)
         : this.renderRawContentType(upload)),

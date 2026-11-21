@@ -331,7 +331,7 @@ export class PythonUnwritableShapeFinder {
         resourceHeaders: resource.defaultHeaders,
         typesDirectory,
       });
-      if (method.paramsTypeName !== null) {
+      if (this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null) {
         this.parts.paramsFileService.buildParamsModule(method, typesDirectory, modelsByName);
       }
       this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName);

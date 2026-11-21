@@ -95,13 +95,14 @@ export class ResourceMethodPartsService {
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
   readMethodParts(method: IMethodModel, context: IResourceMethodContext): IResourceMethodParts {
+    const paramsTypeName = this.pythonLayoutService.findParamsTypeName(
+      method,
+      context.modelsByName,
+    );
     const paramsModulePath =
-      method.paramsTypeName === null
+      paramsTypeName === null
         ? null
-        : this.pythonLayoutService.toMethodParamsModulePath(
-            context.typesDirectory,
-            method.paramsTypeName,
-          );
+        : this.pythonLayoutService.toMethodParamsModulePath(context.typesDirectory, paramsTypeName);
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.argument,
       modelsByName: context.modelsByName,
@@ -141,7 +142,7 @@ export class ResourceMethodPartsService {
         paramsModulePath === null
           ? null
           : this.pythonLayoutService.toModuleImport(paramsModulePath),
-      paramsTypeName: method.paramsTypeName,
+      paramsTypeName,
       ...bodyParts,
       securityArgument: this.toSecurityArgument(method, context),
       hasIdempotencyKey: this.takesIdempotencyKey(verb, context),

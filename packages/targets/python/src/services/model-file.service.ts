@@ -65,11 +65,7 @@ export class ModelFileService {
    * @returns the models not excluded from Python.
    */
   mapModelsByName(model: ISdkModel): ReadonlyMap<string, IModelDefinition> {
-    return new Map(
-      this.parts.pythonLayoutService
-        .listWrittenModels(model)
-        .map((definition) => [definition.name, definition]),
-    );
+    return this.parts.pythonLayoutService.mapWrittenModels(model);
   }
 
   /**
