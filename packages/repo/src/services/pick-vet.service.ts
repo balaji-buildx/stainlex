@@ -10,6 +10,7 @@ import {
 } from '@stainlex/diagnostics';
 
 import { integratedConflictBranch } from '../constants/conflict-review.constant.js';
+import { generatedCommitTrailerKey } from '../constants/generated-commit.constant.js';
 import { MergeVetVerdict } from '../enums/merge-vet-verdict.enum.js';
 import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
@@ -32,7 +33,8 @@ import type { GitRepositoryService } from './git-repository.service.js';
  * 1. a file the merged check flags that the generated tree lacks (custom code) and the tree before
  *    did not flag: the merge broke custom code (`failed`), whatever else fails;
  * 2. the tree before it already fails: the merge did not cause the failure (`alreadyFailing`), so
- *    the pick lands;
+ *    the pick lands. A tree before it with no baseline (no generated commit integrated yet, as under
+ *    a new SDK's first pick) is not checked, so this rule never applies to it;
  * 3. the generated tree passes: the merge broke the build (`failed`);
  * 4. otherwise the errors are confined to generated files that fail without custom code too
  *    (`inconclusive`), and the pick lands.
@@ -67,7 +69,9 @@ export class PickVetService {
     if (mergedCheck.isPassed) {
       return { verdict: MergeVetVerdict.passed, merged: mergedCheck };
     }
-    const parentCheck = (await this.checkRevision(vetting, repositoryPath, parent, [])).outcome;
+    const parentCheck = (await this.hasBaseline(repositoryPath, parent))
+      ? (await this.checkRevision(vetting, repositoryPath, parent, [])).outcome
+      : null;
     const generated = await this.checkRevision(
       vetting,
       repositoryPath,
@@ -75,29 +79,49 @@ export class PickVetService {
       mergedCheck.flaggedPaths,
     );
     const newCustomFailures = generated.absentPaths.filter(
-      (path) => !parentCheck.flaggedPaths.includes(path),
+      (path) => !(parentCheck?.flaggedPaths ?? []).includes(path),
     );
     return { verdict: this.decide(parentCheck, generated, newCustomFailures), merged: mergedCheck };
   }
 
   /**
+   * Tells whether the tree a merge was made on is a baseline: its first-parent history carries a
+   * generated commit (`Stainlex-Generated-Commit`). An empty or initial tree, as under the first pick
+   * of a new SDK, carries none, so its check would fail for want of an SDK and is skipped
+   * (controller ruling of 2026-11-22, fix round 1b).
+   *
+   * @param repositoryPath - the SDK repository's working directory.
+   * @param parent - the commit the merge was made on.
+   * @returns whether it has integrated a generated commit.
+   */
+  private async hasBaseline(repositoryPath: string, parent: string): Promise<boolean> {
+    const integrated = await this.git.history.findNewestTrailerValue(
+      repositoryPath,
+      parent,
+      generatedCommitTrailerKey,
+    );
+    return integrated !== null;
+  }
+
+  /**
    * Decides a failing merged tree's verdict from the other two checks.
    *
-   * @param parentCheck - the check of the tree the merge was made on.
+   * @param parentCheck - the check of the tree the merge was made on, or `null` when that tree has no
+   *   baseline (no generated commit integrated yet), so it is not checked.
    * @param generated - the generated tree's check, with the merged check's flagged files it lacks.
    * @param newCustomFailures - those custom files the parent's check did not flag.
    * @returns `failed` for a new failure in custom code, else `alreadyFailing` when the parent fails,
    *   else `failed` when the generated tree passes, else `inconclusive`.
    */
   private decide(
-    parentCheck: IIntegratedTreeCheckOutcome,
+    parentCheck: IIntegratedTreeCheckOutcome | null,
     generated: IVettedTree,
     newCustomFailures: readonly string[],
   ): MergeVetVerdict {
     if (newCustomFailures.length > 0) {
       return MergeVetVerdict.failed;
     }
-    if (!parentCheck.isPassed) {
+    if (parentCheck !== null && !parentCheck.isPassed) {
       return MergeVetVerdict.alreadyFailing;
     }
     return generated.outcome.isPassed ? MergeVetVerdict.failed : MergeVetVerdict.inconclusive;

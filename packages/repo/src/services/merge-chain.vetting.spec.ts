@@ -192,6 +192,22 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(collector.list()[0]?.message).toContain(`${first}, ${second}`);
   });
 
+  it('skips the parent check on a first pick with no baseline, so a broken first merge goes to review', async () => {
+    git(repositoryPath, ['branch', '--force', 'next', 'main']);
+    commitOn('next', [[brokenPath, 'export const broken: number = "";\n']], 'broken custom code');
+    const first = generate('listAccounts', '"a"');
+
+    const outcome = await pickVetted();
+
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: first,
+      conflictingPaths: [brokenPath],
+      isMergeVetFailure: true,
+    });
+    expect(check.checkedTrees).toHaveLength(2);
+    expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
+  });
+
   it('lands a pick whose errors stay in generated files that fail alone too, raising Inconclusive', async () => {
     const pick = generate('listAccounts', '"a"');
 

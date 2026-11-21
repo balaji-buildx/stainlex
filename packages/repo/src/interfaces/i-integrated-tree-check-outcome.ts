@@ -10,7 +10,7 @@ export interface IIntegratedTreeCheckOutcome {
   readonly outputExcerpt: string;
   /**
    * The tree's files the check's output names, repo-relative with `/`, sorted and each once: where
-   * the errors are. Read from the excerpt, so a file named only in its cut middle is missed.
+   * the errors are, read from everything the check printed, not only the excerpt.
    */
   readonly flaggedPaths: readonly string[];
 }

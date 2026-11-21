@@ -296,7 +296,7 @@ No status change.
   4. **`inconclusive`.** The errors are confined to generated files that fail without custom code too. The pick lands with `Repo/MergeVetInconclusive`.
 
   The two landing Warnings are raised once per target per run, naming every such commit, never once per pick. An empty pick cannot open a review: its merged tree is its parent's.
-- **Flagged files.** The check reports the files its output names inside the tree (`IIntegratedTreeCheckOutcome.flaggedPaths`). These come from the runner's excerpt (its head and tail), so a file named only in a cut middle is missed. A vetting review's `Stainlex-Conflicting-Path` trailers are those files, or every path the pick changed when the check named none. So a resume exempts only what the review listed (M1).
+- **Flagged files.** The check reports the files its output names inside the tree (`IIntegratedTreeCheckOutcome.flaggedPaths`). They come from the runner's excerpt (its head and tail), so a file named only in a cut middle is missed (fixed in fix round 1b, below). A vetting review's `Stainlex-Conflicting-Path` trailers are those files, or every path the pick changed when the check named none. So a resume exempts only what the review listed (M1).
 - **The vetting review (ruling on I1, a deliberate relaxation of ON-40).**
   - **How it is marked.** Its opening merge carries `Stainlex-Review-Reason: merge-vet`.
   - **What it says.** Its title, its body and `Repo/ConflictPrOpened` say the merge is clean, name the flagged files, and say to fix them, custom code included, on `integrated--merge-conflict`.
@@ -305,7 +305,12 @@ No status change.
 - **A throw mid-queue (ruling on I4).** A check that cannot run throws. Local `next` is then set back to its tip before the run, guarded by the tip it has, and the error is rethrown. So no pick landed before the throw escapes the custom-code invariant.
 - **Acceptance 3 now pins the production check.** It runs the built `build --integrate`, so the production TypeScript check (`tsc --noEmit` from the writer's check-only configs) vets its pick. It asserts that none of the three vetting codes is raised.
 - **UNCONFIRMED: the SDK model of an older queued commit.** The check-only configs are built from the current run's SDK model, including for picks of older queued commits after a review closes. Their type packages and runtime paths can differ, which could make a merge inconclusive that would otherwise be vetted. This is not fixed: it would need each queued commit's model.
-- **The first pick of a new SDK.** Its parent can be a tree with no SDK in it, such as the empty first commit. A real target's check fails there, so a failing first merge is `alreadyFailing` unless it adds a new error in a custom file. The F37 scenarios' compiler stand-in passes a tree with no `src`.
+- **The first pick of a new SDK.** Its parent can be a tree with no SDK in it, such as the empty first commit. A real target's check fails there, so a failing first merge is `alreadyFailing` unless it adds a new error in a custom file (changed in fix round 1b, below). The F37 scenarios' compiler stand-in passes a tree with no `src`.
 - **Toolchains are now required for integrate.** A Python SDK's `build --integrate` fails when neither pyright nor Python is on the machine (`Toolchain/NotFound`, before any push), as a Go SDK's does without Go. It did not before 570-V.
+No status change.
+
+**2026-11-22 (M6b task 570-V, fix round 1b, controller ruling).** The controller accepted the verdict order and asked for two changes, both built.
+- **The first pick.** The tree a merge was made on has no baseline when its first-parent history carries no generated commit (`Stainlex-Generated-Commit`), as an empty or initial tree under a new SDK's first pick does. Such a tree is not checked, so rule 2 (`alreadyFailing`) never applies to it: a failing first merge is `failed` (sent to review) when the generated tree passes or a custom file fails, and is otherwise `inconclusive`.
+- **Flagged files from the full output.** `CheckCommandRunnerService.runCommand` captures up to 8,000,000 characters at each end of the check's output and reads the flagged files from all of it. Only the excerpt in the diagnostic is cut to the display limit, so a file named only in the middle of a long report is flagged.
 No status change.
 

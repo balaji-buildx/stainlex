@@ -198,6 +198,22 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     expect(outcome.flaggedPaths).toEqual(['src/acme/_models.py', 'src/acme/client.py']);
   });
 
+  it('flags a file named only in the middle of a long output, which the excerpt cuts', async () => {
+    const filler = (word: string): string => `${word} note: nothing to see here\n`.repeat(200);
+    const output = `${filler('head')}src/acme/middle.py:3: error: renamed\n${filler('tail')}`;
+    children.ending = { exitCode: 1, output, outputChars: output.length };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.flaggedPaths).toEqual(['src/acme/middle.py']);
+    expect(outcome.outputExcerpt).not.toContain('middle.py');
+    expect(outcome.outputExcerpt).toContain('characters of output left out');
+    expect(children.requests[0]?.outputLimitChars).toBeGreaterThan(output.length);
+  });
+
   it('reports a failed check with its output, and throws when the check cannot run at all', async () => {
     const service = createService(toolchainWithout());
     children.ending = { exitCode: 1, output: 'vet: ./client.go:3:2: undefined: listAccounts\n' };

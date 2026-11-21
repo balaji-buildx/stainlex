@@ -18,6 +18,7 @@ import { MissingTargetWriterException } from '../exceptions/missing-target-write
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
+import type { IFullCheckCommandOutcome } from '../interfaces/i-full-check-command-outcome.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 import type { ChildProcessService } from './child-process.service.js';
 
@@ -36,6 +37,13 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
  * its summary.
  */
 const outputEndChars = 2000;
+
+/**
+ * How much of a command's output `runCommand` captures at each end: far above any type check's
+ * report, so a caller reads the files it names from all of it. Only the excerpt is cut to
+ * `outputEndChars`, for display.
+ */
+const fullOutputLimitChars = 8_000_000;
 
 /** A line break as Windows, old Mac or POSIX tools write it. */
 const lineBreakPattern = /\r\n?/g;
@@ -110,7 +118,9 @@ export class CheckCommandRunnerService {
     if (invocation === null) {
       return false;
     }
-    const outcome = this.toCheckCommandOutcome(await this.spawn(request, checkCommand, invocation));
+    const outcome = this.toCheckCommandOutcome(
+      await this.spawn(request, checkCommand, invocation, outputEndChars),
+    );
     if (outcome.succeeded) {
       return true;
     }
@@ -132,7 +142,9 @@ export class CheckCommandRunnerService {
    * @param request - the target, the working directory and the extra environment variables; the
    *   step only names what the command is.
    * @param checkCommand - the command.
-   * @returns how it ended; nothing is reported, so the caller decides what a failure means.
+   * @returns how it ended, with everything it printed (up to {@link fullOutputLimitChars} at each
+   *   end) beside the excerpt, which alone is cut for display; nothing is reported, so the caller
+   *   decides what a failure means.
    * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
    * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed, or the
    *   command did not run to its end (it could not start, or ran past the time limit): no verdict.
@@ -140,16 +152,37 @@ export class CheckCommandRunnerService {
   async runCommand(
     request: ICheckCommandRequest,
     checkCommand: IToolCommand,
-  ): Promise<ICheckCommandOutcome> {
+  ): Promise<IFullCheckCommandOutcome> {
     const invocation = this.resolveInvocation(request.target, checkCommand);
-    const childOutcome = await this.spawn(request, checkCommand, invocation);
+    const childOutcome = await this.spawn(request, checkCommand, invocation, fullOutputLimitChars);
     if (childOutcome.timedOut || childOutcome.spawnError !== null) {
       throw new CheckCommandUnavailableException(
         request.target,
         `${checkCommand.command} ${this.describeEnding(childOutcome)}`,
       );
     }
-    return this.toCheckCommandOutcome(childOutcome);
+    return {
+      ...this.toCheckCommandOutcome(this.capForDisplay(childOutcome)),
+      output: childOutcome.output.replace(lineBreakPattern, '\n'),
+    };
+  }
+
+  /**
+   * Cuts a fully captured child's output to the display limit, as if it had run with
+   * `outputEndChars`, so its excerpt reads as every other check's.
+   *
+   * @param childOutcome - how the child ended, its output captured up to `fullOutputLimitChars`.
+   * @returns the same ending with its head and tail cut to `outputEndChars`.
+   */
+  private capForDisplay(childOutcome: IChildProcessOutcome): IChildProcessOutcome {
+    const { output, outputHead } = childOutcome;
+    const isOutputCut = childOutcome.isOutputCut || output.length > 2 * outputEndChars;
+    return {
+      ...childOutcome,
+      outputHead: (childOutcome.isOutputCut ? outputHead : output).slice(0, outputEndChars),
+      output: isOutputCut ? output.slice(-outputEndChars) : output,
+      isOutputCut,
+    };
   }
 
   /**
@@ -159,12 +192,14 @@ export class CheckCommandRunnerService {
    * @param request - the working directory and the extra environment variables.
    * @param checkCommand - the command, for its own variables.
    * @param invocation - what to start.
+   * @param outputLimitChars - how much of its output to keep at each end.
    * @returns how the child ended.
    */
   private spawn(
     request: ICheckCommandRequest,
     checkCommand: IToolCommand,
     invocation: IToolInvocation,
+    outputLimitChars: number,
   ): Promise<IChildProcessOutcome> {
     return this.childProcessService.run({
       ...invocation,
@@ -175,7 +210,7 @@ export class CheckCommandRunnerService {
         ...request.environment,
       },
       timeoutMs: this.timeoutMs,
-      outputLimitChars: outputEndChars,
+      outputLimitChars,
       isEnvironmentIsolated: false,
     });
   }

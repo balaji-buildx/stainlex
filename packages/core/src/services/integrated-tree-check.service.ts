@@ -42,8 +42,8 @@ const flaggedFilePattern = /((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi
  *   whose toolchain resolves: pyright, else mypy, for Python; `go vet` for Go.
  * - A check that cannot run (its toolchain is missing, it cannot start, it times out) throws: no
  *   review can fix that, so the run fails before anything is pushed.
- * - The files the output names inside the tree are its flagged paths, read from the excerpt the
- *   runner keeps (its head and tail), so a file named only in a cut middle is missed.
+ * - The files the output names inside the tree are its flagged paths, read from everything the
+ *   check printed: only the excerpt in the diagnostic is cut for display.
  * - The config directory is removed on every path; the tree is only read.
  */
 export class IntegratedTreeCheckService {
@@ -108,7 +108,7 @@ export class IntegratedTreeCheckService {
         isPassed: outcome.succeeded,
         command: [command.command, ...command.args].join(' '),
         outputExcerpt: outcome.outputExcerpt,
-        flaggedPaths: this.listFlaggedPaths(outcome.outputExcerpt, workingDirectory, treeDirectory),
+        flaggedPaths: this.listFlaggedPaths(outcome.output, workingDirectory, treeDirectory),
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
