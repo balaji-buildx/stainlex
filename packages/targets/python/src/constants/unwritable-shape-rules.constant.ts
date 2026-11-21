@@ -16,6 +16,7 @@ import type { IPythonResourceLocation } from '../interfaces/i-python-resource-lo
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
+import { bodyBoundNames } from './body-bound-names.constant.js';
 import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
 import { clientMemberNames, resourceMemberNames } from './python-keywords.constant.js';
 import { pythonSkeletonOwner, pythonTarget } from './python-target.constant.js';
@@ -207,6 +208,7 @@ export const resourceClassNameScope: IPythonNameScope = {
   memberNames: resourceMemberNames,
   isPrivateNameTaken: true,
   isParameter: false,
+  paramsModuleName: null,
 };
 
 /**
@@ -219,13 +221,22 @@ export const subresourceNameScope: IPythonNameScope = {
   isParameter: true,
 };
 
-/** Where a parameter's name lands: a generated method's signature, after its `self`. */
-export const parameterNameScope: IPythonNameScope = {
-  owner: 'method',
-  memberNames: [],
-  isPrivateNameTaken: false,
-  isParameter: true,
-};
+/**
+ * Where a parameter's name lands: a generated method's signature, after its `self`.
+ *
+ * @param paramsModuleName - the module the method's body reads its params type from, such as
+ *   `card_create_params`, or `null` when it has none.
+ * @returns the scope.
+ */
+export function toParameterNameScope(paramsModuleName: string | null): IPythonNameScope {
+  return {
+    owner: 'method',
+    memberNames: [],
+    isPrivateNameTaken: false,
+    isParameter: true,
+    paramsModuleName,
+  };
+}
 
 /**
  * Where a top-level resource's name lands: a property of the client classes, beside the client's
@@ -241,6 +252,7 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
     memberNames: [...clientMemberNames, ...optionNames],
     isPrivateNameTaken: true,
     isParameter: true,
+    paramsModuleName: null,
   };
 }
 
@@ -250,7 +262,11 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
  * name and each parameter's name. A name clashes when the class it lands on already has a member of
  * that name, which one definition would silently replace (P1), or when it is `self`, which a
  * parameter cannot take beside the method's own (`def __init__(self, self: ...)` does not parse). No
- * pinned Python SDK shows either renamed, so both are refused (tasks 475 and 476 fix round 3).
+ * pinned Python SDK shows either renamed, so both are refused (tasks 475 and 476 fix round 3). A
+ * parameter, or a resource's name where it is a wrapper `__init__` parameter, also clashes when the
+ * body that follows calls a name of that spelling: an imported helper (`bodyBoundNames`) or the
+ * method's params module (`IPythonNameScope.paramsModuleName`), which the parameter would shadow
+ * (task 476-S).
  *
  * @param name - the name, as Python writes it.
  * @param scope - where it lands.
@@ -270,6 +286,14 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
       isRefused: scope.isPrivateNameTaken && name.startsWith('_'),
       reason: `a leading underscore, which the ${scope.owner}'s private members take`,
     },
+    {
+      isRefused: scope.isParameter && bodyBoundNames.includes(name),
+      reason: `the name ${name}, which the generated method body already uses for an imported helper`,
+    },
+    {
+      isRefused: scope.paramsModuleName === name,
+      reason: `the name ${name}, which the generated method body already uses for its params module`,
+    },
   ];
   return checks.find(({ isRefused }) => isRefused) ?? { isRefused: false, reason: '' };
 }
@@ -282,13 +306,21 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
  * for a clash (`toNameClashRefusal`): `self`.
  *
  * @param parameter - the parameter, named as written.
+ * @param paramsModulePath - the dotted path of the method's params module, which its body reads by
+ *   the path's last segment, or `null` when it has none.
  * @returns the refusal check, refused for a name Python does not take.
  */
-export function toParameterNameRefusal(parameter: IParameterModel): IRefusalCheck {
+export function toParameterNameRefusal(
+  parameter: IParameterModel,
+  paramsModulePath: string | null,
+): IRefusalCheck {
   if (!isWritablePythonName(parameter.name)) {
     return { isRefused: true, reason: 'a name that is no snake_case Python identifier' };
   }
-  return toNameClashRefusal(parameter.name, parameterNameScope);
+  return toNameClashRefusal(
+    parameter.name,
+    toParameterNameScope(paramsModulePath?.split('.').at(-1) ?? null),
+  );
 }
 
 /**
