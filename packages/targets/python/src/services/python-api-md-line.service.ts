@@ -40,8 +40,9 @@ const bodyResponseNames: ReadonlyMap<ResponseKind, string> = new Map([
  */
 export class PythonApiMdLineService {
   /**
-   * @param pythonLayoutService - names the files of the types and of the resource's package.
-   * @param pythonNamingService - names the method and its path arguments.
+   * @param pythonLayoutService - names the files of the types and of the resource's package, and
+   *   the path arguments (`listWrittenParameters`).
+   * @param pythonNamingService - names the method and the types.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
@@ -49,14 +50,16 @@ export class PythonApiMdLineService {
   ) {}
 
   /**
-   * Writes the fenced import of a resource's types.
+   * Writes the fenced import of a resource's types, from the resource's `types/` package
+   * (`from isaacus.types.classifications.universal import ...`, `I api.md:20@12b6674`).
    *
    * @param filePath - the resource's file, `src/<package>/resources/<name>.py`.
    * @param typeNames - the types' names.
+   * @param model - the SDK model, whose layout names the resource's `types/` package.
    * @returns the fence's lines; none when there is no type.
    * @throws UnwritableSdkModelException, as an internal guard, for a file outside `src/<package>/`.
    */
-  renderTypes(filePath: string, typeNames: readonly string[]): string[] {
+  renderTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[] {
     if (typeNames.length === 0) {
       return [];
     }
@@ -68,10 +71,11 @@ export class PythonApiMdLineService {
         'api.md names types of a file under src/<package>/',
       );
     }
-    const line = `from ${packageName}.types import ${typeNames.join(', ')}`;
+    const typesModule = [packageName, ...this.requireTypesDirectory(filePath, model)].join('.');
+    const line = `from ${typesModule} import ${typeNames.join(', ')}`;
     const importLines =
       line.length > apiMdImportLineLimit
-        ? [`from ${packageName}.types import (`, ...typeNames.map((name) => `    ${name},`), ')']
+        ? [`from ${typesModule} import (`, ...typeNames.map((name) => `    ${name},`), ')']
         : [line];
     return ['```python', ...importLines, '```'];
   }
@@ -85,20 +89,48 @@ export class PythonApiMdLineService {
    * @returns the line.
    */
   renderMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    const positional = method.parameters
+    const positional = this.pythonLayoutService
+      .listWrittenParameters(method)
       .filter(isPositionalArgument)
-      .map(({ name }) => this.pythonNamingService.toMemberName(name));
+      .map(({ name }) => name);
     const paramsLink =
       method.paramsTypeName === null
         ? []
         : [
             `\\*\\*<a href="${this.pythonLayoutService.toModuleFilePath(
               model,
-              this.pythonLayoutService.toMethodParamsModulePath(method.paramsTypeName),
+              this.pythonLayoutService.toMethodParamsModulePath(
+                this.requireTypesDirectory(owner.filePath, model),
+                method.paramsTypeName,
+              ),
             )}">params</a>`,
           ];
     const name = this.pythonNamingService.toMemberName(method.name);
     return `- <code title="${method.httpMethod} ${method.path}">${owner.clientPath}.<a href="./${owner.filePath}">${name}</a>(${[...positional, ...paramsLink].join(', ')}) -> ${this.renderReturnType(method, model)}</code>`;
+  }
+
+  /**
+   * Finds the `types/` package of the written resource a file holds (`PythonLayoutService`). The
+   * artefacts writer passes only the files of `listWrittenResources`: Python lists no client
+   * method, no models-only resource and no webhook-unwrap method in `api.md`.
+   *
+   * @param filePath - the resource's file.
+   * @param model - the SDK model.
+   * @returns the package, as segments from the package root.
+   * @throws UnwritableSdkModelException, as an internal guard, for a file no written resource has.
+   */
+  private requireTypesDirectory(filePath: string, model: ISdkModel): readonly string[] {
+    const location = this.pythonLayoutService
+      .listWrittenResources(model)
+      .find((candidate) => candidate.filePath === filePath);
+    if (location !== undefined) {
+      return location.typesDirectory;
+    }
+    throw new UnwritableSdkModelException(
+      pythonTarget,
+      `the types of ${filePath}`,
+      'api.md names the types of a written resource',
+    );
   }
 
   /**

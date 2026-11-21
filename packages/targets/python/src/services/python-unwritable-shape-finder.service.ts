@@ -1,8 +1,6 @@
 import {
   type IClientModel,
-  type IHeaderEntryModel,
   type IMethodModel,
-  type IResourceModel,
   type ISdkModel,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -23,11 +21,19 @@ import {
 import {
   methodScopeRules,
   optionScopeRules,
+  resourceClassNameScope,
+  resourceMemberScopeRules,
   resourceScopeRules,
+  subresourceNameScope,
+  subresourceScopeRules,
+  toClientNameScope,
+  toNameClashRefusal,
   toNotYetWrittenShape,
+  toRefusedShapes,
   webhookKeyOptionScopeRules,
 } from '../constants/unwritable-shape-rules.constant.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
@@ -203,7 +209,51 @@ export class PythonUnwritableShapeFinder {
     return [
       ...this.parts.webhookScopeService.findShapes(model),
       ...this.findHttpResourceShapes(model, context),
+      ...this.findPythonNameClashShapes(model),
     ];
+  }
+
+  /**
+   * Refuses each resource whose Python path an earlier resource already has: two siblings whose
+   * names case to one Python name (`trip-details` beside `trip_details`, or a webhooks resource
+   * beside an HTTP one) would share a module, a file and a client property, so one would be lost
+   * (P1). No pinned SDK shows how Stainless tells them apart (task 476 fix round). Only siblings
+   * are compared, so the sub-resources of a refused resource are not refused again. Each resource's
+   * property name then takes the identifier-clash check (`toNameClashRefusal`): a top-level one on
+   * the client (`toClientNameScope`), a sub-resource on its parent's resource class.
+   */
+  private findPythonNameClashShapes(model: ISdkModel): IUnwritableShape[] {
+    const { pythonLayoutService } = this.parts;
+    const locations = [
+      ...pythonLayoutService.listWrittenResources(model),
+      ...pythonLayoutService.listWebhookResources(model),
+    ];
+    const clientNameScope = toClientNameScope(model.client.options.map(({ name }) => name));
+    return locations.flatMap(({ names, propertyPath }, index) => {
+      const pythonPath = propertyPath.join('.');
+      const parentPath = names.slice(0, -1).join('.');
+      const earlier = locations
+        .slice(0, index)
+        .find(
+          (candidate) =>
+            candidate.propertyPath.join('.') === pythonPath &&
+            candidate.names.slice(0, -1).join('.') === parentPath,
+        );
+      const subject = this.toConfigSubject(
+        `resource ${names.join('.')}`,
+        `resources.${names.join('.subresources.')}`,
+      );
+      return toRefusedShapes(subject, [
+        {
+          isRefused: earlier !== undefined,
+          reason: `the Python name ${pythonPath} of resource ${earlier?.names.join('.') ?? ''}`,
+        },
+        toNameClashRefusal(
+          propertyPath.at(-1) ?? '',
+          names.length === 1 ? clientNameScope : subresourceNameScope,
+        ),
+      ]);
+    });
   }
 
   /** Refuses the HTTP resources' shapes and their methods'. */
@@ -211,18 +261,21 @@ export class PythonUnwritableShapeFinder {
     model: ISdkModel,
     context: IMethodScopeContext,
   ): IUnwritableShape[] {
-    return this.parts.pythonLayoutService
-      .listWrittenResources(model)
-      .flatMap(({ resource }) => [
-        ...this.applyRules(
-          resourceScopeRules,
-          resource,
-          this.toConfigSubject(`resource ${resource.name}`, `resources.${resource.name}`),
-        ),
+    return this.parts.pythonLayoutService.listWrittenResources(model).flatMap((location) => {
+      const { resource, names } = location;
+      const subject = this.toConfigSubject(
+        `resource ${names.join('.')}`,
+        `resources.${names.join('.subresources.')}`,
+      );
+      return [
+        ...this.applyRules(resourceScopeRules, resource, subject),
+        ...(names.length > 1 ? this.applyRules(subresourceScopeRules, location, subject) : []),
+        ...this.applyRules(resourceMemberScopeRules, location, subject),
         ...this.parts.pythonLayoutService
           .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.findMethodShapes(resource, method, context)),
-      ]);
+          .flatMap((method) => this.findMethodShapes(location, method, context)),
+      ];
+    });
   }
 
   /**
@@ -231,12 +284,12 @@ export class PythonUnwritableShapeFinder {
    * 410), so what is refused is exactly what the writer would throw on.
    */
   private findMethodShapes(
-    resource: IResourceModel,
+    location: IPythonResourceLocation,
     method: IMethodModel,
     context: IMethodScopeContext,
   ): IUnwritableShape[] {
     const subject: IShapeSubject = {
-      description: `method ${resource.name}.${method.name}`,
+      description: `method ${[...location.names, method.name].join('.')}`,
       specPointer: method.specPointer,
       configKeyPath: null,
     };
@@ -245,14 +298,15 @@ export class PythonUnwritableShapeFinder {
       responseType?.kind !== TypeReferenceKind.model || context.modelsByName.has(responseType.name);
     const shapes = [
       ...this.applyRules(methodScopeRules, method, subject),
-      ...(isResponseModelWritten
-        ? []
-        : [toNotYetWrittenShape(subject, 'a response model excluded from Python')]),
+      ...toRefusedShapes(subject, [
+        toNameClashRefusal(method.name, resourceClassNameScope),
+        { isRefused: !isResponseModelWritten, reason: 'a response model excluded from Python' },
+      ]),
     ];
     if (shapes.length > 0) {
       return shapes;
     }
-    const reason = this.findUnwritableMethodReason(method, context, resource.defaultHeaders);
+    const reason = this.findUnwritableMethodReason(method, context, location);
     return reason === null ? [] : [toNotYetWrittenShape(subject, reason)];
   }
 
@@ -260,24 +314,27 @@ export class PythonUnwritableShapeFinder {
    * Writes a method, sync, its params module and its response alias module (task 436), and says
    * why any cannot be written.
    *
-   * @param resourceHeaders - the headers the method's resource sends on every request.
+   * @param location - the method's resource: the headers it sends on every request, and the
+   *   `types/` package of its methods' types.
    * @returns the first reason, or `null` when both are written.
    */
   private findUnwritableMethodReason(
     method: IMethodModel,
     context: IMethodScopeContext,
-    resourceHeaders: readonly IHeaderEntryModel[],
+    { resource, typesDirectory }: IPythonResourceLocation,
   ): string | null {
+    const { modelsByName } = context;
     try {
       this.parts.resourceMethodService.renderMethod(method, {
         ...context,
         isAsync: false,
-        resourceHeaders,
+        resourceHeaders: resource.defaultHeaders,
+        typesDirectory,
       });
       if (method.paramsTypeName !== null) {
-        this.parts.paramsFileService.buildParamsModule(method, context.modelsByName);
+        this.parts.paramsFileService.buildParamsModule(method, typesDirectory, modelsByName);
       }
-      this.parts.modelFileService.buildResponseModule(method, context.modelsByName);
+      this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName);
       return null;
     } catch (error) {
       if (error instanceof UnwritableSdkModelException) {
@@ -298,9 +355,14 @@ export class PythonUnwritableShapeFinder {
   private listShadowingParameterErrors(model: ISdkModel): ITargetWarning[] {
     const { pythonLayoutService } = this.parts;
     const hasIdempotencyHeader = model.client.idempotencyHeader !== null;
-    return pythonLayoutService.listWrittenResources(model).flatMap(({ resource }) =>
+    return pythonLayoutService.listWrittenResources(model).flatMap(({ resource, names }) =>
       pythonLayoutService.listWrittenMethods(resource.methods).flatMap((method) => {
-        const error = findShadowingParameterError(resource.name, method, hasIdempotencyHeader);
+        const error = findShadowingParameterError(
+          names.join('.'),
+          method,
+          pythonLayoutService.listWrittenParameters(method),
+          hasIdempotencyHeader,
+        );
         return error === null ? [] : [error];
       }),
     );

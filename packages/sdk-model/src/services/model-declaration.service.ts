@@ -196,8 +196,26 @@ export class ModelDeclarationService {
       name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
       configName: source.configName,
       resourcePath: source.resourcePath,
+      isStandaloneApi: this.isStandaloneResource(source.resourcePath, context),
       location: source.location,
     };
+  }
+
+  /**
+   * Whether the resource a model is declared under sets `standalone_api: true`, walking `resources`
+   * and each `subresources` down to it; `false` for `$shared`, which has no config. The one place a
+   * declared model's flag is read, whether a config entry or `x-stainless-model` declares it.
+   */
+  private isStandaloneResource(
+    resourcePath: readonly string[],
+    context: IModelDeclarationContext,
+  ): boolean {
+    const [topName, ...nestedNames] = resourcePath;
+    let config = topName === undefined ? undefined : context.config.resources?.[topName];
+    for (const name of nestedNames) {
+      config = config?.subresources?.[name];
+    }
+    return config?.standalone_api === true;
   }
 
   /** Reads the attributes a declaration and its schema give a model. */

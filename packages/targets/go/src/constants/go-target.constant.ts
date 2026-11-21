@@ -73,3 +73,15 @@ export const productionRepoPattern = /^(?<organisation>[^/#\s]+)\/(?<repository>
 
 /** The scope the name-clash check gives the SDK's root package, where the generated types live. */
 export const goRootPackageScope = 'the root package';
+
+/** The resource path the config's `$shared` models carry (`IModelDefinition.resourcePath`). */
+export const sharedResourceName = '$shared';
+
+/**
+ * The package `$shared` models are written in, `shared/shared.go`; a root file refers to them as
+ * `shared.<Name>` (H:instance.go:1138@8dd4897, H:shared/shared.go:3@8dd4897).
+ */
+export const sharedPackageName = 'shared';
+
+/** The scope the name-clash check gives the `shared` package's top-level names. */
+export const goSharedPackageScope = 'the shared package';

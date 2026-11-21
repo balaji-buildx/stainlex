@@ -1,15 +1,18 @@
 import {
   HttpMethod,
   type IMethodModel,
+  type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
   type IResourceModel,
   isParameterFilledBySdk,
   ParameterLocation,
+  type TypeReference,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from './go-target.constant.js';
+import { goTarget, sharedResourceName } from './go-target.constant.js';
 
 /**
  * The owner every shape the Go skeleton refuses names: F23's writer, built in M5 (phase 2 plan).
@@ -229,3 +232,38 @@ export const listRequestProperties = (properties: readonly IPropertyModel[]): IP
   properties.filter(
     ({ excludedTargets, isReadOnly }) => !excludedTargets.includes(goTarget) && !isReadOnly,
   );
+
+/**
+ * The declared models a type names: itself when a model, its items when a list, its variants when
+ * a union. Inline objects and maps are refused elsewhere, so they name none.
+ *
+ * @param type - a property's or a model's type.
+ * @returns the model names, in the order the type reaches them.
+ */
+export const listReferencedModelNames = (type: TypeReference): string[] => {
+  if (type.kind === TypeReferenceKind.model) {
+    return [type.name];
+  }
+  if (type.kind === TypeReferenceKind.array) {
+    return listReferencedModelNames(type.items);
+  }
+  return type.kind === TypeReferenceKind.union
+    ? type.variants.flatMap((variant) => listReferencedModelNames(variant.type))
+    : [];
+};
+
+/**
+ * Whether Go writes a declared model in package `shared`: it is declared directly under `$shared` and
+ * not excluded from Go. The one rule that places a model (`SharedFileService`) and refers to it
+ * (`GoTypeService.qualifyModelName`).
+ *
+ * @param definition - a declared model.
+ * @returns whether it is a written `$shared` model.
+ */
+export const isSharedModel = ({
+  resourcePath,
+  excludedTargets,
+}: Pick<IModelDefinition, 'resourcePath' | 'excludedTargets'>): boolean =>
+  resourcePath.length === 1 &&
+  resourcePath[0] === sharedResourceName &&
+  !excludedTargets.includes(goTarget);

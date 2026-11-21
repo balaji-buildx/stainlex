@@ -385,6 +385,7 @@ describe('ModelDefinitionService', () => {
         name: 'AccountAlias',
         specPointer: '/components/schemas/AccountAlias',
         resourcePath: ['accounts'],
+        isStandaloneApi: false,
         description: null,
         additionalProperties: null,
         isClosed: false,

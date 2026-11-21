@@ -48,11 +48,13 @@ import {
 } from '@stainlex/surface';
 
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
+import type { IMergeModeParts } from './interfaces/i-merge-mode-parts.js';
 import type { IReleaseModeParts } from './interfaces/i-release-mode-parts.js';
 import type { ActionInputService } from './services/action-input.service.js';
 import { ArtefactPackService } from './services/artefact-pack.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
 import { GitlabPreviewNoteService } from './services/gitlab-preview-note.service.js';
+import { MergeModeService } from './services/merge-mode.service.js';
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { PreviewCommentService } from './services/preview-comment.service.js';
 import { PreviewModeService } from './services/preview-mode.service.js';
@@ -172,4 +174,33 @@ export function createReleaseModeParts(
     },
     createHost: (settings) => new GithubGitHost(settings),
   };
+}
+
+/**
+ * Wires the `merge` mode (F40, M6 task 590).
+ *
+ * @param stainlexCore - the pipeline, which lists the targets, diffs for a computed message and
+ *   builds with `--integrate --push`.
+ * @param actionInputService - raises the Notes for set inputs the mode does not use, and connects
+ *   to the forge.
+ * @param startDirectory - the checkout the run starts in, at the merge commit.
+ * @returns the mode, which runs standalone and takes push mode's hand-off.
+ */
+export function createMergeModeRunner(
+  stainlexCore: IMergeModeParts['stainlexCore'],
+  actionInputService: ActionInputService,
+  startDirectory: string,
+): MergeModeService {
+  const { diagnosticJsonService } = createDiagnosticsModule();
+  return new MergeModeService({
+    stainlexCore,
+    actionInputService,
+    commitMessageBlockService: new CommitMessageBlockService(),
+    previewCommentService: new PreviewCommentService(
+      new DiagnosticsDeltaService(diagnosticJsonService),
+      new DiffReportService(diagnosticJsonService),
+      new CommitMessageService(),
+    ),
+    startDirectory,
+  });
 }

@@ -261,8 +261,8 @@ export class PythonLanguageProfile implements ILanguageProfile {
   }
 
   /** {@inheritDoc PythonApiMdLineService.renderTypes} */
-  renderApiMdTypes(filePath: string, typeNames: readonly string[]): string[] {
-    return this.pythonApiMdLineService.renderTypes(filePath, typeNames);
+  renderApiMdTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[] {
+    return this.pythonApiMdLineService.renderTypes(filePath, typeNames, model);
   }
 
   /** {@inheritDoc PythonApiMdLineService.renderMethodLine} */

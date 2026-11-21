@@ -1,22 +1,26 @@
 import {
-  HttpMethod,
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
-  PrimitiveKind,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
-import { findResponseAliasName } from '../constants/method-responses.constant.js';
+import {
+  findResponseAliasName,
+  findScalarResponseText,
+} from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
+import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
-import { toSentDefaultRefusal } from '../constants/unwritable-shape-rules.constant.js';
+import {
+  toParameterNameRefusal,
+  toSentDefaultRefusal,
+} from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -30,17 +34,6 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
-/**
- * The resource base's verb for each HTTP method it binds (`A _resource.py:17-21@40155da`).
- */
-const verbByHttpMethod: ReadonlyMap<HttpMethod, string> = new Map([
-  [HttpMethod.get, '_get'],
-  [HttpMethod.post, '_post'],
-  [HttpMethod.patch, '_patch'],
-  [HttpMethod.put, '_put'],
-  [HttpMethod.delete, '_delete'],
-]);
-
 /** A dot or a hyphen, which only a model field is observed to write as `_` (task 409 review, M7). */
 const nameSeparatorPattern = /[.-]/;
 
@@ -51,6 +44,12 @@ const nameSeparatorPattern = /[.-]/;
  * @remarks
  * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1-2.md`,
  * topic 6):
+ * - each argument takes its parameter's Python name (`toPythonName`): O writes a camelCase path
+ *   parameter `agencyID` as `agency_id`, in the path template too (`O resources/agency.py:45,69@b90fe1f`),
+ *   and a camelCase query parameter `latSpan` as `lat_span`, its params field keeping the wire name
+ *   as its alias (`O resources/stops_for_location.py:48,94`,
+ *   `types/stops_for_location_list_params.py:16@b90fe1f`; task 476). A body field is not cased: no
+ *   pinned Python SDK shows a camelCase one (UNCONFIRMED);
  * - the path parameters are positional `str` arguments (`O resources/agency.py:45@b90fe1f`); the
  *   others are keyword-only, the required ones first, then the optional ones in spec order
  *   (`O resources/arrival_and_departure.py:52-56@b90fe1f`, `I resources/rerankings.py:50-56@12b6674`;
@@ -72,7 +71,8 @@ const nameSeparatorPattern = /[.-]/;
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
- * as it is, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
+ * once cased (a keyword, or a body field that is no snake_case name), two parameters of one Python
+ * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
  * body parameters together; and the streams
  * `ResourceStreamPartsService` refuses.
@@ -102,18 +102,25 @@ export class ResourceMethodPartsService {
     const paramsModulePath =
       method.paramsTypeName === null
         ? null
-        : this.pythonLayoutService.toMethodParamsModulePath(method.paramsTypeName);
+        : this.pythonLayoutService.toMethodParamsModulePath(
+            context.typesDirectory,
+            method.paramsTypeName,
+          );
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.argument,
       modelsByName: context.modelsByName,
       subject: `method ${method.name}`,
       nestedClassModule: paramsModulePath?.join('.') ?? null,
     };
-    const parameters = method.parameters.filter(
-      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
+    const parameters = this.pythonLayoutService.listWrittenParameters(method);
+    parameters.forEach((parameter, index) =>
+      this.assertWritableParameter(
+        parameter,
+        parameters.findIndex(({ name }) => name === parameter.name) !== index,
+        scope,
+      ),
     );
-    parameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
-    this.assertNoShadowingParameter(method, context, scope);
+    this.assertNoShadowingParameter(method, parameters, context, scope);
     const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
     if (keywordArguments.length > 0 && paramsModulePath === null) {
@@ -139,7 +146,10 @@ export class ResourceMethodPartsService {
       path: this.toPath(method, parameters, scope),
       keywordArguments,
       paramsLocation: this.findParamsLocation(parameters, scope),
-      paramsModuleName: paramsModulePath?.at(-1) ?? null,
+      paramsModuleImport:
+        paramsModulePath === null
+          ? null
+          : this.pythonLayoutService.toModuleImport(paramsModulePath),
       paramsTypeName: method.paramsTypeName,
       ...bodyParts,
       securityArgument: this.toSecurityArgument(method, context),
@@ -177,7 +187,7 @@ export class ResourceMethodPartsService {
       bodyResponse?.response ??
       page?.returnType ??
       jsonLinesResponse ??
-      this.toResponse(method, scope);
+      this.toResponse(method, scope, context.typesDirectory);
     return {
       upload,
       bodyResponse,
@@ -188,11 +198,20 @@ export class ResourceMethodPartsService {
   }
 
   /**
-   * Refuses a parameter whose argument no pinned SDK shows (see the class remarks).
+   * Refuses a parameter whose argument no pinned SDK shows (see the class remarks), and one written
+   * under the Python name of an earlier parameter (`fooBar` beside `foo_bar`), which the signature
+   * would declare twice: no pinned SDK shows how Stainless tells them apart (UNCONFIRMED, task 476).
    *
+   * @param parameter - the parameter, named as written.
+   * @param isNameTaken - whether an earlier parameter is written under its name.
+   * @param scope - the method, which a refusal names.
    * @throws UnwritableSdkModelException for such a parameter.
    */
-  private assertWritableParameter(parameter: IParameterModel, scope: IPythonTypeScope): void {
+  private assertWritableParameter(
+    parameter: IParameterModel,
+    isNameTaken: boolean,
+    scope: IPythonTypeScope,
+  ): void {
     const { location, isPositional } = parameter;
     const isPath = location === ParameterLocation.path;
     const isRawBody = isPositional && location === ParameterLocation.body;
@@ -208,9 +227,10 @@ export class ResourceMethodPartsService {
         reason: 'positional, and no string path parameter',
       },
       { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
+      toParameterNameRefusal(parameter, scope.nestedClassModule),
       {
-        isRefused: !isWritablePythonName(parameter.name),
-        reason: 'a name that is no snake_case Python identifier',
+        isRefused: isNameTaken,
+        reason: `the Python name ${parameter.name} of another parameter`,
       },
       {
         isRefused: nameSeparatorPattern.test(parameter.wireName),
@@ -232,10 +252,11 @@ export class ResourceMethodPartsService {
    */
   private assertNoShadowingParameter(
     method: IMethodModel,
+    parameters: readonly IParameterModel[],
     context: IResourceMethodContext,
     scope: IPythonTypeScope,
   ): void {
-    const parameter = findShadowingParameter(method, context.hasIdempotencyHeader);
+    const parameter = findShadowingParameter(method, parameters, context.hasIdempotencyHeader);
     if (parameter !== null) {
       this.refuse(
         scope,
@@ -354,53 +375,29 @@ export class ResourceMethodPartsService {
    * What the response is read as: its alias (imported from its module), `object` for a schema-less
    * one, or the declared model and its import.
    *
+   * @param typesDirectory - the `types/` package of the method's resource, where an alias is.
    * @throws UnwritableSdkModelException for any other response.
    */
-  private toResponse(method: IMethodModel, scope: IPythonTypeScope): IPythonAnnotation {
+  private toResponse(
+    method: IMethodModel,
+    scope: IPythonTypeScope,
+    typesDirectory: readonly string[],
+  ): IPythonAnnotation {
     const aliasName = findResponseAliasName(method);
     if (aliasName !== null) {
-      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(aliasName);
+      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
+        typesDirectory,
+        aliasName,
+      );
       return {
         text: aliasName,
         imports: [{ module: modulePath.join('.'), name: aliasName, isPackageModule: true }],
       };
     }
-    const scalarText = this.findScalarResponseText(method);
+    const scalarText = findScalarResponseText(method);
     return scalarText === null
       ? this.toModelResponse(method, scope)
       : { text: scalarText, imports: [] };
-  }
-
-  /**
-   * The Python type of a plain JSON response that is a scalar a pinned SDK writes: `object` for one
-   * of no schema (`H resources/workspaces/webhooks.py:108,135@9be4f05`), `str` for a string of no
-   * format (`P resources/files.py:339,363@5e36cd3`, async `:693,717`). Any other scalar is refused.
-   *
-   * @returns the type, or `null` for any other response.
-   */
-  private findScalarResponseText(method: IMethodModel): string | null {
-    const { responseType } = method;
-    if (!this.isPlainJsonResponse(method) || responseType?.kind !== TypeReferenceKind.primitive) {
-      return null;
-    }
-    const isPlainString =
-      responseType.primitive === PrimitiveKind.string && responseType.format === null;
-    if (responseType.isNullable) {
-      return null;
-    }
-    if (isPlainString) {
-      return 'str';
-    }
-    return responseType.primitive === PrimitiveKind.unknown ? 'object' : null;
-  }
-
-  /** Says whether the response is JSON, read whole: not streamed and not enveloped. */
-  private isPlainJsonResponse(method: IMethodModel): boolean {
-    return (
-      method.responseKind === ResponseKind.json &&
-      method.streaming === null &&
-      method.responseEnvelopeProperty === null
-    );
   }
 
   /**

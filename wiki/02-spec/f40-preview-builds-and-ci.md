@@ -132,6 +132,12 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - A new optional input, `preview_comment_author`, names the login whose marked comment counts; unset, it is `github-actions[bot]`. Like `spec_url` it is stainlex-only: the upload action has no such input. Only `comment` and `push` read it; every other mode raises `Action/InputNotUsed` when it is set. It is never inferred from the token. The generated comment and push workflows both pass it from one value, and the two must agree: a mismatch makes `push` build instead of merging. UNCONFIRMED (no pinned read): that `GITHUB_TOKEN` comments as `github-actions[bot]`, that no user can register a `[bot]` login, and that an installation token cannot read its own login from `GET /user`.
 - For task 590: the commit messages `merge` reads from the preview comment are, for a fork's pull request, text the fork supplied, and the comment job's validation is the only gate on them.
 
+**Note (2026-11-22, M6 task 590 fix round 2).** This Note amends the 2026-11-21 Note on who reads `preview_comment_author`.
+- `push` hands the tip's previewed pull request to `merge` as it found it; `merge` does not look it up again. The standalone `merge` sub-action still reads the pull request from a `pull_request` event with the `closed` action, though no generated workflow runs it.
+- `merge` also reads `preview_comment_author`, because `push` hands it on with `github_token`: `merge` reads the edited messages only from a marked comment that login wrote, and computes them otherwise.
+- The login is compared case-insensitively, because GitHub logins are case-insensitive (UNCONFIRMED, no pinned read).
+- The edited messages are data only: each reaches git as one argument of a process spawned without a shell. For a fork's pull request they still drive F38 versioning, by design.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),

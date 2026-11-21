@@ -199,6 +199,7 @@ function buildThingsModel(
     deprecation: null,
     isCustom: false,
     isDocumented: true,
+    isStandaloneApi: false,
     webhookUnwrapMethods: [],
     defaultHeaders: [],
   };
@@ -449,6 +450,7 @@ describe('EndpointTestFileService', () => {
       name: 'Node',
       specPointer: '',
       resourcePath: ['thing_items'],
+      isStandaloneApi: false,
       description: null,
       additionalProperties: null,
       isClosed: false,

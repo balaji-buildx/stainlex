@@ -380,14 +380,18 @@ export class ParamTypeService {
     const kind =
       definition === undefined ? null : this.responseTypeService.toModelKind(definition, context);
     if (kind === GoModelKind.enum) {
-      return encoding === GoParamsEncoding.multipart ? null : name;
+      return encoding === GoParamsEncoding.multipart
+        ? null
+        : this.goTypeService.qualifyModelName(name, name, context);
     }
     const isWrittenForm =
       kind === GoModelKind.object &&
       definition !== undefined &&
       encoding === GoParamsEncoding.json &&
       this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm ? this.goTypeService.toParamFormName(name) : null;
+    return isWrittenForm
+      ? this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)
+      : null;
   }
 
   /**
@@ -421,6 +425,8 @@ export class ParamTypeService {
     const definition = this.responseTypeService.findModel(name, context);
     const isWrittenForm =
       definition !== undefined && this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm ? `[]${this.goTypeService.toParamFormName(name)}` : null;
+    return isWrittenForm
+      ? `[]${this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)}`
+      : null;
   }
 }

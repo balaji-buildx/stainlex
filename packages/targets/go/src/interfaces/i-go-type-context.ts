@@ -12,4 +12,9 @@ export interface IGoTypeContext {
   model: ISdkModel;
   /** What every name of the SDK is resolved with: the model's casing and the surface written. */
   namingContext: IGoNamingContext;
+  /**
+   * Whether the declarations are written inside package `shared`, where a `$shared` model is named
+   * bare; elsewhere it is `shared.<Name>`. Absent in every root-package file.
+   */
+  isSharedPackage?: boolean;
 }

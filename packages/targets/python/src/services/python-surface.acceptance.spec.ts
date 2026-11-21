@@ -77,15 +77,19 @@ function listClassNames(content: string): string[] {
 
 /**
  * Lists the pinned modules the written SDK should have: the pinned `.py` files, less those the
- * reduction removes (listed one by one), plus the newer runtime vintage's modules.
+ * reduction removes (listed one by one), each listed naming gap under the name stainlex writes, plus
+ * the newer runtime vintage's modules.
  *
- * @param fixture - a checklist SDK with a reduction.
+ * @param fixture - a written checklist SDK.
  * @returns the module paths below `src/<pkg>/`, sorted.
  */
 function listExpectedModules(fixture: ISurfaceFixture): string[] {
   const removed = new Set(fixture.removedModules);
+  const renamed = new Map(fixture.moduleNameGaps.map(({ pinned, written }) => [pinned, written]));
   return [
-    ...listPinnedFiles(fixture).filter((path) => path.endsWith('.py') && !removed.has(path)),
+    ...listPinnedFiles(fixture)
+      .filter((path) => path.endsWith('.py') && !removed.has(path))
+      .map((path) => renamed.get(path) ?? path),
     ...fixture.runtimeVintageModules,
   ].sort();
 }
@@ -135,17 +139,17 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
     },
   );
 
-  describe('isaacus, the recorded reduction (classifications, extractions, ilgs and enrichments dropped)', () => {
+  describe('isaacus, written whole (task 475 wrote its sub-resources)', () => {
     const fixture = isaacusSurface;
 
-    it('the reduction is written with no refusal', async () => {
+    it('the whole config is written with no refusal', async () => {
       const { refusals, files } = await requireBuild(fixture, true);
 
       expect(refusals).toEqual([]);
       expect(files).not.toBeNull();
     });
 
-    it('the src/isaacus/ module names match I @12b6674, less the listed modules of the dropped resources, plus O _utils/_path.py @b90fe1f', async () => {
+    it('the src/isaacus/ module names match I @12b6674, the two listed naming gaps aside, plus O _utils/_path.py @b90fe1f', async () => {
       const files = await requireWrittenFiles(fixture);
       const prefix = `src/${fixture.packageName}/`;
       const written = [...files.keys()]
@@ -153,7 +157,9 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
         .map((path) => path.slice(prefix.length))
         .sort();
 
-      expect(listPinnedFiles(fixture)).toEqual(expect.arrayContaining([...fixture.removedModules]));
+      expect(listPinnedFiles(fixture)).toEqual(
+        expect.arrayContaining(fixture.moduleNameGaps.map(({ pinned }) => pinned)),
+      );
       expect(written).toEqual(listExpectedModules(fixture));
     });
 
@@ -177,12 +183,19 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
       },
     );
 
-    it(`${checklistItemNames.requestArguments}: every written method has them, as often as in I (resources/embeddings.py:57-60@12b6674)`, async () => {
+    it(`${checklistItemNames.requestArguments}: every written method has them, sub-resources' too, as often as in I (resources/embeddings.py:57-60@12b6674)`, async () => {
       const files = await requireWrittenFiles(fixture);
       const argumentLines = fixture.checklist
         .filter(({ item }) => item === checklistItemNames.requestArguments)
         .flatMap(({ lines }) => lines);
-      for (const resource of ['embeddings', 'rerankings']) {
+      const resources = [
+        'embeddings',
+        'rerankings',
+        'enrichments',
+        'classifications/universal',
+        'extractions/qa',
+      ];
+      for (const resource of resources) {
         const path = `resources/${resource}.py`;
         const written = files.get(`src/${fixture.packageName}/${path}`) ?? '';
         const pinned = readPinnedFile(fixture, path);

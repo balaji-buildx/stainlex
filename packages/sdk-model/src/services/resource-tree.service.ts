@@ -114,15 +114,20 @@ export class ResourceTreeService {
   }
 
   /**
-   * Reads the two boolean flags a resource's config sets.
+   * Reads the three boolean flags a resource's config sets.
    *
    * @param config - the resource's config, or `undefined` when it has none.
-   * @returns `isCustom` (`custom: true`) and `isDocumented` (false only for `document: false`).
+   * @returns `isCustom` (`custom: true`), `isDocumented` (false only for `document: false`) and
+   *   `isStandaloneApi` (`standalone_api: true`).
    */
   private readFlags(
     config: IResourceConfig | undefined,
-  ): Pick<IResourceModel, 'isCustom' | 'isDocumented'> {
-    return { isCustom: config?.custom === true, isDocumented: config?.document !== false };
+  ): Pick<IResourceModel, 'isCustom' | 'isDocumented' | 'isStandaloneApi'> {
+    return {
+      isCustom: config?.custom === true,
+      isDocumented: config?.document !== false,
+      isStandaloneApi: config?.standalone_api === true,
+    };
   }
 
   /**

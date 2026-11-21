@@ -12,7 +12,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
-import { resourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
+import { webhookResourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { IWebhookScopeParts } from '../interfaces/i-webhook-scope-parts.js';
@@ -27,8 +27,10 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  * - Webhooks follow lithic-python 0.130.0 (ON-49), the one instance: one verified webhook-unwrap
  *   method on a resource of its own, with a base64 key. Refused, with no instance to write from: a
  *   second method on the resource, an unverified method (no key), a `utf-8` key, a resource that also
- *   has HTTP methods, a second webhooks resource, and an event that is neither a declared model nor
- *   an object.
+ *   has HTTP methods, a second webhooks resource, a webhooks resource with sub-resources (L's has
+ *   none; before task 475 they were refused as `sub-resources`), a name that is no snake_case
+ *   identifier (L's is `webhooks`, so no pinned SDK shows a webhooks resource renamed; task 476 fix
+ *   round), and an event that is neither a declared model nor an object.
  * - An unset `standardwebhooks_extra_name` is refused, naming the key to set, because the default
  *   extra name is UNCONFIRMED (ON-49). ON-49 calls the finding `Config/NotYetHonoured`; a target
  *   writer's only refusal channel is the `Unsupported/NotYetWritten` shape (`ITargetInspection`),
@@ -81,6 +83,12 @@ export class WebhookScopeService {
         isRefused: location !== undefined && location !== webhookResources[0],
         reason: 'a second webhooks resource, which would write the same event union module',
       },
+      {
+        isRefused: resource.subresources.some(
+          ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
+        ),
+        reason: 'sub-resources in a webhooks resource',
+      },
       { isRefused: method.key === null, reason: 'a webhook-unwrap method with no key' },
       {
         isRefused: method.key?.encoding === WebhookKeyEncoding.utf8,
@@ -95,7 +103,7 @@ export class WebhookScopeService {
     const shapes = [
       ...(location === undefined
         ? []
-        : resourceScopeRules
+        : webhookResourceScopeRules
             .filter((rule) => rule.isRefused(resource))
             .map(({ reason }) => this.toShape(subject, reason))),
       ...reasons

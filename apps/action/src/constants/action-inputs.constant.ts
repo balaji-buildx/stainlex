@@ -56,7 +56,7 @@ export const honouredActionInputs: readonly IActionInputDefinition[] = [
   {
     name: 'preview_comment_author',
     description:
-      'Login the preview comment is written as, github-actions[bot] when unset: the comment and push modes trust only a marked comment this login wrote. Set it to the same login in both generated workflows when github_token is not the workflow token. Stainlex-only: the upload action has no such input.',
+      'Login the preview comment is written as, github-actions[bot] when unset: the comment, push and merge modes trust only a marked comment this login wrote. Set it to the same login in both generated workflows when github_token is not the workflow token. Stainlex-only: the upload action has no such input.',
     defaultValue: null,
   },
   { name: 'branch', description: 'Branch the build runs for.', defaultValue: 'main' },

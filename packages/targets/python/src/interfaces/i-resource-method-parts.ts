@@ -3,6 +3,7 @@ import type { ParameterLocation } from '@stainlex/sdk-model';
 import type { IPythonAnnotation } from './i-python-annotation.js';
 import type { IBodyResponseParts } from './i-body-response-parts.js';
 import type { IPythonArgument } from './i-python-argument.js';
+import type { IPythonImport } from './i-python-import.js';
 import type { IResourcePageParts } from './i-resource-page-parts.js';
 import type { IResourceStreamParts } from './i-resource-stream-parts.js';
 import type { IUploadBodyParts } from './i-upload-body-parts.js';
@@ -25,8 +26,11 @@ export interface IResourceMethodParts {
   keywordArguments: readonly IPythonArgument[];
   /** Where the keyword arguments travel, the body or the query; `null` when there are none. */
   paramsLocation: ParameterLocation | null;
-  /** The params module, imported by name, such as `card_create_params`; `null` without params. */
-  paramsModuleName: string | null;
+  /**
+   * The params module, imported by name from its package, such as `card_create_params` from
+   * `types`; `null` without params.
+   */
+  paramsModuleImport: IPythonImport | null;
   /** The params type's name, such as `CardCreateParams`; `null` without params. */
   paramsTypeName: string | null;
   /**

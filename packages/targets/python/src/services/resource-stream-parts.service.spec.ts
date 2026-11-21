@@ -4,13 +4,10 @@ import {
   type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
-import {
-  type IOutputFile,
-  type IWrittenResource,
-  UnwritableSdkModelException,
-} from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestResourceFileService,
@@ -24,7 +21,7 @@ const { modelFileService, pythonLayoutService } = createTestTypesServices();
 const formatter = new RuffFormatter();
 
 /** Finds a written resource of a model by name. */
-function requireResource(model: ISdkModel, resourceName: string): IWrittenResource {
+function requireResource(model: ISdkModel, resourceName: string): IPythonResourceLocation {
   const location = pythonLayoutService
     .listWrittenResources(model)
     .find(({ resource }) => resource.name === resourceName);
@@ -36,9 +33,9 @@ function requireResource(model: ISdkModel, resourceName: string): IWrittenResour
 
 /** The resource with its one method changed. */
 function withMethod(
-  location: IWrittenResource,
+  location: IPythonResourceLocation,
   change: (method: IMethodModel) => IMethodModel,
-): IWrittenResource {
+): IPythonResourceLocation {
   return {
     ...location,
     resource: { ...location.resource, methods: location.resource.methods.map(change) },
@@ -46,7 +43,7 @@ function withMethod(
 }
 
 /** Builds and formats one resource module as the writer does, without the header. */
-async function writeResource(model: ISdkModel, location: IWrittenResource): Promise<string> {
+async function writeResource(model: ISdkModel, location: IPythonResourceLocation): Promise<string> {
   const file: IOutputFile = resourceFileService.buildResourceFile(
     model,
     location,
@@ -56,7 +53,7 @@ async function writeResource(model: ISdkModel, location: IWrittenResource): Prom
 }
 
 /** Says why writing a resource throws, or `written`. */
-function describeRefusal(model: ISdkModel, location: IWrittenResource): string {
+function describeRefusal(model: ISdkModel, location: IPythonResourceLocation): string {
   try {
     resourceFileService.buildResourceFile(model, location, modelFileService.mapModelsByName(model));
   } catch (error) {
@@ -127,7 +124,7 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
     if (messageModel === undefined) {
       throw new Error('messages.create has a model parameter');
     }
-    const withKeyword = (location: ParameterLocation): IWrittenResource =>
+    const withKeyword = (location: ParameterLocation): IPythonResourceLocation =>
       withMethod(batches, (method) => ({
         ...method,
         paramsTypeName: 'BatchResultsParams',

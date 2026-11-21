@@ -6,7 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import {
   listResponseProperties,
   listWrittenMethods,
@@ -14,6 +14,12 @@ import {
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoResourceFileParts } from '../interfaces/i-go-resource-file-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+
+/**
+ * A reference to the `shared` package in declarations: `shared.` before a type name, outside a
+ * comment and a string.
+ */
+const sharedReferencePattern = new RegExp(String.raw`^[^/"]*\b${sharedPackageName}\.[A-Z]`, 'm');
 
 /**
  * Writes one resource's file in the v2 shape: its service, its methods, its models and its params
@@ -47,26 +53,67 @@ export class GoResourceFileService {
     const methodParams = listWrittenMethods(resource.methods)
       .map((method) => paramStructService.buildMethodParams(resource, method, context))
       .filter((struct) => struct !== null);
-    const paramForms = models
-      .filter((definition) => this.isParamForm(definition, context))
-      .map((definition) => paramStructService.buildParamForm(definition, context));
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
-      ...models.flatMap((definition) => this.renderModel(definition, context)),
+      ...this.renderModels(models, context),
       ...methodParams.map((struct) => paramStructService.renderParamsStruct(struct, context)),
     ];
+    const body = sections.join('\n\n');
     const imports = this.parts.goSourceService.renderImports([
       ...new Set([
-        ...this.listImports(resource, models, context),
-        ...[...paramForms, ...methodParams].flatMap((struct) =>
+        ...this.parts.goServiceRenderer.listImports(resource, context),
+        ...this.listModelFileImports(models, context),
+        ...methodParams.flatMap((struct) =>
           paramStructService.listImports(struct, context, context.modulePath),
         ),
+        ...(sharedReferencePattern.test(body)
+          ? [`${context.modulePath}/${sharedPackageName}`]
+          : []),
       ]),
     ]);
     return {
       path: this.parts.goNamingService.toResourceFilePath(resource.name, context.namingContext),
-      content: `${context.header}package ${context.packageName}\n\n${imports}${sections.join('\n\n')}\n`,
+      content: `${context.header}package ${context.packageName}\n\n${imports}${body}\n`,
     };
+  }
+
+  /**
+   * Renders models' declarations: each model's response struct, enum or union, then its params form.
+   *
+   * @param models - declared models v2 writes.
+   * @param context - the SDK, and the package being written.
+   * @returns each model's sections, in model order.
+   */
+  renderModels(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
+    return models.flatMap((definition) => this.renderModel(definition, context));
+  }
+
+  /**
+   * Lists the packages models' declarations use, apart from the service's: `encoding/json`,
+   * `apijson`, `respjson`, `shared/constant` and each params form's own.
+   *
+   * @param models - declared models v2 writes.
+   * @param context - the SDK.
+   * @returns the import paths, unsorted and without repeats.
+   */
+  listModelFileImports(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
+    const { paramStructService, responseStructService } = this.parts;
+    const paramForms = models
+      .filter((definition) => this.isParamForm(definition, context))
+      .map((definition) => paramStructService.buildParamForm(definition, context));
+    return [
+      ...new Set([
+        ...models.flatMap((definition) => this.listModelImports(definition, context)),
+        ...(models.some((definition) =>
+          responseStructService.usesConstantPackage(definition, context),
+        )
+          ? [`${context.modulePath}/shared/constant`]
+          : []),
+        ...paramForms.flatMap((struct) =>
+          paramStructService.listImports(struct, context, context.modulePath),
+        ),
+      ]),
+    ];
   }
 
   /** The models declared in the resource, in model order. */
@@ -122,24 +169,6 @@ export class GoResourceFileService {
       definition.wireUse !== ModelWireUse.response &&
       this.parts.responseTypeService.toModelKind(definition, context) === GoModelKind.object
     );
-  }
-
-  /** The packages the file uses: its service section's, then its response types'. */
-  private listImports(
-    resource: IResourceModel,
-    models: readonly IModelDefinition[],
-    context: IGoSdkContext,
-  ): string[] {
-    const { modulePath } = context;
-    const typeImports = new Set([
-      ...models.flatMap((definition) => this.listModelImports(definition, context)),
-      ...(models.some((definition) =>
-        this.parts.responseStructService.usesConstantPackage(definition, context),
-      )
-        ? [`${modulePath}/shared/constant`]
-        : []),
-    ]);
-    return [...this.parts.goServiceRenderer.listImports(resource, context), ...typeImports];
   }
 
   /**

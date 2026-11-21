@@ -51,6 +51,7 @@ const model = (name: string, paramsModelName: string | null): IModelDefinition =
   name,
   specPointer: null,
   resourcePath: [],
+  isStandaloneApi: false,
   nonObjectType: null,
   description: null,
   aliasOf: null,

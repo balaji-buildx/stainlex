@@ -291,15 +291,17 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
           namingOverrides: [],
         },
       },
+      ['types'],
       modelsByName,
     );
     expect(map === null ? '' : await formatTypeModule(map)).toContain(
       'RecordSearchResponse: TypeAlias = Dict[str, object]\n',
     );
-    expect(modelFileService.buildResponseModule(retrieve, modelsByName)).toBeNull();
+    expect(modelFileService.buildResponseModule(retrieve, ['types'], modelsByName)).toBeNull();
     expect(
       modelFileService.buildResponseModule(
         { ...search, responseType: unknownType, responseTypeName: 'X' },
+        ['types'],
         modelsByName,
       ),
     ).toBeNull();

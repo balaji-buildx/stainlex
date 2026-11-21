@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
@@ -5,7 +7,13 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { ArtefactKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createGoModule } from '../go.module.js';
+
+/** The conformance client-core fixture, whose model the api.md member is handed. */
+const clientCoreDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
+);
 
 const { yamlSourceService } = createSourcePositionsModule();
 const { modelNamingService } = createSdkModelModule(
@@ -35,7 +43,8 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     });
   });
 
-  it('plans no README section and refuses every rendering member until the Go README is written', () => {
+  it('plans no README section and refuses every rendering member until the Go README is written', async () => {
+    const model = await buildFixtureModel(clientCoreDirectory, ['go']);
     expect(languageProfile.codeFenceLanguage).toBe('go');
     expect(languageProfile.readmeSectionPlan).toEqual([]);
     expect(() => languageProfile.renderClientConstruction('client', 'Acme', [])).toThrow(
@@ -51,7 +60,7 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     expect(() => languageProfile.renderAsyncIteration('card', 'iter')).toThrow(
       UnwritableSdkModelException,
     );
-    expect(() => languageProfile.renderApiMdTypes('client.go', ['Card'])).toThrow(
+    expect(() => languageProfile.renderApiMdTypes('client.go', ['Card'], model)).toThrow(
       UnwritableSdkModelException,
     );
   });

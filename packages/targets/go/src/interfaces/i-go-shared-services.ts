@@ -1,7 +1,6 @@
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
-import type { NameCollisionService } from '../services/name-collision.service.js';
 import type { ResponseStructService } from '../services/response-struct.service.js';
 import type { UnionService } from '../services/union.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
@@ -43,6 +42,4 @@ export interface IGoSharedServices {
   goClientFileService: GoClientFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
-  /** Finds the names a v2 SDK would declare twice in one scope. */
-  nameCollisionService: NameCollisionService;
 }

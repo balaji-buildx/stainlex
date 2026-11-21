@@ -88,6 +88,7 @@ function buildModel(
     name,
     specPointer: '',
     resourcePath: ['cards'],
+    isStandaloneApi: false,
     properties,
     additionalProperties: null,
     isClosed: false,
