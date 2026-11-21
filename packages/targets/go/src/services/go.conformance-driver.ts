@@ -21,8 +21,11 @@ import {
 import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
 import type { IGoConformanceDriverParts } from '../interfaces/i-go-conformance-driver-parts.js';
 
-/** `conformance/main.go`, the driver template, resolved the same way from `src/services/` and `dist/services/`. */
-const defaultTemplatePath = fileURLToPath(new URL('../../conformance/main.go', import.meta.url));
+/** This package's `conformance/` folder, which holds the driver templates, from `src/services/` or `dist/services/`. */
+const templateDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
+
+/** The driver templates, the same for every SDK and surface: the entry point, then its helpers. */
+const templateNames: readonly string[] = ['main.go', 'support.go'];
 
 /** The repository root, from `src/services/` or `dist/services/`: where the seeded module proxy is. */
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -32,12 +35,12 @@ const lineBreakPattern = /\r\n?/g;
 
 /**
  * The Go target's conformance driver (F20; M4 task 326, M5 task 461): a Go program generated from
- * the SDK model for each fixture and surface, `main.go` and `calls.go`, compiled once per fixture
+ * the SDK model for each fixture and surface, `main.go` with `support.go` and `calls.go`, compiled once per fixture
  * build and run per scenario as a built binary (controller ruling ON-11, `ToolchainKind.builtBinary`).
  *
  * @remarks
- * - Each fixture is built twice, `v1` and `v2` (`goConformanceBuildVariants`); `main.go` is the same
- *   for both, and `calls.go` (`GoDriverFileService`) holds what differs.
+ * - Each fixture is built twice, `v1` and `v2` (`goConformanceBuildVariants`); `main.go` and
+ *   `support.go` are the same for both, and `calls.go` (`GoDriverFileService`) holds what differs.
  * - The driver module requires the SDK and replaces it with `../sdk-go` (its `sdkDirectoryName`).
  *   The compile is offline: `GOPROXY` is the seeded module proxy under the repository root, as a
  *   `file://` URL, with `GOSUMDB=off`, `GOFLAGS=-mod=mod` and `GOTOOLCHAIN=local` (task 402's `env`).
@@ -93,7 +96,10 @@ export class GoConformanceDriver implements IConformanceDriver {
     );
     return [
       { path: 'conformance/go.mod', content: this.buildGoMod(modulePath, goVersion) },
-      { path: 'conformance/main.go', content: this.buildMain(modulePath) },
+      ...templateNames.map((name) => ({
+        path: `conformance/${name}`,
+        content: this.buildTemplate(name, modulePath),
+      })),
       {
         path: 'conformance/calls.go',
         content: this.parts.goDriverFileService.buildCallsFile(model, modulePath),
@@ -124,9 +130,12 @@ export class GoConformanceDriver implements IConformanceDriver {
     ].join('\n');
   }
 
-  /** The template, importing the SDK by its module path. */
-  private buildMain(modulePath: string): string {
-    const template = readFileSync(defaultTemplatePath, 'utf8').replace(lineBreakPattern, '\n');
+  /** One template, importing the SDK by its module path. */
+  private buildTemplate(name: string, modulePath: string): string {
+    const template = readFileSync(join(templateDirectory, name), 'utf8').replace(
+      lineBreakPattern,
+      '\n',
+    );
     return this.parts.goSourceService.sortImportGroups(
       template.replaceAll(runtimeModulePath, modulePath),
     );

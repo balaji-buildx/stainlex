@@ -101,6 +101,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
     expect(files.map(({ path }) => path)).toEqual([
       'conformance/go.mod',
       'conformance/main.go',
+      'conformance/support.go',
       'conformance/calls.go',
     ]);
     expect(readDriverFile(files, 'conformance/go.mod')).toBe(
@@ -108,19 +109,23 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
     );
   });
 
-  it('keeps main.go the same on both surfaces, importing no surface package', () => {
-    const v1Main = readDriverFile(
-      goConformanceDriver.files(requireModel(GoSurface.v1)),
-      'conformance/main.go',
-    );
+  it.each(['main.go', 'support.go'])(
+    'keeps %s the same on both surfaces, importing no surface package',
+    (name) => {
+      const path = `conformance/${name}`;
+      const v1Template = readDriverFile(
+        goConformanceDriver.files(requireModel(GoSurface.v1)),
+        path,
+      );
 
-    expect(v1Main).toBe(
-      readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), 'conformance/main.go'),
-    );
-    expect(v1Main).toContain('\tsdk "conformance.invalid/acme-go"\n');
-    expect(v1Main).not.toContain('packages/param');
-    expect(v1Main).not.toContain('stainless.invalid');
-  });
+      expect(v1Template).toBe(
+        readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), path),
+      );
+      expect(v1Template).toContain('\tsdk "conformance.invalid/acme-go"\n');
+      expect(v1Template).not.toContain('packages/param');
+      expect(v1Template).not.toContain('stainlex.invalid');
+    },
+  );
 
   it('writes v1 calls with the client value, sdk.F fields and RawJSON on the JSON metadata', () => {
     const calls = readDriverFile(

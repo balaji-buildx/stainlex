@@ -12,14 +12,14 @@ const environmentOptionName = 'environment';
 /**
  * Writes the driver's `calls.go` for one SDK on its surface (M5 task 461): the client constructor,
  * the client options and the call cases, everything of the driver that differs between SDKs and
- * surfaces; `main.go` is the same for all.
+ * surfaces; `main.go` and `support.go` are the same for all.
  *
  * @remarks
  * - `newClient` returns the client `main.go` calls through: v1's `NewClient` returns a pointer,
  *   which is passed as it is; v2's returns the value, whose address is passed.
  * - A client option the model declares maps to its `With<Option>` function, and `environment` to
  *   the chosen environment's `WithEnvironment<Name>` function, when the client has written
- *   environments and declares no option of that name. Any other name falls to `main.go`'s built-in
+ *   environments and declares no option of that name. Any other name falls to `support.go`'s built-in
  *   options, which refuse a name with no Go mapping.
  * - Every line is gofmt-canonical and LF only, so the file is the same bytes on every platform (P3).
  */
