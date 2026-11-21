@@ -16,6 +16,7 @@ describe('@stainlex/release', () => {
       'CommitMessageService',
       'ConventionalCommitService',
       'ExtraFilesUpdaterService',
+      'GoRegistryPublisher',
       'MaturityLadderService',
       'MaturityRung',
       'NpmRegistryPublisher',

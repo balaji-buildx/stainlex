@@ -2,14 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigBranchConflictException } from '../exceptions/config-branch-conflict.exception.js';
 import { ConfigBranchRefusedException } from '../exceptions/config-branch-refused.exception.js';
+import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
 import type { IConfigBranchRequest } from '../interfaces/i-config-branch-request.js';
 import { ConfigBranchService } from './config-branch.service.js';
+import { ConflictResolutionService } from './conflict-resolution.service.js';
 import { ConflictReviewService } from './conflict-review.service.js';
 import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
 import { GeneratedBranchService } from './generated-branch.service.js';
 import { GitBranchService } from './git-branch.service.js';
 import { commitFiles, git, gitExecutable } from './git-fixture.spec-support.js';
 import { GitRepositoryService } from './git-repository.service.js';
+import { UnreachableGo } from './go-merge.spec-support.js';
 import {
   apiFile,
   collector,
@@ -18,6 +21,7 @@ import {
   listCodes,
   printed,
   repositoryPath,
+  resetCollector,
   runner,
   setUpChainFixture,
   tearDownChainFixture,
@@ -126,6 +130,19 @@ async function buildFeatureY(): Promise<void> {
   commitOn('feature-y', [['src/lib/ybranch.ts', 'export const y = 3;\n']], 'y code');
 }
 
+/**
+ * A generated class, then the same class with one method added at its end.
+ *
+ * @param method - the method text appended after `get`, or an empty string.
+ * @returns the file's path and content.
+ */
+function clientFile(method: string): [string, string] {
+  return [
+    'src/client.ts',
+    `export class Client {\n  get(): string {\n    return 'v1';\n  }${method}\n}\n`,
+  ];
+}
+
 let invariant: CustomCodeInvariantService;
 let conflictReview: ConflictReviewService;
 let repositoryService: GitRepositoryService;
@@ -174,14 +191,17 @@ beforeEach(() => {
     branches,
     new LocalGitHost((line) => printed.push(line)),
   );
-  service = new ConfigBranchService({
-    git: repositoryService,
-    branches,
-    generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
-    mergeChain: new MergeChainService(repositoryService),
-    invariant,
-    conflictReview,
-  });
+  service = new ConfigBranchService(
+    {
+      git: repositoryService,
+      branches,
+      generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
+      mergeChain: new MergeChainService(repositoryService),
+      invariant,
+      conflictReview,
+    },
+    new ConflictResolutionService(mergeGrammarSources, new UnreachableGo(), new UnreachableGo()),
+  );
 });
 
 afterEach(tearDownChainFixture);
@@ -542,6 +562,49 @@ describe('ConfigBranchService', () => {
     await expect(conflicting).rejects.toBeInstanceOf(ConfigBranchConflictException);
     await expect(conflicting).rejects.toThrow('Nothing moved.');
     expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
+  });
+
+  it('lands a conflict the AST merge settles on integrated/feature-x and says so', async () => {
+    await buildFeature([clientFile('')]);
+    commitOn('integrated/feature-x', [clientFile('\n\n  custom(): void {}')], 'custom method');
+    const names = await service.prepare(featureRequest());
+    const conflicting = commitOn(
+      names.codegenBranch,
+      [clientFile('\n\n  list(): void {}')],
+      'build 2',
+    );
+    const checkSpy = vi.spyOn(invariant, 'check');
+    resetCollector();
+
+    await service.integrate(featureRequest(), conflicting, collector);
+
+    expect(git(repositoryPath, ['show', 'integrated/feature-x:src/client.ts'])).toBe(
+      clientFile('\n\n  list(): void {}\n\n  custom(): void {}')[1].trim(),
+    );
+    expect(listCodes()).toEqual(['Repo/SemanticMergeApplied']);
+    expect(checkSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ resolvedPaths: ['src/client.ts'] }),
+      collector,
+    );
+  });
+
+  it('records no note for a pick that does not land: one unsettled file leaves all of it out', async () => {
+    await buildFeature([clientFile(''), apiFile('v0', 'feature')]);
+    commitOn('integrated/feature-x', [clientFile('\n\n  custom(): void {}')], 'custom method');
+    const names = await service.prepare(featureRequest());
+    const conflicting = commitOn(
+      names.codegenBranch,
+      [clientFile('\n\n  list(): void {}'), apiFile('generated-edit', 'feature')],
+      'build 2',
+    );
+    const integratedBefore = tipOf('integrated/feature-x');
+    resetCollector();
+
+    const integrate = service.integrate(featureRequest(), conflicting, collector);
+
+    await expect(integrate).rejects.toBeInstanceOf(ConfigBranchConflictException);
+    expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
+    expect(listCodes()).toEqual([]);
   });
 
   it('a pick conflict after earlier picks landed says exactly what moved', async () => {

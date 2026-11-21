@@ -22,6 +22,7 @@ import type { ICustomCodeInvariantRequest } from '../interfaces/i-custom-code-in
 import type { IIntegrationChainParts } from '../interfaces/i-integration-chain-parts.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import { ConfigBranchCopyService } from './config-branch-copy.service.js';
+import type { ConflictResolutionService } from './conflict-resolution.service.js';
 
 /**
  * Builds and merges a config branch `<B>` on F37's three-branch layering (F37 branch table; F40):
@@ -32,8 +33,8 @@ import { ConfigBranchCopyService } from './config-branch-copy.service.js';
  * - `codegen/<B>` starts at the generated commit the parent carries, and `integrated/<B>` at the
  *   parent's tip, so the first queue of `integrated/<B>` is exactly the config branch's own
  *   generated commits. Both are created only where neither the clone nor `origin` has them.
- * - Generated commits reach `integrated/<B>` through the merge chain's cherry-pick, and the
- *   custom-code invariant then runs on `integrated/<B>` exactly as on `next` (P5).
+ * - Generated commits reach `integrated/<B>` through the merge chain's cherry-pick, where the AST
+ *   merge settles a conflict it can (M6b), and the custom-code invariant then runs on `integrated/<B>` exactly as on `next` (P5).
  * - `<B>` belongs to humans: it is created at `integrated/<B>`'s tip, fast-forwarded only while it
  *   holds no commit of its own and is not checked out, and otherwise never moved.
  * - Merging `<B>` copies its own custom code onto the parent, once per branch in phase 2 (ON-64):
@@ -51,8 +52,12 @@ export class ConfigBranchService {
 
   /**
    * @param parts - git, the branches, the merge chain, the invariant and the conflict review.
+   * @param conflictResolution - the AST merge that settles a pick's unmerged files.
    */
-  constructor(private readonly parts: IIntegrationChainParts) {
+  constructor(
+    private readonly parts: IIntegrationChainParts,
+    private readonly conflictResolution: ConflictResolutionService,
+  ) {
     this.copying = new ConfigBranchCopyService(parts);
   }
 
@@ -93,7 +98,8 @@ export class ConfigBranchService {
    *
    * @param request - the clone, the config branch and its parent.
    * @param committedCodegen - what this build committed on `codegen/<B>`, or `null` for nothing.
-   * @param collector - receives `Repo/CustomCodeChanged`.
+   * @param collector - receives `Repo/CustomCodeChanged`, and `Repo/SemanticMergeApplied` for each
+   *   file the AST merge settled, once its pick has landed.
    * @returns `false` when the invariant failed (both branches reset, `<B>` not moved), else `true`.
    * @throws ConfigBranchConflictException when a pick conflicts. The picks before it have landed
    *   and passed the invariant, `<B>` may have been fast-forwarded with them, and the message says
@@ -118,6 +124,13 @@ export class ConfigBranchService {
       repositoryPath,
       names.integratedBranch,
       names.codegenBranch,
+      {
+        onPicked: null,
+        resolution: {
+          resolver: this.conflictResolution.createResolver(request.target, collector),
+          collector,
+        },
+      },
     );
     const invariantRequest: ICustomCodeInvariantRequest = {
       repositoryPath,
@@ -128,7 +141,7 @@ export class ConfigBranchService {
       newGenerated: picked.newGenerated,
       generatedResetTarget,
       releaseManagedPaths: [],
-      resolvedPaths: [],
+      resolvedPaths: picked.resolvedPaths,
       isClosingReview: false,
     };
     if (

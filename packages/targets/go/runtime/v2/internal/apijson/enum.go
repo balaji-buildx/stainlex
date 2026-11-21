@@ -8,133 +8,139 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-/********************/
-/* Validating Enums */
-/********************/
+// Bool rules of a validationEntry: the one value accepted, or either.
+const (
+	acceptFalse  = 0
+	acceptTrue   = 1
+	acceptEither = -1
+)
 
-type validationEntry struct {
-	field       reflect.StructField
-	legalValues struct {
-		strings []string
-		// 1 represents true, 0 represents false, -1 represents either
-		bools int
-		ints  []int64
-	}
+// legalValues are the values an enum field is known to take.
+type legalValues struct {
+	strings []string
+	// bools is acceptTrue, acceptFalse or acceptEither.
+	bools int
+	ints  []int64
 }
 
+// validationEntry is the known values of one field of a response struct. A
+// value outside them still decodes, but loosely, so a union prefers a variant
+// whose enum knows the value.
+type validationEntry struct {
+	field       reflect.StructField
+	legalValues legalValues
+}
+
+// validationRegistry holds the validation entries of each struct type.
 var validationRegistry = map[reflect.Type][]validationEntry{}
 
+// RegisterFieldValidator records the known values of the field of struct T
+// whose JSON name is fieldName. It runs at package initialisation, and panics
+// on a T that is not a struct or has no such field; float values are accepted
+// but not checked.
 func RegisterFieldValidator[T any, V string | bool | int | float64](fieldName string, values ...V) {
-	var t T
-	parentType := reflect.TypeOf(t)
-
-	if _, ok := validationRegistry[parentType]; !ok {
+	parentType := reflect.TypeFor[T]()
+	if _, registered := validationRegistry[parentType]; !registered {
 		validationRegistry[parentType] = []validationEntry{}
 	}
-
-	// The following checks run at initialization time,
-	// it is impossible for them to panic if any tests pass.
 	if parentType.Kind() != reflect.Struct {
 		panic(fmt.Sprintf("apijson: cannot initialize validator for non-struct %s", parentType.String()))
 	}
-
-	var field reflect.StructField
-	found := false
-	for i := 0; i < parentType.NumField(); i++ {
-		ptag, ok := parseJSONStructTag(parentType.Field(i))
-		if ok && ptag.name == fieldName {
-			field = parentType.Field(i)
-			found = true
-			break
-		}
-	}
-
+	field, found := findFieldByJSONName(parentType, fieldName)
 	if !found {
 		panic(fmt.Sprintf("apijson: cannot find field %s in struct %s", fieldName, parentType.String()))
 	}
 
-	newEntry := validationEntry{field: field}
-	newEntry.legalValues.bools = -1 // default to either
-
-	switch values := any(values).(type) {
+	entry := validationEntry{field: field, legalValues: legalValues{bools: acceptEither}}
+	switch typed := any(values).(type) {
 	case []string:
-		newEntry.legalValues.strings = values
+		entry.legalValues.strings = typed
 	case []int:
-		newEntry.legalValues.ints = make([]int64, len(values))
-		for i, value := range values {
-			newEntry.legalValues.ints[i] = int64(value)
+		entry.legalValues.ints = make([]int64, 0, len(typed))
+		for _, value := range typed {
+			entry.legalValues.ints = append(entry.legalValues.ints, int64(value))
 		}
 	case []bool:
-		for i, value := range values {
-			var next int
-			if value {
-				next = 1
-			}
-			if i > 0 && newEntry.legalValues.bools != next {
-				newEntry.legalValues.bools = -1 // accept either
-				break
-			}
-			newEntry.legalValues.bools = next
+		entry.legalValues.bools = legalBools(typed)
+	}
+	validationRegistry[parentType] = append(validationRegistry[parentType], entry)
+}
+
+// findFieldByJSONName returns the first field of a struct whose `json` tag
+// names it.
+func findFieldByJSONName(structType reflect.Type, name string) (reflect.StructField, bool) {
+	for i := 0; i < structType.NumField(); i++ {
+		if tag, ok := parseJSONStructTag(structType.Field(i)); ok && tag.name == name {
+			return structType.Field(i), true
 		}
 	}
-
-	// Store the information necessary to create a validator, so that we can use it
-	// lazily create the validator function when did.
-	validationRegistry[parentType] = append(validationRegistry[parentType], newEntry)
+	return reflect.StructField{}, false
 }
 
+// legalBools is the bool rule of a list of known values: one value when they
+// all agree, otherwise either.
+func legalBools(values []bool) int {
+	rule := acceptEither
+	for i, value := range values {
+		next := acceptFalse
+		if value {
+			next = acceptTrue
+		}
+		if i > 0 && rule != next {
+			return acceptEither
+		}
+		rule = next
+	}
+	return rule
+}
+
+// validateString marks the decode loose when a string is not a known value.
 func (state *decoderState) validateString(v reflect.Value) {
-	if state.validator == nil {
-		return
-	}
-	if !slices.Contains(state.validator.legalValues.strings, v.String()) {
+	if state.validator != nil && !slices.Contains(state.validator.legalValues.strings, v.String()) {
 		state.exactness = loose
 	}
 }
 
+// validateInt marks the decode loose when an integer is not a known value.
 func (state *decoderState) validateInt(v reflect.Value) {
-	if state.validator == nil {
-		return
-	}
-	if !slices.Contains(state.validator.legalValues.ints, v.Int()) {
+	if state.validator != nil && !slices.Contains(state.validator.legalValues.ints, v.Int()) {
 		state.exactness = loose
 	}
 }
 
+// validateBool marks the decode loose when a bool is not the one value known.
 func (state *decoderState) validateBool(v reflect.Value) {
 	if state.validator == nil {
 		return
 	}
-	b := v.Bool()
-	if state.validator.legalValues.bools == 1 && !b {
-		state.exactness = loose
-	} else if state.validator.legalValues.bools == 0 && b {
+	switch rule := state.validator.legalValues.bools; {
+	case rule == acceptTrue && !v.Bool(), rule == acceptFalse && v.Bool():
 		state.exactness = loose
 	}
 }
 
+// validateOptKind marks the decode loose when the JSON's type is not the kind
+// an [param.Opt]'s value holds. Null always fits.
 func (state *decoderState) validateOptKind(node gjson.Result, t reflect.Type) {
-	switch node.Type {
-	case gjson.JSON:
+	if !jsonTypeFitsKind(node.Type, t.Kind()) {
 		state.exactness = loose
+	}
+}
+
+// jsonTypeFitsKind reports whether a JSON value of one type decodes as a Go
+// value of a kind without conversion.
+func jsonTypeFitsKind(jsonType gjson.Type, kind reflect.Kind) bool {
+	switch jsonType {
 	case gjson.Null:
-		return
+		return true
 	case gjson.False, gjson.True:
-		if t.Kind() != reflect.Bool {
-			state.exactness = loose
-		}
+		return kind == reflect.Bool
 	case gjson.Number:
-		switch t.Kind() {
-		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
-			reflect.Float32, reflect.Float64:
-			return
-		default:
-			state.exactness = loose
-		}
+		return reflect.Int <= kind && kind <= reflect.Uint64 ||
+			kind == reflect.Float32 || kind == reflect.Float64
 	case gjson.String:
-		if t.Kind() != reflect.String {
-			state.exactness = loose
-		}
+		return kind == reflect.String
+	default:
+		return false
 	}
 }

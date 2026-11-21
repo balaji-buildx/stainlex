@@ -331,7 +331,7 @@ mix them do (fix round 1, 2026-11-14).
 What v2 refuses (`Unsupported/NotYetWritten`):
 - any name the SDK would declare twice in one scope (one check over every emitted identifier);
 - undiscriminated unions, unions with a primitive variant, and unions used in requests;
-- a params form with enums, unions or constants (task 449);
+- a params form with enums, unions or constants (*2026-11-16:* 449 writes all but unions, [part 6](../03-stainless-reference/go-output-observed-v1-6.md));
 - non-string or digit-leading constants;
 - arrays of enums or of inline unions;
 - an enum or union as a whole method response.
@@ -340,6 +340,53 @@ The 447 review's minors are done:
 - Go tests now cover the `TimeMarshaler` hook and its `MarshalerError`, `WithSkipCompaction(false)`, and map-key
   overflow.
 - The provenance entries for `indent.go` and `shims/shims.go` carry a note.
+
+## Update, 2026-11-15: the v2 runtime (M5 task 446)
+
+The v2 runtime (`runtime/v2/`) was the skeleton's copy of H. It is now written fresh to H (hypeman-go `8dd4897`):
+`field.go`, `packages/{param,respjson,ssestream}`, `internal/paramutil` and the v2 `apijson`, `apiquery` and
+`apiform`. `internal/encoding/json` (task 447) and `internal/apierror` are unchanged.
+
+**Evidence.** Each file's citation and admission clause is its entry in the provenance manifest:
+- Where A and H are identical, clause (a) applies: most files.
+- H's deltas are clause (b): the `typ` field rename in the encoders and the decoder, and `WithSkipCompaction`
+  (`H packages/param/encoder.go:69,99@8dd4897`).
+- Not shipped:
+  - A's custom-decoder hook (`A internal/apijson/decoder.go:174-190@80df704`), which is A's own;
+  - A's SSE event switch (`A packages/ssestream/ssestream.go:153-175@80df704`), which is single-source. Task 456
+    writes the switch to F14.
+
+  `ssestream.go` is H's: it decodes every event's data (`H packages/ssestream/ssestream.go:152-158@8dd4897`). It keeps
+  H's banner, so it ships with the stainlex header.
+
+**Kept exactly as H has them:**
+- every exported name and signature;
+- the error and panic strings, including the build-time panic on the `indices` query format
+  (`H internal/apiquery/encoder.go:305-306@8dd4897`);
+- the tag options (`omitzero`, `default`, `inline`, `extrafields`);
+- the `respjson.Field` statuses. An undeclared property is recorded with its raw JSON, but is not valid;
+- `guardUnknown`'s constant check (`H internal/apijson/decoder.go:685-687@8dd4897`). It never fires:
+  `reflect.Value.Equal` compares the named constant type with a plain `string`, and values of different types are
+  never equal;
+- the content-type lookup. `ssestream.NewDecoder` looks up the `content-type` header exactly as sent, while
+  `RegisterDecoder` lowercases its key (`H packages/ssestream/ssestream.go:21-42@8dd4897`). A registered decoder is
+  therefore found only when the header is already lowercase;
+- extra fields applied in map order (`H packages/param/encoder.go:51-64@8dd4897`), so two new keys can come out in
+  either order. This is runtime fidelity to H: [P3](../01-principles/principles.md) covers generated files, not
+  request order at run time.
+
+**Written fresh (G20).** The structure is new: one channel stand-in per cache, table-driven primitive decoders, a
+struct-decoder plan, union decoder types, and `reflect.TypeFor` in place of H's `typeFor` shim.
+
+There are two internal differences, neither visible to callers: embedded-field index paths are copied, and struct
+fields are ordered with a stable sort.
+
+**Tests.** Go tests in the runtime tree, which never ship, cover:
+- the `param.Opt` round trip and skip-compaction;
+- `respjson` metadata on a struct shaped like task 448's output;
+- `paramutil` and `ssestream`.
+
+H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
 
 ---
 

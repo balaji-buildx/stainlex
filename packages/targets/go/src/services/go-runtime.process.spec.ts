@@ -71,7 +71,7 @@ function copyRuntimeTests(sdkDirectory: string, modulePath: string, surface: GoS
   }
 }
 
-describe('the Go runtime, compiled and tested offline (M5 tasks 445 and 453)', () => {
+describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453)', () => {
   let root: string;
   let v2Directory: string;
   let v1Directory: string;
@@ -132,17 +132,16 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445 and 453)', (
   );
 
   it(
-    'passes its v2 Go unit tests: retry delays, retry statuses, attempts, headers and debug-log redaction',
+    'passes its v2 Go unit tests: retries, debug-log redaction, the param.Opt round trip, respjson metadata, paramutil and ssestream',
     { timeout: goColdBuildTimeoutMs },
     async () => {
-      const output = await runGoOffline(v2Directory, [
-        'test',
-        '-count=1',
-        '-v',
-        './internal/requestconfig/',
-        './option/',
-      ]);
+      const output = await runGoOffline(v2Directory, ['test', '-count=1', '-v', './...']);
 
+      expect(output).toContain('--- PASS: TestOptRoundTripsValueNullAndOmitted');
+      expect(output).toContain('--- PASS: TestParamsStructKeepsARawValueUncompacted');
+      expect(output).toContain('--- PASS: TestRespjsonFieldsTellNullOmittedInvalidAndExtra');
+      expect(output).toContain('--- PASS: TestVariantFromUnion');
+      expect(output).toContain('--- PASS: TestStreamDecodesEachEventAndStopsOnABadOne');
       expect(output).toContain('--- PASS: TestRetryDelayUsesRetryAfterSecondsWithNoUpperBound');
       expect(output).toContain('--- PASS: TestRetryDelayFloorsANegativeRetryAfterAtZero');
       expect(output).toContain('--- PASS: TestExecuteMakesThreeAttemptsOnTwoRetries');

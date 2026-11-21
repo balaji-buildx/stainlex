@@ -65,3 +65,12 @@ export { AdoptionDriftService } from './services/adoption-drift.service.js';
 export type { IAdoptionWorkflowScanParts } from './interfaces/i-adoption-workflow-scan-parts.js';
 export type { IAdoptionWorkflowScanRequest } from './interfaces/i-adoption-workflow-scan-request.js';
 export { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
+export {
+  staleReleasePrCode,
+  staleReleasePrDays,
+} from './constants/adoption-release-state.constant.js';
+export type { IAdoptionOpenReleasePullRequest } from './interfaces/i-adoption-open-release-pull-request.js';
+export type { IAdoptionReleaseState } from './interfaces/i-adoption-release-state.js';
+export type { IAdoptionReleaseStateParts } from './interfaces/i-adoption-release-state-parts.js';
+export type { IAdoptionReleaseStateRequest } from './interfaces/i-adoption-release-state-request.js';
+export { AdoptionReleaseStateService } from './services/adoption-release-state.service.js';

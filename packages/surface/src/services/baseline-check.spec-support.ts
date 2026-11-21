@@ -22,6 +22,7 @@ const executableByKind: Readonly<
   go: env.STAINLEX_TOOLCHAIN_GO ?? 'go',
   npm: 'npm',
   bash: 'bash',
+  pyright: 'pyright',
 };
 
 /**

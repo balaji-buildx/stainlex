@@ -5,6 +5,7 @@ import { hostedServiceActionInputs, type IGithubHostSettings } from '@stainlex/r
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
 import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
+import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
 import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
@@ -53,10 +54,13 @@ export class ActionInputService {
    *
    * @param environment - the process environment.
    * @returns the honoured inputs that were set, `fail_on`, `guess_config`,
-   *   `multiple_commit_messages` and `make_comment` parsed, and the
-   *   hosted-service inputs that were set.
+   *   `multiple_commit_messages` and `make_comment` parsed, and the hosted-service inputs that were
+   *   set.
    * @throws ActionInputInvalidException when `fail_on`, `guess_config`,
    *   `multiple_commit_messages` or `make_comment` has a value outside its set.
+   * @remarks
+   * Under GitLab CI an input is also read from its prefixed upper-case variable (`STAINLEX_OAS_PATH`),
+   * which is how the GitLab template passes inputs; `INPUT_*` wins when both are set.
    */
   readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
     const values = new Map<string, string>();
@@ -171,8 +175,28 @@ export class ActionInputService {
     };
   }
 
+  /**
+   * Whether the run is a GitLab CI job (`GITLAB_CI` is `true`; UNCONFIRMED, see
+   * `gitlab-ci.constant.ts`).
+   *
+   * @param environment - the process environment.
+   * @returns `true` under GitLab CI.
+   */
+  isGitlabCi(environment: NodeJS.ProcessEnv): boolean {
+    return environment[gitlabCiVariable] === 'true';
+  }
+
+  /**
+   * Reads one input: `INPUT_<NAME>`, else under GitLab CI `STAINLEX_<NAME>`. A bare name is never read:
+   * names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary project variables. An empty value is unset.
+   */
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
-    const value = environment[`INPUT_${name.toUpperCase()}`] ?? '';
+    const upperName = name.toUpperCase();
+    const inputValue = environment[`INPUT_${upperName}`] ?? '';
+    const bareValue = this.isGitlabCi(environment)
+      ? (environment[`${gitlabInputVariablePrefix}${upperName}`] ?? '')
+      : '';
+    const value = inputValue === '' ? bareValue : inputValue;
     return value === '' ? null : value;
   }
 

@@ -27,6 +27,7 @@
     "format:check": "prettier --check .",
     "seed:python": "node tools/seed-python-wheelhouse.mjs",
     "seed:go": "node tools/seed-go-modules.mjs",
+    "seed:pyright": "node tools/seed-pyright.mjs",
     "wiki:serve": "node tools/serve-wiki.js",
     "phase-gate": "python tools/check-phase-gate.py",
     "prepare": "husky"

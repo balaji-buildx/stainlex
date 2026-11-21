@@ -104,3 +104,17 @@ export interface IGoSeedPlan {
   /** The environment of every offline Go command: the file-URL proxy, no sumdb, `-mod=mod`. */
   readonly offlineEnv: ISeedEnvironment;
 }
+
+/** What `tools/seed-pyright.mjs` will do, decided without running anything. */
+export interface IPyrightSeedPlan {
+  /** The cache, `.cache/pyright/`, which npm installs into. */
+  readonly cacheDirectory: string;
+  /** The hash of the pin list; the cache is current when its marker holds this. */
+  readonly cacheKey: string;
+  /** The pinned version, such as `1.1.399`, which `pyright --version` reports. */
+  readonly version: string;
+  /** The seeded pyright's entry point, `node_modules/pyright/index.js`, a Node script. */
+  readonly entryPath: string;
+  /** The one online `npm install` of the pinned package, run in the cache. */
+  readonly installCommand: ISeedCommand;
+}

@@ -77,6 +77,7 @@ describe('ActionInputService', () => {
   it('reads make_comment as true when unset, and refuses a value that is not a boolean', () => {
     expect(service.readInputs({}).makeComment).toBe(true);
     expect(service.readInputs({ INPUT_MAKE_COMMENT: 'true' }).makeComment).toBe(true);
+    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'TRUE' }).makeComment).toBe(true);
     expect(service.readInputs({ INPUT_MAKE_COMMENT: 'false' }).makeComment).toBe(false);
     expect(() => service.readInputs({ INPUT_MAKE_COMMENT: 'sometimes' })).toThrow(
       ActionInputInvalidException,
@@ -131,5 +132,65 @@ describe('ActionInputService', () => {
     const notes = service.toInputNotes(service.readInputs({ INPUT_GUESS_CONFIG: 'true' }));
 
     expect(notes.map((note) => note.code)).toEqual(['Action/GuessConfigWithoutAssist']);
+  });
+
+  describe('under GitLab CI, where an input is the STAINLEX_-prefixed upper-case variable of its name', () => {
+    const gitlabEnvironment = { GITLAB_CI: 'true' };
+
+    it('reads the prefixed variable of every honoured input, and a prefixed hosted-service variable', () => {
+      const [hostedName] = hostedServiceActionInputs;
+
+      const inputs = service.readInputs({
+        ...gitlabEnvironment,
+        STAINLEX_OAS_PATH: 'openapi.yml',
+        STAINLEX_FAIL_ON: 'warning',
+        STAINLEX_MAKE_COMMENT: 'false',
+        [`STAINLEX_${(hostedName ?? '').toUpperCase()}`]: 'set',
+      });
+
+      expect(inputs.values.get('oas_path')).toBe('openapi.yml');
+      expect(inputs.failOn).toBe(FailOnThreshold.warning);
+      expect(inputs.makeComment).toBe(false);
+      expect(inputs.ignoredInputs).toEqual([hostedName]);
+    });
+
+    it('prefers INPUT_* when both are set, and treats an empty variable as unset', () => {
+      const inputs = service.readInputs({
+        ...gitlabEnvironment,
+        INPUT_OAS_PATH: 'from-input.yml',
+        STAINLEX_OAS_PATH: 'from-prefixed.yml',
+        STAINLEX_CONFIG_PATH: '',
+      });
+
+      expect(inputs.values.get('oas_path')).toBe('from-input.yml');
+      expect(inputs.values.has('config_path')).toBe(false);
+    });
+
+    it('reads no prefixed variable outside GitLab CI', () => {
+      const inputs = service.readInputs({
+        STAINLEX_OAS_PATH: 'openapi.yml',
+        STAINLEX_BRANCH: 'x',
+        GITLAB_CI: 'false',
+      });
+
+      expect(inputs.values.size).toBe(0);
+    });
+
+    it('never reads a bare name, so BRANCH, ORG, PROJECT or FAIL_ON cannot become an input or a Note', () => {
+      const inputs = service.readInputs({
+        ...gitlabEnvironment,
+        BRANCH: 'release',
+        ORG: 'acme',
+        PROJECT: 'api',
+        FAIL_ON: 'sometimes',
+        MAKE_COMMENT: 'maybe',
+        OAS_PATH: 'openapi.yml',
+      });
+
+      expect(inputs.values.size).toBe(0);
+      expect(inputs.ignoredInputs).toEqual([]);
+      expect(service.toInputNotes(inputs)).toEqual([]);
+      expect(inputs.failOn).toBe(FailOnThreshold.error);
+    });
   });
 });

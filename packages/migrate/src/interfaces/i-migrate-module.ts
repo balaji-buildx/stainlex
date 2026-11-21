@@ -2,6 +2,7 @@ import type { AdoptionDatePairingService } from '../services/adoption-date-pairi
 import type { AdoptionInputPinningService } from '../services/adoption-input-pinning.service.js';
 import type { AdoptionLayoutService } from '../services/adoption-layout.service.js';
 import type { AdoptionPreconditionService } from '../services/adoption-precondition.service.js';
+import type { AdoptionReleaseStateService } from '../services/adoption-release-state.service.js';
 import type { AdoptionWorkflowScanService } from '../services/adoption-workflow-scan.service.js';
 import type { AdoptionWorkspaceService } from '../services/adoption-workspace.service.js';
 import type { ExportCheckService } from '../services/export-check.service.js';
@@ -21,6 +22,8 @@ export interface IMigrateModule {
   adoptionLayoutService: AdoptionLayoutService;
   /** Checks the preconditions of a Stainless repo being adopted (`adopt` step 1). */
   adoptionPreconditionService: AdoptionPreconditionService;
+  /** Reads the release state and warns about stale release PRs of a repo being adopted (`adopt` step 7). */
+  adoptionReleaseStateService: AdoptionReleaseStateService;
   /** Finds hosted Stainless names in the custom workflows of a repo being adopted (`adopt` step 8). */
   adoptionWorkflowScanService: AdoptionWorkflowScanService;
   /** Makes `adopt`'s scratch clone, writes T1 into it and deletes it (`adopt` steps 3 and the rollback). */

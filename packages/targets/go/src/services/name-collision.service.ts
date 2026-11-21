@@ -1,16 +1,19 @@
 import {
+  type IMethodModel,
   type IModelDefinition,
   type IResourceModel,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
+import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import {
-  listBodyFields,
-  listRequestProperties,
+  listParamsFields,
+  listPathArguments,
   listWrittenMethods,
   listWrittenResources,
+  toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -98,17 +101,49 @@ export class NameCollisionService {
     ]
       .map((declared) => ({ ...declared, scope: goRootPackageScope }))
       .concat(
-        listWrittenMethods(resource.methods)
-          .filter((method) => listBodyFields(method).length > 0)
-          .flatMap((method) =>
-            paramStructService.listParamsStructNames(
-              goNamingService.toParamsTypeName(resource.name, method.name, namingContext),
-              listBodyFields(method).map(({ name }) => name),
-              context,
-              `method ${resource.name}.${method.name}`,
-            ),
-          ),
+        listWrittenMethods(resource.methods).flatMap((method) => {
+          const struct = paramStructService.buildMethodParams(resource, method, context);
+          return [
+            ...this.listMethodScopeNames(resource, method, context),
+            ...(struct === null
+              ? []
+              : paramStructService.listParamsStructNames(
+                  struct,
+                  context,
+                  `method ${resource.name}.${method.name}`,
+                )),
+          ];
+        }),
       );
+  }
+
+  /**
+   * The names a v2 method's body sees (`GoServiceRenderer`, H:volume.go:46-60@8dd4897): the receiver
+   * `r`, `ctx`, each path argument, the params argument (`body` or `query`), `opts`, the results
+   * `res` (with a response) and `err`, the local `path`, and the packages the body calls. A path
+   * parameter named like any of them would not compile, so it is refused (task 449 review, Q2).
+   */
+  private listMethodScopeNames(
+    resource: IResourceModel,
+    method: IMethodModel,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const { goNamingService, responseTypeService } = this.parts;
+    const scope = `method ${resource.name}.${method.name}`;
+    const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
+    const hasParams = listParamsFields(method).length > 0;
+    return [
+      ...goMethodScopeNames.map((name) => ({ scope, name, source: 'the method' })),
+      ...(hasResult ? [{ scope, name: 'res', source: 'the method' }] : []),
+      ...listPathArguments(method).map(({ name, wireName }) => ({
+        scope,
+        name: goNamingService.toLocalName(name, context.namingContext),
+        source: `path parameter ${wireName}`,
+      })),
+      ...(hasParams
+        ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
+        : []),
+    ];
   }
 
   /** A declared model's names, by what it is written as. */
@@ -140,8 +175,7 @@ export class NameCollisionService {
       ...(definition.wireUse === ModelWireUse.response
         ? []
         : this.parts.paramStructService.listParamsStructNames(
-            this.parts.goTypeService.toParamFormName(definition.name),
-            listRequestProperties(definition.properties).map(({ wireName }) => wireName),
+            this.parts.paramStructService.buildParamForm(definition, context),
             context,
             `${source} (its params form)`,
           )),

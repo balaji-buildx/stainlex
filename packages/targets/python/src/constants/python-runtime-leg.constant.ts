@@ -1,0 +1,21 @@
+import type { IPythonRuntimeLeg } from '../interfaces/i-python-runtime-leg.js';
+
+/**
+ * The leg the conformance driver runs on when none is named: the highest Python the seed installs,
+ * with Pydantic v2 (F22 acceptance 1, leg 1; M5 task 424).
+ */
+export const defaultPythonRuntimeLeg: IPythonRuntimeLeg = {
+  pythonVersion: '3.14',
+  pydanticMajor: 2,
+};
+
+/**
+ * The requirement each Pydantic major adds to the SDK's install, so the offline resolver cannot pick
+ * the other major from the wheelhouse, which holds both (`tools/seeds/python-wheels.txt`).
+ */
+export const pydanticMajorRequirements: Readonly<
+  Record<IPythonRuntimeLeg['pydanticMajor'], string>
+> = {
+  1: 'pydantic<2',
+  2: 'pydantic>=2',
+};

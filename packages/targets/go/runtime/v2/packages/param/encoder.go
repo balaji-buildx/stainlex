@@ -7,103 +7,106 @@ import (
 	"strings"
 	"time"
 
-	shimjson "stainlex.invalid/runtime/internal/encoding/json"
-
 	"github.com/tidwall/sjson"
+
+	shimjson "stainlex.invalid/runtime/internal/encoding/json"
 )
 
-// EncodedAsDate is not be stable and shouldn't be relied upon
+// EncodedAsDate is an [Opt] time sent as a date. It is not a stable API.
 type EncodedAsDate Opt[time.Time]
 
-// If we want to set a literal key value into JSON using sjson, we need to make sure it doesn't have
-// special characters that sjson interprets as a path.
-var EscapeSJSONKey = strings.NewReplacer("\\", "\\\\", "|", "\\|", "#", "\\#", "@", "\\@", "*", "\\*", ".", "\\.", ":", "\\:", "?", "\\?").Replace
-
-type forceOmit int
-
+// MarshalJSON writes the date in the "date" layout, or as the underlying
+// [Opt] does when it holds no time.
 func (m EncodedAsDate) MarshalJSON() ([]byte, error) {
-	underlying := Opt[time.Time](m)
-	bytes := underlying.MarshalJSONWithTimeLayout("2006-01-02")
-	if len(bytes) > 0 {
-		return bytes, nil
+	asOpt := Opt[time.Time](m)
+	if date := asOpt.MarshalJSONWithTimeLayout("date"); len(date) > 0 {
+		return date, nil
 	}
-	return underlying.MarshalJSON()
+	return asOpt.MarshalJSON()
 }
 
-// MarshalObject uses a shimmed 'encoding/json' from Go 1.24, to support the 'omitzero' tag
-//
-// Stability for the API of MarshalObject is not guaranteed.
+// EscapeSJSONKey escapes the characters sjson reads as path syntax, so a key
+// is set as it is written.
+var EscapeSJSONKey = strings.NewReplacer(
+	`\`, `\\`,
+	"|", `\|`,
+	"#", `\#`,
+	"@", `\@`,
+	"*", `\*`,
+	".", `\.`,
+	":", `\:`,
+	"?", `\?`,
+).Replace
+
+// MarshalObject encodes a param struct through the vendored encoding/json,
+// which honours `omitzero`. underlying is the struct converted to a type
+// without MarshalJSON. Its API is not stable.
 func MarshalObject[T ParamStruct](f T, underlying any) ([]byte, error) {
 	return MarshalWithExtras(f, underlying, f.extraFields())
 }
 
-// MarshalWithExtras is used to marshal a struct with additional properties.
-//
-// Stability for the API of MarshalWithExtras is not guaranteed.
+// MarshalWithExtras encodes a param struct, then sets each extra field on
+// the result, or removes it when its value is [Omit]. Its API is not stable.
 func MarshalWithExtras[T ParamStruct, R any](f T, underlying any, extras map[string]R) ([]byte, error) {
 	if f.null() {
 		return []byte("null"), nil
-	} else if len(extras) > 0 {
-		bytes, err := shimjson.Marshal(underlying)
-		if err != nil {
+	}
+	if len(extras) > 0 {
+		return marshalExtras(underlying, extras)
+	}
+	if override, overridden := f.Overrides(); overridden {
+		return shimjson.Marshal(override)
+	}
+	// The fields' own MarshalJSON output is already compact, so it is not
+	// compacted again.
+	return shimjson.Marshal(underlying, shimjson.WithSkipCompaction(true))
+}
+
+// marshalExtras encodes underlying and applies the extra fields to it. A key
+// [Omit] names is deleted as a path, and a failed delete is ignored. The
+// extra fields are applied in map order, as H applies them, so two new keys
+// can come out in either order.
+func marshalExtras[R any](underlying any, extras map[string]R) ([]byte, error) {
+	encoded, err := shimjson.Marshal(underlying)
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range extras {
+		if any(value) == Omit {
+			if deleted, deleteErr := sjson.DeleteBytes(encoded, key); deleteErr == nil {
+				encoded = deleted
+			}
+			continue
+		}
+		if encoded, err = sjson.SetBytes(encoded, EscapeSJSONKey(key), value); err != nil {
 			return nil, err
 		}
-		for k, v := range extras {
-			var a any = v
-			if a == Omit {
-				// Errors when handling ForceOmitted are ignored.
-				if b, e := sjson.DeleteBytes(bytes, k); e == nil {
-					bytes = b
-				}
-				continue
-			}
-			bytes, err = sjson.SetBytes(bytes, EscapeSJSONKey(k), v)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return bytes, nil
-	} else if ovr, ok := f.Overrides(); ok {
-		return shimjson.Marshal(ovr)
-	} else {
-		return shimjson.Marshal(underlying, shimjson.WithSkipCompaction(true))
 	}
+	return encoded, nil
 }
 
-// MarshalUnion uses a shimmed 'encoding/json' from Go 1.24, to support the 'omitzero' tag
-//
-// Stability for the API of MarshalUnion is not guaranteed.
+// MarshalUnion encodes a param union as its one set variant, through the
+// vendored encoding/json, which honours `omitzero`. With no variant set it
+// sends the union's override, or null. Its API is not stable.
 func MarshalUnion[T ParamStruct](metadata T, variants ...any) ([]byte, error) {
-	nPresent := 0
-	presentIdx := -1
-	for i, variant := range variants {
+	var set []any
+	for _, variant := range variants {
 		if !IsOmitted(variant) {
-			nPresent++
-			presentIdx = i
+			set = append(set, variant)
 		}
 	}
-	if nPresent == 0 || presentIdx == -1 {
-		if metadata.null() {
-			return []byte("null"), nil
+	switch len(set) {
+	case 0:
+		if override, overridden := metadata.Overrides(); overridden && !metadata.null() {
+			return shimjson.Marshal(override)
 		}
-		if ovr, ok := metadata.Overrides(); ok {
-			return shimjson.Marshal(ovr)
-		}
-		return []byte(`null`), nil
-	} else if nPresent > 1 {
+		return []byte("null"), nil
+	case 1:
+		return shimjson.Marshal(set[0], shimjson.WithSkipCompaction(true))
+	default:
 		return nil, &json.MarshalerError{
-			Type: typeFor[T](),
-			Err:  fmt.Errorf("expected union to have only one present variant, got %d", nPresent),
+			Type: reflect.TypeFor[T](),
+			Err:  fmt.Errorf("expected union to have only one present variant, got %d", len(set)),
 		}
 	}
-	return shimjson.Marshal(variants[presentIdx], shimjson.WithSkipCompaction(true))
-}
-
-// typeFor is shimmed from Go 1.23 "reflect" package
-func typeFor[T any]() reflect.Type {
-	var v T
-	if t := reflect.TypeOf(v); t != nil {
-		return t // optimize for T being a non-interface kind
-	}
-	return reflect.TypeOf((*T)(nil)).Elem() // only for an interface kind
 }

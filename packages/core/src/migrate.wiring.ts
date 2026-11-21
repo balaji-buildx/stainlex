@@ -29,11 +29,15 @@ export function createMigrateMethod(
 ): Pick<IStainlexCore, 'adopt' | 'migrate'> {
   const { childProcessService } = pipelineParts;
   const gitRepositoryService = new GitRepositoryService(childProcessService, 'git');
-  const migrateModule = createMigrateModule(pipelineParts.configModule, {
-    fileSystem: new NodeFileSystem(),
-    gitRepositoryService,
-    gitBranchService: new GitBranchService(childProcessService, 'git'),
-  });
+  const migrateModule = createMigrateModule(
+    pipelineParts.configModule,
+    {
+      fileSystem: new NodeFileSystem(),
+      gitRepositoryService,
+      gitBranchService: new GitBranchService(childProcessService, 'git'),
+    },
+    pipelineParts.clock,
+  );
   const migrateCommandService = new MigrateCommandService({
     adoptionInputService: new AdoptionInputService({
       buildService,

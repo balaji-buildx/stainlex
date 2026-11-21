@@ -8,6 +8,7 @@ import {
   buildModeUnusedInputReasons,
   eventPathVariable,
 } from '../constants/build-mode.constant.js';
+import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
@@ -87,14 +88,19 @@ export class BuildModeService implements IActionModeRunner {
   }
 
   /**
-   * Reads the push's head commit message from the event file.
+   * Reads the push's head commit message from the event file, or from GitLab's
+   * `CI_COMMIT_MESSAGE` where there is no event file.
    *
-   * @returns the message, or `null` when no event file is named or it has no head commit.
+   * @returns the message, or `null` when neither is set or the event has no head commit.
    */
   private async readHeadCommitMessage(environment: NodeJS.ProcessEnv): Promise<string | null> {
     const eventPath = environment[eventPathVariable] ?? '';
     if (eventPath === '') {
-      return null;
+      if (!this.actionInputService.isGitlabCi(environment)) {
+        return null;
+      }
+      const commitMessage = environment[gitlabCommitMessageVariable] ?? '';
+      return commitMessage === '' ? null : commitMessage;
     }
     const event = JSON.parse(await readFile(eventPath, 'utf8')) as IPushEvent;
     return event.head_commit?.message ?? null;

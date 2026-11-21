@@ -17,6 +17,6 @@ export interface IPreviewContext {
   outputPathByTarget: ReadonlyMap<string, string>;
   /** One commit message per SDK (`true`), or one for every SDK (`false`). */
   isCommitMessagePerTarget: boolean;
-  /** Whether `preview-comment.json` is written for the comment job (`make_comment`). */
+  /** Whether `preview-comment.json` is written: `make_comment`, and always under GitLab CI. */
   isCommentWritten: boolean;
 }

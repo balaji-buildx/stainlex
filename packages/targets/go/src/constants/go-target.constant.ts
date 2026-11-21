@@ -2,9 +2,9 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 
 /**
  * The target name the Go writer answers to under `targets` in `stainless.yml`, and names in the
- * findings it raises.
+ * findings it raises. Declared once in writer-kit, so the Go AST merge in repo reads the same name.
  */
-export const goTarget = 'go';
+export { goTarget } from '@stainlex/writer-kit';
 
 /** What opens a comment line in a generated Go file: the marker `settings.file_header` is written behind (F34). */
 export const goCommentMarker = '//';

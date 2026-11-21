@@ -1,6 +1,7 @@
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  DiagnosticsDeltaService,
   DiffReportService,
   EnvService,
   type IStainlexCore,
@@ -13,6 +14,9 @@ import { GeneratedBranchService, GitBranchService, GitRepositoryService } from '
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import type { ActionInputService } from './services/action-input.service.js';
 import { ArtefactPackService } from './services/artefact-pack.service.js';
+import { CommitMessageBlockService } from './services/commit-message-block.service.js';
+import { GitlabPreviewNoteService } from './services/gitlab-preview-note.service.js';
+import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { PreviewCommentService } from './services/preview-comment.service.js';
 import { PreviewModeService } from './services/preview-mode.service.js';
 
@@ -38,8 +42,11 @@ export function createPreviewModeRunner(
     stainlexCore,
     actionInputService,
     diffReportService,
+    gitlabPreviewNoteService: new GitlabPreviewNoteService(
+      new PreviewCommentRendererService(new CommitMessageBlockService()),
+    ),
     previewCommentService: new PreviewCommentService(
-      diagnosticJsonService,
+      new DiagnosticsDeltaService(diagnosticJsonService),
       diffReportService,
       new CommitMessageService(),
     ),

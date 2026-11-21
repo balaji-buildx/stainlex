@@ -318,7 +318,7 @@ export class IntegrationChainService {
     return mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
       onPicked: isRecordingPicks ? recordPick : null,
       resolution: {
-        resolver: this.conflictResolution.createResolver(request.target),
+        resolver: this.conflictResolution.createResolver(request.target, collector),
         collector,
       },
     });

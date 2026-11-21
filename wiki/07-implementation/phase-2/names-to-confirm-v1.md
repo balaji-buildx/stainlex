@@ -63,7 +63,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `ScenarioSelectionService` | service | 326 | none | Picks scenarios per target |
 | `goSdkDirectoryName` (`sdk-go`), `// stainlex:slot <name>`, `stainlex.invalid/runtime`, `stainlexsdk`, `StainlexClient` | constant, marker, placeholders | 326 | none | Go skeleton directory, slot marker and placeholders |
 | `pnpm check:toolchains` | command | 327 | `pnpm toolchains` | Probe the host toolchains |
-| `STAINLEX_MATRIX_PYTHON`, `STAINLEX_MATRIX_PYDANTIC`, `STAINLEX_MATRIX_GO` | env vars | 327 | `STAINLEX_PYTHON_VERSION`, `STAINLEX_PYDANTIC_MAJOR` (task 426) | Pick the matrix leg; follows `STAINLEX_MATRIX_NODE<major>` |
+| `STAINLEX_MATRIX_GO` | env var | 327 | none | Pick the Go matrix leg; follows `STAINLEX_MATRIX_NODE<major>`. The Python pair is replaced by task 426's row |
 | `tools/check-toolchains.mjs`, `tools/check-matrix.mjs`, `matrixLegs`, `IToolchainProbes`, `IMatrixLeg`, `IMatrixOutcome`, `IResolvedToolchain` | files, constant, interfaces | 327 | none | Toolchain and matrix checks |
 | `go-build-limit.mts`, `goColdBuildTimeoutMs`, `trySpawnChild`, `toExitedLaunch`, `resolveRunEnvironment` | file, constant, methods | 327 | none | Go cold-build timeout; child-process launch outcome |
 
@@ -127,6 +127,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `IPythonConformanceMethodName`, `IPythonConformanceNameMap`, `webhookUnwrapArgumentNames`, `repositoryRoot` | interfaces, constant, parameter | 424 | none | Driver name maps |
 | `driver_support.py`, `driver_sync.py` (with `DriverFault`, `PreparedCall`, `RecordingHandler`) | files, classes | 424 | none | The Python driver, split to stay under the cap |
 | `IWebhookParameterNames`, `webhookParameterNames` | interface, constant | 424 | none | Webhook argument names declared once |
+| `STAINLEX_PYTHON_VERSION`, `STAINLEX_PYDANTIC_MAJOR` (`pythonVersionVariable`, `pydanticMajorVariable`), `resolvePythonRuntimeLeg`, `PythonRuntimeLegInvalidException` (`pythonRuntimeLegInvalid`), `IPythonRuntimeLeg`, `defaultPythonRuntimeLeg`, `pydanticMajorRequirements` | env vars, constants, function, exception, interface | 426 | `STAINLEX_MATRIX_PYTHON`, `STAINLEX_MATRIX_PYDANTIC` (task 327's, unread since 424) | Pick the Python runtime leg the conformance driver and the process specs run on |
 | `ResourcePagePartsService`, `findPageParts`, `findPageRefusal`, `IResourcePageParts` | service, methods, interface | 434 | none | Page parts of a paginated method |
 | `IMethodShapeReaders` | interface | 434 | `IResourceMethodReaders` | The three shape readers a method service takes |
 | `IPythonPageScheme.itemsPosition`, `.totalPageCountField`, `findTotalPageCountField` | fields, method | 434 | none | Page-number scheme support |
@@ -242,6 +243,8 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `TypeScriptMergeGrammar`, `TreeSitterMergeGrammar`, `.merge-grammar.ts`, `IDeclarationParse`, `IDeclarationShape`, `IShapedNode` | classes, file suffix, interfaces | 561 | none | The TypeScript grammar of the AST merge and the web-tree-sitter base |
 | `ConflictResolutionService.createResolver`, `IConflictResolver` (`canResolve`, `resolve`), `IConflictedFile`, `IMergeGrammarSource`, `mergeGrammarSources` | service, interfaces, constant | 561 | `AstConflictResolverService` | The AST merge as the cherry-pick's resolver, and the grammar list |
 | `GitConflictService` (`listUnmergedPaths`, `settle`), `ICherryPickRequest`, `IConflictedPick`, `IQueuePickOptions`, `ICherryPickOutcome.resolvedPaths`, `IQueuePickOutcome.resolvedPaths`, `ICherryPickOutcome.notes`, `IQueuePickOptions.resolution`, `IQueueConflictResolution` (`resolver`, `collector`), `IConflictResolution` (`mergedByPath`, `notes`), `MergeChainService.recordLanded` | service, interfaces, fields | 561 | none | Reading and staging a pick's unmerged files |
+| `IGoMergeScope` (`checkout`, `target`, `notes`, `collector`), `ConflictResolutionService.mergeGoFiles` | interface, method | 561-Go | `IGoMergeContext` | The Go merge of one pick's Go files, and where its diagnostics go |
+| `goTarget` moved to writer-kit (`go-target.constant.ts`), re-exported by the Go target; `ConflictResolutionService.createResolver(target, collector)` | constant, method signature | 561-Go | keep `goTarget` in `targets/go` and compare to a literal in repo | One source for the Go target name, which repo needs and cannot import from the Go target; the run's collector passed to `createResolver` (Warnings at once) and to `IQueueConflictResolution.collector` (notes on landing), deliberately |
 
 ## M7 (tasks 600–660)
 

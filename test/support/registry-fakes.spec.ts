@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -11,7 +11,7 @@ import { startFakeNpmRegistry } from './fake-npm-registry.mts';
 import { startFakePypiIndex } from './fake-pypi-index.mts';
 import { addGoModuleFromTag, startFakeGoProxy } from './go-proxy-from-tag.mts';
 import type { IFakeRegistry } from './interfaces/i-registry-fakes.js';
-import { runGit, runTool } from './registry-tool-runner.mts';
+import { findNpmCli, runGit, runTool } from './registry-tool-runner.mts';
 import { buildStoredZip } from './stored-zip.mts';
 
 /**
@@ -33,25 +33,6 @@ let workRoot = '';
 function track<TFake extends IFakeRegistry>(fake: TFake): TFake {
   stopFns.push(() => fake.stop());
   return fake;
-}
-
-/**
- * Finds npm's CLI script beside the Node that runs the spec, so npm runs through `process.execPath`
- * with no shell: Windows installs `npm` as a `.cmd` file, which the process runner never starts.
- *
- * @returns the absolute path of `npm-cli.js`.
- */
-function findNpmCli(): string {
-  const nodeDirectory = dirname(process.execPath);
-  const candidates = [
-    join(nodeDirectory, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    join(nodeDirectory, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ];
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (found === undefined) {
-    throw new Error(`npm-cli.js is in none of: ${candidates.join(', ')}`);
-  }
-  return found;
 }
 
 beforeAll(() => {

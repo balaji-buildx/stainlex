@@ -11,7 +11,12 @@ import { EnvService } from './env.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
 const suffix = process.platform === 'win32' ? '.exe' : '';
-const externalKinds = [ToolchainKind.python, ToolchainKind.uv, ToolchainKind.go] as const;
+const externalKinds = [
+  ToolchainKind.python,
+  ToolchainKind.uv,
+  ToolchainKind.go,
+  ToolchainKind.pyright,
+] as const;
 /** Writes an executable file and returns its path. */
 function writeExecutable(directory: string, name: string): string {
   const path = join(directory, `${name}${suffix}`);
@@ -75,6 +80,21 @@ describe('ToolchainService', () => {
       expect(resolveMissing).not.toThrow('ENOENT');
     },
   );
+
+  it('names pyright, its variable and where to get it when it is missing (M5 task 427)', () => {
+    expect(() => toolchainService.resolve(ToolchainKind.pyright)).toThrow(
+      'pyright was not found. Set STAINLEX_TOOLCHAIN_PYRIGHT to its executable or put it on PATH. Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
+    );
+  });
+
+  it('resolves pyright to the Node script the variable names, as the npm package installs it', () => {
+    const entry = join(binDirectory, 'index.js');
+    writeFileSync(entry, '#!/usr/bin/env node\n');
+    chmodSync(entry, 0o755);
+    vi.stubEnv('STAINLEX_TOOLCHAIN_PYRIGHT', entry);
+
+    expect(toolchainService.resolve(ToolchainKind.pyright)).toBe(entry);
+  });
 
   it('a set variable that names nothing is reported even when PATH has the tool', () => {
     writeExecutable(binDirectory, 'go');

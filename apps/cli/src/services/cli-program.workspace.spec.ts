@@ -270,6 +270,8 @@ describe('stainlex lint --watch', () => {
       migrate: unused,
       adopt: unused,
       releaseStatus: unused,
+      preview: unused,
+      watchPreview: unused,
       watchLint: async (_request, onOutcome, onFault, signal): Promise<void> => {
         watchCalls.push(signal);
         fixFlags.push(false);
@@ -408,7 +410,7 @@ describe('stainlex lint --watch', () => {
       );
 
       expect(run.exitCode).toBe(ExitCode.usage);
-      expect(run.stderr).toContain('lint --watch only');
+      expect(run.stderr).toContain('lint --watch and preview --watch only');
       expect(watchCalls).toEqual([]);
     },
   );
