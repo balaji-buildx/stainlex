@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
   changelogFileName,
+  type IBreakingChangeAcknowledgement,
   type IReleaseConfig,
   type IReleasePullRequestSource,
   releaseBranchChangesInfix,
@@ -40,8 +41,11 @@ import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js'
  *   plan read: a commit on top of the branch, never a force-push (P5). A branch that moved meanwhile
  *   raises `Release/HeadBranchMoved` (Error) and the PR is left as it is (task 591 ruling,
  *   2026-11-14).
- * - **Breaks.** The PR lists no detected breaks: F41's findings live in the API repository's build,
- *   not in the SDK repository this runs in (owned by task 578).
+ * - **Breaks.** `IReleaseBreakFinder` finds them from the surface at the manifest version's tag
+ *   against `next` (a squash merge leaves the tag's tree as released), with the config's ignore
+ *   rules, and they are passed to the plan as `source.breaks`. A target with no surface reader
+ *   raises `Breaking/DetectionNotRun` (Warning) instead of a silent empty list. The detection is
+ *   task 578's; until it merges and is bound, every run raises that Warning.
  */
 export class ReleasePullRequestUpdateService {
   /**
@@ -61,8 +65,17 @@ export class ReleasePullRequestUpdateService {
    */
   async updatePullRequest(context: IReleaseRunContext): Promise<void> {
     const { repositoryPath, collector, host } = context;
-    await this.parts.gitRepositoryService.fetch(repositoryPath, productionRemote);
-    const source = await this.readSource(context);
+    const { gitRepositoryService } = this.parts;
+    await gitRepositoryService.fetch(repositoryPath, productionRemote);
+    const remoteRef = `refs/remotes/${productionRemote}/`;
+    const [sourceCommit, releaseCommit] = await Promise.all([
+      gitRepositoryService.resolveRevision(repositoryPath, `${remoteRef}${releaseSourceBranch}`),
+      gitRepositoryService.resolveRevision(
+        repositoryPath,
+        `${remoteRef}${context.target.releaseBranch}`,
+      ),
+    ]);
+    const source = await this.readSource(context, sourceCommit, releaseCommit);
     const service = new ReleasePullRequestService(host, this.parts.releasePullRequestParts);
     const plan = await service.planPullRequest(source, collector);
     if (plan === null) {
@@ -71,6 +84,7 @@ export class ReleasePullRequestUpdateService {
     const outcome = await this.parts.branchFilesService.pushFiles({
       repositoryPath,
       sourceCommit: source.sourceCommit,
+      baseCommit: releaseCommit,
       headBranch: plan.draft.head,
       files: plan.files,
       message: { text: plan.draft.title, trailers: [] },
@@ -93,30 +107,34 @@ export class ReleasePullRequestUpdateService {
    * Reads what the release PR is derived from.
    *
    * @param context - the run's context.
+   * @param sourceCommit - `next`'s tip as fetched.
+   * @param releaseCommit - the release branch's tip as fetched, which the release files are read at
+   *   and the head branch is made to contain.
    * @returns the release files, `next`'s tip, the commits on `next` since the last release and the
    *   branches.
    */
-  private async readSource(context: IReleaseRunContext): Promise<IReleasePullRequestSource> {
+  private async readSource(
+    context: IReleaseRunContext,
+    sourceCommit: string,
+    releaseCommit: string,
+  ): Promise<IReleasePullRequestSource> {
     const { repositoryPath, target } = context;
-    const sourceCommit = await this.parts.gitRepositoryService.resolveRevision(
-      repositoryPath,
-      `refs/remotes/${productionRemote}/${releaseSourceBranch}`,
-    );
-    const files = await this.readReleaseBranchFiles(context);
+    const files = await this.readReleaseBranchFiles(context, releaseCommit);
     const remoteBranches = await this.parts.branchFilesService.listRemoteBranches(repositoryPath);
+    const releaseTag = this.formatReleaseTag(files);
     return {
       config: files.config,
       manifest: files.manifest,
       sourceCommit,
       commits:
-        files.currentVersion === null
+        releaseTag === null
           ? []
           : await this.parts.conventionalCommitService.listCommitsSince(
               repositoryPath,
               sourceCommit,
-              await this.resolveRangeStart(context, files, remoteBranches),
+              await this.resolveRangeStart(context, files, remoteBranches, sourceCommit),
             ),
-      breaks: [],
+      breaks: await this.findBreaks(context, releaseTag, sourceCommit),
       releaseBranch: target.releaseBranch,
       remoteBranches,
       reviewers: target.reviewers,
@@ -127,14 +145,17 @@ export class ReleasePullRequestUpdateService {
   }
 
   /**
-   * Reads the config, the manifest and `CHANGELOG.md` from the release branch.
+   * Reads the config, the manifest and `CHANGELOG.md` from the release branch, at the tip the run
+   * pinned.
    *
    * @throws ReleaseFileInvalidException when the branch has no config, or it or the manifest is
    *   invalid.
    */
-  private async readReleaseBranchFiles(context: IReleaseRunContext): Promise<IReleaseBranchFiles> {
+  private async readReleaseBranchFiles(
+    context: IReleaseRunContext,
+    releaseRef: string,
+  ): Promise<IReleaseBranchFiles> {
     const { repositoryPath, target, collector } = context;
-    const releaseRef = `refs/remotes/${productionRemote}/${target.releaseBranch}`;
     const { history } = this.parts.gitRepositoryService;
     const configText = await history.readFileAt(repositoryPath, releaseRef, releaseConfigFileName);
     if (configText === null) {
@@ -160,39 +181,117 @@ export class ReleasePullRequestUpdateService {
   }
 
   /**
+   * Asks the break finder for the breaks since the last release.
+   *
+   * @param context - the run's context: the repository, the target and the collector.
+   * @param releaseTag - the manifest version's tag, the surface's base; `null` before a first release.
+   * @param sourceCommit - `next`'s tip, the surface's head.
+   * @returns the breaks; empty, with `Breaking/DetectionNotRun` (Warning) naming the target, when the
+   *   target has no surface reader, so an undetected break is never reported as none (F41).
+   */
+  private async findBreaks(
+    context: IReleaseRunContext,
+    releaseTag: string | null,
+    sourceCommit: string,
+  ): Promise<readonly IBreakingChangeAcknowledgement[]> {
+    const { repositoryPath, target, collector } = context;
+    const breaks = await this.parts.releaseBreakFinder.findBreaks({
+      repositoryPath,
+      baseRevision: releaseTag,
+      headRevision: sourceCommit,
+      target,
+    });
+    if (breaks !== null) {
+      return breaks;
+    }
+    collector.add({
+      code: 'Breaking/DetectionNotRun',
+      severity: DiagnosticSeverity.warning,
+      message: `Breaking-change detection did not run for the ${target.name} target: it has no surface reader, so the release PR lists no breaks and its version is not bumped for any.`,
+      location: { spec: null, config: null, surface: null },
+      target: target.name,
+      fix: `Check the ${target.name} SDK's public API changes since the last release by hand, and set a major version in the release PR title if one breaks.`,
+    });
+    return [];
+  }
+
+  /**
+   * Names the tag of the manifest's version, as `include-v-in-tag` writes it.
+   *
+   * @param files - the release files.
+   * @returns the tag, such as `v1.3.0`, or `null` when the manifest holds no version.
+   */
+  private formatReleaseTag(files: IReleaseBranchFiles): string | null {
+    const prefix = files.config.includeVInTag ? releaseTagPrefix : '';
+    return files.currentVersion === null ? null : `${prefix}${files.currentVersion}`;
+  }
+
+  /**
    * Picks where the commits since the last release start.
    *
    * @param context - the run's context.
    * @param files - the release files, with the manifest's version set.
    * @param remoteBranches - the remote's branches, where the released PR's head may still be.
+   * @param sourceCommit - `next`'s tip, which the recorded commit must be in.
    * @returns the revision the list starts after: the `next` commit the merged release PR of the
    *   manifest's version was planned from, as its body records, so a squash merge (whose tag `next`
    *   never contains) and a merge commit list the same commits. Without that record, the release
-   *   tag, with `Release/PlannedFromCommitMissing` (Warning). A stainlex mechanism, UNCONFIRMED
-   *   against Stainless (task 591 fix round 1, coordinator ruling, 2026-11-16).
+   *   tag, with `Release/PlannedFromCommitMissing` (Warning); with a record the clone lacks or `next`
+   *   does not contain (a rewritten `next`), the tag too, with `Release/PlannedFromCommitUnreachable`
+   *   (Warning). A stainlex mechanism, UNCONFIRMED against Stainless (task 591 fix rounds 1 and 2).
    */
   private async resolveRangeStart(
     context: IReleaseRunContext,
     files: IReleaseBranchFiles,
     remoteBranches: readonly string[],
+    sourceCommit: string,
   ): Promise<string> {
     const version = files.currentVersion ?? '';
-    const tag = `${files.config.includeVInTag ? releaseTagPrefix : ''}${version}`;
+    const tag = this.formatReleaseTag(files) ?? '';
     const released = await this.findReleasedRequest(context, files, remoteBranches);
     const { titles } = this.parts.releasePullRequestParts;
     const plannedFrom = released === null ? null : titles.readPlannedFromCommit(released.body);
-    if (plannedFrom !== null) {
+    if (plannedFrom === null) {
+      context.collector.add({
+        code: 'Release/PlannedFromCommitMissing',
+        severity: DiagnosticSeverity.warning,
+        message: `No merged release PR for ${version} records the ${releaseSourceBranch} commit it was planned from, so the commits are listed from the tag ${tag}; if that release was squash-merged, ${releaseSourceBranch} does not contain the tag and released commits are listed again.`,
+        location: { spec: null, config: null, surface: null },
+        target: null,
+        fix: "Check the release PR's changelog; every release PR stainlex opens records the commit, so the next release starts from it.",
+      });
+      return tag;
+    }
+    if (await this.isOnSource(context.repositoryPath, plannedFrom, sourceCommit)) {
       return plannedFrom;
     }
     context.collector.add({
-      code: 'Release/PlannedFromCommitMissing',
+      code: 'Release/PlannedFromCommitUnreachable',
       severity: DiagnosticSeverity.warning,
-      message: `No merged release PR for ${version} records the ${releaseSourceBranch} commit it was planned from, so the commits are listed from the tag ${tag}; if that release was squash-merged, ${releaseSourceBranch} does not contain the tag and released commits are listed again.`,
+      message: `The merged release PR for ${version} records ${plannedFrom} as the ${releaseSourceBranch} commit it was planned from, but ${releaseSourceBranch} does not contain it (it was rewritten, or the commit is gone), so the commits are listed from the tag ${tag}; released commits may be listed again.`,
       location: { spec: null, config: null, surface: null },
       target: null,
-      fix: "Check the release PR's changelog; every release PR stainlex opens records the commit, so the next release starts from it.",
+      fix: `Check the release PR's changelog; ${releaseSourceBranch} should only ever fast-forward.`,
     });
     return tag;
+  }
+
+  /**
+   * Tells whether the clone holds a commit and `next`'s tip contains it.
+   *
+   * @param repositoryPath - the clone.
+   * @param commit - the recorded commit, a 40-hex sha.
+   * @param sourceCommit - `next`'s tip.
+   * @returns `false` when the commit is missing from the clone or not an ancestor of the tip.
+   */
+  private async isOnSource(
+    repositoryPath: string,
+    commit: string,
+    sourceCommit: string,
+  ): Promise<boolean> {
+    const branches = this.parts.gitBranchService;
+    const isHeld = (await branches.findTip(repositoryPath, commit)) !== null;
+    return isHeld && branches.isAncestor(repositoryPath, commit, sourceCommit);
   }
 
   /**

@@ -52,7 +52,7 @@ describe('BranchFilesService', () => {
       ['README.md', 'readme\n'],
     ]);
     git(maintainer, ['remote', 'add', 'origin', remote]);
-    git(maintainer, ['push', '--quiet', 'origin', 'next']);
+    git(maintainer, ['push', '--quiet', 'origin', 'next', 'next:main']);
     git(scratchDirectory, [
       'clone',
       '--quiet',
@@ -65,10 +65,11 @@ describe('BranchFilesService', () => {
   });
 
   function request(version: string): IBranchFilesRequest {
-    git(workspace, ['fetch', '--quiet', 'origin']);
+    git(workspace, ['fetch', '--quiet', '--prune', 'origin']);
     return {
       repositoryPath: workspace,
       sourceCommit: git(workspace, ['rev-parse', 'refs/remotes/origin/next']),
+      baseCommit: git(workspace, ['rev-parse', 'refs/remotes/origin/main']),
       headBranch,
       files: [
         { path: 'CHANGELOG.md', content: `# Changelog\n\n## ${version}\n` },
@@ -119,6 +120,41 @@ describe('BranchFilesService', () => {
     expect(readRemote('src/version.ts')).toBe("export const VERSION = '0.3.0';");
   });
 
+  it.each([
+    ['kept', false],
+    ['deleted', true],
+  ])(
+    'contains the base branch after a squash merge, so the next head merges cleanly, with the head branch %s',
+    async (_case, isHeadDeleted) => {
+      commitFiles(maintainer, [['src/feature.ts', 'feature v1\n']], 'feat: a feature');
+      git(maintainer, ['push', '--quiet', 'origin', 'next']);
+      const first = await service.pushFiles(request('0.2.0'));
+      const squash = git(remote, [
+        'commit-tree',
+        `${String(first.commit)}^{tree}`,
+        '-p',
+        'refs/heads/main',
+        '-m',
+        'release: 0.2.0 (#1)',
+      ]);
+      git(remote, ['update-ref', 'refs/heads/main', squash]);
+      if (isHeadDeleted) {
+        git(remote, ['update-ref', '-d', `refs/heads/${headBranch}`]);
+      }
+      commitFiles(maintainer, [['src/feature.ts', 'feature v2\n']], 'fix: mend the feature');
+      git(maintainer, ['push', '--quiet', 'origin', 'next']);
+
+      const second = await service.pushFiles(request('0.2.1'));
+
+      expect(second.isRejected).toBe(false);
+      git(remote, ['merge-base', '--is-ancestor', squash, `refs/heads/${headBranch}`]);
+      const merged = git(remote, ['merge-tree', '--write-tree', 'main', headBranch]);
+      expect(merged).toBe(git(remote, ['rev-parse', `${headBranch}^{tree}`]));
+      expect(readRemote('src/feature.ts')).toBe('feature v2');
+      expect(readRemote('src/version.ts')).toBe("export const VERSION = '0.2.1';");
+    },
+  );
+
   it('reports a head branch that moved before the push and never forces it', async () => {
     await service.pushFiles(request('0.2.0'));
     const racing = new RacingProcessRunner(() => {
@@ -142,6 +178,6 @@ describe('BranchFilesService', () => {
     await service.pushFiles(request('0.2.0'));
     git(workspace, ['fetch', '--quiet', 'origin']);
 
-    expect(await service.listRemoteBranches(workspace)).toEqual(['next', headBranch]);
+    expect(await service.listRemoteBranches(workspace)).toEqual(['main', 'next', headBranch]);
   });
 });

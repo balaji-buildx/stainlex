@@ -25,7 +25,7 @@
 #
 # UNCONFIRMED, none of this is a pinned read of GitHub's docs: the `on` keys and the `pull_request`
 # activity types (including which types run when none are listed), the `permissions` names, the
-# `concurrency` key and its pending-run behaviour, the `github.*` expressions, the `actions/checkout` version and its `repository`,
+# `concurrency` key at job level, `cancel-in-progress` and `queue`, the `github.*` expressions, the `actions/checkout` version and its `repository`,
 # `path`, `token` and `fetch-depth` inputs, and the `<owner>/<repository>/release@<ref>` form of
 # `uses:`. Replace `<owner>/<repository>` and `<ref>` with where you publish the action. The event
 # fields the job condition reads (`changes.title`, `pull_request.head.ref`, `pull_request.merged`)
@@ -45,13 +45,6 @@ permissions:
   contents: write
   pull-requests: write
 
-# Two groups: a merged release PR's publish run never waits in the same group as the runs that keep
-# the PR current, so a later push or edit cannot displace it while it is pending. A pending
-# keep-current run that is displaced loses nothing: the next one recomputes from `next`. That a
-# group keeps at most one pending run is UNCONFIRMED, not a pinned read.
-concurrency:
-  group: stainlex-release-${{ github.event.action == 'closed' && 'publish' || 'update' }}
-
 jobs:
   release:
     if: >-
@@ -59,6 +52,16 @@ jobs:
       (startsWith(github.event.pull_request.head.ref, 'release-please--branches--') &&
       (github.event.action == 'closed' && github.event.pull_request.merged ||
       github.event.action == 'edited' && github.event.changes.title))
+    # Two groups, set on the job so a run its condition skips (any other PR's `edited` or `closed`)
+    # never joins either. Only a merged release PR joins `publish`, so nothing else can displace a
+    # pending publish run, and `queue: max` keeps every pending run instead of the one a group holds
+    # by default, as 589's push workflow does (reviewer's unpinned source: GitHub changelog
+    # 2026-05-07, "concurrency groups now allow larger queues"; UNCONFIRMED, as are its ceiling and
+    # order, and that a skipped job never joins its group).
+    concurrency:
+      group: stainlex-release-${{ (github.event.action == 'closed' && github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'release-please--branches--')) && 'publish' || 'update' }}
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

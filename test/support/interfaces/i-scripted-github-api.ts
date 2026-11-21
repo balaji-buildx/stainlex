@@ -121,10 +121,12 @@ export interface IGithubPull {
   readonly active_lock_reason: null;
   readonly created_at: string;
   readonly updated_at: string;
-  readonly closed_at: null;
-  /** When the pull request was merged, or `null`; `mergePull` sets it. */
+  /** When it was closed, or `null` while open. */
+  closed_at: string | null;
+  /** When it was merged, or `null`. */
   merged_at: string | null;
-  readonly merge_commit_sha: null;
+  /** The commit the merge made on the base branch, or `null` until it merged. */
+  merge_commit_sha: string | null;
   readonly assignee: null;
   readonly assignees: readonly IGithubUser[];
   readonly requested_reviewers: IGithubUser[];
@@ -135,7 +137,6 @@ export interface IGithubPull {
   readonly author_association: string;
   readonly auto_merge: null;
   readonly draft: boolean;
-  /** Whether it was merged; `mergePull` sets it. */
   merged: boolean;
   readonly mergeable: null;
   readonly rebaseable: null;
@@ -313,15 +314,16 @@ export interface IScriptedGithubApi {
   trackBranchTips(resolveTip: (branch: string) => string): void;
   /** The repository's pull requests, as the fake holds them. */
   listPulls(owner: string, repo: string): readonly IGithubPull[];
-  /**
-   * Marks a pull request merged, as GitHub's merge button would: `closed`, `merged` and a merge time.
-   * A test control, not an API route; its head keeps the tip it had.
-   */
-  mergePull(owner: string, repo: string, pullNumber: number): void;
   /** The comments on one issue or pull request. */
   listComments(owner: string, repo: string, issueNumber: number): readonly IGithubIssueComment[];
   /** The repository's releases. */
   listReleases(owner: string, repo: string): readonly IGithubRelease[];
+  /**
+   * Merges an open pull request as a person would on the web: it becomes `closed`, `merged`, with
+   * its merge time and the merge commit the caller names, which
+   * `repos/list-pull-requests-associated-with-commit` then finds it by.
+   */
+  mergePull(owner: string, repo: string, pullNumber: number, mergeCommitSha: string): void;
   /**
    * Closes the server on every path, drops open connections, then fails loudly when any request
    * reached no route. Safe to call more than once.

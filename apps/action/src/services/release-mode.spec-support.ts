@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { IBreakingChangeAcknowledgement } from '@stainlex/release';
 import { GithubGitHost } from '@stainlex/repo';
 
 import { GithubFakeClient } from '../../../../test/support/github-fake-client.mjs';
@@ -14,6 +15,7 @@ import { createReleaseModeParts } from '../action.module.js';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { apiUrlVariable, repositoryVariable } from '../constants/sync-mode.constant.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
+import type { IReleaseBreakScope } from '../interfaces/i-release-break-scope.js';
 import type { IReleaseEvent } from '../interfaces/i-release-event.js';
 import { ActionInputService } from './action-input.service.js';
 import { ReleaseModeService } from './release-mode.service.js';
@@ -67,6 +69,10 @@ export class ReleaseModeFixture {
   /** The scripted GitHub API; set by `start()`. */
   api!: IScriptedGithubApi;
   readonly fake = new GithubFakeClient();
+  /** What the stub break finder was asked, in call order. */
+  readonly breakScopes: IReleaseBreakScope[] = [];
+  /** What the stub break finder answers; none unless a test sets them. */
+  breaks: IBreakingChangeAcknowledgement[] | null = [];
   private eventCount = 0;
 
   /** Creates the remote, the clone, the config, the API and the service. */
@@ -81,8 +87,16 @@ export class ReleaseModeFixture {
     assertLoopbackBaseUrl(this.api.origin);
     this.environment = { [repositoryVariable]: 'o/r', [apiUrlVariable]: this.api.origin };
     const parts = createReleaseModeParts(new ActionInputService(), this.workspace);
+    this.breakScopes.length = 0;
+    this.breaks = [];
     this.service = new ReleaseModeService({
       ...parts,
+      releaseBreakFinder: {
+        findBreaks: (scope): Promise<readonly IBreakingChangeAcknowledgement[] | null> => {
+          this.breakScopes.push(scope);
+          return Promise.resolve(this.breaks);
+        },
+      },
       createHost: (settings): GithubGitHost =>
         new GithubGitHost({ ...settings, uploadBaseUrl: this.api.origin }),
     });
@@ -170,6 +184,28 @@ export class ReleaseModeFixture {
     git(this.seed, ['commit', '--quiet', '-m', 'release: 1.3.0 (#1)']);
     git(this.seed, ['push', '--quiet', this.remote, 'main']);
     return git(this.seed, ['rev-parse', 'HEAD']);
+  }
+
+  /**
+   * Deletes the release PR's head branch on the remote, as GitHub's auto-delete does after a merge,
+   * and the workspace's remote-tracking copy, so the next run sees no head branch.
+   */
+  deleteReleaseHead(): void {
+    git(this.remote, ['update-ref', '-d', `refs/heads/${releaseHead}`]);
+    git(this.workspace, ['update-ref', '-d', `refs/remotes/origin/${releaseHead}`]);
+  }
+
+  /**
+   * Tells how the release PR would merge now: whether the head branch contains the remote's `main`
+   * and whether `git merge-tree` merges it with no conflict (the helper fails on one), to the head's
+   * own tree.
+   *
+   * @returns whether the merge is clean and lands exactly the head branch's tree.
+   */
+  isReleasePullRequestMergeable(): boolean {
+    git(this.remote, ['merge-base', '--is-ancestor', 'main', releaseHead]);
+    const merged = git(this.remote, ['merge-tree', '--write-tree', 'main', releaseHead]);
+    return merged === git(this.remote, ['rev-parse', `${releaseHead}^{tree}`]);
   }
 
   private createRepositories(): void {

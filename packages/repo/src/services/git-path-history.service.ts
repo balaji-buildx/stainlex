@@ -1,10 +1,19 @@
 import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { ICommitWindow } from '../interfaces/i-commit-window.js';
 import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
 import type { GitCommandService } from './git-command.service.js';
+
+/** The tree modes of a regular file, plain or executable; a symlink (`120000`) or gitlink is neither. */
+const regularFileModes: readonly string[] = ['100644', '100755'];
+
+/** The one path a byte read checks a blob out to, inside its own temporary directory. */
+const exportedFileName = 'blob';
 
 /** One `git log` line: the hash, the committer seconds and the parents, separated by tabs. */
 const datedCommitFormat = '--format=%H%x09%ct%x09%P';
@@ -112,6 +121,84 @@ export class GitPathHistoryService {
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     const [, type, objectId] = outcome.stdout.trim().split(/\s+/);
     return type === 'blob' && objectId !== undefined ? objectId : null;
+  }
+
+  /**
+   * Reads a regular file's exact bytes from a revision's tree, never from the working tree.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the commit, tag or branch whose tree is read.
+   * @param filePath - the file's POSIX path from the repository root.
+   * @returns the bytes, or `null` when the tree holds no regular file there: no entry, a directory,
+   *   a symlink or a gitlink. A path through a symlinked directory has no entry, so nothing outside
+   *   the tree is ever read.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run, or the bytes written differ from the
+   *   blob (a checkout filter rewrote them).
+   * @remarks
+   * Process output is text, so the blob is checked out of a throw-away index into a temporary
+   * directory and read back as bytes; the checkout, its index and `HEAD` are never touched. The
+   * bytes are checked against the blob's id, so a filter (an in-tree `.gitattributes`) can never
+   * change them unnoticed.
+   */
+  async readFileBytesAt(
+    repositoryPath: string,
+    revision: string,
+    filePath: string,
+  ): Promise<Buffer | null> {
+    const commit = await this.resolveCommit(repositoryPath, revision);
+    const listArguments = ['ls-tree', commit, '--', filePath];
+    const environment = this.pinRead(repositoryPath);
+    const listing = await this.commands.runGit(repositoryPath, listArguments, environment);
+    this.commands.assertSucceeded(repositoryPath, listArguments, listing);
+    const [mode = '', type, objectId = ''] = listing.stdout.trim().split(/\s+/);
+    if (type !== 'blob' || !regularFileModes.includes(mode)) {
+      return null;
+    }
+    const bytes = await this.exportBlob(repositoryPath, `${mode},${objectId}`, environment);
+    if (this.computeBlobId(bytes) !== objectId) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        listArguments,
+        `the bytes checked out for ${filePath} differ from its blob ${objectId}`,
+      );
+    }
+    return bytes;
+  }
+
+  /**
+   * Checks one blob out of a throw-away index into a temporary directory and reads its bytes.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param modeAndBlob - the entry's mode and blob id, as `<mode>,<blob>`.
+   * @param environment - the read's pinned environment.
+   * @returns the bytes git wrote.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  private async exportBlob(
+    repositoryPath: string,
+    modeAndBlob: string,
+    environment: Readonly<Record<string, string>>,
+  ): Promise<Buffer> {
+    const exportDirectory = await mkdtemp(join(tmpdir(), 'stainlex-blob-export-'));
+    try {
+      const exportEnvironment = { ...environment, GIT_INDEX_FILE: join(exportDirectory, 'index') };
+      const cacheInfo = `${modeAndBlob},${exportedFileName}`;
+      await this.commands.runSucceeding(
+        repositoryPath,
+        ['update-index', '--add', '--cacheinfo', cacheInfo],
+        exportEnvironment,
+      );
+      const prefix = `${join(exportDirectory, 'out')}/`;
+      await this.commands.runSucceeding(
+        repositoryPath,
+        ['checkout-index', `--prefix=${prefix}`, '--', exportedFileName],
+        exportEnvironment,
+      );
+      return await readFile(join(exportDirectory, 'out', exportedFileName));
+    } finally {
+      await rm(exportDirectory, { recursive: true, force: true });
+    }
   }
 
   /**

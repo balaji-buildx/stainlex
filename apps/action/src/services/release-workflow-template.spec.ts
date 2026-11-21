@@ -22,11 +22,18 @@ describe('the release workflow template', () => {
     });
   });
 
-  it('can write contents and pull requests, and queues publishing apart from keeping the PR current', () => {
+  it('can write contents and pull requests, and lets only a merged release PR join the publish group, on the job', () => {
     expect(workflow.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
-    expect(workflow.concurrency).toEqual({
-      group: `stainlex-release-\${{ github.event.action == 'closed' && 'publish' || 'update' }}`,
-    });
+    expect(workflow.concurrency).toBeUndefined();
+    const concurrency = workflow.jobs.release?.concurrency;
+    expect(concurrency).toMatchObject({ 'cancel-in-progress': false, queue: 'max' });
+    const publishCondition = (concurrency?.group ?? '').split("&& 'publish'")[0] ?? '';
+    expect(publishCondition).toContain("github.event.action == 'closed'");
+    expect(publishCondition).toContain('github.event.pull_request.merged');
+    expect(publishCondition).toContain(
+      "startsWith(github.event.pull_request.head.ref, 'release-please--branches--')",
+    );
+    expect(concurrency?.group).toMatch(/^stainlex-release-\$\{\{ .*'publish' \|\| 'update' \}\}$/);
   });
 
   it('gates pull request runs on the release head branch, a merge or a title edit', () => {

@@ -98,18 +98,26 @@ export function createReleaseModeParts(
   const yamlSourceService = new YamlSourceService();
   const releaseJsonService = new ReleaseJsonService();
   const versions = new VersionRulesService();
+  const gitRepositoryService = new GitRepositoryService(childProcessService, gitExecutable);
   return {
     repositoryPath,
     actionInputService,
-    releaseTargetService: new ReleaseTargetService(createConfigModule(yamlSourceService)),
+    releaseTargetService: new ReleaseTargetService(
+      createConfigModule(yamlSourceService),
+      gitRepositoryService.pathHistory,
+    ),
     diagnosticsModule: createDiagnosticsModule(),
-    gitRepositoryService: new GitRepositoryService(childProcessService, gitExecutable),
+    gitRepositoryService,
+    gitBranchService: new GitBranchService(childProcessService, gitExecutable),
     branchFilesService: new BranchFilesService(childProcessService, gitExecutable),
     gitTagService: new GitTagService(childProcessService, gitExecutable),
     conventionalCommitService: new ConventionalCommitService(
       new GitCommitReaderService(childProcessService, gitExecutable),
     ),
     releaseConfigService: new ReleaseConfigService(releaseJsonService, yamlSourceService),
+    // No surface reader is bound until task 578's ReleaseBreakDetectionService merges and is wired
+    // here, so detection does not run and every run raises Breaking/DetectionNotRun.
+    releaseBreakFinder: { findBreaks: () => Promise.resolve(null) },
     releasePullRequestParts: {
       versions,
       changelog: new ChangelogWriterService(new SystemClock()),

@@ -6,6 +6,7 @@ import type {
 } from '@stainlex/release';
 import type {
   BranchFilesService,
+  GitBranchService,
   GitRepositoryService,
   GitTagService,
   IGithubHostSettings,
@@ -13,6 +14,7 @@ import type {
 
 import type { ActionInputService } from '../services/action-input.service.js';
 import type { ReleaseTargetService } from '../services/release-target.service.js';
+import type { IReleaseBreakFinder } from './i-release-break-finder.js';
 import type { IReleaseForgeHost } from './i-release-forge-host.js';
 
 /** What release mode runs: the action's inputs, the config, git, the forge and the release rules. */
@@ -27,6 +29,8 @@ export interface IReleaseModeParts {
   readonly diagnosticsModule: IDiagnosticsModule;
   /** Fetches and reads files at a revision. */
   readonly gitRepositoryService: GitRepositoryService;
+  /** Tells whether the clone holds a commit and whether another commit contains it. */
+  readonly gitBranchService: GitBranchService;
   /** Lists remote branches and lands the release files on the PR's head branch. */
   readonly branchFilesService: BranchFilesService;
   /** Pushes the release tag. */
@@ -35,6 +39,8 @@ export interface IReleaseModeParts {
   readonly conventionalCommitService: ConventionalCommitService;
   /** Reads `release-please-config.json`. */
   readonly releaseConfigService: ReleaseConfigService;
+  /** Finds the breaks between the last release and `next`, passed to the plan as `source.breaks`. */
+  readonly releaseBreakFinder: IReleaseBreakFinder;
   /** The version rules and release-file writers the release PR is planned with. */
   readonly releasePullRequestParts: IReleasePullRequestParts;
   /**

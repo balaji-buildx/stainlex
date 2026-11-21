@@ -13,6 +13,7 @@ import type {
   IScriptedGithubFailure,
 } from './interfaces/i-scripted-github-api.js';
 import { commentRoutes } from './scripted-github-comment-routes.mts';
+import { fixedTimestamp } from './scripted-github-payloads.mts';
 import { pullRoutes } from './scripted-github-pull-routes.mts';
 import { releaseRoutes } from './scripted-github-release-routes.mts';
 import { errorReply } from './scripted-github-replies.mts';
@@ -44,9 +45,6 @@ import { errorReply } from './scripted-github-replies.mts';
  * - timestamps are one fixed instant, ids and node ids are counters, and lists page by `per_page`
  *   and `page` with a `link` header and nothing more.
  */
-
-/** The merge time `mergePull` records: one fixed instant, as every other timestamp of the fake. */
-const mergedTimestamp = '1970-01-01T00:00:00Z';
 
 /** The only host the fake binds to and accepts as a base URL. */
 const loopbackHost = '127.0.0.1';
@@ -163,20 +161,6 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   }
 
   /** @inheritdoc */
-  mergePull(owner: string, repo: string, pullNumber: number): void {
-    const pull = this.repoStateOf(`${owner}/${repo}`).pulls.find(
-      (candidate) => candidate.number === pullNumber,
-    );
-    if (pull === undefined) {
-      throw new ScriptedGithubApiError(`No pull request #${String(pullNumber)} to merge.`);
-    }
-    this.followBranchTips(this.repoStateOf(`${owner}/${repo}`));
-    pull.state = 'closed';
-    pull.merged = true;
-    pull.merged_at = mergedTimestamp;
-  }
-
-  /** @inheritdoc */
   listComments(owner: string, repo: string, issueNumber: number): readonly IGithubIssueComment[] {
     return [...(this.repoStateOf(`${owner}/${repo}`).commentsByNumber.get(issueNumber) ?? [])];
   }
@@ -184,6 +168,22 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   /** @inheritdoc */
   listReleases(owner: string, repo: string): readonly IGithubRelease[] {
     return [...this.repoStateOf(`${owner}/${repo}`).releases];
+  }
+
+  /** @inheritdoc */
+  mergePull(owner: string, repo: string, pullNumber: number, mergeCommitSha: string): void {
+    const pull = this.repoStateOf(`${owner}/${repo}`).pulls.find(
+      (candidate) => candidate.number === pullNumber,
+    );
+    if (pull === undefined) {
+      throw new ScriptedGithubApiError(`No pull request ${String(pullNumber)} in ${owner}/${repo}`);
+    }
+    this.followBranchTips(this.repoStateOf(`${owner}/${repo}`));
+    pull.state = 'closed';
+    pull.merged = true;
+    pull.closed_at = fixedTimestamp;
+    pull.merged_at = fixedTimestamp;
+    pull.merge_commit_sha = mergeCommitSha;
   }
 
   /** @inheritdoc */

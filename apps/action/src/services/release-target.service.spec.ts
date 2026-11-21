@@ -2,15 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { YamlSourceService } from '@stainlex/source-positions';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createReleaseModeParts } from '../action.module.js';
 import { ReleaseModeRefusedException } from '../exceptions/release-mode-refused.exception.js';
-import { ReleaseTargetService } from './release-target.service.js';
+import { ActionInputService } from './action-input.service.js';
+import { git } from './sync-mode.spec-support.js';
 
-const service = new ReleaseTargetService(createConfigModule(new YamlSourceService()));
+const service = createReleaseModeParts(new ActionInputService(), tmpdir()).releaseTargetService;
 
 describe('ReleaseTargetService', () => {
   let root = '';
@@ -61,7 +61,26 @@ describe('ReleaseTargetService', () => {
         { name: 'notes.txt', path: 'docs/NOTES.md' },
       ],
       reviewers: ['alice', 'bob'],
+      suppressionRules: [],
     });
+  });
+
+  it("carries the config's diagnostics.ignored rules, which acknowledge a detected break", () => {
+    const path = writeConfig(
+      '  go:\n    production_repo: acme/acme-go\n',
+      [
+        'diagnostics:',
+        '  ignored:',
+        '    Breaking/SurfaceChanged:',
+        '      - location: "go:Client.Old"',
+        '        reason: renamed',
+        '',
+      ].join('\n'),
+    );
+
+    const [rule] = service.resolveTarget(path, 'acme/acme-go', collector).suppressionRules;
+
+    expect(rule).toMatchObject({ code: 'Breaking/SurfaceChanged', reason: 'renamed' });
   });
 
   it('prefers publish.release.branch, and falls back to main with no prerelease, assets or reviewers', () => {
@@ -107,19 +126,44 @@ describe('ReleaseTargetService', () => {
     });
   });
 
-  it('reads each asset, and refuses a path outside the repository or a missing file', async () => {
+  it("reads each asset from the release commit's tree, and refuses a path outside the repository or a missing file", async () => {
+    git(root, ['init', '--quiet', '--initial-branch=main']);
     mkdirSync(join(root, 'dist'));
-    writeFileSync(join(root, 'dist', 'cli.tar.gz'), 'archive');
+    writeFileSync(join(root, 'dist', 'cli.tar.gz'), Buffer.from([0x1f, 0x8b, 0xff, 0x00]));
+    git(root, ['add', '--all']);
+    git(root, ['commit', '--quiet', '-m', 'release']);
+    const commit = git(root, ['rev-parse', 'HEAD']);
+    writeFileSync(join(root, 'dist', 'cli.tar.gz'), 'rebuilt in the checkout');
+    writeFileSync(join(root, 'dist', 'local.txt'), 'never committed');
 
-    const [asset] = await service.readAssets(root, [{ name: 'cli', path: 'dist/cli.tar.gz' }]);
+    const [asset] = await service.readAssets(root, commit, [
+      { name: 'cli', path: 'dist/cli.tar.gz' },
+    ]);
     expect(asset?.name).toBe('cli');
-    expect(Buffer.from(asset?.bytes ?? []).toString()).toBe('archive');
+    expect(Buffer.from(asset?.bytes ?? [])).toEqual(Buffer.from([0x1f, 0x8b, 0xff, 0x00]));
 
-    await expect(service.readAssets(root, [{ name: 'x', path: '../x' }])).rejects.toBeInstanceOf(
-      ReleaseModeRefusedException,
-    );
-    await expect(
-      service.readAssets(root, [{ name: 'x', path: 'dist/missing' }]),
-    ).rejects.toBeInstanceOf(ReleaseModeRefusedException);
+    for (const path of ['../x', '/etc/hostname', 'C:/x', 'dist/missing', 'dist/local.txt']) {
+      await expect(service.readAssets(root, commit, [{ name: 'x', path }])).rejects.toBeInstanceOf(
+        ReleaseModeRefusedException,
+      );
+    }
+  });
+
+  it('refuses an asset committed as a symlink, whether it points outside the checkout or inside it', async () => {
+    git(root, ['init', '--quiet', '--initial-branch=main']);
+    writeFileSync(join(root, 'secret-target'), '../../../home/runner/.credentials');
+    writeFileSync(join(root, 'inside-target'), 'stainless.yml');
+    const outside = git(root, ['hash-object', '-w', 'secret-target']);
+    const inside = git(root, ['hash-object', '-w', 'inside-target']);
+    git(root, ['update-index', '--add', '--cacheinfo', `120000,${outside},dist/escape`]);
+    git(root, ['update-index', '--add', '--cacheinfo', `120000,${inside},dist/alias`]);
+    git(root, ['commit', '--quiet', '-m', 'links']);
+    const commit = git(root, ['rev-parse', 'HEAD']);
+
+    for (const path of ['dist/escape', 'dist/alias']) {
+      await expect(service.readAssets(root, commit, [{ name: 'x', path }])).rejects.toBeInstanceOf(
+        ReleaseModeRefusedException,
+      );
+    }
   });
 });

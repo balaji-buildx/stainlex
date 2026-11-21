@@ -186,7 +186,11 @@ export class ReleaseModeService implements IActionModeRunner {
       releaseCommit,
       changelog,
       prerelease: target.prerelease,
-      assets: await this.parts.releaseTargetService.readAssets(repositoryPath, target.assets),
+      assets: await this.parts.releaseTargetService.readAssets(
+        repositoryPath,
+        releaseCommit,
+        target.assets,
+      ),
     });
   }
 

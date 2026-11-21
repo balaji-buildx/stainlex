@@ -51,8 +51,13 @@ export class BranchFilesService {
    * @remarks
    * The commit's first parent is the head branch's tip when `origin` has one, so the push is a
    * fast-forward; when the head branch does not contain the source commit, it is a second parent, so
-   * the head branch contains it. Release-please rebuilds its branch from the source and force-pushes
-   * it; stainlex stacks instead, a stainlex choice (P5) whose history shape is UNCONFIRMED against
+   * the head branch contains it. When neither contains the base commit (the release branch after a
+   * squash merge, or a merge whose head branch was deleted), it is the last parent: the PR's merge
+   * base is then the base branch's tip, so the files both sides rewrote (the manifest, the
+   * CHANGELOG) never conflict, and the PR's diff is the source's changes plus the files (task 591
+   * review, C1). The tree is still the source's, so a commit only on the base branch is undone by
+   * the merge; the release branch receives only release PRs. Release-please rebuilds its branch from
+   * the source and force-pushes it; stainlex stacks instead, a stainlex choice (P5) whose history shape is UNCONFIRMED against
    * Stainless.
    */
   async pushFiles(request: IBranchFilesRequest): Promise<IBranchFilesOutcome> {
@@ -67,10 +72,18 @@ export class BranchFilesService {
       entries.push({ path: file.path, blob: await this.writeBlob(repositoryPath, file.content) });
     }
     const tree = await this.writeTree(repositoryPath, sourceTip, entries);
-    if (headTip !== null && tree === (await this.readTree(repositoryPath, headTip))) {
+    const parents = await this.appendUncontained(
+      repositoryPath,
+      await this.resolveParents(repositoryPath, sourceTip, headTip),
+      request.baseCommit,
+    );
+    const isUnchanged =
+      headTip !== null &&
+      parents.length === 1 &&
+      tree === (await this.readTree(repositoryPath, headTip));
+    if (isUnchanged) {
       return { commit: null, isRejected: false };
     }
-    const parents = await this.resolveParents(repositoryPath, sourceTip, headTip);
     const commit = await this.commands.readSucceeding(repositoryPath, [
       'commit-tree',
       tree,
@@ -201,5 +214,26 @@ export class BranchFilesService {
     }
     const isSourceHeld = await this.branches.isAncestor(repositoryPath, sourceTip, branchTip);
     return isSourceHeld ? [branchTip] : [branchTip, sourceTip];
+  }
+
+  /**
+   * Adds a commit as the last parent unless a parent already contains it.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param parents - the parents so far, first parent first.
+   * @param commit - the commit the new commit must contain.
+   * @returns the parents, with `commit` last when no parent held it.
+   */
+  private async appendUncontained(
+    repositoryPath: string,
+    parents: readonly string[],
+    commit: string,
+  ): Promise<readonly string[]> {
+    for (const parent of parents) {
+      if (await this.branches.isAncestor(repositoryPath, commit, parent)) {
+        return parents;
+      }
+    }
+    return [...parents, commit];
   }
 }

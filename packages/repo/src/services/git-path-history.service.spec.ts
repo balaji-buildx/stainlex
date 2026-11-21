@@ -100,6 +100,30 @@ describe('GitPathHistoryService', () => {
     await expect(pathHistory.readBlobId(repositoryPath, 'main', 'missing.yml')).resolves.toBeNull();
   });
 
+  it("reads a regular file's exact bytes from a commit's tree, never the working tree, and no symlink", async () => {
+    const assetsPath = createRepository(scratchDirectory, 'assets', 'main', [['a.txt', 'a\n']]);
+    const bytes = Buffer.from([0x00, 0xff, 0x80, 0x0d, 0x0a, 0xc3]);
+    mkdirSync(join(assetsPath, 'dist'));
+    writeFileSync(join(assetsPath, 'dist', 'cli.bin'), bytes);
+    writeFileSync(join(assetsPath, 'outside.txt'), '/etc/hostname');
+    const linkBlob = git(assetsPath, ['hash-object', '-w', 'outside.txt']);
+    git(assetsPath, ['add', 'dist/cli.bin']);
+    git(assetsPath, ['update-index', '--add', '--cacheinfo', `120000,${linkBlob},escape`]);
+    git(assetsPath, ['commit', '--quiet', '-m', 'assets']);
+    const commit = git(assetsPath, ['rev-parse', 'HEAD']);
+    writeFileSync(join(assetsPath, 'dist', 'cli.bin'), 'changed in the working tree');
+    writeFileSync(join(assetsPath, 'untracked.txt'), 'only on disk');
+
+    const read = await pathHistory.readFileBytesAt(assetsPath, commit, 'dist/cli.bin');
+
+    expect(read).toEqual(bytes);
+    await expect(pathHistory.readFileBytesAt(assetsPath, commit, 'escape')).resolves.toBeNull();
+    await expect(
+      pathHistory.readFileBytesAt(assetsPath, commit, 'untracked.txt'),
+    ).resolves.toBeNull();
+    await expect(pathHistory.readFileBytesAt(assetsPath, commit, 'dist')).resolves.toBeNull();
+  });
+
   it('refuses a plain directory inside another repository instead of reading that repository', async () => {
     const plainDirectory = join(repositoryPath, 'plain');
     mkdirSync(plainDirectory);

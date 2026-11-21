@@ -1,3 +1,5 @@
+import type { ISuppressionRule } from '@stainlex/diagnostics';
+
 import type { IReleaseAssetSource } from './i-release-asset-source.js';
 
 /**
@@ -15,4 +17,6 @@ export interface IReleaseTarget {
   readonly assets: readonly IReleaseAssetSource[];
   /** `codeflow.reviewers`; empty when absent. */
   readonly reviewers: readonly string[];
+  /** The config's `diagnostics.ignored` rules, which acknowledge a detected break (F41). */
+  readonly suppressionRules: readonly ISuppressionRule[];
 }

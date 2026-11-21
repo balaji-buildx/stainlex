@@ -7,8 +7,8 @@ export interface IWorkflowTemplate {
   readonly on: Readonly<Record<string, IWorkflowTrigger | null>>;
   /** The token's permissions, by scope. */
   readonly permissions: Readonly<Record<string, string>>;
-  /** The group that serialises runs. */
-  readonly concurrency: IWorkflowConcurrency;
+  /** The group that serialises every run of the workflow, when it sets one at the top level. */
+  readonly concurrency?: IWorkflowConcurrency;
   /** The jobs, by id. */
   readonly jobs: Readonly<Record<string, IWorkflowJob>>;
 }
@@ -25,12 +25,18 @@ export interface IWorkflowTrigger {
 export interface IWorkflowConcurrency {
   /** The group's name. */
   readonly group: string;
+  /** Whether a new run cancels the one in progress. */
+  readonly 'cancel-in-progress'?: boolean;
+  /** How many runs may wait in the group; `max` keeps every one (UNCONFIRMED). */
+  readonly queue?: string;
 }
 
 /** One job. */
 export interface IWorkflowJob {
   /** The condition the job runs under. */
   readonly if?: string;
+  /** The group that serialises the job's runs; a job its condition skips never joins it. */
+  readonly concurrency?: IWorkflowConcurrency;
   /** The steps, in order. */
   readonly steps: readonly IWorkflowStep[];
 }

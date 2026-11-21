@@ -74,6 +74,45 @@ describe('the action release mode', () => {
     expect(fixture.readRemoteTip(releaseHead)).toBe(headTip);
   });
 
+  it('asks the break finder about the release tag against next for the target, and lists its breaks in the PR', async () => {
+    fixture.breaks = [{ symbol: 'go:Client.Old', reason: 'renamed to Client.New' }];
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome.error).toBeNull();
+    expect(fixture.breakScopes).toHaveLength(1);
+    expect(fixture.breakScopes[0]).toMatchObject({
+      repositoryPath: fixture.workspace,
+      baseRevision: 'v1.2.3',
+      headRevision: fixture.readRemoteTip('next'),
+      target: { name: 'go', suppressionRules: [] },
+    });
+    expect(fixture.api.listPulls('o', 'r')[0]?.body).toContain(
+      '* `go:Client.Old`: renamed to Client.New',
+    );
+  });
+
+  it('warns, naming the target, that detection did not run when the target has no surface reader', async () => {
+    fixture.breaks = null;
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome.error).toBeNull();
+    const notRun = outcome.diagnostics.filter(
+      (finding) => finding.code === 'Breaking/DetectionNotRun',
+    );
+    expect(notRun).toHaveLength(1);
+    expect(notRun[0]).toMatchObject({ severity: 'warning', target: 'go' });
+    expect(notRun[0]?.message).toContain('the go target');
+    expect(fixture.api.listPulls('o', 'r')).toHaveLength(1);
+  });
+
   it('updates the same PR when next moves, stacking a fast-forward commit on the head branch', async () => {
     await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
     const firstTip = fixture.readRemoteTip(releaseHead);
@@ -117,11 +156,11 @@ describe('the action release mode', () => {
 
   it('tags and releases a merged release PR once, with the pre-release flag and assets from the config', async () => {
     fixture.writeConfig(
-      '    publish:\n      release:\n        prerelease: true\n      github:\n        release_assets:\n          - dist.txt\n',
+      '    publish:\n      release:\n        prerelease: true\n      github:\n        release_assets:\n          - built.txt\n',
     );
+    fixture.pushToNext('built.txt', 'built on next\n', 'feat: ship a built file');
     await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
     const merge = fixture.mergeReleasePullRequest();
-    git(fixture.workspace, ['pull', '--quiet', 'origin', 'main']);
     const mergedEvent = releasePullRequestEvent('closed', 'release: 1.3.0', merge);
 
     const first = await fixture.service.run(
@@ -139,43 +178,88 @@ describe('the action release mode', () => {
     const releases = fixture.api.listReleases('o', 'r');
     expect(releases).toHaveLength(1);
     expect(releases[0]).toMatchObject({ tag_name: 'v1.3.0', prerelease: true });
-    expect(releases[0]?.assets.map((asset) => asset.name)).toEqual(['dist.txt']);
+    expect(releases[0]?.assets.map((asset) => [asset.name, asset.size])).toEqual([
+      ['built.txt', 'built on next\n'.length],
+    ]);
     expect(releases[0]?.body).toMatch(/^## 1\.3\.0 \(/);
     expect(fixture.listWritesSince(recordedBefore)).toEqual([]);
   });
 
   it.each([
-    ['a squash merge', (): string => fixture.squashReleasePullRequest()],
-    ['a merge commit', (): string => fixture.mergeReleasePullRequest()],
-  ])('lists only the commits after the released PR was planned, after %s', async (_case, merge) => {
-    await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
-    const mergeCommit = merge();
-    fixture.api.mergePull('o', 'r', 1);
-    await fixture.service.run(
-      fixture.releaseInputs(),
-      fixture.withEvent(releasePullRequestEvent('closed', 'release: 1.3.0', mergeCommit)),
-    );
-    fixture.pushToNext('mend.go', 'package sdk\n', 'fix: mend the widgets');
+    ['a squash merge', 'kept', (): string => fixture.squashReleasePullRequest()],
+    ['a squash merge', 'deleted', (): string => fixture.squashReleasePullRequest()],
+    ['a merge commit', 'kept', (): string => fixture.mergeReleasePullRequest()],
+    ['a merge commit', 'deleted', (): string => fixture.mergeReleasePullRequest()],
+  ])(
+    'after %s with the head branch %s, opens a next release PR that merges cleanly and lists only new commits',
+    async (_case, head, merge) => {
+      await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
+      const mergeCommit = merge();
+      fixture.api.mergePull('o', 'r', 1, mergeCommit);
+      if (head === 'deleted') {
+        fixture.deleteReleaseHead();
+      }
+      await fixture.service.run(
+        fixture.releaseInputs(),
+        fixture.withEvent(releasePullRequestEvent('closed', 'release: 1.3.0', mergeCommit)),
+      );
+      fixture.pushToNext('widgets.go', 'package sdk // mended\n', 'fix: mend the widgets');
 
-    const outcome = await fixture.service.run(
-      fixture.releaseInputs(),
-      fixture.withEvent(pushToNext),
-    );
+      const outcome = await fixture.service.run(
+        fixture.releaseInputs(),
+        fixture.withEvent(pushToNext),
+      );
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
-    const pulls = fixture.api.listPulls('o', 'r');
-    expect(pulls.map((pull) => [pull.number, pull.state, pull.title])).toEqual([
-      [1, 'closed', 'release: 1.3.0'],
-      [2, 'open', 'release: 1.3.1'],
-    ]);
-    const changelog = fixture.readRemote(releaseHead, 'CHANGELOG.md');
-    const newSection = changelog.slice(
-      changelog.indexOf('## 1.3.1 ('),
-      changelog.indexOf('## 1.3.0 ('),
-    );
-    expect(newSection).toContain('mend the widgets');
-    expect(newSection).not.toContain('add widgets');
-  });
+      expect(outcome).toEqual({ diagnostics: [], error: null });
+      expect(fixture.isReleasePullRequestMergeable()).toBe(true);
+      expect(fixture.readRemote(releaseHead, '.release-please-manifest.json')).toContain('1.3.1');
+      const pulls = fixture.api.listPulls('o', 'r');
+      expect(pulls.map((pull) => [pull.number, pull.state, pull.title])).toEqual([
+        [1, 'closed', 'release: 1.3.0'],
+        [2, 'open', 'release: 1.3.1'],
+      ]);
+      const changelog = fixture.readRemote(releaseHead, 'CHANGELOG.md');
+      const newSection = changelog.slice(
+        changelog.indexOf('## 1.3.1 ('),
+        changelog.indexOf('## 1.3.0 ('),
+      );
+      expect(newSection).toContain('mend the widgets');
+      expect(newSection).not.toContain('add widgets');
+    },
+  );
+
+  it.each([
+    ['a commit next does not contain', (mergeCommit: string): string => mergeCommit],
+    ['a commit the clone does not hold', (): string => 'f'.repeat(40)],
+  ])(
+    'falls back to the tag with a Warning when the released PR records %s',
+    async (_case, recorded) => {
+      await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
+      const mergeCommit = fixture.mergeReleasePullRequest();
+      fixture.api.mergePull('o', 'r', 1, mergeCommit);
+      const body = (fixture.api.listPulls('o', 'r')[0]?.body ?? '').replace(
+        /planned-from [0-9a-f]{40}/,
+        `planned-from ${recorded(mergeCommit)}`,
+      );
+      await fixture.fake.send('PATCH', '/repos/o/r/pulls/1', { body });
+      await fixture.service.run(
+        fixture.releaseInputs(),
+        fixture.withEvent(releasePullRequestEvent('closed', 'release: 1.3.0', mergeCommit)),
+      );
+      fixture.pushToNext('mend.go', 'package sdk\n', 'fix: mend the widgets');
+
+      const outcome = await fixture.service.run(
+        fixture.releaseInputs(),
+        fixture.withEvent(pushToNext),
+      );
+
+      expect(outcome.error).toBeNull();
+      expect(outcome.diagnostics.map((finding) => `${finding.code} ${finding.severity}`)).toEqual([
+        'Release/PlannedFromCommitUnreachable warning',
+      ]);
+      expect(fixture.api.listPulls('o', 'r')[1]?.title).toBe('release: 1.3.1');
+    },
+  );
 
   const otherMerge = releasePullRequestEvent('closed', 'feat: x', 'c'.repeat(40));
 

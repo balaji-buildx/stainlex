@@ -1,26 +1,24 @@
-import { readFile } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { posix } from 'node:path';
 
-import type {
-  IConfigModule,
-  IReleaseAssetConfig,
-  ISkippableTargetConfig,
-  IStainlessConfig,
+import {
+  type IConfigDocument,
+  type IConfigModule,
+  type IReleaseAssetConfig,
+  type ISkippableTargetConfig,
+  type IStainlessConfig,
+  resolveReleaseBranch,
 } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
-import type { IReleaseAsset } from '@stainlex/repo';
+import type { GitPathHistoryService, IReleaseAsset } from '@stainlex/repo';
 
 import { releaseAssetContentType } from '../constants/release-mode.constant.js';
 import { ReleaseModeRefusedException } from '../exceptions/release-mode-refused.exception.js';
 import type { IReleaseAssetSource } from '../interfaces/i-release-asset-source.js';
 import type { IReleaseTarget } from '../interfaces/i-release-target.js';
-
-/** The release branch when neither `publish.release.branch` nor `production_repo` names one (F38). */
-const fallbackReleaseBranch = 'main';
 
 /**
  * Resolves the release settings of the SDK repository a release run is in, from `stainless.yml`,
@@ -37,8 +35,12 @@ const fallbackReleaseBranch = 'main';
 export class ReleaseTargetService {
   /**
    * @param configModule - loads and validates `stainless.yml`.
+   * @param pathHistory - reads each release asset's bytes from the release commit's tree.
    */
-  constructor(private readonly configModule: IConfigModule) {}
+  constructor(
+    private readonly configModule: IConfigModule,
+    private readonly pathHistory: GitPathHistoryService,
+  ) {}
 
   /**
    * Loads the config and resolves the repository's target.
@@ -64,8 +66,9 @@ export class ReleaseTargetService {
     const { configLoaderService, configValidationService } = this.configModule;
     const configCollector = new DiagnosticCollector(diagnosticCatalogue);
     let config: IStainlessConfig | null = null;
+    let document: IConfigDocument | null = null;
     try {
-      const document = configLoaderService.load(configPath, configCollector);
+      document = configLoaderService.load(configPath, configCollector);
       config = configValidationService.validate(document, configCollector);
     } finally {
       if (config === null) {
@@ -80,7 +83,12 @@ export class ReleaseTargetService {
       throw new ReleaseModeRefusedException(`${configPath} is not a valid config`);
     }
     const [name, target] = this.findTarget(config, repository);
-    return this.toReleaseTarget(name, target, config.codeflow?.reviewers ?? []);
+    const suppressionRules = this.configModule.diagnosticIgnoreRuleService.toSuppressionRules(
+      config,
+      document.positions,
+      configCollector,
+    );
+    return { ...this.toReleaseTarget(name, target, config), suppressionRules };
   }
 
   /**
@@ -88,44 +96,44 @@ export class ReleaseTargetService {
    *
    * @param name - the target's name.
    * @param target - its block in `targets`.
-   * @param reviewers - `codeflow.reviewers`.
-   * @returns the release settings, each key's default applied.
+   * @param config - the whole config, for `codeflow.reviewers` and the release branch.
+   * @returns the release settings but the ignore rules, each key's default applied. The release branch comes from
+   *   `resolveReleaseBranch`, F38's order shared by every reader of a release branch:
+   *   `publish.release.branch`, then the `#branch` of `production_repo`, then `main`.
    */
   private toReleaseTarget(
     name: string,
     target: ISkippableTargetConfig,
-    reviewers: readonly string[],
-  ): IReleaseTarget {
+    config: IStainlessConfig,
+  ): Omit<IReleaseTarget, 'suppressionRules'> {
     const { release = {}, github = {} } = target.publish ?? {};
     const { release_assets: assets = [] } = github;
     return {
       name,
-      releaseBranch: release.branch ?? this.resolveRepositoryBranch(target),
+      releaseBranch: resolveReleaseBranch(config.targets, name),
       prerelease: release.prerelease ?? false,
       assets: assets.map((entry) => this.toAssetSource(entry)),
-      reviewers,
+      reviewers: config.codeflow?.reviewers ?? [],
     };
   }
 
   /**
-   * The release branch when `publish.release.branch` is unset: the `#branch` of `production_repo`,
-   * else `main` (F38).
-   */
-  private resolveRepositoryBranch(target: ISkippableTargetConfig): string {
-    const [, repositoryBranch = ''] = (target.production_repo ?? '').split('#');
-    return repositoryBranch === '' ? fallbackReleaseBranch : repositoryBranch;
-  }
-
-  /**
-   * Reads each asset's file from the checkout.
+   * Reads each asset's bytes from the release commit's tree, through git, never from the checkout.
    *
-   * @param repositoryPath - the checkout's root, which every asset path is relative to.
+   * @param repositoryPath - the SDK repository's clone.
+   * @param releaseCommit - the merge commit being released, whose tree every asset path is read in.
    * @param assets - the assets the target names.
    * @returns each asset's name, media type and bytes, in config order.
-   * @throws ReleaseModeRefusedException when a path leaves the repository or names no file.
+   * @throws ReleaseModeRefusedException when a path leaves the repository, or the commit holds no
+   *   regular file there: a missing file, a directory, or a symlink wherever it points.
+   * @remarks
+   * Reading the tree, not the checkout, makes the assets exactly what was merged whatever ref
+   * `actions/checkout` put on disk, and a symlink can never carry a file from outside the repository
+   * into a public release (task 591 review, I2 and I3).
    */
   async readAssets(
     repositoryPath: string,
+    releaseCommit: string,
     assets: readonly IReleaseAssetSource[],
   ): Promise<IReleaseAsset[]> {
     const read: IReleaseAsset[] = [];
@@ -141,9 +149,11 @@ export class ReleaseTargetService {
           `the release asset '${asset.path}' is not a path inside the repository`,
         );
       }
-      const bytes = await readFile(join(repositoryPath, path)).catch(() => null);
+      const bytes = await this.pathHistory.readFileBytesAt(repositoryPath, releaseCommit, path);
       if (bytes === null) {
-        throw new ReleaseModeRefusedException(`the release asset '${asset.path}' is not a file`);
+        throw new ReleaseModeRefusedException(
+          `the release asset '${asset.path}' is not a regular file in ${releaseCommit}; a symlink is refused`,
+        );
       }
       read.push({ name: asset.name, contentType: releaseAssetContentType, bytes });
     }
