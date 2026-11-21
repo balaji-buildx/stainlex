@@ -156,3 +156,11 @@ Stainlex reads and writes `release-please-config.json`, `.release-please-manifes
 - **Release.** Created after the tag, so a release that failed to create is retried without a second tag push. Notes are the changelog section, heading included; the release is named by its tag. Both choices are UNCONFIRMED against Stainless.
 - **Honoured keys.** `targets.*.publish.release.prerelease` sets the release's pre-release flag; `targets.*.publish.github.release_assets` entries, read from disk by the caller, are attached. The service takes both resolved (`prerelease`, `assets`); the caller (the action's release mode) resolves them from the config.
 - **Idempotency.** Each step looks first: a run that finds the tag, the release and its assets writes nothing. `IRelease` gained `assetNames`, so an upload that failed part-way is completed by the rerun (upload by file name; a changed file of the same name is not re-uploaded). A host with no forge returns no release and the tag alone stands.
+
+## Update, 2026-11-21: a detected break makes the bump breaking (M6b task 578)
+
+`ReleasePullRequestService.planPullRequest` now reads the release source's `breaks`, the breaks F41 detected, when it computes the version, as the "Version rules" bullet and acceptance 5 ask. The text above is left as written. Where it differs, this note governs.
+
+- **The bump.** When `breaks` is not empty, every commit in the range counts as breaking for the bump alone: major from `1.0.0`, minor before it under `bump-minor-pre-major`, whatever the commit messages say. A range with no commit of a changelog-visible type still releases nothing.
+- **The changelog.** It is written from the commits as written, so a detected break adds no `BREAKING CHANGES` note. The break is listed under `### Detected breaking changes` in the PR body; an acknowledged break's reason reaches the changelog through the `BREAKING CHANGE` footer `CommitMessageService` writes (task 574).
+- **UNCONFIRMED.** Stainless's advanced release management annotated the release PR with detected breaks (Enterprise, no config key); how its version followed a break the commit message did not mark is not pinned. The rule here is F38's own text.
