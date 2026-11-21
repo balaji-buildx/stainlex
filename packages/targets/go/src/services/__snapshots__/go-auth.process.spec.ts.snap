@@ -1,39 +1,34 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Go authentication, OAuth and idempotency (M5c task 458) > fetches, shares, refreshes and replaces an OAuth2 client-credentials token (auth-oauth) > option/idempotency.go 1`] = `
+exports[`Go authentication, OAuth and idempotency (M5c task 458) > fetches, shares, refreshes and replaces an OAuth2 client-credentials token (auth-oauth) > internal/requestconfig/idempotency.go 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
-package option
+package requestconfig
 
 import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
-
-	"conformance.invalid/authco-go/internal/requestconfig"
 )
 
 const idempotencyHeader = "Idempotency-Key"
 
-// WithGeneratedIdempotencyKey gives every request other than a GET an
-// idempotency key, unless the request already has one. The key is made once
-// for the call and is sent again unchanged by each retry. A key the caller sets
-// with WithHeader is never replaced.
-func WithGeneratedIdempotencyKey() RequestOption {
-	return requestconfig.RequestOptionFunc(func(r *requestconfig.RequestConfig) error {
-		if r.Request.Method == http.MethodGet || r.Request.Header.Get(idempotencyHeader) != "" {
-			return nil
-		}
-		var id [16]byte
-		if _, err := rand.Read(id[:]); err != nil {
-			return err
-		}
-		id[6] = id[6]&0x0f | 0x40
-		id[8] = id[8]&0x3f | 0x80
-		key := fmt.Sprintf("stainless-go-retry-%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:])
-		r.Request.Header.Set(idempotencyHeader, key)
+// setIdempotencyKey gives a request other than a GET an idempotency key, unless
+// it already has one. The key is made once, when the request is built, and each
+// attempt clones the request, so every retry sends the same key. A key the
+// caller sets with an option replaces it.
+func setIdempotencyKey(req *http.Request) error {
+	if req.Method == http.MethodGet || req.Header.Get(idempotencyHeader) != "" {
 		return nil
-	})
+	}
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return err
+	}
+	id[6] = id[6]&0x0f | 0x40
+	id[8] = id[8]&0x3f | 0x80
+	req.Header.Set(idempotencyHeader, fmt.Sprintf("stainless-go-retry-%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:]))
+	return nil
 }
 "
 `;
@@ -218,18 +213,29 @@ func parseClientCredentialsToken(body []byte, now time.Time) (clientCredentialsT
 	return token, nil
 }
 
+// clientCredentialsApplied marks a request that an outer client-credentials
+// middleware already handles. A client can apply the options more than once for
+// one call (a variable read from the environment, an explicit option, a per-call
+// option), and all of them read the same credentials, so the outermost one
+// serves the call and the others pass it on.
+type clientCredentialsApplied struct{}
+
 // clientCredentialsMiddleware sends each request with the client credentials'
-// token, once the id and the secret are both set. A 401 to a call that sent a
-// token discards that token and sends the call again, once, with a fresh one.
+// token, once the id and the secret are both set. A failed token request ends
+// the call: it has had the retries of its own, so the call is not retried too. A
+// 401 to a call that sent a token discards that token and sends the call again,
+// once, with a fresh one; if no fresh token can be had, the 401 is the result.
 func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.RequestConfig, id *string, secret *string, tokenURL string, scopes []string, keyword string) Middleware {
 	source := &tokenSource{manager: manager, config: config, id: id, secret: secret, tokenURL: tokenURL, scopes: scopes}
 	return func(req *http.Request, next MiddlewareNext) (*http.Response, error) {
-		if *id == "" || *secret == "" {
+		if req.Context().Value(clientCredentialsApplied{}) != nil || *id == "" || *secret == "" {
 			return next(req)
 		}
+		req = req.WithContext(context.WithValue(req.Context(), clientCredentialsApplied{}, true))
 		key := source.key()
 		token, err := source.token(req.Context())
 		if err != nil {
+			config.MaxRetries = 0
 			return nil, err
 		}
 		req.Header.Set("Authorization", keyword+" "+token)
@@ -240,12 +246,12 @@ func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.Re
 		manager.discard(key, token)
 		fresh, err := source.token(req.Context())
 		if err != nil {
-			return nil, err
+			return res, nil
 		}
 		replay := req.Clone(req.Context())
 		if req.Body != nil && req.Body != http.NoBody {
 			if replay.Body, err = req.GetBody(); err != nil {
-				return nil, err
+				return res, nil
 			}
 		}
 		_ = res.Body.Close()

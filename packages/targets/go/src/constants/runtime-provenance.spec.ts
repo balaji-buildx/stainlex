@@ -23,6 +23,8 @@ const emptySlots = new Map(
     'config-fields',
     'clone-fields',
     'client-options',
+    'request-defaults',
+    'idempotency-header',
     ...goSurfaceTemplateSlots[GoSurface.v2].keys(),
   ].map((name) => [name, '']),
 );
@@ -33,6 +35,9 @@ const emptySlots = new Map(
  */
 const citationPartPattern =
   /^(?:[AHKLO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ (?:LICENSE|src\/[\w./]+))/;
+
+/** The optional runtime files, which an SDK ships only when it needs them. */
+const optionalPaths = ['internal/requestconfig/idempotency.go', 'option/oauth.go'];
 
 /** The common files the two surfaces share, cited to both H and O. */
 const sharedCommonPaths = [
@@ -58,6 +63,9 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       shippedPaths = [
         ...new GoRuntimeFilesService(new GoSourceService())
           .listFiles(context, emptySlots)
+          .map(({ path }) => path),
+        ...new GoRuntimeFilesService(new GoSourceService())
+          .listOptionalFiles(context, optionalPaths, emptySlots)
           .map(({ path }) => path),
         'aliases.go',
         'internal/version.go',

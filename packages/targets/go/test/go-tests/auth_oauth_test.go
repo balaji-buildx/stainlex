@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -158,6 +159,66 @@ func TestTokenRequestIsRetriedLikeAnyRequest(t *testing.T) {
 	}
 	if got := server.tokenCalls.Load(); got != 3 {
 		t.Fatalf("%d token requests", got)
+	}
+	keys := []string{}
+	for _, request := range server.tokenReqs {
+		keys = append(keys, request.Header.Get("Idempotency-Key"))
+	}
+	if !strings.HasPrefix(keys[0], "stainless-go-retry-") || keys[1] != keys[0] || keys[2] != keys[0] {
+		t.Fatalf("token request keys %v", keys)
+	}
+}
+
+func TestFailedTokenRequestIsNotRetriedByTheCall(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		status int
+		calls  int32
+	}{
+		{"a rejected request is sent once", http.StatusBadRequest, 1},
+		{"an unavailable endpoint is tried with its own retries only", http.StatusServiceUnavailable, 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client, server, _ := newOAuth(t, "", option.WithMaxRetries(2))
+			server.tokenStatus = func(int32) int { return test.status }
+			if _, err := client.Records.Get(context.Background(), "r1"); err == nil {
+				t.Fatal("the call succeeded")
+			}
+			if got := server.tokenCalls.Load(); got != test.calls {
+				t.Fatalf("%d token requests, want %d", got, test.calls)
+			}
+			if len(server.recordAuths) != 0 {
+				t.Fatalf("the call was sent without a token")
+			}
+		})
+	}
+}
+
+func TestOptionsAppliedMoreThanOnceShareOneToken(t *testing.T) {
+	t.Setenv("AUTHCO_CLIENT_ID", "cid")
+	t.Setenv("AUTHCO_CLIENT_SECRET", "csecret")
+	client, server, _ := newOAuth(t, `,"expires_in":3600`)
+	var wg sync.WaitGroup
+	for i := 0; i < 5; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := client.Records.Get(context.Background(), "r1", option.WithClientSecret("csecret")); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := server.tokenCalls.Load(); got != 1 {
+		t.Fatalf("%d token requests", got)
+	}
+	for _, authorization := range server.recordAuths {
+		if authorization != "Bearer tok1" {
+			t.Fatalf("authorization %q", authorization)
+		}
+	}
+	if len(server.recordAuths) != 5 {
+		t.Fatalf("%d calls were sent", len(server.recordAuths))
 	}
 }
 

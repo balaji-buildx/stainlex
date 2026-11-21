@@ -111,20 +111,24 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
    * @param fixtureName - a conformance fixture; its TypeScript target is replaced by Go.
    * @param surfaceOptions - the extra target options, `, enable_v2: true` for v2.
    * @param testFiles - the Go tests copied beside the SDK, from `test/go-tests/`.
+   * @param editConfig - changes the fixture's config before the SDK is built; none by default.
    * @returns the written files.
    */
   async function writeAndTest(
     fixtureName: string,
     surfaceOptions: string,
     testFiles: readonly string[],
+    editConfig: (config: string) => string = (config) => config,
   ): Promise<readonly IOutputFile[]> {
     requireGoModuleCache(repositoryRoot);
     const fixture = join(fixturesDirectory, fixtureName);
     const configDirectory = mkdtempSync(join(root, 'fixture-'));
     writeFileSync(join(configDirectory, 'openapi.yml'), readFileSync(join(fixture, 'openapi.yml')));
-    const config = readFileSync(join(fixture, 'stainless.yml'), 'utf8')
-      .replace(/\r\n/g, '\n')
-      .replace(/targets:[\s\S]*$/, goTargetBlock(surfaceOptions));
+    const config = editConfig(
+      readFileSync(join(fixture, 'stainless.yml'), 'utf8')
+        .replace(/\r\n/g, '\n')
+        .replace(/targets:[\s\S]*$/, goTargetBlock(surfaceOptions)),
+    );
     writeFileSync(join(configDirectory, 'stainless.yml'), config);
     const model = await buildFixtureModel(configDirectory, ['go']);
     expect(goWriter.inspect(model).shapes).toEqual([]);
@@ -153,7 +157,9 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
       expect(requestOption).toContain('r.Apply(WithHeader("X-Api-Key", r.APIKey))');
       expect(requestOption).toContain('r.Apply(WithQuery("api_key", *r.QueryKey))');
       expect(files.some(({ path }) => path === 'option/oauth.go')).toBe(false);
-      expect(files.some(({ path }) => path === 'option/idempotency.go')).toBe(false);
+      expect(files.some(({ path }) => path === 'internal/requestconfig/idempotency.go')).toBe(
+        false,
+      );
     },
   );
 
@@ -169,19 +175,33 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
     'fetches, shares, refreshes and replaces an OAuth2 client-credentials token (auth-oauth)',
     { timeout: goColdBuildTimeoutMs },
     async () => {
-      const files = await writeAndTest('auth-oauth', ', enable_v2: true', [
-        'auth_helper_test.go',
-        'auth_oauth_test.go',
-      ]);
-      const client = files.find(({ path }) => path === 'client.go')?.content;
+      const files = await writeAndTest(
+        'auth-oauth',
+        ', enable_v2: true',
+        ['auth_helper_test.go', 'auth_oauth_test.go'],
+        (config) =>
+          config
+            .replace(
+              'client_id: { type: string,',
+              'client_id: { type: string, read_env: AUTHCO_CLIENT_ID,',
+            )
+            .replace(
+              'client_secret:\n      { type: string,',
+              'client_secret:\n      { type: string, read_env: AUTHCO_CLIENT_SECRET,',
+            ),
+      );
+      const requestConfig = files.find(
+        ({ path }) => path === 'internal/requestconfig/requestconfig.go',
+      );
 
       expect(files.find(({ path }) => path === 'option/oauth.go')?.content).toMatchSnapshot(
         'option/oauth.go',
       );
-      expect(files.find(({ path }) => path === 'option/idempotency.go')?.content).toMatchSnapshot(
-        'option/idempotency.go',
-      );
-      expect(client).toContain('option.WithGeneratedIdempotencyKey()');
+      expect(
+        files.find(({ path }) => path === 'internal/requestconfig/idempotency.go')?.content,
+      ).toMatchSnapshot('internal/requestconfig/idempotency.go');
+      expect(requestConfig?.content).toContain('setIdempotencyKey(req)');
+      expect(files.some(({ path }) => path === 'option/idempotency.go')).toBe(false);
     },
   );
 

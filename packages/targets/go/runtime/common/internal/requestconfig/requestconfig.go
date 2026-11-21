@@ -177,7 +177,7 @@ func NewRequestConfig(ctx context.Context, method string, u string, body any, ds
 	for name, value := range getPlatformProperties() {
 		req.Header.Add(name, value)
 	}
-
+	// stainlex:slot request-defaults
 	cfg := RequestConfig{
 		MaxRetries:       2,
 		Context:          ctx,

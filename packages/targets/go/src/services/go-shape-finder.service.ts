@@ -157,7 +157,7 @@ export class GoShapeFinderService {
         .map(({ name }) =>
           this.toShape(`client option ${name} of a non-string type`, null, 'client_settings.opts'),
         ),
-      ...this.parts.goSecuritySchemeShapeService.listSchemeShapes(client),
+      ...this.parts.goSecuritySchemeShapeService.listSchemeShapes(model),
       ...(client.isPerEndpointSecurity
         ? [this.toShape('per-endpoint security', null, 'settings.per_endpoint_security')]
         : []),

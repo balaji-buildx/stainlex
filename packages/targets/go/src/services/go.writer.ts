@@ -101,7 +101,7 @@ export class GoWriter implements ITargetWriter {
       ...(sharedFile === null ? [] : [sharedFile]),
       ...goRuntimeFilesService.listOptionalFiles(
         sdk,
-        goClientFileService.listOptionalFileNames(sdk),
+        goClientFileService.listOptionalFilePaths(sdk),
         goClientFileService.buildOptionalSlots(sdk),
       ),
       ...goRuntimeFilesService.listFiles(sdk, goClientFileService.buildSlots(sdk)),

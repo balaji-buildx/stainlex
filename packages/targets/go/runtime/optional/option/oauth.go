@@ -177,18 +177,29 @@ func parseClientCredentialsToken(body []byte, now time.Time) (clientCredentialsT
 	return token, nil
 }
 
+// clientCredentialsApplied marks a request that an outer client-credentials
+// middleware already handles. A client can apply the options more than once for
+// one call (a variable read from the environment, an explicit option, a per-call
+// option), and all of them read the same credentials, so the outermost one
+// serves the call and the others pass it on.
+type clientCredentialsApplied struct{}
+
 // clientCredentialsMiddleware sends each request with the client credentials'
-// token, once the id and the secret are both set. A 401 to a call that sent a
-// token discards that token and sends the call again, once, with a fresh one.
+// token, once the id and the secret are both set. A failed token request ends
+// the call: it has had the retries of its own, so the call is not retried too. A
+// 401 to a call that sent a token discards that token and sends the call again,
+// once, with a fresh one; if no fresh token can be had, the 401 is the result.
 func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.RequestConfig, id *string, secret *string, tokenURL string, scopes []string, keyword string) Middleware {
 	source := &tokenSource{manager: manager, config: config, id: id, secret: secret, tokenURL: tokenURL, scopes: scopes}
 	return func(req *http.Request, next MiddlewareNext) (*http.Response, error) {
-		if *id == "" || *secret == "" {
+		if req.Context().Value(clientCredentialsApplied{}) != nil || *id == "" || *secret == "" {
 			return next(req)
 		}
+		req = req.WithContext(context.WithValue(req.Context(), clientCredentialsApplied{}, true))
 		key := source.key()
 		token, err := source.token(req.Context())
 		if err != nil {
+			config.MaxRetries = 0
 			return nil, err
 		}
 		req.Header.Set("Authorization", keyword+" "+token)
@@ -199,12 +210,12 @@ func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.Re
 		manager.discard(key, token)
 		fresh, err := source.token(req.Context())
 		if err != nil {
-			return nil, err
+			return res, nil
 		}
 		replay := req.Clone(req.Context())
 		if req.Body != nil && req.Body != http.NoBody {
 			if replay.Body, err = req.GetBody(); err != nil {
-				return nil, err
+				return res, nil
 			}
 		}
 		_ = res.Body.Close()

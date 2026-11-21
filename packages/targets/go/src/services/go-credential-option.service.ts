@@ -27,7 +27,7 @@ const defaultBasicKeyword = 'Basic';
  *   OAuth2 scheme with no client-credentials token URL is sent its `value` option the same way
  *   (F11 contract 6).
  * - **API key in a header** stores a `string` and sets the header the scheme names
- *   (L:option/requestoption.go:276-283@008aeaf sends `Authorization`,
+ *   (L:option/requestoption.go:276-282@008aeaf sends `Authorization`,
  *   A:option/requestoption.go:271-277@80df704 sends `X-Api-Key`). Neither pinned spec declares the
  *   scheme, so that the spelling is the scheme's `name` verbatim is UNCONFIRMED.
  * - **API key in the query** is a `PreRequestOptionFunc` that stores a `*string`, refuses an empty
@@ -40,7 +40,7 @@ const defaultBasicKeyword = 'Basic';
  *   empty password be a value.
  * - **OAuth2 client credentials** stores the client id; the client secret's option stores the
  *   secret and adds the middleware that sends the token, with a token manager of its own, so one
- *   manager serves each client (`GoOptionFilesService` writes both, in `option/oauth.go`). No pinned
+ *   manager serves each client (the generated `option/oauth.go` holds both, and lets the outermost middleware serve a call that applied the option more than once). No pinned
  *   Go SDK has one (UNCONFIRMED): it follows F11 contract 6.
  */
 export class GoCredentialOptionService {

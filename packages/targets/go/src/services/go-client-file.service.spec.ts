@@ -205,6 +205,7 @@ describe('the v2 client (M5b task 451)', () => {
 
     expect(shapes.map(({ description }) => description)).toEqual([
       'security scheme CookieAuth: an API key in a cookie',
+      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
     ]);
     expect(warnings).toEqual([]);
     expect(files.find(({ path }) => path === 'option/requestoption.go')?.content).toContain(

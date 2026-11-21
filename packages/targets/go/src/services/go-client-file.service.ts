@@ -191,17 +191,18 @@ export class GoClientFileService {
         ),
       ],
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
+      ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
     ]);
   }
 
   /**
-   * Names the optional option-package files the SDK needs (`GoClientOptionsService`).
+   * Names the optional runtime files the SDK needs (`GoClientOptionsService`).
    *
    * @param context - the SDK.
-   * @returns the file names.
+   * @returns the files' paths in the SDK.
    */
-  listOptionalFileNames(context: IGoSdkContext): string[] {
-    return this.goClientOptionsService.listOptionalFileNames(context);
+  listOptionalFilePaths(context: IGoSdkContext): string[] {
+    return this.goClientOptionsService.listOptionalFilePaths(context);
   }
 
   /**
@@ -275,9 +276,9 @@ export class GoClientFileService {
     ]);
   }
 
-  /** The options `DefaultClientOptions` starts from: the HTTP client, the first environment, the idempotency key. */
+  /** The options `DefaultClientOptions` starts from: the HTTP client, then the first environment. */
   private buildDefaultOptions(context: IGoSdkContext): string[] {
-    const { environments, idempotencyHeader } = context.model.client;
+    const { environments } = context.model.client;
     const [firstEnvironment] = environments;
     return [
       'option.WithHTTPClient(defaultHTTPClient())',
@@ -286,7 +287,6 @@ export class GoClientFileService {
         : [
             `option.${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, context.namingContext)}()`,
           ]),
-      ...(idempotencyHeader === null ? [] : ['option.WithGeneratedIdempotencyKey()']),
     ];
   }
 

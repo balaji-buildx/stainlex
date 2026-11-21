@@ -35,7 +35,7 @@ components:
         id: { type: string }
   securitySchemes:
 __SCHEMES__
-`;
+__SECURITY__`;
 
 /**
  * The notes config, with the options of each case.
@@ -85,11 +85,15 @@ describe('GoSecuritySchemeShapeService (M5c task 458)', () => {
    *
    * @param schemes - the `components.securitySchemes` lines.
    * @param options - the `client_settings.opts` lines.
+   * @param security - the root `security` lines, or none.
    * @returns the descriptions of the refused shapes.
    */
-  async function listRefusals(schemes: string, options: string): Promise<string[]> {
+  async function listRefusals(schemes: string, options: string, security = ''): Promise<string[]> {
     const directory = mkdtempSync(join(root, 'fixture-'));
-    writeFileSync(join(directory, 'openapi.yml'), notesSpec.replace('__SCHEMES__', schemes));
+    writeFileSync(
+      join(directory, 'openapi.yml'),
+      notesSpec.replace('__SCHEMES__', schemes).replace('__SECURITY__', security),
+    );
     writeFileSync(join(directory, 'stainless.yml'), buildConfig(options));
     const model = await buildFixtureModel(directory, ['go']);
     return goWriter.inspect(model).shapes.map(({ description }) => description);
@@ -144,5 +148,33 @@ describe('GoSecuritySchemeShapeService (M5c task 458)', () => {
       'security scheme CookieKey: an API key in a cookie',
       'security scheme KeyWord: x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)',
     ]);
+  });
+
+  it('refuses a scheme that two options supply, naming both', async () => {
+    const schemes = '    BearerAuth: { type: http, scheme: bearer }';
+    const options = [
+      '    first: { type: string, nullable: true, auth: { security_scheme: BearerAuth } }',
+      '    second: { type: string, nullable: true, auth: { security_scheme: BearerAuth } }',
+    ].join('\n');
+
+    expect(await listRefusals(schemes, options)).toEqual([
+      'security scheme BearerAuth: options first and second both supply it, and the last applied would win',
+    ]);
+  });
+
+  it('refuses the operations that need credentials no option supplies, naming one', async () => {
+    const schemes = [
+      '    BearerAuth: { type: http, scheme: bearer }',
+      '    KeyOne: { type: apiKey, in: header, name: X-Key }',
+    ].join('\n');
+    const options = '    one: { type: string, nullable: true, auth: { security_scheme: KeyOne } }';
+    const security = 'security:\n  - BearerAuth: []\n';
+
+    expect(await listRefusals(schemes, options, security)).toEqual([
+      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
+    ]);
+    expect(
+      await listRefusals(schemes, options, 'security:\n  - BearerAuth: []\n  - KeyOne: []\n'),
+    ).toEqual([]);
   });
 });

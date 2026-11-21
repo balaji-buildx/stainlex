@@ -71,20 +71,21 @@ export class GoClientOptionsService {
   }
 
   /**
-   * Names the optional option-package files the SDK needs: `oauth.go` when a scheme fetches an
-   * OAuth2 client-credentials token, `idempotency.go` when the client has an idempotency header.
+   * Names the optional runtime files the SDK needs (`runtime/optional/`): `option/oauth.go` when a
+   * scheme fetches an OAuth2 client-credentials token, `internal/requestconfig/idempotency.go`
+   * when the client has an idempotency header.
    *
    * @param context - the SDK.
-   * @returns the file names, `oauth.go` first.
+   * @returns the files' paths in the SDK.
    */
-  listOptionalFileNames(context: IGoSdkContext): string[] {
+  listOptionalFilePaths(context: IGoSdkContext): string[] {
     const { client } = context.model;
     const isOAuth = client.securitySchemes.some(
       ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
     );
     return [
-      ...(isOAuth ? ['oauth.go'] : []),
-      ...(client.idempotencyHeader === null ? [] : ['idempotency.go']),
+      ...(isOAuth ? ['option/oauth.go'] : []),
+      ...(client.idempotencyHeader === null ? [] : ['internal/requestconfig/idempotency.go']),
     ];
   }
 
@@ -102,6 +103,20 @@ export class GoClientOptionsService {
         header === null ? '' : `const idempotencyHeader = ${JSON.stringify(header)}`,
       ],
     ]);
+  }
+
+  /**
+   * The `request-defaults` slot of `NewRequestConfig`: the call that gives a request its idempotency
+   * key (F12 contract 7), built into every request, the OAuth token request included, so the key
+   * stays private. Empty without an idempotency header.
+   *
+   * @param context - the SDK.
+   * @returns the slot's text.
+   */
+  buildRequestDefaults(context: IGoSdkContext): string {
+    return context.model.client.idempotencyHeader === null
+      ? ''
+      : '\tif err := setIdempotencyKey(req); err != nil {\n\t\treturn nil, err\n\t}\n';
   }
 
   /** One environment's `WithEnvironment<Name>` function (H:option/requestoption.go:262-266@8dd4897). */

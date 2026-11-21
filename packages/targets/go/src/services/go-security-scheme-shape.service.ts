@@ -1,42 +1,53 @@
 import {
   type IClientModel,
+  type IMethodModel,
+  type ISdkModel,
   type ISecuritySchemeModel,
   ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { goShapeOwner } from '../constants/go-written-scope.constant.js';
+import {
+  goShapeOwner,
+  listWrittenMethods,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
+import type { IGoOperationSecurity } from '../interfaces/i-go-operation-security.js';
 
 /**
  * Lists the security schemes the Go writer cannot send a credential for (F11, M5c task 458), for
  * `GoShapeFinderService`.
  *
  * @remarks
- * The writer sends every supplied credential on every request, so per-endpoint security is refused
- * by the shape finder and two schemes that write one header or query parameter would lose a
- * credential silently. What the writer sends is the schemes of `GoCredentialOptionService`: a bearer
- * token, an API key in a header or the query, basic credentials and OAuth2 client credentials. A
- * digest scheme and an API key in a cookie are refused: no
- * pinned Go SDK shows one (UNCONFIRMED).
+ * The writer sends every supplied credential on every request, so two schemes that write one
+ * header or query parameter would lose a credential silently. What the writer sends is the schemes
+ * of `GoCredentialOptionService`: a bearer token, an API key in a header or the query, basic
+ * credentials and OAuth2 client credentials. A digest scheme and an API key in a cookie are
+ * refused: no pinned Go SDK shows one (UNCONFIRMED). So are a scheme that two options of one role
+ * supply (the last applied would win, where TypeScript sends the first), and operations that need
+ * credentials no option supplies, as TypeScript refuses them (`missingCredentialOption`).
  */
 export class GoSecuritySchemeShapeService {
   /**
-   * Lists the refused schemes, in the order the client names them.
+   * Lists the refusals: each scheme the writer cannot send, in the order the client names them,
+   * then the operations whose credentials no option supplies.
    *
-   * @param client - the client model.
-   * @returns one shape per refused scheme, naming the reason.
+   * @param model - the SDK model.
+   * @returns the shapes, each naming the reason.
    */
-  listSchemeShapes(client: IClientModel): IUnwritableShape[] {
+  listSchemeShapes(model: ISdkModel): IUnwritableShape[] {
+    const { client } = model;
     const written = new Map<string, string>();
-    return client.securitySchemes.flatMap((scheme) => {
-      const reason = this.findRefusalReason(scheme, written);
+    const schemeShapes = client.securitySchemes.flatMap((scheme) => {
+      const reason = this.findRefusalReason(scheme, client, written);
       if (reason !== null) {
-        return [this.toShape(scheme, reason)];
+        return [this.toShape(scheme.specPointer, `security scheme ${scheme.name}: ${reason}`)];
       }
       written.set(this.toPlacement(scheme), scheme.name);
       return [];
     });
+    return [...schemeShapes, ...this.listUnsatisfiedOperationShapes(model)];
   }
 
   /**
@@ -45,24 +56,56 @@ export class GoSecuritySchemeShapeService {
    */
   private findRefusalReason(
     scheme: ISecuritySchemeModel,
+    client: IClientModel,
     written: ReadonlyMap<string, string>,
   ): string | null {
-    const isCookieKey =
-      scheme.kind === SecuritySchemeKind.apiKey &&
-      scheme.apiKeyLocation === ParameterLocation.cookie;
+    const kindReason = this.findKindRefusal(scheme);
+    if (kindReason !== null) {
+      return kindReason;
+    }
+    const suppliers = this.listDuplicateSuppliers(scheme, client);
+    if (suppliers.length > 0) {
+      return `options ${suppliers.join(' and ')} both supply it, and the last applied would win`;
+    }
     const sharedWith = written.get(this.toPlacement(scheme));
-    if (scheme.kind === SecuritySchemeKind.digest) {
-      return 'a digest scheme';
-    }
-    if (isCookieKey) {
-      return 'an API key in a cookie';
-    }
-    if (this.isAuthKeyMisplaced(scheme)) {
-      return 'x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)';
-    }
     return sharedWith === undefined
       ? null
       : `it writes the ${this.toPlacement(scheme)} that scheme ${sharedWith} also writes`;
+  }
+
+  /** The reason a kind of scheme, or an `x-stainless-auth` key on it, is not written; `null` when it is. */
+  private findKindRefusal(scheme: ISecuritySchemeModel): string | null {
+    if (scheme.kind === SecuritySchemeKind.digest) {
+      return 'a digest scheme';
+    }
+    if (
+      scheme.kind === SecuritySchemeKind.apiKey &&
+      scheme.apiKeyLocation === ParameterLocation.cookie
+    ) {
+      return 'an API key in a cookie';
+    }
+    return this.isAuthKeyMisplaced(scheme)
+      ? 'x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)'
+      : null;
+  }
+
+  /**
+   * The names of the options that supply a role of a scheme that another option also supplies.
+   * TypeScript sends the first bound option and Go the last applied, which depends on option order
+   * and on which environment variables are set, and no pin shows either, so a second supplier is
+   * refused.
+   */
+  private listDuplicateSuppliers(scheme: ISecuritySchemeModel, client: IClientModel): string[] {
+    const suppliers = client.options.filter(
+      ({ securitySchemeName }) => securitySchemeName === scheme.name,
+    );
+    return suppliers
+      .filter((option) =>
+        suppliers.some(
+          (other) => other !== option && other.credentialRole === option.credentialRole,
+        ),
+      )
+      .map(({ name }) => name);
   }
 
   /**
@@ -92,14 +135,79 @@ export class GoSecuritySchemeShapeService {
       : `${name.toLowerCase()} header`;
   }
 
-  /** One refusal, at the scheme's spec node. */
-  private toShape(scheme: ISecuritySchemeModel, reason: string): IUnwritableShape {
+  /**
+   * Lists, as one shape, the written operations whose credentials no option supplies: they need
+   * authentication (no alternative is `{}`) and no alternative has every scheme supplied. The writer
+   * would send them no credential they accept. An option counts as supplying a scheme when it names
+   * it, whatever the scheme's kind except digest, which is not written.
+   */
+  private listUnsatisfiedOperationShapes(model: ISdkModel): IUnwritableShape[] {
+    const { client } = model;
+    const supplied = new Set(
+      client.options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
+    );
+    for (const { kind, name } of client.securitySchemes) {
+      if (kind === SecuritySchemeKind.digest) {
+        supplied.delete(name);
+      }
+    }
+    const operations = this.listOperationSecurities(model).filter(
+      ({ alternatives }) =>
+        alternatives.length > 0 &&
+        alternatives.every((names) => names.length > 0) &&
+        !alternatives.some((names) => names.every((name) => supplied.has(name))),
+    );
+    const [first] = operations;
+    if (first === undefined) {
+      return [];
+    }
+    const examples = operations
+      .slice(0, 3)
+      .map(
+        ({ subject, alternatives }) =>
+          `${subject} (one of: ${alternatives.map((names) => names.join(' + ')).join(' | ')})`,
+      );
+    return [
+      this.toShape(
+        null,
+        `client: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}`,
+        'client_settings.opts',
+      ),
+    ];
+  }
+
+  /** Every written method's effective security, by the method's name. */
+  private listOperationSecurities(model: ISdkModel): IGoOperationSecurity[] {
+    const toSecurity = (subject: string, method: IMethodModel): IGoOperationSecurity => ({
+      subject,
+      alternatives: method.securityAlternatives.map((requirements) =>
+        requirements.map(({ schemeName }) => schemeName),
+      ),
+    });
+    return [
+      ...listWrittenMethods(model.client.methods).map((method) =>
+        toSecurity(`client.${method.name}`, method),
+      ),
+      ...listWrittenResources(model.resources).flatMap((resource) =>
+        listWrittenMethods(resource.methods).map((method) =>
+          toSecurity(`${resource.name}.${method.name}`, method),
+        ),
+      ),
+    ];
+  }
+
+  /** One refusal. */
+  private toShape(
+    specPointer: string | null,
+    description: string,
+    configKeyPath: string | null = null,
+  ): IUnwritableShape {
     return {
       kind: UnwritableShapeKind.outsideSkeleton,
-      specPointer: scheme.specPointer,
-      configKeyPath: null,
+      specPointer,
+      configKeyPath,
       owner: goShapeOwner,
-      description: `security scheme ${scheme.name}: ${reason}`,
+      description,
     };
   }
 }

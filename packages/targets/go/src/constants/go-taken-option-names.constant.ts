@@ -44,7 +44,6 @@ export const requestConfigMemberNames: readonly string[] = [
 export const runtimeOptionFunctionNames: readonly string[] = [
   'WithBaseURL',
   'WithDebugLog',
-  'WithGeneratedIdempotencyKey',
   'WithHTTPClient',
   'WithHeader',
   'WithHeaderAdd',
