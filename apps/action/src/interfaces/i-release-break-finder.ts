@@ -7,8 +7,8 @@ import type { IReleaseBreakScope } from './i-release-break-scope.js';
  * `source.breaks` through (M6 task 591; the detection is task 578's).
  *
  * @remarks
- * Until task 578's `ReleaseBreakDetectionService` merges, `createReleaseModeParts` binds a finder
- * that has no surface reader for any target, so every run raises `Breaking/DetectionNotRun`.
+ * `createReleaseModeParts` binds `ReleaseBreakFinderService`, over task 578's
+ * `ReleaseBreakDetectionService`, with the TypeScript, Python and Go surface readers.
  */
 export interface IReleaseBreakFinder {
   /**

@@ -116,6 +116,25 @@ describe('the action release mode', () => {
     expect(fixture.api.listPulls('o', 'r')).toHaveLength(1);
   });
 
+  it("detects a TypeScript target's break end to end, from the release tag against next, and bumps major", async () => {
+    fixture.useDetectedBreaks();
+    fixture.pushToNext('src/index.ts', 'export const version = 1;\n', 'refactor: drop create');
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome.error).toBeNull();
+    expect(outcome.diagnostics.map((finding) => finding.code)).not.toContain(
+      'Breaking/DetectionNotRun',
+    );
+    const [pull] = fixture.api.listPulls('o', 'r');
+    expect(pull?.title).toBe('release: 2.0.0');
+    expect(pull?.body).toContain('### Detected breaking changes');
+    expect(pull?.body).toContain('`typescript:create`');
+  });
+
   it('updates the same PR when next moves, stacking a fast-forward commit on the head branch', async () => {
     await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
     const firstTip = fixture.readRemoteTip(releaseHead);

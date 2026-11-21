@@ -46,7 +46,7 @@ import { ReleaseBranchCheckService } from './release-branch-check.service.js';
  *   against `next` (a squash merge leaves the tag's tree as released), with the config's ignore
  *   rules, and they are passed to the plan as `source.breaks`. A target with no surface reader
  *   raises `Breaking/DetectionNotRun` (Warning) instead of a silent empty list. The detection is
- *   task 578's; until it merges and is bound, every run raises that Warning.
+ *   task 578's `ReleaseBreakDetectionService`.
  */
 export class ReleasePullRequestUpdateService {
   /** Refuses a release branch holding commits `next` does not, so a merge never undoes them. */

@@ -125,6 +125,9 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../../packages/source-positions
+      '@stainlex/surface':
+        specifier: workspace:*
+        version: link:../../packages/surface
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../../packages/writer-kit

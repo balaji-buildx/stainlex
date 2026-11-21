@@ -15,6 +15,7 @@
     "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
+    "@stainlex/surface": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0"
   },

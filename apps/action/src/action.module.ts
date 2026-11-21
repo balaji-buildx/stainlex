@@ -9,7 +9,11 @@ import {
   SystemClock,
   ToolchainService,
 } from '@stainlex/core';
-import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import {
+  createDiagnosticsModule,
+  DiagnosticSuppressionService,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import {
   ChangelogWriterService,
   CommitMessageService,
@@ -17,6 +21,7 @@ import {
   ExtraFilesUpdaterService,
   ReleaseConfigService,
   ReleaseJsonService,
+  ReleaseBreakDetectionService,
   ReleaseManifestService,
   ReleaseTitleService,
   VersionRulesService,
@@ -31,6 +36,16 @@ import {
   GitTagService,
 } from '@stainlex/repo';
 import { YamlSourceService } from '@stainlex/source-positions';
+import {
+  BreakingClassifierService,
+  GoCompatibilityRules,
+  GoSurfaceReader,
+  PythonCompatibilityRules,
+  PythonSurfaceReader,
+  SurfaceDiffService,
+  TypeScriptCompatibilityRules,
+  TypeScriptSurfaceReader,
+} from '@stainlex/surface';
 
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import type { IReleaseModeParts } from './interfaces/i-release-mode-parts.js';
@@ -41,6 +56,7 @@ import { GitlabPreviewNoteService } from './services/gitlab-preview-note.service
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { PreviewCommentService } from './services/preview-comment.service.js';
 import { PreviewModeService } from './services/preview-mode.service.js';
+import { ReleaseBreakFinderService } from './services/release-break-finder.service.js';
 import { ReleaseTargetService } from './services/release-target.service.js';
 
 /** The git the action runs: `git` from `PATH`, as the pipeline's own git services do. */
@@ -84,6 +100,36 @@ export function createPreviewModeRunner(
 }
 
 /**
+ * Wires the release PR's break detection (F41, F38; task 578's `ReleaseBreakDetectionService`): the
+ * surface readers and compatibility rules `stainlex diff --breaking` uses, for TypeScript, Python
+ * and Go. Any other target has no reader, so release mode raises `Breaking/DetectionNotRun` for it.
+ *
+ * @param childProcessService - runs the Python and Go readers' tools.
+ * @param gitRepositoryService - writes each revision's tree out.
+ * @returns the finder.
+ */
+function createReleaseBreakFinder(
+  childProcessService: ChildProcessService,
+  gitRepositoryService: GitRepositoryService,
+): ReleaseBreakFinderService {
+  const toolchain = new ToolchainService(new EnvService());
+  const detection = new ReleaseBreakDetectionService(
+    gitRepositoryService,
+    new BreakingClassifierService(new SurfaceDiffService(), [
+      new TypeScriptCompatibilityRules(),
+      new PythonCompatibilityRules(),
+      new GoCompatibilityRules(),
+    ]),
+    new DiagnosticSuppressionService(diagnosticCatalogue),
+  );
+  return new ReleaseBreakFinderService(detection, [
+    new TypeScriptSurfaceReader(),
+    new PythonSurfaceReader(toolchain, childProcessService),
+    new GoSurfaceReader(toolchain, childProcessService),
+  ]);
+}
+
+/**
  * Wires what the `release` mode runs (F38, F40, M6 task 591): git, the config, the release rules and
  * the GitHub adapter. The mode itself is `new ReleaseModeService(parts)`.
  *
@@ -116,9 +162,7 @@ export function createReleaseModeParts(
       new GitCommitReaderService(childProcessService, gitExecutable),
     ),
     releaseConfigService: new ReleaseConfigService(releaseJsonService, yamlSourceService),
-    // No surface reader is bound until task 578's ReleaseBreakDetectionService merges and is wired
-    // here, so detection does not run and every run raises Breaking/DetectionNotRun.
-    releaseBreakFinder: { findBreaks: () => Promise.resolve(null) },
+    releaseBreakFinder: createReleaseBreakFinder(childProcessService, gitRepositoryService),
     releasePullRequestParts: {
       versions,
       changelog: new ChangelogWriterService(new SystemClock()),

@@ -24,6 +24,10 @@ import { git, inputsOf } from './sync-mode.spec-support.js';
 /** The release PR's head branch for base `main` (release workflow observed, §3). */
 export const releaseHead = 'release-please--branches--main--changes--next';
 
+/** The TypeScript SDK's entry at `1.2.3`: one exported function, which a later commit may drop. */
+export const typescriptEntryAtRelease =
+  'export function create(name: string): string {\n  return name;\n}\n';
+
 /** A release-please config with the observed fields and three changelog sections. */
 const releaseConfigText = `${JSON.stringify(
   {
@@ -97,6 +101,22 @@ export class ReleaseModeFixture {
           return Promise.resolve(this.breaks);
         },
       },
+      createHost: (settings): GithubGitHost =>
+        new GithubGitHost({ ...settings, uploadBaseUrl: this.api.origin }),
+    });
+  }
+
+  /**
+   * Rebuilds the service with the real break finder, task 578's detection over the surface readers,
+   * instead of the stub, and names the repository by the TypeScript target in `stainless.yml`.
+   */
+  useDetectedBreaks(): void {
+    writeFileSync(
+      this.configPath,
+      'organization:\n  name: acme\ntargets:\n  typescript:\n    package_name: acme\n    production_repo: o/r\n',
+    );
+    this.service = new ReleaseModeService({
+      ...createReleaseModeParts(new ActionInputService(), this.workspace),
       createHost: (settings): GithubGitHost =>
         new GithubGitHost({ ...settings, uploadBaseUrl: this.api.origin }),
     });
@@ -238,5 +258,7 @@ export class ReleaseModeFixture {
       'package internal\n\nconst PackageVersion = "1.2.3" // x-release-please-version\n',
     );
     writeFileSync(join(this.seed, 'dist.txt'), 'asset bytes\n');
+    mkdirSync(join(this.seed, 'src'), { recursive: true });
+    writeFileSync(join(this.seed, 'src', 'index.ts'), typescriptEntryAtRelease);
   }
 }

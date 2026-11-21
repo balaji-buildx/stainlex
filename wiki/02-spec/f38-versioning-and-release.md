@@ -185,6 +185,7 @@ The action's `release` mode runs in the SDK repository and joins 575 and 576. Th
 - **The released PR, deterministically.** When several merged release PRs carry the manifest's version, the one with the greatest `number` is used, never the first the API lists.
 - **No config read for a no-op event.** Another PR, a fork's PR, a release PR closed unmerged, a body-only edit and a push to another branch end before `stainless.yml` is read, so a broken config cannot fail them.
 - **File modes.** A file the head branch replaces keeps the executable mode `next` gives it.
+- **Detected breaks, wired (fix round 3, after task 578 merged).** The break finder is `ReleaseBreakFinderService` over 578's `ReleaseBreakDetectionService`, with the TypeScript, Python and Go surface readers and compatibility rules `stainlex diff --breaking` uses; the config's target name picks the reader (`node` reads as `typescript`). `Breaking/DetectionNotRun` is raised only for a target with no reader.
 
 ## Update, 2026-11-21: a detected break makes the bump breaking (M6b task 578)
 
