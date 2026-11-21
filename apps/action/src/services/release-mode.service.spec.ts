@@ -1,3 +1,6 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ReleaseModeRefusedException } from '../exceptions/release-mode-refused.exception.js';
@@ -23,8 +26,8 @@ function releasePullRequestEvent(
       body: '',
       merged: merge !== null,
       merge_commit_sha: merge,
-      head: { ref: releaseHead, sha: 'a'.repeat(40) },
-      base: { ref: 'main', sha: 'b'.repeat(40) },
+      head: { ref: releaseHead, sha: 'a'.repeat(40), repo: { full_name: 'o/r' } },
+      base: { ref: 'main', sha: 'b'.repeat(40), repo: { full_name: 'o/r' } },
     },
   };
 }
@@ -261,6 +264,56 @@ describe('the action release mode', () => {
     },
   );
 
+  it('refuses, naming them, commits only on the release branch, and moves no ref', async () => {
+    git(fixture.seed, ['checkout', '--quiet', 'main']);
+    writeFileSync(join(fixture.seed, 'hotfix.go'), 'package sdk\n');
+    git(fixture.seed, ['add', '--all']);
+    git(fixture.seed, ['commit', '--quiet', '-m', 'fix: hotfix straight on main']);
+    git(fixture.seed, ['push', '--quiet', fixture.remote, 'main']);
+    const hotfix = fixture.readRemoteTip('main');
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome.error).toBeNull();
+    const diverged = outcome.diagnostics.filter(
+      (finding) => finding.code === 'Release/ReleaseBranchDiverged',
+    );
+    expect(diverged).toHaveLength(1);
+    expect(diverged[0]?.severity).toBe('error');
+    expect(diverged[0]?.message).toContain(`${hotfix.slice(0, 12)} fix: hotfix straight on main`);
+    expect(fixture.listWritesSince(0)).toEqual([]);
+    expect(git(fixture.remote, ['branch', '--list', releaseHead])).toBe('');
+  });
+
+  it('picks the merged release PR with the greatest number when two released the same version, whatever the API order', async () => {
+    await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
+    const mergeCommit = fixture.mergeReleasePullRequest();
+    const recordedBody = fixture.api.listPulls('o', 'r')[0]?.body ?? '';
+    await fixture.fake.send('PATCH', '/repos/o/r/pulls/1', {
+      body: recordedBody.replace(/planned-from [0-9a-f]{40}/, `planned-from ${'f'.repeat(40)}`),
+    });
+    fixture.api.mergePull('o', 'r', 1, mergeCommit);
+    await fixture.fake.send('POST', '/repos/o/r/pulls', {
+      title: 'release: 1.3.0',
+      head: releaseHead,
+      base: 'main',
+      body: recordedBody,
+    });
+    fixture.api.mergePull('o', 'r', 2, mergeCommit);
+    fixture.pushToNext('mend.go', 'package sdk\n', 'fix: mend the widgets');
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(fixture.api.listPulls('o', 'r')[2]?.title).toBe('release: 1.3.1');
+  });
+
   const otherMerge = releasePullRequestEvent('closed', 'feat: x', 'c'.repeat(40));
 
   it.each<[string, IReleaseEvent]>([
@@ -270,14 +323,27 @@ describe('the action release mode', () => {
         ...otherMerge,
         pull_request: otherMerge.pull_request && {
           ...otherMerge.pull_request,
-          head: { ref: 'feature', sha: 'd'.repeat(40) },
+          head: { ref: 'feature', sha: 'd'.repeat(40), repo: { full_name: 'o/r' } },
+        },
+      },
+    ],
+    [
+      "a fork's PR whose branch has the release name, merging",
+      {
+        ...otherMerge,
+        pull_request: otherMerge.pull_request && {
+          ...otherMerge.pull_request,
+          title: 'release: 9.0.0',
+          head: { ref: releaseHead, sha: 'd'.repeat(40), repo: { full_name: 'mallory/r' } },
         },
       },
     ],
     ['the release PR closed unmerged', releasePullRequestEvent('closed', 'release: 1.3.0', null)],
     ['a body-only edit', releasePullRequestEvent('edited', 'release: 1.3.0', null)],
     ['a push to another branch', { ref: 'refs/heads/main' }],
-  ])('does nothing for %s', async (_case, event) => {
+  ])('does nothing for %s, and never reads the config', async (_case, event) => {
+    writeFileSync(fixture.configPath, 'organization: [unclosed\n');
+
     const outcome = await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(event));
 
     expect(outcome).toEqual({ diagnostics: [], error: null });

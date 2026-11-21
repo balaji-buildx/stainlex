@@ -26,7 +26,11 @@ import { ReleaseModeRefusedException } from '../exceptions/release-mode-refused.
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
-import type { IReleaseEvent, IReleaseEventPullRequest } from '../interfaces/i-release-event.js';
+import type {
+  IReleaseEvent,
+  IReleaseEventPullRequest,
+  IReleaseEventRepository,
+} from '../interfaces/i-release-event.js';
 import type { IReleaseModeParts } from '../interfaces/i-release-mode-parts.js';
 import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js';
 import { ReleasePullRequestUpdateService } from './release-pull-request-update.service.js';
@@ -89,7 +93,7 @@ export class ReleaseModeService implements IActionModeRunner {
 
   /**
    * Reads the event and does what it calls for: nothing for an event that is not the release's,
-   * else keeps the release PR current or publishes the merged one.
+   * before the config is read, else keeps the release PR current or publishes the merged one.
    */
   private async runEvent(
     inputs: IActionInputs,
@@ -97,49 +101,77 @@ export class ReleaseModeService implements IActionModeRunner {
     collector: IReleaseRunContext['collector'],
   ): Promise<void> {
     const event = await this.readEvent(environment);
-    if (event !== null && this.isOtherEvent(event)) {
+    const repository = environment[repositoryVariable] ?? '';
+    if (event !== null && !this.isReleaseEvent(event, repository)) {
       return;
     }
-    const context = this.resolveContext(inputs, environment, collector);
-    const pullRequest = event?.pull_request;
-    if (event === null || pullRequest === undefined) {
-      await this.updates.updatePullRequest(context);
-    } else {
-      await this.handlePullRequestEvent(context, event, pullRequest);
-    }
+    await this.handleReleaseEvent(this.resolveContext(inputs, environment, collector), event);
   }
 
   /**
-   * Whether an event is not the release's: a pull request whose head is not a release branch, or a
-   * push to a branch other than `next`.
+   * Acts on an event that is the release's: a push or a title edit keeps the release PR current; a
+   * merged release PR into the release branch is published.
+   *
+   * @param context - the run's context.
+   * @param event - the event, or `null` for a run with no event file, which keeps the PR current.
    */
-  private isOtherEvent(event: IReleaseEvent): boolean {
-    const headRef = event.pull_request?.head.ref;
-    const isOtherPullRequest = headRef !== undefined && !headRef.startsWith(releaseBranchPrefix);
-    const isOtherPush =
-      event.ref !== undefined && event.ref !== `refs/heads/${releaseSourceBranch}`;
-    return isOtherPullRequest || isOtherPush;
-  }
-
-  /**
-   * Acts on a release PR's `edited` or `closed` event; any other action does nothing.
-   */
-  private async handlePullRequestEvent(
+  private async handleReleaseEvent(
     context: IReleaseRunContext,
-    event: IReleaseEvent,
-    pullRequest: IReleaseEventPullRequest,
+    event: IReleaseEvent | null,
   ): Promise<void> {
-    const isTitleEdit =
-      event.action === pullRequestEditedAction && event.changes?.title !== undefined;
-    const isReleaseMerge =
-      event.action === pullRequestClosedAction &&
-      pullRequest.merged === true &&
-      pullRequest.base.ref === context.target.releaseBranch;
-    if (isTitleEdit) {
+    const pullRequest = event?.pull_request;
+    if (pullRequest === undefined || event?.action === pullRequestEditedAction) {
       await this.updates.updatePullRequest(context);
-    } else if (isReleaseMerge) {
+    } else if (pullRequest.base.ref === context.target.releaseBranch) {
       await this.publishRelease(context, pullRequest);
     }
+  }
+
+  /**
+   * Whether an event is the release's: a push to `next`, a title edit of a release PR, or a merged
+   * release PR. A release PR's head branch starts with `release-please--branches--` and is in the
+   * repository the run is in, so a fork's branch of that name never passes (`pull_request.head.repo`,
+   * the pinned `repository` schema's `full_name`, compared ignoring case).
+   *
+   * @param event - the event that started the run.
+   * @param repository - `owner/repo`, the repository the run is in.
+   * @returns `false` for any other event: another PR, a fork's PR, a release PR closed unmerged, a
+   *   body-only edit, or a push to another branch.
+   */
+  private isReleaseEvent(event: IReleaseEvent, repository: string): boolean {
+    const pullRequest = event.pull_request;
+    if (pullRequest === undefined) {
+      return event.ref === undefined || event.ref === `refs/heads/${releaseSourceBranch}`;
+    }
+    const { head } = pullRequest;
+    const isOwnReleaseHead =
+      head.ref.startsWith(releaseBranchPrefix) && this.isSameRepository(head.repo, repository);
+    return isOwnReleaseHead && this.isReleaseAction(event, pullRequest);
+  }
+
+  /**
+   * Whether a release PR's event is one release mode acts on: a title edit or a merge.
+   *
+   * @param event - the event.
+   * @param pullRequest - its pull request.
+   * @returns `false` for a body-only edit or a close without a merge.
+   */
+  private isReleaseAction(event: IReleaseEvent, pullRequest: IReleaseEventPullRequest): boolean {
+    const isTitleEdit =
+      event.action === pullRequestEditedAction && event.changes?.title !== undefined;
+    const isMerge = event.action === pullRequestClosedAction && pullRequest.merged === true;
+    return isTitleEdit || isMerge;
+  }
+
+  /**
+   * Whether a branch's repository is the one the run is in, ignoring case.
+   *
+   * @param branchRepository - the repository the event names for the branch.
+   * @param repository - `owner/repo`, the repository the run is in.
+   * @returns whether they are the same repository.
+   */
+  private isSameRepository(branchRepository: IReleaseEventRepository, repository: string): boolean {
+    return branchRepository.full_name.toLowerCase() === repository.toLowerCase();
   }
 
   /**

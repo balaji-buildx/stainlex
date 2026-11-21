@@ -55,6 +55,7 @@ export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
 export type { IRelease } from './interfaces/i-release.js';
 export type { IReleaseAsset } from './interfaces/i-release-asset.js';
+export type { IBranchCommit } from './interfaces/i-branch-commit.js';
 export type { IBranchFilesOutcome } from './interfaces/i-branch-files-outcome.js';
 export type { IBranchFilesRequest } from './interfaces/i-branch-files-request.js';
 export type { ISpecBranchOutcome } from './interfaces/i-spec-branch-outcome.js';

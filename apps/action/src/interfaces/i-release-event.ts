@@ -51,4 +51,12 @@ export interface IReleaseEventBranch {
   readonly ref: string;
   /** The commit it pointed at. */
   readonly sha: string;
+  /** The repository the branch is in: a fork's for a pull request from a fork (`repository`). */
+  readonly repo: IReleaseEventRepository;
+}
+
+/** The repository a pull request's branch is in, as far as release mode reads it. */
+export interface IReleaseEventRepository {
+  /** `owner/repo`. */
+  readonly full_name: string;
 }

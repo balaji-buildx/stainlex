@@ -14,6 +14,9 @@ import { GitCommandService } from './git-command.service.js';
 /** The mode of a regular, non-executable file in a git tree. */
 const regularFileMode = '100644';
 
+/** The mode of an executable file in a git tree, which a replaced file keeps. */
+const executableFileMode = '100755';
+
 /**
  * Lands files on a head branch without touching the checkout, and only ever fast-forwards it (P5):
  * the release PR's head branch (F38, M6 task 591) and the spec-sync branch (F40, M6 task 592).
@@ -137,7 +140,8 @@ export class BranchFilesService {
    *
    * @param repositoryPath - the clone's working directory.
    * @param baseCommit - the commit whose tree is the starting point.
-   * @param entries - the files to place, each as a regular file.
+   * @param entries - the files to place: each keeps the executable mode the base tree gives its path,
+   *   and is otherwise a regular file.
    * @returns the new tree's object id.
    * @throws GitCommandFailedException when git refuses a path or cannot run.
    */
@@ -150,8 +154,10 @@ export class BranchFilesService {
     try {
       const environment = { GIT_INDEX_FILE: join(indexDirectory, 'index') };
       await this.commands.runSucceeding(repositoryPath, ['read-tree', baseCommit], environment);
+      const executablePaths = await this.listExecutablePaths(repositoryPath, baseCommit, entries);
       for (const entry of entries) {
-        const cacheInfo = `${regularFileMode},${entry.blob},${entry.path}`;
+        const mode = executablePaths.has(entry.path) ? executableFileMode : regularFileMode;
+        const cacheInfo = `${mode},${entry.blob},${entry.path}`;
         await this.commands.runSucceeding(
           repositoryPath,
           ['update-index', '--add', '--cacheinfo', cacheInfo],
@@ -188,6 +194,36 @@ export class BranchFilesService {
     }
     this.commands.assertSucceeded(repositoryPath, pushArguments, outcome);
     return true;
+  }
+
+  /**
+   * Lists which of the entries' paths are executable files in a commit's tree.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param baseCommit - the commit whose tree is read.
+   * @param entries - the files about to be placed.
+   * @returns the paths whose base-tree mode is `100755`.
+   */
+  private async listExecutablePaths(
+    repositoryPath: string,
+    baseCommit: string,
+    entries: readonly ITreeEntry[],
+  ): Promise<ReadonlySet<string>> {
+    if (entries.length === 0) {
+      return new Set();
+    }
+    const listing = await this.commands.readSucceeding(repositoryPath, [
+      'ls-tree',
+      baseCommit,
+      '--',
+      ...entries.map((entry) => entry.path),
+    ]);
+    return new Set(
+      listing
+        .split('\n')
+        .filter((line) => line.startsWith(`${executableFileMode} `))
+        .map((line) => line.slice(line.indexOf('\t') + 1)),
+    );
   }
 
   /** The tree a commit points at. */

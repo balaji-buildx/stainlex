@@ -36,10 +36,13 @@ describe('the release workflow template', () => {
     expect(concurrency?.group).toMatch(/^stainlex-release-\$\{\{ .*'publish' \|\| 'update' \}\}$/);
   });
 
-  it('gates pull request runs on the release head branch, a merge or a title edit', () => {
+  it("gates pull request runs on the release head branch in this repository, not a fork's, and a merge or a title edit", () => {
     const condition = workflow.jobs.release?.if ?? '';
     expect(condition).toContain(
       "startsWith(github.event.pull_request.head.ref, 'release-please--branches--')",
+    );
+    expect(condition).toContain(
+      'github.event.pull_request.head.repo.full_name == github.repository',
     );
     expect(condition).toContain('github.event.pull_request.merged');
     expect(condition).toContain('github.event.changes.title');

@@ -28,7 +28,8 @@
 # `concurrency` key at job level, `cancel-in-progress` and `queue`, the `github.*` expressions, the `actions/checkout` version and its `repository`,
 # `path`, `token` and `fetch-depth` inputs, and the `<owner>/<repository>/release@<ref>` form of
 # `uses:`. Replace `<owner>/<repository>` and `<ref>` with where you publish the action. The event
-# fields the job condition reads (`changes.title`, `pull_request.head.ref`, `pull_request.merged`)
+# fields the job condition reads (`changes.title`, `pull_request.head.ref`, `pull_request.head.repo`,
+# whose `full_name` keeps a fork's same-named branch out, `pull_request.merged`)
 # are named in the pinned webhook schemas (`github/rest-api-description` at `e4d3628f`).
 name: stainlex release
 
@@ -50,6 +51,7 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       (startsWith(github.event.pull_request.head.ref, 'release-please--branches--') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       (github.event.action == 'closed' && github.event.pull_request.merged ||
       github.event.action == 'edited' && github.event.changes.title))
     # Two groups, set on the job so a run its condition skips (any other PR's `edited` or `closed`)

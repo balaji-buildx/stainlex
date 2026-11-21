@@ -20,6 +20,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import type { IReleaseBranchFiles } from '../interfaces/i-release-branch-files.js';
 import type { IReleaseModeParts } from '../interfaces/i-release-mode-parts.js';
 import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js';
+import { ReleaseBranchCheckService } from './release-branch-check.service.js';
 
 /**
  * Keeps the release PR current (F38 "Release PR", "Overrides"; M6 task 591): plans it with 575's
@@ -48,10 +49,18 @@ import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js'
  *   task 578's; until it merges and is bound, every run raises that Warning.
  */
 export class ReleasePullRequestUpdateService {
+  /** Refuses a release branch holding commits `next` does not, so a merge never undoes them. */
+  private readonly checks: ReleaseBranchCheckService;
+
   /**
    * @param parts - git, the release rules and the config reader.
    */
-  constructor(private readonly parts: IReleaseModeParts) {}
+  constructor(private readonly parts: IReleaseModeParts) {
+    this.checks = new ReleaseBranchCheckService(
+      parts.gitBranchService,
+      parts.releasePullRequestParts.titles,
+    );
+  }
 
   /**
    * Plans, lands and publishes the release PR once.
@@ -64,7 +73,7 @@ export class ReleasePullRequestUpdateService {
    * @throws ForgeRequestFailedException when the forge refuses a call.
    */
   async updatePullRequest(context: IReleaseRunContext): Promise<void> {
-    const { repositoryPath, collector, host } = context;
+    const { repositoryPath } = context;
     const { gitRepositoryService } = this.parts;
     await gitRepositoryService.fetch(repositoryPath, productionRemote);
     const remoteRef = `refs/remotes/${productionRemote}/`;
@@ -76,6 +85,33 @@ export class ReleasePullRequestUpdateService {
       ),
     ]);
     const source = await this.readSource(context, sourceCommit, releaseCommit);
+    const isClean = await this.checks.isReleaseBranchClean(
+      context,
+      releaseCommit,
+      sourceCommit,
+      source.config.pullRequestTitlePattern,
+    );
+    if (isClean) {
+      await this.landAndPublish(context, source, releaseCommit);
+    }
+  }
+
+  /**
+   * Plans the release PR, lands its files on the head branch, and opens or updates it.
+   *
+   * @param context - the run's context.
+   * @param source - what the PR is derived from.
+   * @param releaseCommit - the release branch's tip the files were read at, which the head branch
+   *   is made to contain.
+   * @returns once the PR is current; without a write when the plan is `null` or the head branch
+   *   moved (`Release/HeadBranchMoved`).
+   */
+  private async landAndPublish(
+    context: IReleaseRunContext,
+    source: IReleasePullRequestSource,
+    releaseCommit: string,
+  ): Promise<void> {
+    const { repositoryPath, collector, host } = context;
     const service = new ReleasePullRequestService(host, this.parts.releasePullRequestParts);
     const plan = await service.planPullRequest(source, collector);
     if (plan === null) {
@@ -301,6 +337,9 @@ export class ReleasePullRequestUpdateService {
    * @param files - the release files: the title pattern and the manifest's version.
    * @param remoteBranches - the remote's branches.
    * @returns the PR, or `null` when the forge holds none (an adopted repository's last release).
+   *   When several match (a release reverted and merged again, or one per head branch), the one
+   *   with the greatest number, the pinned `pull-request` schema's `number`, which GitHub assigns in
+   *   creation order: the choice never depends on the order the API lists them in.
    */
   private async findReleasedRequest(
     context: IReleaseRunContext,
@@ -312,22 +351,20 @@ export class ReleasePullRequestUpdateService {
     const defaultHead = `${releaseBranchPrefix}${releaseBranch}${releaseBranchChangesInfix}${releaseSourceBranch}`;
     const heads = [
       ...new Set([...remoteBranches.filter((branch) => branch.startsWith(prefix)), defaultHead]),
-    ].sort((left, right) => (left < right ? -1 : Number(left > right)));
+    ];
+    const listed = await Promise.all(heads.map((head) => context.host.listReviewRequests(head)));
     const { titles } = this.parts.releasePullRequestParts;
-    for (const head of heads) {
-      const requests = await context.host.listReviewRequests(head);
-      const released = requests.find(
+    const released = listed
+      .flat()
+      .filter(
         (request) =>
           request.state === ReviewRequestState.merged &&
           request.base === releaseBranch &&
           titles.readReleasedVersion(request.title, files.config.pullRequestTitlePattern) ===
             files.currentVersion,
-      );
-      if (released !== undefined) {
-        return released;
-      }
-    }
-    return null;
+      )
+      .sort((left, right) => Number(right.id) - Number(left.id));
+    return released[0] ?? null;
   }
 
   /**

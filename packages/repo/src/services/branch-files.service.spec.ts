@@ -96,6 +96,17 @@ describe('BranchFilesService', () => {
     expect(git(remote, ['rev-parse', 'refs/heads/next'])).toBe(nextTip);
   });
 
+  it('keeps the executable mode of a file it replaces', async () => {
+    git(maintainer, ['update-index', '--chmod=+x', 'src/version.ts']);
+    git(maintainer, ['commit', '--quiet', '-m', 'chore: make the version script executable']);
+    git(maintainer, ['push', '--quiet', 'origin', 'next']);
+
+    await service.pushFiles(request('0.2.0'));
+
+    expect(git(remote, ['ls-tree', headBranch, '--', 'src/version.ts'])).toMatch(/^100755 /);
+    expect(git(remote, ['ls-tree', headBranch, '--', 'CHANGELOG.md'])).toMatch(/^100644 /);
+  });
+
   it('commits nothing when the head branch already holds the tree', async () => {
     const first = await service.pushFiles(request('0.2.0'));
 
