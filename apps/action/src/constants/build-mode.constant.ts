@@ -18,3 +18,19 @@ export const sdkRepoConcurrencyGroupPrefix = 'stainlex-sdk-repo';
  * (task 586-F); the push itself uses the checkout's own git credentials.
  */
 export const buildModeInputs: readonly string[] = ['config_path', 'oas_path', 'github_token'];
+
+/**
+ * The inputs build mode uses under GitLab CI: `github_token` is not one, because the merge request
+ * is opened with the `GITLAB_TOKEN` variable alone.
+ */
+export const gitlabBuildModeInputs: readonly string[] = buildModeInputs.filter(
+  (name) => name !== 'github_token',
+);
+
+/** Why build mode does not use `github_token` under GitLab CI, for the generic Note's wording. */
+export const gitlabBuildUnusedInputReasons: ReadonlyMap<string, string> = new Map([
+  [
+    'github_token',
+    '`github_token` is not used under GitLab CI: the conflict merge request is opened with the GITLAB_TOKEN variable.',
+  ],
+]);

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
+import { BuildSettingMissingException } from '../exceptions/build-setting-missing.exception.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
@@ -134,6 +135,7 @@ describe('BuildModeService', () => {
     });
     await service.run(createInputs(), {
       GITLAB_CI: 'true',
+      CI_PROJECT_PATH: 'acme/acme-sdk',
       [gitlabCommitMessageVariable]: 'feat: add an endpoint',
     });
 
@@ -222,6 +224,31 @@ describe('BuildModeService', () => {
     await service.run(createInputs({ github_token: 't' }), { GITHUB_REPOSITORY: 'acme/acme-sdk' });
 
     expect(core.requests[0]?.reviewHost).toBeInstanceOf(GithubGitHost);
+  });
+
+  it('under GitLab CI raises a typed error naming CI_PROJECT_PATH before any build, when it is unset', async () => {
+    const failure = await service.run(createInputs(), { GITLAB_CI: 'true' }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(BuildSettingMissingException);
+    expect(failure).toHaveProperty('setting', 'CI_PROJECT_PATH');
+    expect(core.requests).toEqual([]);
+  });
+
+  it('under GitLab CI raises the InputNotUsed Note for a set github_token, and never reads it', async () => {
+    const outcome = await service.run(createInputs({ github_token: 'ghs_secret' }), {
+      GITLAB_CI: 'true',
+      CI_PROJECT_PATH: 'acme/acme-sdk',
+    });
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Action/InputNotUsed',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('`github_token`');
+    expect(outcome.diagnostics[0]?.message).toContain('GITLAB_TOKEN');
+    expect(JSON.stringify(outcome.diagnostics)).not.toContain('ghs_secret');
   });
 
   it('passes the GitLab host under GitLab CI, even when GITHUB_REPOSITORY is set', async () => {

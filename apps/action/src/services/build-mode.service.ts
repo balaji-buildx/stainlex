@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import type { IStainlexCore } from '@stainlex/core';
+import type { IDiagnostic } from '@stainlex/diagnostics';
 import {
   configHashTrailerKey,
   GithubGitHost,
@@ -10,13 +11,19 @@ import {
   specHashTrailerKey,
 } from '@stainlex/repo';
 
-import { buildModeInputs, eventPathVariable } from '../constants/build-mode.constant.js';
+import {
+  buildModeInputs,
+  eventPathVariable,
+  gitlabBuildModeInputs,
+  gitlabBuildUnusedInputReasons,
+} from '../constants/build-mode.constant.js';
 import {
   gitlabCommitMessageVariable,
   gitlabProjectPathVariable,
 } from '../constants/gitlab-ci.constant.js';
 import { repositoryVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
+import { BuildSettingMissingException } from '../exceptions/build-setting-missing.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
@@ -79,10 +86,7 @@ export class BuildModeService implements IActionModeRunner {
       ...(reviewHost === undefined ? {} : { reviewHost }),
     });
     return {
-      diagnostics: [
-        ...this.actionInputService.toUnusedInputNotes(inputs, ActionMode.build, buildModeInputs),
-        ...outcome.diagnostics,
-      ],
+      diagnostics: [...this.toUnusedInputNotes(inputs, environment), ...outcome.diagnostics],
       error: outcome.error,
     };
   }
@@ -92,6 +96,7 @@ export class BuildModeService implements IActionModeRunner {
    * where the workflow names its repository, else none, which leaves the review on local branches.
    *
    * @returns the forge's host, or `undefined` when no forge is configured.
+   * @throws BuildSettingMissingException under GitLab CI when `CI_PROJECT_PATH` is unset.
    */
   private resolveReviewHost(
     inputs: IActionInputs,
@@ -99,6 +104,9 @@ export class BuildModeService implements IActionModeRunner {
   ): IReviewRequestHost | undefined {
     if (this.actionInputService.isGitlabCi(environment)) {
       const projectPath = environment[gitlabProjectPathVariable] ?? '';
+      if (projectPath === '') {
+        throw new BuildSettingMissingException(gitlabProjectPathVariable);
+      }
       return new GitlabReviewRequestHost(
         this.actionInputService.toGitlabHostSettings(projectPath, environment),
       );
@@ -109,6 +117,16 @@ export class BuildModeService implements IActionModeRunner {
       : new GithubGitHost(
           this.actionInputService.toGithubHostSettings(repository, inputs, environment),
         );
+  }
+
+  private toUnusedInputNotes(inputs: IActionInputs, environment: NodeJS.ProcessEnv): IDiagnostic[] {
+    const isGitlab = this.actionInputService.isGitlabCi(environment);
+    return this.actionInputService.toUnusedInputNotes(
+      inputs,
+      ActionMode.build,
+      isGitlab ? gitlabBuildModeInputs : buildModeInputs,
+      isGitlab ? gitlabBuildUnusedInputReasons : undefined,
+    );
   }
 
   private resolveSpecOverrides(inputs: IActionInputs): readonly string[] {
