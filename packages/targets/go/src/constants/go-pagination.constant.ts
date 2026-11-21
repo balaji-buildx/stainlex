@@ -32,5 +32,8 @@ export const goPageMemberNames: readonly string[] = [
  */
 export const goPagedMethodScopeNames: readonly string[] = ['raw', 'cfg', goPaginationPackageName];
 
-/** The suffix of a paged method's auto-paging twin (A:messagebatch.go:105@80df704, K:user.go:169@4b86a0d). */
+/**
+ * The suffix of a paged method's auto-paging twin (A:messagebatch.go:105@80df704, K:user.go:169@4b86a0d);
+ * UNCONFIRMED for a paged method not named `list` or `list_*`, which no pin shows.
+ */
 export const goAutoPagingSuffix = 'AutoPaging';

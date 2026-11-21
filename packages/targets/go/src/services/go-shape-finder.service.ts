@@ -156,7 +156,7 @@ export class GoShapeFinderService {
         ),
       ...this.parts.goNamingService
         .listClientFunctionNameCollisions(client, namingContext)
-        .map((description) => this.toShape(description, null, 'client_settings.opts')),
+        .map(({ description, configKeyPath }) => this.toShape(description, null, configKeyPath)),
       ...client.securitySchemes
         .filter(
           ({ kind, name }) => kind !== SecuritySchemeKind.bearer || !this.isBound(model, name),

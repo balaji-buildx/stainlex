@@ -13,9 +13,7 @@ import (
 // The auto-pager walks every page of both page types: the bidirectional Page sends the last ID as
 // after_id, then stops when has_more is false; the forward-only PageCursor sends next_page as page.
 func TestAutoPagingFollowsTheCursor(t *testing.T) {
-	queries := []string{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		queries = append(queries, r.URL.Path+"?"+r.URL.RawQuery)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path + "?" + r.URL.RawQuery {
 		case "/v1/files?limit=2":

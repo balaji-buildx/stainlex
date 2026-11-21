@@ -258,8 +258,15 @@ describe('the v2 client (M5b task 451)', () => {
     );
     const model = await buildNotesModel(root, config);
 
-    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'client functions environment sandbox and environment Sandbox, both written as WithEnvironmentSandbox',
+    expect(
+      goWriter
+        .inspect(model)
+        .shapes.map(({ description, configKeyPath }) => [description, configKeyPath]),
+    ).toEqual([
+      [
+        'client functions environment sandbox and environment Sandbox, both written as WithEnvironmentSandbox',
+        'environments',
+      ],
     ]);
   });
 

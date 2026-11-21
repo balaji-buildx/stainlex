@@ -16,6 +16,8 @@ import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
 import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
+import type { IGoClientFunctionCollision } from '../interfaces/i-go-client-function-collision.js';
 import type { IGoMethodNameCollision } from '../interfaces/i-go-method-name-collision.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 
@@ -278,18 +280,19 @@ export class GoNamingService {
    *
    * @param client - the client model.
    * @param namingContext - the SDK model's casing and the Go surface.
-   * @returns one description per shared name, for example `client functions environment sandbox and
-   *   option environment_sandbox, both written as WithEnvironmentSandbox`.
+   * @returns one collision per shared name, described for example as `client functions environment
+   *   sandbox and option environment_sandbox, both written as WithEnvironmentSandbox`, with the
+   *   config key of what clashes.
    */
   listClientFunctionNameCollisions(
     client: Pick<IClientModel, 'environments' | 'options'>,
     namingContext: IGoNamingContext,
-  ): string[] {
+  ): IGoClientFunctionCollision[] {
     const subjectsByGoName = new Map<string, string[]>();
     const declare = (goName: string, subject: string): void => {
       subjectsByGoName.set(goName, [...(subjectsByGoName.get(goName) ?? []), subject]);
     };
-    for (const environment of client.environments.filter(({ baseUrl }) => !baseUrl.includes('{'))) {
+    for (const environment of client.environments.filter(isWrittenEnvironment)) {
       declare(
         this.toEnvironmentFunctionName(environment, namingContext),
         `environment ${environment.name}`,
@@ -300,10 +303,12 @@ export class GoNamingService {
     }
     return [...subjectsByGoName]
       .filter(([, subjects]) => subjects.length > 1)
-      .map(
-        ([goName, subjects]) =>
-          `client functions ${subjects.join(' and ')}, both written as ${goName}`,
-      );
+      .map(([goName, subjects]) => ({
+        description: `client functions ${subjects.join(' and ')}, both written as ${goName}`,
+        configKeyPath: subjects.every((subject) => subject.startsWith('environment '))
+          ? 'environments'
+          : 'client_settings.opts',
+      }));
   }
 
   /**

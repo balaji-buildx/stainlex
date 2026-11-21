@@ -1,5 +1,6 @@
 import {
   HttpMethod,
+  type IEnvironmentModel,
   type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
@@ -54,6 +55,16 @@ export const requireHttpMethodConstant = (method: IMethodModel): string => {
  */
 export const listWrittenResources = (resources: readonly IResourceModel[]): IResourceModel[] =>
   resources.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
+
+/**
+ * Whether the Go target writes an environment's function: one whose URL holds no `{variable}`, as
+ * no pin shows how a variable is filled (`GoClientOptionsService`).
+ *
+ * @param environment - a client environment.
+ * @returns whether it is written.
+ */
+export const isWrittenEnvironment = ({ baseUrl }: Pick<IEnvironmentModel, 'baseUrl'>): boolean =>
+  !baseUrl.includes('{');
 
 /**
  * The methods of a resource the Go target writes: those not excluded from it, in config order.

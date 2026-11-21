@@ -4,6 +4,7 @@ import {
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
+import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 
@@ -49,7 +50,7 @@ export class GoClientOptionsService {
     const { client } = context.model;
     const blocks = [
       ...client.environments
-        .filter(({ baseUrl }) => !baseUrl.includes('{'))
+        .filter(isWrittenEnvironment)
         .map((environment) => this.buildEnvironmentFunction(environment, context)),
       ...client.options.map((option) => this.buildOptionFunction(option, context)),
     ];

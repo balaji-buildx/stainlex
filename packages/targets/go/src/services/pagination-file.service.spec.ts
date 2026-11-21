@@ -34,7 +34,7 @@ const pageResponse = (item: string, cursors: string): string => `      responses
                   has_more: { type: boolean }
 ${cursors}`;
 
-/** A spec of paged lists in A's three forms, a refused body-cursor scheme, and a nested-field scheme. */
+/** A spec of paged lists in A's three forms, and the `search` list the refusal cases page by other schemes. */
 const pagedSpec = `openapi: 3.0.3
 info: { title: Pag API, version: 1.0.0 }
 paths:
@@ -107,11 +107,11 @@ ${pageScheme(
   'page',
   `${purpose('before_id', 'previous_cursor_param')}\n${purpose('after_id', 'next_cursor_param')}`,
   `${purpose('first_id', 'previous_cursor_field')}\n${purpose('last_id', 'next_cursor_field')}`,
-)}${pageScheme('page_cursor', purpose('page', 'next_cursor_param'), purpose('next_page', 'next_cursor_field'))}${pageScheme(
+)}${pageScheme(
   'token_page',
   purpose('page_token', 'next_cursor_param'),
   purpose('next_page', 'next_cursor_field'),
-)}${pageScheme('continuing_page', purpose('cursor', 'next_cursor_param'), purpose('next_cursor', 'next_cursor_field'), '    continue_on_empty_items: true\n')}resources:
+)}${pageScheme('page_cursor', purpose('page', 'next_cursor_param'), purpose('next_page', 'next_cursor_field'))}${pageScheme('continuing_page', purpose('cursor', 'next_cursor_param'), purpose('next_cursor', 'next_cursor_field'), '    continue_on_empty_items: true\n')}resources:
   files:
     models: { file_metadata: FileMetadata }
     methods:
@@ -250,5 +250,110 @@ describe('v2 pagination (M5 task 452)', () => {
     ).toEqual([
       'resource skills: methods list (auto-paging) and list_auto_paging, both written as ListAutoPaging',
     ]);
+  });
+
+  /** The refusals of `config` and `spec` over the paged model, in model order. */
+  async function listRefusals(spec: string, config: string): Promise<string[]> {
+    const model = await buildInlineModel(root, spec, config);
+    return goWriter.inspect(model).shapes.map(({ description }) => description);
+  }
+
+  it.each([
+    [
+      'a previous cursor field without its parameter',
+      (config: string): string =>
+        config.replace(
+          purpose('before_id', 'previous_cursor_param'),
+          '      unused: { type: string }',
+        ),
+      'a previous cursor field without its parameter, or the reverse',
+    ],
+    [
+      'a response with no has_next_page',
+      (config: string): string => config.replace(/\n {6}has_more: [^\n]*has_next_page[^\n]*/, ''),
+      'no has_next_page field',
+    ],
+  ])('refuses %s, naming the scheme', async (_name, edit, reason) => {
+    const refusals = await listRefusals(pagedSpec, edit(pagedConfig));
+
+    expect(refusals.some((description) => description.includes(reason))).toBe(true);
+  });
+
+  it('refuses a cursor that is not a string, naming the parameter and the field types', async () => {
+    const refusals = await listRefusals(
+      pagedSpec.replace(
+        '{ name: page, in: query, schema: { type: string } }',
+        '{ name: page, in: query, schema: { type: integer } }',
+      ),
+      pagedConfig.replace(
+        purpose('page', 'next_cursor_param'),
+        '      page: { type: integer, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+      ),
+    );
+
+    expect(refusals).toContain(
+      'method skills.list: pagination scheme page_cursor: cursor parameter page that is not a string',
+    );
+  });
+
+  it('refuses an item that is not a declared object model', async () => {
+    const refusals = await listRefusals(
+      pagedSpec.replace(
+        "items: { $ref: '#/components/schemas/Skill' }",
+        'items: { type: object, properties: { id: { type: string } } }',
+      ),
+      pagedConfig,
+    );
+
+    expect(refusals).toContain(
+      'method skills.list: pagination of an item that is not a declared object model',
+    );
+  });
+
+  it.each(['raw', 'cfg', 'pagination'])(
+    'refuses a path argument named %s, which the paged body declares itself',
+    async (name) => {
+      const refusals = await listRefusals(
+        pagedSpec.replace('{skill_id}', `{${name}}`).replace('name: skill_id', `name: ${name}`),
+        pagedConfig.replace('/v1/skills/{skill_id}/versions', `/v1/skills/{${name}}/versions`),
+      );
+
+      expect(
+        refusals.filter((description) => description.includes(`the name ${name}`)),
+      ).toHaveLength(1);
+    },
+  );
+
+  it('refuses two schemes whose page-package names clash', async () => {
+    const config = pagedConfig.replace(
+      'resources:',
+      `${pageScheme('page_auto_pager', purpose('page', 'next_cursor_param'), purpose('next_page', 'next_cursor_field'))}resources:`,
+    );
+    const refusals = await listRefusals(pagedSpec, config);
+
+    expect(refusals).toContain(
+      'the name PageAutoPager in package pagination, declared by pagination scheme Page and pagination scheme PageAutoPager',
+    );
+  });
+
+  it('refuses a nested response field, naming the field', async () => {
+    const [head = '', tail = ''] = pagedSpec.split('operationId: listSkillVersions');
+    const spec = `${head}operationId: listSkillVersions${tail.replace(
+      'next_page: { type: string, nullable: true }',
+      'page_info: { type: object, properties: { next_page: { type: string, nullable: true } } }',
+    )}`;
+    const [configHead = '', configTail = ''] = pagedConfig.split('  - name: token_page\n');
+    const nested = `      page_info:
+        type: object
+        properties:
+          next_page: { type: string, nullable: true, x-stainless-pagination-property: { purpose: next_cursor_field } }`;
+    const config = `${configHead}  - name: token_page\n${configTail.replace(
+      purpose('next_page', 'next_cursor_field'),
+      nested,
+    )}`;
+
+    expect(await listRefusals(spec, config)).toContain(
+      'method versions.list: pagination scheme token_page: field next_page is nested, per item, from a header or a top-level array',
+    );
   });
 });

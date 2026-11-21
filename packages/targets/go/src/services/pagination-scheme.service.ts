@@ -170,7 +170,8 @@ export class PaginationSchemeService {
 
   /**
    * Names a paged method's auto-paging twin: the method's name and `AutoPaging`
-   * (A:messagebatch.go:105@80df704; K:user.go:169@4b86a0d).
+   * (A:messagebatch.go:105@80df704; K:user.go:169@4b86a0d). Every pin names a paged `list`
+   * or `list_*` method; the twin of a paged method named otherwise is UNCONFIRMED.
    *
    * @param method - a paginated method.
    * @param context - the SDK model and its naming.
@@ -228,7 +229,9 @@ export class PaginationSchemeService {
           `field ${wireName} is nested, per item, from a header or a top-level array`,
       );
     return [
-      ...(scheme.kind === PaginationKind.cursor ? [] : [`a ${scheme.kind} page is not written`]),
+      ...(scheme.kind === PaginationKind.cursor
+        ? []
+        : [`a page of kind ${scheme.kind} is not written`]),
       ...(scheme.paramLocation === ParameterLocation.query
         ? []
         : ['next-page parameters sent in the body']),
@@ -249,14 +252,19 @@ export class PaginationSchemeService {
     const responseProblems = scheme.responseProperties
       .filter((property) => !this.isWrittenResponseField(property))
       .map(
-        ({ wireName, paginationPurpose }) =>
-          `field ${wireName} of purpose ${paginationPurpose ?? 'none'} and this type`,
+        ({ wireName, paginationPurpose, type }) =>
+          `field ${wireName} of purpose ${paginationPurpose ?? 'none'} and type ${this.describeType(type)}`,
       );
     const requestProblems = scheme.requestProperties
       .filter(({ paginationPurpose }) => paginationPurpose?.endsWith('_cursor_param') === true)
       .filter(({ type }) => this.goTypeService.toPrimitiveType(type) !== 'string')
       .map(({ wireName }) => `cursor parameter ${wireName} that is not a string`);
     return [...responseProblems, ...requestProblems];
+  }
+
+  /** A type's kind for a refusal, a primitive by its own name. */
+  private describeType(type: IPaginationPropertyModel['type']): string {
+    return type.kind === TypeReferenceKind.primitive ? type.primitive : type.kind;
   }
 
   /** Whether a response field is one a pin shows, by its purpose and type. */
