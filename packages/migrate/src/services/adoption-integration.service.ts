@@ -82,7 +82,17 @@ export class AdoptionIntegrationService {
       clonePath,
       layout.integratedBranch,
       adoptedGenerated,
-      this.parts.conflictResolutionService.createResolver(request.target, request.collector),
+      {
+        onPicked: null,
+        resolution: {
+          resolver: this.parts.conflictResolutionService.createResolver(
+            request.target,
+            request.collector,
+          ),
+          collector: request.collector,
+        },
+        vetting: null,
+      },
     );
     const integration = { baseGenerated, adoptedGenerated, baseIntegrated };
     if (outcome.commit === null) {
@@ -90,6 +100,7 @@ export class AdoptionIntegrationService {
         previousGenerated: baseGenerated,
         conflictingCommit: adoptedGenerated,
         conflictingPaths: outcome.conflictingPaths,
+        isMergeVetFailure: false,
       };
       await this.parts.conflictReviewService.open(clonePath, layout.integratedBranch, conflict);
       return { ...integration, adoptedIntegrated: null, conflict, resolvedPaths: [] };
@@ -118,12 +129,8 @@ export class AdoptionIntegrationService {
     }
     await this.parts.conflictReviewService.requestReview(
       {
-        repositoryPath: request.clonePath,
         target: request.target,
         integratedBranch: request.layout.integratedBranch,
-        committedGenerated: integration.adoptedGenerated,
-        isPushing: false,
-        isResuming: false,
       },
       integration.conflict,
       request.collector,
