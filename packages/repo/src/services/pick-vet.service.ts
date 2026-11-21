@@ -1,0 +1,335 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+
+import { integratedConflictBranch } from '../constants/conflict-review.constant.js';
+import { MergeVetVerdict } from '../enums/merge-vet-verdict.enum.js';
+import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
+import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
+import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import type { IMergeVetJudgement } from '../interfaces/i-merge-vet-judgement.js';
+import type { IPickVetLog } from '../interfaces/i-pick-vet-log.js';
+import type { IPickVetScope } from '../interfaces/i-pick-vet-scope.js';
+import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
+import type { IVettedTree } from '../interfaces/i-vetted-tree.js';
+import type { GitRepositoryService } from './git-repository.service.js';
+
+/**
+ * Post-merge vetting's judgement (F37, M6b task 570-V; controller ruling of 2026-11-21): whether a
+ * merged tree that fails the target's type check failed because of the merge.
+ *
+ * @remarks
+ * Each tree is written outside the user's checkout and removed afterwards. Only a failing merged
+ * tree costs more checks: the tree before it (the pick's first parent, or a review's base) and the
+ * generated commit's own tree. Then, in order:
+ * 1. a file the merged check flags that the generated tree lacks (custom code) and the tree before
+ *    did not flag: the merge broke custom code (`failed`), whatever else fails;
+ * 2. the tree before it already fails: the merge did not cause the failure (`alreadyFailing`), so
+ *    the pick lands. An empty tree before it (it holds no SDK) is not checked, so this rule never
+ *    applies to it;
+ * 3. the generated tree passes: the merge broke the build (`failed`);
+ * 4. otherwise the errors are confined to generated files that fail without custom code too
+ *    (`inconclusive`), and the pick lands.
+ * Rule 1 before rule 2 reconciles the ruling's two clauses for a machine where every tree fails (an
+ * SDK whose dependencies are not installed): a new error in custom code still goes to review.
+ * A run's `alreadyFailing` and `inconclusive` picks raise one Warning of each kind, not one per pick.
+ */
+export class PickVetService {
+  /**
+   * @param git - writes each tree out of the object store.
+   */
+  constructor(private readonly git: GitRepositoryService) {}
+
+  /**
+   * Judges a merged tree.
+   *
+   * @param vetting - the target's type check.
+   * @param scope - the repository and the generated commit the merged tree carries.
+   * @param merged - the merged commit.
+   * @param parent - the commit the merge was made on: the integrated tip before it.
+   * @returns the verdict and the merged tree's check.
+   * @throws DomainException when the check cannot run at all.
+   */
+  async judge(
+    vetting: IQueuePickVetting,
+    scope: IPickVetScope,
+    merged: string,
+    parent: string,
+  ): Promise<IMergeVetJudgement> {
+    const { repositoryPath } = scope;
+    const mergedCheck = (await this.checkRevision(vetting, repositoryPath, merged, [])).outcome;
+    if (mergedCheck.isPassed) {
+      return { verdict: MergeVetVerdict.passed, merged: mergedCheck };
+    }
+    const parentCheck = (await this.hasBaseline(repositoryPath, parent))
+      ? (await this.checkRevision(vetting, repositoryPath, parent, [])).outcome
+      : null;
+    const generated = await this.checkRevision(
+      vetting,
+      repositoryPath,
+      scope.generatedCommit,
+      mergedCheck.flaggedPaths,
+    );
+    const newCustomFailures = generated.absentPaths.filter(
+      (path) => !(parentCheck?.flaggedPaths ?? []).includes(path),
+    );
+    return { verdict: this.decide(parentCheck, generated, newCustomFailures), merged: mergedCheck };
+  }
+
+  /**
+   * Tells whether the tree a merge was made on is a baseline: it holds any file. Only an empty tree,
+   * such as the empty first commit a new SDK's first pick can land on, holds no SDK, so its check
+   * would fail for want of one and is skipped (controller rulings of 2026-11-22, fix rounds 1b and
+   * 2). A full SDK tree with no `Stainlex-Generated-Commit` yet (a new SDK's `next` started at a
+   * generated tip, ON-42; an adopted repository, ON-37) is a baseline and is checked.
+   *
+   * @param repositoryPath - the SDK repository's working directory.
+   * @param parent - the commit the merge was made on.
+   * @returns whether its tree is not empty.
+   */
+  private async hasBaseline(repositoryPath: string, parent: string): Promise<boolean> {
+    return (await this.git.history.listRootEntries(repositoryPath, parent)).length > 0;
+  }
+
+  /**
+   * Decides a failing merged tree's verdict from the other two checks.
+   *
+   * @param parentCheck - the check of the tree the merge was made on, or `null` when that tree is
+   *   empty, so it is not checked.
+   * @param generated - the generated tree's check, with the merged check's flagged files it lacks.
+   * @param newCustomFailures - those custom files the parent's check did not flag.
+   * @returns `failed` for a new failure in custom code, else `alreadyFailing` when the parent fails,
+   *   else `failed` when the generated tree passes, else `inconclusive`.
+   */
+  private decide(
+    parentCheck: IIntegratedTreeCheckOutcome | null,
+    generated: IVettedTree,
+    newCustomFailures: readonly string[],
+  ): MergeVetVerdict {
+    if (newCustomFailures.length > 0) {
+      return MergeVetVerdict.failed;
+    }
+    if (parentCheck !== null && !parentCheck.isPassed) {
+      return MergeVetVerdict.alreadyFailing;
+    }
+    return generated.outcome.isPassed ? MergeVetVerdict.failed : MergeVetVerdict.inconclusive;
+  }
+
+  /**
+   * Makes a run's post-merge vetting (570-V): the request's type check, its target, the collector,
+   * and an empty log of the picks that land unvetted.
+   *
+   * @param request - the clone's target and type check.
+   * @param collector - receives vetting's Warnings.
+   * @returns the vetting every pick and a resolution of the run share.
+   */
+  createRun(request: IIntegrationChainRequest, collector: DiagnosticCollector): IQueuePickVetting {
+    const log = { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' };
+    return { check: request.treeCheck, target: request.target, collector, log };
+  }
+
+  /**
+   * Tells whether a review lets integration go on: it is merged, and, for a post-merge vetting
+   * review, its resolution passes before the integrated branch moves to it (controller ruling of
+   * 2026-11-21).
+   *
+   * @param vetting - the run's vetting; receives `Repo/MergeVetFailed` for a failing resolution.
+   * @param request - the clone and its integrated branch.
+   * @param review - the review.
+   * @param isChecked - whether the integrated branch already contains the merged resolution and
+   *   the review's record names it as checked (ON-45): it is not vetted again (fix round 2).
+   * @returns `false` while the review is unmerged, or merged with a resolution that still fails.
+   * @throws DomainException when the check cannot run at all.
+   */
+  async isReviewReady(
+    vetting: IQueuePickVetting,
+    request: IIntegrationChainRequest,
+    review: IConflictReviewState,
+    isChecked: boolean,
+  ): Promise<boolean> {
+    if (review.mergedTip === null || !review.isMergeVetReview || isChecked) {
+      return review.mergedTip !== null;
+    }
+    const scope: IPickVetScope = {
+      repositoryPath: request.repositoryPath,
+      integratedBranch: request.integratedBranch,
+      generatedCommit: review.conflictingCommit,
+    };
+    return this.vetResolution(vetting, scope, review.mergedTip, `${review.openingMerge}^1`);
+  }
+
+  /**
+   * Vets a merged post-merge vetting review's resolution before the integrated branch moves to it
+   * (controller ruling of 2026-11-21).
+   *
+   * @param vetting - the run's vetting.
+   * @param scope - the repository, the integrated branch and the review's generated commit.
+   * @param resolution - the review's merged tip.
+   * @param base - the integrated tip the review was opened on.
+   * @returns whether integration may resume from it: `false` after raising `Repo/MergeVetFailed`
+   *   when the merge still breaks the build; an unvetted resolution is logged for the run's Warning.
+   * @throws DomainException when the check cannot run at all.
+   */
+  private async vetResolution(
+    vetting: IQueuePickVetting,
+    scope: IPickVetScope,
+    resolution: string,
+    base: string,
+  ): Promise<boolean> {
+    const judgement = await this.judge(vetting, scope, resolution, base);
+    if (judgement.verdict === MergeVetVerdict.failed) {
+      vetting.collector.add(this.describeFailure(vetting, scope, judgement.merged, true));
+      return false;
+    }
+    if (judgement.verdict !== MergeVetVerdict.passed) {
+      this.recordLanded(vetting.log, judgement, scope.generatedCommit);
+    }
+    return true;
+  }
+
+  /**
+   * Records a pick that landed unvetted in the run's log.
+   *
+   * @param log - the run's log.
+   * @param judgement - an `alreadyFailing` or `inconclusive` judgement.
+   * @param generatedCommit - the pick's generated commit.
+   */
+  recordLanded(log: IPickVetLog, judgement: IMergeVetJudgement, generatedCommit: string): void {
+    const commits =
+      judgement.verdict === MergeVetVerdict.alreadyFailing
+        ? log.alreadyFailingCommits
+        : log.inconclusiveCommits;
+    commits.push(generatedCommit);
+    log.command = judgement.merged.command;
+  }
+
+  /**
+   * Raises the run's Warnings for the picks that landed unvetted, one per kind, and empties the log.
+   *
+   * @param vetting - the target and the collector.
+   * @param log - the run's log.
+   * @param integratedBranch - the integrated branch, by name.
+   */
+  reportLanded(vetting: IQueuePickVetting, log: IPickVetLog, integratedBranch: string): void {
+    const where = `'${integratedBranch}'`;
+    const { command } = log;
+    if (log.alreadyFailingCommits.length > 0) {
+      vetting.collector.add(
+        this.toWarning(
+          vetting,
+          'Repo/MergeVetAlreadyFailing',
+          `${where} already fails the ${vetting.target} type check (${command}) before generated ` +
+            `commit(s) ${log.alreadyFailingCommits.join(', ')}, so the merge did not cause it and ` +
+            'they landed unvetted.',
+          `Fix the type errors on ${where}; the next build vets its picks again.`,
+        ),
+      );
+    }
+    log.alreadyFailingCommits.splice(0);
+    if (log.inconclusiveCommits.length > 0) {
+      vetting.collector.add(
+        this.toWarning(
+          vetting,
+          'Repo/MergeVetInconclusive',
+          `Generated commit(s) ${log.inconclusiveCommits.join(', ')} fail the ${vetting.target} ` +
+            `type check (${command}) only in generated files that fail without custom code too, so ` +
+            'the merges cannot be vetted here and they landed unvetted.',
+          `Run the ${vetting.target} type check on ${where} with the SDK's dependencies installed.`,
+        ),
+      );
+    }
+    log.inconclusiveCommits.splice(0);
+  }
+
+  /**
+   * Builds `Repo/MergeVetFailed` for a merge that broke the build.
+   *
+   * @param vetting - the target.
+   * @param scope - the integrated branch and the generated commit.
+   * @param merged - the merged tree's check, whose command, files and output the message quotes.
+   * @param isResolution - whether the merged tree is a review's resolution rather than a pick.
+   * @returns the Warning.
+   */
+  describeFailure(
+    vetting: IQueuePickVetting,
+    scope: IPickVetScope,
+    merged: IIntegratedTreeCheckOutcome,
+    isResolution: boolean,
+  ): IDiagnostic {
+    const { generatedCommit, integratedBranch } = scope;
+    const files = merged.flaggedPaths.length === 0 ? '' : ` in ${merged.flaggedPaths.join(', ')}`;
+    const subject = isResolution
+      ? `The merged review of generated commit ${generatedCommit} still fails`
+      : `Generated commit ${generatedCommit} merges cleanly onto '${integratedBranch}', but the ` +
+        'merged code fails';
+    const outcome = isResolution
+      ? `, so '${integratedBranch}' does not move and the review stays open.`
+      : ', which the code before it and the generated code alone pass, so custom code no ' +
+        'longer compiles against it and the commit goes to a conflict review instead of landing.';
+    return this.toWarning(
+      vetting,
+      'Repo/MergeVetFailed',
+      `${subject} the ${vetting.target} type check (${merged.command})${files}${outcome}\n${merged.outputExcerpt}`,
+      `Fix the flagged files on '${integratedConflictBranch}' (custom code may change there), ` +
+        'then merge the review.',
+    );
+  }
+
+  /**
+   * Type-checks one commit's tree, written to a scratch directory that is removed afterwards.
+   *
+   * @param vetting - the target's type check.
+   * @param repositoryPath - the SDK repository's working directory.
+   * @param revision - the commit whose tree is checked.
+   * @param probedPaths - repo-relative paths to look up in the tree while it exists.
+   * @returns how the check ended, and which probed paths the tree lacks.
+   */
+  private async checkRevision(
+    vetting: IQueuePickVetting,
+    repositoryPath: string,
+    revision: string,
+    probedPaths: readonly string[],
+  ): Promise<IVettedTree> {
+    const treeDirectory = await mkdtemp(join(tmpdir(), 'stainlex-merge-vet-'));
+    try {
+      await this.git.archiveRevision(repositoryPath, revision, treeDirectory);
+      const outcome = await vetting.check.check({ target: vetting.target, treeDirectory });
+      const absentPaths = probedPaths.filter((path) => !existsSync(join(treeDirectory, path)));
+      return { outcome, absentPaths };
+    } finally {
+      await rm(treeDirectory, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Builds one of vetting's Warnings, F37's.
+   *
+   * @param vetting - the target.
+   * @param code - the code.
+   * @param message - the message.
+   * @param fix - what to do.
+   * @returns the diagnostic.
+   */
+  private toWarning(
+    vetting: IQueuePickVetting,
+    code: string,
+    message: string,
+    fix: string,
+  ): IDiagnostic {
+    return {
+      code,
+      severity: DiagnosticSeverity.warning,
+      message: message.trimEnd(),
+      location: { spec: null, config: null, surface: null },
+      target: vetting.target,
+      fix,
+    };
+  }
+}

@@ -8,10 +8,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import { F37SdkRepository } from './m6-f37-sdk-repository.js';
+import { runGit } from './m6-f37-suite-support.js';
 
 /**
  * Measurements of what the AST merge and the merge chain cost (M6b task 570), pinned as they are
- * today: none of them is a target, and none is fixed here. F37's 2026-11-16 note records each.
+ * today. F37's 2026-11-16 note records each; the clean merge that stopped compiling is now caught by
+ * post-merge vetting (570-V), so its case pins the review instead.
  */
 
 const scratchRoot = resolveSuiteScratchRoot('m6-f37-merge-costs');
@@ -135,7 +137,7 @@ describe('F37 merge costs, measured (task 570)', () => {
   });
 
   it(
-    'measures: a file git merges cleanly is never vetted, so next can stop compiling with no diagnostic',
+    'vets a file git merges cleanly: a pick that stops custom code compiling goes to review with a diagnostic',
     async () => {
       const repository = await F37SdkRepository.create(join(scratchRoot, 'clean-merge'));
       try {
@@ -159,6 +161,8 @@ describe('F37 merge costs, measured (task 570)', () => {
           'count accounts',
         );
 
+        const nextBefore = repository.git(['rev-parse', 'next']);
+
         const regeneration = await repository.regenerate({
           tree: renamed,
           specHash: 'b'.repeat(32),
@@ -166,13 +170,24 @@ describe('F37 merge costs, measured (task 570)', () => {
         });
 
         expect(regeneration).toMatchObject({ isIntegrated: true });
-        expect(regeneration.codes).toEqual([]);
-        expect(repository.git(['diff', '--name-only', 'generated', 'next'])).toBe(
-          'src/lib/report.ts',
-        );
+        expect([...regeneration.codes].sort()).toEqual([
+          'Repo/ConflictPrOpened',
+          'Repo/MergeVetFailed',
+        ]);
+        const remoteTip = (branch: string): string =>
+          runGit(repository.remote, ['rev-parse', branch]);
+        expect(remoteTip('next')).toBe(nextBefore);
+        expect(repository.git(['rev-parse', 'next'])).toBe(nextBefore);
+        expect(remoteTip('generated')).toBe(regeneration.committedGenerated);
+        expect(remoteTip('generated--merge-conflict')).toBe(regeneration.committedGenerated);
+        expect(
+          repository.api
+            .listPulls('acme', 'acme-sdk')
+            .map(({ state, head, base }) => [state, head.ref, base.ref]),
+        ).toEqual([['open', 'generated--merge-conflict', 'integrated--merge-conflict']]);
         const checkout = join(scratchRoot, 'next-checkout');
         repository.git(['worktree', 'add', '--quiet', '--detach', checkout, 'next']);
-        expect(typeCheck(checkout, ['src/api.ts', 'src/lib/report.ts'])).toContain(2724);
+        expect(typeCheck(checkout, ['src/api.ts', 'src/lib/report.ts'])).toEqual([]);
       } finally {
         await repository.stop();
       }

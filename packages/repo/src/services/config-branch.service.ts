@@ -143,6 +143,7 @@ export class ConfigBranchService {
       releaseManagedPaths: [],
       resolvedPaths: picked.resolvedPaths,
       isClosingReview: false,
+      isAcceptingCustomOnlyHunks: false,
     };
     if (
       picked.landed.length > 0 &&

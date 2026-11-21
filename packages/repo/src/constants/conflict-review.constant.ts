@@ -15,6 +15,17 @@ export const generatedConflictBranch = 'generated--merge-conflict';
  */
 export const conflictingPathTrailerKey = 'Stainlex-Conflicting-Path';
 
+/**
+ * The trailer the `-s ours` merge carries when the review is of a pick that merged cleanly but failed
+ * post-merge vetting (570-V), with {@link mergeVetReviewReason} as its value: the review's record of
+ * its kind, read from the repository alone, so its resume accepts custom-only hunks and vets the
+ * resolution. The name is a stainlex choice, UNCONFIRMED.
+ */
+export const reviewReasonTrailerKey = 'Stainlex-Review-Reason';
+
+/** The {@link reviewReasonTrailerKey} value of a post-merge vetting review. */
+export const mergeVetReviewReason = 'merge-vet';
+
 /** The `-s ours` merge's subject: stainlex's own wording, UNCONFIRMED, fixed so the commit is deterministic. */
 export const conflictMergeText = 'chore: open a review of a generated-code conflict';
 

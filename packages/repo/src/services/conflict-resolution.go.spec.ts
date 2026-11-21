@@ -90,6 +90,7 @@ function pickWithAstMerge(): Promise<IQueuePickOutcome> {
   return service.pickQueue(repositoryPath, 'next', 'generated', {
     onPicked: null,
     resolution: { resolver: resolution.createResolver('go', collector), collector },
+    vetting: null,
   });
 }
 
@@ -242,6 +243,7 @@ describe('ConflictResolutionService: the Go merge in the cherry-pick', () => {
     const outcome = await service.pickQueue(repositoryPath, 'next', 'generated', {
       onPicked: null,
       resolution: { resolver: resolution.createResolver('typescript', collector), collector },
+      vetting: null,
     });
 
     expect(outcome.conflict?.conflictingPaths).toEqual(['client/a.go']);

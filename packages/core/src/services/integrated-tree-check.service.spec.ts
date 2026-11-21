@@ -1,0 +1,257 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  type IToolchain,
+  TargetWriterRegistryService,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
+import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
+import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import { createTargetModules } from '../target-build.wiring.js';
+import { buildAcmeSdkModel } from './acme-model.spec-support.js';
+import { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { ChildProcessService } from './child-process.service.js';
+import { EnvService } from './env.service.js';
+import { IntegratedTreeCheckService } from './integrated-tree-check.service.js';
+
+/**
+ * Records every child it is asked to run and answers with one scripted ending.
+ */
+class ScriptedChildProcessService extends ChildProcessService {
+  readonly requests: IChildProcessRequest[] = [];
+
+  /** The ending every child gets. */
+  ending: Partial<IChildProcessOutcome> = {};
+
+  constructor() {
+    super(new EnvService(), 1_000);
+  }
+
+  override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    this.requests.push(request);
+    return Promise.resolve({
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+      spawnError: null,
+      stdout: '',
+      stderr: '',
+      output: '',
+      outputHead: '',
+      outputChars: 0,
+      isOutputCut: false,
+      ...this.ending,
+    });
+  }
+}
+
+/**
+ * A toolchain whose every kind resolves to a fake path, but for the kinds named missing.
+ *
+ * @param missing - the kinds that are not on the machine.
+ * @returns the toolchain.
+ */
+function toolchainWithout(...missing: ToolchainKind[]): IToolchain {
+  return {
+    resolve: (kind): string => {
+      if (kind === ToolchainKind.nodePackage) {
+        return process.execPath;
+      }
+      if (missing.includes(kind) || kind === ToolchainKind.builtBinary) {
+        throw new ToolchainNotFoundException(externalToolchains[ToolchainKind.go]);
+      }
+      return `/opt/${kind}/bin/${kind}`;
+    },
+  };
+}
+
+/** The real writers, as `build` registers them: TypeScript, Python and Go. */
+const { writers } = createTargetModules(new ModelNamingService());
+
+/** The acme SDK model, which the TypeScript writer's check-only configs are built from. */
+let model: ISdkModel;
+let treeDirectory: string;
+let children: ScriptedChildProcessService;
+
+/**
+ * Builds the service over the scripted children, the real writers and a toolchain.
+ *
+ * @param toolchain - the toolchain both the runner and the service resolve with.
+ * @returns the service.
+ */
+function createService(toolchain: IToolchain): IntegratedTreeCheckService {
+  const runner = new CheckCommandRunnerService(
+    new TargetWriterRegistryService(writers),
+    children,
+    toolchain,
+    5_000,
+  );
+  return new IntegratedTreeCheckService(writers, runner, toolchain);
+}
+
+describe('IntegratedTreeCheckService (task 570-V)', () => {
+  beforeAll(async () => {
+    model = await buildAcmeSdkModel();
+  });
+
+  beforeEach(() => {
+    treeDirectory = mkdtempSync(join(tmpdir(), 'stainlex-vet-tree-spec-'));
+    children = new ScriptedChildProcessService();
+  });
+
+  afterEach(() => {
+    rmSync(treeDirectory, { recursive: true, force: true });
+  });
+
+  it('vets Go with go vet in the tree, offline and on the pinned platform', async () => {
+    const check = createService(toolchainWithout()).bindModel(model);
+
+    const outcome = await check.check({ target: 'go', treeDirectory });
+
+    expect(outcome).toEqual({
+      isPassed: true,
+      command: 'go vet ./...',
+      outputExcerpt: '',
+      flaggedPaths: [],
+    });
+    const [request] = children.requests;
+    expect(request).toMatchObject({
+      command: '/opt/go/bin/go',
+      args: ['vet', './...'],
+      cwd: treeDirectory,
+    });
+    expect(request?.environment).toMatchObject({
+      GOFLAGS: '',
+      GOENV: 'off',
+      GOOS: 'linux',
+      GOARCH: 'amd64',
+      GOPROXY: 'off',
+    });
+  });
+
+  it("vets TypeScript with its writer's tsc --noEmit, from the check-only configs, removed afterwards", async () => {
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'typescript',
+      treeDirectory,
+    });
+
+    expect(outcome.command).toBe('typescript/bin/tsc --noEmit -p tsconfig.json');
+    const [request] = children.requests;
+    expect(request?.command).toBe(process.execPath);
+    expect(request?.args.slice(1)).toEqual(['--noEmit', '-p', 'tsconfig.json']);
+    expect(request?.cwd).not.toBe(treeDirectory);
+    expect(existsSync(request?.cwd ?? treeDirectory)).toBe(false);
+  });
+
+  it('vets Python with pyright when it is seeded, else with mypy', async () => {
+    await createService(toolchainWithout()).check(model, { target: 'python', treeDirectory });
+    await createService(toolchainWithout(ToolchainKind.pyright)).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(children.requests.map(({ command, args }) => [command, ...args])).toEqual([
+      ['/opt/pyright/bin/pyright'],
+      ['/opt/python/bin/python', '-m', 'mypy', '.'],
+    ]);
+  });
+
+  it('runs a seeded pyright, an index.js, on Node', async () => {
+    const seeded: IToolchain = {
+      resolve: (kind) =>
+        kind === ToolchainKind.pyright ? '/seed/pyright/index.js' : process.execPath,
+    };
+
+    await createService(seeded).check(model, { target: 'python', treeDirectory });
+
+    expect(children.requests[0]).toMatchObject({
+      command: process.execPath,
+      args: ['/seed/pyright/index.js'],
+    });
+  });
+
+  it('flags the tree files every checker names, relative or absolute, and nothing outside the tree', async () => {
+    children.ending = {
+      exitCode: 1,
+      output: [
+        `${join(treeDirectory, 'src', 'acme', 'client.py')}:4:1 - error: "x" is not defined`,
+        'src/acme/_models.py:9: error: Name "y" is not defined  [name-defined]',
+        `${join(treeDirectory, '..', 'outside.pyi')}:1:1 - error: outside the tree`,
+        'src/acme/_models.py:12: error: repeated',
+      ].join('\n'),
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.flaggedPaths).toEqual(['src/acme/_models.py', 'src/acme/client.py']);
+  });
+
+  it('reads a coloured path without its escape codes', async () => {
+    const escape = String.fromCharCode(27);
+    children.ending = {
+      exitCode: 1,
+      output: `${escape}[96msrc/acme/client.py${escape}[0m:${escape}[93m4${escape}[0m:1 - error\n`,
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.flaggedPaths).toEqual(['src/acme/client.py']);
+  });
+
+  it('flags a file named only in the middle of a long output, which the excerpt cuts', async () => {
+    const filler = (word: string): string => `${word} note: nothing to see here\n`.repeat(200);
+    const output = `${filler('head')}src/acme/middle.py:3: error: renamed\n${filler('tail')}`;
+    children.ending = { exitCode: 1, output, outputChars: output.length };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.flaggedPaths).toEqual(['src/acme/middle.py']);
+    expect(outcome.outputExcerpt).not.toContain('middle.py');
+    expect(outcome.outputExcerpt).toContain('characters of output left out');
+    expect(children.requests[0]?.outputLimitChars).toBeGreaterThan(output.length);
+  });
+
+  it('reports a failed check with its output, and throws when the check cannot run at all', async () => {
+    const service = createService(toolchainWithout());
+    children.ending = { exitCode: 1, output: 'vet: ./client.go:3:2: undefined: listAccounts\n' };
+
+    await expect(service.check(model, { target: 'go', treeDirectory })).resolves.toEqual({
+      isPassed: false,
+      command: 'go vet ./...',
+      outputExcerpt: 'vet: ./client.go:3:2: undefined: listAccounts',
+      flaggedPaths: ['client.go'],
+    });
+    children.ending = { exitCode: null, timedOut: true };
+    await expect(service.check(model, { target: 'go', treeDirectory })).rejects.toThrow(
+      CheckCommandUnavailableException,
+    );
+    await expect(
+      createService(toolchainWithout(ToolchainKind.go)).check(model, {
+        target: 'go',
+        treeDirectory,
+      }),
+    ).rejects.toThrow(ToolchainNotFoundException);
+    await expect(service.check(model, { target: 'kotlin', treeDirectory })).rejects.toThrow(
+      MissingTargetWriterException,
+    );
+    expect(existsSync(treeDirectory)).toBe(true);
+  });
+});

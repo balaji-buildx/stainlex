@@ -39,6 +39,16 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
 ### Task 570: F37 acceptance (L)
 - **Dated 2026-11-16 (controller, from the 570 report): three follow-ups F37 acceptance needs, owned here.**
   - **570-V, post-merge vetting.** A clean git merge can leave custom code that no longer compiles (measured: a renamed export a `src/lib` file imports lands silently and `tsc` fails on `next`). Before any push, `build --integrate` runs each target's type check over the integrated tree (TS `tsc --noEmit`, Python pyright when seeded else mypy, Go `go vet` through `IToolchain`); a failure turns the pick into a conflict PR (564) instead of landing, never a silent push (P5/P6).
+    - **Dated 2026-11-21 (controller ruling, 570-V fix round 1).** The rulings, built and recorded on F37:
+      - **A failing merged tree is a conflict PR (`Repo/MergeVetFailed`) when either holds:**
+        - an error names a file the generated tree lacks (custom code) that the tree before did not flag;
+        - the tree before passes and the generated tree alone passes.
+      - **It lands, with one Warning per target per run, in two cases:**
+        - the tree before already fails (`Repo/MergeVetAlreadyFailing`);
+        - the errors are confined to generated files that also fail in the generated tree (`Repo/MergeVetInconclusive`).
+      - **A vetting review is marked on its opening merge**, worded as a clean merge naming the flagged files, and its resolution is vetted before `next` moves (still failing: it stays open, no reset).
+      - **Its resume accepts hunks added only in custom files**, a deliberate relaxation of ON-40.
+      - **A check that throws mid-queue** sets local `next` back to its pre-run tip before rethrowing.
   - **569-R, config branches use the resolver.** `ConfigBranchService` picks with the AST-merge resolver like `build --integrate`, passing resolved paths to 559's invariant.
   - **586-F, conflict PRs on the forge.** Build mode passes the action's forge host (`GithubGitHost`/GitLab) to `build --integrate`, so a conflict opens a real review request rather than only a local branch.
   - Acceptance 4 (rerere replay) stays phase 3 under ON-59/ON-61; the never-force scan keeps its three-entry allowlist (`--force-with-lease` delete, mirror `+refs/*` fetch, `worktree remove --force`).

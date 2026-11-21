@@ -1,0 +1,182 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+
+import type {
+  IIntegratedTreeCheck,
+  IIntegratedTreeCheckOutcome,
+  IIntegratedTreeCheckRequest,
+} from '@stainlex/repo';
+import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IToolchain,
+  type IToolCommand,
+  type ITargetWriter,
+  TargetCheckStep,
+} from '@stainlex/writer-kit';
+
+import { integratedTreeCheckCommands } from '../constants/integrated-tree-check-commands.constant.js';
+import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
+import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import type { CheckCommandRunnerService } from './check-command-runner.service.js';
+
+/** The name prefix of the directory a vetting check's check-only configs are written to. */
+const configDirectoryPrefix = 'stainlex-vet-config-';
+
+/** A terminal colour escape (`ESC[...m`), stripped before paths are read, so colour never garbles one. */
+const colourEscapePattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu');
+
+/**
+ * A source file a type checker names before a position: `path(1,2)` (tsc), `path:1:2` (pyright,
+ * mypy, go vet), with an optional Windows drive. The path is relative to where the check ran, or
+ * absolute.
+ */
+const flaggedFilePattern = /((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi|go))(?=[(:])/gu;
+
+/**
+ * Type-checks a tree the merge chain made, for `build --integrate`'s post-merge vetting (F37, M6b
+ * task 570-V): the repo package's `IIntegratedTreeCheck`, run through the build's check runner.
+ *
+ * @remarks
+ * - TypeScript runs its writer's lint step, `tsc --noEmit`, from the writer's check-only configs
+ *   built from the run's SDK model, which give it stainlex's installed toolchain and type packages
+ *   by absolute path (ruling G42), so it needs no `node_modules` and no network.
+ * - A target whose writer declares no lint step runs `integratedTreeCheckCommands`' first command
+ *   whose toolchain resolves: pyright, else mypy, for Python; `go vet` for Go.
+ * - A check that cannot run (its toolchain is missing, it cannot start, it times out) throws: no
+ *   review can fix that, so the run fails before anything is pushed.
+ * - The files the output names inside the tree are its flagged paths, read from everything the
+ *   check printed: only the excerpt in the diagnostic is cut for display.
+ * - The config directory is removed on every path; the tree is only read.
+ */
+export class IntegratedTreeCheckService {
+  /**
+   * @param writers - the registered writers, which declare each target's lint step and configs.
+   * @param checkCommandRunnerService - runs each command and finds installed packages.
+   * @param toolchain - tells which preferred toolchain is on the machine.
+   */
+  constructor(
+    private readonly writers: readonly ITargetWriter[],
+    private readonly checkCommandRunnerService: CheckCommandRunnerService,
+    private readonly toolchain: IToolchain,
+  ) {}
+
+  /**
+   * Binds the check to one run's SDK model, which the check-only configs are built from.
+   *
+   * @param model - the SDK model the run built.
+   * @returns the check the merge chain runs over each merged pick.
+   */
+  bindModel(model: ISdkModel): IIntegratedTreeCheck {
+    return { check: (request) => this.check(model, request) };
+  }
+
+  /**
+   * Type-checks one tree with its target's command.
+   *
+   * @param model - the SDK model the check-only configs are built from.
+   * @param request - the target and the tree.
+   * @returns whether it passed, the command as typed, and the excerpt of what it printed.
+   * @throws MissingTargetWriterException when no writer is registered for the target.
+   * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
+   * @throws CheckCommandUnavailableException when the command cannot start or times out.
+   */
+  async check(
+    model: ISdkModel,
+    request: IIntegratedTreeCheckRequest,
+  ): Promise<IIntegratedTreeCheckOutcome> {
+    const { target, treeDirectory } = request;
+    const writer = this.writers.find((candidate) => candidate.target === target);
+    if (writer === undefined) {
+      throw new MissingTargetWriterException(target);
+    }
+    const command = this.selectCommand(writer);
+    const configDirectory = await mkdtemp(join(tmpdir(), configDirectoryPrefix));
+    try {
+      const configFiles = writer.buildCheckConfigFiles(model, {
+        sdkPath: treeDirectory,
+        configDirectory,
+        resolvePackageDirectory: (packageName) =>
+          this.checkCommandRunnerService.resolveInstalledPath(target, packageName),
+      });
+      for (const file of configFiles) {
+        await writeFile(join(configDirectory, file.path), file.content, 'utf8');
+      }
+      const workingDirectory = configFiles.length === 0 ? treeDirectory : configDirectory;
+      const outcome = await this.checkCommandRunnerService.runCommand(
+        { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
+        command,
+      );
+      return {
+        isPassed: outcome.succeeded,
+        command: [command.command, ...command.args].join(' '),
+        outputExcerpt: outcome.outputExcerpt,
+        flaggedPaths: this.listFlaggedPaths(outcome.output, workingDirectory, treeDirectory),
+      };
+    } finally {
+      await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Lists the tree's files a check's output names, so post-merge vetting can tell an error in
+   * custom code from one in generated code (controller ruling of 2026-11-21).
+   *
+   * @param output - what the check printed.
+   * @param workingDirectory - where it ran, which a relative path is relative to.
+   * @param treeDirectory - the tree.
+   * @returns each named file inside the tree, repo-relative with `/`, sorted and each once; a file
+   *   outside the tree (a type package, a standard library) is left out.
+   */
+  private listFlaggedPaths(
+    output: string,
+    workingDirectory: string,
+    treeDirectory: string,
+  ): readonly string[] {
+    const paths = [...output.replace(colourEscapePattern, '').matchAll(flaggedFilePattern)]
+      .map(([, path = '']) => relative(treeDirectory, resolve(workingDirectory, path)))
+      .filter((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path))
+      .map((path) => path.replaceAll('\\', '/'));
+    return [...new Set(paths)].sort();
+  }
+
+  /**
+   * Chooses a target's type check: its writer's lint step, else the first of its vetting commands
+   * whose toolchain resolves.
+   *
+   * @param writer - the target's writer.
+   * @returns the command.
+   * @throws ToolchainNotFoundException when no vetting command's toolchain is on the machine.
+   * @throws Error, an internal fault, for a target with neither: every shipped target has one.
+   */
+  private selectCommand(writer: ITargetWriter): IToolCommand {
+    const lintCommand = writer.checkCommands.find(({ step }) => step === TargetCheckStep.lint);
+    if (lintCommand !== undefined) {
+      return lintCommand;
+    }
+    const commands = integratedTreeCheckCommands.get(writer.target) ?? [];
+    const [lastCommand] = commands.slice(-1);
+    if (lastCommand === undefined) {
+      throw new Error(`The ${writer.target} target declares no type check to vet a merge with.`);
+    }
+    return commands.find((command) => this.isToolchainPresent(command)) ?? lastCommand;
+  }
+
+  /**
+   * Tells whether a command's toolchain is on the machine.
+   *
+   * @param command - the command.
+   * @returns whether its toolchain resolves.
+   */
+  private isToolchainPresent(command: IToolCommand): boolean {
+    try {
+      this.toolchain.resolve(command.toolchain);
+      return true;
+    } catch (error) {
+      if (error instanceof ToolchainNotFoundException) {
+        return false;
+      }
+      throw error;
+    }
+  }
+}
