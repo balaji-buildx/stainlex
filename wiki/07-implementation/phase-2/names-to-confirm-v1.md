@@ -332,5 +332,6 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `Stainlex-Adoption-Revert` | commit trailer | 623 | none | marks each rollback commit with the commit it reverts, so a re-run resumes |
 | `adoptionRevertBranchTaken` (exit 2) | exception code | 623 | none | `stainlex/revert-adopt` exists and is not this adoption's revert |
 | `IPushOptions` (`redoStep`, `isAtomic`) | interface | 623 | none | `pushFastForward`'s options; `isAtomic` sends `--atomic` |
+| `AdoptionRollbackStateService`, `isFinished` | service, field | 623 | none | the rollback's read side; a re-run after the rollback finished on the integrated branch |
 | `sent outside a header`, `a max_retries request default` | refusal reasons | 435 | none | Python client-core refusal texts |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |

@@ -6,12 +6,10 @@ import {
 } from '@stainlex/repo';
 
 import {
-  adoptionReviewBranch,
   adoptionRevertBranch,
   adoptionRevertSubject,
   adoptionRevertTrailerKey,
 } from '../constants/adoption-rollback.constant.js';
-import { AdoptionGeneratedMovedException } from '../exceptions/adoption-generated-moved.exception.js';
 import { AdoptionRevertBranchTakenException } from '../exceptions/adoption-revert-branch-taken.exception.js';
 import { AdoptionRevertConflictException } from '../exceptions/adoption-revert-conflict.exception.js';
 import type { IAdoptionRollback } from '../interfaces/i-adoption-rollback.js';
@@ -19,6 +17,7 @@ import type { IAdoptionRollbackParts } from '../interfaces/i-adoption-rollback-p
 import type { IAdoptionRollbackRequest } from '../interfaces/i-adoption-rollback-request.js';
 import type { IAdoptionRollbackState } from '../interfaces/i-adoption-rollback-state.js';
 import type { IAdoptionWorkspace } from '../interfaces/i-adoption-workspace.js';
+import { AdoptionRollbackStateService } from './adoption-rollback-state.service.js';
 
 /**
  * Undoes an adoption by the three paths of M7 design appendix §C, each of which leaves G0's tree
@@ -37,6 +36,9 @@ import type { IAdoptionWorkspace } from '../interfaces/i-adoption-workspace.js';
  *   head (an earlier adoption's) is ignored. A host that knows no head commit and no merged state
  *   (`LocalGitHost`) reads a squash merge as not merged: `generated` is still reverted, but no
  *   revert PR is proposed (UNCONFIRMED).
+ * - **Finished.** Once N1's revert has landed on the integrated branch (a merged revert PR, or the
+ *   trailer naming N1 reachable from the integrated tip), a re-run makes no new revert there and
+ *   proposes nothing; `generated` is only checked, and pushed if an earlier run did not.
  * - **Resumable.** Each rollback commit carries `Stainlex-Adoption-Revert: <reverted commit>`. A
  *   re-run that finds its own revert on `generated` or its own `stainlex/revert-adopt` (remote or
  *   local) reuses it rather than refusing, pushes only what the remote lacks, closes the adoption
@@ -49,10 +51,15 @@ import type { IAdoptionWorkspace } from '../interfaces/i-adoption-workspace.js';
  *   `generated` is reverted then, and the review's own PRs are the user's to close.
  */
 export class AdoptionRollbackService {
+  /** Reads the remote's state and recognises the rollback's own reverts. */
+  private readonly states: AdoptionRollbackStateService;
+
   /**
    * @param parts - the workspace service, git, and the forge's review requests.
    */
-  constructor(private readonly parts: IAdoptionRollbackParts) {}
+  constructor(private readonly parts: IAdoptionRollbackParts) {
+    this.states = new AdoptionRollbackStateService(parts);
+  }
 
   /**
    * Rolls back before `--push`: deletes the scratch clone.
@@ -71,7 +78,8 @@ export class AdoptionRollbackService {
    * proposes the revert PR. A re-run after any partial failure resumes.
    *
    * @param request - the clone with the remote, the integrated branch and step 5's commits.
-   * @returns the revert commits and the closed or proposed PR.
+   * @returns the revert commits, the closed or proposed PR, and whether the rollback had already
+   *   finished on the integrated branch.
    * @throws AdoptionGeneratedMovedException when `generated`, on the remote or locally, is past G1
    *   and not this rollback's revert; nothing is committed or pushed.
    * @throws AdoptionRevertBranchTakenException when `stainlex/revert-adopt` exists and is not this
@@ -82,14 +90,22 @@ export class AdoptionRollbackService {
    * @throws ForgeRequestFailedException when the forge refuses; a re-run resumes.
    */
   async revertPushed(request: IAdoptionRollbackRequest): Promise<IAdoptionRollback> {
-    const state = await this.readRemoteState(request);
-    const remoteRevert = await this.findRemoteGeneratedRevert(request, state.remoteGenerated);
+    const state = await this.states.readRemoteState(request);
+    const remoteRevert = await this.states.findRemoteGeneratedRevert(
+      request,
+      state.remoteGenerated,
+    );
     const localGenerated = await this.parts.gitBranchService.findTip(
       request.repositoryPath,
       `refs/heads/${generatedBranch}`,
     );
-    const localRevert = await this.findLocalGeneratedRevert(request, localGenerated, remoteRevert);
-    const mergedCommit = await this.findMergedAdoption(request, state);
+    const localRevert = await this.states.findLocalGeneratedRevert(
+      request,
+      localGenerated,
+      remoteRevert,
+    );
+    const isFinished = await this.states.isIntegratedReverted(request, state);
+    const mergedCommit = isFinished ? null : await this.states.findMergedAdoption(request, state);
     const closedRequest = mergedCommit === null ? await this.closeAdoptionRequest(state) : null;
     const integratedRevert =
       mergedCommit === null
@@ -103,148 +119,7 @@ export class AdoptionRollbackService {
       integratedRevert === null
         ? null
         : await this.findOrOpenRevertRequest(request, generatedRevert);
-    return { generatedRevert, integratedRevert, closedRequest, revertRequest };
-  }
-
-  /**
-   * Fetches, then reads the remote `generated`, integrated tip and revert branch, and this
-   * adoption's PRs.
-   *
-   * @param request - the clone, the remote, the integrated branch and N1.
-   * @returns what the rollback starts from.
-   */
-  private async readRemoteState(
-    request: IAdoptionRollbackRequest,
-  ): Promise<IAdoptionRollbackState> {
-    const { repositoryPath, remote, integratedBranch, integration } = request;
-    const { gitRepositoryService, gitBranchService, reviewRequestHost } = this.parts;
-    await gitRepositoryService.fetch(repositoryPath, remote);
-    const remoteRef = (branch: string): string => `refs/remotes/${remote}/${branch}`;
-    const [remoteGenerated, remoteIntegrated, remoteRevertBranch, requests] = await Promise.all([
-      gitRepositoryService.resolveRevision(repositoryPath, remoteRef(generatedBranch)),
-      gitRepositoryService.resolveRevision(repositoryPath, remoteRef(integratedBranch)),
-      gitBranchService.findTip(repositoryPath, remoteRef(adoptionRevertBranch)),
-      reviewRequestHost.listReviewRequests(adoptionReviewBranch),
-    ]);
-    const proposals = requests.filter(
-      (proposal) =>
-        proposal.base === integratedBranch &&
-        (proposal.headCommit === null || proposal.headCommit === integration.adoptedIntegrated),
-    );
-    return { remoteGenerated, remoteIntegrated, remoteRevertBranch, proposals };
-  }
-
-  /**
-   * Reads what the remote `generated` holds: G1, or this rollback's own revert of it.
-   *
-   * @param request - the remote and G1.
-   * @param remoteGenerated - the remote `generated`.
-   * @returns the revert when an earlier run pushed it; `null` at G1.
-   * @throws AdoptionGeneratedMovedException when it is anything else.
-   */
-  private async findRemoteGeneratedRevert(
-    request: IAdoptionRollbackRequest,
-    remoteGenerated: string,
-  ): Promise<string | null> {
-    const { adoptedGenerated } = request.integration;
-    if (remoteGenerated === adoptedGenerated) {
-      return null;
-    }
-    const parent = await this.readRevertParent(request, remoteGenerated, adoptedGenerated);
-    if (parent !== adoptedGenerated) {
-      const ref = `${request.remote}/${generatedBranch}`;
-      throw new AdoptionGeneratedMovedException(ref, remoteGenerated, adoptedGenerated);
-    }
-    return remoteGenerated;
-  }
-
-  /**
-   * Checks the local `generated`: behind the remote's state, or this rollback's own unpushed
-   * revert of G1, so no other local commit is dropped.
-   *
-   * @param request - the clone and G1.
-   * @param localGenerated - its tip, or `null` when the clone has none.
-   * @param remoteRevert - the revert the remote already holds, or `null`.
-   * @returns the local revert to reuse; `null` when the local branch is behind (or absent).
-   * @throws AdoptionGeneratedMovedException when it holds anything else.
-   */
-  private async findLocalGeneratedRevert(
-    request: IAdoptionRollbackRequest,
-    localGenerated: string | null,
-    remoteRevert: string | null,
-  ): Promise<string | null> {
-    const { repositoryPath, integration } = request;
-    const { adoptedGenerated } = integration;
-    if (
-      localGenerated === null ||
-      (await this.parts.gitBranchService.isAncestor(
-        repositoryPath,
-        localGenerated,
-        remoteRevert ?? adoptedGenerated,
-      ))
-    ) {
-      return null;
-    }
-    const parent = await this.readRevertParent(request, localGenerated, adoptedGenerated);
-    if (remoteRevert !== null || parent !== adoptedGenerated) {
-      const ref = `refs/heads/${generatedBranch}`;
-      throw new AdoptionGeneratedMovedException(ref, localGenerated, adoptedGenerated);
-    }
-    return localGenerated;
-  }
-
-  /**
-   * Reads a commit's only parent when it is a rollback commit reverting the given commit.
-   *
-   * @param request - the clone.
-   * @param commit - the commit to read.
-   * @param revertedCommit - the commit its trailer must name: G1 or N1.
-   * @returns its parent when it has one parent and the trailer; else `null`.
-   */
-  private async readRevertParent(
-    request: IAdoptionRollbackRequest,
-    commit: string,
-    revertedCommit: string,
-  ): Promise<string | null> {
-    const { repositoryPath } = request;
-    const { gitRepositoryService, gitBranchService } = this.parts;
-    const [trailers, secondParent] = await Promise.all([
-      gitRepositoryService.history.readTrailers(repositoryPath, commit),
-      gitBranchService.findTip(repositoryPath, `${commit}^2`),
-    ]);
-    const isMarked = trailers.some(
-      (trailer) => trailer.key === adoptionRevertTrailerKey && trailer.value === revertedCommit,
-    );
-    return isMarked && secondParent === null
-      ? gitBranchService.findTip(repositoryPath, `${commit}^`)
-      : null;
-  }
-
-  /**
-   * Tells whether N1 reached the integrated branch.
-   *
-   * @param request - holds N1.
-   * @param state - the remote integrated tip, the revert branch and this adoption's PRs.
-   * @returns N1 when it is reachable from the tip, an adoption PR at N1 merged, or the revert
-   *   branch already exists (an earlier run took this path); else `null`.
-   */
-  private async findMergedAdoption(
-    request: IAdoptionRollbackRequest,
-    state: IAdoptionRollbackState,
-  ): Promise<string | null> {
-    const { adoptedIntegrated } = request.integration;
-    if (adoptedIntegrated === null) {
-      return null;
-    }
-    const isMerged =
-      state.remoteRevertBranch !== null ||
-      state.proposals.some((proposal) => proposal.state === ReviewRequestState.merged) ||
-      (await this.parts.gitBranchService.isAncestor(
-        request.repositoryPath,
-        adoptedIntegrated,
-        state.remoteIntegrated,
-      ));
-    return isMerged ? adoptedIntegrated : null;
+    return { generatedRevert, integratedRevert, closedRequest, revertRequest, isFinished };
   }
 
   /**
@@ -286,7 +161,7 @@ export class AdoptionRollbackService {
     if (existing === null) {
       return this.commitIntegratedRevert(request, state.remoteIntegrated, adoptedIntegrated);
     }
-    const parent = await this.readRevertParent(request, existing, adoptedIntegrated);
+    const parent = await this.states.readRevertParent(request, existing, adoptedIntegrated);
     const isOwn =
       parent !== null &&
       (await gitBranchService.isAncestor(repositoryPath, parent, state.remoteIntegrated));
@@ -312,6 +187,8 @@ export class AdoptionRollbackService {
    * @param adoptedIntegrated - N1.
    * @returns the revert commit.
    * @throws AdoptionRevertConflictException when the revert conflicts.
+   * @throws GitCommandFailedException when the revert fails otherwise, such as nothing left to
+   *   revert; the branch is deleted again in every case.
    */
   private async commitIntegratedRevert(
     request: IAdoptionRollbackRequest,
@@ -324,16 +201,23 @@ export class AdoptionRollbackService {
     await gitBranchService.updateBranches(repositoryPath, [
       { branch, expectedTip: null, target: remoteIntegrated },
     ]);
-    const reverted = await gitRepositoryService.revertCommit(
-      repositoryPath,
-      branch,
-      adoptedIntegrated,
-      this.buildRevertMessage(adoptedIntegrated),
-    );
+    let reverted: string | null = null;
+    try {
+      reverted = await gitRepositoryService.revertCommit(
+        repositoryPath,
+        branch,
+        adoptedIntegrated,
+        this.buildRevertMessage(adoptedIntegrated),
+      );
+    } finally {
+      // A conflict or any failure leaves no branch behind for the next run to read as foreign.
+      if (reverted === null) {
+        await gitBranchService.updateBranches(repositoryPath, [
+          { branch, expectedTip: remoteIntegrated, target: null },
+        ]);
+      }
+    }
     if (reverted === null) {
-      await gitBranchService.updateBranches(repositoryPath, [
-        { branch, expectedTip: remoteIntegrated, target: null },
-      ]);
       throw new AdoptionRevertConflictException(adoptedIntegrated, request.integratedBranch);
     }
     return reverted;
