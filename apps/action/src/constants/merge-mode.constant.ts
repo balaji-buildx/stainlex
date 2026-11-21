@@ -1,6 +1,7 @@
 /**
  * The inputs merge mode uses beyond `sharedModeInputs`; every other honoured input that is set
- * raises `Action/InputNotUsed` (P1). `github_token` reads the preview comment, and
+ * raises `Action/InputNotUsed` (P1). `github_token` reads the preview comment, `preview_comment_author`
+ * names the login whose marked comment counts (push mode hands both on, task 589), and
  * `multiple_commit_messages` says whether a computed message is the target's own or the one every
  * SDK shares, as it did for the preview.
  */
@@ -8,6 +9,7 @@ export const mergeModeInputs: readonly string[] = [
   'config_path',
   'oas_path',
   'github_token',
+  'preview_comment_author',
   'multiple_commit_messages',
 ];
 

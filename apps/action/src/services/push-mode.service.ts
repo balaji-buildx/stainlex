@@ -12,8 +12,6 @@ import {
   pushModeInputs,
 } from '../constants/push-mode.constant.js';
 import { repositoryVariable } from '../constants/sync-mode.constant.js';
-import { ActionMode } from '../enums/action-mode.enum.js';
-import { ActionModeNotYetAvailableException } from '../exceptions/action-mode-not-yet-available.exception.js';
 import { PushModeRefusedException } from '../exceptions/push-mode-refused.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
@@ -53,20 +51,17 @@ import type { ActionInputService } from './action-input.service.js';
  *   no pull request to find, so it is folded into that merge.
  * - UNCONFIRMED: how soon after a push GitHub associates the merge commit with its pull request. A
  *   run that looks before then finds no pull request and builds without the edited messages.
- * - The merge runner is task 590's; until it is wired, a previewed merge raises
- *   `ActionModeNotYetAvailableException` for `merge` rather than falling back to `build`, which
- *   would lose the edited commit messages.
  */
 export class PushModeService implements IActionModeRunner {
   /**
    * @param actionInputService - builds the GitHub host settings.
    * @param buildRunner - the `build` mode.
-   * @param mergeRunner - the `merge` mode, or `null` while it has not landed.
+   * @param mergeRunner - the `merge` mode (task 590).
    */
   constructor(
     private readonly actionInputService: ActionInputService,
     private readonly buildRunner: IActionModeRunner,
-    private readonly mergeRunner: IMergedPullRequestRunner | null,
+    private readonly mergeRunner: IMergedPullRequestRunner,
   ) {}
 
   /** {@inheritDoc IActionModeRunner.run} */
@@ -101,7 +96,6 @@ export class PushModeService implements IActionModeRunner {
    * @param inputs - the action's inputs, push mode's own included.
    * @param environment - the process environment.
    * @param pushed - every merged pull request the push carried, and the pushed tip.
-   * @throws ActionModeNotYetAvailableException when `merge` has not landed.
    */
   private runPushed(
     inputs: IActionInputs,
@@ -118,9 +112,6 @@ export class PushModeService implements IActionModeRunner {
       pullRequest.mergeCommit !== pushed.after
     ) {
       return Promise.resolve(this.toMergesRefusal(pushed));
-    }
-    if (this.mergeRunner === null) {
-      throw new ActionModeNotYetAvailableException(ActionMode.merge);
     }
     return this.mergeRunner.runMerged(inputs, environment, {
       id: pullRequest.id,

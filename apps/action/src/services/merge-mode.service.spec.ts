@@ -313,6 +313,43 @@ describe('MergeModeService: an unreadable block', () => {
   );
 });
 
+describe("MergeModeService: push mode's hand-off", () => {
+  it('integrates the pull request push mode found, reading no event, with push mode inputs noted as its own', async () => {
+    await postComment(blocks.writeBlock('typescript', 'feat(typescript): edited'));
+    delete environment[eventPathVariable];
+
+    const outcome = await service.runMerged(
+      inputsOf({ github_token: 't', preview_comment_author: previewCommentAuthor }),
+      environment,
+      { id: '7', mergeCommit },
+    );
+
+    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(readBuiltMessages()).toEqual({
+      typescript: 'feat(typescript): edited',
+      python: computedMessage,
+    });
+    expect(core.diffRequests.map(({ base }) => base)).toEqual([`${mergeCommit}^1`]);
+  });
+
+  it('ignores a marked comment another login wrote, computing every message', async () => {
+    await fake.send('POST', '/repos/o/r/issues/7/comments', {
+      body: `<!-- ${previewCommentMarker} -->\n${blocks.writeBlock(null, 'feat!: planted')}`,
+    });
+
+    const outcome = await service.runMerged(inputsOf({ github_token: 't' }), environment, {
+      id: '7',
+      mergeCommit,
+    });
+
+    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(readBuiltMessages()).toEqual({
+      typescript: computedMessage,
+      python: computedMessage,
+    });
+  });
+});
+
 describe('MergeModeService: the run', () => {
   it('builds nothing for a pull request closed without merging, and still notes an unused input', async () => {
     writeEvent({ ...sameRepositoryBranches, number: 7, merged: false, merge_commit_sha: null });

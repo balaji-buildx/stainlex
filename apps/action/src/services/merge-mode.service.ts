@@ -19,6 +19,7 @@ import type { ICommitMessageBlock } from '../interfaces/i-commit-message-block.j
 import type { IEditedCommitMessages } from '../interfaces/i-edited-commit-messages.js';
 import type { IMergeMessageBasis } from '../interfaces/i-merge-message-basis.js';
 import type { IMergeModeParts } from '../interfaces/i-merge-mode-parts.js';
+import type { IMergedPullRequestRunner } from '../interfaces/i-merged-pull-request-runner.js';
 import type { IMergedPullRequest } from '../interfaces/i-merged-pull-request.js';
 import type {
   IPullRequestEvent,
@@ -44,27 +45,75 @@ import type {
  *   are written by the pipeline and the merge chain adds `Stainlex-Generated-Commit`; a trailer line
  *   a person typed is dropped and one they deleted changes nothing.
  * - Nothing is forced (P5): the push is the pipeline's fast-forward-only push.
- * - The mode runs on a `pull_request` event with the `closed` action; one closed without merging
- *   builds nothing. The checkout must be the merge commit with its first parent fetched (a
- *   `fetch-depth` of at least 2), and the comment is read with `github_token`, else `GITHUB_TOKEN`.
- *   The event's field names and the first parent being the base before the merge (not true of a
- *   rebase merge of several commits) are UNCONFIRMED.
+ * - It has two entries. The generated push workflow's `push` mode hands it the merged pull request
+ *   it found from the pushed commit ({@link runMerged}, task 589), which merge takes as given. The
+ *   standalone `merge` sub-action ({@link run}) reads it from a `pull_request` event with the
+ *   `closed` action; one closed without merging builds nothing.
+ * - The checkout must be the merge commit with its first parent fetched (a `fetch-depth` of at
+ *   least 2). The comment is read with `github_token`, else `GITHUB_TOKEN`, and only a marked
+ *   comment the `preview_comment_author` login wrote counts. The closed event's field names and
+ *   the first parent being the base before the merge (not true of a rebase merge of several
+ *   commits) are UNCONFIRMED.
+ * - For a fork's pull request the edited messages are text the fork supplied. They are data only:
+ *   each reaches git as one argument of a process spawned without a shell, never interpolated
+ *   into a command. They still drive release versioning (F38), so the comment job's validation
+ *   and the maintainer's review before merging are the only gates on them.
  */
-export class MergeModeService implements IActionModeRunner {
+export class MergeModeService implements IActionModeRunner, IMergedPullRequestRunner {
   /**
    * @param parts - the pipeline, the input, block and comment services, and the checkout.
    */
   constructor(private readonly parts: IMergeModeParts) {}
 
-  /** {@inheritDoc IActionModeRunner.run} */
-  async run(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<IActionModeOutcome> {
+  /**
+   * The standalone `merge` sub-action: reads the merged pull request from a `pull_request` event
+   * with the `closed` action, then runs as {@link runMerged}. One closed without merging builds
+   * nothing.
+   *
+   * @inheritDoc IActionModeRunner.run
+   */
+  run(inputs: IActionInputs, environment: NodeJS.ProcessEnv): Promise<IActionModeOutcome> {
+    return this.runWithNotes(inputs, async () => {
+      const pullRequest = await this.readMergedPullRequest(environment);
+      return pullRequest === null
+        ? { diagnostics: [], error: null }
+        : this.merge(inputs, environment, pullRequest);
+    });
+  }
+
+  /**
+   * Push mode's hand-off: integrates the merged pull request push mode found from the pushed commit,
+   * taking it as given rather than looking it up again.
+   *
+   * @inheritDoc IMergedPullRequestRunner.runMerged
+   */
+  runMerged(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+    pullRequest: IMergedPullRequest,
+  ): Promise<IActionModeOutcome> {
+    return this.runWithNotes(inputs, () => this.merge(inputs, environment, pullRequest));
+  }
+
+  /**
+   * Runs one merge, the Notes for set inputs merge does not use first, with a typed domain failure
+   * returned as the outcome's error.
+   *
+   * @param inputs - the action's inputs.
+   * @param work - the merge itself.
+   * @returns the Notes, then the merge's diagnostics and failure.
+   */
+  private async runWithNotes(
+    inputs: IActionInputs,
+    work: () => Promise<IActionModeOutcome>,
+  ): Promise<IActionModeOutcome> {
     const notes = this.parts.actionInputService.toUnusedInputNotes(
       inputs,
       ActionMode.merge,
       mergeModeInputs,
     );
     try {
-      const outcome = await this.merge(inputs, environment);
+      const outcome = await work();
       return { diagnostics: [...notes, ...outcome.diagnostics], error: outcome.error };
     } catch (error) {
       if (error instanceof DomainException) {
@@ -75,19 +124,17 @@ export class MergeModeService implements IActionModeRunner {
   }
 
   /**
-   * Reads the edited messages and integrates with them.
+   * Reads the edited messages from the pull request's preview comment and integrates with them.
    *
-   * @returns the Warning for an unreadable comment, then the build's own diagnostics and failure;
-   *   nothing for a pull request closed without merging.
+   * @param pullRequest - the merged pull request and its merge commit.
+   * @returns the Warning for an unreadable comment, then the build's own diagnostics and failure.
+   * @throws MergeSettingMissingException when `GITHUB_REPOSITORY` is not set.
    */
   private async merge(
     inputs: IActionInputs,
     environment: NodeJS.ProcessEnv,
+    pullRequest: IMergedPullRequest,
   ): Promise<IActionModeOutcome> {
-    const pullRequest = await this.readMergedPullRequest(environment);
-    if (pullRequest === null) {
-      return { diagnostics: [], error: null };
-    }
     const repository = environment[repositoryVariable] ?? '';
     if (repository === '') {
       throw new MergeSettingMissingException(repositoryVariable);

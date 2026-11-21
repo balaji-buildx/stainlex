@@ -70,13 +70,13 @@ export function createPreviewModeRunner(
  * @param actionInputService - raises the Notes for set inputs the mode does not use, and connects
  *   to the forge.
  * @param startDirectory - the checkout the run starts in, at the merge commit.
- * @returns the mode's runner.
+ * @returns the mode, which runs standalone and takes push mode's hand-off.
  */
 export function createMergeModeRunner(
   stainlexCore: IMergeModeParts['stainlexCore'],
   actionInputService: ActionInputService,
   startDirectory: string,
-): IActionModeRunner {
+): MergeModeService {
   const { diagnosticJsonService } = createDiagnosticsModule();
   return new MergeModeService({
     stainlexCore,
