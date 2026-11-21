@@ -13,7 +13,10 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
-import { pythonTypeByPrimitive } from '../constants/written-primitives.constant.js';
+import {
+  pythonTypeByPrimitive,
+  toLiteralAnnotation,
+} from '../constants/written-primitives.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
@@ -46,8 +49,8 @@ const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format=
  *   `date` is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a param, the
  *   `datetime` module imported whole (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`),
  *   and `Union[str, date]` in an argument (`O resources/schedule_for_stop.py:6,51@b90fe1f`); both
- *   pinned instances are a field named `date`, so whether another name takes the same form is
- *   UNCONFIRMED; a schema-less value is `object`;
+ *   pinned instances are a field named `date` and not nullable, so whether another name, or a
+ *   nullable date (`Optional[...]` of the same form), takes the same form is UNCONFIRMED; a schema-less value is `object`;
  * - a nullable type is `Optional[T]`;
  * - an enum or a constant is `Literal[...]`;
  * - a list is `List[T]` in a model; in a param, a list of strings is `SequenceNotStr[str]`
@@ -73,7 +76,8 @@ const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format=
  *
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
- * format in a model or inside an inline object or map of a param (task 477 review I1), a file in a model, an inline object with no nested name, an object with no properties, a list of any
+ * format in a model or inside an inline object, a map or a union of a param or an argument (task 477
+ * review I1 and round 2), a file in a model, an inline object with no nested name, an object with no properties, a list of any
  * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
  */
 export class PythonAnnotationService {
@@ -165,7 +169,7 @@ export class PythonAnnotationService {
       case TypeReferenceKind.object:
         return this.toObjectAnnotation(type, scope);
       case TypeReferenceKind.enum:
-        return this.toLiteralAnnotation(type.members.map(({ value }) => value));
+        return toLiteralAnnotation(type.members.map(({ value }) => value));
       case TypeReferenceKind.constant:
         return this.toConstantAnnotation(type, scope);
       case TypeReferenceKind.union:
@@ -390,22 +394,17 @@ export class PythonAnnotationService {
   ): IPythonAnnotation {
     return type.isAutoFilled
       ? this.refuse(scope, 'an x-stainless-const value')
-      : this.toLiteralAnnotation([type.value]);
+      : toLiteralAnnotation([type.value]);
   }
 
-  /** `Literal[...]` of the values, each as a Python literal. */
-  private toLiteralAnnotation(values: ReadonlyArray<string | number | boolean>): IPythonAnnotation {
-    const literals = values.map((value) => {
-      if (typeof value === 'boolean') {
-        return value ? 'True' : 'False';
-      }
-      return typeof value === 'string' ? JSON.stringify(value) : String(value);
-    });
-    return { text: `Literal[${literals.join(', ')}]`, imports: [pythonImports.literal] };
-  }
-
-  /** A union: `Union[...]`, annotated with its discriminator in a model. */
+  /**
+   * A union: `Union[...]`, annotated with its discriminator in a model. One holding a date is refused
+   * on every side, as an object holding one is (`toObjectAnnotation`; task 477 review round 2, U1).
+   */
   private toUnionAnnotation(type: IUnionTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    if (this.holdsDate(type)) {
+      return this.refuse(scope, 'a string of the date format');
+    }
     const variants = type.variants
       .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
       .map((variant) => this.toAnnotation(variant.type, scope));

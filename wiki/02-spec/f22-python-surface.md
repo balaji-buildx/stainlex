@@ -191,7 +191,8 @@ ruling ON-70. O now has one refusal, `sent beside its scheme` (task 478); every 
 - **Date params.** A `date` string is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a
   params module, which imports the `datetime` module whole (`O types/schedule_for_stop_retrieve_params.py:5,15`), and
   `Union[str, date]` in the method's signature, `date` imported from `datetime` (`O resources/schedule_for_stop.py:6,51`).
-  Both pinned instances are a field named `date`; that another field name takes the same form is UNCONFIRMED. The
+  Both pinned instances are a field named `date`, not nullable; that another field name, or a nullable date
+  (`Optional[...]` of the same form), takes the same form is UNCONFIRMED (task 477 review round 2, N1). The
   spec is `python-date-params.spec.ts`. The generated tests send a date as a string (`"2024-01-01"`, the writer-kit
   deriver's value), where O's tests call `parse_date` (`O tests/api_resources/test_schedule_for_stop.py:32`); both
   reach the same wire value.
@@ -202,7 +203,8 @@ Re-owned on F22 (no pinned Python SDK shows them), each a refusal:
 - an inline-object response of no properties, or with a map of other properties, or nullable (still `a response that
   is not a declared model`);
 - a date in a declared model, on both its sides, its params twin included, in a response class, and inside an inline
-  object or a map of a param (still `a string of the date format`; the last added by the task 477 review, I1);
+  object, a map or a union of a param or an argument (still `a string of the date format`; the objects and maps added
+  by the task 477 review, I1, the union by its round 2, U1);
 - a module that would import both the `datetime` module and the name `datetime` from it, as a date param beside a
   date-time param would (`the datetime module beside the name datetime imported from datetime, which no pinned SDK
   shows`).

@@ -3,6 +3,9 @@ import {
   type IParameterModel,
   type IPropertyModel,
   type ISdkModel,
+  type IUnionVariantModel,
+  PrimitiveKind,
+  type TypeReference,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -96,6 +99,82 @@ function requireTextProperty(model: ISdkModel): IPropertyModel {
   return text;
 }
 
+/**
+ * Builds a type holding a date below the top level: an inline object with a `day` date, a map of
+ * dates, or a union of a date and an integer.
+ *
+ * @param shape - which holder.
+ * @param dateType - the date type.
+ * @param template - a property, the template of the inline object's `day`.
+ * @returns the holder type.
+ */
+function toDateHolderType(
+  shape: string,
+  dateType: TypeReference,
+  template: IPropertyModel,
+): TypeReference {
+  if (shape === 'a union') {
+    const toVariant = (name: string, type: TypeReference): IUnionVariantModel => ({
+      name,
+      type,
+      discriminatorValue: null,
+      reference: null,
+      deprecation: null,
+      excludedTargets: [],
+      namingOverrides: [],
+    });
+    return {
+      kind: TypeReferenceKind.union,
+      variants: [
+        toVariant('date', dateType),
+        toVariant('count', {
+          kind: TypeReferenceKind.primitive,
+          primitive: PrimitiveKind.integer,
+          format: null,
+          constraints: null,
+          isNullable: false,
+          isRecursionCut: false,
+        }),
+      ],
+      discriminatorProperty: null,
+      isExclusive: false,
+      isNullable: false,
+      namingOverrides: [],
+    };
+  }
+  const isMap = shape === 'a map';
+  const day = { ...template, wireName: 'day', type: dateType };
+  return {
+    kind: TypeReferenceKind.object,
+    properties: isMap ? [] : [day],
+    additionalProperties: isMap ? dateType : null,
+    isClosed: false,
+    composedModels: [],
+    unmergedTypes: [],
+    objectConstraints: null,
+    isNullable: false,
+    isEmptyObject: false,
+    nestedName: { parentNames: ['ScheduleForStopRetrieveParams'], name: 'date' },
+    hasArraySuffix: false,
+    namingOverrides: [],
+  };
+}
+
+/**
+ * Describes why writing something is refused.
+ *
+ * @param write - writes it.
+ * @returns the refusal's reason, or `written`.
+ */
+function describeRefusal(write: () => unknown): string {
+  try {
+    write();
+    return 'written';
+  } catch (error) {
+    return error instanceof UnwritableSdkModelException ? error.reason : String(error);
+  }
+}
+
 describe('date-format parameters, as O writes them (M5a task 477)', () => {
   let oneBusAway: ISdkModel;
 
@@ -161,45 +240,36 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
     expect(reason).toBe('a string of the date format');
   });
 
-  it.each(['an inline object', 'a map'])(
-    'refuses a date inside %s param, as on a declared model params twin (UNCONFIRMED: no pinned SDK shows a date below a top-level field)',
+  it.each(['an inline object', 'a map', 'a union'])(
+    'refuses a date inside %s param, in the params module and the signature, as on a declared model params twin (UNCONFIRMED: no pinned SDK shows a date below a top-level field)',
     (shape) => {
       const method = requireMethod(oneBusAway, 'schedule_for_stop');
       const date = requireParameter(method, 'date');
-      const day = { ...requireTextProperty(oneBusAway), wireName: 'day', type: date.type };
-      const isMap = shape === 'a map';
       const holder: IParameterModel = {
         ...date,
-        type: {
-          kind: TypeReferenceKind.object,
-          properties: isMap ? [] : [day],
-          additionalProperties: isMap ? date.type : null,
-          isClosed: false,
-          composedModels: [],
-          unmergedTypes: [],
-          objectConstraints: null,
-          isNullable: false,
-          isEmptyObject: false,
-          nestedName: { parentNames: ['ScheduleForStopRetrieveParams'], name: 'date' },
-          hasArraySuffix: false,
-          namingOverrides: [],
-        },
+        type: toDateHolderType(shape, date.type, requireTextProperty(oneBusAway)),
       };
       const parameters = method.parameters.map((parameter) =>
         parameter === date ? holder : parameter,
       );
-      let reason = 'written';
-      try {
-        paramsFileService.buildParamsModule(
-          { ...method, parameters },
-          ['types'],
-          modelFileService.mapModelsByName(oneBusAway),
-        );
-      } catch (error) {
-        reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);
-      }
+      const changed = { ...method, parameters };
+      const modelsByName = modelFileService.mapModelsByName(oneBusAway);
+      const location = requireLocation(oneBusAway, 'schedule_for_stop');
 
-      expect(reason).toBe('a string of the date format');
+      expect(
+        describeRefusal(() =>
+          paramsFileService.buildParamsModule(changed, ['types'], modelsByName),
+        ),
+      ).toBe('a string of the date format');
+      expect(
+        describeRefusal(() =>
+          resourceFileService.buildResourceFile(
+            oneBusAway,
+            { ...location, resource: { ...location.resource, methods: [changed] } },
+            modelsByName,
+          ),
+        ),
+      ).toBe('a string of the date format');
     },
   );
 
