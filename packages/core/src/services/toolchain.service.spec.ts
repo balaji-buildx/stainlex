@@ -5,7 +5,10 @@ import { delimiter, join } from 'node:path';
 import { ToolchainKind } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import {
+  externalToolchains,
+  toolchainModulesVariable,
+} from '../constants/external-toolchains.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import { EnvService } from './env.service.js';
 import { ToolchainService } from './toolchain.service.js';
@@ -48,6 +51,14 @@ describe('ToolchainService', () => {
     vi.stubEnv('Path', '');
 
     expect(toolchainService.resolve(ToolchainKind.nodePackage)).toBe(process.execPath);
+  });
+
+  it('names the node_modules directory STAINLEX_TOOLCHAIN_NODE_MODULES names, absolute, and null when unset (M6 task 596)', () => {
+    vi.stubEnv(toolchainModulesVariable, '');
+    expect(toolchainService.resolveModulesDirectory()).toBeNull();
+
+    vi.stubEnv(toolchainModulesVariable, join(binDirectory, 'node_modules'));
+    expect(toolchainService.resolveModulesDirectory()).toBe(join(binDirectory, 'node_modules'));
   });
 
   it.each(externalKinds)('resolves %s to its first match on PATH', (kind) => {

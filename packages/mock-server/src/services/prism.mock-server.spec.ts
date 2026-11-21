@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { mockServerHost } from '@stainlex/sdk-model';
@@ -210,6 +210,25 @@ describe('PrismMockServer', () => {
     expect(launcher.launches[0]?.args[0]).toMatch(/prism-cli[\\/]dist[\\/]index\.js$/);
     expect(launcher.stops).toBe(1);
     await expect(fetch(handle.baseUrl)).rejects.toThrow();
+  });
+
+  it('launches the Prism in the toolchain modules directory when it holds one (M6 task 596)', async () => {
+    const modulesDirectory = mkdtempSync(join(tmpdir(), 'stainlex-prism-modules-'));
+    const entry = join(modulesDirectory, '@stoplight', 'prism-cli', 'dist', 'index.js');
+    mkdirSync(dirname(entry), { recursive: true });
+    writeFileSync(entry, '');
+    const launcher = new FakeProcessLauncher(true);
+    try {
+      const handle = await new PrismMockServer(launcher, modulesDirectory).start(
+        fixtureSpecPath,
+        await findFreePort(),
+      );
+      await handle.stop();
+
+      expect(launcher.launches[0]?.args[0]).toBe(entry);
+    } finally {
+      rmSync(modulesDirectory, { recursive: true, force: true });
+    }
   });
 
   it('imports no spawn: every process goes through the launcher', () => {

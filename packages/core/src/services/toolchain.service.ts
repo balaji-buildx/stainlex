@@ -12,6 +12,7 @@ import {
   externalToolchains,
   gitForWindowsBashPath,
   npmCliScriptPaths,
+  toolchainModulesVariable,
 } from '../constants/external-toolchains.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
@@ -59,6 +60,19 @@ export class ToolchainService implements IToolchain {
    * @param envService - the one reader of the process environment.
    */
   constructor(private readonly envService: EnvService) {}
+
+  /**
+   * {@inheritDoc IToolchain.resolveModulesDirectory}
+   *
+   * @remarks
+   * From `STAINLEX_TOOLCHAIN_NODE_MODULES`, resolved against the working directory; unset or empty
+   * is `null`. Like the other variables, a set value wins even when it names nothing, so a typo
+   * surfaces as the package missing from that directory.
+   */
+  resolveModulesDirectory(): string | null {
+    const named = this.envService.resolveChildEnvironment({})[toolchainModulesVariable];
+    return named === undefined || named === '' ? null : resolve(named);
+  }
 
   /** {@inheritDoc IToolchain.resolve} */
   resolve(kind: ToolchainKind): string {

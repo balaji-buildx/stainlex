@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { mockServerHost } from '@stainlex/sdk-model';
@@ -66,8 +67,13 @@ const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
 export class PrismMockServer implements IMockServer {
   /**
    * @param processLauncher - starts Prism's process and stops it with its process tree.
+   * @param toolchainModulesDirectory - a `node_modules` directory searched for Prism before
+   *   stainlex's own installation (the action on a CI runner, M6 task 596), or `null` for none.
    */
-  constructor(private readonly processLauncher: IProcessLauncher) {}
+  constructor(
+    private readonly processLauncher: IProcessLauncher,
+    private readonly toolchainModulesDirectory: string | null = null,
+  ) {}
 
   /**
    * Starts Prism for a spec and waits until it answers.
@@ -142,9 +148,17 @@ export class PrismMockServer implements IMockServer {
   }
 
   /**
-   * Resolves Prism's entry point from stainlex's own installation.
+   * Resolves Prism's entry point from the toolchain directory when it holds Prism, else from
+   * stainlex's own installation.
    */
   private resolvePrismBin(port: number): string {
+    const toolchainPrism =
+      this.toolchainModulesDirectory === null
+        ? null
+        : join(this.toolchainModulesDirectory, prismBinSpecifier);
+    if (toolchainPrism !== null && existsSync(toolchainPrism)) {
+      return toolchainPrism;
+    }
     try {
       return createRequire(import.meta.url).resolve(prismBinSpecifier);
     } catch {

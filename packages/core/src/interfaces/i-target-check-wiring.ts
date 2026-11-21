@@ -13,4 +13,9 @@ export interface ITargetCheckWiring {
    * them.
    */
   childProcessService: ChildProcessService;
+  /**
+   * The `node_modules` directory `STAINLEX_TOOLCHAIN_NODE_MODULES` names, which the mock server
+   * searches for Prism first, or `null` when it is unset.
+   */
+  toolchainModulesDirectory: string | null;
 }
