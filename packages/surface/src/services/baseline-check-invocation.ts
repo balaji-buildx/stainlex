@@ -14,8 +14,10 @@ const nodeRequire = createRequire(import.meta.url);
  * command, the toolchain's own executable with the command's arguments for any other kind.
  *
  * @remarks
- * A package bin is found by walking the `node_modules` directories above this file, as the check
- * runner does, not through `require.resolve`, because a package's `exports` may hide a bin path.
+ * A package bin is found in the toolchain's `node_modules` directory when it names one
+ * (`IToolchain.resolveModulesDirectory`, M6 task 596), then by walking the `node_modules`
+ * directories above this file, as the check runner does, not through `require.resolve`, because a
+ * package's `exports` may hide a bin path.
  *
  * @param toolchain - finds each toolchain's executable.
  * @param command - the command.
@@ -31,7 +33,11 @@ export function resolveToolInvocation(
   if (command.toolchain !== ToolchainKind.nodePackage) {
     return { executable, args: command.args };
   }
-  const installed = (nodeRequire.resolve.paths(command.command) ?? [])
+  const modulesDirectory = toolchain.resolveModulesDirectory?.() ?? null;
+  const installed = [
+    ...(modulesDirectory === null ? [] : [modulesDirectory]),
+    ...(nodeRequire.resolve.paths(command.command) ?? []),
+  ]
     .map((directory) => join(directory, command.command))
     .find((candidate) => existsSync(candidate));
   if (installed === undefined) {
