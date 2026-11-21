@@ -25,6 +25,7 @@ import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
+import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
 import { ResponseTypeService } from './services/response-type.service.js';
 import { UnionService } from './services/union.service.js';
@@ -47,7 +48,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
     goSourceService,
     v1TypeService,
     responseTypeService,
-    paramStructService,
+    paramTypeService,
     constantFileService,
     goClientFileService,
     goRuntimeFilesService,
@@ -60,7 +61,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       goTypeService,
       v1TypeService,
       responseTypeService,
-      paramStructService,
+      paramTypeService,
       nameCollisionService,
       goNamingService,
       modulePathService,
@@ -104,15 +105,25 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const goSourceRenderer = new GoSourceRenderer(goSourceService);
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
+  const responseStructService = new ResponseStructService(
+    responseTypeService,
+    goTypeService,
+    unionService,
+    goSourceService,
+  );
+  const paramTypeService = new ParamTypeService(responseTypeService, goTypeService);
+  const paramStructService = new ParamStructService({
+    paramTypeService,
+    responseTypeService,
+    responseStructService,
+    goNamingService,
+    goTypeService,
+    goSourceService,
+  });
   const writers = {
     unionService,
-    responseStructService: new ResponseStructService(
-      responseTypeService,
-      goTypeService,
-      unionService,
-      goSourceService,
-    ),
-    paramStructService: new ParamStructService(responseTypeService, goTypeService, goSourceService),
+    responseStructService,
+    paramStructService,
     constantFileService: new ConstantFileService(
       goSourceService,
       goTypeService,
@@ -132,10 +143,10 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     goSourceRenderer,
     v1TypeService: new V1TypeService(goNamingService, goTypeService),
     responseTypeService,
+    paramTypeService,
     ...writers,
     nameCollisionService: new NameCollisionService({
       goNamingService,
-      goTypeService,
       responseTypeService,
       ...writers,
     }),

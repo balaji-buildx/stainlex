@@ -94,6 +94,7 @@ describe('the preview mode on a fixture pull request (M6 task 587)', () => {
       failOn: FailOnThreshold.error,
       guessConfig: false,
       multipleCommitMessages: null,
+      makeComment: true,
       ignoredInputs: [],
     };
     // The acme SDK installs with Yarn, which has no seeded offline store: no bash, so no install

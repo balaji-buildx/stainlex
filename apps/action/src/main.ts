@@ -16,6 +16,10 @@ import { ActionInputService } from './services/action-input.service.js';
 import { ActionProgramService } from './services/action-program.service.js';
 import { ActionReporterService } from './services/action-reporter.service.js';
 import { BuildModeService } from './services/build-mode.service.js';
+import { CommentModeService } from './services/comment-mode.service.js';
+import { CommitMessageBlockService } from './services/commit-message-block.service.js';
+import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
+import { PushModeService } from './services/push-mode.service.js';
 import { SyncModeService } from './services/sync-mode.service.js';
 
 // The action's entry point, bundled into `dist/main.mjs`. Each sub-action's `index.mjs` imports it,
@@ -26,8 +30,12 @@ const diagnosticsModule = createDiagnosticsModule();
 const envService = new EnvService();
 const stainlexCore = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
 const actionInputService = new ActionInputService();
+const buildModeService = new BuildModeService(stainlexCore, process.cwd(), actionInputService);
+// `push` hands a merged, previewed pull request to `merge`, which task 590 wires; until then such a
+// push is refused rather than built without its edited commit messages.
 const modeRunners = new Map<ActionMode, IActionModeRunner>([
-  [ActionMode.build, new BuildModeService(stainlexCore, process.cwd(), actionInputService)],
+  [ActionMode.build, buildModeService],
+  [ActionMode.push, new PushModeService(actionInputService, buildModeService, null)],
   [
     ActionMode.sync,
     new SyncModeService(
@@ -38,6 +46,13 @@ const modeRunners = new Map<ActionMode, IActionModeRunner>([
   ],
   [ActionMode.preview, createPreviewModeRunner(stainlexCore, actionInputService)],
   [ActionMode.merge, createMergeModeRunner(stainlexCore, actionInputService, process.cwd())],
+  [
+    ActionMode.comment,
+    new CommentModeService(
+      actionInputService,
+      new PreviewCommentRendererService(new CommitMessageBlockService()),
+    ),
+  ],
 ]);
 const actionProgramService = new ActionProgramService(
   actionInputService,

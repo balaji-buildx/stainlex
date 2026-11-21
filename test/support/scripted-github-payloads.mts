@@ -13,13 +13,13 @@ import type {
 } from './interfaces/i-scripted-github-api.js';
 
 /** The one timestamp the fake serves: fixed, so output is deterministic (P3). */
-const fixedTimestamp = '1970-01-01T00:00:00Z';
+export const fixedTimestamp = '1970-01-01T00:00:00Z';
 
 /** The one commit id the fake serves. */
 const zeroSha = '0'.repeat(40);
 
 /**
- * Builds the user a payload names: the owner of the repository, whatever the actor.
+ * Builds the user a payload names: a `Bot` for a login ending in `[bot]`, else a `User`.
  *
  * @param call - the request, for the origin and the owner.
  * @param login - the user's login.
@@ -44,7 +44,7 @@ export function toUser(call: IGithubCall, login: string): IGithubUser {
     repos_url: `${url}/repos`,
     events_url: `${url}/events{/privacy}`,
     received_events_url: `${url}/received_events`,
-    type: 'User',
+    type: login.endsWith('[bot]') ? 'Bot' : 'User',
     site_admin: false,
   };
 }
@@ -198,7 +198,7 @@ export function toComment(
     body,
     html_url: `${call.origin}/${call.repoName}/issues/${issueNumber}#issuecomment-${id}`,
     issue_url: `${api}/issues/${issueNumber}`,
-    user: toUser(call, call.owner),
+    user: toUser(call, call.actorLogin),
     created_at: fixedTimestamp,
     updated_at: fixedTimestamp,
   };

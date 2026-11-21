@@ -14,6 +14,7 @@ import {
   type IStainlexCore,
 } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import { GithubGitHost } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GithubFakeClient } from '../../../../test/support/github-fake-client.mjs';
@@ -24,7 +25,8 @@ import {
   startScriptedGithubApi,
 } from '../../../../test/support/scripted-github-api.mjs';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
-import { apiUrlVariable, repositoryVariable } from '../constants/github-environment.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
+import { apiUrlVariable, repositoryVariable } from '../constants/sync-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
 import { ActionExitCode } from '../enums/action-exit-code.enum.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
@@ -91,11 +93,17 @@ describe('the action merge mode', () => {
     return child.stdout.trim();
   }
 
-  /** Posts the preview comment on pull request 7 with this body, as a person left it. */
+  /** Posts the preview comment on pull request 7 as the privileged job's bot, with this body as a person left it. */
   async function postComment(body: string): Promise<void> {
-    await fake.send('POST', '/repos/o/r/issues/7/comments', {
-      body: `<!-- ${previewCommentMarker} -->\n${body}`,
+    api.authenticateAs('bot-token', previewCommentAuthor);
+    const botHost = new GithubGitHost({
+      owner: 'o',
+      repository: 'r',
+      tokenInput: 'bot-token',
+      environmentToken: undefined,
+      apiBaseUrl: api.origin,
     });
+    await botHost.upsertComment('7', previewCommentMarker, body);
   }
 
   /** Runs the action once, as the merge of pull request 7 at the workspace's `HEAD` started it. */

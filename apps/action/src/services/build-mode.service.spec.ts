@@ -8,6 +8,7 @@ import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
+import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
@@ -39,6 +40,7 @@ function createInputs(values: Record<string, string> = {}): IActionInputs {
     failOn: FailOnThreshold.error,
     guessConfig: false,
     multipleCommitMessages: null,
+    makeComment: true,
     ignoredInputs: [],
   };
 }
@@ -115,6 +117,26 @@ describe('BuildModeService', () => {
     const partial = `feat: x\n\n${generatorTrailerKey}: 0.0.0\n${specHashTrailerKey}: ${'a'.repeat(32)}`;
 
     await service.run(createInputs(), pushEnvironment(partial));
+
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('under GitLab CI reads the head commit message from CI_COMMIT_MESSAGE, and skips a message that carries all three trailers', async () => {
+    const skipped = await service.run(createInputs(), {
+      GITLAB_CI: 'true',
+      [gitlabCommitMessageVariable]: generatedMessage,
+    });
+    await service.run(createInputs(), {
+      GITLAB_CI: 'true',
+      [gitlabCommitMessageVariable]: 'feat: add an endpoint',
+    });
+
+    expect(skipped).toEqual({ diagnostics: [], error: null });
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('reads CI_COMMIT_MESSAGE only under GitLab CI', async () => {
+    await service.run(createInputs(), { [gitlabCommitMessageVariable]: generatedMessage });
 
     expect(core.requests).toHaveLength(1);
   });

@@ -121,6 +121,19 @@ export class GoSourceService {
     return names;
   }
 
+  /**
+   * Lists the methods a Go source declares on one type, by value or pointer receiver, for the
+   * name-clash check.
+   *
+   * @param source - Go source.
+   * @param typeName - the receiver's type name.
+   * @returns the method names, in source order.
+   */
+  listMethodNames(source: string, typeName: string): string[] {
+    const pattern = new RegExp(`^func \\(\\w+ \\*?${typeName}\\) ([A-Za-z_]\\w*)\\(`, 'gm');
+    return [...source.matchAll(pattern)].flatMap(([, name]) => (name === undefined ? [] : [name]));
+  }
+
   /** The name one line declares at the top level, if any. */
   private listLineName(line: string, isInBlock: boolean): string[] {
     const match = topLevelNamePattern.exec(line);

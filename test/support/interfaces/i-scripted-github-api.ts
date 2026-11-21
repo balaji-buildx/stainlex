@@ -121,9 +121,12 @@ export interface IGithubPull {
   readonly active_lock_reason: null;
   readonly created_at: string;
   readonly updated_at: string;
-  readonly closed_at: null;
-  readonly merged_at: null;
-  readonly merge_commit_sha: null;
+  /** When it was closed, or `null` while open. */
+  closed_at: string | null;
+  /** When it was merged, or `null`. */
+  merged_at: string | null;
+  /** The commit the merge made on the base branch, or `null` until it merged. */
+  merge_commit_sha: string | null;
   readonly assignee: null;
   readonly assignees: readonly IGithubUser[];
   readonly requested_reviewers: IGithubUser[];
@@ -134,7 +137,7 @@ export interface IGithubPull {
   readonly author_association: string;
   readonly auto_merge: null;
   readonly draft: boolean;
-  readonly merged: boolean;
+  merged: boolean;
   readonly mergeable: null;
   readonly rebaseable: null;
   readonly mergeable_state: string;
@@ -316,6 +319,19 @@ export interface IScriptedGithubApi {
   /** The repository's releases. */
   listReleases(owner: string, repo: string): readonly IGithubRelease[];
   /**
+   * Makes a request whose `Authorization: Bearer <token>` names `token` act as `login`, as GitHub
+   * attributes a write to the token's identity: a comment it creates has that author, typed `Bot`
+   * for a login ending in `[bot]`. A request with any other token, or none, acts as the repository's
+   * owner.
+   */
+  authenticateAs(token: string, login: string): void;
+  /**
+   * Merges an open pull request as a person would on the web: it becomes `closed`, `merged`, with
+   * its merge time and the merge commit the caller names, which
+   * `repos/list-pull-requests-associated-with-commit` then finds it by.
+   */
+  mergePull(owner: string, repo: string, pullNumber: number, mergeCommitSha: string): void;
+  /**
    * Closes the server on every path, drops open connections, then fails loudly when any request
    * reached no route. Safe to call more than once.
    *
@@ -348,6 +364,8 @@ export interface IGithubCall {
   readonly owner: string;
   /** The repository, as `owner/repo`. */
   readonly repoName: string;
+  /** Who the request acts as: the login its token was mapped to, else the repository's owner. */
+  readonly actorLogin: string;
   /** The route's captured path parameters, named as the description names them. */
   readonly params: Readonly<Record<string, string>>;
   /** The query. */

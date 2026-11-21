@@ -36,8 +36,8 @@ function requireLeg(name: string): IMatrixLeg {
   return leg;
 }
 
-describe('pnpm check:matrix (M4 task 327)', () => {
-  it('declares the lowest and highest Python × Pydantic v2 and v1, and the Go directive version and 1.27.3, each × v1 and v2', () => {
+describe('pnpm check:matrix (M4 task 327, M5 task 426)', () => {
+  it('declares the lowest and highest Python × Pydantic v2 and v1 on the Python conformance gate, and the Go directive version and 1.27.3, each × v1 and v2', () => {
     expect(
       matrixLegs.map(({ name, specPath, environment, skipReason }) => ({
         name,
@@ -48,26 +48,26 @@ describe('pnpm check:matrix (M4 task 327)', () => {
     ).toEqual([
       {
         name: 'Python 3.9 × Pydantic v2',
-        specPath: 'test/e2e/m4-python-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_PYTHON: '3.9', STAINLEX_MATRIX_PYDANTIC: '2' },
+        specPath: 'test/e2e/m5-python-conformance.e2e.spec.ts',
+        environment: { STAINLEX_PYTHON_VERSION: '3.9', STAINLEX_PYDANTIC_MAJOR: '2' },
         skipReason: '',
       },
       {
         name: 'Python 3.9 × Pydantic v1',
-        specPath: 'test/e2e/m4-python-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_PYTHON: '3.9', STAINLEX_MATRIX_PYDANTIC: '1' },
+        specPath: 'test/e2e/m5-python-conformance.e2e.spec.ts',
+        environment: { STAINLEX_PYTHON_VERSION: '3.9', STAINLEX_PYDANTIC_MAJOR: '1' },
         skipReason: '',
       },
       {
         name: 'Python 3.14 × Pydantic v2',
-        specPath: 'test/e2e/m4-python-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_PYTHON: '3.14', STAINLEX_MATRIX_PYDANTIC: '2' },
+        specPath: 'test/e2e/m5-python-conformance.e2e.spec.ts',
+        environment: { STAINLEX_PYTHON_VERSION: '3.14', STAINLEX_PYDANTIC_MAJOR: '2' },
         skipReason: '',
       },
       {
         name: 'Python 3.14 × Pydantic v1',
-        specPath: 'test/e2e/m4-python-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_PYTHON: '3.14', STAINLEX_MATRIX_PYDANTIC: '1' },
+        specPath: 'test/e2e/m5-python-conformance.e2e.spec.ts',
+        environment: { STAINLEX_PYTHON_VERSION: '3.14', STAINLEX_PYDANTIC_MAJOR: '1' },
         skipReason: 'Pydantic v1 does not support Python 3.14.',
       },
       {

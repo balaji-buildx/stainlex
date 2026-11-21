@@ -37,6 +37,18 @@ const createOperations: readonly IGithubRequestCase[] = [
 /** A body the fake cannot parse. */
 const notJson = '{not json';
 
+/**
+ * Merges pull request 1 as a fixed commit, then lists the pull requests associated with it.
+ *
+ * @param client - the client of the running fake.
+ * @returns the answer.
+ */
+async function listMergedPull(client: GithubFakeClient): Promise<IGithubAnswer> {
+  const mergeCommit = 'm'.repeat(40);
+  client.api?.mergePull('o', 'r', 1, mergeCommit);
+  return client.send('GET', `${repoPath}/commits/${mergeCommit}/pulls`);
+}
+
 describe('the scripted GitHub API against the pinned OpenAPI description', () => {
   let document: IOpenApiDocument;
   const client = new GithubFakeClient();
@@ -106,6 +118,7 @@ describe('the scripted GitHub API against the pinned OpenAPI description', () =>
         team_reviewers: ['core'],
       }),
     );
+    collected.set('repos/list-pull-requests-associated-with-commit', await listMergedPull(client));
     collected.set(
       'issues/create-comment',
       await client.send('POST', `${repoPath}/issues/1/comments`, { body: 'v1' }),

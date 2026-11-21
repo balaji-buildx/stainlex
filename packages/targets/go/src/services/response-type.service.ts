@@ -374,6 +374,18 @@ export class ResponseTypeService {
     return context.model.models.find((definition) => definition.name === name);
   }
 
+  /**
+   * Whether a model name is a declared enum v2 writes, as a list's element (task 450).
+   *
+   * @param name - a declared model's name.
+   * @param context - the SDK model and its naming.
+   * @returns whether it is written as an enum.
+   */
+  isDeclaredEnum(name: string, context: IGoTypeContext): boolean {
+    const definition = this.findModel(name, context);
+    return definition !== undefined && this.toModelKind(definition, context) === GoModelKind.enum;
+  }
+
   /** A string constant's type, in package `constant`. */
   private toConstantFieldType(type: TypeReference, context: IGoTypeContext): string | null {
     const constantName = this.goTypeService.toConstantTypeName(type, context.namingContext);

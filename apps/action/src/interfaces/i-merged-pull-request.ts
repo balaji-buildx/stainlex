@@ -1,5 +1,6 @@
 /**
- * The merged pull request a `merge` run integrates (M6 task 590), read from its event.
+ * The merged pull request a `merge` run integrates (M6 task 590), which push mode found from the
+ * pushed commit (task 589).
  */
 export interface IMergedPullRequest {
   /** The pull request's number, as the forge's comment routes take it. */

@@ -55,6 +55,19 @@ export const forgeCommentMaxLength = 65_536;
  */
 export const commentBodyBudget = forgeCommentMaxLength - 256;
 
+/**
+ * The most bytes of `preview-comment.json` the privileged comment job reads (F40 "Safety", M6 task
+ * 589): sixteen times the forge's comment limit, 1 MiB. A stainlex choice.
+ *
+ * @remarks
+ * The renderer bounds the body below `commentBodyBudget` whatever the document holds, so the cap
+ * protects the job, not the forge: a fork's build cannot make it parse an unbounded file. Sixteen
+ * comments' worth leaves room for every string the renderer cuts or lists past `maxListedEntries`;
+ * F41's whole result for a one-endpoint change is about 6 KB (`test/fixtures/breaking/`). A larger
+ * document is refused, never cut.
+ */
+export const previewDocumentMaxBytes = 16 * forgeCommentMaxLength;
+
 /** The most of the budget the summary (everything above the commit messages) may use. */
 export const summaryBudget = 30_000;
 

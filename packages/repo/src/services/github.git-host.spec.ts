@@ -60,6 +60,35 @@ describe('GithubGitHost pull requests', () => {
     expect(await host.listReviewRequests('another-branch')).toEqual([]);
   });
 
+  it("lists a fork's pull requests by `<owner>:<branch>`, and never the same branch of this repository", async () => {
+    await host.openReviewRequest(draft);
+    await fake.send('POST', '/repos/o/r/pulls', {
+      title: 'From a fork',
+      head: `fork-owner:${draft.head}`,
+      base: draft.base,
+    });
+
+    const listed = await host.listReviewRequests(`fork-owner:${draft.head}`);
+
+    expect(listed.map(({ id, title }) => [id, title])).toEqual([['2', 'From a fork']]);
+    expect((await host.listReviewRequests(draft.head)).map(({ id }) => id)).toEqual(['1']);
+  });
+
+  it('lists the pull request whose merge made a commit, and not one whose head is at it', async () => {
+    const mergeCommit = 'm'.repeat(40);
+    await host.openReviewRequest(draft);
+    api.mergePull('o', 'r', 1, mergeCommit);
+    await fake.send('POST', '/repos/o/r/pulls', { title: 'Open', head: 'other', base: 'main' });
+    api.trackBranchTips(() => mergeCommit);
+
+    const listed = await host.listReviewRequestsMergedAs(mergeCommit);
+
+    expect(listed.map(({ id, state, base }) => [id, state, base])).toEqual([
+      ['1', ReviewRequestState.merged, draft.base],
+    ]);
+    expect(await host.listReviewRequestsMergedAs('a'.repeat(40))).toEqual([]);
+  });
+
   it('opens a pull request, finds it and updates its title and body', async () => {
     expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
 
@@ -173,6 +202,25 @@ describe('GithubGitHost comments', () => {
       body: 'edited by a person',
     });
     expect(await host.findComment(opened.id, 'stainlex:other')).toBeNull();
+  });
+
+  it('matches only the marked comments its author wrote, when it names one, leaving a planted one alone', async () => {
+    api.authenticateAs('input-token', 'github-actions[bot]');
+    const botHost = new GithubGitHost({ ...settings, markedCommentAuthor: 'github-actions[bot]' });
+    const opened = await botHost.openReviewRequest(draft);
+    await fake.send('POST', '/repos/o/r/issues/1/comments', {
+      body: `<!-- ${marker} -->\nplanted`,
+    });
+
+    expect(await botHost.findComment(opened.id, marker)).toBeNull();
+    await botHost.upsertComment(opened.id, marker, 'first');
+    await botHost.upsertComment(opened.id, marker, 'second');
+
+    expect(api.listComments('o', 'r', 1).map(({ body, user }) => [body, user.login])).toEqual([
+      [`<!-- ${marker} -->\nplanted`, 'o'],
+      [`<!-- ${marker} -->\nsecond`, 'github-actions[bot]'],
+    ]);
+    expect((await botHost.findComment(opened.id, marker))?.body).toBe('second');
   });
 });
 

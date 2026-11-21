@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 
 import type { IBuildRequest, IDiffOutcome, ITargetOutputPath } from '@stainlex/core';
 import { DiagnosticSeverity, DomainException } from '@stainlex/diagnostics';
-import { RevisionNotFoundException } from '@stainlex/repo';
+import { GithubGitHost, RevisionNotFoundException } from '@stainlex/repo';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
-import { repositoryVariable } from '../constants/github-environment.constant.js';
+import { repositoryVariable } from '../constants/sync-mode.constant.js';
 import { firstParentSuffix, mergeModeInputs } from '../constants/merge-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
@@ -22,7 +22,7 @@ import type { IMergeModeParts } from '../interfaces/i-merge-mode-parts.js';
 import type { IMergedPullRequest } from '../interfaces/i-merged-pull-request.js';
 import type {
   IPullRequestEvent,
-  IPullRequestEventPullRequest,
+  IPullRequestEventPull,
 } from '../interfaces/i-pull-request-event.js';
 
 /**
@@ -92,7 +92,9 @@ export class MergeModeService implements IActionModeRunner {
     if (repository === '') {
       throw new MergeSettingMissingException(repositoryVariable);
     }
-    const host = this.parts.actionInputService.createGithubHost(repository, inputs, environment);
+    const host = new GithubGitHost(
+      this.parts.actionInputService.toGithubHostSettings(repository, inputs, environment),
+    );
     const comment = await host.findComment(pullRequest.id, previewCommentMarker);
     const edited = this.readEditedMessages(comment?.body ?? '');
     const request = this.createRequest(inputs);
@@ -259,14 +261,14 @@ export class MergeModeService implements IActionModeRunner {
    */
   private async readEventPullRequest(
     environment: NodeJS.ProcessEnv,
-  ): Promise<IPullRequestEventPullRequest> {
+  ): Promise<IPullRequestEventPull> {
     const eventPath = environment[eventPathVariable] ?? '';
     if (eventPath === '') {
       throw new MergeSettingMissingException(eventPathVariable);
     }
     const event = JSON.parse(await readFile(eventPath, 'utf8')) as IPullRequestEvent;
     const pullRequest = event.pull_request;
-    if (pullRequest === undefined || pullRequest === null) {
+    if (pullRequest === undefined) {
       throw new MergeSettingMissingException('the pull_request of the event');
     }
     return pullRequest;

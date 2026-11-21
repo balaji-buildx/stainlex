@@ -1,6 +1,5 @@
-import type { IDiffJsonReport } from '@stainlex/core';
+import type { IDiagnosticsDelta, IDiffJsonReport } from '@stainlex/core';
 
-import type { IDiagnosticsDelta } from './i-diagnostics-delta.js';
 import type { IPreviewTarget } from './i-preview-target.js';
 
 /**

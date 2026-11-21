@@ -12,6 +12,7 @@ import {
 } from '@stainlex/release';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
 import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
+import type { IClock } from '@stainlex/writer-kit';
 
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
@@ -21,6 +22,7 @@ import { AdoptionDatePairingService } from './services/adoption-date-pairing.ser
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
 import { AdoptionPreconditionService } from './services/adoption-precondition.service.js';
+import { AdoptionReleaseStateService } from './services/adoption-release-state.service.js';
 import { AdoptionReleasePathService } from './services/adoption-release-path.service.js';
 import { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
 import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
@@ -36,6 +38,7 @@ import { MigrationRewriteService } from './services/migration-rewrite.service.js
  *   service, and honoured-key judgement the classification reuses.
  * @param exportCheckParts - the file system and git services `migrate --check-export` reads an
  *   export through.
+ * @param clock - the only source of time, which `adopt`'s release-state step ages release PRs by.
  * @returns the package's services.
  * @remarks
  * There is no dependency-injection framework. The composition root in `packages/core` calls this
@@ -44,10 +47,13 @@ import { MigrationRewriteService } from './services/migration-rewrite.service.js
 export function createMigrateModule(
   configModule: IConfigModule,
   exportCheckParts: IExportCheckParts,
+  clock: IClock,
 ): IMigrateModule {
   const adoptionDatePairingService = new AdoptionDatePairingService({
     gitRepositoryService: exportCheckParts.gitRepositoryService,
   });
+  const releaseJsonService = new ReleaseJsonService();
+  const yamlSourceService = new YamlSourceService();
   return {
     adoptionDatePairingService,
     adoptionInputPinningService: new AdoptionInputPinningService({ adoptionDatePairingService }),
@@ -56,6 +62,12 @@ export function createMigrateModule(
     }),
     adoptionPreconditionService: new AdoptionPreconditionService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,
+    }),
+    adoptionReleaseStateService: new AdoptionReleaseStateService({
+      gitRepositoryService: exportCheckParts.gitRepositoryService,
+      releaseManifestService: new ReleaseManifestService(releaseJsonService),
+      releaseConfigService: new ReleaseConfigService(releaseJsonService, yamlSourceService),
+      clock,
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,

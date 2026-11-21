@@ -13,6 +13,8 @@ import type {
   IScriptedGithubFailure,
 } from './interfaces/i-scripted-github-api.js';
 import { commentRoutes } from './scripted-github-comment-routes.mts';
+import { commitRoutes } from './scripted-github-commit-routes.mts';
+import { fixedTimestamp } from './scripted-github-payloads.mts';
 import { pullRoutes } from './scripted-github-pull-routes.mts';
 import { releaseRoutes } from './scripted-github-release-routes.mts';
 import { errorReply } from './scripted-github-replies.mts';
@@ -54,6 +56,7 @@ const unscriptedStatus = 501;
 /** Every route, below `/repos/{owner}/{repo}`; the spec checks each against the pinned description. */
 export const servedGithubRoutes: readonly IGithubRoute[] = [
   ...pullRoutes,
+  ...commitRoutes,
   ...commentRoutes,
   ...releaseRoutes,
 ];
@@ -123,6 +126,9 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   private stopping: Promise<void> | undefined;
   private resolveTip: ((branch: string) => string) | undefined;
 
+  /** The login each mapped bearer token acts as. */
+  private readonly loginByToken = new Map<string, string>();
+
   /**
    * Binds the server to the loopback on an ephemeral port.
    *
@@ -167,6 +173,26 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   /** @inheritdoc */
   listReleases(owner: string, repo: string): readonly IGithubRelease[] {
     return [...this.repoStateOf(`${owner}/${repo}`).releases];
+  }
+
+  /** @inheritdoc */
+  authenticateAs(token: string, login: string): void {
+    this.loginByToken.set(token, login);
+  }
+
+  /** @inheritdoc */
+  mergePull(owner: string, repo: string, pullNumber: number, mergeCommitSha: string): void {
+    const pull = this.repoStateOf(`${owner}/${repo}`).pulls.find(
+      (candidate) => candidate.number === pullNumber,
+    );
+    if (pull === undefined) {
+      throw new ScriptedGithubApiError(`No pull request ${String(pullNumber)} in ${owner}/${repo}`);
+    }
+    pull.state = 'closed';
+    pull.merged = true;
+    pull.closed_at = fixedTimestamp;
+    pull.merged_at = fixedTimestamp;
+    pull.merge_commit_sha = mergeCommitSha;
   }
 
   /** @inheritdoc */
@@ -301,6 +327,7 @@ class ScriptedGithubApi implements IScriptedGithubApi {
           repoState,
           owner,
           repoName: `${owner}/${repo}`,
+          actorLogin: this.resolveActorLogin(request, owner),
           params: match.groups ?? {},
           query: new URLSearchParams(request.rawQuery),
           request,
@@ -308,6 +335,18 @@ class ScriptedGithubApi implements IScriptedGithubApi {
       }
     }
     return undefined;
+  }
+
+  /**
+   * Finds who a request acts as, from its bearer token.
+   *
+   * @param request - the request.
+   * @param owner - the repository's owner, who any unmapped token acts as.
+   * @returns the login.
+   */
+  private resolveActorLogin(request: IRecordedGithubRequest, owner: string): string {
+    const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+    return this.loginByToken.get(token) ?? owner;
   }
 
   /**

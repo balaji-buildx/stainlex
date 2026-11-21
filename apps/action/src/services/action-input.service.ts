@@ -1,10 +1,12 @@
 import { basename, dirname } from 'node:path';
 
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { GithubGitHost, hostedServiceActionInputs, type IReviewRequestHost } from '@stainlex/repo';
+import { hostedServiceActionInputs, type IGithubHostSettings } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
-import { apiUrlVariable, tokenVariable } from '../constants/github-environment.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
+import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
+import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -51,11 +53,14 @@ export class ActionInputService {
    * Reads the inputs.
    *
    * @param environment - the process environment.
-   * @returns the honoured inputs that were set, `fail_on`, `guess_config` and
-   *   `multiple_commit_messages` parsed, and the
-   *   hosted-service inputs that were set.
-   * @throws ActionInputInvalidException when `fail_on`, `guess_config` or
-   *   `multiple_commit_messages` has a value outside its set.
+   * @returns the honoured inputs that were set, `fail_on`, `guess_config`,
+   *   `multiple_commit_messages` and `make_comment` parsed, and the hosted-service inputs that were
+   *   set.
+   * @throws ActionInputInvalidException when `fail_on`, `guess_config`,
+   *   `multiple_commit_messages` or `make_comment` has a value outside its set.
+   * @remarks
+   * Under GitLab CI an input is also read from its prefixed upper-case variable (`STAINLEX_OAS_PATH`),
+   * which is how the GitLab template passes inputs; `INPUT_*` wins when both are set.
    */
   readInputs(environment: NodeJS.ProcessEnv): IActionInputs {
     const values = new Map<string, string>();
@@ -72,6 +77,9 @@ export class ActionInputService {
       multipleCommitMessages: values.has('multiple_commit_messages')
         ? this.readBoolean('multiple_commit_messages', values.get('multiple_commit_messages'))
         : null,
+      makeComment: values.has('make_comment')
+        ? this.readBoolean('make_comment', values.get('make_comment'))
+        : true,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),
@@ -139,34 +147,56 @@ export class ActionInputService {
   }
 
   /**
-   * Connects to the GitHub repository the workflow runs in, with the token the workflow gave: the
-   * `github_token` input, else `GITHUB_TOKEN`. The one place the modes that talk to the forge
-   * (`sync`, `merge`) create it.
+   * The settings of the GitHub host a mode comments or opens pull requests through: the repository
+   * that runs the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the
+   * REST API's base URL from `GITHUB_API_URL` when it is set, and the `preview_comment_author`
+   * input, else `previewCommentAuthor`, as the one author whose marked comment counts. The one place
+   * sync, comment and push mode read them.
    *
-   * @param repository - the `owner/repository`, as `GITHUB_REPOSITORY` holds it; the caller checks
-   *   it is set.
+   * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
    * @param inputs - the inputs read by {@link readInputs}.
-   * @param environment - the process environment, which may hold the token and the API's base URL.
-   * @returns the host. No request is sent until a method is called.
+   * @param environment - the process environment.
+   * @returns the settings for `GithubGitHost`.
    */
-  createGithubHost(
+  toGithubHostSettings(
     repository: string,
     inputs: IActionInputs,
     environment: NodeJS.ProcessEnv,
-  ): IReviewRequestHost {
+  ): IGithubHostSettings {
     const [owner = '', name = ''] = repository.split('/');
     const apiBaseUrl = environment[apiUrlVariable];
-    return new GithubGitHost({
+    return {
       owner,
       repository: name,
       tokenInput: inputs.values.get('github_token'),
       environmentToken: environment[tokenVariable],
+      markedCommentAuthor: inputs.values.get('preview_comment_author') ?? previewCommentAuthor,
       ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
-    });
+    };
   }
 
+  /**
+   * Whether the run is a GitLab CI job (`GITLAB_CI` is `true`; UNCONFIRMED, see
+   * `gitlab-ci.constant.ts`).
+   *
+   * @param environment - the process environment.
+   * @returns `true` under GitLab CI.
+   */
+  isGitlabCi(environment: NodeJS.ProcessEnv): boolean {
+    return environment[gitlabCiVariable] === 'true';
+  }
+
+  /**
+   * Reads one input: `INPUT_<NAME>`, else under GitLab CI `STAINLEX_<NAME>`. A bare name is never read:
+   * names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary project variables. An empty value is unset.
+   */
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
-    const value = environment[`INPUT_${name.toUpperCase()}`] ?? '';
+    const upperName = name.toUpperCase();
+    const inputValue = environment[`INPUT_${upperName}`] ?? '';
+    const bareValue = this.isGitlabCi(environment)
+      ? (environment[`${gitlabInputVariablePrefix}${upperName}`] ?? '')
+      : '';
+    const value = inputValue === '' ? bareValue : inputValue;
     return value === '' ? null : value;
   }
 

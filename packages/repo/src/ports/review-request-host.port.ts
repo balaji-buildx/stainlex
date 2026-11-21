@@ -25,7 +25,10 @@ export interface IReviewRequestHost {
    * Lists every review request from a branch, open, closed or merged, so a caller can tell a change
    * that was never proposed from one that was proposed and then rejected or merged.
    *
-   * @param head - the branch the requests bring in.
+   * @param head - the branch the requests bring in: a branch of this repository, or
+   *   `<owner>:<branch>` for a fork's branch. Only the GitHub host reads the second form (its
+   *   `pulls/list` `head` filter is `user:ref-name`, pinned description `e4d3628f`); git forbids `:`
+   *   in a branch name, so the two forms never collide, and another host finds nothing for it.
    * @returns the requests, in the host's order; empty when the branch never had one.
    */
   listReviewRequests(head: string): Promise<readonly IReviewRequest[]>;

@@ -1,5 +1,6 @@
 import { DiagnosticSeverity, DomainException, type IDiagnostic } from '@stainlex/diagnostics';
 import {
+  GithubGitHost,
   ReviewRequestState,
   type IReviewRequestDraft,
   type IReviewRequestHost,
@@ -7,8 +8,8 @@ import {
 } from '@stainlex/repo';
 
 import { honouredActionInputs } from '../constants/action-inputs.constant.js';
-import { repositoryVariable } from '../constants/github-environment.constant.js';
 import {
+  repositoryVariable,
   specFetchTimeoutMs,
   specSyncBranch,
   specSyncTitle,
@@ -119,7 +120,7 @@ export class SyncModeService implements IActionModeRunner {
       body: `The spec at ${specUrl} changed, so \`${specPath}\` is updated to match it.`,
     };
     await this.reconcileRequest(
-      this.actionInputService.createGithubHost(repository, inputs, environment),
+      this.createHost(repository, inputs, environment),
       draft,
       outcome.syncTip,
       outcome.commit !== null,
@@ -189,5 +190,15 @@ export class SyncModeService implements IActionModeRunner {
       const reason = error instanceof Error ? error.message : 'the request failed';
       throw new SyncSpecFetchFailedException(specUrl, reason);
     }
+  }
+
+  private createHost(
+    repository: string,
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): IReviewRequestHost {
+    return new GithubGitHost(
+      this.actionInputService.toGithubHostSettings(repository, inputs, environment),
+    );
   }
 }

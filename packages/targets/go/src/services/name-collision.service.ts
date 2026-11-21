@@ -1,21 +1,31 @@
 import {
+  type IMethodModel,
   type IModelDefinition,
   type IResourceModel,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
+import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
 import {
-  listBodyFields,
-  listRequestProperties,
+  goOptionsMemberName,
+  goRootPackageScope,
+  goTarget,
+} from '../constants/go-target.constant.js';
+import {
+  listParamsFields,
+  listPathArguments,
   listWrittenMethods,
   listWrittenResources,
+  toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+
+/** The client's type name (H:client.go:19@8dd4897). */
+const clientTypeName = 'Client';
 
 /**
  * Finds the names a v2 SDK would declare twice in one scope, so the shape finder refuses each
@@ -71,6 +81,7 @@ export class NameCollisionService {
       ...this.parts.goClientFileService
         .listRootDeclaredNames(surface)
         .map((name) => ({ scope: goRootPackageScope, name, source: 'the client' })),
+      ...this.listClientMemberNames(resources, context),
       ...this.parts.constantFileService.listDeclaredNames(context),
       ...resources.flatMap((resource) => this.listResourceNames(resource, context)),
       ...context.model.models
@@ -87,7 +98,58 @@ export class NameCollisionService {
     ];
   }
 
-  /** A resource's service and constructor, and its methods' params structs. */
+  /**
+   * The members of `type Client` (task 448 re-review, R2): its `Options` field and one field per
+   * resource (`GoClientFileService`), and the runtime's methods on it, `Execute`, `Get`, `Post`,
+   * `Put`, `Patch` and `Delete` (runtime/common/client.go:49-83). A resource named like one of them
+   * would not compile, so it is refused.
+   */
+  private listClientMemberNames(
+    resources: readonly IResourceModel[],
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const { goClientFileService, goRuntimeFilesService } = this.parts;
+    const { namingContext } = context;
+    const scope = `type ${clientTypeName}`;
+    return [
+      { scope, name: goOptionsMemberName, source: 'the client' },
+      ...goRuntimeFilesService
+        .listRootMethodNames(namingContext.surface, clientTypeName)
+        .map((name) => ({ scope, name, source: 'the runtime' })),
+      ...resources.map((resource) => ({
+        scope,
+        name: goClientFileService.toClientFieldName(resource, context),
+        source: `resource ${resource.name}`,
+      })),
+    ];
+  }
+
+  /**
+   * The members of a resource's `type <X>Service` (task 448 re-review, R2): its `Options` field and
+   * each method's Go name, once (two methods of one Go name are the shape finder's
+   * `listMethodNameCollisions`). A method named `options` would not compile, so it is refused.
+   */
+  private listServiceMemberNames(
+    resource: IResourceModel,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const { goNamingService } = this.parts;
+    const { namingContext } = context;
+    const scope = `type ${goNamingService.toServiceName(resource.name, namingContext)}`;
+    const methods = listWrittenMethods(resource.methods).map((method) => ({
+      scope,
+      name: goNamingService.toMethodName(method.name, namingContext),
+      source: `method ${resource.name}.${method.name}`,
+    }));
+    return [
+      { scope, name: goOptionsMemberName, source: `resource ${resource.name}` },
+      ...methods.filter(
+        ({ name }, index) => methods.findIndex((method) => method.name === name) === index,
+      ),
+    ];
+  }
+
+  /** A resource's service and constructor, its members, and its methods' params structs. */
   private listResourceNames(resource: IResourceModel, context: IGoTypeContext): IGoDeclaredName[] {
     const { goNamingService, paramStructService } = this.parts;
     const { namingContext } = context;
@@ -97,18 +159,51 @@ export class NameCollisionService {
       { name: goNamingService.toServiceConstructorName(resource.name, namingContext), source },
     ]
       .map((declared) => ({ ...declared, scope: goRootPackageScope }))
+      .concat(this.listServiceMemberNames(resource, context))
       .concat(
-        listWrittenMethods(resource.methods)
-          .filter((method) => listBodyFields(method).length > 0)
-          .flatMap((method) =>
-            paramStructService.listParamsStructNames(
-              goNamingService.toParamsTypeName(resource.name, method.name, namingContext),
-              listBodyFields(method).map(({ name }) => name),
-              context,
-              `method ${resource.name}.${method.name}`,
-            ),
-          ),
+        listWrittenMethods(resource.methods).flatMap((method) => {
+          const struct = paramStructService.buildMethodParams(resource, method, context);
+          return [
+            ...this.listMethodScopeNames(resource, method, context),
+            ...(struct === null
+              ? []
+              : paramStructService.listParamsStructNames(
+                  struct,
+                  context,
+                  `method ${resource.name}.${method.name}`,
+                )),
+          ];
+        }),
       );
+  }
+
+  /**
+   * The names a v2 method's body sees (`GoServiceRenderer`, H:volume.go:46-60@8dd4897): the receiver
+   * `r`, `ctx`, each path argument, the params argument (`body` or `query`), `opts`, the results
+   * `res` (with a response) and `err`, the local `path`, and the packages the body calls. A path
+   * parameter named like any of them would not compile, so it is refused (task 449 review, Q2).
+   */
+  private listMethodScopeNames(
+    resource: IResourceModel,
+    method: IMethodModel,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const { goNamingService, responseTypeService } = this.parts;
+    const scope = `method ${resource.name}.${method.name}`;
+    const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
+    const hasParams = listParamsFields(method).length > 0;
+    return [
+      ...goMethodScopeNames.map((name) => ({ scope, name, source: 'the method' })),
+      ...(hasResult ? [{ scope, name: 'res', source: 'the method' }] : []),
+      ...listPathArguments(method).map(({ name, wireName }) => ({
+        scope,
+        name: goNamingService.toLocalName(name, context.namingContext),
+        source: `path parameter ${wireName}`,
+      })),
+      ...(hasParams
+        ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
+        : []),
+    ];
   }
 
   /** A declared model's names, by what it is written as. */
@@ -140,8 +235,7 @@ export class NameCollisionService {
       ...(definition.wireUse === ModelWireUse.response
         ? []
         : this.parts.paramStructService.listParamsStructNames(
-            this.parts.goTypeService.toParamFormName(definition.name),
-            listRequestProperties(definition.properties).map(({ wireName }) => wireName),
+            this.parts.paramStructService.buildParamForm(definition, context),
             context,
             `${source} (its params form)`,
           )),

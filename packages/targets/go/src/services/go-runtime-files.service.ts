@@ -33,7 +33,7 @@ const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.m
  * - Each emitted file's evidence (path, citation and admission clause) is its entry in
  *   `goRuntimeProvenance`, which `runtime-provenance.spec.ts` holds to the emitted list. The common
  *   layer is written fresh to H (hypeman-go v0.21.0, `8dd4897`) and O (OneBusAway go-sdk v1.16.0,
- *   `f279718`), the v1 layer fresh to O; the v2 layer is still the skeleton's copy of H, with each file's evidence in
+ *   `f279718`), the v1 layer fresh to O, and the v2 layer fresh to H (task 446), with each file's evidence in
  *   `wiki/03-stainless-reference/go-output-observed-v1-2.md`. Its `internal/encoding/json` is Go 1.24.0's own source,
  *   vendored by `tools/vendor-go-json.mjs` (task 447) with its per-file Go Authors headers and Go's
  *   `LICENSE` beside it.
@@ -81,13 +81,31 @@ export class GoRuntimeFilesService {
    * @returns the names, in path and source order.
    */
   listRootDeclaredNames(surface: GoSurface): string[] {
+    return this.readRootSources(surface).flatMap((source) =>
+      this.goSourceService.listTopLevelNames(source),
+    );
+  }
+
+  /**
+   * Lists the methods the runtime's root-package files declare on one type, for the name-clash
+   * check: `Client`'s `Execute`, `Get`, `Post`, `Put`, `Patch` and `Delete`
+   * (runtime/common/client.go:49-83) share its scope with the fields the writer gives it.
+   *
+   * @param surface - the SDK's surface.
+   * @param typeName - the receiver's type name.
+   * @returns the method names, in path and source order.
+   */
+  listRootMethodNames(surface: GoSurface, typeName: string): string[] {
+    return this.readRootSources(surface).flatMap((source) =>
+      this.goSourceService.listMethodNames(source, typeName),
+    );
+  }
+
+  /** The sources of the runtime's root-package Go files, in path order, with LF line ends. */
+  private readRootSources(surface: GoSurface): string[] {
     return this.listRuntimeFiles(surface)
       .filter(({ path }) => path.endsWith('.go') && !path.includes('/'))
-      .flatMap(({ sourcePath }) =>
-        this.goSourceService.listTopLevelNames(
-          readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n'),
-        ),
-      );
+      .map(({ sourcePath }) => readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n'));
   }
 
   /**

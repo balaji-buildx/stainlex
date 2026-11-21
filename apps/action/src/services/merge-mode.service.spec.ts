@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  DiagnosticsDeltaService,
   DiffReportService,
   type IBuildOutcome,
   type IBuildRequest,
@@ -18,7 +19,7 @@ import {
   FailOnThreshold,
 } from '@stainlex/diagnostics';
 import { CommitMessageService } from '@stainlex/release';
-import { RevisionNotFoundException } from '@stainlex/repo';
+import { GithubGitHost, RevisionNotFoundException } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GithubFakeClient } from '../../../../test/support/github-fake-client.mjs';
@@ -28,13 +29,14 @@ import {
   startScriptedGithubApi,
 } from '../../../../test/support/scripted-github-api.mjs';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
-import { apiUrlVariable, repositoryVariable } from '../constants/github-environment.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
+import { apiUrlVariable, repositoryVariable } from '../constants/sync-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
 import { MergeBaseMissingException } from '../exceptions/merge-base-missing.exception.js';
 import { MergeSettingMissingException } from '../exceptions/merge-setting-missing.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
-import type { IPullRequestEventPullRequest } from '../interfaces/i-pull-request-event.js';
+import type { IPullRequestEventPull } from '../interfaces/i-pull-request-event.js';
 import { ActionInputService } from './action-input.service.js';
 import { CommitMessageBlockService } from './commit-message-block.service.js';
 import { MergeModeService } from './merge-mode.service.js';
@@ -111,6 +113,7 @@ function inputsOf(values: Record<string, string>): IActionInputs {
     failOn: FailOnThreshold.error,
     guessConfig: false,
     multipleCommitMessages: null,
+    makeComment: true,
     ignoredInputs: [],
   };
 }
@@ -135,8 +138,14 @@ class RecordingPreviewCommentService extends PreviewCommentService {
 
 let previewCommentService: RecordingPreviewCommentService;
 
+/** The head and base of a pull request from a branch of the repository itself. */
+const sameRepositoryBranches: Pick<IPullRequestEventPull, 'head' | 'base'> = {
+  head: { repo: { full_name: 'o/r' } },
+  base: { repo: { full_name: 'o/r' } },
+};
+
 /** Writes the event file of a closed pull request. */
-function writeEvent(pullRequest: IPullRequestEventPullRequest | null): void {
+function writeEvent(pullRequest: IPullRequestEventPull | null): void {
   const eventPath = join(root, 'event.json');
   writeFileSync(
     eventPath,
@@ -151,9 +160,15 @@ function writeEvent(pullRequest: IPullRequestEventPullRequest | null): void {
 
 /** Posts the preview comment on pull request 7 as the privileged job would, then as edited. */
 async function postComment(body: string): Promise<void> {
-  await fake.send('POST', '/repos/o/r/issues/7/comments', {
-    body: `<!-- ${previewCommentMarker} -->\n${body}`,
+  api.authenticateAs('bot-token', previewCommentAuthor);
+  const botHost = new GithubGitHost({
+    owner: 'o',
+    repository: 'r',
+    tokenInput: 'bot-token',
+    environmentToken: undefined,
+    apiBaseUrl: api.origin,
   });
+  await botHost.upsertComment('7', previewCommentMarker, body);
 }
 
 /** Runs the mode with these inputs. */
@@ -176,7 +191,7 @@ beforeEach(async () => {
   core = new StubCore();
   const { diagnosticJsonService } = createDiagnosticsModule();
   previewCommentService = new RecordingPreviewCommentService(
-    diagnosticJsonService,
+    new DiagnosticsDeltaService(diagnosticJsonService),
     new DiffReportService(diagnosticJsonService),
     new CommitMessageService(),
   );
@@ -187,7 +202,7 @@ beforeEach(async () => {
     previewCommentService,
     startDirectory: root,
   });
-  writeEvent({ number: 7, merged: true, merge_commit_sha: mergeCommit });
+  writeEvent({ ...sameRepositoryBranches, number: 7, merged: true, merge_commit_sha: mergeCommit });
 });
 
 afterEach(async () => {
@@ -300,7 +315,7 @@ describe('MergeModeService: an unreadable block', () => {
 
 describe('MergeModeService: the run', () => {
   it('builds nothing for a pull request closed without merging, and still notes an unused input', async () => {
-    writeEvent({ number: 7, merged: false, merge_commit_sha: null });
+    writeEvent({ ...sameRepositoryBranches, number: 7, merged: false, merge_commit_sha: null });
 
     const outcome = await runMerge({ github_token: 't', base_branch: 'main' });
 

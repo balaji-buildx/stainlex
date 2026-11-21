@@ -2,9 +2,9 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 
 /**
  * The target name the Go writer answers to under `targets` in `stainless.yml`, and names in the
- * findings it raises.
+ * findings it raises. Declared once in writer-kit, so the Go AST merge in repo reads the same name.
  */
-export const goTarget = 'go';
+export { goTarget } from '@stainlex/writer-kit';
 
 /** What opens a comment line in a generated Go file: the marker `settings.file_header` is written behind (F34). */
 export const goCommentMarker = '//';
@@ -21,6 +21,9 @@ export const runtimeLayerNames: Readonly<Record<GoSurface, readonly string[]>> =
   [GoSurface.v1]: ['common', 'v1'],
   [GoSurface.v2]: ['common', 'v2'],
 };
+
+/** The options member the client and every service hold (H:client.go:20, health.go:23@8dd4897). */
+export const goOptionsMemberName = 'Options';
 
 /** The suffix of a Go test file: the runtime's own tests, which no SDK is shipped. */
 export const goTestFileSuffix = '_test.go';

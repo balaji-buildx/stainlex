@@ -2,12 +2,13 @@ import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefac
 import { typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
+  GoRegistryPublisher,
   NpmRegistryPublisher,
   PypiRegistryPublisher,
   ReleaseDoctorService,
 } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createGoModule } from '@stainlex/target-go';
+import { createGoModule, goTarget } from '@stainlex/target-go';
 import { createPythonModule, pythonTarget } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import { resolvePythonRuntimeLeg } from './constants/python-runtime-leg.constant.js';
 import type { ITargetBuildWiringInputs } from './interfaces/i-target-build-wiring-inputs.js';
 import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
 import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
@@ -37,10 +39,16 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param modelNamingService - the one model naming service, which every target cases names with.
  * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
  *   TypeScript, then the Python (M4 task 325) and Go (M4 task 326) walking skeletons, both preview.
+ *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
+ *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset.
+ * @throws PythonRuntimeLegInvalidException when either variable holds a value the leg cannot take.
  */
 export function createTargetModules(modelNamingService: ModelNamingService): ITargetModules {
   const typescriptModule = createTypescriptModule(modelNamingService);
-  const pythonModule = createPythonModule(modelNamingService);
+  const pythonModule = createPythonModule(
+    modelNamingService,
+    resolvePythonRuntimeLeg(new EnvService().resolveProcessEnvironment()),
+  );
   const goModule = createGoModule(modelNamingService);
   const writers = [typescriptModule.typeScriptWriter, pythonModule.pythonWriter, goModule.goWriter];
   return {
@@ -138,11 +146,12 @@ function createTargetBuildService(
 /**
  * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
  *
- * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580). Go (581) registers beside them.
+ * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580) and Go (581, tag-only: it writes no file).
  */
 function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
   return [
     { target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() },
     { target: pythonTarget, registryPublisher: new PypiRegistryPublisher() },
+    { target: goTarget, registryPublisher: new GoRegistryPublisher() },
   ];
 }

@@ -17,6 +17,7 @@
     { "path": "../repo/tsconfig.build.json" },
     { "path": "../sdk-model/tsconfig.build.json" },
     { "path": "../source-positions/tsconfig.build.json" },
+    { "path": "../surface/tsconfig.build.json" },
     { "path": "../writer-kit/tsconfig.build.json" }
   ]
 }

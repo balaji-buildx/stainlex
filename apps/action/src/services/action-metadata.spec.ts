@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { hostedStainlessApiKeyInput } from '@stainlex/repo';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { commentOutputDirectoryDescription } from '../constants/comment-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputService } from './action-input.service.js';
 
@@ -57,21 +58,23 @@ describe('generate-action-metadata', () => {
     expect(runNode(hostedNameGuard, '--root', root).status).toBe(0);
   });
 
-  it.each([ActionMode.build, ActionMode.preview, ActionMode.merge, ActionMode.sync])(
-    'the %s sub-action starts an entry file whose path selects its mode',
-    (mode) => {
-      const { distDirectory } = generate();
+  it.each([
+    ActionMode.build,
+    ActionMode.push,
+    ActionMode.preview,
+    ActionMode.merge,
+    ActionMode.comment,
+    ActionMode.sync,
+  ])('the %s sub-action starts an entry file whose path selects its mode', (mode) => {
+    const { distDirectory } = generate();
 
-      const metadata = readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8');
-      expect(metadata).toContain('  main: "index.mjs"\n');
-      expect(readFileSync(join(distDirectory, mode, 'index.mjs'), 'utf8')).toBe(
-        "import '../main.mjs';\n",
-      );
-      expect(new ActionInputService().resolveMode(join(distDirectory, mode, 'index.mjs'))).toBe(
-        mode,
-      );
-    },
-  );
+    const metadata = readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8');
+    expect(metadata).toContain('  main: "index.mjs"\n');
+    expect(readFileSync(join(distDirectory, mode, 'index.mjs'), 'utf8')).toBe(
+      "import '../main.mjs';\n",
+    );
+    expect(new ActionInputService().resolveMode(join(distDirectory, mode, 'index.mjs'))).toBe(mode);
+  });
 
   it('the root action runs the build entry', () => {
     const { distDirectory } = generate();
@@ -79,5 +82,28 @@ describe('generate-action-metadata', () => {
     expect(readFileSync(join(distDirectory, 'action.yml'), 'utf8')).toContain(
       '  main: "build/index.mjs"\n',
     );
+  });
+
+  it('describes output_dir in the comment sub-action as the download directory, and elsewhere as before', () => {
+    const { distDirectory } = generate();
+
+    expect(readFileSync(join(distDirectory, 'comment', 'action.yml'), 'utf8')).toContain(
+      `  output_dir:\n    description: ${JSON.stringify(commentOutputDirectoryDescription)}\n`,
+    );
+    [ActionMode.build, ActionMode.preview].forEach((mode) => {
+      expect(readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8')).toContain(
+        '  output_dir:\n    description: "Where build outputs are written."\n',
+      );
+    });
+  });
+
+  it('declares preview_comment_author as stainlex-only with no default, so a sub-action gets it only when the workflow sets it', () => {
+    const { distDirectory } = generate();
+
+    const metadata = readFileSync(join(distDirectory, 'action.yml'), 'utf8');
+    const declaration = metadata.slice(metadata.indexOf('  preview_comment_author:\n')).split('\n');
+    expect(declaration[1]).toMatch(/^ {4}description: ".*Stainlex-only.*"$/);
+    expect(declaration[2]).toBe('    required: false');
+    expect(declaration[3]).not.toMatch(/^ {4}default:/);
   });
 });

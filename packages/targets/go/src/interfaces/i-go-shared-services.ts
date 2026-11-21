@@ -9,6 +9,7 @@ import type { GoSourceRenderer } from '../services/go-source-renderer.service.js
 import type { GoSourceService } from '../services/go-source.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
 import type { ParamStructService } from '../services/param-struct.service.js';
+import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
@@ -28,6 +29,8 @@ export interface IGoSharedServices {
   v1TypeService: V1TypeService;
   /** Writes the v2 response types. */
   responseTypeService: ResponseTypeService;
+  /** The v2 params field type rule (task 449). */
+  paramTypeService: ParamTypeService;
   /** Writes the v2 params structs. */
   paramStructService: ParamStructService;
   /** Writes `shared/constant/constants.go` and finds its constants. */
