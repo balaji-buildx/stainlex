@@ -302,11 +302,8 @@ export class GoShapeFinderService {
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
-    const [resourceName, ...rest] = definition.resourcePath;
-    const isPlacedInWrittenResource =
-      rest.length === 0 && resources.some(({ name }) => name === resourceName);
     const problems = [
-      ...(isPlacedInWrittenResource ? [] : ['declared outside a written top-level resource']),
+      ...this.parts.sharedFileService.listPlacementProblems(definition, resources, typeContext),
       ...(typeContext.namingContext.surface === GoSurface.v1
         ? this.listUnwrittenV1ModelParts(definition, typeContext)
         : this.listUnwrittenV2ModelParts(definition, typeContext)),

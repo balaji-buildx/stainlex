@@ -1,10 +1,12 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { IGoModule } from './interfaces/i-go-module.js';
+import type { IGoShapeFinderParts } from './interfaces/i-go-shape-finder-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
 import { GoBehaviourWarningService } from './services/go-behaviour-warning.service.js';
 import { GoClientFileService } from './services/go-client-file.service.js';
+import { GoClientOptionsService } from './services/go-client-options.service.js';
 import { GoNamingService } from './services/go-naming.service.js';
 import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
@@ -25,6 +27,7 @@ import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
 import { ParamHeaderService } from './services/param-header.service.js';
+import { SharedFileService } from './services/shared-file.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
 import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
@@ -53,8 +56,12 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
     constantFileService,
     goClientFileService,
     goRuntimeFilesService,
-    nameCollisionService,
   } = shared;
+  const resourceFileServices = createResourceFileServices(shared);
+  const { sharedFileService, nameCollisionService } = createSharedFileServices(
+    shared,
+    resourceFileServices.goResourceFileService,
+  );
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
   const goWriter = new GoWriter({
@@ -64,6 +71,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       responseTypeService,
       paramTypeService,
       nameCollisionService,
+      sharedFileService,
       goNamingService,
       modulePathService,
       surfaceSelectionService,
@@ -76,7 +84,8 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       surfaceSelectionService,
     }),
     goClientFileService,
-    ...createResourceFileServices(shared),
+    ...resourceFileServices,
+    sharedFileService,
     constantFileService,
     goRuntimeFilesService,
     goLanguageProfile: new GoLanguageProfile(goNamingService, surfaceSelectionService),
@@ -115,7 +124,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const paramTypeService = new ParamTypeService(
     responseTypeService,
     goTypeService,
-    new ParamHeaderService(responseTypeService),
+    new ParamHeaderService(responseTypeService, goTypeService),
   );
   const paramStructService = new ParamStructService({
     paramTypeService,
@@ -138,6 +147,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
       goNamingService,
       goSourceService,
       goSourceRenderer,
+      new GoClientOptionsService(goNamingService),
     ),
     goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
   };
@@ -150,11 +160,25 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     responseTypeService,
     paramTypeService,
     ...writers,
-    nameCollisionService: new NameCollisionService({
-      goNamingService,
-      responseTypeService,
-      ...writers,
-    }),
+  };
+}
+
+/**
+ * Builds the `shared` package's writer and the name-clash check that reads its models, which need
+ * the resource file writer the shared services do not hold.
+ *
+ * @param shared - the services `createGoModule` built once.
+ * @param goResourceFileService - writes a model's declarations.
+ * @returns the two services.
+ */
+function createSharedFileServices(
+  shared: IGoSharedServices,
+  goResourceFileService: GoResourceFileService,
+): Pick<IGoShapeFinderParts, 'sharedFileService' | 'nameCollisionService'> {
+  const sharedFileService = new SharedFileService(goResourceFileService, shared.goSourceService);
+  return {
+    sharedFileService,
+    nameCollisionService: new NameCollisionService({ ...shared, sharedFileService }),
   };
 }
 

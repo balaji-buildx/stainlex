@@ -12,4 +12,9 @@ export interface IPythonNameScope {
   isPrivateNameTaken: boolean;
   /** Whether the name is written as a parameter of a generated method, after its `self`. */
   isParameter: boolean;
+  /**
+   * The name of the params module the method's body reads its params type from, when the name is a
+   * method's parameter; `null` for a name that lands elsewhere or a method with no params module.
+   */
+  paramsModuleName: string | null;
 }

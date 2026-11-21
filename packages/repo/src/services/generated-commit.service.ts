@@ -9,6 +9,7 @@ import {
   configHashTrailerKey,
   examplesDirectory,
   generatedCommitText,
+  generatedCommitTrailerKey,
   generatorTrailerKey,
   productionRemote,
   specHashTrailerKey,
@@ -19,6 +20,15 @@ import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import type { GeneratedBranchService } from './generated-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
+
+/**
+ * A line that starts one of stainlex's own four trailers, in any case, because git compares trailer
+ * keys without case.
+ */
+const stainlexTrailerLinePattern = new RegExp(
+  `^\\s*(?:${[generatorTrailerKey, specHashTrailerKey, configHashTrailerKey, generatedCommitTrailerKey].join('|')})\\s*:`,
+  'i',
+);
 
 /**
  * Makes the commit on the `generated` branch (F37): the generator's output, with the paths the user
@@ -76,7 +86,7 @@ export class GeneratedCommitService {
         await this.git.archiveRevision(repositoryPath, tipRevision, join(scratchRoot, 'previous'));
       }
       await this.stageTree(request, protectedPaths, scratchRoot, collector);
-      const message = { text: generatedCommitText, trailers };
+      const message = { text: this.resolveMessageText(request.messageText), trailers };
       return await this.commitStagedTree(request, message, hasBranch, join(scratchRoot, 'staged'));
     } finally {
       await rm(scratchRoot, { recursive: true, force: true });
@@ -187,6 +197,28 @@ export class GeneratedCommitService {
       { key: specHashTrailerKey, value: request.specHash },
       { key: configHashTrailerKey, value: request.configHash },
     ];
+  }
+
+  /**
+   * Picks the commit's text: the caller's, without any line that starts one of stainlex's own
+   * trailers, or the fixed text.
+   *
+   * @param messageText - the caller's text, which a person may have edited; `undefined` for none.
+   * @returns the text with trailing blank lines dropped; the fixed `generatedCommitText` when no text
+   *   was given or nothing is left of it.
+   * @remarks
+   * The trailers are this service's and the merge chain's alone (F40, M6 task 590): a forged
+   * `Stainlex-Generated-Commit` would be read as the integration base, and a forged set of the three
+   * generator trailers would fool the identical-inputs check and the action's loop guard. So such a
+   * line is dropped wherever it stands, and the real trailers are always appended after the text.
+   */
+  private resolveMessageText(messageText: string | undefined): string {
+    const text = (messageText ?? '')
+      .split('\n')
+      .filter((line) => !stainlexTrailerLinePattern.test(line))
+      .join('\n')
+      .replace(/\s+$/, '');
+    return text === '' ? generatedCommitText : text;
   }
 
   /**

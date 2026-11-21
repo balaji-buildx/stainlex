@@ -9,7 +9,7 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { SpecBranchService } from '@stainlex/repo';
 
-import { createPreviewModeRunner } from './action.module.js';
+import { createMergeModeRunner, createPreviewModeRunner } from './action.module.js';
 import { ActionMode } from './enums/action-mode.enum.js';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
@@ -31,11 +31,11 @@ const envService = new EnvService();
 const stainlexCore = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
 const actionInputService = new ActionInputService();
 const buildModeService = new BuildModeService(stainlexCore, process.cwd(), actionInputService);
-// `push` hands a merged, previewed pull request to `merge`, which task 590 wires; until then such a
-// push is refused rather than built without its edited commit messages.
+// `push` hands a merged, previewed pull request to the same `merge` the standalone sub-action runs.
+const mergeModeService = createMergeModeRunner(stainlexCore, actionInputService, process.cwd());
 const modeRunners = new Map<ActionMode, IActionModeRunner>([
   [ActionMode.build, buildModeService],
-  [ActionMode.push, new PushModeService(actionInputService, buildModeService, null)],
+  [ActionMode.push, new PushModeService(actionInputService, buildModeService, mergeModeService)],
   [
     ActionMode.sync,
     new SyncModeService(
@@ -45,6 +45,7 @@ const modeRunners = new Map<ActionMode, IActionModeRunner>([
     ),
   ],
   [ActionMode.preview, createPreviewModeRunner(stainlexCore, actionInputService)],
+  [ActionMode.merge, mergeModeService],
   [
     ActionMode.comment,
     new CommentModeService(

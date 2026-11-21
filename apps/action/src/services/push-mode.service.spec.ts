@@ -10,8 +10,6 @@ import {
   startScriptedGithubApi,
 } from '../../../../test/support/scripted-github-api.mjs';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
-import { ActionMode } from '../enums/action-mode.enum.js';
-import { ActionModeNotYetAvailableException } from '../exceptions/action-mode-not-yet-available.exception.js';
 import { PushModeRefusedException } from '../exceptions/push-mode-refused.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
@@ -312,16 +310,6 @@ describe('PushModeService', () => {
 
     expect(merge.calls).toHaveLength(1);
     expect(build.calls).toHaveLength(1);
-  });
-
-  it('refuses a merge it has no merge runner for, running no build', async () => {
-    await openPreviewedPull('add-endpoint');
-    const withoutMerge = new PushModeService(actionInputService, build, null);
-
-    const outcome = await withoutMerge.run(createInputs(), writeEvent());
-
-    expect(outcome.error).toEqual(new ActionModeNotYetAvailableException(ActionMode.merge));
-    expect(build.calls).toEqual([]);
   });
 
   it('refuses a push when GITHUB_REPOSITORY is not set, before any request, running neither mode', async () => {

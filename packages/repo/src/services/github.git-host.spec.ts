@@ -204,6 +204,21 @@ describe('GithubGitHost comments', () => {
     expect(await host.findComment(opened.id, 'stainlex:other')).toBeNull();
   });
 
+  it('matches its author login case-insensitively', async () => {
+    api.authenticateAs('input-token', 'github-actions[bot]');
+    const writer = new GithubGitHost(settings);
+    const opened = await writer.openReviewRequest(draft);
+    await writer.upsertComment(opened.id, marker, 'the preview');
+    const reader = new GithubGitHost({ ...settings, markedCommentAuthor: 'GitHub-Actions[BOT]' });
+
+    expect((await reader.findComment(opened.id, marker))?.body).toBe('the preview');
+    await reader.upsertComment(opened.id, marker, 'updated');
+    expect(api.listComments('o', 'r', 1).map(({ body }) => body)).toEqual([
+      `<!-- ${marker} -->
+updated`,
+    ]);
+  });
+
   it('matches only the marked comments its author wrote, when it names one, leaving a planted one alone', async () => {
     api.authenticateAs('input-token', 'github-actions[bot]');
     const botHost = new GithubGitHost({ ...settings, markedCommentAuthor: 'github-actions[bot]' });

@@ -3,6 +3,7 @@ import {
   type IModelDefinition,
   type IMethodModel,
   type INamingOverrideModel,
+  type IPropertyModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
   PrimitiveKind,
@@ -12,7 +13,8 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
+import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -139,6 +141,22 @@ export class GoTypeService {
       return undefined;
     }
     return this.toResponseType(method.responseType) ?? undefined;
+  }
+
+  /**
+   * Qualifies a declared model's Go type name by its package: `shared.<Name>` for a `$shared` model
+   * written outside package `shared` (H:instance.go:1138@8dd4897), else the name as given.
+   *
+   * @param goName - the Go type name, for example `Account`, `AccountParam` or `AccountUnion`.
+   * @param modelName - the declared model it names.
+   * @param context - the SDK model, and the package being written.
+   * @returns the name as the file being written spells it.
+   */
+  qualifyModelName(goName: string, modelName: string, context: IGoTypeContext): string {
+    const isShared = context.model.models.some(
+      (definition) => definition.name === modelName && isSharedModel(definition),
+    );
+    return isShared && context.isSharedPackage !== true ? `${sharedPackageName}.${goName}` : goName;
   }
 
   /**
@@ -276,6 +294,16 @@ export class GoTypeService {
     }
     const name = this.goNamingService.toEnumConstantName('', type.value, namingContext);
     return name === '' ? null : name;
+  }
+
+  /**
+   * Whether a field is required and not nullable: the only fields of an open enum v2 writes.
+   *
+   * @param property - the field, or `null` where a model is not a field's type (a list's element).
+   * @returns whether the field is required and its type is not nullable.
+   */
+  isRequiredNonNullable(property: IPropertyModel | null): boolean {
+    return property !== null && property.isRequired && !property.type.isNullable;
   }
 
   /** The enum of an open enum's string constants, or `null` when any is not a written one. */

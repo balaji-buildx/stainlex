@@ -306,34 +306,13 @@ export class ParamTypeService {
   ): string | null {
     const { type } = field;
     if (type.kind === TypeReferenceKind.model) {
-      return this.isOpenEnumField(field, encoding, context)
-        ? type.name
+      return this.paramHeaderService.isOpenEnumField(type.name, field.isRequired, encoding, context)
+        ? this.goTypeService.qualifyModelName(type.name, type.name, context)
         : this.toModelFieldType(type.name, encoding, context, seen);
     }
     return type.kind === TypeReferenceKind.array && encoding === GoParamsEncoding.json
       ? this.toListType(type.items, context, seen)
       : null;
-  }
-
-  /**
-   * Whether a field is a required, non-nullable open enum in a JSON body, which v2 writes as its
-   * alias (`Model Model`, A:message.go:9171@80df704); no pin shows an optional one or another body.
-   */
-  private isOpenEnumField(
-    { type, isRequired }: IGoParamsField,
-    encoding: GoParamsEncoding,
-    context: IGoTypeContext,
-  ): boolean {
-    const definition =
-      type.kind === TypeReferenceKind.model
-        ? this.responseTypeService.findModel(type.name, context)
-        : undefined;
-    return (
-      isRequired &&
-      encoding === GoParamsEncoding.json &&
-      definition !== undefined &&
-      this.responseTypeService.toModelKind(definition, context) === GoModelKind.openEnum
-    );
   }
 
   /** A primitive: bare, `param.Opt[T]`, or a multipart file. */
@@ -405,15 +384,17 @@ export class ParamTypeService {
     const definition = this.responseTypeService.findModel(name, context);
     const kind =
       definition === undefined ? null : this.responseTypeService.toModelKind(definition, context);
+    const qualify = (goName: string): string =>
+      this.goTypeService.qualifyModelName(goName, name, context);
     if (kind === GoModelKind.enum) {
-      return encoding === GoParamsEncoding.multipart ? null : name;
+      return encoding === GoParamsEncoding.multipart ? null : qualify(name);
     }
     const isWrittenForm =
       kind === GoModelKind.object &&
       definition !== undefined &&
       encoding === GoParamsEncoding.json &&
       this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm ? this.goTypeService.toParamFormName(name) : null;
+    return isWrittenForm ? qualify(this.goTypeService.toParamFormName(name)) : null;
   }
 
   /**
@@ -447,6 +428,8 @@ export class ParamTypeService {
     const definition = this.responseTypeService.findModel(name, context);
     const isWrittenForm =
       definition !== undefined && this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm ? `[]${this.goTypeService.toParamFormName(name)}` : null;
+    return isWrittenForm
+      ? `[]${this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)}`
+      : null;
   }
 }

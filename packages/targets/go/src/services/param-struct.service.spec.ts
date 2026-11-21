@@ -289,7 +289,7 @@ describe('the v2 params (M5b task 449)', () => {
       paramTypeService: new ParamTypeService(
         responseTypeService,
         goTypeService,
-        new ParamHeaderService(responseTypeService),
+        new ParamHeaderService(responseTypeService, goTypeService),
       ),
       responseTypeService,
       responseStructService: new ResponseStructService(

@@ -1,7 +1,7 @@
 import { type IModelDefinition, ModelWireUse, TypeReferenceKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, sharedResourceName } from '../constants/go-target.constant.js';
 import {
   listParamsFields,
   listRequestProperties,
@@ -127,7 +127,7 @@ export class ConstantFileService {
     return (
       rest.length === 0 &&
       resourceName !== undefined &&
-      resourceNames.includes(resourceName) &&
+      (resourceNames.includes(resourceName) || resourceName === sharedResourceName) &&
       !definition.excludedTargets.includes(goTarget) &&
       this.responseTypeService.toModelKind(definition, context) === GoModelKind.object
     );

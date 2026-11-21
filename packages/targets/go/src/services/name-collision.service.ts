@@ -10,6 +10,7 @@ import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
 import {
   goOptionsMemberName,
   goRootPackageScope,
+  goSharedPackageScope,
   goTarget,
 } from '../constants/go-target.constant.js';
 import {
@@ -95,6 +96,7 @@ export class NameCollisionService {
           );
         })
         .flatMap((definition) => this.listModelNames(definition, context)),
+      ...this.listSharedModelNames(context),
     ];
   }
 
@@ -204,6 +206,25 @@ export class NameCollisionService {
         ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
         : []),
     ];
+  }
+
+  /**
+   * The `$shared` models' names: each type in package `shared`, and again in the root package, which
+   * aliases it (`SharedFileService`); the members stay in their own types.
+   */
+  private listSharedModelNames(context: IGoTypeContext): IGoDeclaredName[] {
+    const sharedContext = { ...context, isSharedPackage: true };
+    return this.parts.sharedFileService
+      .listModels(context)
+      .flatMap((definition) => this.listModelNames(definition, sharedContext))
+      .flatMap((declared) =>
+        declared.scope === goRootPackageScope
+          ? [
+              { ...declared, scope: goSharedPackageScope },
+              { ...declared, source: `the alias of ${declared.source}` },
+            ]
+          : [declared],
+      );
   }
 
   /** A declared model's names, by what it is written as. */

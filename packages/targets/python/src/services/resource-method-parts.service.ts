@@ -227,7 +227,7 @@ export class ResourceMethodPartsService {
         reason: 'positional, and no string path parameter',
       },
       { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
-      toParameterNameRefusal(parameter),
+      toParameterNameRefusal(parameter, scope.nestedClassModule),
       {
         isRefused: isNameTaken,
         reason: `the Python name ${parameter.name} of another parameter`,

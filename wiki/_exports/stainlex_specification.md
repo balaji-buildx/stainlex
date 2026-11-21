@@ -1272,7 +1272,7 @@ code, except at Fatal severity.
 | `Release/ExtraFileNotListed` | Note | A file was supplied as an extra file but the config's `extra-files` does not list it, so its version is left unchanged. Names the file. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
 | `Publish/OidcRequiresUv` | Error | PyPI OIDC is asked for on an SDK that does not use uv. Stainlex-only (M6 task 550, 2026-11-11) | [F39](f39-publishing.md) |
 | `Action/ForkPreviewReadOnly` | Note | A fork PR's preview ran without write tokens, so it produced artefacts only and no branches. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
-| `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited commit-message block, so the computed message is used. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited commit-message block, or finds two blocks for one SDK, so the computed message is used for every SDK; names the block's line and the fault. Stainlex-only (M6 task 550, 2026-11-11; widened by M6b task 590, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off, so `stainlex init` drafted the config. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/SyncBranchStale` | Note | `sync` mode fetched a spec equal to the base branch's while the spec-sync branch still holds a different one, so it committed nothing and left the branch and its pull request as they are; names the branch. Stainlex-only (M6b task 592, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
@@ -6716,6 +6716,21 @@ refused, no pinned SDK showing any of them renamed:
 The client's resource properties and their wrapper properties name a resource by its last Python segment and import it
 from its per-segment package path, and `api.md`'s positional arguments read `listWrittenParameters`.
 
+**Update, 2026-11-22 (task 476-S).** The same check refuses a name that would shadow an identifier a generated body
+calls, so the body would call the parameter. No pinned SDK shows either renamed (UNCONFIRMED), so both are refused:
+- a method, resource or parameter named like a name the generated module binds (`the name maybe_transform, which the
+  generated code already binds for an imported helper or local`): the names are read from `pythonImports`
+  (`constants/body-bound-names.constant.ts`), every runtime name written as a snake_case identifier plus `cast` and
+  `overload`, and the multipart local `extracted_files`, so they follow the writer's imports (`maybe_transform`,
+  `make_request_options`, `path_template`, `to_raw_response_wrapper` and its siblings; `O resources/agency.py:11-21@b90fe1f`).
+  A parameter shadows the helper its body calls; a resource is a wrapper `__init__` parameter; a method is a class
+  attribute that the class body's eagerly evaluated names resolve to, even under `from __future__ import annotations`:
+  the defaults `not_given` and `omit` and the decorators `cached_property`, `required_args` and `overload`. A method
+  named like another helper would be harmless but is refused with them (over-inclusive, the safe side);
+- a parameter named like its method's own params module (`the name card_create_params, which the generated method
+  body already uses for its params module`), which the body reads as `card_create_params.CardCreateParams`.
+`httpx`, bound by `import httpx` but read only in a signature's lazy annotation, is not refused.
+
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
@@ -9982,6 +9997,12 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - Known limitation: a direct commit, from no pull request, pushed below a previewed tip merge cannot be found by pull-request lookup, so it is folded into that merge.
 - A new optional input, `preview_comment_author`, names the login whose marked comment counts; unset, it is `github-actions[bot]`. Like `spec_url` it is stainlex-only: the upload action has no such input. Only `comment` and `push` read it; every other mode raises `Action/InputNotUsed` when it is set. It is never inferred from the token. The generated comment and push workflows both pass it from one value, and the two must agree: a mismatch makes `push` build instead of merging. UNCONFIRMED (no pinned read): that `GITHUB_TOKEN` comments as `github-actions[bot]`, that no user can register a `[bot]` login, and that an installation token cannot read its own login from `GET /user`.
 - For task 590: the commit messages `merge` reads from the preview comment are, for a fork's pull request, text the fork supplied, and the comment job's validation is the only gate on them.
+
+**Note (2026-11-22, M6 task 590 fix round 2).** This Note amends the 2026-11-21 Note on who reads `preview_comment_author`.
+- `push` hands the tip's previewed pull request to `merge` as it found it; `merge` does not look it up again. The standalone `merge` sub-action still reads the pull request from a `pull_request` event with the `closed` action, though no generated workflow runs it.
+- `merge` also reads `preview_comment_author`, because `push` hands it on with `github_token`: `merge` reads the edited messages only from a marked comment that login wrote, and computes them otherwise.
+- The login is compared case-insensitively, because GitHub logins are case-insensitive (UNCONFIRMED, no pinned read).
+- The edited messages are data only: each reaches git as one argument of a process spawned without a shell. For a fork's pull request they still drive F38 versioning, by design.
 
 ---
 

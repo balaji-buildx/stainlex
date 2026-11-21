@@ -11,6 +11,7 @@ import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 
 /**
@@ -46,8 +47,12 @@ const openEnumBodyListReason =
 export class ParamHeaderService {
   /**
    * @param responseTypeService - finds and classifies declared models.
+   * @param goTypeService - names a declared model as the file being written spells it.
    */
-  constructor(private readonly responseTypeService: ResponseTypeService) {}
+  constructor(
+    private readonly responseTypeService: ResponseTypeService,
+    private readonly goTypeService: GoTypeService,
+  ) {}
 
   /**
    * Writes a header field's Go type.
@@ -64,7 +69,10 @@ export class ParamHeaderService {
       return null;
     }
     const itemKind = this.findModelKind(type.items.name, context);
-    return itemKind === GoModelKind.openEnum ? `[]${type.items.name}` : null;
+    const { name } = type.items;
+    return itemKind === GoModelKind.openEnum
+      ? `[]${this.goTypeService.qualifyModelName(name, name, context)}`
+      : null;
   }
 
   /**
@@ -135,6 +143,29 @@ export class ParamHeaderService {
     return isOpenEnumInBody
       ? `a list of an open enum in a JSON body (${openEnumBodyListReason})`
       : null;
+  }
+
+  /**
+   * Whether a declared model field is a required open enum in a JSON body, which v2 writes as its
+   * alias (`Model Model`, A:message.go:9171@80df704); no pin shows an optional one or another body.
+   *
+   * @param modelName - the field's declared model.
+   * @param isRequired - whether the field is required.
+   * @param encoding - the params struct's encoding.
+   * @param context - the SDK model and its naming.
+   * @returns whether the field is written as the open enum's alias.
+   */
+  isOpenEnumField(
+    modelName: string,
+    isRequired: boolean,
+    encoding: GoParamsEncoding,
+    context: IGoTypeContext,
+  ): boolean {
+    return (
+      isRequired &&
+      encoding === GoParamsEncoding.json &&
+      this.findModelKind(modelName, context) === GoModelKind.openEnum
+    );
   }
 
   /** What v2 writes a declared model's name as, or `null` when it is not declared or not written. */
