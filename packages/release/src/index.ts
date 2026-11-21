@@ -11,7 +11,12 @@ export {
   rootPackagePath,
 } from './constants/release-files.constant.js';
 export { MaturityRung } from './enums/maturity-rung.enum.js';
-export { releaseBranchPrefix } from './constants/release-pull-request.constant.js';
+export {
+  changelogFileName,
+  releaseBranchChangesInfix,
+  releaseBranchPrefix,
+  releaseSourceBranch,
+} from './constants/release-pull-request.constant.js';
 export { VersionBump } from './enums/version-bump.enum.js';
 export { VersioningStrategy } from './enums/versioning-strategy.enum.js';
 export { ReleaseDoctorEnvironmentConflictException } from './exceptions/release-doctor-environment-conflict.exception.js';
@@ -26,6 +31,7 @@ export type { IChangelogSection } from './interfaces/i-changelog-section.js';
 export type { IConventionalCommit } from './interfaces/i-conventional-commit.js';
 export type { IDoctorCheck } from './interfaces/i-doctor-check.js';
 export type { IJsonExtraFile, ReleaseExtraFile } from './interfaces/i-release-extra-file.js';
+export type { IReleaseBreakRequest } from './interfaces/i-release-break-request.js';
 export type { IReleaseConfig } from './interfaces/i-release-config.js';
 export type { IReleaseFileFormat } from './interfaces/i-release-file-format.js';
 export type { IManifestEntry, IReleaseManifest } from './interfaces/i-release-manifest.js';
@@ -47,6 +53,7 @@ export { MaturityLadderService } from './services/maturity-ladder.service.js';
 export { GoRegistryPublisher } from './services/go.registry-publisher.js';
 export { NpmRegistryPublisher } from './services/npm.registry-publisher.js';
 export { PypiRegistryPublisher } from './services/pypi.registry-publisher.js';
+export { ReleaseBreakDetectionService } from './services/release-break-detection.service.js';
 export { ReleaseConfigService } from './services/release-config.service.js';
 export { ReleaseDoctorService } from './services/release-doctor.service.js';
 export { ReleaseJsonService } from './services/release-json.service.js';

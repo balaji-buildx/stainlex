@@ -7,13 +7,10 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import {
-  type IOutputFile,
-  type IWrittenResource,
-  UnwritableSdkModelException,
-} from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestResourceFileService,
@@ -43,7 +40,7 @@ function requireResource(
   model: ISdkModel,
   resourceName: string,
   methodNames: readonly string[] = [],
-): IWrittenResource {
+): IPythonResourceLocation {
   const location = pythonLayoutService
     .listWrittenResources(model)
     .find(({ resource }) => resource.name === resourceName);
@@ -57,7 +54,7 @@ function requireResource(
 }
 
 /** Builds and formats one resource module as the writer does, without the header. */
-async function writeResource(model: ISdkModel, location: IWrittenResource): Promise<string> {
+async function writeResource(model: ISdkModel, location: IPythonResourceLocation): Promise<string> {
   const file: IOutputFile = resourceFileService.buildResourceFile(
     model,
     location,
@@ -67,7 +64,7 @@ async function writeResource(model: ISdkModel, location: IWrittenResource): Prom
 }
 
 /** Says why writing a resource throws. */
-function describeRefusal(model: ISdkModel, location: IWrittenResource): string {
+function describeRefusal(model: ISdkModel, location: IPythonResourceLocation): string {
   try {
     resourceFileService.buildResourceFile(model, location, modelFileService.mapModelsByName(model));
   } catch (error) {
@@ -184,7 +181,7 @@ describe('ResourceFileService (M5a task 410)', () => {
     if (list?.responseType?.kind !== TypeReferenceKind.array) {
       throw new Error('cards.list returns a list');
     }
-    const withResponse = (responseType: TypeReference): IWrittenResource => ({
+    const withResponse = (responseType: TypeReference): IPythonResourceLocation => ({
       ...location,
       resource: { ...location.resource, methods: [{ ...list, responseType }] },
     });
@@ -239,7 +236,7 @@ describe('ResourceFileService (M5a task 410)', () => {
     if (list === undefined) {
       throw new Error('cards has list');
     }
-    const withMethod = (method: typeof list): IWrittenResource => ({
+    const withMethod = (method: typeof list): IPythonResourceLocation => ({
       ...location,
       resource: { ...location.resource, methods: [method] },
     });

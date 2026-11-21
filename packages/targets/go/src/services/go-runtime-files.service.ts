@@ -81,13 +81,31 @@ export class GoRuntimeFilesService {
    * @returns the names, in path and source order.
    */
   listRootDeclaredNames(surface: GoSurface): string[] {
+    return this.readRootSources(surface).flatMap((source) =>
+      this.goSourceService.listTopLevelNames(source),
+    );
+  }
+
+  /**
+   * Lists the methods the runtime's root-package files declare on one type, for the name-clash
+   * check: `Client`'s `Execute`, `Get`, `Post`, `Put`, `Patch` and `Delete`
+   * (runtime/common/client.go:49-83) share its scope with the fields the writer gives it.
+   *
+   * @param surface - the SDK's surface.
+   * @param typeName - the receiver's type name.
+   * @returns the method names, in path and source order.
+   */
+  listRootMethodNames(surface: GoSurface, typeName: string): string[] {
+    return this.readRootSources(surface).flatMap((source) =>
+      this.goSourceService.listMethodNames(source, typeName),
+    );
+  }
+
+  /** The sources of the runtime's root-package Go files, in path order, with LF line ends. */
+  private readRootSources(surface: GoSurface): string[] {
     return this.listRuntimeFiles(surface)
       .filter(({ path }) => path.endsWith('.go') && !path.includes('/'))
-      .flatMap(({ sourcePath }) =>
-        this.goSourceService.listTopLevelNames(
-          readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n'),
-        ),
-      );
+      .map(({ sourcePath }) => readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n'));
   }
 
   /**

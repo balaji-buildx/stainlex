@@ -50,7 +50,7 @@ export function inputsOf(values: Record<string, string>): IActionInputs {
     failOn: FailOnThreshold.error,
     guessConfig: false,
     multipleCommitMessages: null,
-    makeComment: null,
+    makeComment: true,
     ignoredInputs: [],
   };
 }

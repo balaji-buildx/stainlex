@@ -58,7 +58,8 @@ export class CommitMessageBlockService {
    * @param body - the comment's Markdown, which may have CRLF line endings after a web edit.
    * @returns the blocks; empty when the body has none.
    * @throws PreviewCommentBlockMalformedException when a marker has no opening fence, the fence
-   *   never closes, or the target is not valid percent-encoding.
+   *   never closes, the target is not valid percent-encoding, or a block repeats the target (or the
+   *   shared message) of one before it, since either message could be the one a person meant.
    */
   readBlocks(body: string): ICommitMessageBlock[] {
     const lines = body.replaceAll('\r\n', '\n').split('\n');
@@ -71,6 +72,12 @@ export class CommitMessageBlockService {
         continue;
       }
       const read = this.readBlock(lines, index, marker[1]);
+      if (blocks.some(({ target }) => target === read.block.target)) {
+        throw new PreviewCommentBlockMalformedException(
+          index + 1,
+          'repeats the commit message of a block before it',
+        );
+      }
       blocks.push(read.block);
       index = read.nextLine;
     }

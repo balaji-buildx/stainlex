@@ -120,9 +120,7 @@ export class SyncModeService implements IActionModeRunner {
       body: `The spec at ${specUrl} changed, so \`${specPath}\` is updated to match it.`,
     };
     await this.reconcileRequest(
-      new GithubGitHost(
-        this.actionInputService.toGithubHostSettings(repository, inputs, environment),
-      ),
+      this.createHost(repository, inputs, environment),
       draft,
       outcome.syncTip,
       outcome.commit !== null,
@@ -192,5 +190,15 @@ export class SyncModeService implements IActionModeRunner {
       const reason = error instanceof Error ? error.message : 'the request failed';
       throw new SyncSpecFetchFailedException(specUrl, reason);
     }
+  }
+
+  private createHost(
+    repository: string,
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): IReviewRequestHost {
+    return new GithubGitHost(
+      this.actionInputService.toGithubHostSettings(repository, inputs, environment),
+    );
   }
 }

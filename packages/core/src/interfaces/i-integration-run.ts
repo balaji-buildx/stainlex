@@ -18,6 +18,8 @@ export interface IIntegrationRun {
   readonly isResuming: boolean;
   /** The merge chain of this run, whose conflict review is on the run's forge or the local host. */
   readonly integrationChainService: IntegrationChainService;
+  /** The text each target's generated commit carries in place of the fixed one, by target; a target it leaves out gets the fixed text. */
+  readonly commitMessageByTarget: ReadonlyMap<string, string>;
   /** Receives the `Repo/KeepFileKept` notes and the merge chain's `Repo/*` diagnostics. */
   readonly collector: DiagnosticCollector;
 }

@@ -393,7 +393,7 @@ Each item follows the D38 rule: stainlex does not guess it, and F23 either settl
 
 - [Go output observed, continued](go-output-observed-v1-2.md): the skeleton's runtime files and their evidence (2026-11-12).
 - [Go output observed, part 3](go-output-observed-v1-3.md): the M5b evidence and the design §5 verdicts (2026-11-13).
-- [Go output observed, part 5](go-output-observed-v1-5.md): the v2 responses (2026-11-14). It corrects this page's v2 union registration and settles UNCONFIRMED item 6.
+- [Go output observed, part 5](go-output-observed-v1-5.md) and [part 6](go-output-observed-v1-6.md): the v2 responses (2026-11-14) and params (2026-11-16). It corrects this page's v2 union registration and settles UNCONFIRMED item 6.
 - [Go target](targets/go.md) and [F23](../02-spec/f23-go.md): the target's keys and the feature that builds this.
 - [TypeScript output observed](typescript-output-observed.md): the style model for this page.
 - [M4 design](../07-implementation/phase-2/m4-design-v1.md): the provenance rule and the fixed runtime set.

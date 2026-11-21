@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   type IMethodModel,
-  type IResourceModel,
   type ISdkModel,
   ParameterLocation,
   RequestEncoding,
@@ -15,6 +14,7 @@ import {
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
+  type IWrittenResource,
   singleConformanceBuildVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -245,16 +245,16 @@ export class PythonConformanceDriver implements IConformanceDriver {
       methods: [
         ...pythonLayoutService
           .listWrittenResources(model)
-          .flatMap(({ resource }) =>
+          .flatMap((location) =>
             pythonLayoutService
-              .listWrittenMethods(resource.methods)
-              .map((method) => this.toRequestEntry(resource, method)),
+              .listWrittenMethods(location.resource.methods)
+              .map((method) => this.toRequestEntry(location, method)),
           ),
-        ...pythonLayoutService.listWebhookResources(model).flatMap(({ resource }) =>
+        ...pythonLayoutService.listWebhookResources(model).flatMap(({ resource, propertyPath }) =>
           listWrittenWebhookMethods(resource).map(({ name }) => ({
             ...commonEntryFields,
             neutral: `${resource.name}.${name}`,
-            memberPath: [resource.name, name],
+            memberPath: [...propertyPath, name],
             argumentNames: [...webhookUnwrapArgumentNames],
             callShape: ConformanceCallShape.webhookUnwrap,
             hasRequestOptionsArgument: false,
@@ -296,15 +296,14 @@ export class PythonConformanceDriver implements IConformanceDriver {
 
   /**
    * One written HTTP method's entry: each parameter Python writes, by wire name and by the Python
-   * name the writer gives it (`ResourceMethodPartsService` writes `parameter.name`).
+   * name the writer gives it (`PythonLayoutService.listWrittenParameters`),
+   * reached through the resource's client property (`trip-details` is `trip_details`, task 476).
    */
   private toRequestEntry(
-    resource: IResourceModel,
+    { names, propertyPath }: IWrittenResource,
     method: IMethodModel,
   ): IPythonConformanceMethodName {
-    const parameters = method.parameters.filter(
-      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
-    );
+    const parameters = this.pythonLayoutService.listWrittenParameters(method);
     const isFileContent =
       method.requestEncoding !== null && fileContentEncodings.has(method.requestEncoding);
     const contentParameter = parameters.find(
@@ -312,8 +311,8 @@ export class PythonConformanceDriver implements IConformanceDriver {
     );
     return {
       ...commonEntryFields,
-      neutral: `${resource.name}.${method.name}`,
-      memberPath: [resource.name, method.name],
+      neutral: [...names, method.name].join('.'),
+      memberPath: [...propertyPath, method.name],
       argumentNames: parameters.map(({ wireName, name }) => ({ neutral: wireName, target: name })),
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,

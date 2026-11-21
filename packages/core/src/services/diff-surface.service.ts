@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { resolveReleaseBranch } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
   CompatibilityVerdict,
@@ -8,7 +9,7 @@ import {
   type IClassifiedSurfaceChange,
   type ISurfaceChange,
   type ISurfaceReader,
-  describeSurfaceChange,
+  buildSurfaceBreakDiagnostic,
   SurfaceExtractionException,
 } from '@stainlex/surface';
 
@@ -120,14 +121,7 @@ export class DiffSurfaceService {
       if (verdict !== CompatibilityVerdict.breaking) {
         continue;
       }
-      collector.add({
-        code: 'Breaking/SurfaceChanged',
-        severity: DiagnosticSeverity.error,
-        message: `The ${target} SDK's ${describeSurfaceChange(change)}, which breaks code written against the baseline.`,
-        location: { spec: null, config: null, surface: { target, symbol: change.path } },
-        target,
-        fix: `Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at ${target}:${change.path} and a reason.`,
-      });
+      collector.add(buildSurfaceBreakDiagnostic(target, change));
     }
   }
 
@@ -160,7 +154,7 @@ export class DiffSurfaceService {
             {
               ...checkRequest,
               repositoryPath,
-              releaseBranch: this.parts.releaseBranch,
+              releaseBranch: resolveReleaseBranch(head.targets, target),
             },
             collector,
           );

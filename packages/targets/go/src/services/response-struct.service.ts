@@ -271,8 +271,18 @@ export class ResponseStructService {
     });
   }
 
-  /** An enum's type and its `const` block. */
-  private renderEnum(
+  /**
+   * Writes an enum's type, documented with the description, and its `const` block; a params
+   * struct's inline enums are written the same way (H:instancesnapshot.go:115-136@8dd4897).
+   *
+   * @param typeName - the enum's type name.
+   * @param description - its doc, or `null`.
+   * @param type - the enum.
+   * @param context - the SDK model and its naming.
+   * @returns the declarations.
+   * @throws UnwritableSdkModelException when v2 cannot name its constants (a missed shape).
+   */
+  renderEnum(
     typeName: string,
     description: string | null,
     type: IEnumTypeReference,
@@ -332,8 +342,14 @@ export class ResponseStructService {
     return type.isNullable ? `\`json:"${wireName}" api:"nullable"\`` : `\`json:"${wireName}"\``;
   }
 
-  /** The values an enum field documents: an inline enum's or a declared enum model's. */
-  private listEnumValues(type: TypeReference, context: IGoTypeContext): string[] {
+  /**
+   * Lists the values an enum field documents: an inline enum's or a declared enum model's.
+   *
+   * @param type - a response or params field's type.
+   * @param context - the SDK model and its naming.
+   * @returns the values, none for a field that is not an enum.
+   */
+  listEnumValues(type: TypeReference, context: IGoTypeContext): string[] {
     const enumType =
       type.kind === TypeReferenceKind.model
         ? this.responseTypeService.findModel(type.name, context)?.nonObjectType

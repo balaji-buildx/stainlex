@@ -107,6 +107,8 @@ table gains the `.test-value-type-reader.ts` row.
 
 **Note (2026-11-13, M6b task 580).** `release` gains `PypiRegistryPublisher` beside the npm adapter; it writes `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`. `target-build.wiring.ts` binds it to the `python` target. The PyPI setting reaches it through `ITargetPackageModel.registries`, as npm's does. `sdk-model` resolves `IPythonTargetModel.useUv` through the new `pythonUv` edition switch, so the publisher never reads an edition. No dependency edge changed.
 
+**Note (2026-11-21, M6b task 578).** `release` gains `ReleaseBreakDetectionService`, which recomputes F41's detected breaks in the SDK repository, offline, for the release PR: the surface at the last released tag against `next`, each side written out by `GitRepositoryService.archiveRevision`, read by the target's `ISurfaceReader` and judged by `BreakingClassifierService`, with the reason of the matching `diagnostics.ignored` rule (`DiagnosticSuppressionService`). `release` now depends on `surface` (downwards: `surface` depends on `diagnostics`, `repo` and `writer-kit`, never on `release`). The `Breaking/SurfaceChanged` diagnostic both `core`'s `DiffSurfaceService` and this service raise is built by one function, `buildSurfaceBreakDiagnostic`, moved into `surface`.
+
 `tools/check-file-placement.mjs` enforces two import rules, not a general layering rule:
 - a non-spec file under `packages/targets/*/src` may import only `@stainlex/sdk-model` and
   `@stainlex/writer-kit` of the stainlex packages, and nothing outside its own package by a relative

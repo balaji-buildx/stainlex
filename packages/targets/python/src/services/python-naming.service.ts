@@ -5,20 +5,11 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { toPythonName, toSnakeCase } from '../constants/python-identifier.constant.js';
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
 import type { IStreamingSplitNames } from '../interfaces/i-streaming-split-names.js';
-
-/** Where a lower-case letter or digit meets a capital: a word boundary of a camelCase name. */
-const wordBoundaryPattern = /([a-z0-9])([A-Z])/g;
-
-/**
- * The characters of a wire name that cannot be part of a Python name, each written as `_`
- * (`git.commit.id.describe-short` is `git_commit_id_describe_short`,
- * O types/config_retrieve_response.py:42@b90fe1f).
- */
-const nameSeparatorPattern = /[.-]/g;
 
 /** The catalogued code of a name Python does not allow (`diagnostics-catalogue.md`, Note). */
 const nameNotAllowedCode = 'Python/NameNotAllowed';
@@ -63,7 +54,7 @@ export class PythonNamingService {
    * @returns the snake_case name, `class_` for `class`.
    */
   toMemberName(name: string): string {
-    const memberName = this.toSnakeCase(name).replace(nameSeparatorPattern, '_');
+    const memberName = toPythonName(name);
     return pythonKeywords.includes(memberName) ? `${memberName}_` : memberName;
   }
 
@@ -118,7 +109,7 @@ export class PythonNamingService {
    * @returns the snake_case module name, such as `card_detail`.
    */
   toModuleName(typeName: string): string {
-    return this.toSnakeCase(typeName);
+    return toSnakeCase(typeName);
   }
 
   /**
@@ -222,10 +213,5 @@ export class PythonNamingService {
           description: `model ${typeName}: the name is a Python keyword`,
         }
       : null;
-  }
-
-  /** Splits a camelCase or PascalCase name at its word boundaries and joins it in snake_case. */
-  private toSnakeCase(name: string): string {
-    return name.replace(wordBoundaryPattern, '$1_$2').toLowerCase();
   }
 }

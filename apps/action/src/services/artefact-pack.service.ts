@@ -7,10 +7,8 @@ import { DiagnosticSeverity, DomainException, type IDiagnostic } from '@stainlex
 import { generatedBranch, productionRemote } from '@stainlex/repo';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
-import {
-  previewArtefactsDirectoryName,
-  previewBranchPrefix,
-} from '../constants/preview-comment.constant.js';
+import { previewBranchPrefix } from '../constants/artefact-pack.constant.js';
+import { previewArtefactsDirectoryName } from '../constants/preview-comment.constant.js';
 import { PreviewArtefactKind } from '../enums/preview-artefact-kind.enum.js';
 import type { IArtefactPackOutcome } from '../interfaces/i-artefact-pack-outcome.js';
 import type { IArtefactPackParts } from '../interfaces/i-artefact-pack-parts.js';

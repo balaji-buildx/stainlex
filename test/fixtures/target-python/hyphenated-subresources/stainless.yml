@@ -1,0 +1,29 @@
+# The Python writer's hyphenated resource fixture (task 476 fix round): a hyphenated resource that
+# declares a model, with a hyphenated standalone sub-resource that declares a model, which has a
+# hyphenated sub-resource of its own. Each hyphen reaches a module, a types package and a client
+# property, all cased as O cases `trip-details` (`O _client.py:299@b90fe1f`). Not a conformance
+# fixture.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  card-accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+    subresources:
+      card-details:
+        standalone_api: true
+        models: { card: Card }
+        methods:
+          create: post /accounts/{account_id}/cards
+        subresources:
+          spend-limits:
+            models: { limit: Limit }
+            methods:
+              retrieve: get /cards/{card_id}/limits
+targets:
+  python: { package_name: acme }

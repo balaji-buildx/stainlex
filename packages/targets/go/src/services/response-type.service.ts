@@ -150,10 +150,14 @@ export class ResponseTypeService {
     }
     const elementType =
       responseType.kind === TypeReferenceKind.array ? responseType.items : responseType;
-    return elementType.kind !== TypeReferenceKind.model ||
-      this.isObjectModel(elementType.name, context)
-      ? resultType
-      : undefined;
+    if (elementType.kind !== TypeReferenceKind.model) {
+      return resultType;
+    }
+    if (!this.isObjectModel(elementType.name, context)) {
+      return undefined;
+    }
+    const named = this.toModelTypeName(elementType.name, context);
+    return responseType.kind === TypeReferenceKind.array ? `[]${named}` : named;
   }
 
   /**
@@ -374,6 +378,18 @@ export class ResponseTypeService {
     return context.model.models.find((definition) => definition.name === name);
   }
 
+  /**
+   * Whether a model name is a declared enum v2 writes, as a list's element (task 450).
+   *
+   * @param name - a declared model's name.
+   * @param context - the SDK model and its naming.
+   * @returns whether it is written as an enum.
+   */
+  isDeclaredEnum(name: string, context: IGoTypeContext): boolean {
+    const definition = this.findModel(name, context);
+    return definition !== undefined && this.toModelKind(definition, context) === GoModelKind.enum;
+  }
+
   /** A string constant's type, in package `constant`. */
   private toConstantFieldType(type: TypeReference, context: IGoTypeContext): string | null {
     const constantName = this.goTypeService.toConstantTypeName(type, context.namingContext);
@@ -402,9 +418,9 @@ export class ResponseTypeService {
     const definition = this.findModel(name, context);
     const kind = definition === undefined ? null : this.toModelKind(definition, context);
     if (kind === GoModelKind.union) {
-      return `${name}${responseUnionSuffix}`;
+      return this.goTypeService.qualifyModelName(`${name}${responseUnionSuffix}`, name, context);
     }
-    return kind === null ? null : name;
+    return kind === null ? null : this.goTypeService.qualifyModelName(name, name, context);
   }
 
   /** A list's type: of primitives, declared object or union models, or lists of those. */
@@ -413,12 +429,10 @@ export class ResponseTypeService {
       return null;
     }
     if (items.kind === TypeReferenceKind.model) {
-      const definition = this.findModel(items.name, context);
-      const kind = definition === undefined ? null : this.toModelKind(definition, context);
-      if (kind === GoModelKind.object) {
-        return `[]${items.name}`;
-      }
-      return kind === GoModelKind.union ? `[]${items.name}${responseUnionSuffix}` : null;
+      const elementType = this.isDeclaredEnum(items.name, context)
+        ? null
+        : this.toModelTypeName(items.name, context);
+      return elementType === null ? null : `[]${elementType}`;
     }
     const itemType =
       items.kind === TypeReferenceKind.array

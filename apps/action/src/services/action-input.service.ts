@@ -8,6 +8,7 @@ import {
 } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
 import {
   gitlabApiUrlVariable,
   gitlabCiVariable,
@@ -87,7 +88,7 @@ export class ActionInputService {
         : null,
       makeComment: values.has('make_comment')
         ? this.readBoolean('make_comment', values.get('make_comment'))
-        : null,
+        : true,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),
@@ -155,20 +156,11 @@ export class ActionInputService {
   }
 
   /**
-   * Whether the run is a GitLab CI job (`GITLAB_CI` is `true`; UNCONFIRMED, see
-   * `gitlab-ci.constant.ts`).
-   *
-   * @param environment - the process environment.
-   * @returns `true` under GitLab CI.
-   */
-  isGitlabCi(environment: NodeJS.ProcessEnv): boolean {
-    return environment[gitlabCiVariable] === 'true';
-  }
-
-  /**
-   * The settings of the GitHub host a mode opens pull requests through: the repository that runs
-   * the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the REST API's
-   * base URL from `GITHUB_API_URL` when it is set.
+   * The settings of the GitHub host a mode comments or opens pull requests through: the repository
+   * that runs the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the
+   * REST API's base URL from `GITHUB_API_URL` when it is set, and the `preview_comment_author`
+   * input, else `previewCommentAuthor`, as the one author whose marked comment counts. The one place
+   * sync, comment, push and release mode read them.
    *
    * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
    * @param inputs - the inputs read by {@link readInputs}.
@@ -187,10 +179,26 @@ export class ActionInputService {
       repository: name,
       tokenInput: inputs.values.get('github_token'),
       environmentToken: environment[tokenVariable],
+      markedCommentAuthor: inputs.values.get('preview_comment_author') ?? previewCommentAuthor,
       ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
     };
   }
 
+  /**
+   * Whether the run is a GitLab CI job (`GITLAB_CI` is `true`; UNCONFIRMED, see
+   * `gitlab-ci.constant.ts`).
+   *
+   * @param environment - the process environment.
+   * @returns `true` under GitLab CI.
+   */
+  isGitlabCi(environment: NodeJS.ProcessEnv): boolean {
+    return environment[gitlabCiVariable] === 'true';
+  }
+
+  /**
+   * Reads one input: `INPUT_<NAME>`, else under GitLab CI `STAINLEX_<NAME>`. A bare name is never read:
+   * names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary project variables. An empty value is unset.
+   */
   /**
    * The settings of the GitLab host a mode opens merge requests through: the project that runs the
    * job, the `GITLAB_TOKEN` variable alone (a CI job token is not used, 593), and the REST API's
@@ -210,10 +218,6 @@ export class ActionInputService {
     };
   }
 
-  /**
-   * Reads one input: `INPUT_<NAME>`, else under GitLab CI `STAINLEX_<NAME>`. A bare name is never read:
-   * names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary project variables. An empty value is unset.
-   */
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
     const upperName = name.toUpperCase();
     const inputValue = environment[`INPUT_${upperName}`] ?? '';

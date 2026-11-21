@@ -1,17 +1,14 @@
-import {
-  type IClientOptionModel,
-  type IResourceModel,
-  SecuritySchemeKind,
-} from '@stainlex/sdk-model';
+import type { IResourceModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
 import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
-import { newSdkVersion } from '../constants/go-target.constant.js';
+import { goOptionsMemberName, newSdkVersion } from '../constants/go-target.constant.js';
 import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { GoClientOptionsService } from './go-client-options.service.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceRenderer } from './go-source-renderer.service.js';
 import type { GoSourceService } from './go-source.service.js';
@@ -54,11 +51,13 @@ export class GoClientFileService {
    * @param goNamingService - names the client's types, fields and option functions.
    * @param goSourceService - aligns, wraps and imports as gofmt does.
    * @param goSourceRenderer - lays out the whole files it writes, as gofmt does.
+   * @param goClientOptionsService - writes the environment and option functions.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly goSourceService: GoSourceService,
     private readonly goSourceRenderer: GoSourceRenderer,
+    private readonly goClientOptionsService: GoClientOptionsService,
   ) {}
 
   /**
@@ -101,21 +100,24 @@ export class GoClientFileService {
   }
 
   /**
-   * Writes `aliases.go`: `Error`, and on v2 the private embedding aliases before it
-   * (H:aliases.go:1-18@8dd4897; O:aliases.go:1-10@f279718, where v1 has no `packages/param`).
+   * Writes `aliases.go`: `Error`, then the aliases of the `shared` types, and on v2 the private
+   * embedding aliases before them (H:aliases.go:1-37@8dd4897; O:aliases.go:1-10@f279718, where v1
+   * has no `packages/param`).
    *
    * @param context - the SDK.
+   * @param sharedAliases - the aliases of the `shared` types (`SharedFileService`), none on v1.
    * @returns the file.
    */
-  buildAliasesFile(context: IGoSdkContext): IOutputFile {
+  buildAliasesFile(context: IGoSdkContext, sharedAliases: readonly string[]): IOutputFile {
     const isV2 = context.namingContext.surface === GoSurface.v2;
     const file = this.goSourceRenderer.renderFile({
       packageName: context.packageName,
       imports: [
         `${context.modulePath}/internal/apierror`,
         ...(isV2 ? [`${context.modulePath}/packages/param`] : []),
+        ...(sharedAliases.length === 0 ? [] : [`${context.modulePath}/shared`]),
       ],
-      declarations: this.listAliasDeclarations(context.namingContext.surface),
+      declarations: this.listAliasDeclarations(context.namingContext.surface, sharedAliases),
     });
     return { path: 'aliases.go', content: `${context.header}${file}` };
   }
@@ -125,17 +127,17 @@ export class GoClientFileService {
    * for the name-clash check.
    *
    * @param surface - the SDK's surface.
-   * @returns the names.
+   * @returns the names; the aliases of the `shared` types are listed with their models.
    */
   listRootDeclaredNames(surface: GoSurface): string[] {
     return [
-      ...this.goSourceService.listTopLevelNames(this.listAliasDeclarations(surface).join('\n')),
+      ...this.goSourceService.listTopLevelNames(this.listAliasDeclarations(surface, []).join('\n')),
       ...clientDeclaredNames,
     ];
   }
 
-  /** `aliases.go`'s declarations: v2's private aliases of the param embeds, then `Error`. */
-  private listAliasDeclarations(surface: GoSurface): string[] {
+  /** `aliases.go`'s declarations: v2's private aliases of the param embeds, `Error`, then the shared aliases. */
+  private listAliasDeclarations(surface: GoSurface, sharedAliases: readonly string[]): string[] {
     return [
       ...(surface === GoSurface.v2
         ? [
@@ -144,6 +146,7 @@ export class GoClientFileService {
           ]
         : []),
       'type Error = apierror.Error',
+      ...sharedAliases,
     ];
   }
 
@@ -186,7 +189,7 @@ export class GoClientFileService {
           ),
         ),
       ],
-      ['client-options', this.buildOptionFunctions(context)],
+      ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
     ]);
   }
 
@@ -206,7 +209,7 @@ export class GoClientFileService {
         environmentVariable === null ? [] : [environmentVariable],
       ),
       `${prefix}_BASE_URL`,
-    ].sort();
+    ];
     return this.joinLines([
       ...this.goSourceService.wrapComment(
         `Client creates a struct with services and top level methods that help with interacting with the ${context.packageName} API. You should not instantiate this client directly, and instead use the [NewClient] method instead.`,
@@ -215,7 +218,7 @@ export class GoClientFileService {
       'type Client struct {',
       ...this.goSourceService.alignColumns(
         [
-          ['Options', '[]option.RequestOption'],
+          [goOptionsMemberName, '[]option.RequestOption'],
           ...resources.map((resource) => this.toClientFieldRow(resource, context)),
         ],
         '\t',
@@ -239,11 +242,11 @@ export class GoClientFileService {
       `func NewClient(opts ...option.RequestOption) (r ${pointer}Client) {`,
       '\topts = append(DefaultClientOptions(), opts...)',
       '',
-      `\tr = ${pointer === '' ? '' : '&'}Client{Options: opts}`,
+      `\tr = ${pointer === '' ? '' : '&'}Client{${goOptionsMemberName}: opts}`,
       '',
       ...resources.map(
         (resource) =>
-          `\tr.${this.goNamingService.toExportedName(resource.name, namingContext)} = ${this.goNamingService.toServiceConstructorName(resource.name, namingContext)}(opts...)`,
+          `\tr.${this.toClientFieldName(resource, context)} = ${this.goNamingService.toServiceConstructorName(resource.name, namingContext)}(opts...)`,
       ),
       ...(resources.length === 0 ? [] : ['']),
       '\treturn',
@@ -266,11 +269,25 @@ export class GoClientFileService {
 
   /** One resource's field of `Client`: its name, then its service, by value on v2 and by pointer on v1. */
   private toClientFieldRow(resource: IResourceModel, context: IGoSdkContext): string[] {
-    const { namingContext } = context;
     return [
-      this.goNamingService.toExportedName(resource.name, namingContext),
-      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.name, namingContext)}`,
+      this.toClientFieldName(resource, context),
+      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.name, context.namingContext)}`,
     ];
+  }
+
+  /**
+   * Names a resource's field of `Client`, the one name `Client`'s struct, `NewClient` and the
+   * name-clash check share.
+   *
+   * @param resource - a written top-level resource.
+   * @param context - the SDK, whose naming decides the name.
+   * @returns the exported field name.
+   */
+  toClientFieldName(
+    resource: IResourceModel,
+    context: Pick<IGoSdkContext, 'namingContext'>,
+  ): string {
+    return this.goNamingService.toExportedName(resource.name, context.namingContext);
   }
 
   /** `*` on v1, which holds the client and its services by pointer (O:client.go:21,77@f279718); `''` on v2. */
@@ -313,67 +330,6 @@ export class GoClientFileService {
       '\t\t}',
       '\t}',
     ];
-  }
-
-  /**
-   * The first environment's function and one function per client option
-   * (H:option/requestoption.go:262-275@8dd4897; on v1 K:option/requestoption.go:269-274@4b86a0d). A bound bearer option also sets `authorization`;
-   * any other option only holds its value (UNCONFIRMED: no observed SDK has such an option).
-   */
-  private buildOptionFunctions(context: IGoSdkContext): string {
-    const {
-      model: { client },
-      namingContext,
-    } = context;
-    const [firstEnvironment] = client.environments;
-    const environmentLines =
-      firstEnvironment === undefined
-        ? []
-        : [
-            '// ' +
-              `${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, namingContext)} returns a RequestOption that sets the current`,
-            `// environment to be the "${firstEnvironment.name}" environment. An environment specifies which base URL`,
-            '// to use by default.',
-            `func ${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, namingContext)}() RequestOption {`,
-            `\treturn requestconfig.WithDefaultBaseURL("${this.withTrailingSlash(firstEnvironment.baseUrl)}")`,
-            '}',
-          ];
-    const optionBlocks = client.options.map((option) => this.buildOptionFunction(option, context));
-    return this.joinLines(
-      [environmentLines, ...optionBlocks].flatMap((block, index) =>
-        index === 0 ? block : ['', ...block],
-      ),
-    );
-  }
-
-  /** One client option's `With<Option>` function. */
-  private buildOptionFunction(option: IClientOptionModel, context: IGoSdkContext): string[] {
-    const {
-      model: { client },
-      namingContext,
-    } = context;
-    const fieldName = this.goNamingService.toExportedName(option.name, namingContext);
-    const functionName = this.goNamingService.toOptionFunctionName(option, namingContext);
-    const scheme = client.securitySchemes.find(({ name }) => name === option.securitySchemeName);
-    const keyword = scheme?.authKeyword ?? 'Bearer';
-    const returnLine =
-      scheme?.kind === SecuritySchemeKind.bearer
-        ? `\t\treturn r.Apply(WithHeader("authorization", fmt.Sprintf("${keyword} %s", r.${fieldName})))`
-        : '\t\treturn nil';
-    return [
-      `// ${functionName} returns a RequestOption that sets the client setting "${option.name}".`,
-      `func ${functionName}(value string) RequestOption {`,
-      '\treturn requestconfig.RequestOptionFunc(func(r *requestconfig.RequestConfig) error {',
-      `\t\tr.${fieldName} = value`,
-      returnLine,
-      '\t})',
-      '}',
-    ];
-  }
-
-  /** A base URL with one trailing slash, as `WithDefaultBaseURL` is given it (H:option/requestoption.go:266@8dd4897). */
-  private withTrailingSlash(baseUrl: string): string {
-    return baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
   }
 
   /** Joins lines with LF, no final newline: a slot's text replaces one whole line. */

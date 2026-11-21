@@ -1,6 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, posix } from 'node:path';
+import { posix } from 'node:path';
 
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
@@ -10,11 +8,9 @@ import { SpecPathInvalidException } from '../exceptions/spec-path-invalid.except
 import type { ISpecBranchOutcome } from '../interfaces/i-spec-branch-outcome.js';
 import type { ISpecBranchTips } from '../interfaces/i-spec-branch-tips.js';
 import type { ISpecBranchRequest } from '../interfaces/i-spec-branch-request.js';
+import { BranchFilesService } from './branch-files.service.js';
 import { GitBranchService } from './git-branch.service.js';
 import { GitCommandService } from './git-command.service.js';
-
-/** The mode of a regular, non-executable file in a git tree. */
-const regularFileMode = '100644';
 
 /**
  * Puts a fetched spec on a sync branch for a spec pull request (F40 "Spec polling"; M6 task 592).
@@ -40,8 +36,11 @@ export class SpecBranchService {
   /** Runs each git command, isolated and with the fixed options. */
   private readonly commands: GitCommandService;
 
-  /** Reads tips and ancestry. */
+  /** Reads tips. */
   private readonly branches: GitBranchService;
+
+  /** Writes the blob and the tree, and pushes fast-forward only. */
+  private readonly branchFiles: BranchFilesService;
 
   /**
    * @param runner - runs each git command.
@@ -50,6 +49,7 @@ export class SpecBranchService {
   constructor(runner: IProcessRunner, gitExecutable: string) {
     this.commands = new GitCommandService(runner, gitExecutable);
     this.branches = new GitBranchService(runner, gitExecutable);
+    this.branchFiles = new BranchFilesService(runner, gitExecutable);
   }
 
   /**
@@ -70,7 +70,7 @@ export class SpecBranchService {
     const specPath = this.resolveSpecPath(request.specPath);
     const { repositoryPath, syncBranch } = request;
     const { baseTip, syncTip } = await this.fetchTips(request);
-    const specBlob = await this.writeBlob(request);
+    const specBlob = await this.branchFiles.writeBlob(repositoryPath, request.specText);
     const heldBlob = await this.findBlob(repositoryPath, syncTip ?? baseTip, specPath);
     const baseBlob = await this.findBlob(repositoryPath, baseTip, specPath);
     if (specBlob === heldBlob) {
@@ -124,8 +124,10 @@ export class SpecBranchService {
   ): Promise<string> {
     const { repositoryPath } = request;
     const { baseTip, syncTip } = tips;
-    const tree = await this.writeTree(repositoryPath, baseTip, specPath, specBlob);
-    const parents = await this.resolveParents(repositoryPath, baseTip, syncTip);
+    const tree = await this.branchFiles.writeTree(repositoryPath, baseTip, [
+      { path: specPath, blob: specBlob },
+    ]);
+    const parents = await this.branchFiles.resolveParents(repositoryPath, baseTip, syncTip);
     return this.commands.readSucceeding(repositoryPath, [
       'commit-tree',
       tree,
@@ -142,22 +144,9 @@ export class SpecBranchService {
    * @throws GitCommandFailedException for any other failure.
    */
   private async push(repositoryPath: string, syncBranch: string, commit: string): Promise<void> {
-    const pushArguments = [
-      'push',
-      '--quiet',
-      productionRemote,
-      `${commit}:refs/heads/${syncBranch}`,
-    ];
-    const outcome = await this.commands.runGit(repositoryPath, pushArguments, {});
-    const isRefused =
-      outcome.spawnError === null &&
-      !outcome.timedOut &&
-      outcome.exitCode !== 0 &&
-      outcome.stderr.includes('[rejected]');
-    if (isRefused) {
+    if (!(await this.branchFiles.pushCommit(repositoryPath, syncBranch, commit))) {
       throw new SpecBranchMovedException(repositoryPath, productionRemote, syncBranch);
     }
-    this.commands.assertSucceeded(repositoryPath, pushArguments, outcome);
   }
 
   private resolveSpecPath(specPath: string): string {
@@ -186,54 +175,5 @@ export class SpecBranchService {
     }
     this.commands.assertSucceeded(repositoryPath, blobArguments, outcome);
     return outcome.stdout.trim();
-  }
-
-  private async writeBlob(request: ISpecBranchRequest): Promise<string> {
-    const blobArguments = ['hash-object', '-w', '--stdin'];
-    const outcome = await this.commands.runGit(
-      request.repositoryPath,
-      blobArguments,
-      {},
-      request.specText,
-    );
-    this.commands.assertSucceeded(request.repositoryPath, blobArguments, outcome);
-    return outcome.stdout.trim();
-  }
-
-  private async resolveParents(
-    repositoryPath: string,
-    baseTip: string,
-    syncTip: string | null,
-  ): Promise<readonly string[]> {
-    if (syncTip === null) {
-      return [baseTip];
-    }
-    const isBaseHeld = await this.branches.isAncestor(repositoryPath, baseTip, syncTip);
-    return isBaseHeld ? [syncTip] : [syncTip, baseTip];
-  }
-
-  /** Writes the base tip's tree with the spec replaced, in a throw-away index. */
-  private async writeTree(
-    repositoryPath: string,
-    baseTip: string,
-    specPath: string,
-    specBlob: string,
-  ): Promise<string> {
-    const indexDirectory = await mkdtemp(join(tmpdir(), 'stainlex-spec-index-'));
-    try {
-      const environment = { GIT_INDEX_FILE: join(indexDirectory, 'index') };
-      await this.commands.runSucceeding(repositoryPath, ['read-tree', baseTip], environment);
-      const cacheInfo = `${regularFileMode},${specBlob},${specPath}`;
-      await this.commands.runSucceeding(
-        repositoryPath,
-        ['update-index', '--add', '--cacheinfo', cacheInfo],
-        environment,
-      );
-      const treeOutcome = await this.commands.runGit(repositoryPath, ['write-tree'], environment);
-      this.commands.assertSucceeded(repositoryPath, ['write-tree'], treeOutcome);
-      return treeOutcome.stdout.trim();
-    } finally {
-      await rm(indexDirectory, { recursive: true, force: true });
-    }
   }
 }

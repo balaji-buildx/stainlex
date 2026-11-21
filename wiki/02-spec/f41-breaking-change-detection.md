@@ -7,9 +7,9 @@ phase: 2
 depends_on: [F20, F35]
 stainless_keys: [codeflow.detect_breaking_changes]
 open_in_later_phase:
-  - criterion: Acceptance 3, a detected break turns the release PR into the next major
-    owner: F38, phase 2
-    reason: the release PR and version bump are M6b (repo plan); M6a built detection and the acknowledged-break footer input only
+  - criterion: Acceptance 3 in the product path, a detected break turns the release PR into the next major
+    owner: 591
+    reason: the service and its e2e on the scripted API are built (task 578); the action's `release` mode does not call `detectBreaks` until 591 wires it
   - criterion: Where results go, the preview PR comment and the Studio build view
     owner: F40, F43
     reason: the F40 action (M6b) and the Studio (F43) consume `stainlex diff --breaking`; neither is built
@@ -187,6 +187,28 @@ stdlib `ast` script on the pinned CPython 3.13.5 (ON-31), Go through a `go/ast` 
 against is the emitted code, so the diff sees renames and signature changes the model cannot. The SDK model is still
 diffed separately (task 542) to name the config-level cause. Alias handling and the per-language compatibility rules are
 in the ON-29 and ON-34 notes above.
+
+
+**Note, 2026-11-21 (M6b task 578): acceptance 3 and 5 in the SDK repository.** F41's findings stay in the
+config repository's build, so the release PR recomputes them offline: `ReleaseBreakDetectionService`
+(`@stainlex/release`) writes the SDK repository's tree at the last released tag and at `next` out of git,
+reads both surfaces with the target's reader, keeps the `breaking` changes, and gives each the reason of
+the `diagnostics.ignored` entry at `<target>:<symbol>` that acknowledges it (or none). The release PR lists
+them and, from `1.0.0`, bumps major for them ([F38](f38-versioning-and-release.md) note of 2026-11-21).
+`test/e2e/m6-f38-release.e2e.spec.ts` proves acceptance 3 (a break at `1.3.0` gives `release: 2.0.0`
+listing it, on the scripted GitHub API) and 5 (an acknowledged break passes `diff --breaking`, and its
+reason reaches the `BREAKING CHANGE` footer, the PR body and `CHANGELOG.md`) on TypeScript. Stainlex-own,
+UNCONFIRMED: only the surface diff runs in release mode, not the baseline compile check, which needs the
+target's toolchain. Acceptance 3 stays open in the front matter, dated 2026-11-21: the e2e drives the services directly, and
+the release-mode wiring lands in task 591, which must also raise a Warning naming a target with no surface
+reader and saying detection did not run, never passing no breaks as if it had.
+
+**Note, 2026-11-22 (M6 task 591 fix round 4).** The action's release mode detects the release PR's breaks with task 578's `ReleaseBreakDetectionService`, through the target's surface reader (TypeScript, Python or Go; `node` reads as `typescript`), from the manifest version's tag against `next` ([F38](f38-versioning-and-release.md), note of 2026-11-16). When detection cannot run, it raises `Breaking/DetectionNotRun` (Warning) naming the target, never a silent empty list: the target has no surface reader, or the repository has no tag for the manifest's version.
+
+**Note, 2026-11-16 (M6-H): the baseline's release branch.** With no `breaking-change-baseline` tag, `diff --sdk-repo` baselines a
+target against its release branch as [F38](f38-versioning-and-release.md) orders it: `targets.<target>.publish.release.branch`
+from the head side's config, then `production_repo`'s `#branch`, then `main` (`resolveReleaseBranch`). It was `main` for every
+target before.
 
 ---
 

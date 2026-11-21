@@ -11,10 +11,15 @@ export interface IGithubPullBranchPayload {
   readonly sha: string;
 }
 
-/** A user (`simple-user`), as a pull request lists its requested reviewers. */
+/**
+ * A user (`simple-user`, `nullable-simple-user`), as a pull request lists its requested reviewers
+ * and a comment names its author.
+ */
 export interface IGithubUserPayload {
   /** The user name. */
   readonly login: string;
+  /** The account's kind, such as `User` or `Bot`. */
+  readonly type: string;
 }
 
 /** A pull request, as `pulls/list`, `pulls/create` and `pulls/update` answer. */
@@ -37,6 +42,8 @@ export interface IGithubPullPayload {
   readonly state: string;
   /** When the pull request was merged, or `null`. */
   readonly merged_at: string | null;
+  /** The commit its merge made on the base branch once merged (required, nullable). */
+  readonly merge_commit_sha: string | null;
 }
 
 /** An issue comment, as `issues/list-comments`, `issues/create-comment` and `issues/update-comment` answer. */
@@ -45,6 +52,8 @@ export interface IGithubCommentPayload {
   readonly id: number;
   /** The text, or `undefined` when GitHub sends none. */
   readonly body?: string;
+  /** Who wrote it (`issue-comment`.`user`, required, nullable). */
+  readonly user: IGithubUserPayload | null;
 }
 
 /** A file attached to a release, as GitHub returns it inside the release. */

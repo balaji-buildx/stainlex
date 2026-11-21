@@ -2,8 +2,8 @@ import { DomainException } from '@stainlex/diagnostics';
 
 /**
  * Raised when an editable commit-message block in the preview comment cannot be read: its marker
- * line is not followed by an opening fence, the fence never closes, or the target is not valid
- * percent-encoding.
+ * line is not followed by an opening fence, the fence never closes, the target is not valid
+ * percent-encoding, or the block repeats the target of one before it.
  *
  * @remarks
  * Exit `2`, invalid usage: a person edited the comment into a shape the `merge` mode cannot trust,

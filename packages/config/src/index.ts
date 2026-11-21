@@ -16,6 +16,7 @@ export {
   type ReadmeExampleTypeForm,
 } from './constants/readme-example-slots.constant.js';
 export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-synonyms.constant.js';
+export { defaultReleaseBranch, resolveReleaseBranch } from './constants/release-branch.constant.js';
 export { headerNamePattern, languageNames } from './constants/schema-fragments.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';
@@ -64,6 +65,10 @@ export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';
 export type { ISecuritySchemeConfig } from './interfaces/i-security-scheme-config.js';
 export type { ICasingConfig } from './interfaces/i-casing-config.js';
 export type { ICodeflowConfig } from './interfaces/i-codeflow-config.js';
+export type { IGithubPublishConfig } from './interfaces/i-github-publish-config.js';
+export type { IReleaseAssetConfig } from './interfaces/i-release-asset-config.js';
+export type { IReleasePublishConfig } from './interfaces/i-release-publish-config.js';
+export type { ISharedPublishConfig } from './interfaces/i-shared-publish-config.js';
 export type { IConstantsConfig } from './interfaces/i-constants-config.js';
 export type { ICustomCasingConfig } from './interfaces/i-custom-casing-config.js';
 export type { IModelConfig } from './interfaces/i-model-config.js';

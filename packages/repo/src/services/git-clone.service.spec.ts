@@ -141,6 +141,61 @@ describe('GitCloneService', () => {
     expect(readFileSync(join(clonePath, '.git', 'index'))).toEqual(indexBefore);
   });
 
+  it('commits the working tree as staging it would, a child of the commit, by the author given', async () => {
+    const clonePath = join(scratchDirectory, 'committed');
+    mkdirSync(clonePath);
+    await clones.cloneAllRefs(sourcePath, clonePath);
+    const next = git(sourcePath, ['rev-parse', 'next']);
+    await clones.detachAt(clonePath, next);
+    const indexBefore = readFileSync(join(clonePath, '.git', 'index'));
+    const refsBefore = listRefs(clonePath);
+    writeFileSync(join(clonePath, '.gitignore'), 'ignored.txt\n');
+    writeFileSync(join(clonePath, 'ignored.txt'), 'local\n');
+    writeFileSync(join(clonePath, 'README.md'), '# regenerated\n');
+
+    const commit = await clones.commitWorkingTree(
+      clonePath,
+      next,
+      { text: 'chore: regenerate', trailers: [{ key: 'Stainlex-Generator', value: '1.0.0' }] },
+      { name: 'acme-codegen[bot]', email: 'codegen@acme.invalid' },
+    );
+
+    expect(git(clonePath, ['rev-parse', `${commit}^`])).toBe(next);
+    expect(git(clonePath, ['ls-tree', '--name-only', commit]).split('\n')).toEqual([
+      '.gitignore',
+      'README.md',
+    ]);
+    expect(git(clonePath, ['log', '-1', '--format=%an <%ae>', commit])).toBe(
+      'acme-codegen[bot] <codegen@acme.invalid>',
+    );
+    expect(git(clonePath, ['log', '-1', '--format=%B', commit])).toBe(
+      'chore: regenerate\n\nStainlex-Generator: 1.0.0',
+    );
+    expect(listRefs(clonePath)).toBe(refsBefore);
+    expect(readFileSync(join(clonePath, '.git', 'index'))).toEqual(indexBefore);
+  });
+
+  it('commits a working tree equal to the commit as an empty child, so the record is never skipped', async () => {
+    const clonePath = join(scratchDirectory, 'committed-empty');
+    mkdirSync(clonePath);
+    await clones.cloneAllRefs(sourcePath, clonePath);
+    const generated = git(sourcePath, ['rev-parse', 'generated']);
+    await clones.detachAt(clonePath, generated);
+    writeFileSync(join(clonePath, 'README.md'), '# sdk\n');
+
+    const commit = await clones.commitWorkingTree(
+      clonePath,
+      generated,
+      { text: 'chore: regenerate', trailers: [] },
+      { name: 'acme-codegen[bot]', email: 'codegen@acme.invalid' },
+    );
+
+    expect(git(clonePath, ['rev-parse', `${commit}^`])).toBe(generated);
+    expect(git(clonePath, ['rev-parse', `${commit}^{tree}`])).toBe(
+      git(clonePath, ['rev-parse', `${generated}^{tree}`]),
+    );
+  });
+
   it('lists the lines one commit adds over another under a directory, with their new line numbers', async () => {
     const repositoryPath = createRepository(scratchDirectory, 'added-lines', 'main', [
       ['.github/workflows/ci.yml', 'name: ci\non: push\njobs: {}\n'],

@@ -382,6 +382,9 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     });
   });
 
+  // Both abort specs wait 1000 ms, as f16-acceptance-4 does since task 426: on a loaded machine the
+  // first request took up to 106 ms to reach the server, so a 100 ms abort could fire before the
+  // request existed and record no request. The route never answers, so the wider window only waits.
   it('async: abortAfterMs cancels the task, and the outcome is the abort error, not retried, under Pydantic v2', async () => {
     const before = seen.length;
     const report = await runDriver('async', [
@@ -389,7 +392,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
         target: 'cards.retrieve',
         args: { card_id: 'hang' },
         mode: 'abortAfterMs',
-        abortAfterMs: 100,
+        abortAfterMs: 1000,
       },
     ]);
 
@@ -405,7 +408,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
         target: 'cards.retrieve',
         args: { card_id: 'hang' },
         mode: 'abortAfterMs',
-        abortAfterMs: 100,
+        abortAfterMs: 1000,
       },
     ]);
 

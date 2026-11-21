@@ -423,6 +423,26 @@ describe('ResourceTreeService', () => {
     ]);
     expect(findResource(defaulted.resources, 'accounts').isDocumented).toBe(true);
   });
+
+  it('standalone_api: true sets isStandaloneApi on the resource and on the models it declares, false by default', async () => {
+    const { model } = await buildWithResources([
+      '  accounts:',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+      '    subresources:',
+      '      cards:',
+      '        standalone_api: true',
+      '        models:',
+      '          account: "#/components/schemas/Account"',
+      '        methods:',
+      '          retrieve: get /accounts/cards/{card_id}',
+    ]);
+    const accounts = findResource(model.resources, 'accounts');
+
+    expect(accounts.isStandaloneApi).toBe(false);
+    expect(findResource(accounts.subresources, 'cards').isStandaloneApi).toBe(true);
+    expect(model.models.find(({ name }) => name === 'Account')?.isStandaloneApi).toBe(true);
+  });
 });
 
 describe('ResourceTreeService: resource default headers (F10, M2a task 27)', () => {

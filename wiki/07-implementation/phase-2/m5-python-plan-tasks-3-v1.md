@@ -161,6 +161,24 @@ Map camelCase and hyphenated wire names to Python identifiers the way O does, ke
 (`O resources/agency.py:45`, `stops_for_location.py:48,94`; the `trip-details` resource). Lifts `a name that is no
 snake_case Python identifier`. Commit: `feat(target-python): wire names mapped to Python identifiers`.
 
+*Done, 2026-11-15.* A path or query parameter and a resource name are cased by `toPythonName`; the params field keeps
+the wire name as a `PropertyInfo` alias, as O does. O's 28 name rows are gone from the ledger. Lifting them exposed 23
+more `a response that is not a declared model` rows (477) and two `a string of the date format` rows, which pinned O
+evidence covers and no task owns yet (`f22-python-surface.md`). Still refused, no pinned SDK showing them renamed: a
+keyword argument, a camelCase body field, option or method name, and two parameters of one Python name.
+
+*Fix round, 2026-11-16 (combined with task 475 on `p2-lane-a`).* `IWrittenResource.names` stays the config names; only
+the client, module, file and `types/` paths are cased, segment by segment, so hyphenated sub-resources are written
+with Python names. Newly refused: a webhooks resource name that is no identifier, and two sibling resources of one
+Python name (`f22-python-surface.md`, fix round note). Fix round 2 closes the open review items: one source for a
+parameter's Python name, every O signature compared, and two more refusals (a resource named like a client member, a
+method named like a sub-resource).
+Fix round 3 (2026-11-21) adds one identifier-clash check over every resource, method and parameter name: refused are
+a name a resource-class or client member has, a leading underscore on a resource or method, a resource or parameter
+named `self`, and a `types/` module named like the package beside it (`f22-python-surface.md`, fix round 3 note).
+Follow-up 476-S (2026-11-22) refuses a method, resource or parameter named like a name the generated module binds (an imported helper, a class-scope default or decorator, `extracted_files`), and a
+parameter named like its method's params module (`f22-python-surface.md`, 2026-11-22 update).
+
 ### Task 477: responses that are not declared models (S)
 - **Dated 2026-11-15 (controller, from the 476 report).** Lifting names showed every OneBusAway response is an inline object: 477 owns all 26 OneBusAway response rows, not 3, plus the two `a string of the date format` rows (`O types/schedule_for_stop_retrieve_params.py:15`).
 *Depends on:* 428.

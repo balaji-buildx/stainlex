@@ -34,6 +34,11 @@ const clientCoreFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
 );
 
+/** The writer's sub-resource fixture (task 475). */
+const subresourcesFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/target-python/subresources/', import.meta.url),
+);
+
 /** The repository root, where the offline caches are. */
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
@@ -255,6 +260,21 @@ describe('PythonConformanceDriver', () => {
     for (const { target } of entry?.argumentNames ?? []) {
       expect(signature).toMatch(new RegExp(`\n {8}${target}: `));
     }
+  });
+
+  it('names a sub-resource method by its full path, as the client reaches it (task 475)', async () => {
+    const subresources = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+
+    expect(
+      pythonConformanceDriver
+        .buildNameMap(subresources)
+        .methods.map(({ neutral, memberPath }) => [neutral, memberPath]),
+    ).toEqual([
+      ['accounts.retrieve', ['accounts', 'retrieve']],
+      ['accounts.cards.create', ['accounts', 'cards', 'create']],
+      ['accounts.cards.limits.retrieve', ['accounts', 'cards', 'limits', 'retrieve']],
+      ['classifications.universal.create', ['classifications', 'universal', 'create']],
+    ]);
   });
 
   it('takes no idempotency_key request option for a client without an idempotency header', async () => {

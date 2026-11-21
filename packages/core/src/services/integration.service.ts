@@ -2,7 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ISkippableTargetConfig, ITargetsConfig } from '@stainlex/config';
+import {
+  type ISkippableTargetConfig,
+  type ITargetsConfig,
+  resolveReleaseBranch,
+} from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import {
   generatedBranch,
@@ -11,6 +15,7 @@ import {
 } from '@stainlex/repo';
 
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { ICommitMessageSource } from '../interfaces/i-commit-message-source.js';
 import type { IIntegrationClone } from '../interfaces/i-integration-clone.js';
 import type { IIntegrationParts } from '../interfaces/i-integration-parts.js';
 import type { IIntegrationRun } from '../interfaces/i-integration-run.js';
@@ -49,7 +54,8 @@ export class IntegrationService {
    * @param inputs - the write-targets stage's inputs, whose output paths are the clones.
    * @param flags - `--push`: push the branches that moved to `origin` after each target,
    *   fast-forward only; `--resume`: a conflict review still open fails the run; `reviewHost`: the
-   *   forge that holds the conflict review, else the local host.
+   *   forge that holds the conflict review, else the local host; and what supplies the text each
+   *   target's generated commit carries, asked once the targets are built.
    * @param collector - receives the build's findings, one `Repo/KeepFileKept` note per kept path,
    *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
@@ -60,7 +66,7 @@ export class IntegrationService {
    */
   async integrate(
     inputs: ITargetBuildInputs,
-    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming' | 'reviewHost'>,
+    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming' | 'reviewHost' | 'commitMessageSource'>,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-integrate-'));
@@ -75,12 +81,18 @@ export class IntegrationService {
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
         collector,
       );
+      const commitMessageByTarget = await this.resolveCommitMessages(
+        built,
+        clones,
+        flags.commitMessageSource,
+      );
       return await this.commitBuilt(built, {
         ...flags,
         inputs,
         clones,
         integrationChainService,
         collector,
+        commitMessageByTarget,
       });
     } catch (error) {
       if (error instanceof DomainException) {
@@ -121,7 +133,10 @@ export class IntegrationService {
         ...cloneRequest,
         scratchPath: `${scratchRoot}/${target}`,
         keepFiles: targetBlock?.keep_files ?? [],
-        integratedBranch: await integrationChainService.prepareIntegratedBranch(cloneRequest),
+        integratedBranch: await integrationChainService.prepareIntegratedBranch(
+          cloneRequest,
+          resolveReleaseBranch(inputs.config.targets, target),
+        ),
       });
     }
     return clones;
@@ -225,6 +240,31 @@ export class IntegrationService {
   }
 
   /**
+   * Asks the caller's source for the commit messages of the targets that were built, before any is
+   * committed.
+   *
+   * @param built - how the build stage ended.
+   * @param clones - the run's clones, in the workspace's order.
+   * @param source - the caller's source, or `undefined` for the fixed text everywhere.
+   * @returns each built target's message, by target; empty without a source.
+   */
+  private async resolveCommitMessages(
+    built: ITargetsOutcome,
+    clones: readonly IIntegrationClone[],
+    source: ICommitMessageSource | undefined,
+  ): Promise<ReadonlyMap<string, string>> {
+    if (source === undefined) {
+      return new Map();
+    }
+    const builtTargets = new Set(built.writtenTargets.map(({ target }) => target));
+    return source.resolveMessages(
+      clones
+        .filter(({ target }) => builtTargets.has(target))
+        .map(({ target, outputPath }) => ({ target, outputPath })),
+    );
+  }
+
+  /**
    * Finds the clone a built target commits onto.
    *
    * @param run - the run's clones.
@@ -260,6 +300,7 @@ export class IntegrationService {
         specHash: run.inputs.model.specHash,
         configHash: run.inputs.model.configHash,
         generatorVersion: this.parts.generatorVersion,
+        messageText: run.commitMessageByTarget.get(clone.target),
       },
       run.collector,
     );

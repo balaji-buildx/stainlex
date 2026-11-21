@@ -76,6 +76,7 @@ export class ModelDefinitionService {
           name: declaredModel.name,
           specPointer: declaredModel.reference?.slice('#'.length) ?? null,
           resourcePath: declaredModel.resourcePath,
+          isStandaloneApi: declaredModel.isStandaloneApi,
           description: declaredModel.schema?.description ?? null,
           aliasOf,
           deprecation: declaredModel.deprecation,

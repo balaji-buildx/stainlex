@@ -9,7 +9,8 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
+import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -73,7 +74,7 @@ export class GoTypeService {
    * @param isRequired - whether the field is required.
    * @returns the Go type, or `null` when the skeleton cannot write it: anything but a non-nullable
    *   primitive or model. Whether the model's params form is written is the shape finder's
-   *   question (`ParamStructService.isWrittenParamForm`).
+   *   question (`ParamTypeService.isWrittenParamForm`).
    */
   toParamsFieldType(type: TypeReference, isRequired: boolean): string | null {
     if (type.kind === TypeReferenceKind.model && !type.isNullable) {
@@ -136,6 +137,22 @@ export class GoTypeService {
       return undefined;
     }
     return this.toResponseType(method.responseType) ?? undefined;
+  }
+
+  /**
+   * Qualifies a declared model's Go type name by its package: `shared.<Name>` for a `$shared` model
+   * written outside package `shared` (H:instance.go:1138@8dd4897), else the name as given.
+   *
+   * @param goName - the Go type name, for example `Account`, `AccountParam` or `AccountUnion`.
+   * @param modelName - the declared model it names.
+   * @param context - the SDK model, and the package being written.
+   * @returns the name as the file being written spells it.
+   */
+  qualifyModelName(goName: string, modelName: string, context: IGoTypeContext): string {
+    const isShared = context.model.models.some(
+      (definition) => definition.name === modelName && isSharedModel(definition),
+    );
+    return isShared && context.isSharedPackage !== true ? `${sharedPackageName}.${goName}` : goName;
   }
 
   /**

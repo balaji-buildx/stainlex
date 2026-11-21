@@ -1,3 +1,4 @@
+import type { ITargetsConfig } from '@stainlex/config';
 import { createDiagnosticsModule, FailOnThreshold } from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModel } from '@stainlex/sdk-model';
@@ -59,9 +60,11 @@ interface IBaselineSource {
 /** Records each baseline check's source instead of compiling anything. */
 class RecordingBaselineCheck extends BaselineCompileCheckService {
   readonly sources: IBaselineSource[] = [];
+  readonly releaseBranches: IBaselineSource[] = [];
 
   override check(request: IBaselineCompileRequest): Promise<IBaselineCompileOutcome> {
     this.sources.push({ target: request.target, source: `repository ${request.repositoryPath}` });
+    this.releaseBranches.push({ target: request.target, source: request.releaseBranch });
     return Promise.resolve({
       baselineRevision: `tip of ${request.repositoryPath}`,
       checkedFiles: [],
@@ -81,9 +84,10 @@ class RecordingBaselineCheck extends BaselineCompileCheckService {
   }
 }
 
-/** Each baseline check's source, and the baselines the diff reports. */
+/** Each baseline check's source and release branch, and the baselines the diff reports. */
 interface IBaselineRouting {
   sources: readonly IBaselineSource[];
+  releaseBranches: readonly IBaselineSource[];
   baselines: readonly IDiffBaseline[];
 }
 
@@ -105,6 +109,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
    */
   async function compare(
     repositories: Pick<IDiffRequest, 'sdkRepository' | 'sdkRepositoryByTarget'>,
+    headTargets: ITargetsConfig = {},
   ): Promise<IBaselineRouting> {
     const baselineCheck = new RecordingBaselineCheck(
       new GitRepositoryService(runner, 'git'),
@@ -118,11 +123,11 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       baselineCompileCheckService: baselineCheck,
       checkCommandsByTarget: new Map(),
       createConfigBuilder: (): null => null,
-      releaseBranch: 'main',
     });
-    const side = (outputRoot: string): IDiffSide => ({
+    const side = (outputRoot: string, sideTargets: ITargetsConfig = {}): IDiffSide => ({
       outputRoot,
       model,
+      targets: sideTargets,
       writtenTargets: targets,
       suppressionRules: [],
       pathScope: { rootDirectory: '/workspace', knownPaths: [] },
@@ -142,10 +147,14 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
         ...repositories,
       },
       base: side('/scratch/base-output'),
-      head: side('/scratch/head-output'),
+      head: side('/scratch/head-output', headTargets),
       collector: createDiagnosticsModule().createCollector(),
     });
-    return { sources: baselineCheck.sources, baselines: outcome.baselines };
+    return {
+      sources: baselineCheck.sources,
+      releaseBranches: baselineCheck.releaseBranches,
+      baselines: outcome.baselines,
+    };
   }
 
   it('checks each target against its own repository, and a target with none against its own base build', async () => {
@@ -189,6 +198,25 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       'repository /repos/acme-node',
       'repository /repos/acme-node',
       'repository /repos/acme-node',
+    ]);
+  });
+
+  it("baselines each target against the head config's release branch: publish.release.branch, then #branch, then main (F38, M6-H)", async () => {
+    const { releaseBranches } = await compare(
+      { sdkRepository: '/repos/acme' },
+      {
+        typescript: {
+          production_repo: 'acme/acme-node',
+          publish: { release: { branch: 'develop' } },
+        },
+        python: { production_repo: 'acme/acme-python#release' },
+      },
+    );
+
+    expect(releaseBranches).toEqual([
+      { target: 'go', source: 'main' },
+      { target: 'python', source: 'release' },
+      { target: 'typescript', source: 'develop' },
     ]);
   });
 });

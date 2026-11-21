@@ -12,8 +12,8 @@ const typesDirectory: readonly string[] = ['types'];
 const sharedDirectory: readonly string[] = ['types', 'shared'];
 
 /**
- * Writes the `types/` package's index files: `types/__init__.py` and, when a model is shared,
- * `types/shared/__init__.py`.
+ * Writes the `types/` package's index files: `types/__init__.py`, `types/shared/__init__.py` when a
+ * model is shared, and the `__init__.py` of each package a sub-resource's types are in.
  *
  * @remarks
  * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1.md`,
@@ -24,6 +24,11 @@ const sharedDirectory: readonly string[] = ['types', 'shared'];
  * - `types/__init__.py` starts with `from __future__ import annotations` and re-exports the shared
  *   models from `.shared` (`O types/__init__.py:3-5@b90fe1f`); `types/shared/__init__.py` does not
  *   (`O types/shared/__init__.py@b90fe1f`).
+ * - a sub-resource's package starts with `from __future__ import annotations` and re-exports its own
+ *   modules alone, and each package above it holding no module has that line only
+ *   (`I types/classifications/universal/__init__.py:3-6`, `types/classifications/__init__.py:3@12b6674`;
+ *   `A types/messages/__init__.py:3-15@40155da`); `types/__init__.py` re-exports none of them
+ *   (`I types/__init__.py:3-10@12b6674`).
  * - The lines' order is the formatter's import sort (`length-sort`), so it is not fixed here.
  */
 export class TypesIndexService {
@@ -41,8 +46,9 @@ export class TypesIndexService {
    *
    * @param model - the SDK model.
    * @param modules - every written `types/` module.
-   * @returns `types/__init__.py`, and `types/shared/__init__.py` when a module is shared; unformatted
-   *   and without headers.
+   * @returns `types/__init__.py`, `types/shared/__init__.py` when a module is shared, then each
+   *   sub-resource package's index in the order its first module comes; unformatted and without
+   *   headers.
    */
   buildIndexFiles(model: ISdkModel, modules: readonly IPythonTypeModule[]): IOutputFile[] {
     const sharedModules = modules.filter(({ modulePath }) =>
@@ -64,17 +70,49 @@ export class TypesIndexService {
         content: `${typesLines.join('\n')}\n`,
       },
     ];
-    if (sharedModules.length === 0) {
-      return files;
-    }
     const sharedLines = sharedModules.map((module) => this.toReexportLine(sharedDirectory, module));
     return [
       ...files,
-      {
-        path: this.pythonLayoutService.toModuleFilePath(model, [...sharedDirectory, '__init__']),
-        content: `${sharedLines.join('\n')}\n`,
-      },
+      ...(sharedModules.length === 0
+        ? []
+        : [
+            {
+              path: this.pythonLayoutService.toModuleFilePath(model, [
+                ...sharedDirectory,
+                '__init__',
+              ]),
+              content: `${sharedLines.join('\n')}\n`,
+            },
+          ]),
+      ...this.listPackageDirectories(modules).map((directory) => ({
+        path: this.pythonLayoutService.toModuleFilePath(model, [...directory, '__init__']),
+        content: `${[
+          'from __future__ import annotations',
+          '',
+          ...modules
+            .filter(({ modulePath }) => this.isIn(modulePath, directory))
+            .map((module) => this.toReexportLine(directory, module)),
+        ].join('\n')}\n`,
+      })),
     ];
+  }
+
+  /**
+   * Lists the packages below `types/` that sub-resources' modules are in, each package above such a
+   * one included, outermost first, in the order their first module comes; `types/shared/` is not one.
+   */
+  private listPackageDirectories(modules: readonly IPythonTypeModule[]): string[][] {
+    const directories = new Map<string, string[]>();
+    for (const { modulePath } of modules) {
+      const isNested = modulePath.length > typesDirectory.length + 1;
+      if (isNested && !this.isIn(modulePath, sharedDirectory)) {
+        for (let depth = typesDirectory.length + 1; depth < modulePath.length; depth += 1) {
+          const directory = modulePath.slice(0, depth);
+          directories.set(directory.join('/'), directory);
+        }
+      }
+    }
+    return [...directories.values()];
   }
 
   /** Says whether a module sits directly in a directory. */

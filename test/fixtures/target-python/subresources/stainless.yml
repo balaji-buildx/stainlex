@@ -1,0 +1,41 @@
+# The Python writer's sub-resource fixture (M5a task 475): a resource with methods and a sub-resource
+# that is not standalone (A's shape, `messages.batches`) with a sub-resource of its own (A's
+# `beta.messages.batches`), a resource whose only sub-resource sets
+# standalone_api (I's shape, `classifications.universal`), and a resource whose only sub-resource
+# declares models and no method (I's `ilgs.v1`), whose model the standalone sub-resource's response
+# imports. Not a conformance fixture.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+    subresources:
+      cards:
+        models: { card: Card }
+        methods:
+          create: post /accounts/{account_id}/cards
+        subresources:
+          limits:
+            models: { limit: Limit }
+            methods:
+              retrieve: get /cards/{card_id}/limits
+  classifications:
+    subresources:
+      universal:
+        standalone_api: true
+        models: { classification: Classification }
+        methods:
+          create: post /classifications/universal
+  catalog:
+    subresources:
+      v1:
+        standalone_api: true
+        models: { entry: Entry }
+targets:
+  python: { package_name: acme }
