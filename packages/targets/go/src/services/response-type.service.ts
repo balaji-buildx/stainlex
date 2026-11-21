@@ -435,7 +435,7 @@ export class ResponseTypeService {
     }
     const isRefused =
       kind === null ||
-      (kind === GoModelKind.openEnum && !this.goTypeService.isRequiredNonNullable(property));
+      (kind === GoModelKind.openEnum && !this.goTypeService.isOpenEnumResponseField(property));
     return isRefused ? null : this.goTypeService.qualifyModelName(name, name, context);
   }
 

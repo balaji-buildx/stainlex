@@ -306,7 +306,7 @@ export class ParamTypeService {
   ): string | null {
     const { type } = field;
     if (type.kind === TypeReferenceKind.model) {
-      return this.paramHeaderService.isOpenEnumField(type.name, field.isRequired, encoding, context)
+      return this.goTypeService.isOpenEnumField(type, field.isRequired, encoding, context)
         ? this.goTypeService.qualifyModelName(type.name, type.name, context)
         : this.toModelFieldType(type.name, encoding, context, seen);
     }

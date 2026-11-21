@@ -1086,15 +1086,15 @@
     "MessageBatchProcessingStatusEnded",
     "A:messagebatch.go:268"
   ],
-  ["ErrorType", "invalid_request_error", "ErrorTypeInvalidRequestError", "A:shared.go:221"],
-  ["ErrorType", "authentication_error", "ErrorTypeAuthenticationError", "A:shared.go:222"],
-  ["ErrorType", "permission_error", "ErrorTypePermissionError", "A:shared.go:223"],
-  ["ErrorType", "not_found_error", "ErrorTypeNotFoundError", "A:shared.go:224"],
-  ["ErrorType", "rate_limit_error", "ErrorTypeRateLimitError", "A:shared.go:225"],
-  ["ErrorType", "timeout_error", "ErrorTypeTimeoutError", "A:shared.go:226"],
-  ["ErrorType", "overloaded_error", "ErrorTypeOverloadedError", "A:shared.go:227"],
-  ["ErrorType", "api_error", "ErrorTypeAPIError", "A:shared.go:228"],
-  ["ErrorType", "billing_error", "ErrorTypeBillingError", "A:shared.go:229"],
+  ["ErrorType", "invalid_request_error", "ErrorTypeInvalidRequestError", "A:shared/shared.go:221"],
+  ["ErrorType", "authentication_error", "ErrorTypeAuthenticationError", "A:shared/shared.go:222"],
+  ["ErrorType", "permission_error", "ErrorTypePermissionError", "A:shared/shared.go:223"],
+  ["ErrorType", "not_found_error", "ErrorTypeNotFoundError", "A:shared/shared.go:224"],
+  ["ErrorType", "rate_limit_error", "ErrorTypeRateLimitError", "A:shared/shared.go:225"],
+  ["ErrorType", "timeout_error", "ErrorTypeTimeoutError", "A:shared/shared.go:226"],
+  ["ErrorType", "overloaded_error", "ErrorTypeOverloadedError", "A:shared/shared.go:227"],
+  ["ErrorType", "api_error", "ErrorTypeAPIError", "A:shared/shared.go:228"],
+  ["ErrorType", "billing_error", "ErrorTypeBillingError", "A:shared/shared.go:229"],
   ["BuildEventType", "log", "BuildEventTypeLog", "H:build.go:199"],
   ["BuildEventType", "status", "BuildEventTypeStatus", "H:build.go:200"],
   ["BuildEventType", "heartbeat", "BuildEventTypeHeartbeat", "H:build.go:201"],
@@ -1463,13 +1463,13 @@
     "SnapshotCompressionConfigAlgorithm",
     "zstd",
     "SnapshotCompressionConfigAlgorithmZstd",
-    "H:shared.go:61"
+    "H:shared/shared.go:61"
   ],
   [
     "SnapshotCompressionConfigAlgorithm",
     "lz4",
     "SnapshotCompressionConfigAlgorithmLz4",
-    "H:shared.go:62"
+    "H:shared/shared.go:62"
   ],
   [
     "SnapshotSourceHypervisor",

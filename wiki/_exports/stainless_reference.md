@@ -2468,6 +2468,8 @@ clashes. Read at the pinned SHAs:
   - **Refused** (no pin): a `oneOf`, a nominal, nullable, non-string or formatted variant, a union with two string
     variants or an enum and constants together, a deprecated member of an *enum* variant (A's only deprecation is on a
     `const`; UNCONFIRMED for an enum member), and a bare `deprecated: true` with no message.
+    A `$shared` open enum is refused too (task 450-N fix round 1, dated 2026-11-22): both of A's open enums are root
+    models, and neither A nor H has one in `shared/` or `aliases.go`.
   - **As a list element.** `[]<OpenEnum>` is written as a header (`Betas []AnthropicBeta`, A betafile.go:217): optional,
     last in its struct, and the plumbing in the table above applies. In a JSON body it is **refused**: all 26 `[]AnthropicBeta`
     in A's Go are headers, and the spec's 39 `AnthropicBeta` array uses sit under its 39 `anthropic-beta` header parameters.

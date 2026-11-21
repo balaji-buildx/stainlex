@@ -15,6 +15,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -297,12 +298,42 @@ export class GoTypeService {
   }
 
   /**
-   * Whether a field is required and not nullable: the only fields of an open enum v2 writes.
+   * Whether a params field is a required open enum in a JSON body, which v2 writes as its alias
+   * (`Model Model`, A:message.go:9171@80df704); no pin shows an optional one or another body.
+   *
+   * @param type - the field's type.
+   * @param isRequired - whether the field is required.
+   * @param encoding - the params struct's encoding.
+   * @param context - the SDK model and its naming.
+   * @returns whether the field is written as the open enum's alias.
+   */
+  isOpenEnumField(
+    type: TypeReference,
+    isRequired: boolean,
+    encoding: GoParamsEncoding,
+    context: IGoTypeContext,
+  ): boolean {
+    const definition =
+      type.kind === TypeReferenceKind.model
+        ? context.model.models.find(({ name }) => name === type.name)
+        : undefined;
+    return (
+      isRequired &&
+      encoding === GoParamsEncoding.json &&
+      definition !== undefined &&
+      !this.isComposedModel(definition) &&
+      this.toOpenEnum(definition, context) !== null
+    );
+  }
+
+  /**
+   * Whether a response field of an open enum is written: required and not nullable, the only form A
+   * shows (`Model Model`, A:message.go:3383@80df704).
    *
    * @param property - the field, or `null` where a model is not a field's type (a list's element).
-   * @returns whether the field is required and its type is not nullable.
+   * @returns whether the field is written.
    */
-  isRequiredNonNullable(property: IPropertyModel | null): boolean {
+  isOpenEnumResponseField(property: IPropertyModel | null): boolean {
     return property !== null && property.isRequired && !property.type.isNullable;
   }
 

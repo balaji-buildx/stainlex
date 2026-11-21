@@ -175,7 +175,11 @@ function createSharedFileServices(
   shared: IGoSharedServices,
   goResourceFileService: GoResourceFileService,
 ): Pick<IGoShapeFinderParts, 'sharedFileService' | 'nameCollisionService'> {
-  const sharedFileService = new SharedFileService(goResourceFileService, shared.goSourceService);
+  const sharedFileService = new SharedFileService(
+    goResourceFileService,
+    shared.goSourceService,
+    shared.goTypeService,
+  );
   return {
     sharedFileService,
     nameCollisionService: new NameCollisionService({ ...shared, sharedFileService }),

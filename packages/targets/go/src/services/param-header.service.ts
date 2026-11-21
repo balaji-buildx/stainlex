@@ -145,29 +145,6 @@ export class ParamHeaderService {
       : null;
   }
 
-  /**
-   * Whether a declared model field is a required open enum in a JSON body, which v2 writes as its
-   * alias (`Model Model`, A:message.go:9171@80df704); no pin shows an optional one or another body.
-   *
-   * @param modelName - the field's declared model.
-   * @param isRequired - whether the field is required.
-   * @param encoding - the params struct's encoding.
-   * @param context - the SDK model and its naming.
-   * @returns whether the field is written as the open enum's alias.
-   */
-  isOpenEnumField(
-    modelName: string,
-    isRequired: boolean,
-    encoding: GoParamsEncoding,
-    context: IGoTypeContext,
-  ): boolean {
-    return (
-      isRequired &&
-      encoding === GoParamsEncoding.json &&
-      this.findModelKind(modelName, context) === GoModelKind.openEnum
-    );
-  }
-
   /** What v2 writes a declared model's name as, or `null` when it is not declared or not written. */
   private findModelKind(name: string, context: IGoTypeContext): GoModelKind | null {
     const definition = this.responseTypeService.findModel(name, context);
