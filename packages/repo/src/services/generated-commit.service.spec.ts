@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -154,6 +154,32 @@ describe('GeneratedCommitService', () => {
         `Stainlex-Config-Hash: ${configHash}`,
       ].join('\n'),
     );
+  });
+
+  it('commits hostile text as data, byte for byte, with no shell running any of it', async () => {
+    const tree = writeTree('out', [['src/a.ts', 'a\n']]);
+    const marker = 'stainlex-hostile-marker';
+    const messageText = [
+      `--amend $(touch ${marker}) \`touch ${marker}\``,
+      '',
+      `; touch ${marker} && echo "double" 'single' | tee ${marker}`,
+      `& type nul > ${marker} %PATH% ^& echo`,
+    ].join('\n');
+
+    await service.commit(requestFor(tree, { messageText }), collector);
+
+    expect(git(repositoryPath, ['log', '-1', '--format=%B', 'generated'])).toBe(
+      [
+        messageText,
+        '',
+        'Stainlex-Generator: 1.2.3',
+        `Stainlex-Spec-Hash: ${specHash}`,
+        `Stainlex-Config-Hash: ${configHash}`,
+      ].join('\n'),
+    );
+    for (const directory of [repositoryPath, scratchDirectory, process.cwd(), tmpdir()]) {
+      expect(existsSync(join(directory, marker))).toBe(false);
+    }
   });
 
   it('commits again when the output and one of the three values change', async () => {

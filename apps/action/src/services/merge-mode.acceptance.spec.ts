@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -42,6 +50,18 @@ const fixtureDirectory = fileURLToPath(
 
 /** The trailer the merge chain adds to each integrated commit (`@stainlex/repo` does not export its key). */
 const generatedCommitTrailerKey = 'Stainlex-Generated-Commit';
+
+/** The file a hostile commit message would create if any shell ever ran it. */
+const hostileMarkerFile = 'stainlex-590-hostile-marker';
+
+/** An edited body a fork could supply: shell syntax for POSIX and Windows, quotes and an option. */
+const hostileBody = [
+  `$(touch ${hostileMarkerFile})`,
+  `\`touch ${hostileMarkerFile}\``,
+  `; touch ${hostileMarkerFile} && echo "double" 'single' | tee ${hostileMarkerFile}`,
+  `& type nul > ${hostileMarkerFile} %PATH% ^& echo`,
+  '--amend --no-verify',
+].join('\n');
 
 const mergeEntry = join('/action', 'dist', ActionMode.merge, 'index.mjs');
 
@@ -261,17 +281,22 @@ describe('the action merge mode', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  // The body is hostile, as a fork's edited text may be: it must arrive as data, byte for byte, and
+  // no shell may run any part of it.
   it('keeps the stainlex trailers under an edited message', async () => {
     const forged = `${generatedCommitTrailerKey}: ${'0'.repeat(40)}`;
     await postComment(
-      blocks.writeBlock(
-        'typescript',
-        `feat(api): edited by a person\n\nWhy it changed.\n${forged}`,
-      ),
+      blocks.writeBlock('typescript', `feat(api): edited by a person\n\n${hostileBody}\n${forged}`),
     );
 
     expect(await runMerge()).toBe(ActionExitCode.success);
 
+    for (const revision of ['generated', 'next']) {
+      expect(git(remote, ['log', '-1', '--format=%b', revision])).toContain(hostileBody);
+    }
+    for (const directory of [root, workspace, clone, process.cwd(), tmpdir()]) {
+      expect(existsSync(join(directory, hostileMarkerFile))).toBe(false);
+    }
     const generated = git(remote, ['rev-parse', 'generated']);
     expect(git(remote, ['log', '-1', '--format=%s', 'generated'])).toBe(
       'feat(api): edited by a person',
