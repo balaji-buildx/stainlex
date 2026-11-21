@@ -1,4 +1,5 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
+import { ModelRenameService } from '@stainlex/writer-kit';
 
 import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
@@ -168,7 +169,10 @@ function createWriterParts(
       typeShapeService,
       composedTypeService,
     ),
-    namingOverrideService: new NamingOverrideService(typeScriptNamingService),
+    namingOverrideService: new NamingOverrideService(
+      typeScriptNamingService,
+      new ModelRenameService(),
+    ),
     memberExclusionService: new MemberExclusionService(new ParamsFieldNamingService()),
   };
 }

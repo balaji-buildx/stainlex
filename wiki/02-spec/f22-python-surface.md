@@ -66,7 +66,7 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 | `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
 | `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
 | `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
-| `naming overrides` | A (7) | Not yet written: a model the config renames (`A types/__init__.py:121,143`) |
+| `naming overrides` | A (7) | Lifted by task 479 (see [Model naming overrides](#model-naming-overrides-task-479-2026-11-22)). A's seven models carry only `go` `model_name` entries, which Python carries and ignores; a `python` `type_name` is honoured, any other `python` category is still refused |
 | `an alias of inline objects` | A (`ContentBlock`) | Not yet written (`A types/content_block.py:22`) |
 | `a list param of union items` | A (`ContentBlockSource`) | Not yet written (`A types/content_block_source_param.py:13`) |
 | `an object with no properties, or with properties and a map` | A (`Tool`) | Not yet written: a typed-or-map params alias (`A types/tool_param.py:15-30`) |
@@ -207,3 +207,38 @@ shapes, owned by phase 3 (`sub-resources in a webhooks resource`; L's webhooks r
 - Lifting the refusals showed four A rows the finder had not reached: `messages.batches.retrieve` and `.results` send
   `anthropic-version` (`sent by the client`, task 478), and `beta.files.upload` and `.download` take `anthropic-beta`
   (`a header parameter`, re-owned by task 436).
+
+## Model naming overrides (task 479, 2026-11-22)
+
+Task 479 lifted `naming overrides`. A declared model's `python` `type_name` (`x-stainless-naming`) now renames the model
+at every use: the class, its module, its params twin, its `types/__init__.py` export and every reference to it. The
+rename is the one the TypeScript writer applies (`ModelRenameService`, shared in the writer kit), given the Python name
+(`PythonNamingOverrideService`), applied before the shapes are listed and before anything is written.
+
+**Pinned (A, anthropic 0.90.0 @40155da).** One name is the class, the module and the export:
+`types/raw_content_block_start_event.py:42` (`class RawContentBlockStartEvent(BaseModel)`), `types/__init__.py:143`
+(`from .raw_content_block_start_event import RawContentBlockStartEvent as RawContentBlockStartEvent`). The unrenamed name
+is a module of its own that aliases the renamed class: `types/content_block_start_event.py:7-8`
+(`ContentBlockStartEvent = RawContentBlockStartEvent`), exported at `types/__init__.py:121`.
+
+**Honoured.** A `python` `type_name` is PascalCased with the SDK's casing (ruling M76, "config wins", UNCONFIRMED as for
+TypeScript). It then takes the model checks the writer already has: a Python keyword, a module another model or a
+response alias has, a module named like a types package, and the one identifier-clash check (`toNameClashRefusal`, with
+the `types package` scope, plus a class-identifier check). Another language's entries are carried and change nothing
+(D31).
+
+**Still refused (UNCONFIRMED, no pinned instance).** A `python` override of any other category (`model_name`,
+`variant_constructor`, `method_argument`) on a model: `a python naming override of category <category>`.
+
+**UNCONFIRMED, and open for output parity (M7a).**
+
+- *What gives A its `Raw` names.* A's spec has no `python` `type_name` on any declared model: the seven models carry
+  `go` `model_name` entries only (`test/reference/.cache/anthropic-04225437-openapi.yml:10261,10344`), and the spec has no
+  schema named `RawContentBlockStartEvent`. The rename is therefore made by A's `stainless.yml`, which is not in the
+  cache. stainlex writes those seven models under their spec names, so for them its output differs from A's: no
+  `Raw` class and no alias module. The refusal that hid this is gone because it was about a key Python never reads.
+- *The alias module* `content_block_start_event.py:7-8`, its docstring and `__all__`: no config key is known to cause it.
+- *Overrides on non-model types* (a `python` `type_name` on an array or a union variant, A's `Content`,
+  `anthropic-04225437-openapi.yml:7259,12722`) are carried by their type, not honoured, as before this task.
+- *`api.md`.* The artefacts package writes it from the unrenamed SDK model, so it names a renamed model by its spec name,
+  as it does for a renamed TypeScript model.
