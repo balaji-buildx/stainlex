@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import inspect
+import builtins
 import pkgutil
 import importlib
-from typing import Any, Callable, Iterator, get_args, get_type_hints
+from typing import Any, Dict, Callable, Iterator
 
 import httpx
 
@@ -28,8 +29,29 @@ def _resource_methods() -> Iterator[Callable[..., Any]]:
                     yield method
 
 
+def _resolve_member(name: str, namespace: Dict[str, Any]) -> Any:
+    """One member of a union as written, such as `httpx.Timeout`, looked up in the function's module or builtins."""
+    if name == "None":
+        return type(None)
+    head, *attributes = name.split(".")
+    value = namespace[head] if head in namespace else getattr(builtins, head)
+    for attribute in attributes:
+        value = getattr(value, attribute)
+    return value
+
+
 def _timeout_members(function: Callable[..., Any]) -> set[Any]:
-    return set(get_args(get_type_hints(function)["timeout"]))
+    """The members of a `timeout` annotation, read as written and never evaluated as a whole.
+
+    O writes the annotation in PEP 604 form under `from __future__ import annotations`
+    (`_client.py:123`, `resources/agencies_with_coverage.py:50`) and still declares Python 3.9, which
+    cannot evaluate `X | None`: nothing evaluates a signature's annotations at run time, and O's own
+    signature test reads `inspect.signature` without evaluating (`tests/test_client.py:235-239`). So
+    each member is looked up on its own.
+    """
+    annotation = inspect.signature(function).parameters["timeout"].annotation
+    assert isinstance(annotation, str), function.__qualname__
+    return {_resolve_member(member.strip(), function.__globals__) for member in annotation.split("|")}
 
 
 def test_every_timeout_argument_accepts_a_float_an_httpx_timeout_none_or_not_given() -> None:

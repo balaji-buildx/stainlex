@@ -1,20 +1,23 @@
 #!/usr/bin/env node
-// `pnpm check:matrix`: the Python and Go walking skeletons across the runtime matrix (M4 task 327; M5 tasks
-// 426 and 465 make its cells green). It is not part of `pnpm check` or the pre-push hook, which run one
-// version per language (the defaults of the two skeleton specs: Python 3.14 × Pydantic v2, and the Go on
-// `PATH`, 1.27.3).
+// `pnpm check:matrix`: the Python conformance gate and the Go walking skeleton across the runtime matrix
+// (M4 task 327; M5 tasks 426 and 465 make its cells green). It is not part of `pnpm check` or the pre-push
+// hook, which run one version per language (the defaults of the specs: Python 3.14 × Pydantic v2, and the
+// Go on `PATH`, 1.27.3).
 //
 // The cells, declared once in `matrixLegs`:
 // - Python: the lowest version a new SDK declares (`>= 3.9`, `defaultRequiresPython`) and the highest
 //   (3.14), each under Pydantic v2 and v1. Pydantic v1 does not support 3.14, so that cell is skipped,
-//   as the reference SDK's `scripts/test` skips it (M5 design §3.0.4, item 4).
+//   as the reference SDK's `scripts/test` skips it (M5 design §3.0.4, item 4). Each cell runs the whole
+//   conformance gate, `f22-acceptance-1` (M5 task 426), whose counts and exception list are the same on
+//   every cell. The cell reaches the conformance driver's prepare commands in `STAINLEX_PYTHON_VERSION`
+//   and `STAINLEX_PYDANTIC_MAJOR` (proposed names), which `@stainlex/core` reads.
 // - Go: the `go` directive a new SDK declares (`1.22`, `defaultGoLanguageVersion`), at its patch release
 //   1.22.12 (M5 Go plan, task 465), and the pinned 1.27.3 (`pinnedGoVersion`), each on the v1 and the v2 Go
 //   SDK surface (`enable_v2` picks it; `code_style` only agrees or conflicts). The surface reaches the spec
 //   in `STAINLEX_MATRIX_GO_SURFACE` (a proposed name, for the user to confirm).
 //
-// Each cell runs its skeleton spec in its own Vitest process, with the cell in `STAINLEX_MATRIX_PYTHON`,
-// `STAINLEX_MATRIX_PYDANTIC`, `STAINLEX_MATRIX_GO` or `STAINLEX_MATRIX_GO_SURFACE`. Before that the cell's interpreter is looked up,
+// Each cell runs its spec in its own Vitest process, with the cell in `STAINLEX_PYTHON_VERSION` and
+// `STAINLEX_PYDANTIC_MAJOR`, or `STAINLEX_MATRIX_GO` and `STAINLEX_MATRIX_GO_SURFACE`. Before that the cell's interpreter is looked up,
 // offline: uv is asked for the Python (`uv python find`, never a download), and a Go version is found
 // when it is the `go` on `PATH` or its `golang.org/toolchain` module is in the seeded module cache, which
 // `GOTOOLCHAIN=go<version>` then switches to without the network. A cell whose interpreter is missing
@@ -31,6 +34,7 @@ import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { pydanticMajorVariable, pythonVersionVariable } from '@stainlex/core';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
 import {
@@ -41,7 +45,7 @@ import {
   resolveToolchain,
 } from './check-toolchains.mjs';
 
-const pythonSpec = 'test/e2e/m4-python-skeleton.e2e.spec.ts';
+const pythonSpec = 'test/e2e/m5-python-conformance.e2e.spec.ts';
 const goSpec = 'test/e2e/m4-go-skeleton.e2e.spec.ts';
 
 /**
@@ -59,8 +63,8 @@ function pythonLeg(version, pydanticMajor, skipReason = '') {
     version,
     specPath: pythonSpec,
     environment: {
-      STAINLEX_MATRIX_PYTHON: version,
-      STAINLEX_MATRIX_PYDANTIC: String(pydanticMajor),
+      [pythonVersionVariable]: version,
+      [pydanticMajorVariable]: String(pydanticMajor),
     },
     skipReason,
   };

@@ -7,7 +7,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
 import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
-import { newSdkVersion } from '../constants/go-target.constant.js';
+import { goOptionsMemberName, newSdkVersion } from '../constants/go-target.constant.js';
 import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -215,7 +215,7 @@ export class GoClientFileService {
       'type Client struct {',
       ...this.goSourceService.alignColumns(
         [
-          ['Options', '[]option.RequestOption'],
+          [goOptionsMemberName, '[]option.RequestOption'],
           ...resources.map((resource) => this.toClientFieldRow(resource, context)),
         ],
         '\t',
@@ -239,11 +239,11 @@ export class GoClientFileService {
       `func NewClient(opts ...option.RequestOption) (r ${pointer}Client) {`,
       '\topts = append(DefaultClientOptions(), opts...)',
       '',
-      `\tr = ${pointer === '' ? '' : '&'}Client{Options: opts}`,
+      `\tr = ${pointer === '' ? '' : '&'}Client{${goOptionsMemberName}: opts}`,
       '',
       ...resources.map(
         (resource) =>
-          `\tr.${this.goNamingService.toExportedName(resource.name, namingContext)} = ${this.goNamingService.toServiceConstructorName(resource.name, namingContext)}(opts...)`,
+          `\tr.${this.toClientFieldName(resource, context)} = ${this.goNamingService.toServiceConstructorName(resource.name, namingContext)}(opts...)`,
       ),
       ...(resources.length === 0 ? [] : ['']),
       '\treturn',
@@ -266,11 +266,25 @@ export class GoClientFileService {
 
   /** One resource's field of `Client`: its name, then its service, by value on v2 and by pointer on v1. */
   private toClientFieldRow(resource: IResourceModel, context: IGoSdkContext): string[] {
-    const { namingContext } = context;
     return [
-      this.goNamingService.toExportedName(resource.name, namingContext),
-      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.name, namingContext)}`,
+      this.toClientFieldName(resource, context),
+      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.name, context.namingContext)}`,
     ];
+  }
+
+  /**
+   * Names a resource's field of `Client`, the one name `Client`'s struct, `NewClient` and the
+   * name-clash check share.
+   *
+   * @param resource - a written top-level resource.
+   * @param context - the SDK, whose naming decides the name.
+   * @returns the exported field name.
+   */
+  toClientFieldName(
+    resource: IResourceModel,
+    context: Pick<IGoSdkContext, 'namingContext'>,
+  ): string {
+    return this.goNamingService.toExportedName(resource.name, context.namingContext);
   }
 
   /** `*` on v1, which holds the client and its services by pointer (O:client.go:21,77@f279718); `''` on v2. */

@@ -181,3 +181,9 @@ config key: Stainless had no knobs for the hierarchy.
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass as the conformance scenarios `f16-acceptance-1` to `-4` (`errors` row), in the M2b and M2c proof runs. Nothing the page owns is open.
+
+**2026-11-15 (M5 task 426, fix round 1).** Acceptance 4's scenario now aborts after 1000 ms instead of 100 ms, against
+the same route that never answers (`hang`). The scenario means "the client aborts while the request is in flight";
+on a loaded machine the Python client's first request took up to 106 ms to reach the server, so the 100 ms abort
+sometimes fired before the request existed ("expected 1 requests, recorded 0"). The window is the scenario's, so
+every target reads the same change; the expectation (one request, the abort error, no retry) is unchanged.

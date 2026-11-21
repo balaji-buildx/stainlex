@@ -18,3 +18,4 @@ not the SDKs it writes.
 ## Phase 2 standards
 
 The [evidence provenance rule](../phase-2-plan-v1.md#appendix-a-2026-11-10-the-evidence-provenance-rule) (D103) governs which files and lines may be cited as Stainless evidence. It applies to every phase 2 fixture, recon and parity claim.
+- [code-conventions-amendments-v1](code-conventions-amendments-v1.md): the dated amendments from 2026-11-13 on.

@@ -58,11 +58,13 @@ export const gitlabPreviewUnusedInputReasons: ReadonlyMap<string, string> = new 
 /**
  * The honoured inputs the template does not declare as variables: `spec_url` belongs to `sync` mode,
  * which has no GitLab path yet (its forge client is GitHub's), `github_token` is replaced by
- * `GITLAB_TOKEN`, and `merge_branch` belongs to `merge` mode (task 590), which has no runner yet.
+ * `GITLAB_TOKEN`, `merge_branch` belongs to `merge` mode (task 590), which has no runner yet, and
+ * `preview_comment_author` belongs to the GitHub-only `comment` and `push` modes (task 589).
  * Setting one anyway raises `Action/InputNotUsed`.
  */
 export const gitlabTemplateOmittedInputs: readonly string[] = [
   'spec_url',
   'github_token',
   'merge_branch',
+  'preview_comment_author',
 ];

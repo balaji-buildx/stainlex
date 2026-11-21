@@ -212,6 +212,7 @@ Top-level param structs end `Param` or `Params`. Snapshot; a Go test marshals an
 `param.Null` as `null`. Commit: `feat(target-go): v2 params`.
 
 ### Task 450: v2 services (L)
+- **Dated 2026-11-16 (controller, from the 449 review).** 450 also writes header params, which 449 refused: the `header:"x,omitzero" json:"-"` field tag, lists of declared enums (A's `[]AnthropicBeta`, `AllowedCallers []string`), and the `params` method argument (A `WithHeaderAdd` loop on the method side). Request `Of*` unions stay refused (no exact rule over A's 50; H has none).
 - **Dated 2026-11-14 (controller, from the 448 re-review).** 450 registers `Client` and each `<X>Service` with 448's `NameCollisionService`: a resource named `get`, `options` or `execute` clashes with `Client`'s `Get`/`Options`/`Execute`, and a method named `options` clashes with a service's `Options` field. Each clash is a refused shape with a test.
 *Depends on:* 449.
 `service-file.service.ts`: value services `<Resource>Service`/`New<Resource>Service(opts...)` with the doc paragraph;
@@ -249,6 +250,7 @@ opts...)`; the v1 `client.go`. Test: `client/f10-acceptance-1-a` on v1. Commit: 
 client`.
 
 ### Task 456: streaming (M)
+- **Dated 2026-11-15 (controller, from the 446 review).** 446 ships `ssestream.go` as a static file following H (every event decoded). 456 converts it to a template and adds A's event switch in the slot 440 named.
 *Dated 2026-11-13 (controller, after the Task 402 review): also depends on 461. The loader refuses a `buildVariant` no driver builds, so the `buildVariant: v1` entries must not land before the Go driver declares v1 and v2.*
 *Depends on:* 450, 455, 440.
 `packages/ssestream` on v2 (and v1 if 440 admits it), `packages/jsonl` (clause (c): called from

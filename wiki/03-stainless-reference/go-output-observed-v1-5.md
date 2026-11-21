@@ -87,10 +87,13 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
 - **A union with a primitive variant.** A shows primitives only beside model variants, and only P shows unions of
   primitives alone.
 - **A union whose variants disagree on a property's type.** The merge rule for it is not shown.
-- **A union used in requests.** Its `toParamUnion()` and its params form are task 449's.
+- **A union used in requests.** Its `toParamUnion()` and its params form are task 449's. *Update, 2026-11-16:*
+  449 refuses it too ([part 6](go-output-observed-v1-6.md#what-stays-refused)).
 - **A union's own description.** It is not written, because no A union doc carries one.
 - **A params form with anything but primitives and other params forms.** Its enums, unions and constants are
   task 449's.
+  *Update, 2026-11-16 (task 449):* enums, constants, lists and nullable primitives in params are written now;
+  request unions stay refused ([part 6](go-output-observed-v1-6.md#what-stays-refused)).
 - **A name declared twice in one scope** (task 448 review, I2): one check over every emitted identifier in the
   root package, the constant package and each type's fields and methods. It covers a discriminator value naming
   `AsAny`, a constant named `Constant` or `ValueOf`, a params form named like a declared model, two inline names

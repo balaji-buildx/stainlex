@@ -153,18 +153,18 @@ describe('ReleasePullRequestService', () => {
     const version = await runRelease(sourceAt('1.2.3', { breaks }));
 
     const [pull] = api.listPulls('o', 'r');
-    expect(version).toBe('1.3.0');
+    expect(version).toBe('2.0.0');
     expect(pull?.head.ref).toBe(defaultHead);
     expect(pull?.base.ref).toBe('main');
-    expect(pull?.title).toBe('release: 1.3.0');
+    expect(pull?.title).toBe('release: 2.0.0');
     expect(pull?.body).toBe(
       [
         'Automated Release PR',
         '---',
         '',
-        '## 1.3.0 (2026-11-14)',
+        '## 2.0.0 (2026-11-14)',
         '',
-        'Full Changelog: [v1.2.3...v1.3.0](https://github.com/acme/acme-go/compare/v1.2.3...v1.3.0)',
+        'Full Changelog: [v1.2.3...v2.0.0](https://github.com/acme/acme-go/compare/v1.2.3...v2.0.0)',
         '',
         '### Features',
         '',
@@ -174,11 +174,34 @@ describe('ReleasePullRequestService', () => {
         '',
         '* `go:Client.Messages.New`: the params type is renamed',
         '',
-        `<!-- stainlex:computed-version 1.3.0 planned-from ${sourceCommit} -->`,
+        `<!-- stainlex:computed-version 2.0.0 planned-from ${sourceCommit} -->`,
       ].join('\n'),
     );
     expect(pull?.requested_reviewers.map((user) => user.login)).toEqual(['alice', 'bob']);
     expect(collector.list()).toEqual([]);
+  });
+
+  it('a detected break on a fix commit bumps major at or above 1.0.0, leaving the changelog input as written', async () => {
+    const breaks = [{ symbol: 'go:Client.Messages.New', reason: null }];
+
+    const plan = await service.planPullRequest(
+      sourceAt('1.3.0', { commits: [commit('fix', 'b')], breaks }),
+      collector,
+    );
+
+    const changelog = plan?.files.find(({ path }) => path === 'CHANGELOG.md')?.content ?? '';
+    expect(plan?.version).toBe('2.0.0');
+    expect(plan?.draft.title).toBe('release: 2.0.0');
+    expect(changelog).toContain('### Bug Fixes');
+    expect(changelog).not.toContain('BREAKING CHANGES');
+  });
+
+  it('a detected break before 1.0.0 bumps minor under bump-minor-pre-major', async () => {
+    const breaks = [{ symbol: 'go:Client.Messages.New', reason: null }];
+
+    const version = await runRelease(sourceAt('0.4.2', { commits: [commit('fix', 'b')], breaks }));
+
+    expect(version).toBe('0.5.0');
   });
 
   it('reuses an existing release-please branch for the release branch', async () => {

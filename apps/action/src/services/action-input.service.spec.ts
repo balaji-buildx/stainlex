@@ -4,6 +4,10 @@ import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
 import { hostedServiceActionInputs } from '@stainlex/repo';
 import { describe, expect, it } from 'vitest';
 
+import { buildModeInputs } from '../constants/build-mode.constant.js';
+import { commentModeInputs } from '../constants/comment-mode.constant.js';
+import { previewModeInputs } from '../constants/preview-comment.constant.js';
+import { syncModeInputs } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import { ActionInputService } from './action-input.service.js';
@@ -69,6 +73,47 @@ describe('ActionInputService', () => {
       ActionInputInvalidException,
     );
   });
+
+  it('reads make_comment as true when unset, and refuses a value that is not a boolean', () => {
+    expect(service.readInputs({}).makeComment).toBe(true);
+    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'true' }).makeComment).toBe(true);
+    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'TRUE' }).makeComment).toBe(true);
+    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'false' }).makeComment).toBe(false);
+    expect(() => service.readInputs({ INPUT_MAKE_COMMENT: 'sometimes' })).toThrow(
+      ActionInputInvalidException,
+    );
+  });
+
+  it('takes the marked-comment author from preview_comment_author, else github-actions[bot]', () => {
+    const toAuthor = (environment: NodeJS.ProcessEnv): string | undefined =>
+      service.toGithubHostSettings('o/r', service.readInputs(environment), {}).markedCommentAuthor;
+
+    expect(toAuthor({})).toBe('github-actions[bot]');
+    expect(toAuthor({ INPUT_PREVIEW_COMMENT_AUTHOR: 'release-bot' })).toBe('release-bot');
+  });
+
+  it.each([
+    [ActionMode.build, buildModeInputs],
+    [ActionMode.preview, previewModeInputs],
+    [ActionMode.sync, syncModeInputs],
+  ])(
+    '%s mode notes preview_comment_author as unused; comment mode reads it',
+    (mode, modeInputs) => {
+      const inputs = service.readInputs({ INPUT_PREVIEW_COMMENT_AUTHOR: 'release-bot' });
+
+      expect(
+        service
+          .toUnusedInputNotes(inputs, mode, modeInputs)
+          .map(({ code, message }) => [code, message]),
+      ).toEqual([
+        [
+          'Action/InputNotUsed',
+          `\`preview_comment_author\` is set but ${mode} mode does not use it, so it had no effect.`,
+        ],
+      ]);
+      expect(service.toUnusedInputNotes(inputs, ActionMode.comment, commentModeInputs)).toEqual([]);
+    },
+  );
 
   it('the three hosted-service inputs give three Migration/HostedServiceKey Notes', () => {
     const environment = Object.fromEntries(
@@ -147,14 +192,5 @@ describe('ActionInputService', () => {
       expect(service.toInputNotes(inputs)).toEqual([]);
       expect(inputs.failOn).toBe(FailOnThreshold.error);
     });
-  });
-
-  it('reads make_comment as true, false or unset, and refuses any other value', () => {
-    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'TRUE' }).makeComment).toBe(true);
-    expect(service.readInputs({ INPUT_MAKE_COMMENT: 'false' }).makeComment).toBe(false);
-    expect(service.readInputs({}).makeComment).toBeNull();
-    expect(() => service.readInputs({ INPUT_MAKE_COMMENT: 'maybe' })).toThrow(
-      ActionInputInvalidException,
-    );
   });
 });

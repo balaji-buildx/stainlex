@@ -14,11 +14,10 @@ import { beforeEach } from 'vitest';
 
 import type { IPytestRun } from './i-pytest-run.js';
 
-import { EnvService, ToolchainService } from '../../../core/src/index.js';
+import { EnvService, resolvePythonRuntimeLeg, ToolchainService } from '../../../core/src/index.js';
 import {
   describePrereleaseInterpreter,
   planPythonSeed,
-  PYTHON_VERSION,
   renderInstallRequirements,
   resolvePythonEnvironment,
 } from '../../../../tools/seed-python-wheelhouse.mjs';
@@ -27,10 +26,19 @@ import {
 export const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
 /**
- * Why the seeded {@link PYTHON_VERSION} interpreter cannot run Pydantic v2 work, or `null` when it is
+ * The Python the process specs' venvs are created on: the runtime leg's, which
+ * `STAINLEX_PYTHON_VERSION` names (M5 task 426), else 3.14, the highest seeded. The specs pick each
+ * venv's Pydantic major themselves.
+ */
+const pythonVersion = resolvePythonRuntimeLeg(
+  new EnvService().resolveProcessEnvironment(),
+).pythonVersion;
+
+/**
+ * Why the seeded {@link pythonVersion} interpreter cannot run Pydantic v2 work, or `null` when it is
  * a final release (as with uv 0.10.2, which CI pins).
  */
-export const prereleasePythonReason = describePrereleaseInterpreter(repositoryRoot, PYTHON_VERSION);
+export const prereleasePythonReason = describePrereleaseInterpreter(repositoryRoot, pythonVersion);
 
 /**
  * The one gate for a prerelease seeded interpreter, registered in every process spec that imports
@@ -107,7 +115,7 @@ export function writeFiles(directory: string, files: readonly IOutputFile[]): vo
 }
 
 /**
- * Creates a venv on the seeded {@link PYTHON_VERSION} interpreter (`.cache/uv-python`, never a Python
+ * Creates a venv on the seeded {@link pythonVersion} interpreter (`.cache/uv-python`, never a Python
  * on `PATH`) and installs the pinned wheels for one Pydantic major, offline, as the M4 Python e2e does.
  *
  * @param root - the scratch directory.
@@ -124,7 +132,7 @@ export async function installPython(root: string, pydanticMajor: 1 | 2): Promise
   };
   await execFileText(
     uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
+    ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, environment],
     seededPython,
   );
   const python = join(environment, venvPython);

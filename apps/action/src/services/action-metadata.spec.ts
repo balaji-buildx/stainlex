@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { hostedStainlessApiKeyInput } from '@stainlex/repo';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { commentOutputDirectoryDescription } from '../constants/comment-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputService } from './action-input.service.js';
 
@@ -59,8 +60,10 @@ describe('generate-action-metadata', () => {
 
   it.each([
     ActionMode.build,
+    ActionMode.push,
     ActionMode.preview,
     ActionMode.merge,
+    ActionMode.comment,
     ActionMode.sync,
     ActionMode.release,
   ])('the %s sub-action starts an entry file whose path selects its mode', (mode) => {
@@ -80,5 +83,28 @@ describe('generate-action-metadata', () => {
     expect(readFileSync(join(distDirectory, 'action.yml'), 'utf8')).toContain(
       '  main: "build/index.mjs"\n',
     );
+  });
+
+  it('describes output_dir in the comment sub-action as the download directory, and elsewhere as before', () => {
+    const { distDirectory } = generate();
+
+    expect(readFileSync(join(distDirectory, 'comment', 'action.yml'), 'utf8')).toContain(
+      `  output_dir:\n    description: ${JSON.stringify(commentOutputDirectoryDescription)}\n`,
+    );
+    [ActionMode.build, ActionMode.preview].forEach((mode) => {
+      expect(readFileSync(join(distDirectory, mode, 'action.yml'), 'utf8')).toContain(
+        '  output_dir:\n    description: "Where build outputs are written."\n',
+      );
+    });
+  });
+
+  it('declares preview_comment_author as stainlex-only with no default, so a sub-action gets it only when the workflow sets it', () => {
+    const { distDirectory } = generate();
+
+    const metadata = readFileSync(join(distDirectory, 'action.yml'), 'utf8');
+    const declaration = metadata.slice(metadata.indexOf('  preview_comment_author:\n')).split('\n');
+    expect(declaration[1]).toMatch(/^ {4}description: ".*Stainlex-only.*"$/);
+    expect(declaration[2]).toBe('    required: false');
+    expect(declaration[3]).not.toMatch(/^ {4}default:/);
   });
 });

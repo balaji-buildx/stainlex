@@ -331,7 +331,7 @@ mix them do (fix round 1, 2026-11-14).
 What v2 refuses (`Unsupported/NotYetWritten`):
 - any name the SDK would declare twice in one scope (one check over every emitted identifier);
 - undiscriminated unions, unions with a primitive variant, and unions used in requests;
-- a params form with enums, unions or constants (task 449);
+- a params form with enums, unions or constants (*2026-11-16:* 449 writes all but unions, [part 6](../03-stainless-reference/go-output-observed-v1-6.md));
 - non-string or digit-leading constants;
 - arrays of enums or of inline unions;
 - an enum or union as a whole method response.

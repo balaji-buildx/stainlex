@@ -1,8 +1,10 @@
 import {
   createStainlexCore,
   CryptoRandom,
+  EnvService,
   type IConformanceReport,
   type IStainlexCore,
+  resolvePythonRuntimeLeg,
   ScenarioOutcomeKind,
   SystemClock,
 } from '@stainlex/core';
@@ -11,16 +13,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { repositoryRoot } from './e2e-support.js';
 import {
   describePrereleaseInterpreter,
-  PYTHON_VERSION,
   requirePythonWheelhouse,
 } from '../../tools/seed-python-wheelhouse.mjs';
 
 /**
- * M5a gate 425, end to end (`f22-acceptance-1`, leg 1): `stainlex conformance --target python` over
- * every shipped scenario, on the seeded CPython {@link PYTHON_VERSION} with Pydantic v2, offline from
- * the seeded wheelhouse, on the sync and the async client.
+ * M5a gates 425 and 426, end to end (`f22-acceptance-1`): `stainlex conformance --target python` over
+ * every shipped scenario, on one leg of the runtime matrix, offline from the seeded wheelhouse, on the
+ * sync and the async client.
  *
  * @remarks
+ * - The leg is {@link runtimeLeg}: the seeded CPython and the Pydantic major that
+ *   `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR` name, which the conformance driver's
+ *   prepare commands follow; 3.14 with Pydantic v2 (gate 425) when they are unset. `pnpm check:matrix`
+ *   runs this suite once per Python leg (task 426): 3.14 × v2, 3.9 × v2 and 3.9 × v1. Every leg
+ *   asserts the same counts and the same exception list.
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/` with the
  *   TypeScript conformance suite.
  * - The gate's floors (plan task 425): per variant 0 `fail`, `notWritten` the 11 webhook and 4
@@ -114,14 +120,23 @@ const notApplicableScenarioIds: Readonly<Record<string, readonly string[]>> = {
 /** The two run variants, each a suffix `@default/<variant>` of a result id. */
 const runVariants: readonly string[] = ['sync', 'async'];
 
+/** The leg this run is on, from the variables `pnpm check:matrix` sets. */
+const runtimeLeg = resolvePythonRuntimeLeg(new EnvService().resolveProcessEnvironment());
+
 /** Why this suite cannot run: Pydantic v2 on a prerelease seeded interpreter; otherwise `null`. */
-const prereleaseReason = describePrereleaseInterpreter(repositoryRoot, PYTHON_VERSION);
+const prereleaseReason =
+  runtimeLeg.pydanticMajor === 2
+    ? describePrereleaseInterpreter(repositoryRoot, runtimeLeg.pythonVersion)
+    : null;
+
+/** The leg, as the gate's title names it. */
+const legName = `${runtimeLeg.pythonVersion} × Pydantic v${String(runtimeLeg.pydanticMajor)}`;
 
 /** The gate's title, carrying the skip reason when there is one. */
 const gateTitle =
   prereleaseReason === null
-    ? 'f22-acceptance-1 (3.14, Pydantic v2)'
-    : `f22-acceptance-1 (3.14, Pydantic v2) (skipped: ${prereleaseReason})`;
+    ? `f22-acceptance-1 (matrix, ${legName})`
+    : `f22-acceptance-1 (matrix, ${legName}) (skipped: ${prereleaseReason})`;
 
 /**
  * Lists the scenario ids of one variant's results with an outcome.

@@ -4,6 +4,7 @@ import type { SchemaObject } from 'ajv';
 import { cliResultSchema } from './cli-result.schema.js';
 import { conformanceResultSchema } from './conformance-result.schema.js';
 import { migrateResultSchema } from './migrate-result.schema.js';
+import { previewResultSchema } from './preview-result.schema.js';
 import { releaseStatusResultSchema } from './release-status-result.schema.js';
 
 /**
@@ -14,7 +15,7 @@ import { releaseStatusResultSchema } from './release-status-result.schema.js';
  * - An `anyOf` of the closed result schemas, so a consumer validates any result against the one
  *   published schema: the build and lint result (`cliResultSchema`), the conformance result
  *   (`conformanceResultSchema`), the diff result (`diffResultSchema`) and the migrate result
- *   (`migrateResultSchema`) and the release status result (`releaseStatusResultSchema`). They are disjoint, since each is closed and requires keys the
+ *   (`migrateResultSchema`), the preview result (`previewResultSchema`) and the release status result (`releaseStatusResultSchema`). They are disjoint, since each is closed and requires keys the
  *   other lacks.
  * - Every member carries `schemaVersion` as the constant `cliResultSchemaVersion`, so the
  *   published schema has one version.
@@ -32,6 +33,7 @@ export const resultSchema: SchemaObject = {
     conformanceResultSchema,
     diffResultSchema,
     migrateResultSchema,
+    previewResultSchema,
     releaseStatusResultSchema,
   ].map(({ $schema: _rootOnlySchema, title: _memberTitle, ...member }) => member),
 };

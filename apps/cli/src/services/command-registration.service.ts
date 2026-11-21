@@ -12,6 +12,7 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
 import type { IInitCommandOptions } from '../interfaces/i-init-command-options.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
+import type { IPreviewCommandOptions } from '../interfaces/i-preview-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
 import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
 import { resultSchema } from '../schemas/result.schema.js';
@@ -19,6 +20,7 @@ import { AdoptCommandService } from './adopt-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
+import { PreviewCommandService } from './preview-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
@@ -36,7 +38,7 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
  *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
  *   scenarios (MB-14); `adopt <repo>` detects a Stainless repo's layout (F46 step 0); `release status` prints the next
- *   version, the changelog preview and the maturity-ladder position (F38). Every other F42 command answers "lands in phase N".
+ *   version, the changelog preview and the maturity-ladder position (F38); `preview [--base <rev>] [--watch]` prints the diagnostics delta, the SDK diff and the breaking changes of the working tree against a base (F40). Every other F42 command answers "lands in phase N".
  * - The working commands come first, so help lists them before the later-phase ones.
  * - Every command reads the global flags through `optsWithGlobals`, so they may come before or
  *   after it.
@@ -64,11 +66,14 @@ export class CommandRegistrationService {
     program.hook('preAction', (_program, actionCommand) => {
       const isWatchingLint =
         actionCommand.name() === 'lint' && actionCommand.opts<ILintCommandOptions>().watch;
+      const isWatchingPreview =
+        actionCommand.name() === 'preview' && actionCommand.opts<IPreviewCommandOptions>().watch;
       if (
         actionCommand.optsWithGlobals<ICliOptions>().format === OutputFormat.jsonl &&
-        !isWatchingLint
+        !isWatchingLint &&
+        !isWatchingPreview
       ) {
-        actionCommand.error('error: --format jsonl is for lint --watch only.', {
+        actionCommand.error('error: --format jsonl is for lint --watch and preview --watch only.', {
           exitCode: ExitCode.usage,
           code: 'stainlex.jsonlFormat',
         });
@@ -111,23 +116,20 @@ export class CommandRegistrationService {
   }
 
   /**
-   * Adds `diff` (F41, F42), `migrate` and `adopt` (F46, F42) and `release status` (F38, F42), which
-   * `DiffCommandService`, `MigrateCommandService`, `AdoptCommandService` and `ReleaseCommandService`
-   * register.
+   * Adds `diff` (F41, F42), `preview` (F40, F42), `migrate` and `adopt` (F46, F42) and
+   * `release status` (F38, F42), which `DiffCommandService`, `PreviewCommandService`,
+   * `MigrateCommandService`, `AdoptCommandService` and `ReleaseCommandService` register.
    */
   private addServiceCommands(program: Command, commandRun: ICommandRun): void {
     const toBuildRequest = (globals: ICliOptions): IBuildRequest =>
       this.toBuildRequest(globals, commandRun.startDirectory);
-    new DiffCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-      toBuildRequest,
-    );
-    new MigrateCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-      toBuildRequest,
-    );
+    [
+      new DiffCommandService(this.diagnosticsReporterService, this.exitCodeService),
+      new MigrateCommandService(this.diagnosticsReporterService, this.exitCodeService),
+      new PreviewCommandService(this.diagnosticsReporterService, this.exitCodeService),
+    ].forEach((commandService) => {
+      commandService.register(program, commandRun, toBuildRequest);
+    });
     new AdoptCommandService(this.diagnosticsReporterService).register(program, commandRun);
     new ReleaseCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       program,

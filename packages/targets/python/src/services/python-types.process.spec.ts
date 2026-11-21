@@ -1,22 +1,19 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
-import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { EnvService, ToolchainService } from '../../../../core/src/index.js';
-import {
-  planPythonSeed,
-  PYTHON_VERSION,
-  renderInstallRequirements,
-  requirePythonWheelhouse,
-  resolvePythonEnvironment,
-} from '../../../../../tools/seed-python-wheelhouse.mjs';
+import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
-import { execFileText } from '../../test/python-process.js';
+import {
+  execFileText,
+  installPython,
+  installTimeoutMs,
+  repositoryRoot,
+} from '../../test/python-process.js';
 import {
   buildAliasModels,
   createTestTypesServices,
@@ -27,15 +24,6 @@ import { ClientEnvironmentService } from './client-environment.service.js';
 import { PackageFileService } from './package-file.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
 
-const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-
-/** A venv's Python, by platform. */
-const venvPython = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python';
-
-/** Creating two venvs and installing the pinned wheels offline outlasts the unit default. */
-const installTimeoutMs = 240_000;
-
-const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
 const { modelFileService, paramsFileService, pythonLayoutService, typesIndexService } =
   createTestTypesServices();
 
@@ -98,37 +86,6 @@ async function writeTypesPackage(
     ...typeFiles,
     ...typesIndexService.buildIndexFiles(model, modules),
   ];
-}
-
-/**
- * Creates a venv on the wheelhouse's Python and installs the pinned wheels for one Pydantic major,
- * offline, as the M4 Python e2e does.
- *
- * @param root - the scratch directory.
- * @param pydanticMajor - 1 or 2.
- * @returns the venv's Python.
- */
-async function installPython(root: string, pydanticMajor: 1 | 2): Promise<string> {
-  const environment = join(root, `venv-pydantic-${pydanticMajor}`);
-  const requirements = join(root, `requirements-${pydanticMajor}.txt`);
-  writeFileSync(requirements, renderInstallRequirements(repositoryRoot, pydanticMajor));
-  const { installFlags } = planPythonSeed(repositoryRoot, root);
-  await execFileText(
-    uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', PYTHON_VERSION, environment],
-    { env: new EnvService().resolveChildEnvironment(resolvePythonEnvironment(repositoryRoot)) },
-  );
-  const python = join(environment, venvPython);
-  await execFileText(uv, [
-    'pip',
-    'install',
-    ...installFlags,
-    '--python',
-    python,
-    '-r',
-    requirements,
-  ]);
-  return python;
 }
 
 /**

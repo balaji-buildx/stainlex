@@ -16,3 +16,23 @@ export const goMethodNameOverrides: ReadonlyMap<string, string> = new Map([
   ['create', 'New'],
   ['retrieve', 'Get'],
 ]);
+
+/**
+ * The fixed names a v2 method's body sees besides its arguments (H:volume.go:46-60@8dd4897;
+ * `GoServiceRenderer`): the receiver, the context, the options, the error result, the local path
+ * and the packages the body calls. A path argument named like one fails to compile, so the
+ * name-clash check refuses it.
+ */
+export const goMethodScopeNames: readonly string[] = [
+  'r',
+  'ctx',
+  'opts',
+  'err',
+  'path',
+  'errors',
+  'fmt',
+  'http',
+  'option',
+  'requestconfig',
+  'slices',
+];

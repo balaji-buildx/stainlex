@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  DiagnosticsDeltaService,
   type DiffBuildFailedException,
   DiffReportService,
   EnvService,
@@ -131,7 +132,7 @@ export function createStubbedPreviewMode(
     stainlexCore: core,
     diffReportService,
     previewCommentService: new PreviewCommentService(
-      diagnosticJsonService,
+      new DiagnosticsDeltaService(diagnosticJsonService),
       diffReportService,
       new CommitMessageService(),
     ),

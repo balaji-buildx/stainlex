@@ -4,6 +4,7 @@ import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex
 import { hostedServiceActionInputs, type IGithubHostSettings } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
 import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
 import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
@@ -78,7 +79,7 @@ export class ActionInputService {
         : null,
       makeComment: values.has('make_comment')
         ? this.readBoolean('make_comment', values.get('make_comment'))
-        : null,
+        : true,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),
@@ -148,8 +149,9 @@ export class ActionInputService {
   /**
    * The settings of the GitHub host a mode comments or opens pull requests through: the repository
    * that runs the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the
-   * REST API's base URL from `GITHUB_API_URL` when it is set. The one place sync and release mode
-   * read them.
+   * REST API's base URL from `GITHUB_API_URL` when it is set, and the `preview_comment_author`
+   * input, else `previewCommentAuthor`, as the one author whose marked comment counts. The one place
+   * sync, comment, push and release mode read them.
    *
    * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
    * @param inputs - the inputs read by {@link readInputs}.
@@ -168,6 +170,7 @@ export class ActionInputService {
       repository: name,
       tokenInput: inputs.values.get('github_token'),
       environmentToken: environment[tokenVariable],
+      markedCommentAuthor: inputs.values.get('preview_comment_author') ?? previewCommentAuthor,
       ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
     };
   }
