@@ -166,7 +166,7 @@ export class ModelRenameService {
     };
   }
 
-  /** A model's TypeScript name: its rename, or the name itself. */
+  /** A model's new name: its rename, or the name itself. */
   private renameModelName(name: string, renames: ReadonlyMap<string, string>): string {
     return renames.get(name) ?? name;
   }

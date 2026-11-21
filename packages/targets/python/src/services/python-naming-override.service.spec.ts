@@ -81,7 +81,7 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
     ]);
   });
 
-  it('refuses a type_name that is no class identifier, through the one identifier-clash path', () => {
+  it('refuses a type_name that is no class identifier, through the model name check', () => {
     const refused = withCardOverrides(model, [
       { target: 'python', category: 'type_name', name: '9lives' },
     ]);
@@ -89,5 +89,74 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
     expect(pythonWriter.inspect(refused).shapes.map(({ description }) => description)).toEqual([
       'model 9lives: the type name 9lives, which is no Python class identifier',
     ]);
+  });
+
+  it('refuses a type_name that is a name the generated modules import, through the one identifier-clash path', () => {
+    const refused = withCardOverrides(model, [
+      { target: 'python', category: 'type_name', name: 'base_model' },
+    ]);
+
+    expect(pythonWriter.inspect(refused).shapes.map(({ description }) => description)).toEqual([
+      'model BaseModel: the name of the types package member BaseModel',
+    ]);
+  });
+
+  describe('a rename onto a name another model has', () => {
+    /** The skeleton model with a second model, `Widget`, beside `Card`. */
+    function withWidget(overrides: INamingOverrideModel[], target: 'Card' | 'Widget'): ISdkModel {
+      const [card] = model.models;
+      if (card === undefined) {
+        throw new Error('no model Card');
+      }
+      return {
+        ...model,
+        models: [
+          { ...card, namingOverrides: target === 'Card' ? overrides : [] },
+          { ...card, name: 'Widget', namingOverrides: target === 'Widget' ? overrides : [] },
+        ],
+      };
+    }
+
+    it('refuses renaming Card onto Widget, and Widget onto Card, rather than dropping one', () => {
+      const toWidget = withWidget(
+        [{ target: 'python', category: 'type_name', name: 'widget' }],
+        'Card',
+      );
+      const toCard = withWidget(
+        [{ target: 'python', category: 'type_name', name: 'card' }],
+        'Widget',
+      );
+
+      for (const renamed of [toWidget, toCard]) {
+        const descriptions = pythonWriter
+          .inspect(renamed)
+          .shapes.map(({ description }) => description);
+        expect(descriptions).toHaveLength(1);
+        expect(descriptions[0]).toMatch(/^model (Widget|Card): a module name another model has$/);
+      }
+    });
+
+    it('refuses two models renamed onto one name', () => {
+      const [card] = model.models;
+      if (card === undefined) {
+        throw new Error('no model Card');
+      }
+      const override: INamingOverrideModel = {
+        target: 'python',
+        category: 'type_name',
+        name: 'shared_name',
+      };
+      const renamed = {
+        ...model,
+        models: [
+          { ...card, namingOverrides: [override] },
+          { ...card, name: 'Widget', namingOverrides: [override] },
+        ],
+      };
+
+      expect(pythonWriter.inspect(renamed).shapes.map(({ description }) => description)).toEqual([
+        'model SharedName: a module name another model has',
+      ]);
+    });
   });
 });

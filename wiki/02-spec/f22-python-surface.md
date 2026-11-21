@@ -223,9 +223,11 @@ is a module of its own that aliases the renamed class: `types/content_block_star
 
 **Honoured.** A `python` `type_name` is PascalCased with the SDK's casing (ruling M76, "config wins", UNCONFIRMED as for
 TypeScript). It then takes the model checks the writer already has: a Python keyword, a module another model or a
-response alias has, a module named like a types package, and the one identifier-clash check (`toNameClashRefusal`, with
-the `types package` scope, plus a class-identifier check). Another language's entries are carried and change nothing
-(D31).
+response alias has (checked over every written model, so a rename onto another model's name, or two renames onto one
+name, is refused, not dropped), and a module named like a types package. It also takes the one identifier-clash check
+(`toNameClashRefusal`, scope `types package`), which refuses a name the generated modules import (`BaseModel`, `List`,
+`TypedDict`, from `pythonImports`), and a class-identifier check. Another language's entries are carried and change
+nothing (D31).
 
 **Still refused (UNCONFIRMED, no pinned instance).** A `python` override of any other category (`model_name`,
 `variant_constructor`, `method_argument`) on a model: `a python naming override of category <category>`.

@@ -3,20 +3,26 @@ import { typeNameCategory } from '@stainlex/writer-kit';
 
 import type { IPythonNameScope } from '../interfaces/i-python-name-scope.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
+import { pythonImports } from './python-imports.constant.js';
 import { pythonTarget } from './python-target.constant.js';
 import { toNameClashRefusal } from './unwritable-shape-rules.constant.js';
 
 /** A Python class name: letters and digits, opening with a letter (PascalCase is cased from it). */
 const classNamePattern = /^[A-Za-z][A-Za-z0-9]*$/;
 
+/** The PascalCase names the generated modules import (`BaseModel`, `List`, `TypedDict`, ...), as bound. */
+const importedTypeNames: readonly string[] = Object.values(pythonImports)
+  .map(({ name }) => name.split(' as ').at(-1) ?? name)
+  .filter((name) => /^[A-Z]/.test(name));
+
 /**
  * Where a renamed model's name lands: a class in its own module under `types/`, re-exported by the
- * `types` package's `__init__`. It shares no class with other members, so only the names the
- * generated code binds, and the leading underscore the package's private names take, clash.
+ * `types` package's `__init__`. A sibling module that imports the renamed model also imports the
+ * library names above, so a model renamed to one would bind a name twice.
  */
 const typeNameScope: IPythonNameScope = {
   owner: 'types package',
-  memberNames: [],
+  memberNames: importedTypeNames,
   isPrivateNameTaken: true,
   isParameter: false,
   paramsModuleName: null,
