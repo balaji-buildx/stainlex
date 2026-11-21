@@ -194,9 +194,11 @@ describe('GitRepositoryService writes', () => {
       let redoCount = 0;
 
       const failure = await service
-        .pushFastForward(clonePath, 'origin', ['main'], () => {
-          redoCount += 1;
-          return Promise.resolve();
+        .pushFastForward(clonePath, 'origin', ['main'], {
+          redoStep: () => {
+            redoCount += 1;
+            return Promise.resolve();
+          },
         })
         .catch((error: unknown) => error);
 
@@ -212,6 +214,34 @@ describe('GitRepositoryService writes', () => {
       expect(pushes[0]?.args.slice(-2)).toEqual(['origin', 'refs/heads/main:refs/heads/main']);
     });
 
+    it('pushes nothing at all with isAtomic when the remote refuses one of the branches', async () => {
+      const [remotePath, clonePath] = createRemoteAndClone('atomic');
+      const runner = new RecordingProcessRunner();
+      const service = new GitRepositoryService(runner, gitExecutable);
+      git(clonePath, ['branch', 'side']);
+      await service.pushFastForward(clonePath, 'origin', ['main', 'side']);
+      const remoteMain = git(remotePath, ['rev-parse', 'main']);
+      commitFiles(clonePath, [['a.txt', '2\n']], 'main moves on');
+      git(clonePath, ['checkout', '--quiet', 'side']);
+      git(clonePath, ['commit', '--quiet', '--amend', '-m', 'side rewritten']);
+      git(clonePath, ['checkout', '--quiet', 'main']);
+
+      const failure = await service
+        .pushFastForward(clonePath, 'origin', ['main', 'side'], { isAtomic: true })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(PushRejectedException);
+      expect(git(remotePath, ['rev-parse', 'main'])).toBe(remoteMain);
+      const pushes = runner.requests.filter((request) => request.args.includes('push'));
+      expect(pushes.at(-1)?.args.slice(-5)).toEqual([
+        'push',
+        '--atomic',
+        'origin',
+        'refs/heads/main:refs/heads/main',
+        'refs/heads/side:refs/heads/side',
+      ]);
+    });
+
     it.each([
       ['a remote name that is not configured', 'nowhere'],
       ['an unreachable remote URL', 'dead'],
@@ -223,9 +253,11 @@ describe('GitRepositoryService writes', () => {
       let redoCount = 0;
 
       const failure = await service
-        .pushFastForward(clonePath, remote, ['main'], () => {
-          redoCount += 1;
-          return Promise.resolve();
+        .pushFastForward(clonePath, remote, ['main'], {
+          redoStep: () => {
+            redoCount += 1;
+            return Promise.resolve();
+          },
         })
         .catch((error: unknown) => error);
 

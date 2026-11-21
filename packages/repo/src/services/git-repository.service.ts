@@ -14,6 +14,7 @@ import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { ICherryPickRequest } from '../interfaces/i-cherry-pick-request.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
+import type { IPushOptions } from '../interfaces/i-push-options.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import { GitCloneService } from './git-clone.service.js';
 import { GitCommandService } from './git-command.service.js';
@@ -333,10 +334,9 @@ export class GitRepositoryService {
    * @param repositoryPath - the repository's working directory.
    * @param remote - the remote's name.
    * @param branches - local branch names (no `refs/heads/`). The refspec is built here as
-   *   `refs/heads/<b>:refs/heads/<b>` and nothing else is passed: no `--force`,
+   *   `refs/heads/<b>:refs/heads/<b>`, and nothing else is passed but `--atomic` when asked: no `--force`,
    *   `--force-with-lease` or `+` refspec ever (F37).
-   * @param redoStep - the caller's step, called with no arguments at most `pushAttemptLimit - 1` times, each time after a rejection and the fetch (for example, the
-   *   integration that produced the branches). Without one, the push alone is tried again.
+   * @param options - the step to redo after a rejection, and whether the push is atomic.
    * @returns once every branch is pushed; at once when `branches` is empty.
    * @throws PushRejectedException when the remote rejects all `pushAttemptLimit` attempts.
    * @throws GitCommandFailedException when git cannot run or the push fails for another reason.
@@ -345,13 +345,17 @@ export class GitRepositoryService {
     repositoryPath: string,
     remote: string,
     branches: readonly string[],
-    redoStep?: () => Promise<void>,
+    options: IPushOptions = {},
   ): Promise<void> {
     if (branches.length === 0) {
       return;
     }
-    const refspecs = branches.map((branch) => `refs/heads/${branch}:refs/heads/${branch}`);
-    const gitArguments = ['push', remote, ...refspecs];
+    const gitArguments = [
+      'push',
+      ...(options.isAtomic === true ? ['--atomic'] : []),
+      remote,
+      ...branches.map((branch) => `refs/heads/${branch}:refs/heads/${branch}`),
+    ];
     for (let attempt = 1; attempt <= pushAttemptLimit; attempt += 1) {
       const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
       if (!this.isPushRejected(outcome)) {
@@ -360,7 +364,7 @@ export class GitRepositoryService {
       }
       if (attempt < pushAttemptLimit) {
         await this.fetch(repositoryPath, remote);
-        await redoStep?.();
+        await options.redoStep?.();
       }
     }
     throw new PushRejectedException(repositoryPath, remote, branches, pushAttemptLimit);
