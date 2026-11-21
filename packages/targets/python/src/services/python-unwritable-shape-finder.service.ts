@@ -12,7 +12,6 @@ import {
 } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
-import { clientMemberNames } from '../constants/python-keywords.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
@@ -22,10 +21,15 @@ import {
 import {
   methodScopeRules,
   optionScopeRules,
+  resourceClassNameScope,
   resourceMemberScopeRules,
   resourceScopeRules,
+  subresourceNameScope,
   subresourceScopeRules,
+  toClientNameScope,
+  toNameClashRefusal,
   toNotYetWrittenShape,
+  toRefusedShapes,
   webhookKeyOptionScopeRules,
 } from '../constants/unwritable-shape-rules.constant.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
@@ -214,9 +218,9 @@ export class PythonUnwritableShapeFinder {
    * names case to one Python name (`trip-details` beside `trip_details`, or a webhooks resource
    * beside an HTTP one) would share a module, a file and a client property, so one would be lost
    * (P1). No pinned SDK shows how Stainless tells them apart (task 476 fix round). Only siblings
-   * are compared, so the sub-resources of a refused resource are not refused again. A top-level
-   * resource whose client property a client member or option already names is refused too
-   * (`clientMemberNames`).
+   * are compared, so the sub-resources of a refused resource are not refused again. Each resource's
+   * property name then takes the identifier-clash check (`toNameClashRefusal`): a top-level one on
+   * the client (`toClientNameScope`), a sub-resource on its parent's resource class.
    */
   private findPythonNameClashShapes(model: ISdkModel): IUnwritableShape[] {
     const { pythonLayoutService } = this.parts;
@@ -224,7 +228,7 @@ export class PythonUnwritableShapeFinder {
       ...pythonLayoutService.listWrittenResources(model),
       ...pythonLayoutService.listWebhookResources(model),
     ];
-    const memberNames = [...clientMemberNames, ...model.client.options.map(({ name }) => name)];
+    const clientNameScope = toClientNameScope(model.client.options.map(({ name }) => name));
     return locations.flatMap(({ names, propertyPath }, index) => {
       const pythonPath = propertyPath.join('.');
       const parentPath = names.slice(0, -1).join('.');
@@ -239,20 +243,16 @@ export class PythonUnwritableShapeFinder {
         `resource ${names.join('.')}`,
         `resources.${names.join('.subresources.')}`,
       );
-      const isClientMember = names.length === 1 && memberNames.includes(pythonPath);
-      return [
-        ...(earlier === undefined
-          ? []
-          : [
-              toNotYetWrittenShape(
-                subject,
-                `the Python name ${pythonPath} of resource ${earlier.names.join('.')}`,
-              ),
-            ]),
-        ...(isClientMember
-          ? [toNotYetWrittenShape(subject, `the name of the client member ${pythonPath}`)]
-          : []),
-      ];
+      return toRefusedShapes(subject, [
+        {
+          isRefused: earlier !== undefined,
+          reason: `the Python name ${pythonPath} of resource ${earlier?.names.join('.') ?? ''}`,
+        },
+        toNameClashRefusal(
+          propertyPath.at(-1) ?? '',
+          names.length === 1 ? clientNameScope : subresourceNameScope,
+        ),
+      ]);
     });
   }
 
@@ -298,9 +298,10 @@ export class PythonUnwritableShapeFinder {
       responseType?.kind !== TypeReferenceKind.model || context.modelsByName.has(responseType.name);
     const shapes = [
       ...this.applyRules(methodScopeRules, method, subject),
-      ...(isResponseModelWritten
-        ? []
-        : [toNotYetWrittenShape(subject, 'a response model excluded from Python')]),
+      ...toRefusedShapes(subject, [
+        toNameClashRefusal(method.name, resourceClassNameScope),
+        { isRefused: !isResponseModelWritten, reason: 'a response model excluded from Python' },
+      ]),
     ];
     if (shapes.length > 0) {
       return shapes;
