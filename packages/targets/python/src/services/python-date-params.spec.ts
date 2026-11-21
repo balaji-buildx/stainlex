@@ -2,11 +2,13 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
+  ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import { oneBusAwaySurface } from '../test-support/python-surface-fixtures.spec-support.js';
 import { buildSurfaceModel, readPinnedFile } from '../test-support/python-surface.spec-support.js';
@@ -119,6 +121,30 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
       );
     },
   );
+
+  it('refuses a date in a declared model, on its params twin too (UNCONFIRMED: no pinned SDK shows a date in a model)', () => {
+    const method = requireMethod(oneBusAway, 'schedule_for_stop');
+    const date = requireParameter(method, 'date');
+    const modelsByName = modelFileService.mapModelsByName(oneBusAway);
+    const wrapper = modelsByName.get('ResponseWrapper');
+    const [text] = wrapper?.properties ?? [];
+    if (wrapper === undefined || text === undefined) {
+      throw new Error('O declares ResponseWrapper with properties');
+    }
+    const dated = {
+      ...wrapper,
+      wireUse: ModelWireUse.request,
+      properties: [{ ...text, wireName: 'date', type: date.type }],
+    };
+    let reason = 'written';
+    try {
+      modelFileService.buildModelModule(dated, modelsByName, PythonTypeSide.params);
+    } catch (error) {
+      reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);
+    }
+
+    expect(reason).toBe('a string of the date format');
+  });
 
   it('refuses a date beside a date-time in one params module, where the datetime class would shadow the module (UNCONFIRMED: no pinned module has both)', () => {
     const method = requireMethod(oneBusAway, 'schedule_for_stop');

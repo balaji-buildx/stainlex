@@ -48,8 +48,8 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   (`O types/current_time_retrieve_response.py:3-27@b90fe1f`), task 477.
  *
  * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
- * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
- * overrides apply.
+ * through `allOf`, a model with a map of additional properties, a model whose `x-stainless-naming`
+ * overrides apply, and a model holding a `date` string, on both its sides (task 477).
  */
 export class ModelFileService {
   /**
@@ -306,15 +306,19 @@ export class ModelFileService {
     return false;
   }
 
-  /** The declared models a model's own type names directly. */
-  private listReferencedModelNames(definition: IModelDefinition): string[] {
-    const types = [
+  /** A model's own types: its Python properties' types, or the type it is when not an object. */
+  private listOwnTypes(definition: IModelDefinition): TypeReference[] {
+    return [
       ...definition.properties
         .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
         .map((property) => property.type),
       ...(definition.nonObjectType === null ? [] : [definition.nonObjectType]),
     ];
-    return types.flatMap((type) =>
+  }
+
+  /** The declared models a model's own type names directly. */
+  private listReferencedModelNames(definition: IModelDefinition): string[] {
+    return this.listOwnTypes(definition).flatMap((type) =>
       this.parts.pythonAnnotationService.listReferencedModelNames(type),
     );
   }
@@ -329,6 +333,12 @@ export class ModelFileService {
       },
       { isRefused: definition.additionalProperties !== null, reason: 'additional properties' },
       { isRefused: definition.namingOverrides.length > 0, reason: 'naming overrides' },
+      {
+        isRefused: this.listOwnTypes(definition).some((type) =>
+          this.parts.pythonAnnotationService.holdsDate(type),
+        ),
+        reason: 'a string of the date format',
+      },
     ];
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {

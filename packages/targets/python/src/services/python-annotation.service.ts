@@ -137,6 +137,22 @@ export class PythonAnnotationService {
     ];
   }
 
+  /**
+   * Says whether a type holds a `date` string, through properties, list items, map values and
+   * union variants, without following into declared models: a declared model refuses one on both
+   * its sides, as no pinned SDK shows a date in a model or its params twin (task 477).
+   *
+   * @param type - the type.
+   * @returns `true` when a `date` string is reached.
+   */
+  holdsDate(type: TypeReference): boolean {
+    const isDate =
+      type.kind === TypeReferenceKind.primitive &&
+      type.primitive === PrimitiveKind.string &&
+      type.format === dateFormat;
+    return isDate || this.listChildTypes(type).some((child) => this.holdsDate(child));
+  }
+
   /** The annotation of a type, without its nullability. */
   private toNonNullAnnotation(type: TypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     switch (type.kind) {

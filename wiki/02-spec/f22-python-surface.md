@@ -153,7 +153,8 @@ Re-owned on F22 (no pinned Python SDK shows them), each a refusal:
   model that is no object model (`a response composing <Model>, which is no written object model`);
 - an inline-object response of no properties, or with a map of other properties, or nullable (still `a response that
   is not a declared model`);
-- a date in a response model (still `a string of the date format`, model side only);
+- a date in a declared model, on both its sides, its params twin included, and in a response class (still `a string
+  of the date format`);
 - a module that would import both the `datetime` module and the name `datetime` from it, as a date param beside a
   date-time param would (`the datetime module beside the name datetime imported from datetime, which no pinned SDK
   shows`).
