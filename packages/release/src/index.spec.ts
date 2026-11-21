@@ -21,6 +21,7 @@ describe('@stainlex/release', () => {
       'MaturityRung',
       'NpmRegistryPublisher',
       'PypiRegistryPublisher',
+      'ReleaseBreakDetectionService',
       'ReleaseConfigService',
       'ReleaseDoctorEnvironmentConflictException',
       'ReleaseDoctorService',
