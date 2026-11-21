@@ -142,7 +142,16 @@ describe('ReleaseTargetService', () => {
     expect(asset?.name).toBe('cli');
     expect(Buffer.from(asset?.bytes ?? [])).toEqual(Buffer.from([0x1f, 0x8b, 0xff, 0x00]));
 
-    for (const path of ['../x', '/etc/hostname', 'C:/x', 'dist/missing', 'dist/local.txt']) {
+    const refused = [
+      '../x',
+      '/etc/hostname',
+      'C:/x',
+      'dist/missing',
+      'dist/local.txt',
+      'dist',
+      'dist/',
+    ];
+    for (const path of refused) {
       await expect(service.readAssets(root, commit, [{ name: 'x', path }])).rejects.toBeInstanceOf(
         ReleaseModeRefusedException,
       );

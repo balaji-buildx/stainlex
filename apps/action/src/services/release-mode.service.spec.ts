@@ -303,8 +303,28 @@ describe('the action release mode', () => {
     expect(diverged).toHaveLength(1);
     expect(diverged[0]?.severity).toBe('error');
     expect(diverged[0]?.message).toContain(`${hotfix.slice(0, 12)} fix: hotfix straight on main`);
+    expect(fixture.breakScopes).toEqual([]);
     expect(fixture.listWritesSince(0)).toEqual([]);
     expect(git(fixture.remote, ['branch', '--list', releaseHead])).toBe('');
+  });
+
+  it('warns that detection did not run, and still updates the PR, when the released version has no tag', async () => {
+    await fixture.service.run(fixture.releaseInputs(), fixture.withEvent(pushToNext));
+    fixture.api.mergePull('o', 'r', 1, fixture.mergeReleasePullRequest());
+    fixture.pushToNext('mend.go', 'package sdk\n', 'fix: mend the widgets');
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome.error).toBeNull();
+    expect(outcome.diagnostics.map((finding) => `${finding.code} ${finding.severity}`)).toEqual([
+      'Breaking/DetectionNotRun warning',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('no tag v1.3.0');
+    expect(fixture.breakScopes.map((scope) => scope.baseRevision)).toEqual(['v1.2.3']);
+    expect(fixture.api.listPulls('o', 'r')[1]?.title).toBe('release: 1.3.1');
   });
 
   it('picks the merged release PR with the greatest number when two released the same version, whatever the API order', async () => {
@@ -322,6 +342,7 @@ describe('the action release mode', () => {
       body: recordedBody,
     });
     fixture.api.mergePull('o', 'r', 2, mergeCommit);
+    git(fixture.remote, ['tag', 'v1.3.0', mergeCommit]);
     fixture.pushToNext('mend.go', 'package sdk\n', 'fix: mend the widgets');
 
     const outcome = await fixture.service.run(

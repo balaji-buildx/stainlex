@@ -122,6 +122,7 @@ describe('GitPathHistoryService', () => {
       pathHistory.readFileBytesAt(assetsPath, commit, 'untracked.txt'),
     ).resolves.toBeNull();
     await expect(pathHistory.readFileBytesAt(assetsPath, commit, 'dist')).resolves.toBeNull();
+    await expect(pathHistory.readFileBytesAt(assetsPath, commit, 'dist/')).resolves.toBeNull();
   });
 
   it('refuses a plain directory inside another repository instead of reading that repository', async () => {

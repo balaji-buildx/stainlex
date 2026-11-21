@@ -19,7 +19,7 @@ export interface IBranchFilesRequest {
    * release branch the release files were read from. The commit always contains it, so the PR's
    * merge base is this tip and the files it replaces never conflict after a squash merge.
    */
-  readonly baseCommit: string;
+  readonly requiredAncestor: string;
   /** The branch that receives the commit. It is the only ref the request writes. */
   readonly headBranch: string;
   /** The files to write over the source tree, each by its repository-relative POSIX path. */

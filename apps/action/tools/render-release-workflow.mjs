@@ -77,6 +77,11 @@ export function renderReleaseWorkflow(targetNames) {
   if (steps.length === 0) {
     return releaseWorkflowTemplate;
   }
+  if (!releaseWorkflowTemplate.includes(releaseStepLine)) {
+    throw new Error(
+      `templates/release-workflow.yml has no '${releaseStepLine.trim()}' step to set the toolchains up before`,
+    );
+  }
   return releaseWorkflowTemplate.replace(
     releaseStepLine,
     `${steps.join('\n')}\n${releaseStepLine}`,

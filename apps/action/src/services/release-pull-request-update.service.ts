@@ -84,14 +84,15 @@ export class ReleasePullRequestUpdateService {
         `${remoteRef}${context.target.releaseBranch}`,
       ),
     ]);
-    const source = await this.readSource(context, sourceCommit, releaseCommit);
+    const files = await this.readReleaseBranchFiles(context, releaseCommit);
     const isClean = await this.checks.isReleaseBranchClean(
       context,
       releaseCommit,
       sourceCommit,
-      source.config.pullRequestTitlePattern,
+      files.config.pullRequestTitlePattern,
     );
     if (isClean) {
+      const source = await this.readSource(context, sourceCommit, files);
       await this.landAndPublish(context, source, releaseCommit);
     }
   }
@@ -120,7 +121,7 @@ export class ReleasePullRequestUpdateService {
     const outcome = await this.parts.branchFilesService.pushFiles({
       repositoryPath,
       sourceCommit: source.sourceCommit,
-      baseCommit: releaseCommit,
+      requiredAncestor: releaseCommit,
       headBranch: plan.draft.head,
       files: plan.files,
       message: { text: plan.draft.title, trailers: [] },
@@ -144,18 +145,16 @@ export class ReleasePullRequestUpdateService {
    *
    * @param context - the run's context.
    * @param sourceCommit - `next`'s tip as fetched.
-   * @param releaseCommit - the release branch's tip as fetched, which the release files are read at
-   *   and the head branch is made to contain.
-   * @returns the release files, `next`'s tip, the commits on `next` since the last release and the
-   *   branches.
+   * @param files - the release files, read at the release branch's tip the run pinned.
+   * @returns the release files, `next`'s tip, the commits on `next` since the last release, the
+   *   detected breaks and the branches.
    */
   private async readSource(
     context: IReleaseRunContext,
     sourceCommit: string,
-    releaseCommit: string,
+    files: IReleaseBranchFiles,
   ): Promise<IReleasePullRequestSource> {
     const { repositoryPath, target } = context;
-    const files = await this.readReleaseBranchFiles(context, releaseCommit);
     const remoteBranches = await this.parts.branchFilesService.listRemoteBranches(repositoryPath);
     const releaseTag = this.formatReleaseTag(files);
     return {
@@ -231,6 +230,21 @@ export class ReleasePullRequestUpdateService {
     sourceCommit: string,
   ): Promise<readonly IBreakingChangeAcknowledgement[]> {
     const { repositoryPath, target, collector } = context;
+    const isTagMissing =
+      releaseTag !== null &&
+      (await this.parts.gitBranchService.findTip(repositoryPath, `refs/tags/${releaseTag}`)) ===
+        null;
+    if (isTagMissing) {
+      collector.add({
+        code: 'Breaking/DetectionNotRun',
+        severity: DiagnosticSeverity.warning,
+        message: `Breaking-change detection did not run for the ${target.name} target: the repository has no tag ${releaseTag} for the manifest's version, so there is no released surface to compare with; the release PR lists no breaks and its version is not bumped for any.`,
+        location: { spec: null, config: null, surface: null },
+        target: target.name,
+        fix: `Create the tag ${releaseTag} at the commit that released it (a release run that failed after the merge leaves it missing), or check the public API changes since that release by hand.`,
+      });
+      return [];
+    }
     const breaks = await this.parts.releaseBreakFinder.findBreaks({
       repositoryPath,
       baseRevision: releaseTag,
@@ -339,7 +353,9 @@ export class ReleasePullRequestUpdateService {
    * @returns the PR, or `null` when the forge holds none (an adopted repository's last release).
    *   When several match (a release reverted and merged again, or one per head branch), the one
    *   with the greatest number, the pinned `pull-request` schema's `number`, which GitHub assigns in
-   *   creation order: the choice never depends on the order the API lists them in.
+   *   creation order, so the choice among the listed PRs never depends on their order. Which PRs
+   *   are listed is one page of 100 per head branch in the forge's default order (GitHub's is
+   *   newest first, UNCONFIRMED), so a head with more than 100 PRs may hide an older match.
    */
   private async findReleasedRequest(
     context: IReleaseRunContext,

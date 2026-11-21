@@ -54,7 +54,7 @@ export class BranchFilesService {
    * @remarks
    * The commit's first parent is the head branch's tip when `origin` has one, so the push is a
    * fast-forward; when the head branch does not contain the source commit, it is a second parent, so
-   * the head branch contains it. When neither contains the base commit (the release branch after a
+   * the head branch contains it. When neither contains the required ancestor (the release branch after a
    * squash merge, or a merge whose head branch was deleted), it is the last parent: the PR's merge
    * base is then the base branch's tip, so the files both sides rewrote (the manifest, the
    * CHANGELOG) never conflict, and the PR's diff is the source's changes plus the files (task 591
@@ -78,7 +78,7 @@ export class BranchFilesService {
     const parents = await this.appendUncontained(
       repositoryPath,
       await this.resolveParents(repositoryPath, sourceTip, headTip),
-      request.baseCommit,
+      request.requiredAncestor,
     );
     const isUnchanged =
       headTip !== null &&

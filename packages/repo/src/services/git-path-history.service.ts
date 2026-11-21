@@ -7,10 +7,17 @@ import { GitCommandFailedException } from '../exceptions/git-command-failed.exce
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { ICommitWindow } from '../interfaces/i-commit-window.js';
 import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
+import type { ITreeBlob } from '../interfaces/i-tree-blob.js';
 import type { GitCommandService } from './git-command.service.js';
 
 /** The tree modes of a regular file, plain or executable; a symlink (`120000`) or gitlink is neither. */
 const regularFileModes: readonly string[] = ['100644', '100755'];
+
+/**
+ * An `ls-tree -z` listing of exactly one blob: its mode, its object id and its path, then the NUL
+ * that ends the one entry. A listing of a tree, or of more than one entry, does not match.
+ */
+const singleBlobListingPattern = /^(\d{6}) blob ([0-9a-f]+)\t([^\0]*)\0$/;
 
 /** The one path a byte read checks a blob out to, inside its own temporary directory. */
 const exportedFileName = 'blob';
@@ -129,8 +136,9 @@ export class GitPathHistoryService {
    * @param repositoryPath - the repository's working directory.
    * @param revision - the commit, tag or branch whose tree is read.
    * @param filePath - the file's POSIX path from the repository root.
-   * @returns the bytes, or `null` when the tree holds no regular file there: no entry, a directory,
-   *   a symlink or a gitlink. A path through a symlinked directory has no entry, so nothing outside
+   * @returns the bytes, or `null` when the tree holds no regular file at exactly that path: no
+   *   entry, a directory (with or without a trailing `/`, which `ls-tree` reads as the directory's
+   *   children), a symlink or a gitlink. A path through a symlinked directory has no entry, so nothing outside
    *   the tree is ever read.
    * @throws RevisionNotFoundException when the repository has no such commit.
    * @throws GitCommandFailedException when git cannot run, or the bytes written differ from the
@@ -147,14 +155,15 @@ export class GitPathHistoryService {
     filePath: string,
   ): Promise<Buffer | null> {
     const commit = await this.resolveCommit(repositoryPath, revision);
-    const listArguments = ['ls-tree', commit, '--', filePath];
+    const listArguments = ['ls-tree', '-z', commit, '--', filePath];
     const environment = this.pinRead(repositoryPath);
     const listing = await this.commands.runGit(repositoryPath, listArguments, environment);
     this.commands.assertSucceeded(repositoryPath, listArguments, listing);
-    const [mode = '', type, objectId = ''] = listing.stdout.trim().split(/\s+/);
-    if (type !== 'blob' || !regularFileModes.includes(mode)) {
+    const blob = this.findRegularFile(listing.stdout, filePath);
+    if (blob === null) {
       return null;
     }
+    const { mode, objectId } = blob;
     const bytes = await this.exportBlob(repositoryPath, `${mode},${objectId}`, environment);
     if (this.computeBlobId(bytes) !== objectId) {
       throw new GitCommandFailedException(
@@ -164,6 +173,21 @@ export class GitPathHistoryService {
       );
     }
     return bytes;
+  }
+
+  /**
+   * Picks the regular file at exactly one path out of an `ls-tree -z` listing.
+   *
+   * @param listing - what `ls-tree -z <commit> -- <path>` printed: NUL-ended `<mode> <type>
+   *   <object>\t<path>` entries.
+   * @param filePath - the path asked for.
+   * @returns the file's mode and blob, or `null` unless the listing is that one path as a blob of a
+   *   regular mode: a directory lists as a tree, or as its children when the path ends in `/`.
+   */
+  private findRegularFile(listing: string, filePath: string): ITreeBlob | null {
+    const [, mode = '', objectId = '', entryPath] = singleBlobListingPattern.exec(listing) ?? [];
+    const isRegularFile = entryPath === filePath && regularFileModes.includes(mode);
+    return isRegularFile ? { mode, objectId } : null;
   }
 
   /**

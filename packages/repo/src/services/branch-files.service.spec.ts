@@ -69,7 +69,7 @@ describe('BranchFilesService', () => {
     return {
       repositoryPath: workspace,
       sourceCommit: git(workspace, ['rev-parse', 'refs/remotes/origin/next']),
-      baseCommit: git(workspace, ['rev-parse', 'refs/remotes/origin/main']),
+      requiredAncestor: git(workspace, ['rev-parse', 'refs/remotes/origin/main']),
       headBranch,
       files: [
         { path: 'CHANGELOG.md', content: `# Changelog\n\n## ${version}\n` },
