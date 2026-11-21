@@ -118,9 +118,12 @@ func (r *NoteService) Upload(ctx context.Context, params NoteUploadParams, opts 
 
 type Note struct {
 	ID string \`json:"id" api:"required"\`
+	// A feature.
+	Feature Feature \`json:"feature" api:"required"\`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ID          respjson.Field
+		Feature     respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} \`json:"-"\`
@@ -141,7 +144,8 @@ const (
 )
 
 type NoteNewParams struct {
-	Title string \`json:"title" api:"required"\`
+	Feature Feature \`json:"feature,omitzero" api:"required"\`
+	Title   string  \`json:"title" api:"required"\`
 	// Any of "red", "blue".
 	Labels []string \`json:"labels,omitzero"\`
 	// The features to turn on.

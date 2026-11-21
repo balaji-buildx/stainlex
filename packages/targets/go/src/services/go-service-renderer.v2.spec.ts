@@ -59,7 +59,8 @@ const extraPath = (path: string, operationId: string): string =>
 /**
  * A spec of every v2 service shape tasks 450 and 450-E write: a header, a list of an open enum,
  * beside a JSON body, beside the query string and beside a multipart body, and alone on a GET, a
- * DELETE and a POST; the JSON body also holds a list of an inline enum.
+ * DELETE and a POST; the JSON body also holds a list of an inline enum and a required open enum
+ * field, which the note response holds too.
  */
 const notesSpec = `openapi: 3.0.3
 info: { title: Notes API, version: 1.0.0 }
@@ -75,9 +76,10 @@ ${featureHeader}
           application/json:
             schema:
               type: object
-              required: [title]
+              required: [title, feature]
               properties:
                 title: { type: string }
+                feature: { $ref: '#/components/schemas/Feature' }
                 labels: { type: array, items: { type: string, enum: [red, blue] } }
 ${noteResponse}
     get:
@@ -125,9 +127,10 @@ components:
   schemas:
     Note:
       type: object
-      required: [id]
+      required: [id, feature]
       properties:
         id: { type: string }
+        feature: { $ref: '#/components/schemas/Feature' }
     Feature:
       description: A feature.
       anyOf:
@@ -357,6 +360,19 @@ describe('the v2 services (M5b task 450)', () => {
     ]);
   });
 
+  it('refuses an optional or nullable field of an open enum, in a response and in a JSON body', async () => {
+    const shapes = await inspectNotes((spec) =>
+      spec
+        .replace('required: [title, feature]', 'required: [title]')
+        .replace('required: [id, feature]', 'required: [id]'),
+    );
+
+    expect(shapes).toEqual([
+      'method notes.create: body parameter feature',
+      'model Note: property feature',
+    ]);
+  });
+
   it('refuses a list of an open enum in a JSON body: no pin shows one, naming the shape', async () => {
     const shapes = await inspectNotes((spec) =>
       spec.replace(
@@ -383,7 +399,10 @@ describe('the v2 services (M5b task 450)', () => {
               "        - { name: x-must, in: header, required: true, schema: { type: array, items: { $ref: '#/components/schemas/Feature' } } }",
             ].join('\n'),
           )
-          .replace('              required: [title]', '              required: [title, type]')
+          .replace(
+            '              required: [title, feature]',
+            '              required: [title, feature, type]',
+          )
           .replace(
             '                title: { type: string }',
             '                title: { type: string }\n                type: { type: string, enum: [note], x-stainless-const: true }',

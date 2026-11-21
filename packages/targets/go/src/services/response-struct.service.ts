@@ -209,21 +209,19 @@ export class ResponseStructService {
         name: member,
         source,
       })),
-      ...properties.flatMap(({ type, wireName }) =>
-        this.listInlineTypeNames(type, name, wireName, context),
-      ),
+      ...properties.flatMap((property) => this.listInlineTypeNames(property, name, context)),
     ];
   }
 
   /** The names a field's written inline enum or union declares. */
   private listInlineTypeNames(
-    type: TypeReference,
+    property: IPropertyModel,
     ownerName: string,
-    wireName: string,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
+    const { type, wireName } = property;
     const isWritten =
-      this.responseTypeService.toResponseFieldType(type, ownerName, wireName, context) !== null;
+      this.responseTypeService.toResponseFieldType(property, ownerName, context) !== null;
     const inlineName = `${ownerName}${this.toFieldName(wireName, context)}`;
     const source = `model ${ownerName} property ${wireName}`;
     if (isWritten && type.kind === TypeReferenceKind.enum) {
@@ -273,11 +271,12 @@ export class ResponseStructService {
       kind === GoModelKind.object &&
       definition.wireUse !== ModelWireUse.request &&
       listResponseProperties(definition.properties).some(
-        ({ type: fieldType, wireName }) =>
+        (property) =>
           this.responseTypeService
-            .toResponseFieldType(fieldType, definition.name, wireName, context)
+            .toResponseFieldType(property, definition.name, context)
             ?.startsWith(constantPrefix) === true ||
-          (fieldType.kind === TypeReferenceKind.union && this.hasConstantField(fieldType, context)),
+          (property.type.kind === TypeReferenceKind.union &&
+            this.hasConstantField(property.type, context)),
       )
     );
   }
@@ -373,7 +372,7 @@ export class ResponseStructService {
     context: IGoTypeContext,
   ): IGoStructField {
     const { type, wireName } = property;
-    const goType = this.responseTypeService.toResponseFieldType(type, ownerName, wireName, context);
+    const goType = this.responseTypeService.toResponseFieldType(property, ownerName, context);
     if (goType === null) {
       throw new UnwritableSdkModelException(goTarget, `property ${wireName}`, 'its type');
     }

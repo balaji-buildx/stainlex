@@ -2459,8 +2459,11 @@ clashes. Read at the pinned SHAs:
   - **As a list element.** `[]<OpenEnum>` is written as a header (`Betas []AnthropicBeta`, A betafile.go:217): optional,
     last in its struct, and the plumbing in the table above applies. In a JSON body it is **refused**: all 26 `[]AnthropicBeta`
     in A's Go are headers, and the spec's 39 `AnthropicBeta` array uses sit under its 39 `anthropic-beta` header parameters.
-  - **As a field** (`Model Model json:"model,omitzero" api:"required"`, A message.go:3383, 9171) it is pinned, but no task
-    writes it yet; v2 refuses such a field, so a model using one is refused with the field named.
+  - **As a field** (dated 2026-11-22, task 450-E follow-up), written as A writes it: the alias as the type, the model's
+    description as the doc, no `Any of` line, no `param.Opt`. A response field is `` Model Model `json:"model" api:"required"` ``
+    (A message.go:3383, completion.go:94); a params field is `` Model Model `json:"model,omitzero" api:"required"` ``
+    (A message.go:9171, 9427, messagebatch.go:616). All 10 field uses in A are required. An optional or nullable field,
+    and one in the query string or a multipart body, has no pin and stays refused.
 - **Query beside a header** appears only on A's paginated `List` methods; that pagination leaves the argument name
   `params` is UNCONFIRMED.
 

@@ -34,15 +34,19 @@ func TestHeaderParams(t *testing.T) {
 		sent = append(sent, sentRequest{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Values("x-feature"), string(body)})
 		mutex.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"n1"}`))
+		_, _ = w.Write([]byte(`{"id":"n1","feature":"alpha"}`))
 	}))
 	defer server.Close()
 	client := noteco.NewClient(option.WithBaseURL(server.URL), option.WithAPIKey("k"), option.WithMaxRetries(0))
 	ctx := context.Background()
 	features := []noteco.Feature{noteco.FeatureAlpha, noteco.FeatureBeta, "gamma"}
 
-	if _, err := client.Notes.New(ctx, noteco.NoteNewParams{Title: "t", Labels: []string{"red"}, XFeature: features}); err != nil {
+	created, err := client.Notes.New(ctx, noteco.NoteNewParams{Title: "t", Feature: noteco.FeatureBeta, Labels: []string{"red"}, XFeature: features})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if created.Feature != noteco.FeatureAlpha {
+		t.Fatalf("response field of an open enum: %q", created.Feature)
 	}
 	if _, err := client.Notes.Search(ctx, noteco.NoteSearchParams{Limit: param.NewOpt[int64](2), XFeature: features}); err != nil {
 		t.Fatal(err)
@@ -96,8 +100,11 @@ func TestHeaderParams(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	if !slices.Equal(names, []string{"labels", "title"}) {
+	if !slices.Equal(names, []string{"feature", "labels", "title"}) {
 		t.Fatalf("JSON body %s", sent[0].body)
+	}
+	if !strings.Contains(sent[0].body, `"feature":"beta"`) {
+		t.Fatalf("open enum field %s", sent[0].body)
 	}
 	if sent[1].method != http.MethodGet || sent[1].rawQuery != "limit=2" || sent[1].body != "" {
 		t.Fatalf("query and header %+v", sent[1])

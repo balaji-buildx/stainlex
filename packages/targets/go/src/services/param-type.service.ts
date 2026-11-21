@@ -63,8 +63,10 @@ const paramFormScope: IGoParamsScope = {
  *   is `[]<OpenEnum>` in a header, A's `Betas []AnthropicBeta` (A:betafile.go:217@80df704), and is
  *   refused in a JSON body: A lists one only as a header.
  * - **A header** is `ParamHeaderService`'s rule (task 450-E): an optional list of a declared open
- *   enum. A field of an open enum itself is refused (A types one `Model Model`,
- *   A:message.go:3383@80df704; no task writes it yet).
+ *   enum. **A field of an open enum** is its alias, `Model Model \`json:"model,omitzero"
+ *   api:"required"\`` (A:message.go:9171@80df704), when it is required and not nullable in a JSON
+ *   body; an optional or nullable one, and one in the query string or a multipart body, has no
+ *   pin and is refused.
  * - **The query string** takes primitives and enums only (H:instance.go:1746-1756, 1811,
  *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list, a map or a struct.
  * - **A multipart body** takes primitives and a required file, `io.Reader` (H:build.go:247-273@8dd4897).
@@ -120,7 +122,7 @@ export class ParamTypeService {
     if (type.kind === TypeReferenceKind.enum) {
       return this.toInlineEnumType(field, scope, context);
     }
-    return this.toContainerFieldType(type, scope.encoding, context, seen);
+    return this.toContainerFieldType(field, scope.encoding, context, seen);
   }
 
   /**
@@ -297,17 +299,41 @@ export class ParamTypeService {
 
   /** A declared model, or a JSON list. */
   private toContainerFieldType(
-    type: TypeReference,
+    field: IGoParamsField,
     encoding: GoParamsEncoding,
     context: IGoTypeContext,
     seen: readonly string[],
   ): string | null {
+    const { type } = field;
     if (type.kind === TypeReferenceKind.model) {
-      return this.toModelFieldType(type.name, encoding, context, seen);
+      return this.isOpenEnumField(field, encoding, context)
+        ? type.name
+        : this.toModelFieldType(type.name, encoding, context, seen);
     }
     return type.kind === TypeReferenceKind.array && encoding === GoParamsEncoding.json
       ? this.toListType(type.items, context, seen)
       : null;
+  }
+
+  /**
+   * Whether a field is a required, non-nullable open enum in a JSON body, which v2 writes as its
+   * alias (`Model Model`, A:message.go:9171@80df704); no pin shows an optional one or another body.
+   */
+  private isOpenEnumField(
+    { type, isRequired }: IGoParamsField,
+    encoding: GoParamsEncoding,
+    context: IGoTypeContext,
+  ): boolean {
+    const definition =
+      type.kind === TypeReferenceKind.model
+        ? this.responseTypeService.findModel(type.name, context)
+        : undefined;
+    return (
+      isRequired &&
+      encoding === GoParamsEncoding.json &&
+      definition !== undefined &&
+      this.responseTypeService.toModelKind(definition, context) === GoModelKind.openEnum
+    );
   }
 
   /** A primitive: bare, `param.Opt[T]`, or a multipart file. */

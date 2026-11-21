@@ -302,6 +302,23 @@ export class GoTypeService {
   }
 
   /**
+   * Whether a model is outside what v2 writes as its own declaration: composed, mapped, aliased or
+   * carrying a Go naming override.
+   *
+   * @param definition - a declared model.
+   * @returns whether v2 refuses it.
+   */
+  isComposedModel(definition: IModelDefinition): boolean {
+    return (
+      definition.composedModels.length > 0 ||
+      definition.unmergedTypes.length > 0 ||
+      definition.additionalProperties !== null ||
+      definition.aliasOf !== null ||
+      this.hasGoNamingOverride(definition.namingOverrides)
+    );
+  }
+
+  /**
    * Whether a Go `x-stainless-naming` override applies; no pin shows one, so its type is refused.
    *
    * @param overrides - a type's or model's naming overrides.

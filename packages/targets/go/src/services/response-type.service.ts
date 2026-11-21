@@ -78,7 +78,7 @@ export class ResponseTypeService {
    */
   toModelKind(definition: IModelDefinition, context: IGoTypeContext): GoModelKind | null {
     const type = definition.nonObjectType;
-    if (this.isComposedModel(definition)) {
+    if (this.goTypeService.isComposedModel(definition)) {
       return null;
     }
     if (type === null) {
@@ -93,21 +93,20 @@ export class ResponseTypeService {
   }
 
   /**
-   * Writes the type of a response struct's field. A field of an open enum is refused: no task
-   * writes its alias as a field yet (A types one `Model Model`, A:message.go:3383@80df704).
+   * Writes the type of a response struct's field. A field of an open enum is written when it is
+   * required and not nullable (`Model Model`, A:message.go:3383@80df704); no pin shows another.
    *
-   * @param type - the field's type.
+   * @param property - the field's property.
    * @param ownerName - the struct's type name, which names an inline enum or union.
-   * @param wireName - the field's wire name.
    * @param context - the SDK model and its naming.
    * @returns the Go type, or `null` when v2 cannot write it yet.
    */
   toResponseFieldType(
-    type: TypeReference,
+    property: IPropertyModel,
     ownerName: string,
-    wireName: string,
     context: IGoTypeContext,
   ): string | null {
+    const { type, wireName } = property;
     switch (type.kind) {
       case TypeReferenceKind.enum:
       case TypeReferenceKind.union:
@@ -119,7 +118,7 @@ export class ResponseTypeService {
       case TypeReferenceKind.constant:
         return this.toConstantFieldType(type, context);
       case TypeReferenceKind.model:
-        return this.toModelTypeName(type.name, context);
+        return this.toModelTypeName(type.name, property, context);
       case TypeReferenceKind.array:
         return this.toListType(type.items, context);
       case TypeReferenceKind.object:
@@ -215,7 +214,7 @@ export class ResponseTypeService {
     const isDiscriminator = property.wireName === type.discriminatorProperty;
     const goType = isDiscriminator
       ? discriminatorType
-      : this.toResponseFieldType(property.type, variant.name, property.wireName, context);
+      : this.toResponseFieldType(property, variant.name, context);
     return goType === null
       ? null
       : {
@@ -267,7 +266,7 @@ export class ResponseTypeService {
         ? this.findModel(variant.type.name, context)
         : undefined;
     return definition !== undefined &&
-      !this.isComposedModel(definition) &&
+      !this.goTypeService.isComposedModel(definition) &&
       this.isDiscriminatedBy(definition, type, variant)
       ? definition
       : null;
@@ -342,10 +341,7 @@ export class ResponseTypeService {
       return [];
     }
     return listResponseProperties(definition.properties)
-      .filter(
-        ({ type, wireName }) =>
-          this.toResponseFieldType(type, definition.name, wireName, context) === null,
-      )
+      .filter((property) => this.toResponseFieldType(property, definition.name, context) === null)
       .map(({ wireName }) => `property ${wireName}`);
   }
 
@@ -408,13 +404,20 @@ export class ResponseTypeService {
   }
 
   /** A declared model's Go type: an object or enum by its name, a union with `Union` after it. */
-  private toModelTypeName(name: string, context: IGoTypeContext): string | null {
+  private toModelTypeName(
+    name: string,
+    property: IPropertyModel,
+    context: IGoTypeContext,
+  ): string | null {
     const definition = this.findModel(name, context);
     const kind = definition === undefined ? null : this.toModelKind(definition, context);
     if (kind === GoModelKind.union) {
       return `${name}${responseUnionSuffix}`;
     }
-    return kind === null || kind === GoModelKind.openEnum ? null : name;
+    const isOpenEnumRefused =
+      kind === GoModelKind.openEnum && !(property.isRequired && !property.type.isNullable);
+    const isRefused = kind === null || isOpenEnumRefused;
+    return isRefused ? null : name;
   }
 
   /** A list's type: of primitives, declared object or union models, or lists of those. */
@@ -441,16 +444,5 @@ export class ResponseTypeService {
   private isObjectModel(name: string, context: IGoTypeContext): boolean {
     const definition = this.findModel(name, context);
     return definition !== undefined && this.toModelKind(definition, context) === GoModelKind.object;
-  }
-
-  /** Whether a model is outside what v2 writes as its own declaration. */
-  private isComposedModel(definition: IModelDefinition): boolean {
-    return (
-      definition.composedModels.length > 0 ||
-      definition.unmergedTypes.length > 0 ||
-      definition.additionalProperties !== null ||
-      definition.aliasOf !== null ||
-      this.goTypeService.hasGoNamingOverride(definition.namingOverrides)
-    );
   }
 }
