@@ -1,5 +1,6 @@
 import {
   HttpMethod,
+  type IEnvironmentModel,
   type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
@@ -54,6 +55,16 @@ export const requireHttpMethodConstant = (method: IMethodModel): string => {
  */
 export const listWrittenResources = (resources: readonly IResourceModel[]): IResourceModel[] =>
   resources.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
+
+/**
+ * Whether the Go target writes an environment's function: one whose URL holds no `{variable}`, as
+ * no pin shows how a variable is filled (`GoClientOptionsService`).
+ *
+ * @param environment - a client environment.
+ * @returns whether it is written.
+ */
+export const isWrittenEnvironment = ({ baseUrl }: Pick<IEnvironmentModel, 'baseUrl'>): boolean =>
+  !baseUrl.includes('{');
 
 /**
  * The methods of a resource the Go target writes: those not excluded from it, in config order.
@@ -175,8 +186,8 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  * - With no header field: `query` when it sends only query fields, else `body`, as in all 26 H
  *   methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
  * - With a header field beside body or query fields: `params` (A:betamessage.go:54,
- *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods;
- *   that pagination leaves the name alone is UNCONFIRMED.
+ *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods, which take `params` too
+ *   (A:betafile.go:48@80df704), so pagination leaves the name alone.
  * - With header fields alone: `query` on a GET (A:betafile.go:90, 106@80df704), `body` on a
  *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
  *

@@ -118,7 +118,7 @@ clashes. Read at the pinned SHAs:
     (A message.go:9171, 9427, messagebatch.go:616). All 10 field uses in A are required. An optional or nullable field,
     and one in the query string or a multipart body, has no pin and stays refused.
 - **Query beside a header** appears only on A's paginated `List` methods; that pagination leaves the argument name
-  `params` is UNCONFIRMED.
+  `params` (A:betafile.go:48@80df704). *Dated 2026-11-22 (task 452):* confirmed; A's paged `List` with a header and query fields takes `params`.
 
 ## What stays refused
 

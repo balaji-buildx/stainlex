@@ -1,4 +1,5 @@
 import {
+  type IClientModel,
   type IClientOptionModel,
   type ICasingModel,
   type ICustomCasingModel,
@@ -15,7 +16,10 @@ import {
 } from '../constants/go-initialisms.constant.js';
 import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
+import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
+import type { IGoClientFunctionCollision } from '../interfaces/i-go-client-function-collision.js';
 import type { IGoMethodNameCollision } from '../interfaces/i-go-method-name-collision.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 
@@ -222,9 +226,15 @@ export class GoNamingService {
     namingContext: IGoNamingContext,
   ): IGoMethodNameCollision[] {
     const namesByGoName = new Map<string, string[]>();
-    for (const { name } of methods) {
-      const goName = this.toMethodName(name, namingContext);
+    const declare = (goName: string, name: string): void => {
       namesByGoName.set(goName, [...(namesByGoName.get(goName) ?? []), name]);
+    };
+    for (const { name, pagination } of methods) {
+      const goName = this.toMethodName(name, namingContext);
+      declare(goName, name);
+      if (pagination !== null) {
+        declare(`${goName}${goAutoPagingSuffix}`, `${name} (auto-paging)`);
+      }
     }
     return [...namesByGoName]
       .filter(([, methodNames]) => methodNames.length > 1)
@@ -273,6 +283,45 @@ export class GoNamingService {
     namingContext: IGoNamingContext,
   ): string {
     return `WithEnvironment${this.toExportedName(environment.name, namingContext)}`;
+  }
+
+  /**
+   * Describes the option-package functions that take one Go name, which Go cannot declare twice: an
+   * environment's `WithEnvironment<Name>` and an option's `With<Option>` share package `option` on
+   * both surfaces. Only the environments the client writes are counted, so one whose URL holds a
+   * `{variable}` is left out, as `GoClientOptionsService` leaves it out.
+   *
+   * @param client - the client model.
+   * @param namingContext - the SDK model's casing and the Go surface.
+   * @returns one collision per shared name, described for example as `client functions environment
+   *   sandbox and option environment_sandbox, both written as WithEnvironmentSandbox`, with the
+   *   config key of what clashes.
+   */
+  listClientFunctionNameCollisions(
+    client: Pick<IClientModel, 'environments' | 'options'>,
+    namingContext: IGoNamingContext,
+  ): IGoClientFunctionCollision[] {
+    const subjectsByGoName = new Map<string, string[]>();
+    const declare = (goName: string, subject: string): void => {
+      subjectsByGoName.set(goName, [...(subjectsByGoName.get(goName) ?? []), subject]);
+    };
+    for (const environment of client.environments.filter(isWrittenEnvironment)) {
+      declare(
+        this.toEnvironmentFunctionName(environment, namingContext),
+        `environment ${environment.name}`,
+      );
+    }
+    for (const option of client.options) {
+      declare(this.toOptionFunctionName(option, namingContext), `option ${option.name}`);
+    }
+    return [...subjectsByGoName]
+      .filter(([, subjects]) => subjects.length > 1)
+      .map(([goName, subjects]) => ({
+        description: `client functions ${subjects.join(' and ')}, both written as ${goName}`,
+        configKeyPath: subjects.every((subject) => subject.startsWith('environment '))
+          ? 'environments'
+          : 'client_settings.opts',
+      }));
   }
 
   /**

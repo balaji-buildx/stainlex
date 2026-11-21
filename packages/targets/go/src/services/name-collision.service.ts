@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
+import { goPagedMethodScopeNames } from '../constants/go-pagination.constant.js';
 import {
   goOptionsMemberName,
   goRootPackageScope,
@@ -84,6 +85,7 @@ export class NameCollisionService {
         .map((name) => ({ scope: goRootPackageScope, name, source: 'the client' })),
       ...this.listClientMemberNames(resources, context),
       ...this.parts.constantFileService.listDeclaredNames(context),
+      ...this.parts.paginationSchemeService.listDeclaredNames(context),
       ...resources.flatMap((resource) => this.listResourceNames(resource, context)),
       ...context.model.models
         .filter(({ resourcePath, excludedTargets }) => {
@@ -195,7 +197,10 @@ export class NameCollisionService {
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
     const hasParams = listParamsFields(method).length > 0;
     return [
-      ...goMethodScopeNames.map((name) => ({ scope, name, source: 'the method' })),
+      ...[
+        ...goMethodScopeNames,
+        ...(method.pagination === null ? [] : goPagedMethodScopeNames),
+      ].map((name) => ({ scope, name, source: 'the method' })),
       ...(hasResult ? [{ scope, name: 'res', source: 'the method' }] : []),
       ...listPathArguments(method).map(({ name, wireName }) => ({
         scope,
