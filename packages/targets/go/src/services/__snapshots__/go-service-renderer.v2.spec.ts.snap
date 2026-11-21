@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the v2 services (M5b task 450) > writes the notes services as snapshotted; the SDK builds and sends each request as written > note.go 1`] = `
+exports[`the v2 services (M5b task 450) > writes header params as snapshotted; the SDK builds and sends each header item once > note.go 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
 package noteco
@@ -44,21 +44,30 @@ func NewNoteService(opts ...option.RequestOption) (r NoteService) {
 	return
 }
 
-func (r *NoteService) New(ctx context.Context, body NoteNewParams, opts ...option.RequestOption) (res *Note, err error) {
+func (r *NoteService) New(ctx context.Context, params NoteNewParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
 	opts = slices.Concat(r.Options, opts)
 	path := "notes"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
 	return res, err
 }
 
-func (r *NoteService) Search(ctx context.Context, query NoteSearchParams, opts ...option.RequestOption) (res *Note, err error) {
+func (r *NoteService) Search(ctx context.Context, params NoteSearchParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
 	opts = slices.Concat(r.Options, opts)
 	path := "notes"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, params, &res, opts...)
 	return res, err
 }
 
-func (r *NoteService) Get(ctx context.Context, noteID string, opts ...option.RequestOption) (res *Note, err error) {
+func (r *NoteService) Get(ctx context.Context, noteID string, query NoteGetParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range query.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
 	opts = slices.Concat(r.Options, opts)
 	if noteID == "" {
 		err = errors.New("missing required note_id parameter")
@@ -69,7 +78,10 @@ func (r *NoteService) Get(ctx context.Context, noteID string, opts ...option.Req
 	return res, err
 }
 
-func (r *NoteService) Delete(ctx context.Context, noteID string, opts ...option.RequestOption) (res *Note, err error) {
+func (r *NoteService) Delete(ctx context.Context, noteID string, body NoteDeleteParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range body.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
 	opts = slices.Concat(r.Options, opts)
 	if noteID == "" {
 		err = errors.New("missing required note_id parameter")
@@ -80,18 +92,38 @@ func (r *NoteService) Delete(ctx context.Context, noteID string, opts ...option.
 	return res, err
 }
 
-func (r *NoteService) Upload(ctx context.Context, body NoteUploadParams, opts ...option.RequestOption) (res *Note, err error) {
+func (r *NoteService) Archive(ctx context.Context, noteID string, body NoteArchiveParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range body.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	if noteID == "" {
+		err = errors.New("missing required note_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("notes/%s/archive", noteID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Upload(ctx context.Context, params NoteUploadParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
 	opts = slices.Concat(r.Options, opts)
 	path := "notes/upload"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
 	return res, err
 }
 
 type Note struct {
 	ID string \`json:"id" api:"required"\`
+	// A feature.
+	Feature Feature \`json:"feature" api:"required"\`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ID          respjson.Field
+		Feature     respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} \`json:"-"\`
@@ -104,7 +136,7 @@ func (r *Note) UnmarshalJSON(data []byte) error {
 }
 
 // A feature.
-type Feature string
+type Feature = string
 
 const (
 	FeatureAlpha Feature = "alpha"
@@ -112,9 +144,12 @@ const (
 )
 
 type NoteNewParams struct {
-	Title string \`json:"title" api:"required"\`
+	Feature Feature \`json:"feature,omitzero" api:"required"\`
+	Title   string  \`json:"title" api:"required"\`
 	// Any of "red", "blue".
 	Labels []string \`json:"labels,omitzero"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
 	paramObj
 }
 
@@ -128,6 +163,8 @@ func (r *NoteNewParams) UnmarshalJSON(data []byte) error {
 
 type NoteSearchParams struct {
 	Limit param.Opt[int64] \`query:"limit,omitzero" json:"-"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
 	paramObj
 }
 
@@ -139,8 +176,28 @@ func (r NoteSearchParams) URLQuery() (v url.Values, err error) {
 	})
 }
 
+type NoteGetParams struct {
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+type NoteDeleteParams struct {
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+type NoteArchiveParams struct {
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
 type NoteUploadParams struct {
 	File io.Reader \`json:"file,omitzero" api:"required" format:"binary"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
 	paramObj
 }
 

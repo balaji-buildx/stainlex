@@ -8,6 +8,7 @@ import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoResourceFileService } from './go-resource-file.service.js';
 import type { GoSourceService } from './go-source.service.js';
+import type { GoTypeService } from './go-type.service.js';
 
 /** An exported type declaration at the top level: `type Name ...`. */
 const typeDeclarationPattern = /^type ([A-Z]\w*) /;
@@ -17,6 +18,10 @@ const constantDeclarationPattern = /^\t([A-Z]\w*)\s+\S+\s+= "(.*)"$/;
 
 /** The generated sentence a params struct's comment holds beside the model's description. */
 const generatedRequiredPattern = /^\/\/ The propert(?:y|ies) /;
+
+/** Why a `$shared` open enum is refused, in the diagnostic that names it. */
+const sharedOpenEnumReason =
+  'a shared open enum (no pin in A@80df704 or H@8dd4897: both open enums are root models, and neither SDK has one in shared/ or aliases.go)';
 
 /** The private aliases of the param embeds, which the package declares before its models (H:shared/shared.go:13-17@8dd4897). */
 const embedAliasDeclarations: readonly string[] = [
@@ -44,16 +49,19 @@ const embedAliasDeclarations: readonly string[] = [
  *   internal type.` (H:aliases.go:22-26,34-35@8dd4897); that an object's description is kept the
  *   same way is UNCONFIRMED, as no pinned shared object has one.
  * - A `$shared` model that uses a model of a resource is refused (`GoShapeFinderService`): package
- *   `shared` cannot import the root package.
+ *   `shared` cannot import the root package. So is a `$shared` open enum: no pin shows one, and its
+ *   alias in `aliases.go` could not carry the constants' `Deprecated:` comments.
  */
 export class SharedFileService {
   /**
    * @param goResourceFileService - writes each model's declarations and imports.
    * @param goSourceService - lays out the imports as gofmt does.
+   * @param goTypeService - recognises a shared open enum.
    */
   constructor(
     private readonly goResourceFileService: GoResourceFileService,
     private readonly goSourceService: GoSourceService,
+    private readonly goTypeService: GoTypeService,
   ) {}
 
   /**
@@ -73,7 +81,7 @@ export class SharedFileService {
    * top-level resource's file, refused for a union variant that is a shared model (Go cannot define
    * the union's marker method on a type of package `shared`); a `$shared` model on v2 in
    * `shared/shared.go`, refused for each model it uses that is not shared (package `shared` cannot
-   * import the root package).
+   * import the root package) and when it is an open enum (no pin).
    *
    * @param definition - a declared model.
    * @param resources - the SDK's resources.
@@ -86,9 +94,14 @@ export class SharedFileService {
     context: IGoTypeContext,
   ): string[] {
     if (isSharedModel(definition) && context.namingContext.surface === GoSurface.v2) {
-      return this.listUnsharedModelUses(definition, context).map(
-        (name) => `uses the model ${name}, which is not shared`,
-      );
+      return [
+        ...(this.goTypeService.toOpenEnum(definition, context) === null
+          ? []
+          : [sharedOpenEnumReason]),
+        ...this.listUnsharedModelUses(definition, context).map(
+          (name) => `uses the model ${name}, which is not shared`,
+        ),
+      ];
     }
     const [resourceName, ...rest] = definition.resourcePath;
     const isInWrittenResource =

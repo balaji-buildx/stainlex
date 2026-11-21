@@ -20,6 +20,7 @@ import { createGoModule } from '../go.module.js';
 import { GoNamingService } from './go-naming.service.js';
 import { GoSourceService } from './go-source.service.js';
 import { GoTypeService } from './go-type.service.js';
+import { ParamHeaderService } from './param-header.service.js';
 import { ParamStructService } from './param-struct.service.js';
 import { ParamTypeService } from './param-type.service.js';
 import { ResponseStructService } from './response-struct.service.js';
@@ -285,7 +286,11 @@ describe('the v2 params (M5b task 449)', () => {
     const goSourceService = new GoSourceService();
     const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
     const paramStructService = new ParamStructService({
-      paramTypeService: new ParamTypeService(responseTypeService, goTypeService),
+      paramTypeService: new ParamTypeService(
+        responseTypeService,
+        goTypeService,
+        new ParamHeaderService(responseTypeService, goTypeService),
+      ),
       responseTypeService,
       responseStructService: new ResponseStructService(
         responseTypeService,

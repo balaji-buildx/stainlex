@@ -26,6 +26,7 @@ import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
+import { ParamHeaderService } from './services/param-header.service.js';
 import { SharedFileService } from './services/shared-file.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
 import { ParamTypeService } from './services/param-type.service.js';
@@ -120,7 +121,11 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     goSourceService,
   );
-  const paramTypeService = new ParamTypeService(responseTypeService, goTypeService);
+  const paramTypeService = new ParamTypeService(
+    responseTypeService,
+    goTypeService,
+    new ParamHeaderService(responseTypeService, goTypeService),
+  );
   const paramStructService = new ParamStructService({
     paramTypeService,
     responseTypeService,
@@ -170,7 +175,11 @@ function createSharedFileServices(
   shared: IGoSharedServices,
   goResourceFileService: GoResourceFileService,
 ): Pick<IGoShapeFinderParts, 'sharedFileService' | 'nameCollisionService'> {
-  const sharedFileService = new SharedFileService(goResourceFileService, shared.goSourceService);
+  const sharedFileService = new SharedFileService(
+    goResourceFileService,
+    shared.goSourceService,
+    shared.goTypeService,
+  );
   return {
     sharedFileService,
     nameCollisionService: new NameCollisionService({ ...shared, sharedFileService }),

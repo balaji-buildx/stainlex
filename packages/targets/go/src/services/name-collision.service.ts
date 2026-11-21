@@ -229,17 +229,31 @@ export class NameCollisionService {
 
   /** A declared model's names, by what it is written as. */
   private listModelNames(definition: IModelDefinition, context: IGoTypeContext): IGoDeclaredName[] {
-    const { responseTypeService, responseStructService, unionService } = this.parts;
+    const { responseTypeService } = this.parts;
     const kind = responseTypeService.toModelKind(definition, context);
+    return kind === GoModelKind.object
+      ? this.listObjectModelNames(definition, context)
+      : this.listNonObjectModelNames(definition, kind, context);
+  }
+
+  /** An enum's, open enum's or union's names; none for a model v2 does not write. */
+  private listNonObjectModelNames(
+    definition: IModelDefinition,
+    kind: GoModelKind | null,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const { responseStructService, unionService } = this.parts;
     const type = definition.nonObjectType;
     const source = `model ${definition.name}`;
+    if (kind === GoModelKind.openEnum) {
+      return responseStructService.listOpenEnumNames(definition, context, source);
+    }
     if (kind === GoModelKind.enum && type?.kind === TypeReferenceKind.enum) {
       return responseStructService.listEnumNames(definition.name, type, context, source);
     }
-    if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
-      return unionService.listUnionNames(`${definition.name}Union`, type, context, source);
-    }
-    return kind === GoModelKind.object ? this.listObjectModelNames(definition, context) : [];
+    return kind === GoModelKind.union && type?.kind === TypeReferenceKind.union
+      ? unionService.listUnionNames(`${definition.name}Union`, type, context, source)
+      : [];
   }
 
   /** An object model's response struct and params form names, by the sides that use it. */
