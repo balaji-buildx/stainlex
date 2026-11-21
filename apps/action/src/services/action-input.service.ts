@@ -151,7 +151,7 @@ export class ActionInputService {
    * that runs the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the
    * REST API's base URL from `GITHUB_API_URL` when it is set, and the `preview_comment_author`
    * input, else `previewCommentAuthor`, as the one author whose marked comment counts. The one place
-   * sync, comment and push mode read them.
+   * sync, comment, push and release mode read them.
    *
    * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
    * @param inputs - the inputs read by {@link readInputs}.

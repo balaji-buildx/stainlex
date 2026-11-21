@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   cpSync,
   existsSync,
@@ -75,6 +76,8 @@ class TestSkippingCore implements Pick<IStainlexCore, 'build' | 'diff'> {
   readonly cloneStatesBeforeDiff: string[] = [];
   /** Each clone's state just after a diff, in the same order. */
   readonly cloneStatesAfterDiff: string[] = [];
+  /** The SDK revision each diff's baseline compile check looked at, in the order they ran. */
+  readonly baselineRevisions: Array<string | null> = [];
 
   private readonly core = createStainlexCore({
     clock: { now: () => new Date(0) },
@@ -95,6 +98,7 @@ class TestSkippingCore implements Pick<IStainlexCore, 'build' | 'diff'> {
     this.cloneStatesBeforeDiff.push(...clonePaths.map((path) => this.readCloneState(path)));
     const outcome = await this.core.diff(request);
     this.cloneStatesAfterDiff.push(...clonePaths.map((path) => this.readCloneState(path)));
+    this.baselineRevisions.push(...outcome.baselines.map((baseline) => baseline.baselineRevision));
     return outcome;
   }
 }
@@ -170,9 +174,13 @@ describe('the action merge mode', () => {
 
   /**
    * A clone's state as text: every ref, the worktrees, the working tree's status with ignored
-   * files, `HEAD` and the stashes, so any write a baseline check made would change it.
+   * files, `HEAD`, the stashes and a hash of `.git/index`, so any write a baseline check made would
+   * change it, a staged change the status could miss included.
    */
   function readCloneState(clonePath: string): string {
+    const indexHash = createHash('sha256')
+      .update(readFileSync(join(clonePath, '.git', 'index')))
+      .digest('hex');
     return [
       ['for-each-ref', '--format=%(refname) %(objectname)'],
       ['worktree', 'list', '--porcelain'],
@@ -182,6 +190,7 @@ describe('the action merge mode', () => {
       ['stash', 'list'],
     ]
       .map((args) => git(clonePath, args))
+      .concat(indexHash)
       .join('\n---\n');
   }
 
@@ -312,7 +321,7 @@ describe('the action merge mode', () => {
       readStainlexTrailers('next').filter((line) => line.startsWith(generatedCommitTrailerKey)),
     ).toEqual([`${generatedCommitTrailerKey}: ${generated}`]);
     expect(git(remote, ['ls-tree', '--name-only', 'next', '--', 'custom.ts'])).toBe('custom.ts');
-  });
+  }, 60_000);
 
   // The computed message builds both diff sides and compiles the clone's baseline before the
   // integrating build, about 25 s alone: over the project's 30 s limit when the machine is busy.
@@ -324,6 +333,7 @@ describe('the action merge mode', () => {
 
     expect(core.cloneStatesBeforeDiff).toHaveLength(1);
     expect(core.cloneStatesAfterDiff).toEqual(core.cloneStatesBeforeDiff);
+    expect(core.baselineRevisions).toEqual([git(clone, ['rev-parse', 'main'])]);
 
     expect(reporter.stdout + reporter.stderr).toContain('Action/CommitMessageUnreadable');
     expect(git(remote, ['log', '-1', '--format=%s', 'generated'])).toBe('feat(api): api update');
