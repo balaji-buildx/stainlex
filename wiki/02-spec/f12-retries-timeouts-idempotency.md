@@ -228,3 +228,5 @@ read from D79 / M2-Q14).
   header changed. `f12-acceptance-6` now expects no header on that call.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass as the conformance scenarios `f12-acceptance-1` to `-6` (`retries`, `idempotency` and `timeouts` rows), in the M2b and M2c proof runs. Nothing the page owns is open.
+
+**Note 2026-11-22** (M5c Go task 458, contract 7). A Go client with `client_settings.idempotency.header` gets `option.WithGeneratedIdempotencyKey()` in `DefaultClientOptions`: every request but a `GET` that has no such header gets `stainless-go-retry-<uuid4>`, made once per call and kept by every retry; a header the caller sets is never replaced. No pinned Go SDK shows a client-made key (UNCONFIRMED, as is the `go` prefix and the new public name). See [Go output observed, part 8](../03-stainless-reference/go-output-observed-v1-8.md).

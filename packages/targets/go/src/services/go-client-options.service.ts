@@ -1,10 +1,12 @@
 import {
+  type IClientModel,
   type IClientOptionModel,
   type IEnvironmentModel,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { GoCredentialOptionService } from './go-credential-option.service.js';
 import type { GoNamingService } from './go-naming.service.js';
 
 /**
@@ -20,23 +22,23 @@ import type { GoNamingService } from './go-naming.service.js';
  *   L:client.go:63@008aeaf). An environment whose URL holds a `{variable}` is not written, as no pin
  *   shows how the variable is filled (`GoBehaviourWarningService` warns of it); the first one is
  *   refused by `GoShapeFinderService`.
- * - A bearer option stores its value and sets `authorization` (H:option/requestoption.go:270-275@8dd4897;
- *   A:option/requestoption.go:279-285@80df704).
- * - An option with no security scheme only stores its value, as a `PreRequestOptionFunc`
+ * - A credential option does what its scheme says (`GoCredentialOptionService`). An option with no
+ *   security scheme only stores its value, as a `PreRequestOptionFunc`
  *   (L:option/requestoption.go:284-291@008aeaf). The cause of the wrapper is UNCONFIRMED: it may be
  *   that the option has no scheme (L's `webhook_secret`; lithic-python's `auth_headers` sends only
  *   `api_key`, lithic-python _client.py:450-452), or that the option is read outside a request
  *   (L webhook.go:51 reads its options through `PreRequestOptions`; O's `WithAPIKey`, a query-key
- *   scheme, is also a `PreRequestOptionFunc`, O:option/requestoption.go:268-280). Task 458 must not
- *   build on the first reading alone.
- * - A credential of any other scheme kind stores its value and sends nothing: how it is sent is
- *   task 458's, and `GoBehaviourWarningService` warns of it.
+ *   scheme, is also a `PreRequestOptionFunc`, O:option/requestoption.go:269-281@f279718).
  */
 export class GoClientOptionsService {
   /**
    * @param goNamingService - names the options' fields and functions.
+   * @param goCredentialOptionService - writes what a credential option sends.
    */
-  constructor(private readonly goNamingService: GoNamingService) {}
+  constructor(
+    private readonly goNamingService: GoNamingService,
+    private readonly goCredentialOptionService: GoCredentialOptionService,
+  ) {}
 
   /**
    * Writes every environment's function, then every option's.
@@ -54,6 +56,52 @@ export class GoClientOptionsService {
       ...client.options.map((option) => this.buildOptionFunction(option, context)),
     ];
     return blocks.map((block) => block.join('\n')).join('\n\n');
+  }
+
+  /**
+   * Types the `RequestConfig` field of each client option.
+   *
+   * @param client - the client model.
+   * @returns the Go types, in option order.
+   */
+  listConfigFieldTypes(client: IClientModel): string[] {
+    return client.options.map((option) =>
+      this.goCredentialOptionService.toConfigFieldType(option, client),
+    );
+  }
+
+  /**
+   * Names the optional option-package files the SDK needs: `oauth.go` when a scheme fetches an
+   * OAuth2 client-credentials token, `idempotency.go` when the client has an idempotency header.
+   *
+   * @param context - the SDK.
+   * @returns the file names, `oauth.go` first.
+   */
+  listOptionalFileNames(context: IGoSdkContext): string[] {
+    const { client } = context.model;
+    const isOAuth = client.securitySchemes.some(
+      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
+    );
+    return [
+      ...(isOAuth ? ['oauth.go'] : []),
+      ...(client.idempotencyHeader === null ? [] : ['idempotency.go']),
+    ];
+  }
+
+  /**
+   * The slot texts of the optional files.
+   *
+   * @param context - the SDK.
+   * @returns `idempotency-header`: the constant naming the idempotency header, or an empty text.
+   */
+  buildOptionalSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
+    const header = context.model.client.idempotencyHeader;
+    return new Map([
+      [
+        'idempotency-header',
+        header === null ? '' : `const idempotencyHeader = ${JSON.stringify(header)}`,
+      ],
+    ]);
   }
 
   /** One environment's `WithEnvironment<Name>` function (H:option/requestoption.go:262-266@8dd4897). */
@@ -81,22 +129,16 @@ export class GoClientOptionsService {
   /** One client option's `With<Option>` function. */
   private buildOptionFunction(option: IClientOptionModel, context: IGoSdkContext): string[] {
     const { client } = context.model;
-    const { namingContext } = context;
-    const fieldName = this.goNamingService.toExportedName(option.name, namingContext);
-    const functionName = this.goNamingService.toOptionFunctionName(option, namingContext);
-    const scheme = client.securitySchemes.find(({ name }) => name === option.securitySchemeName);
-    const isBearer = scheme?.kind === SecuritySchemeKind.bearer;
-    const wrapper = scheme === undefined ? 'PreRequestOptionFunc' : 'RequestOptionFunc';
-    const keyword = scheme?.authKeyword ?? 'Bearer';
+    const functionName = this.goNamingService.toOptionFunctionName(option, context.namingContext);
+    const prelude = this.goCredentialOptionService.buildOptionPrelude(option, client);
+    const wrapper = this.goCredentialOptionService.toWrapperName(option, client);
     return [
       `// ${functionName} returns a RequestOption that sets the client setting "${option.name}".`,
       `func ${functionName}(value string) RequestOption {`,
-      `\treturn requestconfig.${wrapper}(func(r *requestconfig.RequestConfig) error {`,
-      `\t\tr.${fieldName} = value`,
-      isBearer
-        ? `\t\treturn r.Apply(WithHeader("authorization", fmt.Sprintf("${keyword} %s", r.${fieldName})))`
-        : '\t\treturn nil',
-      '\t})',
+      ...(prelude === null ? [] : [prelude]),
+      `	return requestconfig.${wrapper}(func(r *requestconfig.RequestConfig) error {`,
+      ...this.goCredentialOptionService.buildOptionBody(option, context),
+      '	})',
       '}',
     ];
   }

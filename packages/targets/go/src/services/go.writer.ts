@@ -99,6 +99,11 @@ export class GoWriter implements ITargetWriter {
       goClientFileService.buildAliasesFile(sdk, sharedAliases),
       ...typeFiles,
       ...(sharedFile === null ? [] : [sharedFile]),
+      ...goRuntimeFilesService.listOptionalFiles(
+        sdk,
+        goClientFileService.listOptionalFileNames(sdk),
+        goClientFileService.buildOptionalSlots(sdk),
+      ),
       ...goRuntimeFilesService.listFiles(sdk, goClientFileService.buildSlots(sdk)),
     ]);
   }

@@ -1,3 +1,4 @@
+import type { GoSecuritySchemeShapeService } from '../services/go-security-scheme-shape.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
 import type { NameCollisionService } from '../services/name-collision.service.js';
@@ -26,6 +27,8 @@ export interface IGoShapeFinderParts {
   nameCollisionService: NameCollisionService;
   /** Names each client option's field and each params type. */
   goNamingService: GoNamingService;
+  /** Refuses the security schemes whose credential the writer cannot send. */
+  goSecuritySchemeShapeService: GoSecuritySchemeShapeService;
   /** Says whether the module path resolves. */
   modulePathService: ModulePathService;
   /** Selects the surface. */

@@ -165,6 +165,7 @@ export class GoClientFileService {
     const optionFieldNames = client.options.map((option) =>
       this.goNamingService.toExportedName(option.name, namingContext),
     );
+    const optionFieldTypes = this.goClientOptionsService.listConfigFieldTypes(client);
     return new Map([
       ...goSurfaceTemplateSlots[namingContext.surface],
       ['client', this.buildClientSlot(context)],
@@ -174,7 +175,7 @@ export class GoClientFileService {
           this.goSourceService.alignColumns(
             [
               ...requestConfigSlotFields.map(({ name, type }) => [name, type]),
-              ...optionFieldNames.map((name) => [name, 'string']),
+              ...optionFieldNames.map((name, index) => [name, optionFieldTypes[index] ?? 'string']),
             ],
             '\t',
           ),
@@ -191,6 +192,26 @@ export class GoClientFileService {
       ],
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
     ]);
+  }
+
+  /**
+   * Names the optional option-package files the SDK needs (`GoClientOptionsService`).
+   *
+   * @param context - the SDK.
+   * @returns the file names.
+   */
+  listOptionalFileNames(context: IGoSdkContext): string[] {
+    return this.goClientOptionsService.listOptionalFileNames(context);
+  }
+
+  /**
+   * The slot texts of the optional option-package files (`GoClientOptionsService`).
+   *
+   * @param context - the SDK.
+   * @returns the text of each slot by name.
+   */
+  buildOptionalSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
+    return this.goClientOptionsService.buildOptionalSlots(context);
   }
 
   /**
@@ -254,9 +275,10 @@ export class GoClientFileService {
     ]);
   }
 
-  /** The options `DefaultClientOptions` starts from: the HTTP client, then the first environment. */
+  /** The options `DefaultClientOptions` starts from: the HTTP client, the first environment, the idempotency key. */
   private buildDefaultOptions(context: IGoSdkContext): string[] {
-    const [firstEnvironment] = context.model.client.environments;
+    const { environments, idempotencyHeader } = context.model.client;
+    const [firstEnvironment] = environments;
     return [
       'option.WithHTTPClient(defaultHTTPClient())',
       ...(firstEnvironment === undefined
@@ -264,6 +286,7 @@ export class GoClientFileService {
         : [
             `option.${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, context.namingContext)}()`,
           ]),
+      ...(idempotencyHeader === null ? [] : ['option.WithGeneratedIdempotencyKey()']),
     ];
   }
 

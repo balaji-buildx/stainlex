@@ -7,10 +7,12 @@ import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
 import { GoBehaviourWarningService } from './services/go-behaviour-warning.service.js';
 import { GoClientFileService } from './services/go-client-file.service.js';
 import { GoClientOptionsService } from './services/go-client-options.service.js';
+import { GoCredentialOptionService } from './services/go-credential-option.service.js';
 import { GoNamingService } from './services/go-naming.service.js';
 import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
+import { GoSecuritySchemeShapeService } from './services/go-security-scheme-shape.service.js';
 import { GoShapeFinderService } from './services/go-shape-finder.service.js';
 import { GoSourceRenderer } from './services/go-source-renderer.service.js';
 import { GoSourceService } from './services/go-source.service.js';
@@ -72,6 +74,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       nameCollisionService,
       sharedFileService,
       goNamingService,
+      goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
       modulePathService,
       surfaceSelectionService,
     }),
@@ -112,6 +115,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const goTypeService = new GoTypeService(goNamingService);
   const goSourceService = new GoSourceService();
   const goSourceRenderer = new GoSourceRenderer(goSourceService);
+  const goCredentialOptionService = new GoCredentialOptionService(goNamingService);
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
   const responseStructService = new ResponseStructService(
@@ -142,7 +146,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
       goNamingService,
       goSourceService,
       goSourceRenderer,
-      new GoClientOptionsService(goNamingService),
+      new GoClientOptionsService(goNamingService, goCredentialOptionService),
     ),
     goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
   };

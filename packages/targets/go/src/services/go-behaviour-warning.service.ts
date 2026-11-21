@@ -7,7 +7,6 @@ import {
   type ISdkModel,
   ModelWireUse,
   retryDefaults,
-  SecuritySchemeKind,
   timeoutDefaultMs,
   type TypeReference,
   TypeReferenceKind,
@@ -38,7 +37,7 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
  *
  * @remarks
  * Each is a behaviour of a request the SDK sends, not part of its API: an option's transport,
- * default and server variable, an environment URL with a server variable, a credential of a non-bearer scheme (task 458), the idempotency header, default
+ * default and server variable, an environment URL with a server variable, default
  * headers, request defaults, a non-default timeout or retry policy, omitted Stainless headers, and
  * deprecations. How a Go SDK writes each is F23's M5 work. The Go runtime's own defaults already match
  * F12's retry policy (H:internal/requestconfig/requestconfig.go@8dd4897) and Go sets no timeout
@@ -147,11 +146,10 @@ export class GoBehaviourWarningService {
   /** The client's options, environments, headers and request policy. */
   private listClientWarnings(client: IClientModel): ITargetWarning[] {
     const descriptions = [
-      ...client.options.flatMap((option) => this.describeOptionBehaviours(option, client)),
+      ...client.options.flatMap((option) => this.describeOptionBehaviours(option)),
       ...client.environments
         .filter(({ baseUrl }) => baseUrl.includes('{'))
         .map(({ name }) => `environment ${name} server variable`),
-      ...(client.idempotencyHeader === null ? [] : ['the idempotency header']),
       ...client.defaultHeaders.map(({ name }) => `default header ${name}`),
       ...(client.isStainlessHeadersOmitted ? ['omitted Stainless headers'] : []),
       ...(client.timeoutMs === timeoutDefaultMs ? [] : ['the configured timeout']),
@@ -161,13 +159,9 @@ export class GoBehaviourWarningService {
   }
 
   /** What an option does beyond holding a value: where it is sent, its default, its server variable. */
-  private describeOptionBehaviours(option: IClientOptionModel, client: IClientModel): string[] {
+  private describeOptionBehaviours(option: IClientOptionModel): string[] {
     const subject = `option ${option.name}`;
-    const scheme = client.securitySchemes.find(({ name }) => name === option.securitySchemeName);
     return [
-      ...(scheme === undefined || scheme.kind === SecuritySchemeKind.bearer
-        ? []
-        : [`${subject} credential of the ${scheme.kind} scheme (task 458)`]),
       ...(option.transport === null ? [] : [`${subject} sent in the ${option.transport.location}`]),
       ...(option.defaultValue === null ? [] : [`${subject} default`]),
       ...(option.serverVariable === null ? [] : [`${subject} server variable`]),

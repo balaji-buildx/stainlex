@@ -10,7 +10,6 @@ import {
   ParameterLocation,
   PrimitiveKind,
   RequestEncoding,
-  SecuritySchemeKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -158,13 +157,7 @@ export class GoShapeFinderService {
         .map(({ name }) =>
           this.toShape(`client option ${name} of a non-string type`, null, 'client_settings.opts'),
         ),
-      ...client.securitySchemes
-        .filter(
-          ({ kind, name }) => kind !== SecuritySchemeKind.bearer || !this.isBound(model, name),
-        )
-        .map(({ name, specPointer }) =>
-          this.toShape(`security scheme ${name}: only a bound bearer token`, specPointer, null),
-        ),
+      ...this.parts.goSecuritySchemeShapeService.listSchemeShapes(client),
       ...(client.isPerEndpointSecurity
         ? [this.toShape('per-endpoint security', null, 'settings.per_endpoint_security')]
         : []),
@@ -172,11 +165,6 @@ export class GoShapeFinderService {
         ? [this.toShape('a client without a fixed first environment', null, 'environments')]
         : []),
     ];
-  }
-
-  /** Whether a client option supplies a security scheme's credential. */
-  private isBound(model: ISdkModel, schemeName: string): boolean {
-    return model.client.options.some(({ securitySchemeName }) => securitySchemeName === schemeName);
   }
 
   /**

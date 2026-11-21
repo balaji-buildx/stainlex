@@ -157,7 +157,6 @@ describe('GoWriter on client-core (M4 task 326)', () => {
         'client: option region default',
         'client: option region server variable',
         'client: environment regional server variable',
-        'client: the idempotency header',
         'resource cards: default header X-Cards',
         'method cards.export: request defaults',
       ].map((behaviour) => ({
