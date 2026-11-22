@@ -150,6 +150,15 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - The AST merge runs from the published action. `web-tree-sitter.wasm` is shipped beside `dist/main.mjs`, and the grammar files under `dist/tree/merge-grammars/`, which `@stainlex/repo` finds from its own place in the bundle.
 - The action is released by `.github/workflows/release-action.yml`, run by hand with a tag. It builds `dist/` and pushes it as the root tree of a commit on the `action-dist` branch, whose parent is the previous release, and tags that commit. Nothing of `dist/` is committed on a source branch. Running it is the maintainer's step. Its `contents: write` push, `workflow_dispatch` inputs and bot identity are UNCONFIRMED.
 
+**Note (2026-11-22, M6 task 596 fix round 2, coordinator rulings).** This Note supersedes the fix round 1 Note on how the action installs its toolchain and how it is released.
+- The bundle ships the toolchain as an npm project, `dist/check-toolchain/`: a `package.json` and a `package-lock.json` derived offline from `pnpm-lock.yaml`. It covers every package, the transitive ones too, at the version and integrity stainlex is tested with. The action installs it with `npm ci --ignore-scripts`, so no install script runs. The closure's only install script is `@scarf/scarf`'s `postinstall`, a usage report, and no package needs one.
+- The install is atomic. npm writes into a sibling `<dir>.partial-<pid>`, which is removed on any failure and renamed into place only after npm exits 0. A directory is reused only when it holds `node_modules` and a `package-lock.json` byte-equal to the bundle's.
+- The generated workflows' install step, the fast path, also passes `--ignore-scripts`, but pins only the top-level packages; the action's own install pins all of them. That `npm ci` accepts lockfile entries with no `resolved` field is UNCONFIRMED.
+- `release-action.yml` runs only from `main`, with a `v`-prefixed tag that `git check-ref-format` accepts.
+  - A `contents: read` build job, with no stored credentials, uploads `dist/` as an artefact.
+  - A `contents: write` job that installs and builds nothing then commits that artefact and pushes the branch and the tag with `git push --atomic`.
+  - A fetch failure fails the run; only an absent branch or tag is tolerated, checked with `git ls-remote --exit-code`.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
