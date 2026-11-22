@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { ISurfaceBuild } from '../interfaces/i-surface-build.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
 import {
+  anthropicSurface,
   checklistItemNames,
   isaacusSurface,
   oneBusAwaySurface,
@@ -128,17 +129,9 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
     });
   });
 
-  describe.each(surfaceFixtures.filter(({ droppedResources }) => droppedResources === null))(
-    '$name, refused',
-    (fixture) => {
-      it('writes nothing, so every checklist item is notWritten with the ledger reasons', async () => {
-        const { files, refusals } = await requireBuild(fixture, false);
-
-        expect(files).toBeNull();
-        expect(refusals.length).toBeGreaterThan(0);
-      });
-    },
-  );
+  it('no checklist SDK is left refused: each one names the resources it drops, none since task 480', () => {
+    expect(surfaceFixtures.filter(({ droppedResources }) => droppedResources === null)).toEqual([]);
+  });
 
   describe('onebusaway, written whole (task 478 wrote its api_key)', () => {
     const fixture = oneBusAwaySurface;
@@ -157,6 +150,28 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
         for (const { path, line, text } of lines) {
           const written = files.get(`src/${fixture.packageName}/${path}`) ?? '';
           expect(listTrimmedLines(written), `${path}:${String(line)}@b90fe1f`).toContain(text);
+        }
+      },
+    );
+  });
+
+  describe('anthropic, written whole (task 480 wrote its inline aliases, union list params and map objects)', () => {
+    const fixture = anthropicSurface;
+
+    it('the whole config is written with no refusal', async () => {
+      const { refusals, files } = await requireBuild(fixture, false);
+
+      expect(refusals).toEqual([]);
+      expect(files).not.toBeNull();
+    });
+
+    it.each(fixture.checklist)(
+      '$item: each cited line of A @40155da is written',
+      async ({ lines }) => {
+        const files = await requireWrittenFiles(fixture);
+        for (const { path, line, text } of lines) {
+          const written = files.get(`src/${fixture.packageName}/${path}`) ?? '';
+          expect(listTrimmedLines(written), `${path}:${String(line)}@40155da`).toContain(text);
         }
       },
     );

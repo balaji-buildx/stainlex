@@ -1,13 +1,15 @@
-import type { IObjectTypeReference, IPropertyModel } from '@stainlex/sdk-model';
+import type { IObjectTypeReference, IPropertyModel, TypeReference } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { toNameClashRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
+import type { IPythonNameScope } from '../interfaces/i-python-name-scope.js';
 import type { IPythonNestedClasses } from '../interfaces/i-python-nested-classes.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
@@ -92,25 +94,63 @@ export class PythonClassService {
    * @returns the classes, after the objects they hold in a model and before them in a params type
    *   (`PythonAnnotationService.listNestedObjects`), with their `__all__` names in declaration-tree
    *   order.
+   * @throws UnwritableSdkModelException as `renderNestedTypes` does.
    */
   renderNestedClasses(
     fields: readonly IPythonField[],
     scope: IPythonTypeScope,
   ): IPythonNestedClasses {
+    return this.renderNestedTypes(
+      fields.map(({ type }) => type),
+      scope,
+    );
+  }
+
+  /**
+   * Writes the classes of the inline objects a set of types holds: a field's, or the type a model
+   * aliases (task 480). An object with properties and a map is a `…Typed` class and a `TypeAlias` of
+   * that class or a map under the object's own name, which `__all__` lists in place of the class
+   * (`A types/tool_param.py:12-30@40155da`; the `Typed` class, the alias and `__all__` corroborated by
+   * `A types/beta/beta_tool_param.py:11-27@40155da`). Between them, `set_pydantic_config` allows the
+   * class's extra keys: that line follows `A types/tool_param.py:28@40155da` alone, as A's beta twin of
+   * the same schema omits it, so when Stainless writes it is UNCONFIRMED. A model never reaches the
+   * shape, as `PythonAnnotationService` refuses it outside a params type. The objects are ordered as
+   * `PythonAnnotationService.listNestedObjects` orders them; a twin's parents-first order below a
+   * variant or field is UNCONFIRMED (an openai-python 2.54.0 lead, never evidence, shows children first).
+   *
+   * @param types - the types.
+   * @param scope - the side the classes are written for.
+   * @returns the classes, ordered as `renderNestedClasses` orders them.
+   * @throws UnwritableSdkModelException for a `…Typed` name another class of the module has, which
+   *   would replace it (P1; the writer's one clash check, `toNameClashRefusal`), or for an object
+   *   with properties and a map whose values hold an inline object of their own.
+   */
+  renderNestedTypes(
+    types: readonly TypeReference[],
+    scope: IPythonTypeScope,
+  ): IPythonNestedClasses {
     const isModelSide = scope.side === PythonTypeSide.model;
     const toObjects = (isChildrenFirst: boolean): IObjectTypeReference[] =>
-      fields.flatMap((field) =>
-        this.pythonAnnotationService.listNestedObjects(field.type, isChildrenFirst),
+      types.flatMap((type) =>
+        this.pythonAnnotationService.listNestedObjects(type, isChildrenFirst),
       );
-    const blocks = toObjects(isModelSide).map((object) =>
-      this.renderClass(
-        this.requireNestedName(object),
-        this.toDefaultBase(scope),
-        this.toFields(object.properties, scope.side),
-        scope,
-      ),
-    );
-    return { blocks, names: toObjects(false).map((object) => this.requireNestedName(object)) };
+    const objects = toObjects(isModelSide);
+    const names = toObjects(false).map((object) => this.requireNestedName(object));
+    const typedNameScope: IPythonNameScope = {
+      owner: 'types module',
+      memberNames: names,
+      isPrivateNameTaken: false,
+      isParameter: false,
+      paramsModuleName: null,
+    };
+    const clash = objects
+      .filter((object) => this.isTypedOrMap(object))
+      .map((object) => toNameClashRefusal(this.toTypedName(object), typedNameScope))
+      .find(({ isRefused }) => isRefused);
+    if (clash !== undefined) {
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, clash.reason);
+    }
+    return { blocks: objects.flatMap((object) => this.renderNestedObject(object, scope)), names };
   }
 
   /**
@@ -234,6 +274,52 @@ export class PythonClassService {
           imports: [pythonImports.required, ...typed.imports],
         }
       : { text: `${name}: ${typed.text}`, imports: typed.imports };
+  }
+
+  /** An inline object's statements: its class, or the three of an object with properties and a map. */
+  private renderNestedObject(
+    object: IObjectTypeReference,
+    scope: IPythonTypeScope,
+  ): IPythonCodeBlock[] {
+    const base = this.toDefaultBase(scope);
+    const fields = this.toFields(object.properties, scope.side);
+    const name = this.requireNestedName(object);
+    if (object.additionalProperties === null || !this.isTypedOrMap(object)) {
+      return [this.renderClass(name, base, fields, scope)];
+    }
+    if (
+      this.pythonAnnotationService.listNestedObjects(object.additionalProperties, false).length > 0
+    ) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        'an object with properties and a map of inline objects, whose alias would name a class declared after it',
+      );
+    }
+    const typedName = this.toTypedName(object);
+    const value = this.pythonAnnotationService.toAnnotation(object.additionalProperties, scope);
+    const { setPydanticConfig, typeAlias, union, dict } = pythonImports;
+    return [
+      this.renderClass(typedName, base, fields, scope),
+      {
+        lines: [`set_pydantic_config(${typedName}, {"extra": "allow"})`],
+        imports: [setPydanticConfig],
+      },
+      {
+        lines: [`${name}: TypeAlias = Union[${typedName}, Dict[str, ${value.text}]]`],
+        imports: [typeAlias, union, dict, ...value.imports],
+      },
+    ];
+  }
+
+  /** Says whether an inline object has both properties and a map of extra ones. */
+  private isTypedOrMap(object: IObjectTypeReference): boolean {
+    return object.properties.length > 0 && object.additionalProperties !== null;
+  }
+
+  /** The class name of an object with properties and a map: its own name and `Typed`. */
+  private toTypedName(object: IObjectTypeReference): string {
+    return `${this.requireNestedName(object)}Typed`;
   }
 
   /** The class name of an inline object `listNestedObjects` returned, which always has one. */
