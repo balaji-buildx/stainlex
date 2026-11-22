@@ -148,18 +148,13 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     responseStructService,
     paramStructService,
-    constantFileService: new ConstantFileService(
-      goSourceService,
-      goTypeService,
-      responseTypeService,
-    ),
-    goClientFileService: new GoClientFileService(
+    ...createFileWriterServices({
       goNamingService,
+      goTypeService,
       goSourceService,
       goSourceRenderer,
-      new GoClientOptionsService(goNamingService),
-    ),
-    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
+      responseTypeService,
+    }),
   };
   return {
     goNamingService,
@@ -172,6 +167,44 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     paginationSchemeService,
     paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     ...writers,
+  };
+}
+
+/**
+ * Builds the shared services that write whole files: the constants file, the client file and the
+ * runtime files.
+ *
+ * @param services - the shared namer, type mappers and source services the writers use.
+ * @returns the three file writers.
+ */
+function createFileWriterServices(
+  services: Pick<
+    IGoSharedServices,
+    | 'goNamingService'
+    | 'goTypeService'
+    | 'goSourceService'
+    | 'goSourceRenderer'
+    | 'responseTypeService'
+  >,
+): Pick<
+  IGoSharedServices,
+  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+> {
+  const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
+    services;
+  return {
+    constantFileService: new ConstantFileService(
+      goSourceService,
+      goTypeService,
+      responseTypeService,
+    ),
+    goClientFileService: new GoClientFileService(
+      goNamingService,
+      goSourceService,
+      goSourceRenderer,
+      new GoClientOptionsService(goNamingService),
+    ),
+    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
   };
 }
 
