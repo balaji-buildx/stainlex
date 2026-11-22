@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
 import type { IConformanceBuildVariant } from '../interfaces/i-conformance-build-variant.js';
+import type { IConformanceOverlayDefault } from '../interfaces/i-conformance-overlay-default.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IToolCommand } from '../interfaces/i-tool-command.js';
 
@@ -36,6 +37,14 @@ export interface IConformanceDriver {
    * it names a folder, `.fixtures/<target>-<name>/`.
    */
   readonly buildVariants: readonly IConformanceBuildVariant[];
+  /**
+   * A target key the runner gives a fixture that sets none of the keys the default stands in for,
+   * such as Go's module path; absent for a driver that needs none. Written beside the overlay's
+   * `package_name`, never over the fixture's own.
+   *
+   * @param fixture - the fixture's folder name.
+   */
+  readonly fixtureOverlayDefault?: (fixture: string) => IConformanceOverlayDefault;
   /**
    * The commands that prepare the driver with the fixture's SDK, run in order, once per fixture
    * build, in the fixture root, each on the executable its `toolchain` resolves to; the first that

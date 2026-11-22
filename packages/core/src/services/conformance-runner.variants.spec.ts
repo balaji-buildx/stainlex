@@ -291,4 +291,41 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
       targets: { fake: { output_path: '../../sdk-fake' } },
     });
   });
+
+  describe('the driver overlay default', () => {
+    const overlayDriver: IConformanceDriver = {
+      ...fakeDriver,
+      fixtureOverlayDefault: (fixture) => ({
+        keyPath: ['options', 'module'],
+        value: `example.invalid/${fixture}`,
+        unlessSet: [['module_path'], ['options', 'module']],
+      }),
+    };
+
+    it('is written when the fixture sets none of the keys it stands in for, before the variant options', async () => {
+      const driver: IConformanceDriver = {
+        ...overlayDriver,
+        buildVariants: [{ name: 'default', targetOptions: { enable_v2: true } }],
+      };
+      const { parts, recorded } = createParts(driver, [createLoadedScenario('smoke', 'basic')]);
+
+      await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+      expect(recorded.configs).toEqual([
+        '# basic\n\ntargets:\n  fake:\n    package_name: acme\n    options:\n      module: example.invalid/basic\n      enable_v2: true\n',
+      ]);
+    });
+
+    it("is not written over a fixture's own key", async () => {
+      const { parts, recorded } = createParts(overlayDriver, [
+        createLoadedScenario('smoke', 'own'),
+      ]);
+      const config = 'targets:\n  fake: { package_name: own, module_path: own.invalid/x }\n';
+      writeFileSync(join(parts.fixturesDirectory, 'own', 'stainless.yml'), config);
+
+      await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+      expect(recorded.configs).toEqual([config]);
+    });
+  });
 });

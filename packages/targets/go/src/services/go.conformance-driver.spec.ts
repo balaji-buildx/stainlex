@@ -81,6 +81,14 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it('gives a fixture a module path from its name, on a host that never resolves, unless it sets one', () => {
+    expect(goConformanceDriver.fixtureOverlayDefault('auth')).toEqual({
+      keyPath: ['options', 'go_module_path_override'],
+      value: 'stainlex.invalid/fixtures/auth',
+      unlessSet: [['module_path'], ['production_repo'], ['options', 'go_module_path_override']],
+    });
+  });
+
   it('builds each fixture as v1 and v2, compiled once offline into build/ and run as a built binary', () => {
     expect(goConformanceDriver.buildVariants).toEqual([
       { name: 'v1', targetOptions: {} },

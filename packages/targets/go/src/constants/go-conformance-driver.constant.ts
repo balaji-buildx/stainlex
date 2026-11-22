@@ -18,6 +18,13 @@ export const goSdkDirectoryName = 'sdk-go';
 /** The driver's own module path; it never ships, so it names no SDK. */
 export const goDriverModulePath = 'stainlex.invalid/conformance';
 
+/**
+ * The module path a conformance fixture's SDK gets when the fixture names none: this prefix and the
+ * fixture's name. The `.invalid` host (RFC 2606) never resolves, so it names no real host, and the
+ * path differs from {@link goDriverModulePath}, which replaces it.
+ */
+export const goFixtureModulePathPrefix = 'stainlex.invalid/fixtures/';
+
 /** The driver program the compile writes into `build/`, with Windows' extension there. */
 export const goDriverBinaryName = process.platform === 'win32' ? 'driver.exe' : 'driver';
 
