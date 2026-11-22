@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -162,16 +162,18 @@ function withPropertyType(
  *
  * @param path - the module below `src/openai/types/`.
  * @returns its text.
+ * @throws Error naming `pnpm reference:fetch` when the module is not cached: a pin is never skipped.
  */
 function readOpenAiTypesModule(path: string): string {
-  return readFileSync(
-    join(
-      repositoryRoot,
-      'test/reference/.cache/openai-python-2.53.0-source/src/openai/types',
-      path,
-    ),
-    'utf8',
+  const file = join(
+    repositoryRoot,
+    'test/reference/.cache/openai-python-2.53.0-source/src/openai/types',
+    path,
   );
+  if (!existsSync(file)) {
+    throw new Error(`${file} is not cached. Run pnpm reference:fetch once (it needs the network).`);
+  }
+  return readFileSync(file, 'utf8');
 }
 
 describe('task 480: inline-object aliases, union list params, and objects with properties and a map', () => {
