@@ -1,9 +1,12 @@
 import { type IModelDefinition, ModelWireUse, TypeReferenceKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, sharedResourceName } from '../constants/go-target.constant.js';
 import {
+  listParamsFields,
+  listRequestProperties,
   listResponseProperties,
+  listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -75,7 +78,7 @@ export class ConstantFileService {
   /**
    * @param goSourceService - aligns as gofmt does.
    * @param goTypeService - names the constant types.
-   * @param responseTypeService - says which declared models are written as response structs.
+   * @param responseTypeService - says which declared models are written as object models.
    */
   constructor(
     private readonly goSourceService: GoSourceService,
@@ -84,19 +87,28 @@ export class ConstantFileService {
   ) {}
 
   /**
-   * Lists every constant the SDK's response structs use: the string constant fields of each
-   * declared object model, in a written top-level resource, that responses use.
+   * Lists every constant the SDK's structs use: the string constant fields of each declared object
+   * model, in a written top-level resource, on its response struct and its params form, then of
+   * each written method's params (task 449).
    *
    * @param context - the SDK model and its naming.
-   * @returns each value once, in model and field order.
+   * @returns each value once, in model, then method, and field order.
    */
   listConstants(context: IGoTypeContext): IGoConstantType[] {
-    const resourceNames = listWrittenResources(context.model.resources).map(({ name }) => name);
+    const resources = listWrittenResources(context.model.resources);
+    const resourceNames = resources.map(({ name }) => name);
     const constants = new Map<string, IGoConstantType>();
-    const properties = context.model.models
-      .filter((definition) => this.isResponseStruct(definition, resourceNames, context))
-      .flatMap(({ properties: modelProperties }) => listResponseProperties(modelProperties));
-    for (const { type } of properties) {
+    const objectModels = context.model.models.filter((definition) =>
+      this.isWrittenObjectModel(definition, resourceNames, context),
+    );
+    const types = [
+      ...objectModels.flatMap(({ properties, wireUse }) => [
+        ...(wireUse === ModelWireUse.request ? [] : listResponseProperties(properties)),
+        ...(wireUse === ModelWireUse.response ? [] : listRequestProperties(properties)),
+      ]),
+      ...resources.flatMap(({ methods }) => listWrittenMethods(methods).flatMap(listParamsFields)),
+    ].map(({ type }) => type);
+    for (const type of types) {
       const typeName = this.goTypeService.toConstantTypeName(type, context.namingContext);
       if (typeName !== null && type.kind === TypeReferenceKind.constant) {
         constants.set(String(type.value), { value: String(type.value), typeName });
@@ -105,8 +117,8 @@ export class ConstantFileService {
     return [...constants.values()];
   }
 
-  /** Whether a declared model is written as a response struct of a written top-level resource. */
-  private isResponseStruct(
+  /** Whether a declared model is written as an object model of a written top-level resource. */
+  private isWrittenObjectModel(
     definition: IModelDefinition,
     resourceNames: readonly string[],
     context: IGoTypeContext,
@@ -115,9 +127,8 @@ export class ConstantFileService {
     return (
       rest.length === 0 &&
       resourceName !== undefined &&
-      resourceNames.includes(resourceName) &&
+      (resourceNames.includes(resourceName) || resourceName === sharedResourceName) &&
       !definition.excludedTargets.includes(goTarget) &&
-      definition.wireUse !== ModelWireUse.request &&
       this.responseTypeService.toModelKind(definition, context) === GoModelKind.object
     );
   }

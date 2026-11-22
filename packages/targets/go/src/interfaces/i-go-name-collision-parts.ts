@@ -1,8 +1,9 @@
 import type { ConstantFileService } from '../services/constant-file.service.js';
+import type { SharedFileService } from '../services/shared-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
-import type { GoTypeService } from '../services/go-type.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamStructService } from '../services/param-struct.service.js';
 import type { ResponseStructService } from '../services/response-struct.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
@@ -13,17 +14,15 @@ import type { UnionService } from '../services/union.service.js';
  * names of what it writes.
  */
 export interface IGoNameCollisionParts {
-  /** Names the services, their constructors and the method params structs. */
+  /** Names the services and their constructors. */
   goNamingService: GoNamingService;
-  /** Names the params forms. */
-  goTypeService: GoTypeService;
   /** Says what each declared model is written as. */
   responseTypeService: ResponseTypeService;
   /** Lists a response struct's and an enum's names. */
   responseStructService: ResponseStructService;
   /** Lists a union's names. */
   unionService: UnionService;
-  /** Lists a params struct's names. */
+  /** Builds the params structs and lists their names. */
   paramStructService: ParamStructService;
   /** Lists the constant package's names. */
   constantFileService: ConstantFileService;
@@ -31,4 +30,8 @@ export interface IGoNameCollisionParts {
   goRuntimeFilesService: GoRuntimeFilesService;
   /** Lists the root names `aliases.go` and the client declare. */
   goClientFileService: GoClientFileService;
+  /** Lists the `$shared` models and the root aliases of their types. */
+  sharedFileService: SharedFileService;
+  /** Lists the names the pagination package and paged methods declare. */
+  paginationSchemeService: PaginationSchemeService;
 }

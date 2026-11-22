@@ -21,7 +21,13 @@ export { MissingOutputPathException } from './exceptions/missing-output-path.exc
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
 export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exception.js';
-export { SpecFileNotFoundException } from '@stainlex/config';
+export { PythonRuntimeLegInvalidException } from './exceptions/python-runtime-leg-invalid.exception.js';
+export {
+  pydanticMajorVariable,
+  pythonVersionVariable,
+  resolvePythonRuntimeLeg,
+} from './constants/python-runtime-leg.constant.js';
+export { SpecFileNotFoundException, type ITargetOutputPath } from '@stainlex/config';
 export { MaturityRung, type IMaturityPosition } from '@stainlex/release';
 // The conformance report carries these, and `runConformance` throws `ScenarioInvalidException`, so its
 // callers need not import the conformance package.
@@ -40,6 +46,7 @@ export { CompatibilityVerdict, SurfaceChangeKind } from '@stainlex/surface';
 export type { ISdkModelDiff } from '@stainlex/sdk-model';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';
+export type { ICommitMessageSource } from './interfaces/i-commit-message-source.js';
 export type { ICheckCommandOutcome } from './interfaces/i-check-command-outcome.js';
 export type { ICheckCommandRequest } from './interfaces/i-check-command-request.js';
 export type { IAcknowledgedBreak } from './interfaces/i-acknowledged-break.js';
@@ -50,6 +57,7 @@ export type { IDiffChange } from './interfaces/i-diff-change.js';
 export type { IDiffJsonReport } from './interfaces/i-diff-json-report.js';
 export type { IDiffOutcome } from './interfaces/i-diff-outcome.js';
 export type { IReleaseStatusOutcome } from './interfaces/i-release-status-outcome.js';
+export type { IDiagnosticsDelta } from './interfaces/i-diagnostics-delta.js';
 export type { IDiffRequest } from './interfaces/i-diff-request.js';
 export type { IDiffTargetChanges } from './interfaces/i-diff-target-changes.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
@@ -59,6 +67,8 @@ export type { IMigrateOutcome } from './interfaces/i-migrate-outcome.js';
 export type { IMigrateExportCheckRequest } from './interfaces/i-migrate-export-check-request.js';
 export type { IMigrateRequest } from './interfaces/i-migrate-request.js';
 export type { IInitOutcome } from './interfaces/i-init-outcome.js';
+export type { IPreviewOutcome } from './interfaces/i-preview-outcome.js';
+export type { IPreviewRequest } from './interfaces/i-preview-request.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';
 export type { IRelativeWorkspace } from './interfaces/i-relative-workspace.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
@@ -69,6 +79,8 @@ export type { IWrittenTarget } from './interfaces/i-written-target.js';
 export { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 export { ChildProcessService } from './services/child-process.service.js';
 export { CryptoRandom } from './services/crypto.random.js';
+export { DiagnosticsDeltaService } from './services/diagnostics-delta.service.js';
+export { PreviewBaseNotFoundException } from './exceptions/preview-base-not-found.exception.js';
 export { DiffReportService } from './services/diff-report.service.js';
 export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';

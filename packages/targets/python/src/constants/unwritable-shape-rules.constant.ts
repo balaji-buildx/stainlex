@@ -12,12 +12,15 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import type { IPythonNameScope } from '../interfaces/i-python-name-scope.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
+import { bodyBoundNames } from './body-bound-names.constant.js';
 import { isJoinedHeaderList } from './header-parameters.constant.js';
 import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
+import { clientMemberNames, resourceMemberNames } from './python-keywords.constant.js';
 import { pythonSkeletonOwner, pythonTarget } from './python-target.constant.js';
 import { listWrittenWebhookMethods } from './webhook-method.constant.js';
 import { findScalarAnnotation } from './written-primitives.constant.js';
@@ -202,19 +205,142 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
 ];
 
 /**
+ * Where a method's name lands: its resource class, beside `with_raw_response`,
+ * `with_streaming_response` and the resource base's private members (`resourceMemberNames`).
+ */
+export const resourceClassNameScope: IPythonNameScope = {
+  owner: 'resource class',
+  memberNames: resourceMemberNames,
+  isPrivateNameTaken: true,
+  isParameter: false,
+  paramsModuleName: null,
+};
+
+/**
+ * Where a sub-resource's name lands: a property of its parent's resource class (and of its wrapper
+ * classes), and the parameter of its own wrapper classes' `__init__(self, <name>: ...)`
+ * (`ResourceWrapperService.renderWrapperClasses`).
+ */
+export const subresourceNameScope: IPythonNameScope = {
+  ...resourceClassNameScope,
+  isParameter: true,
+};
+
+/**
+ * Where a parameter's name lands: a generated method's signature, after its `self`.
+ *
+ * @param paramsModuleName - the module the method's body reads its params type from, such as
+ *   `card_create_params`, or `null` when it has none.
+ * @returns the scope.
+ */
+export function toParameterNameScope(paramsModuleName: string | null): IPythonNameScope {
+  return {
+    owner: 'method',
+    memberNames: [],
+    isPrivateNameTaken: false,
+    isParameter: true,
+    paramsModuleName,
+  };
+}
+
+/**
+ * Where a top-level resource's name lands: a property of the client classes, beside the client's
+ * members (`clientMemberNames`), its options and its private members, and the parameter of its own
+ * wrapper classes' `__init__`.
+ *
+ * @param optionNames - the client's option names, each an attribute of the client.
+ * @returns the scope.
+ */
+export function toClientNameScope(optionNames: readonly string[]): IPythonNameScope {
+  return {
+    owner: 'client',
+    memberNames: [...clientMemberNames, ...optionNames],
+    isPrivateNameTaken: true,
+    isParameter: true,
+    paramsModuleName: null,
+  };
+}
+
+/**
+ * The writer's one Python identifier-clash check, run on every name it emits at every resource
+ * level: each resource's property name (top-level or sub-resource, HTTP or webhooks), each method's
+ * name and each parameter's name. A name clashes when the class it lands on already has a member of
+ * that name, which one definition would silently replace (P1), or when it is `self`, which a
+ * parameter cannot take beside the method's own (`def __init__(self, self: ...)` does not parse). No
+ * pinned Python SDK shows either renamed, so both are refused (tasks 475 and 476 fix round 3). A
+ * name of any scope also clashes when it is one the generated module binds (`bodyBoundNames`), and a
+ * parameter when it is its method's params module (`IPythonNameScope.paramsModuleName`), which the
+ * name would shadow or be shadowed by (task 476-S).
+ *
+ * @param name - the name, as Python writes it.
+ * @param scope - where it lands.
+ * @returns the refusal check: the first clash, or not refused.
+ */
+export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefusalCheck {
+  const checks: readonly IRefusalCheck[] = [
+    {
+      isRefused: scope.isParameter && name === 'self',
+      reason: "the name self, which a generated method's first parameter already has",
+    },
+    {
+      isRefused: scope.memberNames.includes(name),
+      reason: `the name of the ${scope.owner} member ${name}`,
+    },
+    {
+      isRefused: scope.isPrivateNameTaken && name.startsWith('_'),
+      reason: `a leading underscore, which the ${scope.owner}'s private members take`,
+    },
+    {
+      isRefused: bodyBoundNames.includes(name),
+      reason: `the name ${name}, which the generated code already binds for an imported helper or local`,
+    },
+    {
+      isRefused: scope.paramsModuleName === name,
+      reason: `the name ${name}, which the generated method body already uses for its params module`,
+    },
+  ];
+  return checks.find(({ isRefused }) => isRefused) ?? { isRefused: false, reason: '' };
+}
+
+/**
  * The writer's refusal of a parameter's name, read as its argument is written
  * (`PythonLayoutService.listWrittenParameters`): a path or query parameter already cased, so only a
  * keyword is refused; a body field as it is, which must be a snake_case identifier, since no pinned
- * Python SDK shows a camelCase body field (UNCONFIRMED, task 476).
+ * Python SDK shows a camelCase body field (UNCONFIRMED, task 476). A writable name is then checked
+ * for a clash (`toNameClashRefusal`): `self`.
  *
  * @param parameter - the parameter, named as written.
+ * @param paramsModulePath - the dotted path of the method's params module, which its body reads by
+ *   the path's last segment, or `null` when it has none.
  * @returns the refusal check, refused for a name Python does not take.
  */
-export function toParameterNameRefusal(parameter: IParameterModel): IRefusalCheck {
-  return {
-    isRefused: !isWritablePythonName(parameter.name),
-    reason: 'a name that is no snake_case Python identifier',
-  };
+export function toParameterNameRefusal(
+  parameter: IParameterModel,
+  paramsModulePath: string | null,
+): IRefusalCheck {
+  if (!isWritablePythonName(parameter.name)) {
+    return { isRefused: true, reason: 'a name that is no snake_case Python identifier' };
+  }
+  return toNameClashRefusal(
+    parameter.name,
+    toParameterNameScope(paramsModulePath?.split('.').at(-1) ?? null),
+  );
+}
+
+/**
+ * Turns a subject's refusal checks into its shapes.
+ *
+ * @param subject - what the checks are about, and where.
+ * @param checks - the checks.
+ * @returns one shape per refused check, in order.
+ */
+export function toRefusedShapes(
+  subject: IShapeSubject,
+  checks: readonly IRefusalCheck[],
+): IUnwritableShape[] {
+  return checks
+    .filter(({ isRefused }) => isRefused)
+    .map(({ reason }) => toNotYetWrittenShape(subject, reason));
 }
 
 /**
@@ -265,12 +391,15 @@ const nameSeparatorPattern = /[.-]/;
  * @param parameter - the parameter, named as written.
  * @param isNameTaken - whether an earlier parameter is written under its name.
  * @param modelsByName - the written models, which a header list's item is looked up in.
+ * @param paramsModulePath - the dotted path of the method's params module, whose name the body
+ *   binds (`toParameterNameRefusal`), or `null` when it has none.
  * @returns the checks, in order.
  */
 export function listParameterRefusals(
   parameter: IParameterModel,
   isNameTaken: boolean,
   modelsByName: ReadonlyMap<string, IModelDefinition>,
+  paramsModulePath: string | null,
 ): readonly IRefusalCheck[] {
   const { location, isPositional } = parameter;
   const isPath = location === ParameterLocation.path;
@@ -280,7 +409,7 @@ export function listParameterRefusals(
     { isRefused: !isPath && !isKeyword && !isHeader, reason: `a ${location} parameter` },
     toPositionalRefusal(parameter),
     { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
-    toParameterNameRefusal(parameter),
+    toParameterNameRefusal(parameter, paramsModulePath),
     { isRefused: isNameTaken, reason: `the Python name ${parameter.name} of another parameter` },
     {
       isRefused: !isHeader && nameSeparatorPattern.test(parameter.wireName),

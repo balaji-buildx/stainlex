@@ -8,6 +8,7 @@ export {
 } from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
 export { executableSuffix } from './constants/executable-suffix.constant.js';
+export { goTarget } from './constants/go-target.constant.js';
 export {
   goGoldenToolchainVersion,
   goOfflineEnvironment,
@@ -29,6 +30,7 @@ export {
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
+export { typeNameCategory } from './constants/type-name-category.constant.js';
 export { testValueShapeOwner } from './constants/test-value-shape-owner.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
@@ -104,6 +106,7 @@ export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.j
 export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { FieldSelectionService } from './services/field-selection.service.js';
+export { ModelRenameService } from './services/model-rename.service.js';
 export { ObjectVariantService } from './services/object-variant.service.js';
 export { PatternCharacterService } from './services/pattern-character.service.js';
 export { PatternValueService } from './services/pattern-value.service.js';

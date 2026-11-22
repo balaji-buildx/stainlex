@@ -276,7 +276,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     ).toMatchSnapshot('client-core shared/constant/constants.go');
   });
 
-  it("writes serialisation's Item and its inline enum as snapshotted, and refuses its params shapes for 449 and 450", async () => {
+  it("writes serialisation's Item and its inline enum as snapshotted, and refuses the params shapes no pin shows", async () => {
     const fixtureDirectory = join(repositoryRoot, 'packages/conformance/fixtures/serialisation');
     const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
       'targets:\n',
@@ -308,14 +308,9 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method items.list: query parameter ids',
       'method items.list: query parameter filter',
-      'method items.list: query parameter active',
       'method items.list: query parameter since',
-      'method items.list: query parameter cursor',
-      'method items.list: query parameter limit',
-      'method items.count: query parameter limit',
       'method items.count_default: query parameter limit',
       'method items.trace: header parameter x-trace-id',
-      'method items.update: body parameter nickname',
     ]);
   });
 
@@ -336,16 +331,16 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
       'model Card: property events',
       'model Card: property either',
       'model Card: property version',
-      'model Event: not a plain object, a string enum or a discriminated union of object models used only in responses',
+      'model Event: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
       "the name CardOpened in package constant, declared by constant 'card_opened' and constant 'card.opened'",
       'the name CardOpened in the root package, declared by model Card property opened and model CardOpened',
     ]);
   });
 
-  it('refuses a params form that holds a type 449 writes, and the body field that uses it', async () => {
+  it('refuses a params form that holds a type v2 params do not write, and the body field that uses it', async () => {
     const refusedSpec = shapesSpec.replace(
       '        monthly: { type: integer }',
-      '        monthly: { type: integer }\n        note: { type: string, nullable: true }',
+      '        monthly: { type: integer }\n        note: { type: string, format: date-time, writeOnly: true }',
     );
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 

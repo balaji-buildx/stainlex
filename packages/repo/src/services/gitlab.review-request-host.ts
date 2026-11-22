@@ -170,6 +170,22 @@ export class GitlabReviewRequestHost implements IReviewRequestHost {
   }
 
   /**
+   * Reads the marked note back as it stands now (https://docs.gitlab.com/api/notes/, merge request
+   * notes: list).
+   *
+   * @inheritdoc
+   */
+  async findComment(id: string, marker: string): Promise<IReviewComment | null> {
+    const notesRoute = `${this.projectRoute}/merge_requests/${id}/notes`;
+    const found = await this.findMarkedNote(notesRoute, marker);
+    if (found === null) {
+      return null;
+    }
+    const body = found.body.slice(markerLine(marker).length).replace(/^\r?\n/, '');
+    return { id: String(found.id), marker, body };
+  }
+
+  /**
    * Looks up one user by name.
    *
    * @param username - the user name.

@@ -10,6 +10,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toNamingOverrideRefusals } from '../constants/naming-override-refusals.constant.js';
 import {
   findResponseAliasName,
   findResponseClassName,
@@ -48,8 +49,10 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   (`O types/current_time_retrieve_response.py:3-27@b90fe1f`), task 477.
  *
  * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
- * through `allOf`, a model with a map of additional properties, a model whose `x-stainless-naming`
- * overrides apply, and a model holding a `date` string, on both its sides (task 477).
+ * through `allOf`, a model with a map of additional properties, a model whose `python`
+ * `x-stainless-naming` override is not a writable `type_name` (`toNamingOverrideRefusals`, task 479),
+ * and a model holding a `date` string, on both its sides (task 477). A `type_name` is applied before
+ * this service sees the model (`PythonNamingOverrideService`).
  */
 export class ModelFileService {
   /**
@@ -329,7 +332,7 @@ export class ModelFileService {
         reason: 'a composition',
       },
       { isRefused: definition.additionalProperties !== null, reason: 'additional properties' },
-      { isRefused: definition.namingOverrides.length > 0, reason: 'naming overrides' },
+      ...toNamingOverrideRefusals(definition),
       {
         isRefused: this.listOwnTypes(definition).some((type) =>
           this.parts.pythonAnnotationService.holdsDate(type),

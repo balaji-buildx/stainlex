@@ -8,6 +8,7 @@ import (
 const queryStructTag = "query"
 const formatStructTag = "format"
 
+// parsedStructTag is what the `query` tag of a field says.
 type parsedStructTag struct {
 	name      string
 	omitempty bool
@@ -15,30 +16,28 @@ type parsedStructTag struct {
 	inline    bool
 }
 
-func parseQueryStructTag(field reflect.StructField) (tag parsedStructTag, ok bool) {
+// parseQueryStructTag reads a field's `query` tag: its name, then its options.
+func parseQueryStructTag(field reflect.StructField) (parsedStructTag, bool) {
 	raw, ok := field.Tag.Lookup(queryStructTag)
 	if !ok {
-		return tag, ok
+		return parsedStructTag{}, false
 	}
-	parts := strings.Split(raw, ",")
-	if len(parts) == 0 {
-		return tag, false
-	}
-	tag.name = parts[0]
-	for _, part := range parts[1:] {
-		switch part {
-		case "omitzero":
-			tag.omitzero = true
+	name, options, _ := strings.Cut(raw, ",")
+	tag := parsedStructTag{name: name}
+	for _, option := range strings.Split(options, ",") {
+		switch option {
 		case "omitempty":
 			tag.omitempty = true
+		case "omitzero":
+			tag.omitzero = true
 		case "inline":
 			tag.inline = true
 		}
 	}
-	return tag, ok
+	return tag, true
 }
 
-func parseFormatStructTag(field reflect.StructField) (format string, ok bool) {
-	format, ok = field.Tag.Lookup(formatStructTag)
-	return format, ok
+// parseFormatStructTag reads a field's `format` tag, such as `date`.
+func parseFormatStructTag(field reflect.StructField) (string, bool) {
+	return field.Tag.Lookup(formatStructTag)
 }

@@ -181,6 +181,17 @@ describe('GitlabReviewRequestHost notes', () => {
     expect(marked).toHaveLength(1);
     expect(marked[0]?.body).toBe(`<!-- ${marker} -->\nsecond`);
   });
+
+  it('reads a marked note back without the marker line, and null when there is none', async () => {
+    const opened = await host.openReviewRequest(draft);
+    expect(await host.findComment(opened.id, marker)).toBeNull();
+    await writePersonNote(1, 'a person wrote this');
+
+    const written = await host.upsertComment(opened.id, marker, 'first\nsecond line');
+
+    expect(await host.findComment(opened.id, marker)).toEqual(written);
+    expect(await host.findComment(opened.id, 'stainlex:other')).toBeNull();
+  });
 });
 
 describe('GitlabReviewRequestHost token', () => {

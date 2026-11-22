@@ -98,6 +98,7 @@ export class BuildService {
       model: run.model,
       suppressionRules: run.suppressionRules,
       pathScope: run.pathScope,
+      targets: run.loaded?.config?.targets ?? {},
     };
   }
 

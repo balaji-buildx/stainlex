@@ -1,7 +1,6 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
-  defaultReleaseBranch,
   generatedConflictBranch,
   integratedConflictBranch,
   nextBranch,
@@ -16,6 +15,7 @@ import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain
 import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
+import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
 import type { ConflictResolutionService } from './conflict-resolution.service.js';
 
 /**
@@ -30,12 +30,14 @@ import type { ConflictResolutionService } from './conflict-resolution.service.js
  * - a merged one resumes: the integrated branch fast-forwards to it, and once the invariant holds
  *   a `--push` run deletes both conflict branches, on `origin` and then here (ON-45);
  * - the queue is then cherry-picked in order. The AST merge settles a pick's unmerged files, all or
- *   none (tasks 560–563); the first conflict it does not settle stops the queue and opens a review;
+ *   none (tasks 560–563); the first conflict it does not settle stops the queue and opens a review.
+ *   Each merged pick is type-checked before it lands (570-V); one that breaks custom code stops
+ *   the queue and opens a review the same way;
  * - the invariant compares the custom code before and after the whole run. On a Fatal both local
  *   branches are reset, no review is opened, and nothing is pushed.
  *
  * Stainlex-own, UNCONFIRMED against Stainless: the integrated branch is `next` when the clone or
- * `origin` has one, else the release branch (`production_repo`'s `#branch`, else `main`); a review
+ * `origin` has one, else the release branch the caller resolved (F38's order); a review
  * still open under `--resume` fails the run.
  */
 export class IntegrationChainService {
@@ -53,15 +55,19 @@ export class IntegrationChainService {
    * `origin`'s copy when only that exists.
    *
    * @param clone - the target, its clone and its `production_repo`.
+   * @param releaseBranch - the target's release branch, as the caller resolved it from the config
+   *   (F38: `publish.release.branch`, then `production_repo`'s `#branch`, then `main`).
    * @returns the integrated branch's name: `next`, else the release branch. When neither exists
    *   (a new SDK), the release branch's name, and `integrate` starts it (ON-42).
    * @throws IntegrateRepoInvalidException when that branch is checked out, even unborn: moving or
    *   creating it would desync that checkout (P5). The message says to detach first.
    * @throws GitCommandFailedException when git cannot run.
    */
-  async prepareIntegratedBranch(clone: IProductionCloneRequest): Promise<string> {
-    const { outputPath, productionRepo } = clone;
-    const [, releaseBranch = defaultReleaseBranch] = (productionRepo ?? '').split('#');
+  async prepareIntegratedBranch(
+    clone: IProductionCloneRequest,
+    releaseBranch: string,
+  ): Promise<string> {
+    const { outputPath } = clone;
     const branches = this.parts.generatedBranchService;
     let integratedBranch = releaseBranch;
     for (const branch of [nextBranch, releaseBranch]) {
@@ -87,7 +93,8 @@ export class IntegrationChainService {
    *
    * @param request - the clone, its target and integrated branch, what was committed, and the flags.
    * @param collector - receives `Repo/IntegrationPaused`, `Repo/SemanticMergeApplied`,
-   *   `Repo/ConflictPrOpened`, `Repo/ConflictPrCloseDeferred` and `Repo/CustomCodeChanged`.
+   *   `Repo/ConflictPrOpened`, `Repo/ConflictPrCloseDeferred`, `Repo/CustomCodeChanged`, and the
+   *   post-merge vetting's `Repo/MergeVetFailed` and `Repo/MergeVetInconclusive`.
    * @returns `true` after starting a missing integrated branch at the `generated` tip (ON-42);
    *   `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
    *   branches reset, nothing pushed), else `true`: the branches are integrated and, under
@@ -111,13 +118,16 @@ export class IntegrationChainService {
       return true;
     }
     const review = await this.readReview(request);
-    const mergedTip = review?.mergedTip ?? null;
-    if (review !== null && mergedTip === null) {
-      await this.pause(request, review, collector);
-      return true;
+    const run = this.parts.mergeChain.vetting.createRun(request, collector);
+    const isChecked = await this.parts.conflictReview.closing.isResolutionChecked(request, review);
+    if (
+      review !== null &&
+      !(await this.parts.mergeChain.vetting.isReviewReady(run, request, review, isChecked))
+    ) {
+      return this.pause(request, review, review.mergedTip !== null, collector).then(() => true);
     }
-    const before = await this.captureStateAndResume(request, review, mergedTip);
-    const picked = await this.pickQueue(request, before.isClosingReview, collector);
+    const before = await this.captureStateAndResume(request, review, review?.mergedTip ?? null);
+    const picked = await this.pickQueue(request, before, run);
     const resolvedPaths = [...new Set([...before.resolvedPaths, ...picked.resolvedPaths])].sort();
     const baseline = { ...before, resolvedPaths };
     if (!(await this.checkCustomCode(request, baseline, picked.newGenerated, collector))) {
@@ -195,21 +205,30 @@ export class IntegrationChainService {
    *
    * @param request - the clone and the flags.
    * @param review - the open review, with where its branches exist.
-   * @param collector - receives `Repo/IntegrationPaused` and `Repo/IntegratedBranchHeldBack`.
+   * @param isResolutionHeld - whether the review is merged but its resolution failed post-merge
+   *   vetting (`Repo/MergeVetFailed` already raised), so it stays open rather than being unmerged.
+   * @param collector - receives `Repo/IntegrationPaused` (for an unmerged review) and
+   *   `Repo/IntegratedBranchHeldBack`.
    * @throws ConflictReviewNotResumableException under `--resume`.
    */
   private async pause(
     request: IIntegrationChainRequest,
     review: IConflictReviewState,
+    isResolutionHeld: boolean,
     collector: DiagnosticCollector,
   ): Promise<void> {
+    const reviewName = `the review from '${generatedConflictBranch}' into '${integratedConflictBranch}'`;
     if (request.isResuming) {
       throw new ConflictReviewNotResumableException(
         request.repositoryPath,
-        `the review from '${generatedConflictBranch}' into '${integratedConflictBranch}' is not merged yet`,
+        isResolutionHeld
+          ? `${reviewName} is merged, but its result still fails the type check`
+          : `${reviewName} is not merged yet`,
       );
     }
-    this.parts.conflictReview.reportPaused(request, collector);
+    if (!isResolutionHeld) {
+      this.parts.conflictReview.reportPaused(request, collector);
+    }
     if (request.isPushing) {
       const { repositoryPath } = request;
       const unpublished = await this.parts.conflictReview.listUnpublishedBranches(
@@ -254,6 +273,7 @@ export class IntegrationChainService {
           previousGenerated: await git.resolveRevision(repositoryPath, `${review.openingMerge}^2`),
           resolvedPaths: review.conflictingPaths,
           isClosingReview: true,
+          isAcceptingCustomOnlyHunks: review.isMergeVetReview,
         };
       }
     }
@@ -269,6 +289,7 @@ export class IntegrationChainService {
       ),
       resolvedPaths: [],
       isClosingReview: false,
+      isAcceptingCustomOnlyHunks: false,
     };
   }
 
@@ -296,31 +317,40 @@ export class IntegrationChainService {
 
   /**
    * Cherry-picks the queue onto the integrated branch in order, letting the AST merge settle each
-   * conflict, and stopping at the first it does not settle.
+   * conflict, vetting each merged pick with the target's type check before it lands (570-V), and
+   * stopping at the first conflict it does not settle or pick that fails the check.
    *
-   * @param request - the clone, its target and its integrated branch.
-   * @param isRecordingPicks - whether the picks land on a resolution that is not checked yet, so
-   *   each is recorded for a rerun to recognise as the build's own (ON-48).
-   * @param collector - receives `Repo/SemanticMergeApplied` for each file the AST merge settled, once
-   *   its pick has landed.
+   * @param request - the clone, its target, its integrated branch and its type check.
+   * @param before - the run's baseline: whether the picks land on a resolution that is not checked
+   *   yet, so each is recorded for a rerun to recognise as the build's own (ON-48), and the tip
+   *   before the run, which the integrated branch is set back to when a pick throws (570-V fix
+   *   round 1), before the error is rethrown.
+   * @param vetting - the run's vetting, whose collector also receives `Repo/SemanticMergeApplied`
+   *   for each file the AST merge settled, once its pick has landed.
    * @returns the generated commit the integrated branch carries afterwards, the conflict that
    *   stopped the queue (or `null` when every commit landed), and the paths the AST merge settled.
    */
   private pickQueue(
     request: IIntegrationChainRequest,
-    isRecordingPicks: boolean,
-    collector: DiagnosticCollector,
+    before: IIntegrationBaseline,
+    vetting: IQueuePickVetting,
   ): Promise<IQueuePickOutcome> {
     const { repositoryPath, integratedBranch } = request;
+    const { collector } = vetting;
     const { mergeChain, conflictReview } = this.parts;
     const recordPick = (integratedCommit: string): Promise<void> =>
       conflictReview.closing.recordPick(repositoryPath, integratedCommit);
-    return mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
-      onPicked: isRecordingPicks ? recordPick : null,
+    const picking = mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
+      onPicked: before.isClosingReview ? recordPick : null,
       resolution: {
-        resolver: this.conflictResolution.createResolver(request.target),
+        resolver: this.conflictResolution.createResolver(request.target, collector),
         collector,
       },
+      vetting,
+    });
+    return picking.catch(async (error: unknown) => {
+      await mergeChain.restoreTip(repositoryPath, integratedBranch, before.previousIntegrated);
+      throw error;
     });
   }
 

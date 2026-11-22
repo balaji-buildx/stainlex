@@ -228,7 +228,7 @@ class BaseAPIResponse(Generic[R]):
         # The media type alone, without parameters such as `; charset=utf-8`.
         content_type = response.headers.get("content-type", "*").split(";")[0]
         if content_type.endswith("json"):
-            return self._client._process_response_data(data=response.json(), cast_to=cast_to, response=response)
+            return cast(R, self._client._process_response_data(data=response.json(), cast_to=cast_to, response=response))
 
         if is_basemodel(cast_to):
             try:
@@ -236,7 +236,7 @@ class BaseAPIResponse(Generic[R]):
             except Exception as exc:
                 log.debug("Could not read JSON from response data due to %s - %s", type(exc), exc)
             else:
-                return self._client._process_response_data(data=data, cast_to=cast_to, response=response)
+                return cast(R, self._client._process_response_data(data=data, cast_to=cast_to, response=response))
 
         if self._client._strict_response_validation:
             raise APIResponseValidationError(

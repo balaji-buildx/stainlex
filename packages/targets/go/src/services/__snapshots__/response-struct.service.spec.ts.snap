@@ -357,7 +357,7 @@ func marshalString[T ~string, PT constant[T]](v T) ([]byte, error) {
 "
 `;
 
-exports[`the v2 response structs, unions and enums (M5b task 448) > writes serialisation's Item and its inline enum as snapshotted, and refuses its params shapes for 449 and 450 > serialisation Item 1`] = `
+exports[`the v2 response structs, unions and enums (M5b task 448) > writes serialisation's Item and its inline enum as snapshotted, and refuses the params shapes no pin shows > serialisation Item 1`] = `
 "type Item struct {
 	ID   string \`json:"id" api:"required"\`
 	Name string \`json:"name" api:"required"\`

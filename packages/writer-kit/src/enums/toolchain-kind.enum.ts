@@ -24,6 +24,11 @@ export enum ToolchainKind {
    */
   bash = 'bash',
   /**
+   * The Python type checker (M5 task 427, F22 acceptance 5): the executable on `PATH`, or the npm
+   * package's `index.js`, a Node script, named by its variable (stack decisions v3, S10).
+   */
+  pyright = 'pyright',
+  /**
    * A program a conformance driver's prepare command built inside the fixture root: its `command`
    * is the absolute path of that program, run directly with no toolchain in front of it (controller
    * ruling ON-11). It is never resolved through `IToolchain`. Unconfirmed name.

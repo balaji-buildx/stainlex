@@ -218,7 +218,12 @@ export class ResourceMethodPartsService {
     isNameTaken: boolean,
     scope: IPythonTypeScope,
   ): void {
-    const refusals = listParameterRefusals(parameter, isNameTaken, scope.modelsByName);
+    const refusals = listParameterRefusals(
+      parameter,
+      isNameTaken,
+      scope.modelsByName,
+      scope.nestedClassModule,
+    );
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
       this.refuse(scope, `parameter ${parameter.wireName}: ${refusal.reason}`);

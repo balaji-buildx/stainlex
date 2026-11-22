@@ -10,6 +10,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { extractedFilesVariable } from '../constants/body-bound-names.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IBodyResponseParts } from '../interfaces/i-body-response-parts.js';
@@ -294,7 +295,7 @@ export class UploadBodyService {
   /** The local that holds the extracted files: `files`, or `extracted_files` beside a field `files`. */
   private toFilesVariable(parts: IResourceMethodParts): string {
     return parts.keywordArguments.some(({ name }) => name === 'files')
-      ? 'extracted_files'
+      ? extractedFilesVariable
       : 'files';
   }
 

@@ -35,12 +35,37 @@ export class GitConflictService {
    * @param worktreeDirectory - the worktree.
    * @returns their repo-relative paths, sorted; empty when there is none.
    */
-  async listUnmergedPaths(worktreeDirectory: string): Promise<readonly string[]> {
+  listUnmergedPaths(worktreeDirectory: string): Promise<readonly string[]> {
+    return this.listPaths(worktreeDirectory, ['--diff-filter=U']);
+  }
+
+  /**
+   * Lists the files the commit at a worktree's `HEAD` changed against its first parent: the paths a
+   * pick that failed post-merge vetting sends to review (F37).
+   *
+   * @param worktreeDirectory - the worktree, with the pick committed at `HEAD`.
+   * @returns their repo-relative paths, sorted; empty for an empty pick.
+   */
+  listChangedPaths(worktreeDirectory: string): Promise<readonly string[]> {
+    return this.listPaths(worktreeDirectory, ['HEAD^', 'HEAD']);
+  }
+
+  /**
+   * Lists the paths `git diff --name-only -z` prints in a worktree.
+   *
+   * @param worktreeDirectory - the worktree.
+   * @param diffArguments - what the diff compares or filters.
+   * @returns the repo-relative paths, sorted.
+   */
+  private async listPaths(
+    worktreeDirectory: string,
+    diffArguments: readonly string[],
+  ): Promise<readonly string[]> {
     const printed = await this.commands.readSucceeding(worktreeDirectory, [
       'diff',
       '--name-only',
-      '--diff-filter=U',
       '-z',
+      ...diffArguments,
     ]);
     return printed
       .split('\0')

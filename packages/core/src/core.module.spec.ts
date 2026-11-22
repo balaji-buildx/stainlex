@@ -586,23 +586,28 @@ describe('the package modules', () => {
     ]);
     expect(
       Object.keys(
-        createMigrateModule(createConfigModule(createSourcePositionsModule().yamlSourceService), {
-          fileSystem: new NodeFileSystem(),
-          gitRepositoryService: new GitRepositoryService(
-            new ChildProcessService(new EnvService(), 0),
-            'git',
-          ),
-          gitBranchService: new GitBranchService(
-            new ChildProcessService(new EnvService(), 0),
-            'git',
-          ),
-        }),
+        createMigrateModule(
+          createConfigModule(createSourcePositionsModule().yamlSourceService),
+          {
+            fileSystem: new NodeFileSystem(),
+            gitRepositoryService: new GitRepositoryService(
+              new ChildProcessService(new EnvService(), 0),
+              'git',
+            ),
+            gitBranchService: new GitBranchService(
+              new ChildProcessService(new EnvService(), 0),
+              'git',
+            ),
+          },
+          { now: () => new Date(0) },
+        ),
       ),
     ).toEqual([
       'adoptionDatePairingService',
       'adoptionInputPinningService',
       'adoptionLayoutService',
       'adoptionPreconditionService',
+      'adoptionReleaseStateService',
       'adoptionWorkflowScanService',
       'adoptionWorkspaceService',
       'exportCheckService',

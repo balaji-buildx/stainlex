@@ -1,0 +1,223 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`shared/shared.go on v2 (M5b task 451) > writes a shared model once, refers to it as shared.<Name> and aliases it; the SDK builds and sends it > aliases.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package noteco
+
+import (
+	"example.invalid/noteco-go/internal/apierror"
+	"example.invalid/noteco-go/packages/param"
+	"example.invalid/noteco-go/shared"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type Error = apierror.Error
+
+// This is an alias to an internal type.
+type Account = shared.Account
+
+// An amount of money.
+//
+// This is an alias to an internal type.
+type Money = shared.Money
+
+// The currency.
+//
+// This is an alias to an internal type.
+type MoneyCurrency = shared.MoneyCurrency
+
+// Equals "gbp"
+const MoneyCurrencyGbp = shared.MoneyCurrencyGbp
+
+// Equals "eur"
+const MoneyCurrencyEur = shared.MoneyCurrencyEur
+
+// An amount of money.
+//
+// This is an alias to an internal type.
+type MoneyParam = shared.MoneyParam
+"
+`;
+
+exports[`shared/shared.go on v2 (M5b task 451) > writes a shared model once, refers to it as shared.<Name> and aliases it; the SDK builds and sends it > note.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package noteco
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/noteco-go/internal/apijson"
+	"example.invalid/noteco-go/internal/requestconfig"
+	"example.invalid/noteco-go/option"
+	"example.invalid/noteco-go/packages/param"
+	"example.invalid/noteco-go/packages/respjson"
+	"example.invalid/noteco-go/shared"
+)
+
+// NoteService contains methods and other services that help with interacting with
+// the noteco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewNoteService] method instead.
+type NoteService struct {
+	Options []option.RequestOption
+}
+
+// NewNoteService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewNoteService(opts ...option.RequestOption) (r NoteService) {
+	r = NoteService{}
+	r.Options = opts
+	return
+}
+
+func (r *NoteService) New(ctx context.Context, body NoteNewParams, opts ...option.RequestOption) (res *Note, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "notes"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Note struct {
+	ID    string         \`json:"id" api:"required"\`
+	Owner shared.Account \`json:"owner"\`
+	// An amount of money.
+	Price shared.Money \`json:"price"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Owner       respjson.Field
+		Price       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Note) RawJSON() string { return r.JSON.raw }
+func (r *Note) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type NoteNewParams struct {
+	Title string            \`json:"title" api:"required"\`
+	Price shared.MoneyParam \`json:"price,omitzero"\`
+	paramObj
+}
+
+func (r NoteNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow NoteNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NoteNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`shared/shared.go on v2 (M5b task 451) > writes a shared model once, refers to it as shared.<Name> and aliases it; the SDK builds and sends it > shared/shared.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package shared
+
+import (
+	"encoding/json"
+
+	"example.invalid/noteco-go/internal/apijson"
+	"example.invalid/noteco-go/packages/param"
+	"example.invalid/noteco-go/packages/respjson"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type Account struct {
+	ID string \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Account) RawJSON() string { return r.JSON.raw }
+func (r *Account) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// An amount of money.
+type Money struct {
+	Amount int64 \`json:"amount" api:"required"\`
+	// The currency.
+	//
+	// Any of "gbp", "eur".
+	Currency MoneyCurrency \`json:"currency"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Amount      respjson.Field
+		Currency    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Money) RawJSON() string { return r.JSON.raw }
+func (r *Money) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this Money to a MoneyParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// MoneyParam.Overrides()
+func (r Money) ToParam() MoneyParam {
+	return param.Override[MoneyParam](json.RawMessage(r.RawJSON()))
+}
+
+// The currency.
+type MoneyCurrency string
+
+const (
+	MoneyCurrencyGbp MoneyCurrency = "gbp"
+	MoneyCurrencyEur MoneyCurrency = "eur"
+)
+
+// An amount of money.
+//
+// The property Amount is required.
+type MoneyParam struct {
+	Amount int64 \`json:"amount" api:"required"\`
+	// The currency.
+	//
+	// Any of "gbp", "eur".
+	Currency MoneyCurrency \`json:"currency,omitzero"\`
+	paramObj
+}
+
+func (r MoneyParam) MarshalJSON() (data []byte, err error) {
+	type shadow MoneyParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *MoneyParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;

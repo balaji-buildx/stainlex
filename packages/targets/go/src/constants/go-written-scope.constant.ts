@@ -1,15 +1,19 @@
 import {
   HttpMethod,
+  type IEnvironmentModel,
   type IMethodModel,
+  type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
   type IResourceModel,
   isParameterFilledBySdk,
   ParameterLocation,
+  type TypeReference,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from './go-target.constant.js';
+import { goTarget, sharedResourceName } from './go-target.constant.js';
 
 /**
  * The owner every shape the Go skeleton refuses names: F23's writer, built in M5 (phase 2 plan).
@@ -53,6 +57,16 @@ export const listWrittenResources = (resources: readonly IResourceModel[]): IRes
   resources.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
 
 /**
+ * Whether the Go target writes an environment's function: one whose URL holds no `{variable}`, as
+ * no pin shows how a variable is filled (`GoClientOptionsService`).
+ *
+ * @param environment - a client environment.
+ * @returns whether it is written.
+ */
+export const isWrittenEnvironment = ({ baseUrl }: Pick<IEnvironmentModel, 'baseUrl'>): boolean =>
+  !baseUrl.includes('{');
+
+/**
  * The methods of a resource the Go target writes: those not excluded from it, in config order.
  *
  * @param methods - a resource's methods.
@@ -94,6 +108,114 @@ export const listBodyFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
+ * A method's query fields: its query parameters the SDK does not fill itself and Go does not
+ * exclude. v2 writes them into the params struct (task 449); v1 refuses them. A query constant the
+ * SDK fills is refused on v2 (`ParamTypeService`), as no pin shows one.
+ *
+ * @param method - a written method.
+ * @returns the parameters, in the SDK model's order.
+ */
+export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
+  method.parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.query &&
+      !isParameterFilledBySdk(parameter) &&
+      !parameter.excludedTargets.includes(goTarget),
+  );
+
+/**
+ * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
+ * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
+ * (A:message.go:6613-6614@80df704), so it is a field, never dropped.
+ *
+ * @param method - a written method.
+ * @returns the parameters, in the SDK model's order.
+ */
+export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
+  method.parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.body &&
+      !parameter.excludedTargets.includes(goTarget),
+  );
+
+/**
+ * A v2 method's header fields: its header parameters the SDK does not fill itself and Go does not
+ * exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
+ * query string (A:betamessage.go:55-57@80df704).
+ *
+ * @param method - a written method.
+ * @returns the parameters, in the SDK model's order.
+ */
+export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
+  method.parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.header &&
+      !isParameterFilledBySdk(parameter) &&
+      !parameter.excludedTargets.includes(goTarget),
+  );
+
+/**
+ * The fields of a v2 method's body or query string: its body fields, else its query fields. A
+ * method with both is refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
+ *
+ * @param method - a written method.
+ * @returns the fields.
+ */
+export const listEncodedFields = (method: IMethodModel): IParameterModel[] => {
+  const bodyFields = listV2BodyFields(method);
+  return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
+};
+
+/**
+ * The fields of a v2 method's params struct: its body or query fields, then its header fields,
+ * which follow every other field in all 26 of A's params structs with one
+ * (`BetaFileListParams`, A:betafile.go:205-219@80df704).
+ *
+ * @param method - a written method.
+ * @returns the fields.
+ */
+export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
+  ...listEncodedFields(method),
+  ...listHeaderFields(method),
+];
+
+/**
+ * The name of a v2 method's params argument.
+ *
+ * @remarks
+ * - With no header field: `query` when it sends only query fields, else `body`, as in all 26 H
+ *   methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
+ * - With a header field beside body or query fields: `params` (A:betamessage.go:54,
+ *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods, which take `params` too
+ *   (A:betafile.go:48@80df704), so pagination leaves the name alone.
+ * - With header fields alone: `query` on a GET (A:betafile.go:90, 106@80df704), `body` on a
+ *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
+ *
+ * @param method - a written method with params fields.
+ * @returns the argument name.
+ */
+export const toParamsArgumentName = (method: IMethodModel): string => {
+  const hasEncodedFields = listEncodedFields(method).length > 0;
+  if (listHeaderFields(method).length > 0) {
+    if (hasEncodedFields) {
+      return 'params';
+    }
+    return method.httpMethod === HttpMethod.get ? 'query' : 'body';
+  }
+  return listV2BodyFields(method).length > 0 ? 'body' : 'query';
+};
+
+/**
+ * Whether a v2 method sends its params argument to `requestconfig`: not when it holds only header
+ * fields, which the method sends itself, so `nil` goes in its place (A:betafile.go:85@80df704).
+ *
+ * @param method - a written method with params fields.
+ * @returns whether the argument is sent.
+ */
+export const isParamsArgumentSent = (method: IMethodModel): boolean =>
+  listEncodedFields(method).length > 0;
+
+/**
  * The properties a model's response struct declares: those Go does not exclude, less the
  * write-only ones, which the server never returns (F19).
  *
@@ -121,3 +243,38 @@ export const listRequestProperties = (properties: readonly IPropertyModel[]): IP
   properties.filter(
     ({ excludedTargets, isReadOnly }) => !excludedTargets.includes(goTarget) && !isReadOnly,
   );
+
+/**
+ * The declared models a type names: itself when a model, its items when a list, its variants when
+ * a union. Inline objects and maps are refused elsewhere, so they name none.
+ *
+ * @param type - a property's or a model's type.
+ * @returns the model names, in the order the type reaches them.
+ */
+export const listReferencedModelNames = (type: TypeReference): string[] => {
+  if (type.kind === TypeReferenceKind.model) {
+    return [type.name];
+  }
+  if (type.kind === TypeReferenceKind.array) {
+    return listReferencedModelNames(type.items);
+  }
+  return type.kind === TypeReferenceKind.union
+    ? type.variants.flatMap((variant) => listReferencedModelNames(variant.type))
+    : [];
+};
+
+/**
+ * Whether Go writes a declared model in package `shared`: it is declared directly under `$shared` and
+ * not excluded from Go. The one rule that places a model (`SharedFileService`) and refers to it
+ * (`GoTypeService.qualifyModelName`).
+ *
+ * @param definition - a declared model.
+ * @returns whether it is a written `$shared` model.
+ */
+export const isSharedModel = ({
+  resourcePath,
+  excludedTargets,
+}: Pick<IModelDefinition, 'resourcePath' | 'excludedTargets'>): boolean =>
+  resourcePath.length === 1 &&
+  resourcePath[0] === sharedResourceName &&
+  !excludedTargets.includes(goTarget);

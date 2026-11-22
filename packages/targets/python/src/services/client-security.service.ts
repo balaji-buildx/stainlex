@@ -101,7 +101,7 @@ export class ClientSecurityService {
       );
     return [
       '# Every scheme with the scopes the root security asks of it: what a request without its own security sends.',
-      `_ROOT_SECURITY = ${renderSecurityAlternative(root)}`,
+      `_ROOT_SECURITY: dict[str, list[str]] = ${renderSecurityAlternative(root)}`,
       '',
       '# The client options each scheme is made of, which the error for an unmet endpoint names.',
       `_SECURITY_OPTIONS = {${options.join(', ')}}`,

@@ -754,3 +754,147 @@ describe('PythonUnwritableShapeFinder: resource names (task 476 fix round)', () 
     ]);
   });
 });
+
+describe('PythonUnwritableShapeFinder: Python identifier clashes (tasks 475 and 476 fix round 3)', () => {
+  /** The sub-resource fixture with `accounts.cards` renamed, or `accounts` itself. */
+  async function renameResource(depth: 'top' | 'sub', name: string): Promise<string[]> {
+    const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const [accounts, ...rest] = model.resources;
+    const [cards] = accounts?.subresources ?? [];
+    if (accounts === undefined || cards === undefined) {
+      throw new Error('the sub-resource fixture has accounts.cards');
+    }
+    const renamed =
+      depth === 'top' ? { ...accounts, name } : { ...accounts, subresources: [{ ...cards, name }] };
+    return describeShapes({ ...model, resources: [renamed, ...rest] });
+  }
+
+  /** The sub-resource fixture with `accounts.retrieve` changed. */
+  async function changeRetrieve(change: (method: IMethodModel) => IMethodModel): Promise<string[]> {
+    const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
+    const [accounts, ...rest] = model.resources;
+    if (accounts === undefined) {
+      throw new Error('the sub-resource fixture has accounts');
+    }
+    const methods = accounts.methods.map((method) =>
+      method.name === 'retrieve' ? change(method) : method,
+    );
+    return describeShapes({ ...model, resources: [{ ...accounts, methods }, ...rest] });
+  }
+
+  /** A method with every parameter renamed. */
+  const renameParameter =
+    (name: string) =>
+    (method: IMethodModel): IMethodModel => ({
+      ...method,
+      parameters: method.parameters.map((parameter) => ({ ...parameter, name })),
+    });
+
+  it('refuses a sub-resource named like a member of its parent resource class, which the wrapper property or base member would replace (N-1)', async () => {
+    expect(await renameResource('sub', 'with_raw_response')).toEqual([
+      'resource accounts.with_raw_response: the name of the resource class member with_raw_response',
+    ]);
+    expect(await renameResource('sub', 'with-streaming-response')).toEqual([
+      'resource accounts.with-streaming-response: the name of the resource class member with_streaming_response',
+    ]);
+    expect(await renameResource('sub', '_client')).toEqual([
+      "resource accounts._client: a leading underscore, which the resource class's private members take",
+    ]);
+    expect(await renameResource('sub', '_accounts')).toEqual([
+      "resource accounts._accounts: a leading underscore, which the resource class's private members take",
+    ]);
+  });
+
+  it("refuses a top-level resource named like one of the client's private members (minor)", async () => {
+    expect(await renameResource('top', '_version')).toEqual([
+      "resource _version: a leading underscore, which the client's private members take",
+    ]);
+    expect(await renameResource('top', '_bearer_auth')).toEqual([
+      "resource _bearer_auth: a leading underscore, which the client's private members take",
+    ]);
+  });
+
+  it("refuses a resource whose Python name is self, the wrapper __init__'s first parameter, at any depth and casing (N-2)", async () => {
+    const reason = "the name self, which a generated method's first parameter already has";
+
+    expect(await renameResource('top', 'Self')).toEqual([`resource Self: ${reason}`]);
+    expect(await renameResource('sub', 'self')).toEqual([`resource accounts.self: ${reason}`]);
+  });
+
+  it('refuses a parameter whose Python name is self, at any casing (N-2)', async () => {
+    for (const name of ['self', 'Self']) {
+      expect(await changeRetrieve(renameParameter(name))).toEqual([
+        "method accounts.retrieve: parameter account_id: the name self, which a generated method's first parameter already has",
+      ]);
+    }
+  });
+
+  it('refuses a parameter named like an imported helper its method body calls (476-S)', async () => {
+    for (const name of ['maybe_transform', 'make_request_options', 'cast']) {
+      expect(await changeRetrieve(renameParameter(name))).toEqual([
+        `method accounts.retrieve: parameter account_id: the name ${name}, which the generated code already binds for an imported helper or local`,
+      ]);
+    }
+  });
+
+  it("refuses a resource named like an imported helper its wrapper class's body calls (476-S)", async () => {
+    const reason =
+      'the name to_raw_response_wrapper, which the generated code already binds for an imported helper or local';
+
+    expect(await renameResource('top', 'to_raw_response_wrapper')).toEqual([
+      `resource to_raw_response_wrapper: ${reason}`,
+    ]);
+    expect(await renameResource('sub', 'to_raw_response_wrapper')).toEqual([
+      `resource accounts.to_raw_response_wrapper: ${reason}`,
+    ]);
+  });
+
+  it("refuses a method named like a helper its class body's defaults and decorators evaluate (476-S)", async () => {
+    for (const name of ['not_given', 'omit', 'cached_property', 'required_args', 'overload']) {
+      expect(await changeRetrieve((method) => ({ ...method, name }))).toEqual([
+        `method accounts.${name}: the name ${name}, which the generated code already binds for an imported helper or local`,
+      ]);
+    }
+  });
+
+  it("refuses a parameter named like the multipart body's extracted_files local (476-S)", async () => {
+    expect(await changeRetrieve(renameParameter('extracted_files'))).toEqual([
+      'method accounts.retrieve: parameter account_id: the name extracted_files, which the generated code already binds for an imported helper or local',
+    ]);
+  });
+
+  it('refuses a parameter named like its own params module (476-S)', async () => {
+    const skeletonModel = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    const [retrieve] = skeletonModel.resources[0]?.methods ?? [];
+    const [cardId] = retrieve?.parameters ?? [];
+    if (cardId === undefined) {
+      throw new Error('cards.retrieve has a card_id parameter');
+    }
+    const paramsModule = {
+      ...cardId,
+      name: 'card_retrieve_params',
+      wireName: 'card_retrieve_params',
+      location: ParameterLocation.query,
+      isPositional: false,
+    };
+    const model = withMethod(skeletonModel, {
+      parameters: [cardId, paramsModule],
+      paramsTypeName: 'CardRetrieveParams',
+    });
+
+    expect(describeShapes(model)).toEqual([
+      'method cards.retrieve: parameter card_retrieve_params: the name card_retrieve_params, which the generated method body already uses for its params module',
+    ]);
+  });
+
+  it('refuses a method named like a member of its resource class (N-1)', async () => {
+    expect(
+      await changeRetrieve((method) => ({ ...method, name: 'with_streaming_response' })),
+    ).toEqual([
+      'method accounts.with_streaming_response: the name of the resource class member with_streaming_response',
+    ]);
+    expect(await changeRetrieve((method) => ({ ...method, name: '_get' }))).toEqual([
+      "method accounts._get: a leading underscore, which the resource class's private members take",
+    ]);
+  });
+});

@@ -65,3 +65,19 @@ export { AdoptionDriftService } from './services/adoption-drift.service.js';
 export type { IAdoptionWorkflowScanParts } from './interfaces/i-adoption-workflow-scan-parts.js';
 export type { IAdoptionWorkflowScanRequest } from './interfaces/i-adoption-workflow-scan-request.js';
 export { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
+export {
+  staleReleasePrCode,
+  staleReleasePrDays,
+} from './constants/adoption-release-state.constant.js';
+export type { IAdoptionOpenReleasePullRequest } from './interfaces/i-adoption-open-release-pull-request.js';
+export type { IAdoptionReleaseState } from './interfaces/i-adoption-release-state.js';
+export type { IAdoptionReleaseStateParts } from './interfaces/i-adoption-release-state-parts.js';
+export type { IAdoptionReleaseStateRequest } from './interfaces/i-adoption-release-state-request.js';
+export { AdoptionReleaseStateService } from './services/adoption-release-state.service.js';
+export { adoptionCommitSubject } from './constants/adoption-integration.constant.js';
+export type { IAdoptionIntegration } from './interfaces/i-adoption-integration.js';
+export type { IAdoptionIntegrationParts } from './interfaces/i-adoption-integration-parts.js';
+export type { IAdoptionIntegrationRequest } from './interfaces/i-adoption-integration-request.js';
+export { AdoptionIntegrationService } from './services/adoption-integration.service.js';
+export { AdoptionConflictBranchesException } from './exceptions/adoption-conflict-branches.exception.js';
+export { AdoptionPublicDriftException } from './exceptions/adoption-public-drift.exception.js';

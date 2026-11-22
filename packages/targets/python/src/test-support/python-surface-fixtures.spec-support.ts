@@ -293,10 +293,6 @@ export const refusalReasons: ReadonlyMap<string, string> = new Map([
     'not yet written: a params twin of a list of union items (A types/content_block_source_param.py:13@40155da)',
   ],
   [
-    'naming overrides',
-    'not yet written: a model renamed by the config (A types/__init__.py:121,143@40155da)',
-  ],
-  [
     'an object with no properties, or with properties and a map',
     'not yet written: a typed-or-map params alias (A types/tool_param.py:15-30@40155da)',
   ],

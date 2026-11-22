@@ -2,6 +2,7 @@ export {
   generatedConflictBranch,
   integratedConflictBranch,
 } from './constants/conflict-review.constant.js';
+export { goMergeEnvironment } from './constants/go-merge-check.constant.js';
 export { mergeGrammarSources } from './constants/merge-grammar-sources.constant.js';
 export { AstMergeVerdict } from './enums/ast-merge-verdict.enum.js';
 export { ConfigBranchStep } from './enums/config-branch-step.enum.js';
@@ -11,6 +12,7 @@ export { codegenBranchPrefix } from './constants/config-branch.constant.js';
 export {
   configHashTrailerKey,
   generatedBranch,
+  generatedCommitTrailerKey,
   generatorTrailerKey,
   productionRemote,
   specHashTrailerKey,
@@ -47,14 +49,21 @@ export type { IGitlabHostSettings } from './interfaces/i-gitlab-host-settings.js
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
+export type { IGitIdentity } from './interfaces/i-git-identity.js';
+export type { IIntegrationConflict } from './interfaces/i-integration-conflict.js';
 export type { IWorkingTreeStatus } from './interfaces/i-working-tree-status.js';
 export type { ICommitWindow } from './interfaces/i-commit-window.js';
 export type { IDatedCommit } from './interfaces/i-dated-commit.js';
 export type { IIntegrationChainParts } from './interfaces/i-integration-chain-parts.js';
 export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-request.js';
+export type { IIntegratedTreeCheckOutcome } from './interfaces/i-integrated-tree-check-outcome.js';
+export type { IIntegratedTreeCheckRequest } from './interfaces/i-integrated-tree-check-request.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
 export type { IRelease } from './interfaces/i-release.js';
 export type { IReleaseAsset } from './interfaces/i-release-asset.js';
+export type { IBranchCommit } from './interfaces/i-branch-commit.js';
+export type { IBranchFilesOutcome } from './interfaces/i-branch-files-outcome.js';
+export type { IBranchFilesRequest } from './interfaces/i-branch-files-request.js';
 export type { ISpecBranchOutcome } from './interfaces/i-spec-branch-outcome.js';
 export type { ISpecBranchRequest } from './interfaces/i-spec-branch-request.js';
 export type { IReleaseDraft } from './interfaces/i-release-draft.js';
@@ -65,6 +74,7 @@ export type { IMergeDeclaration } from './interfaces/i-merge-declaration.js';
 export type { IMergeGrammarSource } from './interfaces/i-merge-grammar-source.js';
 export type { ITree, ITreeRoot } from './interfaces/i-tree.js';
 export type { IGitHost } from './ports/git-host.port.js';
+export type { IIntegratedTreeCheck } from './ports/integrated-tree-check.port.js';
 export type { IMergeGrammar } from './ports/merge-grammar.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
@@ -82,6 +92,7 @@ export type { IAddedLine } from './interfaces/i-added-line.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
 export { GitBranchService } from './services/git-branch.service.js';
+export { GitTagService } from './services/git-tag.service.js';
 export { GithubGitHost } from './services/github.git-host.js';
 export { GitlabReviewRequestHost } from './services/gitlab.review-request-host.js';
 export { IntegrationChainService } from './services/integration-chain.service.js';
@@ -91,6 +102,7 @@ export { GoAstMergeService } from './services/go-ast-merge.service.js';
 export type { IGoMergeRequest } from './interfaces/i-go-merge-request.js';
 export type { IGoMergeOutcome } from './interfaces/i-go-merge-outcome.js';
 
+export { BranchFilesService } from './services/branch-files.service.js';
 export { SpecBranchService } from './services/spec-branch.service.js';
 export { ProductionCloneService } from './services/production-clone.service.js';
 export {

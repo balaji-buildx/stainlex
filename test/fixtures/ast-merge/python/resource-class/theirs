@@ -1,0 +1,30 @@
+# File generated from our OpenAPI spec by Stainless.
+
+from __future__ import annotations
+
+import httpx
+
+from ..types import widget_create_params
+from .._types import Body, Query, Headers
+from .._compat import cached_property
+from .._resource import SyncAPIResource
+
+__all__ = ["Widgets"]
+
+
+class Widgets(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> WidgetsWithRawResponse:
+        return WidgetsWithRawResponse(self)
+
+    def create(self, *, name: str) -> Widget:
+        """Create a widget."""
+        return self._post("/widgets", body={"name": name})
+
+    def retrieve(self, widget_id: str) -> Widget:
+        """Retrieve a widget by its ID."""
+        return self._get(f"/widgets/{widget_id}")
+
+    def delete(self, widget_id: str) -> None:
+        """Delete a widget."""
+        self._delete(f"/widgets/{widget_id}")

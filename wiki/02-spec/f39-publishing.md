@@ -143,3 +143,19 @@ Source: [release and publish workflows observed](../03-stainless-reference/relea
 **Token safety.** The script tests whether each variable is set and names it in the message; it never prints, traces or writes a value. A sentinel spec runs the real script under bash and asserts the token reaches neither output nor disk.
 
 **Stainlex's own (UNCONFIRMED).** The effect of `codeflow.release_environment` and `codeflow.publish_packages` on any file (§8: no public `stainless.yml`); the choice of the pull-request trigger shape over the push shape (both occur, which is current is UNCONFIRMED); no repository-name condition (the model holds no repository name) and no `next` head branch (Stainless's hosted release branch); the doctor's `environment` follows the publish job's, because a secret held only in a GitHub environment is invisible to a job outside it (no link from a key to the `an-py` line is observed, §8), and an environment with required reviewers makes the doctor's pull-request runs wait for an approval; token registries that name different environments are refused (`ReleaseDoctorEnvironmentConflictException`, exit 2) rather than written as a doctor per environment, a choice with no pinned evidence, since no pinned SDK publishes to two registries; `contents: read`; the message wording, which §5.5 does not record apart from the variable's name; and one doctor per target repository, listing only that target's secrets.
+
+## Update, 2026-11-16: Go publishes by tag (M6 task 581)
+
+Source: [Go modules reference](https://go.dev/ref/mod) ("Mapping versions to commits", `#vcs-version`; "GOPROXY protocol", `#goproxy-protocol`) and [proxy.golang.org](https://proxy.golang.org/), read 2026-11-16. The text above is left as written.
+
+**Written.** Nothing. `GoRegistryPublisher` writes no workflow, no script and no release doctor check: the release tag that F38 creates (task 576) is the publication, as the F39 table says. A Go target therefore has no publish files, and `ReleaseDoctorService` writes a doctor only where a publisher wrote files, so Go gets none, as in the three Go SDKs read.
+
+**Documented Go behaviour.** A version tag of a module at the repository root is named exactly like the version (`v1.2.0`). A module proxy answers `GET $base/$module/@v/list`, `.info`, `.mod` and `.zip`, and a site serving from a fixed file system, including a `file://` URL, can be one. proxy.golang.org may not show a new version at once: with a semantically versioned tag pushed, `go get module@version` makes it available "within one minute", and a version requested before its tag existed can take up to 30 minutes.
+
+**Proved.** A spec tags a scratch SDK repository, builds a `file://` `GOPROXY` from the tag with task 583's helper (`git archive` zip, `.info`, `.mod`, `list`) and has a consumer module `go get` and run it, with `GOSUMDB=off`, `GONOSUMDB=*`, `GOFLAGS=-mod=mod` and `GOTOOLCHAIN=local` pinned.
+
+**UNCONFIRMED.** That proxy.golang.org picks up a tag stainlex pushes as it does one a person pushes: no run against the public proxy is made (no network). A module in a repository subdirectory needs a directory-prefixed tag; the SDK module is the repository root, so that is not handled.
+
+## Update, 2026-11-16: `release_assets` stops raising `Config/NotYetHonoured` (M6-H)
+
+`targets.*.publish.github.release_assets`, with each entry's `name` and `path`, is honoured: the action's `release` mode (task 591) reads each file from the checkout and attaches it to the forge release under its `name`, a bare path under its file name (task 576, [F38](f38-versioning-and-release.md)). The registry keys of targets with no writer (`jsr`, `maven`, `rubygems`, `packagist`, `nuget`, `hashicorp_registry`, `homebrew`, `macos`, `pgxn`, the MCP `docker` image) and `publish.pypi.package_name` still raise it.

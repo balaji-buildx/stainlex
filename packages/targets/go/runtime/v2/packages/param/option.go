@@ -3,19 +3,23 @@ package param
 import (
 	"encoding/json"
 	"fmt"
-	shimjson "stainlex.invalid/runtime/internal/encoding/json"
 	"time"
+
+	shimjson "stainlex.invalid/runtime/internal/encoding/json"
 )
 
+// NewOpt sets an optional param to v, which is sent even when it is the zero
+// value.
 func NewOpt[T comparable](v T) Opt[T] {
 	return Opt[T]{Value: v, status: included}
 }
 
-// Null creates optional field with the JSON value "null".
+// Null makes an optional param that sends the JSON value null.
 //
-// To set a struct to null, use [NullStruct].
+// A struct is set to null with [NullStruct].
 func Null[T comparable]() Opt[T] { return Opt[T]{status: null} }
 
+// status is what an [Opt] sends: nothing, null, or its value.
 type status int8
 
 const (
@@ -24,94 +28,104 @@ const (
 	included
 )
 
-// Opt represents an optional parameter of type T. Use
-// the [Opt.Valid] method to confirm.
+// Opt is an optional param of type T. Its zero value is omitted from the
+// request; [Opt.Valid] reports whether it holds a value to send.
 type Opt[T comparable] struct {
 	Value T
-	// indicates whether the field should be omitted, null, or valid
+	// status records whether the param is omitted, null, or set.
 	status status
 	opt
 }
 
-// Valid returns true if the value is not "null" or omitted.
+// Valid reports whether the param holds a value: it is neither null nor
+// omitted.
 //
-// To check if explicitly null, use [Opt.Null].
+// Test for an explicit null with [IsNull].
 func (o Opt[T]) Valid() bool {
-	var empty Opt[T]
-	return o.status == included || o != empty && o.status != null
+	switch o.status {
+	case included:
+		return true
+	case null:
+		return false
+	default:
+		// A literal Opt{Value: v} never went through NewOpt, but holds a value.
+		return !o.isZero()
+	}
 }
 
+// Or returns the param's value, or v when it holds none.
 func (o Opt[T]) Or(v T) T {
-	if o.Valid() {
-		return o.Value
+	if !o.Valid() {
+		return v
 	}
-	return v
+	return o.Value
 }
 
 func (o Opt[T]) String() string {
 	if o.null() {
 		return "null"
 	}
-	if s, ok := any(o.Value).(fmt.Stringer); ok {
-		return s.String()
+	if stringer, ok := any(o.Value).(fmt.Stringer); ok {
+		return stringer.String()
 	}
 	return fmt.Sprintf("%v", o.Value)
 }
 
+// MarshalJSON writes the value, or null when the param holds none.
 func (o Opt[T]) MarshalJSON() ([]byte, error) {
-	if !o.Valid() {
-		return []byte("null"), nil
+	if o.Valid() {
+		return shimjson.Marshal(o.Value)
 	}
-	return shimjson.Marshal(o.Value)
+	return []byte("null"), nil
 }
 
+// UnmarshalJSON reads null as an explicit null, and any other JSON as the
+// value.
 func (o *Opt[T]) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		o.status = null
 		return nil
 	}
-
-	var value *T
-	if err := json.Unmarshal(data, &value); err != nil {
+	var decoded *T
+	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
-
-	if value == nil {
+	if decoded == nil {
 		o.status = omitted
 		return nil
 	}
-
-	o.status = included
-	o.Value = *value
+	o.Value, o.status = *decoded, included
 	return nil
 }
 
-// MarshalJSONWithTimeLayout is necessary to bypass the internal caching performed
-// by [json.Marshal]. Prefer to use [Opt.MarshalJSON] instead.
-//
-// This function requires that the generic type parameter of [Opt] is not [time.Time].
+// MarshalJSONWithTimeLayout writes a time value in a format tag's layout,
+// which the encoder cannot do through MarshalJSON because it caches each
+// type's encoding. It returns nil for a null param or a T other than
+// [time.Time]; prefer [Opt.MarshalJSON] elsewhere.
 func (o Opt[T]) MarshalJSONWithTimeLayout(format string) []byte {
-	t, ok := any(o.Value).(time.Time)
-	if !ok || o.null() {
+	if o.null() {
 		return nil
 	}
-
-	b, err := shimjson.Marshal(t.Format(shimjson.TimeLayout(format)))
+	value, isTime := any(o.Value).(time.Time)
+	if !isTime {
+		return nil
+	}
+	encoded, err := shimjson.Marshal(value.Format(shimjson.TimeLayout(format)))
 	if err != nil {
 		return nil
 	}
-	return b
+	return encoded
 }
 
 func (o Opt[T]) null() bool   { return o.status == null }
 func (o Opt[T]) isZero() bool { return o == Opt[T]{} }
 
-// opt helps limit the [Optional] interface to only types in this package
+// opt keeps [Optional] to the types of this package: only they embed it.
 type opt struct{}
 
 func (opt) implOpt() {}
 
-// This interface is useful for internal purposes.
+// Optional is any [Opt], for the codecs of this SDK.
 type Optional interface {
 	Valid() bool
 	null() bool

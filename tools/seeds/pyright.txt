@@ -1,0 +1,7 @@
+# The exact npm package the offline pyright cache holds (`pnpm seed:pyright`), as `name@version`.
+# pyright 1.1.399 is the version both lithic-python and anthropic-sdk-python pin, and it is taken from
+# npm, not PyPI, so it runs on Node with no Python-side install (stack decisions v3, S10). The PyPI
+# `pyright` wrapper is not used: it downloads this same npm package on first run, which an offline run
+# cannot do. Changing the line changes the cache key, so CI re-seeds.
+
+pyright@1.1.399

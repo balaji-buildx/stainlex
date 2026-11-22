@@ -1,6 +1,6 @@
 import os
 import logging
-from typing import Dict, Iterable
+from typing import Dict, Mapping, TypeVar, Iterable
 from urllib.parse import unquote_plus
 
 import httpx
@@ -16,6 +16,8 @@ _LEVELS = {"debug": logging.DEBUG, "info": logging.INFO}
 
 REDACTED = "***"
 
+_NameT = TypeVar("_NameT")
+
 # The header names whose values are credentials (lower case): these always, and the ones the SDK registers.
 REDACTED_HEADER_NAMES = {"authorization", "proxy-authorization", "cookie", "set-cookie"}
 
@@ -29,11 +31,11 @@ def register_credential_names(*, headers: Iterable[str] = (), queries: Iterable[
     REDACTED_QUERY_NAMES.update(queries)
 
 
-def _redact_headers(headers: Dict[str, object]) -> Dict[str, object]:
+def _redact_headers(headers: Mapping[_NameT, object]) -> Dict[_NameT, object]:
     return {name: REDACTED if str(name).lower() in REDACTED_HEADER_NAMES else value for name, value in headers.items()}
 
 
-def _redact_params(params: Dict[str, object]) -> Dict[str, object]:
+def _redact_params(params: Mapping[_NameT, object]) -> Dict[_NameT, object]:
     return {name: REDACTED if name in REDACTED_QUERY_NAMES else value for name, value in params.items()}
 
 
@@ -60,11 +62,13 @@ class SensitiveValuesFilter(logging.Filter):
     @override
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if is_dict(args):
+        if isinstance(args, Mapping):
+            headers = args.get("headers")
+            params = args.get("params")
             record.args = {
                 **args,
-                **({"headers": _redact_headers(args["headers"])} if is_dict(args.get("headers")) else {}),
-                **({"params": _redact_params(args["params"])} if is_dict(args.get("params")) else {}),
+                **({"headers": _redact_headers(headers)} if is_dict(headers) else {}),
+                **({"params": _redact_params(params)} if is_dict(params) else {}),
             }
         elif isinstance(args, tuple):
             record.args = tuple(_redact_argument(argument) for argument in args)

@@ -430,7 +430,7 @@ class _EagerIterable(list[_T], Generic[_T]):
 
     @staticmethod
     def _validate(v: Iterable[_T], handler: "ValidatorFunctionWrapHandler") -> Any:
-        container = type(v)
+        container: type[Any] = type(v)
         if isinstance(v, list):
             items: list[_T] = v
         else:
@@ -684,7 +684,9 @@ def _build_discriminated_union_meta(*, union: type, meta_annotations: tuple[Any,
     return details
 
 
-def _read_discriminator_field(variant: type, field_name: str) -> Tuple[str | None, Tuple[Any, ...]] | None:
+def _read_discriminator_field(
+    variant: type[BaseModel] | type[GenericModel], field_name: str
+) -> Tuple[str | None, Tuple[Any, ...]] | None:
     """A variant's alias for the discriminator field and the literal values it declares for it, or
     `None` when the variant has no such field."""
     if PYDANTIC_V1:
@@ -695,7 +697,7 @@ def _read_discriminator_field(variant: type, field_name: str) -> Tuple[str | Non
         tags = get_args(annotation) if annotation and is_literal_type(annotation) else ()
         return field_info.alias, tags
 
-    field = _extract_field_schema_pv2(cast("type[BaseModel]", variant), field_name)
+    field = _extract_field_schema_pv2(variant, field_name)
     if not field:
         return None
     field_schema = field["schema"]

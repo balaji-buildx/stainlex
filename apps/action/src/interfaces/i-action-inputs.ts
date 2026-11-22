@@ -15,6 +15,11 @@ export interface IActionInputs {
    * when `false`; `null` when unset.
    */
   multipleCommitMessages: boolean | null;
+  /**
+   * `make_comment`: whether the preview's comment document is written for the comment job to post;
+   * `true` when unset (a stainlex choice, UNCONFIRMED: the upstream action documents no default).
+   */
+  makeComment: boolean;
   /** The hosted-service inputs that were set, each ignored with a Note, in declaration order. */
   ignoredInputs: readonly string[];
 }

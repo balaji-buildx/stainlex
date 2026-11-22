@@ -7,9 +7,10 @@ import type { IMergeNode } from '../interfaces/i-merge-node.js';
 import type { IMergeScopeSides } from '../interfaces/i-merge-scope-sides.js';
 import type { ITree } from '../interfaces/i-tree.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
-import type { DeclarationMergeService } from './declaration-merge.service.js';
-import type { MergeOutlineService } from './merge-outline.service.js';
-import type { MergeSegmentService } from './merge-segment.service.js';
+import { DeclarationMergeService } from './declaration-merge.service.js';
+import { MergeOutlineService } from './merge-outline.service.js';
+import { MergePlacementService } from './merge-placement.service.js';
+import { MergeSegmentService } from './merge-segment.service.js';
 
 /** Nothing marked: an order signature reduced to the text outside the members. */
 const noMarkers: ReadonlyMap<string, string> = new Map();
@@ -42,6 +43,21 @@ export class AstMergeService {
     private readonly declarations: DeclarationMergeService,
     private readonly segments: MergeSegmentService,
   ) {}
+
+  /**
+   * Builds the AST merge with its rules, its placement and its position invariant, sharing one
+   * outline service: the graph the merge chain's conflict resolution uses.
+   *
+   * @returns the AST merge, ready for any grammar.
+   */
+  static create(): AstMergeService {
+    const outlines = new MergeOutlineService();
+    return new AstMergeService(
+      outlines,
+      new DeclarationMergeService(outlines, new MergePlacementService(outlines)),
+      new MergeSegmentService(outlines),
+    );
+  }
 
   /**
    * Merges one conflicted file and, when it is resolved, raises `Repo/SemanticMergeApplied`.

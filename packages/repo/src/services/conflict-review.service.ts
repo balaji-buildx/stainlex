@@ -5,6 +5,8 @@ import {
   conflictMergeText,
   generatedConflictBranch,
   integratedConflictBranch,
+  mergeVetReviewReason,
+  reviewReasonTrailerKey,
 } from '../constants/conflict-review.constant.js';
 import {
   generatedBranch,
@@ -20,6 +22,7 @@ import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain
 import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
 import type { IReviewRequestHost } from '../ports/review-request-host.port.js';
 import { ConflictReviewCloseService } from './conflict-review-close.service.js';
+import { ConflictReviewTextService } from './conflict-review-text.service.js';
 import type { GitBranchService } from './git-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
@@ -51,6 +54,9 @@ const conflictBranches: readonly string[] = [integratedConflictBranch, generated
 export class ConflictReviewService {
   /** Resumes from a merged review, records that it was checked, and closes it (ON-44, ON-45). */
   readonly closing: ConflictReviewCloseService;
+
+  /** Words the review request and the resume step. */
+  private readonly text = new ConflictReviewTextService();
 
   /**
    * @param git - reads revisions and trailers.
@@ -114,6 +120,7 @@ export class ConflictReviewService {
       openingMerge,
       conflictingCommit,
       conflictingPaths: valuesOf(conflictingPathTrailerKey),
+      isMergeVetReview: valuesOf(reviewReasonTrailerKey).includes(mergeVetReviewReason),
       mergedTip: await this.findMergedTip(
         repositoryPath,
         await this.requireNewestTip(repositoryPath, reviewTips),
@@ -199,6 +206,9 @@ export class ConflictReviewService {
             key: conflictingPathTrailerKey,
             value: path,
           })),
+          ...(conflict.isMergeVetFailure
+            ? [{ key: reviewReasonTrailerKey, value: mergeVetReviewReason }]
+            : []),
         ],
       },
     );
@@ -212,13 +222,13 @@ export class ConflictReviewService {
    * Opens the review request for the conflict branches (or finds the one already open) and raises
    * `Repo/ConflictPrOpened`.
    *
-   * @param chain - the clone, its target and its integrated branch.
+   * @param chain - the target and its integrated branch; nothing else of the chain is read.
    * @param conflict - the conflicting commit and the unmerged paths.
    * @param collector - receives the Warning, naming the files and the local route.
    * @returns once the request is open.
    */
   async requestReview(
-    chain: IIntegrationChainRequest,
+    chain: Pick<IIntegrationChainRequest, 'target' | 'integratedBranch'>,
     conflict: IIntegrationConflict,
     collector: DiagnosticCollector,
   ): Promise<void> {
@@ -227,21 +237,24 @@ export class ConflictReviewService {
       (await this.host.openReviewRequest({
         head: generatedConflictBranch,
         base: integratedConflictBranch,
-        title: `Resolve a conflict between generated commit ${conflict.conflictingCommit.slice(0, 12)} and custom code`,
-        body: this.describeLocalRoute(chain.integratedBranch, conflict),
+        title: this.text.describeTitle(conflict),
+        body: this.text.describeLocalRoute(chain.integratedBranch, conflict),
       }));
     const where = request.url === null ? '' : ` at ${request.url}`;
+    const relation = conflict.isMergeVetFailure
+      ? 'merges cleanly but breaks the type check of custom code'
+      : 'conflicts with custom code';
     collector.add({
       code: 'Repo/ConflictPrOpened',
       severity: DiagnosticSeverity.warning,
       message:
-        `Generated commit ${conflict.conflictingCommit} conflicts with custom code on ` +
+        `Generated commit ${conflict.conflictingCommit} ${relation} on ` +
         `'${chain.integratedBranch}' in ${conflict.conflictingPaths.join(', ')}; a review from ` +
         `'${generatedConflictBranch}' into '${integratedConflictBranch}' is open${where}, and ` +
         'integration is paused until it merges.',
       location: { spec: null, config: null, surface: null },
       target: chain.target,
-      fix: this.describeResumeStep(),
+      fix: this.text.describeResumeStep(),
     });
   }
 
@@ -260,7 +273,7 @@ export class ConflictReviewService {
         `is not merged, so this build reached '${generatedBranch}' only and waits in the queue.`,
       location: { spec: null, config: null, surface: null },
       target: chain.target,
-      fix: this.describeResumeStep(),
+      fix: this.text.describeResumeStep(),
     });
   }
 
@@ -296,7 +309,7 @@ export class ConflictReviewService {
         'the build that closes the review, after its custom-code check passes.',
       location: { spec: null, config: null, surface: null },
       target: chain.target,
-      fix: this.describeResumeStep(),
+      fix: this.text.describeResumeStep(),
     });
   }
 
@@ -389,47 +402,5 @@ export class ConflictReviewService {
       );
     }
     return openingMerge;
-  }
-
-  /**
-   * Writes the review request's body: what conflicted and how to resolve it locally.
-   *
-   * @param integratedBranch - the integrated branch, by name.
-   * @param conflict - the conflicting commit and the unmerged paths.
-   * @returns the body, in Markdown.
-   */
-  private describeLocalRoute(integratedBranch: string, conflict: IIntegrationConflict): string {
-    return [
-      `Generated commit ${conflict.conflictingCommit} conflicts with custom code on ` +
-        `'${integratedBranch}' in:`,
-      '',
-      ...conflict.conflictingPaths.map((path) => `- \`${path}\``),
-      '',
-      `'${integratedConflictBranch}' is '${integratedBranch}' with the previous generated commit ` +
-        'merged in, so this request shows only the conflict. Merge it with a merge commit, here or ' +
-        'locally (after `git fetch` when the branches are on a remote):',
-      '',
-      `    git switch ${integratedConflictBranch}`,
-      `    git merge ${generatedConflictBranch}`,
-      '    # resolve the conflicts, commit, and push the branch back if it came from a remote',
-      '    git switch --detach',
-      '',
-      this.describeResumeStep(),
-    ].join('\n');
-  }
-
-  /**
-   * Says how integration resumes once the review merges.
-   *
-   * @returns one sentence.
-   */
-  private describeResumeStep(): string {
-    return (
-      `Merge '${generatedConflictBranch}' into '${integratedConflictBranch}', then run ` +
-      "'stainlex build --integrate --resume' (the next build resumes too): it fast-forwards the " +
-      'integrated branch to the merge and integrates the queued generated commits in order. With ' +
-      `'--push' it also deletes both branches, on '${productionRemote}' and here, which closes ` +
-      'the review.'
-    );
   }
 }

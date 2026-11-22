@@ -54,6 +54,30 @@ export class GithubGitHost implements IGitHost {
     return pulls.map(toReviewRequest);
   }
 
+  /**
+   * Lists the merged pull requests whose merge made a commit: those
+   * `repos/list-pull-requests-associated-with-commit` associates with it (on the default branch,
+   * the merged pull request that introduced it; pinned description `e4d3628f`) whose
+   * `merge_commit_sha` is the commit. A pull request whose own branch commit this is, or whose head
+   * is at it, is left out. GitHub-only: the action's push mode reads it to tell a merge from a
+   * direct push.
+   *
+   * @param commit - the commit's full SHA.
+   * @returns the pull requests, in GitHub's order; empty when no merge made the commit.
+   * @remarks
+   * What `merge_commit_sha` holds after a rebase merge, and how soon after a push GitHub associates
+   * the commit with its pull request, are UNCONFIRMED.
+   */
+  async listReviewRequestsMergedAs(commit: string): Promise<readonly IReviewRequest[]> {
+    const pulls = await this.client.request<IGithubPullPayload[]>({
+      method: 'GET',
+      route: `/commits/${encodeURIComponent(commit)}/pulls?per_page=${String(githubPullsPageSize)}`,
+    });
+    return pulls
+      .filter((pull) => pull.merged_at !== null && pull.merge_commit_sha === commit)
+      .map(toReviewRequest);
+  }
+
   private listPulls(
     state: 'open' | 'all',
     head: string,
@@ -62,7 +86,7 @@ export class GithubGitHost implements IGitHost {
   ): Promise<IGithubPullPayload[]> {
     const query = new URLSearchParams({
       state,
-      head: `${this.settings.owner}:${head}`,
+      head: head.includes(':') ? head : `${this.settings.owner}:${head}`,
       per_page: String(pageSize),
     });
     if (base !== undefined) {
@@ -137,6 +161,27 @@ export class GithubGitHost implements IGitHost {
   }
 
   /**
+   * Reads back the comment a marker names, as it stands now, after any edit a person made on the
+   * forge (`issues/list-comments`).
+   *
+   * @param id - the pull request's number.
+   * @param marker - the text that names the comment, as `upsertComment` was given it.
+   * @returns the comment, its body without the marker line `upsertComment` adds; or `null` when the
+   *   pull request holds no comment with that marker.
+   * @remarks
+   * A web edit can save the body with CRLF line endings, so the marker line's own line break is
+   * dropped in either form; the rest of the body is returned as GitHub holds it.
+   */
+  async findComment(id: string, marker: string): Promise<IReviewComment | null> {
+    const found = await this.findMarkedComment(id, marker);
+    if (found === null) {
+      return null;
+    }
+    const body = (found.body ?? '').slice(markerLine(marker).length).replace(/^\r?\n/, '');
+    return { id: String(found.id), marker, body };
+  }
+
+  /**
    * Finds a release by its tag (`repos/get-release-by-tag`).
    *
    * @inheritdoc
@@ -178,7 +223,21 @@ export class GithubGitHost implements IGitHost {
   }
 
   /**
-   * Walks a request's comments, a page at a time, to the one whose body opens with the marker line.
+   * Tells whether a comment's author may hold a marker: anyone, unless `markedCommentAuthor` names
+   * the one login that may.
+   *
+   * @param comment - the comment.
+   * @remarks The logins are compared case-insensitively, because GitHub logins are case-insensitive
+   * (UNCONFIRMED, no pinned read), so `Release-Bot` names the account `release-bot`.
+   */
+  private isMarkedCommentAuthor(comment: IGithubCommentPayload): boolean {
+    const author = this.settings.markedCommentAuthor;
+    return author === undefined || comment.user?.login.toLowerCase() === author.toLowerCase();
+  }
+
+  /**
+   * Walks a request's comments, a page at a time, to the one whose body opens with the marker line
+   * and whose author may hold it (`isMarkedCommentAuthor`).
    *
    * @param id - the request's number.
    * @param marker - the marker text.
@@ -194,7 +253,9 @@ export class GithubGitHost implements IGitHost {
         method: 'GET',
         route: `/issues/${id}/comments?per_page=${String(githubCommentsPageSize)}&page=${String(page)}`,
       });
-      const found = comments.find((comment) => comment.body?.startsWith(line) === true);
+      const found = comments.find(
+        (comment) => comment.body?.startsWith(line) === true && this.isMarkedCommentAuthor(comment),
+      );
       if (found !== undefined) {
         return found;
       }
@@ -262,5 +323,6 @@ function toRelease(release: IGithubReleasePayload): IRelease {
     name: release.name ?? '',
     body: release.body ?? '',
     prerelease: release.prerelease,
+    assetNames: (release.assets ?? []).map((asset) => asset.name),
   };
 }

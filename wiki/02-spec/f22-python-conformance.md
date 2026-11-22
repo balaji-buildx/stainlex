@@ -63,3 +63,35 @@ Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.
   that by the 20 listed rows, and the scenario set is fixed, so the controller reads the floor as every written
   scenario covered: `121 − 35 − 5 = 81` on `sync` and `121 − 35 − 4 = 82` on `async`. The e2e asserts those counts
   exactly, with 121 results per variant.
+
+**Update 2026-11-15 (task 426, `f22-acceptance-1 (matrix)`).** `pnpm check:matrix` runs the conformance gate
+(`test/e2e/m5-python-conformance.e2e.spec.ts`) on each Python leg, offline. The leg reaches the conformance driver's
+prepare commands in `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR` (proposed names), which core reads; the
+driver creates the venv on that Python and installs `./sdk` with `pydantic<2` or `pydantic>=2` from the wheelhouse,
+whose cp39 and cp314 wheels hold both majors. The SDK accepts both (`pydantic>=1.9.0, <3`, `O pyproject.toml:13`).
+Pydantic v1 on 3.14 is skipped, as before (task 327).
+
+| Leg | pass (sync / async) | divergence | notApplicable | notWritten | fail | minutes |
+|---|---|---|---|---|---|---|
+| CPython 3.14.3 × Pydantic 2.12.5 | 70 / 71 | 11 / 11 | 5 / 4 | 35 / 35 | 0 | 3.5 |
+| CPython 3.9.25 × Pydantic 2.12.5 | 70 / 71 | 11 / 11 | 5 / 4 | 35 / 35 | 0 | 2.7 |
+| CPython 3.9.25 × Pydantic 1.10.26 | 70 / 71 | 11 / 11 | 5 / 4 | 35 / 35 | 0 | 1.9 |
+| CPython 3.14 × Pydantic v1 | skipped: Pydantic v1 does not support 3.14 | | | | | |
+
+- **The same exception list on every leg.** The ids of every result that is not `pass` (its divergences,
+  `notApplicable` and `notWritten` rows) are the same on all three legs as on gate 425, and `exceptedRows` is
+  `webhooks`. Minutes are one `stainlex conformance --target python --isolated` run each, on a shared machine.
+- **A load-sensitive scenario.** In the full `pnpm check:matrix` run of 2026-11-15, the 3.14 × v2 leg failed
+  `f16-acceptance-4` on `async` once ("expected 1 requests, recorded 0"): the 100 ms abort fired before the first
+  request reached the server, whose first byte took 22 to 106 ms on the loaded machine. Five lone runs gave 4 pass
+  and 1 fail, and the leg's rerun passed. No exception was added. Fix round 1 widens the scenario's abort to 1000 ms ([F16](f16-errors.md), dated note).
+- **Each leg runs what it names.** A fixture venv built on each leg reports `3.9.25 1.10.26`, `3.9.25 2.12.5` and
+  `3.14.3 2.12.5` (`sys.version`, `pydantic.VERSION`).
+- **3.9: the timeout annotation test.** The runtime's `tests/test_timeout_annotations.py` evaluated each `timeout`
+  annotation with `get_type_hints`, and 3.9 cannot evaluate `float | httpx.Timeout | None | NotGiven`. O writes that
+  spelling under `from __future__ import annotations` (`O _client.py:123`, `resources/agencies_with_coverage.py:50`)
+  and declares `>= 3.9`, because nothing evaluates a signature's annotations at run time; its model files, which
+  Pydantic evaluates, use `Optional[...]` (`O types/agency_retrieve_response.py:23`). O's own signature test reads
+  `inspect.signature` without evaluating (`O tests/test_client.py:235-239`). The test now reads the annotation as
+  written and looks each member up on its own, so it passes on 3.9 and 3.14 with the same four members; the written
+  signatures do not change. `STAINLEX_PYTHON_VERSION=3.9` runs the target-python process specs on 3.9.

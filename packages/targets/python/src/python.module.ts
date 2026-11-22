@@ -1,12 +1,14 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createTestValueModule } from '@stainlex/writer-kit';
+import { createTestValueModule, ModelRenameService } from '@stainlex/writer-kit';
 
 import type { IClientServices } from './interfaces/i-client-services.js';
 import type { IPythonScopeParts } from './interfaces/i-python-scope-parts.js';
 import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { IPythonWriterParts } from './interfaces/i-python-writer-parts.js';
+import type { IPythonRuntimeLeg } from './interfaces/i-python-runtime-leg.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
 import { pythonTarget } from './constants/python-target.constant.js';
+import { defaultPythonRuntimeLeg } from './constants/python-runtime-leg.constant.js';
 import { ClientAuthService } from './services/client-auth.service.js';
 import { ClientHeadersService } from './services/client-headers.service.js';
 import { ClientConstructorService } from './services/client-constructor.service.js';
@@ -28,6 +30,7 @@ import { PythonClassService } from './services/python-class.service.js';
 import { PythonConformanceDriver } from './services/python.conformance-driver.js';
 import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
+import { PythonNamingOverrideService } from './services/python-naming-override.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonModelShapeFinder } from './services/python-model-shape-finder.service.js';
@@ -61,11 +64,16 @@ import { TypesModuleService } from './services/types-module.service.js';
  *
  * @param modelNamingService - the composition root's model naming service, which cases the class
  *   names the writer, its profile and its driver share.
+ * @param runtimeLeg - the Python and the Pydantic major the conformance driver's venv gets (M5 task
+ *   426); {@link defaultPythonRuntimeLeg}, 3.14 with Pydantic v2, by default.
  * @returns the Python writer, its formatter and its conformance driver. Every service is stateless
  *   apart from the formatter's ruff workspace, which holds only its settings, so one instance serves
  *   the whole run.
  */
-export function createPythonModule(modelNamingService: ModelNamingService): IPythonModule {
+export function createPythonModule(
+  modelNamingService: ModelNamingService,
+  runtimeLeg: IPythonRuntimeLeg = defaultPythonRuntimeLeg,
+): IPythonModule {
   const pythonNamingService = new PythonNamingService(modelNamingService);
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
   const ruffFormatter = new RuffFormatter();
@@ -80,6 +88,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
+      pythonNamingOverrideService: createNamingOverrideService(pythonNamingService),
       pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
         pythonLayoutService,
         modelFileService,
@@ -108,12 +117,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
     },
-    new PythonLanguageProfile(
-      modelNamingService,
-      pythonNamingService,
-      pythonLayoutService,
-      new PythonApiMdLineService(pythonLayoutService, pythonNamingService),
-    ),
+    createLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService),
     ruffFormatter,
   );
   return {
@@ -122,8 +126,43 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
     pythonConformanceDriver: new PythonConformanceDriver(
       pythonLayoutService,
       clientServices.clientEnvironmentService,
+      runtimeLeg,
     ),
   };
+}
+
+/**
+ * Wires the service that renames the models a `python` `type_name` renames.
+ *
+ * @param pythonNamingService - cases a `type_name`.
+ * @returns the service, over the writer kit's model renamer.
+ */
+function createNamingOverrideService(
+  pythonNamingService: PythonNamingService,
+): PythonNamingOverrideService {
+  return new PythonNamingOverrideService(pythonNamingService, new ModelRenameService());
+}
+
+/**
+ * Wires the language profile the artefacts read, with the API reference line writer it renders
+ * `api.md` lines through.
+ *
+ * @param modelNamingService - cases the class names.
+ * @param pythonNamingService - the Python names.
+ * @param pythonLayoutService - lists the written resources and methods.
+ * @returns the language profile.
+ */
+function createLanguageProfile(
+  modelNamingService: ModelNamingService,
+  pythonNamingService: PythonNamingService,
+  pythonLayoutService: PythonLayoutService,
+): PythonLanguageProfile {
+  return new PythonLanguageProfile(
+    modelNamingService,
+    pythonNamingService,
+    pythonLayoutService,
+    new PythonApiMdLineService(pythonLayoutService, pythonNamingService),
+  );
 }
 
 /**

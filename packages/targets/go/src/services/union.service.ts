@@ -27,7 +27,8 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   before it (A:message.go:5414-5431@80df704).
  * - The marker interface has only `impl<Union>()` because the union is used only in responses; a
  *   union with a params form also has `toParamUnion()` (A:message.go:5433-5437@80df704), which is
- *   task 449's (A:betamessage.go:3953-3959@80df704 is the response-only form).
+ *   refused with request unions by task 449 (A:betamessage.go:3953-3959@80df704 is the
+ *   response-only form).
  * - `As<Variant>` is named by the variant's discriminator value (`"web_search_result_location"`
  *   gives `AsWebSearchResultLocation` for `CitationsWebSearchResultLocation`,
  *   A:message.go:5466,5489@80df704).

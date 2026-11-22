@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 import base64
 import threading
-from typing import Dict, Tuple, Callable, Optional, Sequence
+from typing import Dict, Tuple, Generic, TypeVar, Callable, Optional, Sequence
 from contextvars import ContextVar
 from urllib.parse import quote_plus, urlencode
 
@@ -16,6 +16,12 @@ from ._base_client import SyncAPIClient, AsyncAPIClient
 
 # How many seconds before its `expires_in` deadline a token is replaced.
 _EXPIRY_SKEW = 30
+
+# The event a waiting caller blocks on: a thread's on the sync client, a task's on the async one.
+_EventT = TypeVar("_EventT", threading.Event, anyio.Event)
+
+# Reads the client's ID and secret when a token is fetched, so a client changed since keeps its own.
+_Credentials = Callable[[], Tuple[Optional[str], Optional[str]]]
 
 
 
@@ -43,11 +49,11 @@ class _Token:
         return self.expires_at is None or time.monotonic() < self.expires_at
 
 
-class _Flight:
+class _Flight(Generic[_EventT]):
     """The token request one caller makes while the others wait for its outcome."""
 
-    def __init__(self, done: threading.Event | anyio.Event) -> None:
-        self.done = done
+    def __init__(self, done: _EventT) -> None:
+        self.done: _EventT = done
         self.token: Optional[_Token] = None
         self.error: Optional[Exception] = None
 
@@ -71,12 +77,14 @@ def _parse_token(response: httpx.Response) -> _Token:
 
 
 def _token_request_options(
-    client_id: str,
-    client_secret: str,
+    client_id: Optional[str],
+    client_secret: Optional[str],
     omit_headers: Sequence[str],
     omit_params: Sequence[str],
 ) -> RequestOptions:
     """The token call authenticates with the client pair alone, so none of the client's other credentials leave with it."""
+    if client_id is None or client_secret is None:
+        raise __CLIENT__Error("A token request needs both the client ID and the client secret to be set")
     pair = f"{quote_plus(client_id)}:{quote_plus(client_secret)}"
     headers: Dict[str, str | Omit] = {name: Omit() for name in omit_headers}
     headers["Authorization"] = f"Basic {base64.b64encode(pair.encode()).decode()}"
@@ -99,7 +107,7 @@ class OAuthTokens:
         self,
         client: SyncAPIClient,
         token_url: str,
-        credentials: Callable[[], Tuple[str, str]],
+        credentials: _Credentials,
         omit_headers: Sequence[str],
         omit_params: Sequence[str],
     ) -> None:
@@ -110,7 +118,7 @@ class OAuthTokens:
         self._omit_params = omit_params
         self._lock = threading.Lock()
         self._tokens: Dict[Tuple[str, ...], _Token] = {}
-        self._flights: Dict[Tuple[str, ...], _Flight] = {}
+        self._flights: Dict[Tuple[str, ...], _Flight[threading.Event]] = {}
 
     def get(self, scopes: Sequence[str]) -> str:
         """The access token for these scopes: the cached one while it is fresh, else a new one."""
@@ -139,7 +147,7 @@ class OAuthTokens:
                 if token.access_token == access_token:
                     del self._tokens[key]
 
-    def _lead(self, key: Tuple[str, ...], flight: _Flight) -> str:
+    def _lead(self, key: Tuple[str, ...], flight: _Flight[threading.Event]) -> str:
         try:
             token = self._fetch(key)
             flight.token = token
@@ -172,7 +180,7 @@ class AsyncOAuthTokens:
         self,
         client: AsyncAPIClient,
         token_url: str,
-        credentials: Callable[[], Tuple[str, str]],
+        credentials: _Credentials,
         omit_headers: Sequence[str],
         omit_params: Sequence[str],
     ) -> None:
@@ -182,7 +190,7 @@ class AsyncOAuthTokens:
         self._omit_headers = omit_headers
         self._omit_params = omit_params
         self._tokens: Dict[Tuple[str, ...], _Token] = {}
-        self._flights: Dict[Tuple[str, ...], _Flight] = {}
+        self._flights: Dict[Tuple[str, ...], _Flight[anyio.Event]] = {}
 
     async def get(self, scopes: Sequence[str]) -> str:
         """The access token for these scopes: the cached one while it is fresh, else a new one."""
@@ -207,7 +215,7 @@ class AsyncOAuthTokens:
             if token.access_token == access_token:
                 del self._tokens[key]
 
-    async def _lead(self, key: Tuple[str, ...], flight: _Flight) -> str:
+    async def _lead(self, key: Tuple[str, ...], flight: _Flight[anyio.Event]) -> str:
         try:
             token = await self._fetch(key)
             flight.token = token

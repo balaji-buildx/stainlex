@@ -13,10 +13,12 @@ import {
   computedVersionMarker,
   detectedBreaksHeading,
   missingBreakReason,
+  plannedFromLabel,
   releaseBranchChangesInfix,
   releaseBranchPrefix,
   releaseSourceBranch,
 } from '../constants/release-pull-request.constant.js';
+import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js';
 import type { IReleasePullRequestParts } from '../interfaces/i-release-pull-request-parts.js';
 import type { IReleasePullRequestPlan } from '../interfaces/i-release-pull-request-plan.js';
 import type { IReleasePullRequestSource } from '../interfaces/i-release-pull-request-source.js';
@@ -38,6 +40,9 @@ import type { IVersionRules } from '../interfaces/i-version-rules.js';
  *   body is the config's `pull-request-header`, `---`, the changelog section, then the detected breaks
  *   with their reasons. The header, rule and section order is observed (`an-py` #1344); the spacing
  *   and the break list are stainlex's (UNCONFIRMED). Stainless's footer is not reproduced.
+ * - **Detected breaks.** A break F41 detected makes the bump breaking whatever the commits say:
+ *   major from `1.0.0`, minor before it under `bump-minor-pre-major` (F38). The changelog is not
+ *   changed by it; the break is listed in the body.
  * - **Title override.** `ReleaseTitleService` decides whether a person's edit to the title sets the
  *   version; the branch and body are then rendered at it. The body's last line records the computed
  *   version that decision reads.
@@ -78,7 +83,7 @@ export class ReleasePullRequestService {
     const currentVersion = this.findCurrentVersion(source);
     const computedVersion = this.parts.versions.resolveNextVersion(
       currentVersion,
-      source.commits,
+      this.listVersionCommits(source),
       this.toVersionRules(source),
     );
     if (computedVersion === null || this.reportMissingExtraFiles(source, collector) > 0) {
@@ -127,12 +132,23 @@ export class ReleasePullRequestService {
    *
    * @param plan - what `planPullRequest` decided; its head branch is pushed already.
    * @returns the PR as the forge held it after the open or update, before the reviewer request.
+   * @remarks
+   * An open PR whose title and body already match is not updated, so a rerun on unchanged state
+   * writes nothing. On GitHub each update is a `pull_request` `edited` event, which starts the
+   * release workflow again; skipping the no-op update ends that loop.
    */
   async publishPullRequest(plan: IReleasePullRequestPlan): Promise<IReviewRequest> {
-    const request =
-      plan.openRequest === null
-        ? await this.host.openReviewRequest(plan.draft)
-        : await this.host.updateReviewRequest(plan.openRequest.id, plan.draft);
+    const { openRequest, draft } = plan;
+    const isCurrent =
+      openRequest !== null && openRequest.title === draft.title && openRequest.body === draft.body;
+    let request: IReviewRequest;
+    if (openRequest === null) {
+      request = await this.host.openReviewRequest(draft);
+    } else if (isCurrent) {
+      request = openRequest;
+    } else {
+      request = await this.host.updateReviewRequest(openRequest.id, draft);
+    }
     const missingReviewers = plan.reviewers.filter(
       (reviewer) => !request.reviewers.includes(reviewer),
     );
@@ -196,6 +212,21 @@ export class ReleasePullRequestService {
         fix: `List '${file.path}' in extra-files if its version should follow the release.`,
       });
     }
+  }
+
+  /**
+   * Lists the commits the version is computed from: a break F41 detected marks the release
+   * breaking even when no commit message says so (F38 "Version rules", acceptance 5).
+   *
+   * @param source - the release source.
+   * @returns the commits as written when no break is detected, else each marked breaking. Only the
+   *   bump reads this list; the changelog is written from the commits as written, so a detected
+   *   break adds no note to it.
+   */
+  private listVersionCommits(source: IReleasePullRequestSource): readonly IConventionalCommit[] {
+    return source.breaks.length === 0
+      ? source.commits
+      : source.commits.map((commit) => ({ ...commit, isBreaking: true }));
   }
 
   /**
@@ -268,7 +299,9 @@ export class ReleasePullRequestService {
       );
       blocks.push([detectedBreaksHeading, '', ...lines].join('\n'));
     }
-    blocks.push(`<!-- ${computedVersionMarker} ${computedVersion} -->`);
+    blocks.push(
+      `<!-- ${computedVersionMarker} ${computedVersion} ${plannedFromLabel} ${source.sourceCommit} -->`,
+    );
     return blocks.join('\n\n');
   }
 

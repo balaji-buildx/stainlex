@@ -173,8 +173,14 @@ with Python names. Newly refused: a webhooks resource name that is no identifier
 Python name (`f22-python-surface.md`, fix round note). Fix round 2 closes the open review items: one source for a
 parameter's Python name, every O signature compared, and two more refusals (a resource named like a client member, a
 method named like a sub-resource).
+Fix round 3 (2026-11-21) adds one identifier-clash check over every resource, method and parameter name: refused are
+a name a resource-class or client member has, a leading underscore on a resource or method, a resource or parameter
+named `self`, and a `types/` module named like the package beside it (`f22-python-surface.md`, fix round 3 note).
+Follow-up 476-S (2026-11-22) refuses a method, resource or parameter named like a name the generated module binds (an imported helper, a class-scope default or decorator, `extracted_files`), and a
+parameter named like its method's params module (`f22-python-surface.md`, 2026-11-22 update).
 
 ### Task 477: responses that are not declared models (S)
+- **Dated 2026-11-15 (controller, from the 476 report).** Lifting names showed every OneBusAway response is an inline object: 477 owns all 26 OneBusAway response rows, not 3, plus the two `a string of the date format` rows (`O types/schedule_for_stop_retrieve_params.py:15`).
 *Depends on:* 428.
 The remaining O cases (`O resources/current_time.py:51,58`), beyond what 436 wrote. Lifts `a response that is not a
 declared model`. Commit: `feat(target-python): the remaining non-model responses`.
@@ -188,6 +194,7 @@ O's 26 response rows and 2 date rows are gone from the ledger; O keeps only `sen
 Re-owned and gaps left (field order, acronym type names, alias links in `api.md`): `f22-python-surface.md`, task 477.
 
 ### Task 478: client-sent headers and a key sent beside its scheme (M)
+- **Dated 2026-11-15 (controller, from the 475 report).** 478 also lifts the `a header parameter` refusal (436 re-owned it) for anthropic's `anthropic-beta` header on `beta.files.upload`/`download`, and the `sent by the client` rows on `messages.batches.retrieve`/`results`, from A's pinned evidence; without them anthropic cannot be written whole at 481.
 *Depends on:* 428.
 A header parameter the client already sends (`anthropic-version`: `A resources/models.py:89-101`, `_client.py:180`)
 and an API key sent once beside its scheme (`O _client.py:381-386`; TS already treats the repeat as lossless). Lifts
@@ -219,6 +226,7 @@ of union items), `A types/tool_param.py:15-30` (an object with no properties, or
 matching refusals. Commit: `feat(target-python): inline aliases, union list params and map objects`.
 
 ### Task 481: F22 acceptance 2 on all three SDKs (S)
+- **Dated 2026-11-15 (controller, from the 475 report).** 481 also closes two gaps with no other owner: acronym module names (`id_number.py`, `qa_create_params.py` where stainlex writes `idnumber.py`, `qacreate_params.py`; `I` evidence) and isaacus's ILGS group in `api.md` (`I api.md:65-72`).
 *Depends on:* 475–480.
 Re-run `python-surface.acceptance.spec.ts` with anthropic and OneBusAway written: every checklist item passes on each,
 auto-paging exercised on A's `models.list`; the refusal ledger shrinks to rows re-owned with a reason. Update

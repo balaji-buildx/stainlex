@@ -1,4 +1,4 @@
-import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
 import {
@@ -18,12 +18,14 @@ import { createWriterKitModule } from '@stainlex/writer-kit';
 import { createInitMethod } from './init.wiring.js';
 import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
 import { createTargetModules } from './target-build.wiring.js';
-import { createDiffMethod } from './diff.wiring.js';
+import { createNodeFileWatcher } from './file-watcher.wiring.js';
+import { createDiffAndPreviewMethods } from './preview.wiring.js';
 import { createMigrateMethod } from './migrate.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
+import type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 import type { IConformanceReport } from './interfaces/i-conformance-report.js';
 import type { IConformanceRunnerParts } from './interfaces/i-conformance-runner-parts.js';
@@ -40,7 +42,6 @@ import { ConformanceRunnerService } from './services/conformance-runner.service.
 import { EnvService } from './services/env.service.js';
 import { LintFixService } from './services/lint-fix.service.js';
 import { LintWatchService } from './services/lint-watch.service.js';
-import { NodeFileWatcher } from './services/node.file-watcher.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { WorkspaceService } from './services/workspace.service.js';
@@ -89,6 +90,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     childProcessService,
     workspaceRelativePathService: new WorkspaceRelativePathService(),
     generatorVersion: version,
+    clock: options.clock,
   };
   const { buildService, checkCommandRunnerService } = createBuildPipeline(
     pipelineParts,
@@ -121,7 +123,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       drivers,
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
-    ...createDiffMethod({ buildService, childProcessService, checkCommandRunnerService, writers }),
+    ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
     ...createMigrateMethod(pipelineParts, buildService, sdkModelModule, yamlSourceService),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createProcessControls(childProcessService),
@@ -256,15 +258,12 @@ function createWorkspaceAndWatchMethods(
     new LintFixService({ lint: lintCollectingInputs, configFixPatchService });
   const createLintWatchService = (
     lint: (request: IBuildRequest) => Promise<ILintWithInputs>,
-  ): LintWatchService =>
+  ): LintWatchService<IBuildOutcome> =>
     new LintWatchService({
       lint,
       listCandidatePaths: (request: IBuildRequest): string[] =>
         configModule.workspaceDiscoveryService.listCandidatePaths(request),
-      fileWatcher: new NodeFileWatcher({
-        watch: (directory, listener): FSWatcher => watch(directory, listener),
-        stat: (path): Stats | undefined => statSync(path, { throwIfNoEntry: false }),
-      }),
+      fileWatcher: createNodeFileWatcher(),
       debounceMs: watchDebounceMs,
     });
   return {

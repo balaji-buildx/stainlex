@@ -1,7 +1,11 @@
 import {
   type IEnumTypeReference,
+  type IModelDefinition,
   type IMethodModel,
   type INamingOverrideModel,
+  type IPropertyModel,
+  type IUnionTypeReference,
+  type IUnionVariantModel,
   PrimitiveKind,
   ResponseKind,
   type TypeReference,
@@ -9,7 +13,9 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
+import { isSharedModel } from '../constants/go-written-scope.constant.js';
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -73,7 +79,7 @@ export class GoTypeService {
    * @param isRequired - whether the field is required.
    * @returns the Go type, or `null` when the skeleton cannot write it: anything but a non-nullable
    *   primitive or model. Whether the model's params form is written is the shape finder's
-   *   question (`ParamStructService.isWrittenParamForm`).
+   *   question (`ParamTypeService.isWrittenParamForm`).
    */
   toParamsFieldType(type: TypeReference, isRequired: boolean): string | null {
     if (type.kind === TypeReferenceKind.model && !type.isNullable) {
@@ -139,6 +145,22 @@ export class GoTypeService {
   }
 
   /**
+   * Qualifies a declared model's Go type name by its package: `shared.<Name>` for a `$shared` model
+   * written outside package `shared` (H:instance.go:1138@8dd4897), else the name as given.
+   *
+   * @param goName - the Go type name, for example `Account`, `AccountParam` or `AccountUnion`.
+   * @param modelName - the declared model it names.
+   * @param context - the SDK model, and the package being written.
+   * @returns the name as the file being written spells it.
+   */
+  qualifyModelName(goName: string, modelName: string, context: IGoTypeContext): string {
+    const isShared = context.model.models.some(
+      (definition) => definition.name === modelName && isSharedModel(definition),
+    );
+    return isShared && context.isSharedPackage !== true ? `${sharedPackageName}.${goName}` : goName;
+  }
+
+  /**
    * Names a declared object model's params form.
    *
    * @param modelName - the model's type name.
@@ -179,6 +201,79 @@ export class GoTypeService {
   }
 
   /**
+   * Reads a union as an open enum: one plain string variant, and either one string enum or string
+   * constants (A's `AnthropicBeta`, spec anthropic-04225437-openapi.yml:15163-15166, and `Model`,
+   * :15492-15577@80df704), as a string enum whose members the constants are.
+   *
+   * @param definition - a declared model.
+   * @param context - the SDK model and its naming.
+   * @returns the enum its constants form, a constant's deprecation message being its member's, or
+   *   `null` when the model is not an open enum v2 writes: a `oneOf`, a discriminated, nullable or
+   *   renamed union, a variant that is not a plain string, a non-string, nominal, nullable or
+   *   deprecated-without-message variant, an enum member with a deprecation (no pin shows one), or
+   *   a value no constant name is observed for.
+   */
+  toOpenEnum(definition: IModelDefinition, context: IGoTypeContext): IEnumTypeReference | null {
+    const { nonObjectType: type, name } = definition;
+    const enumType = type?.kind === TypeReferenceKind.union ? this.readOpenEnumUnion(type) : null;
+    const isNamed = enumType !== null && this.toEnumConstantNames(enumType, name, context) !== null;
+    return isNamed ? enumType : null;
+  }
+
+  /** An open enum union's enum, or `null` when the union is not one. */
+  private readOpenEnumUnion(type: IUnionTypeReference): IEnumTypeReference | null {
+    const others = type.variants.filter(({ type: variant }) => !this.isPlainStringType(variant));
+    const [first] = others;
+    if (first === undefined || !this.isOpenEnumShape(type, others)) {
+      return null;
+    }
+    return first.type.kind === TypeReferenceKind.enum
+      ? this.toEnumVariantEnum(first.type, others.length)
+      : this.toConstantsEnum(others);
+  }
+
+  /** Whether a union is one open enum's shape: its non-string variants are plain and unrenamed. */
+  private isOpenEnumShape(
+    type: IUnionTypeReference,
+    others: readonly IUnionVariantModel[],
+  ): boolean {
+    return (
+      others.length === type.variants.length - 1 &&
+      !type.isExclusive &&
+      !type.isNullable &&
+      type.discriminatorProperty === null &&
+      type.namingOverrides.length === 0 &&
+      others.every(
+        ({ namingOverrides, excludedTargets }) =>
+          namingOverrides.length === 0 && excludedTargets.length === 0,
+      )
+    );
+  }
+
+  /** An open enum's one enum variant, when it is a plain, undeprecated one. */
+  private toEnumVariantEnum(
+    type: IEnumTypeReference,
+    variantCount: number,
+  ): IEnumTypeReference | null {
+    const isWritten =
+      variantCount === 1 &&
+      !type.isNullable &&
+      type.members.every(({ deprecation }) => deprecation === null);
+    return isWritten ? type : null;
+  }
+
+  /** Whether a type is a non-nullable string with no format or constraint: an open enum's open side. */
+  private isPlainStringType(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.primitive &&
+      type.primitive === PrimitiveKind.string &&
+      type.format === null &&
+      type.constraints === null &&
+      !type.isNullable
+    );
+  }
+
+  /**
    * Names the `shared/constant` type of a v2 string constant: its value in PascalCase, the
    * separators dropped and the initialisms kept, as `"char_location"` is `CharLocation`,
    * `"application/pdf"` `ApplicationPDF` and `"bash_20241022"` `Bash20241022`
@@ -200,6 +295,86 @@ export class GoTypeService {
     }
     const name = this.goNamingService.toEnumConstantName('', type.value, namingContext);
     return name === '' ? null : name;
+  }
+
+  /**
+   * Whether a params field is a required open enum in a JSON body, which v2 writes as its alias
+   * (`Model Model`, A:message.go:9171@80df704); no pin shows an optional one or another body.
+   *
+   * @param type - the field's type.
+   * @param isRequired - whether the field is required.
+   * @param encoding - the params struct's encoding.
+   * @param context - the SDK model and its naming.
+   * @returns whether the field is written as the open enum's alias.
+   */
+  isOpenEnumField(
+    type: TypeReference,
+    isRequired: boolean,
+    encoding: GoParamsEncoding,
+    context: IGoTypeContext,
+  ): boolean {
+    const definition =
+      type.kind === TypeReferenceKind.model
+        ? context.model.models.find(({ name }) => name === type.name)
+        : undefined;
+    return (
+      isRequired &&
+      encoding === GoParamsEncoding.json &&
+      definition !== undefined &&
+      !this.isComposedModel(definition) &&
+      this.toOpenEnum(definition, context) !== null
+    );
+  }
+
+  /**
+   * Whether a response field of an open enum is written: required and not nullable, the only form A
+   * shows (`Model Model`, A:message.go:3383@80df704).
+   *
+   * @param property - the field, or `null` where a model is not a field's type (a list's element).
+   * @returns whether the field is written.
+   */
+  isOpenEnumResponseField(property: IPropertyModel | null): boolean {
+    return property !== null && property.isRequired && !property.type.isNullable;
+  }
+
+  /** The enum of an open enum's string constants, or `null` when any is not a written one. */
+  private toConstantsEnum(variants: readonly IUnionVariantModel[]): IEnumTypeReference | null {
+    const members = variants.flatMap(({ type, deprecation }) =>
+      type.kind === TypeReferenceKind.constant &&
+      typeof type.value === 'string' &&
+      !type.isNullable &&
+      !type.isNominal &&
+      deprecation !== ''
+        ? [{ value: type.value, name: null, description: null, deprecation }]
+        : [],
+    );
+    return members.length === variants.length
+      ? {
+          kind: TypeReferenceKind.enum,
+          primitive: PrimitiveKind.string,
+          members,
+          isNullable: false,
+          isNominal: false,
+          namingOverrides: [],
+        }
+      : null;
+  }
+
+  /**
+   * Whether a model is outside what v2 writes as its own declaration: composed, mapped, aliased or
+   * carrying a Go naming override.
+   *
+   * @param definition - a declared model.
+   * @returns whether v2 refuses it.
+   */
+  isComposedModel(definition: IModelDefinition): boolean {
+    return (
+      definition.composedModels.length > 0 ||
+      definition.unmergedTypes.length > 0 ||
+      definition.additionalProperties !== null ||
+      definition.aliasOf !== null ||
+      this.hasGoNamingOverride(definition.namingOverrides)
+    );
   }
 
   /**

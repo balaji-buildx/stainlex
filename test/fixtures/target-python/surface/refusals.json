@@ -10,13 +10,6 @@
     "method beta.files.download: a list param of union items",
     "model ContentBlock: an alias of inline objects",
     "model ContentBlockSource: a list param of union items",
-    "model ContentBlockStartEvent: naming overrides",
-    "model ContentBlockStopEvent: naming overrides",
-    "model MessageDeltaEvent: naming overrides",
-    "model Tool: an object with no properties, or with properties and a map",
-    "model MessageStreamEvent: naming overrides",
-    "model MessageStartEvent: naming overrides",
-    "model MessageStopEvent: naming overrides",
-    "model ContentBlockDeltaEvent: naming overrides"
+    "model Tool: an object with no properties, or with properties and a map"
   ]
 }

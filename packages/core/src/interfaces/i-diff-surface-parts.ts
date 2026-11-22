@@ -25,6 +25,4 @@ export interface IDiffSurfaceParts {
    * the target has no writer: what the baseline check's type check reads to find its toolchain.
    */
   createConfigBuilder(target: string, model: ISdkModel): IScratchConfigBuilder | null;
-  /** The release branch standing in for a missing baseline tag in an SDK repository. */
-  releaseBranch: string;
 }

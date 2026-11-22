@@ -27,17 +27,22 @@ import {
 } from '../constants/conformance-option-names.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
+  defaultPythonRuntimeLeg,
+  pydanticMajorRequirements,
+} from '../constants/python-runtime-leg.constant.js';
+import {
   listWrittenWebhookMethods,
   webhookUnwrapArgumentNames,
 } from '../constants/webhook-method.constant.js';
 import type { IPythonConformanceMethodName } from '../interfaces/i-python-conformance-method-name.js';
 import type { IPythonConformanceNameMap } from '../interfaces/i-python-conformance-name-map.js';
 import type { IPythonEnvironmentFile } from '../interfaces/i-python-environment-file.js';
+import type { IPythonRuntimeLeg } from '../interfaces/i-python-runtime-leg.js';
 import type { ClientEnvironmentService } from './client-environment.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
 /** This package's `conformance/` folder, which holds the driver scripts, from `src/services/` or `dist/services/`. */
-const defaultScriptDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
+const scriptDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
 
 /**
  * The driver's scripts, sorted: the entry point, the async modes, what both variants share, and the
@@ -50,8 +55,11 @@ const driverScriptNames: readonly string[] = [
   'driver_sync.py',
 ];
 
-/** The repository root, where the offline caches are, from `src/services/` or `dist/services/`. */
-const defaultRepositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
+/**
+ * The repository root, from `src/services/` or `dist/services/`: where `.cache/uv-python`,
+ * `.cache/wheelhouse` and `tools/seeds/python-environment.json` are.
+ */
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** The seeded-interpreter uv variables, relative to the repository root (`IPythonEnvironmentFile`). */
 const pythonEnvironmentFilePath = join('tools', 'seeds', 'python-environment.json');
@@ -74,9 +82,6 @@ const venvDirectoryName = '.venv';
 /** The venv's Python, by platform. */
 const venvPythonPath =
   process.platform === 'win32' ? join('Scripts', 'python.exe') : join('bin', 'python');
-
-/** The Python the venv is created on (M5 plan task 424; F22 acceptance 1 runs on 3.14). */
-const driverPythonVersion = '3.14';
 
 /** The run variants: the `Client` and the `AsyncClient` (design §3.0.4). */
 const pythonRunVariants: readonly string[] = ['sync', 'async'];
@@ -107,10 +112,11 @@ const fileContentEncodings: ReadonlySet<RequestEncoding> = new Set([
  * client.
  *
  * @remarks
- * - The prepare commands create `<root>/.venv` on the seeded Python 3.14, with the uv variables of
- *   `<repo>/tools/seeds/python-environment.json` (`UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`,
- *   `UV_PYTHON_PREFERENCE=only-managed`, as task 404's installs), and install `./sdk` into it
- *   offline from the seeded wheelhouse, `<repo>/.cache/wheelhouse`. They run in the fixture root.
+ * - The prepare commands create `<root>/.venv` on the runtime leg's seeded Python (3.14 by default),
+ *   with the uv variables of `<repo>/tools/seeds/python-environment.json`
+ *   (`UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`, `UV_PYTHON_PREFERENCE=only-managed`, as task
+ *   404's installs), and install `./sdk` with the leg's Pydantic major into it offline from the
+ *   seeded wheelhouse, `<repo>/.cache/wheelhouse` (M5 task 426). They run in the fixture root.
  * - The run command is the venv's Python, a program the prepare commands made (`builtBinary`, ruling
  *   ON-11), with the script and the run variant, `sync` or `async`, before the runner's
  *   `<input.json> <report.json>`.
@@ -134,28 +140,29 @@ export class PythonConformanceDriver implements IConformanceDriver {
   /**
    * @param pythonLayoutService - lists the written resources and methods.
    * @param clientEnvironmentService - tells whether the client takes an `environment` argument.
-   * @param scriptDirectory - the folder of the driver scripts; this package's `conformance/` by default.
-   * @param repositoryRoot - where `.cache/uv-python`, `.cache/wheelhouse` and
-   *   `tools/seeds/python-environment.json` are; this checkout's
-   *   root by default.
+   * @param runtimeLeg - the Python and the Pydantic major the venv gets;
+   *   {@link defaultPythonRuntimeLeg} by default.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly clientEnvironmentService: ClientEnvironmentService,
-    private readonly scriptDirectory: string = defaultScriptDirectory,
-    private readonly repositoryRoot: string = defaultRepositoryRoot,
+    private readonly runtimeLeg: IPythonRuntimeLeg = defaultPythonRuntimeLeg,
   ) {}
 
   /**
    * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * Two `uv` commands, offline: `uv venv` on {@link driverPythonVersion} with no Python download,
-   * then `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` into that venv.
+   * Two `uv` commands, offline: `uv venv --clear` on the runtime leg's Python with no Python download
+   * (a venv an earlier non-isolated run left is replaced, never reused, so the venv is always on this
+   * leg and holds no SDK an earlier build installed; uv 0.10.2 refuses an existing venv without it,
+   * and `uv venv --help` reads "Remove any existing files or directories at the target path"), then
+   * `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` and the leg's Pydantic
+   * requirement (`pydantic<2` or `pydantic>=2`) into that venv.
    */
   prepareCommands(): readonly IToolCommand[] {
     const env = this.resolvePythonEnvironment();
-    const wheelhouse = join(this.repositoryRoot, '.cache', 'wheelhouse');
+    const wheelhouse = join(repositoryRoot, '.cache', 'wheelhouse');
     const sdkArgument = `./${pythonSdkDirectoryName}`;
     return [
       {
@@ -163,10 +170,11 @@ export class PythonConformanceDriver implements IConformanceDriver {
         toolchain: ToolchainKind.uv,
         args: [
           'venv',
+          '--clear',
           '--offline',
           '--no-python-downloads',
           '--python',
-          driverPythonVersion,
+          this.runtimeLeg.pythonVersion,
           venvDirectoryName,
         ],
         env,
@@ -184,6 +192,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
           '--python',
           venvDirectoryName,
           sdkArgument,
+          pydanticMajorRequirements[this.runtimeLeg.pydanticMajor],
         ],
         env,
       },
@@ -198,12 +207,12 @@ export class PythonConformanceDriver implements IConformanceDriver {
    */
   private resolvePythonEnvironment(): IToolEnvironmentVariable[] {
     const { repositoryPaths, values } = JSON.parse(
-      readFileSync(join(this.repositoryRoot, pythonEnvironmentFilePath), 'utf8'),
+      readFileSync(join(repositoryRoot, pythonEnvironmentFilePath), 'utf8'),
     ) as IPythonEnvironmentFile;
     return [
       ...Object.entries(repositoryPaths).map(([name, path]) => ({
         name,
-        value: join(this.repositoryRoot, path),
+        value: join(repositoryRoot, path),
       })),
       ...Object.entries(values).map(([name, value]) => ({ name, value })),
     ];
@@ -261,10 +270,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
     return [
       ...driverScriptNames.map((name) => ({
         path: `${driverDirectoryName}/${name}`,
-        content: readFileSync(join(this.scriptDirectory, name), 'utf8').replace(
-          lineBreakPattern,
-          '\n',
-        ),
+        content: readFileSync(join(scriptDirectory, name), 'utf8').replace(lineBreakPattern, '\n'),
       })),
       {
         path: `${driverDirectoryName}/name-map.json`,
