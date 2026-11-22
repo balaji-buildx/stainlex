@@ -23,6 +23,7 @@ import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import {
+  goPhase3Owner,
   listWrittenMethods,
   listWrittenResources,
   toGoNotYetWrittenShape,
@@ -60,18 +61,27 @@ export class GoUnwritableShapeFinder {
    * Inspects the SDK model in one pass.
    *
    * @param model - the SDK model.
-   * @returns the shapes (`listShapes`, then the unhonoured extensions'), and the findings: the
+   * @returns the shapes (`listShapes`, then one per `Go/NameNotAllowed` Note owned by phase 3 as Go
+   *   plan correction 5 and design §5 re-own the digit-leading enum rule, then the unhonoured
+   *   extensions'), and the findings: the
    *   behaviour Warnings, the `Go/NameNotAllowed` Notes, then the `Config/NotYetHonoured` Errors.
    * @throws TargetConfigurationException as `listShapes` does.
    */
   inspect(model: ISdkModel): ITargetInspection {
     const { goBehaviourWarningService, goModelShapeFinder } = this.parts;
     const extensions = goModelShapeFinder.findUnhonouredExtensions(model);
+    const nameNotes = goBehaviourWarningService.listNameNotes(model);
     return {
-      shapes: [...this.listShapes(model), ...extensions.shapes],
+      shapes: [
+        ...this.listShapes(model),
+        ...nameNotes.map(({ description, specPointer }) =>
+          toGoNotYetWrittenShape(description, specPointer, null, goPhase3Owner),
+        ),
+        ...extensions.shapes,
+      ],
       warnings: [
         ...goBehaviourWarningService.listWarnings(model),
-        ...goBehaviourWarningService.listNameNotes(model),
+        ...nameNotes,
         ...extensions.warnings,
       ],
     };

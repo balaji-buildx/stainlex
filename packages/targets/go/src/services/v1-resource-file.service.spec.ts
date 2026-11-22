@@ -320,6 +320,7 @@ describe('the v1 types and params (M5b task 454)', () => {
       'model Card: property shipping',
       'model Card: property toggle',
       'model ShippingMethod: an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)',
+      "enum ShippingMethod: the value '5m' has no Go name a pinned SDK shows (ON-50)",
     ]);
   });
 });

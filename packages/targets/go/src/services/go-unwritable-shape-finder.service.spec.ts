@@ -198,7 +198,13 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       );
       const { shapes, warnings } = goWriter.inspect(await buildGadgetsModel(spec, options));
 
-      expect(shapes.length).toBeGreaterThan(0);
+      expect(shapes).toContainEqual({
+        kind: UnwritableShapeKind.notYetWritten,
+        specPointer: '/components/schemas/Gadget/properties/interval',
+        configKeyPath: null,
+        owner: 'phase 3, re-check on new evidence',
+        description,
+      });
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
         {
           code: 'Go/NameNotAllowed',

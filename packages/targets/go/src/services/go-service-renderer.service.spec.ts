@@ -243,6 +243,7 @@ describe('the v1 services and client (M5b task 455)', () => {
     expect(shapes.map(({ description }) => description)).toEqual([
       'method widgets.count: its response',
       'model Widget: property interval',
+      "enum WidgetInterval: the value '5m' has no Go name a pinned SDK shows (ON-50)",
     ]);
     expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
       {

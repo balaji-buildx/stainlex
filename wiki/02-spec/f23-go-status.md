@@ -22,8 +22,8 @@ The declared-model half sits in `GoModelShapeFinder`.
 
 - **`Go/NameNotAllowed` reaches the collector as a Note**, on both surfaces. This corrects the task 455 line on the main page,
   which said it did not: writer-kit's `ITargetWarning` has carried a severity since the Python task 455 follow-up, and
-  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. The refused shape
-  still names F23 (M5) as its owner, not phase 3 as plan correction 5 says.
+  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. Each Note comes with
+  its own refused shape, owned by phase 3 as plan correction 5 says. The type's own refusal still names F23 (M5).
 - **`Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised.** The writer names every params form
   `<Model>Param`, request-only or not, so a suffix "gained" shows only against an earlier build. The catalogue names
   no variant type that Stainless's Go refuses. Raising either code would invent its trigger.
