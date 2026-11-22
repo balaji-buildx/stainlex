@@ -85,3 +85,9 @@ export const sharedPackageName = 'shared';
 
 /** The scope the name-clash check gives the `shared` package's top-level names. */
 export const goSharedPackageScope = 'the shared package';
+
+/**
+ * The owner of a shape Go refuses until new evidence is found: webhooks and WebSockets (M5 task 459,
+ * by task 440's verdicts). The same owner Python's refusals name.
+ */
+export const goPhase3Owner = 'phase 3, re-check on new evidence';
