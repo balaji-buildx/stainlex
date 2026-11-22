@@ -429,6 +429,7 @@ async function rollBackBeforeMerge(): Promise<void> {
   expect(api.listPulls('o', 'r').map((pull) => pull.state)).toEqual(['closed']);
   expect(rollback.revertRequest).toBeNull();
   expect(git(adoption.remotePath, 'rev-parse', 'next')).toBe(adoption.integration.baseIntegrated);
+  expect(git(adoption.remotePath, 'branch', '--list', 'stainlex/adopt')).toBe('');
 }
 
 /**
@@ -524,7 +525,15 @@ describe('AdoptionRollbackService', () => {
     const pushes = runner.calls
       .map((args) => findPushArguments(args))
       .filter((args) => args !== null);
-    expect(pushes.length).toBe(2);
+    // Before the merge: the revert push, then the review branch's delete; after it: one push.
+    expect(pushes.length).toBe(3);
+    expect(pushes[1]).toEqual([
+      'push',
+      '--atomic',
+      'origin',
+      '--delete',
+      'refs/heads/stainlex/adopt',
+    ]);
     for (const args of pushes) {
       expect(args.filter((arg) => arg.startsWith('--force') || arg === '--mirror')).toEqual([]);
       expect(args.filter((arg) => /^-[A-Za-z]*f[A-Za-z]*$/u.test(arg))).toEqual([]);
@@ -532,6 +541,25 @@ describe('AdoptionRollbackService', () => {
       expect(args.filter((arg) => arg.startsWith('refs/heads/')).length).toBeGreaterThan(0);
       expect(listForcedPushArguments(args)).toEqual([]);
     }
+  });
+
+  it('leaves a stainlex/adopt a reviewer moved past N1 when it closes the PR', async () => {
+    const adoption = createPushedAdoption('reviewer-moved');
+    const { clonePath, remotePath, integration } = adoption;
+    git(clonePath, 'checkout', '--quiet', 'stainlex/adopt');
+    const reviewerCommit = commitFiles(clonePath, { 'src/review.ts': 'export {};\n' }, 'fix: r');
+    git(clonePath, 'push', '--quiet', 'origin', 'stainlex/adopt');
+    git(clonePath, 'checkout', '--quiet', '--detach');
+    await openAdoptionRequest(remotePath);
+
+    const rollback = await createService(new SpawnProcessRunner()).revertPushed(
+      createRequest(adoption),
+    );
+
+    expect(rollback.closedRequest).toBeNull();
+    expect(git(remotePath, 'rev-parse', 'stainlex/adopt')).toBe(reviewerCommit);
+    expect(git(remotePath, 'rev-parse', 'next')).toBe(integration.baseIntegrated);
+    expectGeneratedRestored(adoption);
   });
 
   it('refuses a remote generated past G1, pushing nothing', async () => {
