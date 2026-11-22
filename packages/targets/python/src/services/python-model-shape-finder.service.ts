@@ -37,8 +37,8 @@ export class PythonModelShapeFinder {
 
   /**
    * Refuses the models the writer cannot write, a model named after a keyword
-   * (`PythonNamingService.findNameNote`), and a model whose file another model or a method's
-   * response alias (task 436) or class (task 477) already takes.
+   * (`PythonNamingService.findNameNote`), and a model whose file another model, a method's
+   * response alias (task 436) or class (task 477), or params module already takes.
    *
    * @remarks
    * Each model is written, side by side as its `wireUse` asks, by `ModelFileService`; the reason of
@@ -49,7 +49,10 @@ export class PythonModelShapeFinder {
    * @remarks
    * The models are listed before they are keyed by name (`mapModelsByName` keeps one per name), so
    * two models a `python` `type_name` gives one name, or a rename onto a name another model has
-   * (task 479), are refused through `a module name another model has`, not dropped.
+   * (task 479), are refused through `a module name another model has`, not dropped. A model whose
+   * module is a method's params module in the same `types/` package, by a `type_name` or by its
+   * spec name (`<Resource><Method>Params` in `<...>_params.py`), is refused through
+   * `a module name a method's params has`.
    * @returns the shapes, in model order, then those of a module beside a types package of its name
    *   (`findTypesPackageShapes`).
    */
@@ -57,6 +60,7 @@ export class PythonModelShapeFinder {
     const modelsByName = this.modelFileService.mapModelsByName(model);
     const models = this.typesFileParts.pythonLayoutService.listWrittenModels(model);
     const responseModuleNames = this.listResponseModuleNames(model);
+    const paramsModulePaths = this.listParamsModulePaths(model);
     const modelShapes = models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
         description: `model ${definition.name}`,
@@ -82,6 +86,9 @@ export class PythonModelShapeFinder {
           : [toNotYetWrittenShape(subject, 'a module name another model has')]),
         ...(this.isTakenByResponse(definition, responseModuleNames)
           ? [toNotYetWrittenShape(subject, 'a module name a method response has')]
+          : []),
+        ...(this.isTakenByMethodParams(definition, paramsModulePaths)
+          ? [toNotYetWrittenShape(subject, "a module name a method's params has")]
           : []),
       ];
     });
@@ -197,6 +204,41 @@ export class PythonModelShapeFinder {
         .filter(({ aliasOf }) => aliasOf === null)
         .flatMap((method) => findResponseModuleTypeName(method) ?? [])
         .map((name) => this.typesFileParts.pythonNamingService.toModuleName(name)),
+    );
+  }
+
+  /**
+   * The dotted paths of the written methods' params modules (`findParamsTypeName`); an alias
+   * method is refused, so it reserves none. A path, not a name: a params module only clashes with a
+   * model written in its own `types/` package.
+   */
+  private listParamsModulePaths(model: ISdkModel): Set<string> {
+    const { pythonLayoutService } = this.typesFileParts;
+    const modelsByName = pythonLayoutService.mapWrittenModels(model);
+    return new Set(
+      pythonLayoutService.listWrittenResources(model).flatMap(({ resource, typesDirectory }) =>
+        pythonLayoutService
+          .listWrittenMethods(resource.methods)
+          .filter(({ aliasOf }) => aliasOf === null)
+          .flatMap((method) => {
+            const paramsTypeName = pythonLayoutService.findParamsTypeName(method, modelsByName);
+            return paramsTypeName === null
+              ? []
+              : pythonLayoutService
+                  .toMethodParamsModulePath(typesDirectory, paramsTypeName)
+                  .join('.');
+          }),
+      ),
+    );
+  }
+
+  /** Says whether a model's module is one a method's params are written in. */
+  private isTakenByMethodParams(
+    definition: IModelDefinition,
+    paramsModulePaths: ReadonlySet<string>,
+  ): boolean {
+    return paramsModulePaths.has(
+      this.typesFileParts.pythonLayoutService.toModelModulePath(definition).join('.'),
     );
   }
 

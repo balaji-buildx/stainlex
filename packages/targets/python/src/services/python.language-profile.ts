@@ -18,11 +18,11 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import type { IPythonLanguageProfileParts } from '../interfaces/i-python-language-profile-parts.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
-import type { PythonApiMdLineService } from './python-api-md-line.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -85,13 +85,13 @@ export class PythonLanguageProfile implements ILanguageProfile {
    * @param modelNamingService - cases title words.
    * @param pythonNamingService - names members and types.
    * @param pythonLayoutService - lists what the writer writes.
-   * @param pythonApiMdLineService - writes the `api.md` entries.
+   * @param parts - the `api.md` line and naming override services, the writer's own.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly pythonNamingService: PythonNamingService,
     private readonly pythonLayoutService: PythonLayoutService,
-    private readonly pythonApiMdLineService: PythonApiMdLineService,
+    private readonly parts: IPythonLanguageProfileParts,
   ) {}
 
   /** A resource property or method: its snake_case name, a keyword escaped. */
@@ -184,6 +184,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return [];
   }
 
+  /** The `python` `type_name` renames, as the writer applies them. */
+  applyNamingOverrides(model: ISdkModel): ISdkModel {
+    return this.parts.pythonNamingOverrideService.applyTypeNameOverrides(model);
+  }
+
   /** The written models one resource declares. */
   listWrittenModels(resourcePath: readonly string[], model: ISdkModel): IModelDefinition[] {
     return this.pythonLayoutService
@@ -262,11 +267,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc PythonApiMdLineService.renderTypes} */
   renderApiMdTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[] {
-    return this.pythonApiMdLineService.renderTypes(filePath, typeNames, model);
+    return this.parts.pythonApiMdLineService.renderTypes(filePath, typeNames, model);
   }
 
   /** {@inheritDoc PythonApiMdLineService.renderMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    return this.pythonApiMdLineService.renderMethodLine(method, owner, model);
+    return this.parts.pythonApiMdLineService.renderMethodLine(method, owner, model);
   }
 }

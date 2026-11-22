@@ -25,7 +25,11 @@ const modelOnlyPrefix = '$';
  *   places `# Shared` first, so this one is confirmed);
  * - `document: false` on a resource removes it and all its sub-resources (controller ruling, so no
  *   undocumented endpoint leaks), and removes a method's own response type with the method;
- * - a WebSocket method is not listed.
+ * - a WebSocket method is not listed;
+ * - a model is named as the SDK exports it: the target's naming overrides are applied first
+ *   (`ILanguageProfile.applyNamingOverrides`, the writer's own rename), so a model renamed by a
+ *   `type_name` is listed by its new name, as A's `api.md` lists `RawContentBlockStartEvent`
+ *   (`A api.md:93@40155da`) for the class its `types/raw_content_block_start_event.py` writes.
  */
 export class ApiMdFileService {
   /**
@@ -41,10 +45,12 @@ export class ApiMdFileService {
   /**
    * Builds `api.md`.
    *
-   * @param model - the SDK model.
+   * @param sdkModel - the SDK model; `api.md` names its models as the writer does, by the target's
+   *   naming overrides (`ILanguageProfile.applyNamingOverrides`), the one place a rename is made.
    * @returns `api.md`: the title, the client's own methods, then one group per documented resource.
    */
-  build(model: ISdkModel): IOutputFile {
+  build(sdkModel: ISdkModel): IOutputFile {
+    const model = this.languageProfile.applyNamingOverrides(sdkModel);
     const clientMethods = this.apiMdMethodLineService.listMethodLines(
       'client',
       this.languageProfile.clientMethodsFilePath,

@@ -29,11 +29,10 @@ import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScriptLanguageProfileParts } from '../interfaces/i-typescript-language-profile-parts.js';
 import { readmeSectionPlan } from '../constants/readme-section-plan.constant.js';
-import type { LiteralTypeService } from './literal-type.service.js';
 import { streamedResponseKinds } from './method-type-declaration.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
-import type { TypeScriptApiMdLineService } from './typescript-api-md-line.service.js';
 import { typeByResponseKind } from './resource-method.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -75,14 +74,12 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   /**
    * @param typeScriptNamingService - cases every name the way the writer does.
    * @param resourceLayoutService - says which resources, methods and models are written, and where.
-   * @param literalTypeService - writes literals escaped as the writer's own are.
-   * @param typeScriptApiMdLineService - writes the method entries of `api.md`.
+   * @param parts - the literal, `api.md` line and naming override services, the writer's own.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly resourceLayoutService: ResourceLayoutService,
-    private readonly literalTypeService: LiteralTypeService,
-    private readonly typeScriptApiMdLineService: TypeScriptApiMdLineService,
+    private readonly parts: ITypeScriptLanguageProfileParts,
   ) {}
 
   /**
@@ -196,7 +193,7 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * TypeScript: a single-quoted string, or a number or boolean as written.
    */
   toScalarLiteral(value: string | number | boolean): string {
-    return this.literalTypeService.renderLiteral(value);
+    return this.parts.literalTypeService.renderLiteral(value);
   }
 
   /**
@@ -237,6 +234,16 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   listWrittenWebhookMethods(resource: IResourceModel): IWebhookUnwrapMethodModel[] {
     return listWrittenWebhookMethods(resource);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.applyNamingOverrides}
+   *
+   * @remarks
+   * TypeScript: the `typescript` `type_name` renames, the writer's own memoised copy.
+   */
+  applyNamingOverrides(model: ISdkModel): ISdkModel {
+    return this.parts.namingOverrideService.applyTypeNameOverrides(model);
   }
 
   /**
@@ -387,7 +394,7 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    return this.typeScriptApiMdLineService.renderMethodLine(method, owner, model);
+    return this.parts.typeScriptApiMdLineService.renderMethodLine(method, owner, model);
   }
 
   /**

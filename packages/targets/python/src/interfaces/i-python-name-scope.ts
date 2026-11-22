@@ -8,6 +8,8 @@ export interface IPythonNameScope {
   owner: string;
   /** The holder's public members, which a name of theirs would replace or be replaced by. */
   memberNames: readonly string[];
+  /** The names the holder's module imports, which a name of theirs would bind twice. */
+  importedNames: readonly string[];
   /** Whether a name with a leading underscore may be one of the holder's private members. */
   isPrivateNameTaken: boolean;
   /** Whether the name is written as a parameter of a generated method, after its `self`. */
