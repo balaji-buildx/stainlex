@@ -138,6 +138,12 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - The login is compared case-insensitively, because GitHub logins are case-insensitive (UNCONFIRMED, no pinned read).
 - The edited messages are data only: each reaches git as one argument of a process spawned without a shell. For a fork's pull request they still drive F38 versioning, by design.
 
+**Note (2026-11-22, M6 task 596).** The action on a runner and its published form.
+- A runner checks the action out with no `node_modules`, so the TypeScript lint and test steps' packages (`typescript`, `jest`, `ts-jest`, the `@types` packages, `ws`, `standardwebhooks`) and Prism are found through `STAINLEX_TOOLCHAIN_NODE_MODULES`, a `node_modules` directory searched before stainlex's own installation (`IToolchain.resolveModulesDirectory`). The variable's name is stainlex's own, to be confirmed.
+- The generated preview and push workflows, and both GitLab jobs, install those packages with npm at the lockfile's exact versions into the runner's temporary directory and name it, before the action runs. That a runner image has npm and reaches the npm registry is UNCONFIRMED.
+- A workflow that only swaps `uses:` gets no install step, so its lint step fails with the package named. It also posts no comment, because posting is the separate comment workflow's job (`github_token` raises `Action/InputNotUsed` in `preview`).
+- The published action is `apps/action/dist` committed as the root of a release ref, so `uses: <owner>/<repository>/<mode>@<ref>` finds `<mode>/action.yml`. `test/e2e/m6-f40-action.e2e.spec.ts` runs acceptance 1 to 5 from a depth-1 clone of such a ref. How stainlex itself cuts that ref is not yet decided.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
