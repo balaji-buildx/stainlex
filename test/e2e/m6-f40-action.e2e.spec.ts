@@ -202,7 +202,9 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     testTimeoutMs,
   );
 
-  it('f40-acceptance-2: the Stainless input set, unchanged, gives a working preview and one Note per ignored input', () => {
+  // The run also names the toolchain directory, as the generated workflow's install step does: a
+  // workflow that only swaps `uses:` has no such step, and its lint step fails (task 596 concern 1).
+  it('f40-acceptance-2: the Stainless input set, unchanged, gives a working preview (given the check toolchain) and one Note per ignored input', () => {
     expect(firstPreview.exitCode, firstPreview.stderr).toBe(0);
     expect(readFileSync(join(previewDirectory, previewCommentFileName), 'utf8')).toContain(
       '"headRef": "add-endpoint"',
