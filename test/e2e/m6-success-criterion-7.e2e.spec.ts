@@ -1,48 +1,62 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import type { IDiffJsonReport } from '../../packages/core/src/index.js';
 import type { IReleaseEvent } from '../../apps/action/src/interfaces/i-release-event.js';
 import { CommitMessageBlockService } from '../../apps/action/src/services/commit-message-block.service.js';
+import type { IDiffJsonReport } from '../../packages/core/src/index.js';
 import { GithubFakeClient } from '../support/github-fake-client.mjs';
-import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
-import type { IFakeNpmRegistry } from '../support/interfaces/i-registry-fakes.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { assertLoopbackBaseUrl, startScriptedGithubApi } from '../support/scripted-github-api.mjs';
-import { spawnSync } from 'node:child_process';
 import { renameModel } from '../support/spec-edits.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
-import { buildAcmeTypescript } from './m6-f38-release-breaks-support.js';
+import type { IC7Target } from './interfaces/i-c7-target.js';
 import { git } from './m6-f38-release-support.js';
-import { runPublishScriptAgainstFake } from './m6-f39-publishing-support.js';
 import { runMerge, runPreviewAndComment, runRelease } from './m6-success-criterion-7-modes.js';
 import {
+  buildBaseSdk,
+  cloneSdkRemote,
   copyReleaseConfig,
   createApiRepository,
   createSdkRemote,
   mergeSpecChange,
   releaseHead,
-  releasedVersion,
   sdkRepositoryName,
   specPullNumber,
 } from './m6-success-criterion-7-support.js';
+import { criterionTargets } from './m6-success-criterion-7-targets.js';
 
 /**
- * Success criterion 7 against the fakes, TypeScript (M6 task 597): a spec change reaches the registry
- * through the customer's CI. Each stage is the action's own mode, run in the checkout its workflow
- * runs it in, with the scripted GitHub API (task 567) as the forge and the fake npm registry (task
- * 583) as the registry. Nothing reaches the network and nothing is really published.
+ * Success criterion 7 against the fakes (M6 task 597): a spec change reaches the registry through the
+ * customer's CI. Each stage is the action's own mode, run in the checkout its workflow runs it in,
+ * with the scripted GitHub API (task 567) as the forge and a registry fake (task 583) as the
+ * registry. Nothing reaches the network and nothing is really published.
  *
- *   spec change on a branch -> `preview` (comment on the PR) -> merge -> `merge` (SDK `next`, from the
- *   comment's commit message) -> `release` on the push (release PR) -> merge the release PR ->
- *   `release` on the merged PR (tag and release) -> the generated `bin/publish-npm` against the fake.
+ *   spec change on a branch -> `preview` against the SDK clone (comment on the PR) -> merge ->
+ *   `merge` (SDK `next`, from the comment's commit message) -> `release` on the push (release PR) ->
+ *   merge the release PR -> `release` on the merged PR (tag and release) -> the released tree's own
+ *   publish step against the target's registry fake.
+ *
+ * One flow, run for each target of `criterionTargets`. TypeScript runs. Python and Go are skipped
+ * with the writer's own reason: both writers are registered (`target-build.wiring.ts`) but their
+ * `releaseState` is `preview`, so `diff` lists only TypeScript. The skip lifts by itself when the
+ * state changes; their publish steps are UNCONFIRMED until then.
  *
  * Not run: the workflows' YAML and the forge's own merge. The scripted API does not merge, so the PR
- * is marked merged and git merges the branches. The publish step runs the generated script in the
- * release package's scratch SDK (task 579), because the script needs `pnpm` and a built package;
- * the version it publishes is the one the release PR wrote into the SDK's `package.json`.
+ * is marked merged and git merges the branches. The npm step runs the released `bin/publish-npm`
+ * over the released files with the real npm CLI against the fake; only `pnpm` (the build, with no
+ * dependencies to install offline) and `jq` are stubbed, as task 579 stubs them.
  *
  * UNCONFIRMED, and so not asserted: that GitHub, npm and the workflows behave as their fakes do.
  */
@@ -50,42 +64,62 @@ const scratchRoot = resolveSuiteScratchRoot('m6-success-criterion-7');
 const blocks = new CommitMessageBlockService();
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
 
-/** Whether the core builds the target: a diff of a renamed model lists it only when its writer is shipped. */
-function isWriterShipped(target: string): boolean {
-  const directory = join(scratchRoot, `probe-${target}`);
-  mkdirSync(directory, { recursive: true });
-  cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), directory, { recursive: true });
-  const configPath = join(directory, 'stainless.yml');
-  writeFileSync(
-    configPath,
-    `${readFileSync(configPath, 'utf8')}  ${target}: { package_name: acme }
-`,
-  );
-  git(directory, ['init', '--quiet', '--initial-branch=main']);
-  git(directory, ['add', '--all']);
-  git(directory, ['commit', '--quiet', '-m', 'baseline']);
-  writeFileSync(configPath, renameModel(readFileSync(configPath, 'utf8')));
-  const probe = spawnSync(process.execPath, [cliPath, 'diff', 'main', '--format', 'json'], {
-    cwd: directory,
-    encoding: 'utf8',
-  });
-  const report = JSON.parse(probe.stdout) as IDiffJsonReport;
-  return report.targets.some((entry) => entry.target === target);
+/** The commit message the preview computes for the spec change, which the merge must reuse. */
+const computedMessage = 'fix(api): api update\n\nChanged methods:\n- accounts.create (parameters)';
+
+/** The subject of {@link computedMessage}, a `fix`, so the release bumps the patch of 1.2.3. */
+const computedSubject = 'fix(api): api update';
+
+/** The version the release PR chooses for that `fix`. */
+const releaseVersion = '1.2.4';
+
+/**
+ * Finds out whether the target's writer is shipped: a diff of a renamed model lists the target only
+ * when the core builds it. A writer in the `preview` release state is registered but not built.
+ *
+ * @param target - the target's name.
+ * @returns whether the diff names the target.
+ * @throws Error when the CLI is not built or the probe diff fails.
+ */
+function isTargetShipped(target: string): boolean {
+  if (!existsSync(cliPath)) {
+    throw new Error(`The CLI is not built at ${cliPath}. Run pnpm build first.`);
+  }
+  const directory = mkdtempSync(join(tmpdir(), 'stainlex-c7-probe-'));
+  try {
+    cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), directory, { recursive: true });
+    const configPath = join(directory, 'stainless.yml');
+    const config = readFileSync(configPath, 'utf8');
+    writeFileSync(configPath, `${config}  ${target}: { package_name: acme }\n`);
+    git(directory, ['init', '--quiet', '--initial-branch=main']);
+    git(directory, ['add', '--all']);
+    git(directory, ['commit', '--quiet', '-m', 'baseline']);
+    writeFileSync(configPath, renameModel(readFileSync(configPath, 'utf8')));
+    const probe = spawnSync(process.execPath, [cliPath, 'diff', 'main', '--format', 'json'], {
+      cwd: directory,
+      encoding: 'utf8',
+    });
+    if (probe.status !== 0) {
+      throw new Error(`The ${target} probe diff exited ${String(probe.status)}: ${probe.stderr}`);
+    }
+    return (JSON.parse(probe.stdout) as IDiffJsonReport).targets.some(
+      (entry) => entry.target === target,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 describe('success criterion 7 against the fakes (M6 task 597)', () => {
   const fake = new GithubFakeClient();
   let api: IScriptedGithubApi;
-  let npm: IFakeNpmRegistry;
 
-  beforeAll(async () => {
+  beforeAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true });
     mkdirSync(scratchRoot, { recursive: true });
-    npm = await startFakeNpmRegistry();
   });
 
-  afterAll(async () => {
-    await npm.stop();
+  afterAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 
@@ -99,117 +133,115 @@ describe('success criterion 7 against the fakes (M6 task 597)', () => {
     await fake.stop();
   });
 
-  it(
-    'typescript: a spec change reaches the npm fake as a release',
-    async () => {
-      const root = join(scratchRoot, 'typescript');
-      mkdirSync(root, { recursive: true });
-      const baseSdk = await buildAcmeTypescript(join(root, 'base-build'), (text) => text);
-      const sdkRemotePath = createSdkRemote(root, baseSdk);
-      const apiPath = createApiRepository(root);
-      const configPath = copyReleaseConfig(root, apiPath);
-      api.trackBranchTips((branch) => git(sdkRemotePath, ['rev-parse', `refs/heads/${branch}`]));
+  /** Runs the whole flow for one target and checks every hand-off. */
+  async function runCriterion(target: IC7Target): Promise<void> {
+    const root = join(scratchRoot, target.target);
+    mkdirSync(root, { recursive: true });
+    const baseSdk = await buildBaseSdk(root, target);
+    const sdkRemotePath = createSdkRemote(root, baseSdk, target);
+    const apiPath = createApiRepository(root, target);
+    const configPath = copyReleaseConfig(root, apiPath);
+    const repositories = { apiPath, sdkRemotePath, configPath };
+    api.trackBranchTips((branch) => git(sdkRemotePath, ['rev-parse', `refs/heads/${branch}`]));
 
-      // 1. Preview: the comment carries the commit message the merge will use.
-      const preview = await runPreviewAndComment(api, apiPath, join(root, 'preview'));
-      expect(preview.outcome.error).toBeNull();
-      const [comment] = api.listComments('o', 'r', specPullNumber);
-      const message =
-        blocks.readBlocks(comment?.body ?? '').find(({ target }) => target === 'typescript')
-          ?.message ?? '';
-      expect(message).toMatch(/^feat\(api\): /u);
+    // 1. Preview, with the SDK clone as its baseline: the comment shows the change and its message.
+    cloneSdkRemote(repositories, target);
+    git(apiPath, ['checkout', '--quiet', 'spec-change']);
+    const preview = await runPreviewAndComment(api, apiPath, join(root, 'preview'));
+    expect(preview.outcome.error).toBeNull();
+    const [comment] = api.listComments('o', 'r', specPullNumber);
+    expect(comment?.body).not.toContain('No change.');
+    expect(comment?.body).toContain('accounts.create');
+    const message =
+      blocks.readBlocks(comment?.body ?? '').find((block) => block.target === target.target)
+        ?.message ?? '';
+    expect(message).toBe(computedMessage);
 
-      // 2. Merge: the SDK's `generated` and `next` get that message.
-      const mergeCommit = mergeSpecChange({ apiPath, sdkRemotePath, configPath });
-      const merged = await runMerge(root, apiPath, mergeCommit, api);
-      expect(merged.error).toBeNull();
-      for (const branch of ['generated', 'next']) {
-        expect(git(sdkRemotePath, ['log', '-1', '--format=%s', branch])).toBe(
-          message.split('\n')[0],
-        );
-      }
+    // 2. Merge: the SDK's `generated` and `next` get that message.
+    git(apiPath, ['checkout', '--quiet', 'main']);
+    const mergeCommit = mergeSpecChange(apiPath);
+    const merged = await runMerge(root, apiPath, mergeCommit, api);
+    expect(merged.error).toBeNull();
+    for (const branch of ['generated', 'next']) {
+      expect(git(sdkRemotePath, ['log', '-1', '--format=%B', branch])).toContain(message);
+      expect(git(sdkRemotePath, ['log', '-1', '--format=%s', branch])).toBe(computedSubject);
+    }
 
-      // 3. Release, on the push to `next`: the release PR.
-      const sdkCheckout = join(root, 'sdk-checkout');
-      git(root, ['clone', '--quiet', sdkRemotePath, sdkCheckout]);
-      const base = { sdkCheckout, configPath, repository: sdkRepositoryName };
-      const pushed = await runRelease(
-        root,
-        { ...base, name: 'push-event', event: { ref: 'refs/heads/next' } },
-        api,
-      );
-      expect(pushed.error).toBeNull();
-      const [pull] = api.listPulls('acme', 'acme-sdk');
-      expect(api.listPulls('acme', 'acme-sdk')).toHaveLength(1);
-      expect(pull?.title).toBe('release: 1.3.0');
-      expect(pull?.body).toContain(message.split('\n')[0]?.replace(/^feat\(api\): /u, '') ?? '');
+    // 3. Release, on the push to `next`: the release PR.
+    const sdkCheckout = join(root, 'sdk-checkout');
+    git(root, ['clone', '--quiet', sdkRemotePath, sdkCheckout]);
+    const base = { sdkCheckout, configPath, repository: sdkRepositoryName };
+    const pushed = await runRelease(
+      root,
+      { ...base, name: 'push-event', event: { ref: 'refs/heads/next' } },
+      api,
+    );
+    expect(pushed.error).toBeNull();
+    const [pull] = api.listPulls('acme', 'acme-sdk');
+    expect(api.listPulls('acme', 'acme-sdk')).toHaveLength(1);
+    expect(pull?.title).toBe(`release: ${releaseVersion}`);
+    expect(pull?.body).toContain('api update');
 
-      // 4. Merge the release PR, then release on the merged event.
-      git(sdkCheckout, ['fetch', '--quiet', 'origin']);
-      git(sdkCheckout, ['checkout', '--quiet', 'main']);
-      git(sdkCheckout, [
-        'merge',
-        '--quiet',
-        '--no-ff',
-        '-m',
-        'Merge release',
-        `origin/${releaseHead}`,
-      ]);
-      git(sdkCheckout, ['push', '--quiet', 'origin', 'main']);
-      const releaseCommit = git(sdkCheckout, ['rev-parse', 'HEAD']);
-      api.mergePull('acme', 'acme-sdk', pull?.number ?? 1, releaseCommit);
-      const closed: IReleaseEvent = {
-        action: 'closed',
-        pull_request: {
-          number: pull?.number ?? 1,
-          title: pull?.title ?? '',
-          body: pull?.body ?? null,
-          merged: true,
-          merge_commit_sha: releaseCommit,
-          head: {
-            ref: releaseHead,
-            sha: git(sdkRemotePath, ['rev-parse', `refs/heads/${releaseHead}`]),
-            repo: { full_name: sdkRepositoryName },
-          },
-          base: { ref: 'main', sha: releaseCommit, repo: { full_name: sdkRepositoryName } },
+    // 4. Merge the release PR, then release on the merged event.
+    git(sdkCheckout, ['fetch', '--quiet', 'origin']);
+    git(sdkCheckout, ['checkout', '--quiet', 'main']);
+    git(sdkCheckout, [
+      'merge',
+      '--quiet',
+      '--no-ff',
+      '-m',
+      'Merge release',
+      `origin/${releaseHead}`,
+    ]);
+    git(sdkCheckout, ['push', '--quiet', 'origin', 'main']);
+    const releaseCommit = git(sdkCheckout, ['rev-parse', 'HEAD']);
+    api.mergePull('acme', 'acme-sdk', pull?.number ?? 1, releaseCommit);
+    const closed: IReleaseEvent = {
+      action: 'closed',
+      pull_request: {
+        number: pull?.number ?? 1,
+        title: pull?.title ?? '',
+        body: pull?.body ?? null,
+        merged: true,
+        merge_commit_sha: releaseCommit,
+        head: {
+          ref: releaseHead,
+          sha: git(sdkRemotePath, ['rev-parse', `refs/heads/${releaseHead}`]),
+          repo: { full_name: sdkRepositoryName },
         },
-      };
-      const released = await runRelease(
-        root,
-        { ...base, name: 'closed-event', event: closed },
-        api,
-      );
-      expect(released.error).toBeNull();
-      expect(git(sdkRemotePath, ['rev-parse', 'v1.3.0^{commit}'])).toBe(releaseCommit);
-      expect(api.listReleases('acme', 'acme-sdk').map(({ tag_name: tag }) => tag)).toEqual([
-        'v1.3.0',
-      ]);
-
-      // 5. Publish: the SDK as released says its version, and the fake registry receives it.
-      const packageJson = JSON.parse(
-        git(sdkRemotePath, ['show', `${releaseCommit}:package.json`]),
-      ) as {
-        version: string;
-      };
-      expect(packageJson.version).toBe('1.3.0');
-      expect(packageJson.version).not.toBe(releasedVersion);
-      const script = git(sdkRemotePath, ['show', `${releaseCommit}:bin/publish-npm`]);
-      const publish = await runPublishScriptAgainstFake(script, packageJson.version, npm);
-      expect(publish.exitCode, publish.output).toBe(0);
-      expect(npm.readPackument('@acme/sdk')?.['dist-tags']).toEqual({ latest: '1.3.0' });
-    },
-    testTimeoutMs * 2,
-  );
-
-  for (const target of ['python', 'go']) {
-    it.skipIf(!isWriterShipped(target))(
-      `${target}: a spec change reaches the registry fake [skipped until M5 registers the ${target} writer]`,
-      () => {
-        // Fails loudly the day the writer ships, so the case is wired to its registry fake then.
-        throw new Error(
-          `the ${target} writer is shipped: wire its SDK repository and registry fake here`,
-        );
+        base: { ref: 'main', sha: releaseCommit, repo: { full_name: sdkRepositoryName } },
       },
+    };
+    const released = await runRelease(root, { ...base, name: 'closed-event', event: closed }, api);
+    expect(released.error).toBeNull();
+    expect(git(sdkRemotePath, ['rev-parse', `v${releaseVersion}^{commit}`])).toBe(releaseCommit);
+    expect(api.listReleases('acme', 'acme-sdk').map(({ tag_name: tag }) => tag)).toEqual([
+      `v${releaseVersion}`,
+    ]);
+
+    // 5. Publish the released tree to the target's registry fake.
+    const releasedTree = join(root, 'released-tree');
+    cpSync(sdkCheckout, releasedTree, {
+      recursive: true,
+      filter: (path) => !path.endsWith('.git'),
+    });
+    const publication = await target.publish({
+      releasedTree,
+      version: releaseVersion,
+      tag: `v${releaseVersion}`,
+      root,
+    });
+    expect(publication.released.version).toBe(releaseVersion);
+    expect(publication.published).toEqual(publication.released);
+  }
+
+  for (const target of criterionTargets) {
+    const isShipped = isTargetShipped(target.target);
+    const reason = `skipped until the ${target.target} writer is shipped: its releaseState is preview, so diff does not list it`;
+    it.skipIf(!isShipped)(
+      `${target.target}: a spec change reaches the registry fake${isShipped ? '' : ` [${reason}]`}`,
+      () => runCriterion(target),
+      testTimeoutMs * 2,
     );
   }
 });

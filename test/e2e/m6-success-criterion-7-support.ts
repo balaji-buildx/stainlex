@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { titleVersionPlaceholder } from '../../packages/release/src/constants/release-pull-request.constant.js';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { addOptionalParameter } from '../support/spec-edits.mjs';
-import { repositoryRoot } from './e2e-support.js';
+import { copyFixture, repositoryRoot, runJson } from './e2e-support.js';
 import type { IC7Repositories } from './interfaces/i-c7-repositories.js';
+import type { IC7Target } from './interfaces/i-c7-target.js';
 import { git } from './m6-f38-release-support.js';
 
 /** The API repository's name on the scripted forge, where the preview comment is posted. */
@@ -25,49 +26,65 @@ export const specPullNumber = 7;
 
 const acmeFixtureDirectory = join(repositoryRoot, 'test/fixtures/acme/m0');
 
-/** The release-please config of the SDK: the observed fields, with `package.json` as the extra file. */
-const releaseConfigText = `${JSON.stringify(
-  {
-    packages: { '.': {} },
-    $schema: 'https://example.invalid/schema.json',
-    'include-v-in-tag': true,
-    'include-component-in-tag': false,
-    versioning: 'prerelease',
-    prerelease: true,
-    'bump-minor-pre-major': true,
-    'bump-patch-for-minor-pre-major': false,
-    'pull-request-header': 'Automated Release PR',
-    'pull-request-title-pattern': `release: ${titleVersionPlaceholder}`,
-    'changelog-sections': [
-      { type: 'feat', section: 'Features' },
-      { type: 'fix', section: 'Bug Fixes' },
-    ],
-    'release-type': 'node',
-    'extra-files': [{ type: 'json', path: 'package.json', jsonpath: '$.version' }],
-  },
-  null,
-  2,
-)}\n`;
+/** The release-please config of the SDK: the observed fields, with the target's release type and extra files. */
+function writeReleaseConfig(target: IC7Target): string {
+  return `${JSON.stringify(
+    {
+      packages: { '.': {} },
+      $schema: 'https://example.invalid/schema.json',
+      'include-v-in-tag': true,
+      'include-component-in-tag': false,
+      versioning: 'prerelease',
+      prerelease: true,
+      'bump-minor-pre-major': true,
+      'bump-patch-for-minor-pre-major': false,
+      'pull-request-header': 'Automated Release PR',
+      'pull-request-title-pattern': `release: ${titleVersionPlaceholder}`,
+      'changelog-sections': [
+        { type: 'feat', section: 'Features' },
+        { type: 'fix', section: 'Bug Fixes' },
+      ],
+      'release-type': target.releaseType,
+      'extra-files': target.extraFiles,
+    },
+    null,
+    2,
+  )}
+`;
+}
 
-/**
- * Makes the API repository: the acme fixture on `main`, its TypeScript target published to npm from
- * the SDK repository, and a `spec-change` branch that adds an optional parameter to the spec.
- *
- * @param root - the scenario's scratch directory.
- * @returns the repository's path.
- */
-export function createApiRepository(root: string): string {
-  const apiPath = join(root, 'api');
-  cpSync(acmeFixtureDirectory, apiPath, { recursive: true });
-  const configPath = join(apiPath, 'stainless.yml');
+/** Makes the target the workspace's one: its `stainless.yml` entry, and its output path in the workspace file. */
+function writeTargetConfig(directory: string, target: IC7Target): void {
+  const configPath = join(directory, 'stainless.yml');
   writeFileSync(
     configPath,
     replaceOnce(
       readFileSync(configPath, 'utf8'),
       'typescript: { package_name: acme }',
-      `typescript: { package_name: acme, production_repo: ${sdkRepositoryName}#main, publish: { npm: true } }`,
+      `${target.target}: ${target.targetConfig}`,
     ),
   );
+  writeFileSync(
+    join(directory, '.stainless', 'workspace.json'),
+    JSON.stringify({
+      openapi_spec: '../openapi.yml',
+      stainless_config: '../stainless.yml',
+      targets: { [target.target]: { output_path: `../out/${target.target}` } },
+    }),
+  );
+}
+
+/**
+ * Makes the API repository: the acme fixture on `main`, its target released from the SDK repository, and a `spec-change` branch that adds an optional parameter to the spec.
+ *
+ * @param root - the scenario's scratch directory.
+ * @param target - the target the config names.
+ * @returns the repository's path.
+ */
+export function createApiRepository(root: string, target: IC7Target): string {
+  const apiPath = join(root, 'api');
+  cpSync(acmeFixtureDirectory, apiPath, { recursive: true });
+  writeTargetConfig(apiPath, target);
   writeFileSync(join(apiPath, '.gitignore'), 'out/\n');
   git(apiPath, ['init', '--quiet', '--initial-branch=main']);
   git(apiPath, ['add', '--all']);
@@ -86,11 +103,12 @@ export function createApiRepository(root: string): string {
  * and is tagged `v1.2.3`.
  *
  * @param root - the scenario's scratch directory.
- * @param baseSdkPath - the TypeScript SDK as built from the API before the spec change, which the
+ * @param baseSdkPath - the SDK as built from the API before the spec change, which the
  *   first commit holds.
+ * @param target - the target, whose release type and extra files the release config names.
  * @returns the remote's path.
  */
-export function createSdkRemote(root: string, baseSdkPath: string): string {
+export function createSdkRemote(root: string, baseSdkPath: string, target: IC7Target): string {
   const remotePath = join(root, 'remotes', `${sdkRepositoryName}.git`);
   const seedPath = join(root, 'sdk-seed');
   mkdirSync(remotePath, { recursive: true });
@@ -101,7 +119,7 @@ export function createSdkRemote(root: string, baseSdkPath: string): string {
   git(seedPath, ['add', '--all']);
   git(seedPath, ['commit', '--quiet', '-m', 'first']);
   git(seedPath, ['branch', 'generated']);
-  writeFileSync(join(seedPath, 'release-please-config.json'), releaseConfigText);
+  writeFileSync(join(seedPath, 'release-please-config.json'), writeReleaseConfig(target));
   writeFileSync(
     join(seedPath, '.release-please-manifest.json'),
     `{\n  ".": "${releasedVersion}"\n}\n`,
@@ -135,21 +153,51 @@ export function copyReleaseConfig(root: string, apiPath: string): string {
 }
 
 /**
- * Merges the spec change into `main` with a merge commit, as the forge's merge button does, and
- * clones the SDK to the TypeScript output path with its branches, as a merge run starts from.
+ * Builds the API repository's `main` with the CLI, as the previous generation of the SDK.
+ *
+ * @param root - the scenario's scratch directory.
+ * @param target - the target to build.
+ * @returns the directory the build wrote the target's SDK to.
+ * @throws Error when the build does not exit 0.
+ */
+export async function buildBaseSdk(root: string, target: IC7Target): Promise<string> {
+  const directory = copyFixture(acmeFixtureDirectory, join(root, 'base-build'));
+  writeTargetConfig(directory, target);
+  const { outcome } = await runJson(directory, ['build', '--skip-tests']);
+  if (outcome.exitCode !== 0) {
+    throw new Error(`the base build exited ${String(outcome.exitCode)}:
+${outcome.stdout}`);
+  }
+  return join(directory, 'out', target.target);
+}
+
+/**
+ * Clones the SDK remote to the target's output path with its branches, as a run that diffs or
+ * integrates starts from, so the preview has a baseline to diff against.
  *
  * @param repositories - the scenario's repositories.
- * @returns the merge commit.
+ * @param target - the target.
+ * @returns the clone's path.
  */
-export function mergeSpecChange(repositories: IC7Repositories): string {
+export function cloneSdkRemote(repositories: IC7Repositories, target: IC7Target): string {
   const { apiPath, sdkRemotePath } = repositories;
-  const message = `Merge pull request #${String(specPullNumber)}`;
-  git(apiPath, ['merge', '--quiet', '--no-ff', '-m', message, 'spec-change']);
-  const clonePath = join(apiPath, 'out', 'typescript');
+  const clonePath = join(apiPath, 'out', target.target);
   mkdirSync(join(apiPath, 'out'), { recursive: true });
   git(apiPath, ['clone', '--quiet', sdkRemotePath, clonePath]);
   for (const branch of ['generated', 'next']) {
     git(clonePath, ['branch', branch, `origin/${branch}`]);
   }
+  return clonePath;
+}
+
+/**
+ * Merges the spec change into `main` with a merge commit, as the forge's merge button does.
+ *
+ * @param apiPath - the API repository.
+ * @returns the merge commit.
+ */
+export function mergeSpecChange(apiPath: string): string {
+  const message = `Merge pull request #${String(specPullNumber)}`;
+  git(apiPath, ['merge', '--quiet', '--no-ff', '-m', message, 'spec-change']);
   return git(apiPath, ['rev-parse', 'HEAD']);
 }
