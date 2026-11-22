@@ -7,8 +7,9 @@ export interface IF40Workspace extends IF40Repositories {
   /** A depth-1 clone of the action's `dist/` committed as the root of a release ref. */
   readonly action: string;
   /**
-   * The runner's temporary directory (`RUNNER_TEMP`), whose `stainlex-toolchain/node_modules` holds
-   * links to the check toolchain packages, as an earlier install by the action would leave it.
+   * The runner's temporary directory (`RUNNER_TEMP`), whose `stainlex-toolchain/` holds links to the
+   * check toolchain packages in `node_modules` and the released project's `package-lock.json`, as a
+   * finished `npm ci` by the action would leave it.
    */
   readonly runnerTemp: string;
 }

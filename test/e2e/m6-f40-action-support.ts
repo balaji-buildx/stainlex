@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -15,6 +16,11 @@ import { pathToFileURL } from 'node:url';
 import { EnvService, ToolchainService } from '@stainlex/core';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
+import {
+  checkToolchainDirectoryName,
+  checkToolchainLockfileName,
+  checkToolchainProjectDirectoryName,
+} from '../../apps/action/src/constants/check-toolchain.constant.js';
 import type { IPullRequestEvent } from '../../apps/action/src/interfaces/i-pull-request-event.js';
 import type { IPushEvent } from '../../apps/action/src/interfaces/i-push-event.js';
 import type { IWorkflowRunEvent } from '../../apps/action/src/interfaces/i-workflow-run-event.js';
@@ -22,7 +28,6 @@ import { checkToolchainPackages } from '../../apps/action/tools/check-toolchain.
 import { replaceOnce } from '../support/replace-once.mjs';
 import { buildTreeManifest } from '../support/tree-manifest.mts';
 import { offlineInstallEnvironment, repositoryRoot } from './e2e-support.js';
-import { checkToolchainDirectoryName } from '../../apps/action/src/constants/check-toolchain.constant.js';
 import type { IF40ActionRun } from './interfaces/i-f40-action-run.js';
 import type { IF40Repositories } from './interfaces/i-f40-repositories.js';
 import type { IF40Workspace } from './interfaces/i-f40-workspace.js';
@@ -237,11 +242,18 @@ export function createRepositories(root: string): IF40Repositories {
  */
 export function prepareF40Workspace(): IF40Workspace {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-f40-'));
+  const action = publishReleasedAction(root);
   const runnerTemp = join(root, 'runner-temp');
-  linkToolchain(join(runnerTemp, checkToolchainDirectoryName, 'node_modules'));
+  const toolchain = join(runnerTemp, checkToolchainDirectoryName);
+  linkToolchain(join(toolchain, 'node_modules'));
+  // The released project's lockfile beside them, as a finished `npm ci` of it leaves the directory.
+  copyFileSync(
+    join(action, checkToolchainProjectDirectoryName, checkToolchainLockfileName),
+    join(toolchain, checkToolchainLockfileName),
+  );
   return {
     root,
-    action: publishReleasedAction(root),
+    action,
     runnerTemp,
     ...createRepositories(root),
   };

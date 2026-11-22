@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IDiagnostic } from '@stainlex/diagnostics';
@@ -46,10 +46,11 @@ import {
  * nothing is pushed or published anywhere else.
  *
  * No run names a check toolchain (`STAINLEX_TOOLCHAIN_NODE_MODULES`), as in a workflow that only
- * swapped `uses:`: the action makes its own (carry 1, fix round 1). Offline, the runner's temporary
- * directory already holds links to this checkout's packages at the lockfile's versions, as the
- * action's earlier install would leave them, so the action reuses them; the negative control shows
- * that an empty directory makes it run npm. TypeScript is the one target `build` ships, so it is the
+ * swapped `uses:`: the action makes its own (carry 1, fix rounds 1 and 2). Offline, the runner's
+ * temporary directory already holds links to this checkout's packages and the released toolchain
+ * lockfile, as the action's finished `npm ci` would leave them, so the action reuses them; the
+ * negative control shows that an empty directory makes it run `npm ci`, and that the failure leaves
+ * nothing behind. TypeScript is the one target `build` ships, so it is the
  * target checked. In the `rest` shard, whose seeded pnpm store packs the readme SDK offline.
  *
  * Order: tests 1 and 2 read the one preview `beforeAll` runs (a second preview would add a minute),
@@ -136,6 +137,9 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
       expect(installing.stderr).toContain(
         `Cannot install the check toolchain into ${join(emptyRunnerTemp, 'stainlex-toolchain')}`,
       );
+      expect(installing.stderr).toContain('npm ci --ignore-scripts');
+      // The failed install leaves nothing a later run could reuse: no toolchain, no partial sibling.
+      expect(readdirSync(emptyRunnerTemp)).toEqual([]);
       const namedWithoutTypes = await runReleasedMode(workspace, 'preview', {
         ...previewVariables(addEndpointBranch, repositoryOwner),
         STAINLEX_TOOLCHAIN_NODE_MODULES: linkToolchain(
@@ -229,13 +233,18 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     'f40-acceptance-4: a fork pull request is commented, and its preview makes no forge request and holds no token',
     async () => {
       const before = api.listRecordedRequests().length;
+      // The migrated workflow's inputs, `github_token` among them: even holding a token, the
+      // unprivileged preview never calls the forge.
       const variables = previewVariables(addEndpointBranch, 'fork');
-      const preview = await runReleasedMode(workspace, 'preview', variables);
+      const preview = await runReleasedMode(workspace, 'preview', {
+        ...variables,
+        ...stainlessPreviewInputs,
+      });
       expect(preview.exitCode, preview.stderr).toBe(0);
       expect(api.listRecordedRequests().slice(before)).toEqual([]);
-      expect(readDiagnostics(preview).map(({ code }) => code)).toEqual([
+      expect(readDiagnostics(preview).map(({ code }) => code)).toContain(
         'Action/ForkPreviewReadOnly',
-      ]);
+      );
       const pull = await openPull(api, 'fork');
       const comment = await runComment(workspace, api, 'fork', variables.INPUT_OUTPUT_DIR ?? '');
       expect(comment.exitCode, comment.stderr).toBe(0);
@@ -293,14 +302,30 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
         after: mergeCommit,
         commits: [{ id: branchTip }, { id: mergeCommit }],
       });
-
-      const push = await runReleasedMode(workspace, 'push', {
+      const pushVariables = {
         GITHUB_WORKSPACE: workspace.api,
         GITHUB_REPOSITORY: `${repositoryOwner}/${repositoryName}`,
         GITHUB_API_URL: api.origin,
         GITHUB_EVENT_PATH: eventPath,
         INPUT_GITHUB_TOKEN: botToken,
+      };
+      // The merge runs the SDK's tests: given a toolchain with no Jest, it stops at the test step,
+      // after the lint step passed, and pushes nothing.
+      const branchesBefore = git(workspace.sdkRemote, ['rev-parse', 'generated', 'next']);
+      const withoutJest = await runReleasedMode(workspace, 'push', {
+        ...pushVariables,
+        STAINLEX_TOOLCHAIN_NODE_MODULES: linkToolchain(
+          join(mkdtempSync(join(workspace.root, 'toolchain-')), 'node_modules'),
+          ['jest'],
+        ),
       });
+      expect(withoutJest.exitCode).toBe(1);
+      expect(withoutJest.stderr).toMatch(
+        /jest\/bin\/jest\.js is not installed with stainlex nor in /,
+      );
+      expect(git(workspace.sdkRemote, ['rev-parse', 'generated', 'next'])).toBe(branchesBefore);
+
+      const push = await runReleasedMode(workspace, 'push', pushVariables);
 
       expect(push.exitCode, `${push.stdout}\n${push.stderr}`).toBe(0);
       for (const branch of ['generated', 'next']) {

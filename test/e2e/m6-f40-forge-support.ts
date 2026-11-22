@@ -113,23 +113,39 @@ export async function postPreviewComment(
   return Number((await renderer.upsert(host, String(pull), document)).id);
 }
 
-/** Replaces text in a comment's body as a person editing it on the forge does. */
+/**
+ * Replaces text in a comment's body as a person editing it on the forge does.
+ *
+ * @throws Error when the comment is not on the forge, the text is not in it, or the edit is refused,
+ *   so a drift in the proposed message fails here rather than as a later subject mismatch.
+ */
 export async function editComment(
   api: IScriptedGithubApi,
   commentId: number,
   search: string,
   replacement: string,
 ): Promise<void> {
-  const [comment] = api
+  const comment = api
     .listPulls(repositoryOwner, repositoryName)
     .flatMap(({ number }) => api.listComments(repositoryOwner, repositoryName, number))
-    .filter(({ id }) => id === commentId);
-  await fetch(
+    .find(({ id }) => id === commentId);
+  if (comment === undefined) {
+    throw new Error(`No comment ${String(commentId)} on the scripted forge.`);
+  }
+  if (!comment.body.includes(search)) {
+    throw new Error(`Comment ${String(commentId)} does not contain '${search}':\n${comment.body}`);
+  }
+  const response = await fetch(
     `${api.origin}/repos/${repositoryOwner}/${repositoryName}/issues/comments/${String(commentId)}`,
     {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ body: (comment?.body ?? '').replace(search, replacement) }),
+      body: JSON.stringify({ body: comment.body.replace(search, replacement) }),
     },
   );
+  if (!response.ok) {
+    throw new Error(
+      `Editing comment ${String(commentId)} failed with status ${String(response.status)}.`,
+    );
+  }
 }
