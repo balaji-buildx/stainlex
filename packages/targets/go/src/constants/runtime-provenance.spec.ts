@@ -1,16 +1,29 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createConfigModule } from '@stainlex/config';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { RuntimeAdmissionClause } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { IVendorManifest } from '../../../../../tools/interfaces/vendor-manifest.interface.ts';
-import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
+import { buildClientCoreSdkContext, buildFixtureModel } from '../../test/fixture-model.js';
 
 import { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import { GoSourceService } from '../services/go-source.service.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import { createGoModule } from '../go.module.js';
 import { goRuntimeProvenance } from './go-runtime-provenance.constant.js';
 import { goSurfaceTemplateSlots } from './go-surface-template-slots.constant.js';
 
@@ -24,7 +37,11 @@ const emptySlots = new Map(
     'clone-fields',
     'client-options',
     'request-defaults',
+    'retry-decision',
+    'retry-imports',
     'idempotency-header',
+    'security-schemes',
+    'oauth-scopes',
     ...goSurfaceTemplateSlots[GoSurface.v2].keys(),
   ].map((name) => [name, '']),
 );
@@ -36,8 +53,16 @@ const emptySlots = new Map(
 const citationPartPattern =
   /^(?:[AHKLO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ (?:LICENSE|src\/[\w./]+))/;
 
-/** The optional runtime files, which an SDK ships only when it needs them. */
-const optionalPaths = ['internal/requestconfig/idempotency.go', 'option/oauth.go'];
+/** The directory of the optional runtime files, which an SDK ships only when it needs them. */
+const optionalDirectory = join(repositoryRoot, 'packages/targets/go/runtime/optional');
+
+/** Every optional runtime file, by its path in the SDK, read from the directory so none is missed. */
+const optionalPaths = readdirSync(optionalDirectory, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) =>
+    relative(optionalDirectory, join(entry.parentPath, entry.name)).replace(/\\/g, '/'),
+  )
+  .sort();
 
 /** The common files the two surfaces share, cited to both H and O. */
 const sharedCommonPaths = [
@@ -102,6 +127,38 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     });
   },
 );
+
+describe('the optional runtime files (M5c task 458-P, review N2)', () => {
+  it('are all shipped by an SDK that needs each: OAuth2 client credentials, an idempotency header and per-endpoint security (auth-oauth)', async () => {
+    const fixture = join(repositoryRoot, 'packages/conformance/fixtures/auth-oauth');
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-go-optional-'));
+    try {
+      copyFileSync(join(fixture, 'openapi.yml'), join(directory, 'openapi.yml'));
+      writeFileSync(
+        join(directory, 'stainless.yml'),
+        readFileSync(join(fixture, 'stainless.yml'), 'utf8').replace(
+          /targets:[\s\S]*$/,
+          'targets:\n  go: { package_name: authco, options: { go_module_path_override: conformance.invalid/authco-go, enable_v2: true } }\n',
+        ),
+      );
+      const model = await buildFixtureModel(directory, ['go']);
+      const { yamlSourceService } = createSourcePositionsModule();
+      const { modelNamingService } = createSdkModelModule(
+        createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
+        createConfigModule(yamlSourceService),
+      );
+      const files = await createGoModule(modelNamingService).goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+      });
+      const written = new Set(files.map(({ path }) => path));
+
+      expect(optionalPaths.length).toBeGreaterThan(0);
+      expect(optionalPaths.filter((path) => !written.has(path))).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('the v1 provenance (M5 task 453)', () => {
   it('cites O for every file of the v1 layer, as the v1 vintage reproduced', () => {

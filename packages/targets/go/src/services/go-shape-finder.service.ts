@@ -157,9 +157,6 @@ export class GoShapeFinderService {
         .listClientFunctionNameCollisions(client, namingContext)
         .map(({ description, configKeyPath }) => this.toShape(description, null, configKeyPath)),
       ...this.parts.goSecuritySchemeShapeService.listSchemeShapes(model),
-      ...(client.isPerEndpointSecurity
-        ? [this.toShape('per-endpoint security', null, 'settings.per_endpoint_security')]
-        : []),
       ...(firstEnvironment === undefined || firstEnvironment.baseUrl.includes('{')
         ? [this.toShape('a client without a fixed first environment', null, 'environments')]
         : []),

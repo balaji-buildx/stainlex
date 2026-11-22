@@ -93,22 +93,21 @@ type tokenSource struct {
 	id       *string
 	secret   *string
 	tokenURL string
-	scopes   []string
 }
 
-func (s *tokenSource) key() string {
-	return strings.Join([]string{*s.id, *s.secret, s.tokenURL, strings.Join(s.scopes, " ")}, "\x00")
+func (s *tokenSource) key(scopes []string) string {
+	return strings.Join([]string{*s.id, *s.secret, s.tokenURL, strings.Join(scopes, " ")}, "\x00")
 }
 
-// token returns a fresh token. The first caller fetches it, and callers that
-// arrive meanwhile wait for that fetch. A caller whose own context is alive
-// fetches again when the fetch it waited for was cancelled.
-func (s *tokenSource) token(ctx context.Context) (string, error) {
-	key := s.key()
+// token returns a fresh token for the scopes. The first caller fetches it, and
+// callers that arrive meanwhile wait for that fetch. A caller whose own context
+// is alive fetches again when the fetch it waited for was cancelled.
+func (s *tokenSource) token(ctx context.Context, scopes []string) (string, error) {
+	key := s.key(scopes)
 	for {
 		flight, isLeader := s.manager.join(key, time.Now())
 		if isLeader {
-			flight.token, flight.err = s.fetch(ctx)
+			flight.token, flight.err = s.fetch(ctx, scopes)
 			close(flight.done)
 		} else {
 			select {
@@ -131,10 +130,10 @@ func (s *tokenSource) token(ctx context.Context) (string, error) {
 // through the request pipeline of the request that needs it, so the HTTP client,
 // the retry policy and the timeout are the request's. It carries none of the
 // client's other credentials.
-func (s *tokenSource) fetch(ctx context.Context) (clientCredentialsToken, error) {
+func (s *tokenSource) fetch(ctx context.Context, scopes []string) (clientCredentialsToken, error) {
 	form := url.Values{"grant_type": {"client_credentials"}}
-	if len(s.scopes) > 0 {
-		form.Set("scope", strings.Join(s.scopes, " "))
+	if len(scopes) > 0 {
+		form.Set("scope", strings.Join(scopes, " "))
 	}
 	var body []byte
 	err := requestconfig.ExecuteNewRequest(ctx, http.MethodPost, s.tokenURL, []byte(form.Encode()), &body,
@@ -185,22 +184,24 @@ func parseClientCredentialsToken(body []byte, now time.Time) (clientCredentialsT
 type clientCredentialsApplied struct{}
 
 // clientCredentialsMiddleware sends each request with the client credentials'
-// token, once the id and the secret are both set. A failed token request ends
-// the call: it has had the retries of its own, so the call is not retried too. A
+// token, once the id and the secret are both set, asking for rootScopes unless
+// the request selected its own. A failed token request ends the call as a
+// [requestconfig.FinalError]: it has had the retries of its own, so the call is
+// not retried too. A
 // 401 to a call that sent a token discards that token and sends the call again,
 // once, with a fresh one; if no fresh token can be had, the 401 is the result.
-func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.RequestConfig, id *string, secret *string, tokenURL string, scopes []string, keyword string) Middleware {
-	source := &tokenSource{manager: manager, config: config, id: id, secret: secret, tokenURL: tokenURL, scopes: scopes}
+func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.RequestConfig, id *string, secret *string, tokenURL string, rootScopes []string, keyword string) Middleware {
+	source := &tokenSource{manager: manager, config: config, id: id, secret: secret, tokenURL: tokenURL}
 	return func(req *http.Request, next MiddlewareNext) (*http.Response, error) {
 		if req.Context().Value(clientCredentialsApplied{}) != nil || *id == "" || *secret == "" {
 			return next(req)
 		}
+		// stainlex:slot oauth-scopes
 		req = req.WithContext(context.WithValue(req.Context(), clientCredentialsApplied{}, true))
-		key := source.key()
-		token, err := source.token(req.Context())
+		key := source.key(scopes)
+		token, err := source.token(req.Context(), scopes)
 		if err != nil {
-			config.MaxRetries = 0
-			return nil, err
+			return nil, &requestconfig.FinalError{Err: err}
 		}
 		req.Header.Set("Authorization", keyword+" "+token)
 		res, err := next(req)
@@ -208,7 +209,7 @@ func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.Re
 			return res, err
 		}
 		manager.discard(key, token)
-		fresh, err := source.token(req.Context())
+		fresh, err := source.token(req.Context(), scopes)
 		if err != nil {
 			return res, nil
 		}

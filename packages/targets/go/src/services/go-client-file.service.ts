@@ -5,7 +5,10 @@ import { goModuleRequirements } from '../constants/go-module-requirements.consta
 import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
 import { goOptionsMemberName, newSdkVersion } from '../constants/go-target.constant.js';
 import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
-import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import {
+  hasSecuritySelection,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoClientOptionsService } from './go-client-options.service.js';
@@ -155,7 +158,9 @@ export class GoClientFileService {
    *
    * @param context - the SDK.
    * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
-   *   then `client`, `config-fields`, `clone-fields` and `client-options`.
+   *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults`,
+   *   `retry-decision` and `retry-imports`. Under per-endpoint security `RequestConfig` also holds
+   *   the alternative `WithSecurity` selected, which `Clone` keeps for the next page.
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const {
@@ -166,6 +171,7 @@ export class GoClientFileService {
       this.goNamingService.toExportedName(option.name, namingContext),
     );
     const optionFieldTypes = this.goClientOptionsService.listConfigFieldTypes(client);
+    const isSecuritySelected = hasSecuritySelection(client);
     return new Map([
       ...goSurfaceTemplateSlots[namingContext.surface],
       ['client', this.buildClientSlot(context)],
@@ -176,6 +182,7 @@ export class GoClientFileService {
             [
               ...requestConfigSlotFields.map(({ name, type }) => [name, type]),
               ...optionFieldNames.map((name, index) => [name, optionFieldTypes[index] ?? 'string']),
+              ...(isSecuritySelected ? [['selectedSecurity', 'SecurityAlternative']] : []),
             ],
             '\t',
           ),
@@ -185,13 +192,19 @@ export class GoClientFileService {
         'clone-fields',
         this.joinLines(
           this.goSourceService.alignColumns(
-            [...fixedCloneFields, ...optionFieldNames.map((name) => [`${name}:`, `cfg.${name},`])],
+            [
+              ...fixedCloneFields,
+              ...optionFieldNames.map((name) => [`${name}:`, `cfg.${name},`]),
+              ...(isSecuritySelected ? [['selectedSecurity:', 'cfg.selectedSecurity,']] : []),
+            ],
             '\t\t',
           ),
         ),
       ],
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
       ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
+      ['retry-decision', this.goClientOptionsService.buildRetryDecision(context)],
+      ['retry-imports', this.goClientOptionsService.buildRetryImports(context)],
     ]);
   }
 

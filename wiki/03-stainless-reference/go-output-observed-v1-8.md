@@ -91,7 +91,47 @@ Task 458 writes the credential options that task 451 left as "stores its value a
   which depends on the order and on the environment, and no pin shows either.
 - **Operations whose credentials no option supplies**: an operation that needs authentication and has no alternative
   whose schemes are all supplied (TypeScript's `missingCredentialOption`).
-- **Per-endpoint security**, as before.
+- **Per-endpoint security**, as before. (Lifted by task 458-P; see the note below.)
+
+## Note 2026-11-22: per-endpoint security and final token failures (task 458-P)
+
+No pinned Go SDK (H, A, L, O, K) has per-endpoint security, so nothing here is observed: it follows
+[F11](../02-spec/f11-authentication.md) contract 5 and the TypeScript and Python writers, and it is UNCONFIRMED. The
+public surface does not change. Every new name is in `internal/requestconfig`, which Go's `internal/` rule keeps out of
+reach of SDK users.
+
+- **The method.** Under per-endpoint security a method writes one more line after `opts = slices.Concat(r.Options,
+  opts)`: `opts = append(opts, requestconfig.WithSecurity(<alternatives>))`. Each alternative is a
+  `requestconfig.SecurityAlternative{"<Scheme>": <scopes or nil>}`, and an operation with no effective security sends
+  `{}`. The line departs from H's method body.
+- **The selection** (`internal/requestconfig/security.go`, written only under per-endpoint security). `WithSecurity` is
+  the last option, so every credential option has been applied when it runs: the client's, the environment's and the
+  call's. It picks the first alternative whose options are all set: a `string` that is not empty, a `*string` that is
+  not nil, and both of an OAuth2 pair. For every set scheme the alternative does not name, it then removes from that
+  scheme's header or query parameter only the value the scheme's option sent. Each `securitySchemes` row carries that
+  value, written from the same formula as the option's body, so the pinned option bodies stay byte-for-byte. A declared
+  parameter or a caller's `option.WithHeader` of the same name is still sent, as TypeScript (`client-base.ts:919-936`)
+  and Python (`_base_client.py:387-392, 609-617`) send it: they never add an unselected scheme, and remove nothing
+  (fix round 1, review B1). With no alternative set, the call fails before any
+  request with a plain `error`, `no credentials for this request: set option.WithX, or option.WithY and
+  option.WithZ`; the wording is UNCONFIRMED. A request that gives no alternatives, such as `client.Get` or the token
+  request, sends what it did before.
+- **OAuth2.** The token middleware sends a token only when the selection names the scheme, and asks for that
+  alternative's scopes. Without a selection it asks for the root list's scopes. The selected alternative is a
+  `RequestConfig` field, and `Clone` keeps it for the next page.
+- **A same-name query parameter while the query key is set (UNCONFIRMED).** The pinned query-key body sets its
+  parameter with `WithQuery`, which replaces a declared query parameter of that name before `WithSecurity` runs. On an
+  operation that does not select the scheme, the declared value is then lost. While the key is unset, the parameter is
+  sent.
+- **Still refused.** Two schemes that write one header or query parameter stay refused under every edition. Both
+  pinned bodies `Set` the one header, so the earlier option's value is gone before the selection runs. TypeScript lifted
+  this under per-endpoint security.
+- **A failed token request** (review N1). The middleware returns `requestconfig.FinalError`
+  (`internal/requestconfig/finalerror.go`, written with `option/oauth.go`). `send` returns the wrapped error unchanged,
+  without retrying, through the `retry-decision` slot of `requestconfig.go`. It matches with `errors.As`, so a user
+  middleware that wraps the error does not defeat it, and the `retry-imports` slot adds `errors`. Without a token
+  manager both slots hold H's own lines, so the file does not change. This replaces zeroing the call's `MaxRetries`, which did not reach a later
+  auto-paging page.
 
 ## Related
 
