@@ -30,7 +30,7 @@ const isTokenScheme = ({ kind, tokenUrl }: ISecuritySchemeModel): boolean =>
  *   default `DefaultClientOptions` selects (L:option/requestoption.go:262-274@008aeaf,
  *   L:client.go:63@008aeaf). An environment whose URL holds a `{variable}` is not written, as no pin
  *   shows how the variable is filled (`GoBehaviourWarningService` warns of it); the first one is
- *   refused by `GoShapeFinderService`.
+ *   refused by `GoUnwritableShapeFinder`.
  * - A credential option does what its scheme says (`GoCredentialOptionService`). An option with no
  *   security scheme only stores its value, as a `PreRequestOptionFunc`
  *   (L:option/requestoption.go:284-291@008aeaf). The cause of the wrapper is UNCONFIRMED: it may be

@@ -1,0 +1,47 @@
+---
+id: F23
+title: Go target status notes
+status: notes
+area: target
+phase: 2
+depends_on: [F23]
+stainless_keys: []
+---
+
+# Go target status notes
+
+Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
+`stainless_keys` stay on the main page.
+
+## Update, 2026-11-22: the unwritable-shape finder, the Go codes and option honouring (M5 task 460)
+
+`GoUnwritableShapeFinder` replaces the walking skeleton's scope check of M4 task 326. It is the one source of Go
+refusals and findings, and `GoWriter.inspect` is its `inspect`. Every Go refusal is now an `Unsupported/NotYetWritten`
+shape of kind `notYetWritten`, as Python's have been since task 417, and the skeleton kind `outsideSkeleton` is gone.
+The declared-model half sits in `GoModelShapeFinder`.
+
+- **`Go/NameNotAllowed` reaches the collector as a Note**, on both surfaces. This corrects the task 455 line on the main page,
+  which said it did not: writer-kit's `ITargetWarning` has carried a severity since the Python task 455 follow-up, and
+  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. The refused shape
+  still names F23 (M5) as its owner, not phase 3 as plan correction 5 says.
+- **`Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised.** The writer names every params form
+  `<Model>Param`, request-only or not, so a suffix "gained" shows only against an earlier build. The catalogue names
+  no variant type that Stainless's Go refuses. Raising either code would invent its trigger.
+- **The six `Config/NotYetHonoured` options of M5 design §3.2.** The four config keys are reported by the config's
+  unhonoured-key report:
+  - `union_property_getters` and `path_param_encoding` only once set off their documented default, `true`;
+  - `subtle_union_naming` and `remove_params_suffix` have no documented default, so they report whenever set.
+
+  The two spec extensions are carried in the SDK model (D31). The Go writer raises each use of one set to `true` as
+  an Error beside a refused shape owned by phase 3: `x-stainless-nominal` on a model, a property or a parameter, and
+  `x-stainless-go-rename-response-model` on a model.
+- **`client_name` is honoured.** It names the client struct, its `New<Name>` constructor and `client.go`'s receivers.
+  The conformance driver reaches the client through a `sdkClient` alias. A name that is not an exported Go identifier
+  is refused. The doc wording of a renamed client is UNCONFIRMED, as no pin shows one.
+- **Still reported.** Design §3.2 lists other options as honoured, but nothing writes them yet, so they stay
+  `Config/NotYetHonoured`:
+  - `code_style`: its meaning is UNCONFIRMED;
+  - `option_package_name`: the rename reaches every runtime import;
+  - `back_compat_options_field_name`: the private field's spelling is not stated;
+  - `nullable_map_items`: nullable items are refused on both surfaces;
+  - `escape_html_in_json`: task 457 owns it.

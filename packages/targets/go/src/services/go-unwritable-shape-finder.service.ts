@@ -1,51 +1,81 @@
 import {
   type IGoTargetModel,
   type IMethodModel,
-  type IModelDefinition,
   type IParameterModel,
   type IResourceModel,
   type ISdkModel,
-  ModelWireUse,
   isParameterFilledBySdk,
   ParameterLocation,
   PrimitiveKind,
   RequestEncoding,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import type { ITargetInspection, IUnwritableShape } from '@stainlex/writer-kit';
 
-import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.constant.js';
+import {
+  goClientNamePattern,
+  goKeywords,
+  goPackageNamePattern,
+} from '../constants/go-keywords.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import { GoModelKind } from '../enums/go-model-kind.enum.js';
-import type { IGoShapeFinderParts } from '../interfaces/i-go-shape-finder-parts.js';
+import type { IGoUnwritableShapeFinderParts } from '../interfaces/i-go-unwritable-shape-finder-parts.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
-import { goTarget } from '../constants/go-target.constant.js';
+import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import {
-  goShapeOwner,
   listWrittenMethods,
   listWrittenResources,
+  toGoNotYetWrittenShape,
   writtenHttpMethods,
 } from '../constants/go-written-scope.constant.js';
 
 /**
- * Finds every shape of the SDK model the Go skeleton cannot write yet, so core reports each as
- * `Unsupported/NotYetWritten` and does not build the target (design §3C): a shape is written or
- * refused here, never dropped.
+ * Finds every shape of the SDK model the Go writer does not write (M5b task 460, replacing the
+ * walking skeleton's scope check of M4 task 326), so core reports each as `Unsupported/NotYetWritten`
+ * and does not build the target (design §3C): a shape is written or refused here, never dropped. It
+ * is the one source of the Go refusals and findings.
  *
  * @remarks
- * The skeleton (M4 task 326) writes top-level resources, their JSON methods with string path
- * arguments and a JSON body of primitives, declared object models of primitives, models and lists,
- * string client options and bearer authentication. Everything else is F23's M5 work. Behaviours the
- * client could carry but the skeleton does not write are Warnings instead
- * (`GoBehaviourWarningService`), because the SDK they leave out of is still complete.
+ * - The shapes are the package and module path, the surface options, the client, each written
+ *   resource and its methods, each declared model (`GoModelShapeFinder`), and on v2 the names
+ *   declared twice (`NameCollisionService`). Each goes through `toGoNotYetWrittenShape`.
+ * - The findings are the behaviours the client could carry but the writer leaves out
+ *   (`Unsupported/BehaviourNotWritten`, `GoBehaviourWarningService`), `Go/NameNotAllowed` (Note) for
+ *   an enum value no pin names beside its refused enum (Go plan correction 5), and
+ *   `Config/NotYetHonoured` (Error) for each use of `x-stainless-nominal` or
+ *   `x-stainless-go-rename-response-model` beside its refused shape (design §3.2).
+ * - `Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised. The writer gives
+ *   every params form `<Model>Param`, request-only or not (`GoTypeService.toParamFormName`), so a
+ *   suffix "gained" shows only against an earlier build. The catalogue names no variant type
+ *   Stainless's Go refuses, and the variants stainlex refuses are its own gaps, refused as shapes.
+ *   Raising either would invent a trigger.
  */
-export class GoShapeFinderService {
+export class GoUnwritableShapeFinder {
   /**
-   * @param parts - the type, naming, module path and surface services it asks.
+   * @param parts - the type, naming, module path, surface and model services it asks.
    */
-  constructor(private readonly parts: IGoShapeFinderParts) {}
+  constructor(private readonly parts: IGoUnwritableShapeFinderParts) {}
+
+  /**
+   * Inspects the SDK model in one pass.
+   *
+   * @param model - the SDK model.
+   * @returns the shapes (`listShapes`, then the unhonoured extensions'), and the findings: the
+   *   behaviour Warnings, the `Go/NameNotAllowed` Notes, then the `Config/NotYetHonoured` Errors.
+   * @throws TargetConfigurationException as `listShapes` does.
+   */
+  inspect(model: ISdkModel): ITargetInspection {
+    const { goBehaviourWarningService, goModelShapeFinder } = this.parts;
+    const extensions = goModelShapeFinder.findUnhonouredExtensions(model);
+    return {
+      shapes: [...this.listShapes(model), ...extensions.shapes],
+      warnings: [
+        ...goBehaviourWarningService.listWarnings(model),
+        ...goBehaviourWarningService.listNameNotes(model),
+        ...extensions.warnings,
+      ],
+    };
+  }
 
   /**
    * Lists the shapes in model order: the package, the client, each written resource and its
@@ -57,7 +87,7 @@ export class GoShapeFinderService {
    *   `enable_v2` name different surfaces, or (`Go/ModulePathConflict`) when the module path keys
    *   disagree.
    */
-  listShapes(model: ISdkModel): IUnwritableShape[] {
+  private listShapes(model: ISdkModel): IUnwritableShape[] {
     const resources = listWrittenResources(model.resources);
     const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
     const typeContext: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
@@ -73,7 +103,9 @@ export class GoShapeFinderService {
       ]),
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
-        .flatMap((definition) => this.listModelShapes(definition, resources, typeContext)),
+        .flatMap((definition) =>
+          this.parts.goModelShapeFinder.listModelShapes(definition, resources, typeContext),
+        ),
       ...(surface === GoSurface.v2
         ? this.parts.nameCollisionService
             .listCollisions(typeContext)
@@ -82,9 +114,13 @@ export class GoShapeFinderService {
     ];
   }
 
-  /** The package name and the module path, which the config must give or the production repository derive (F23). */
+  /**
+   * The package name and the module path, which the config must give or the production repository
+   * derive (F23), and a client name that is no exported Go identifier (`goClientNamePattern`).
+   */
   private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
     const modulePathShape = this.findModulePathShape(model.goTarget);
+    const clientName = resolveGoClientName(model.goTarget);
     const packageName = model.goTarget?.packageName;
     const isValidPackageName =
       packageName !== undefined &&
@@ -101,6 +137,15 @@ export class GoShapeFinderService {
             ),
           ]),
       ...(modulePathShape === null ? [] : [modulePathShape]),
+      ...(goClientNamePattern.test(clientName)
+        ? []
+        : [
+            this.toShape(
+              `client name ${clientName}, which is no exported Go identifier`,
+              null,
+              'targets.go.options.client_name',
+            ),
+          ]),
     ];
   }
 
@@ -281,85 +326,12 @@ export class GoShapeFinderService {
     );
   }
 
-  /** A model the writer declares: a plain object of written types in a written top-level resource. */
-  private listModelShapes(
-    definition: IModelDefinition,
-    resources: readonly IResourceModel[],
-    typeContext: IGoTypeContext,
-  ): IUnwritableShape[] {
-    const subject = `model ${definition.name}`;
-    const problems = [
-      ...this.parts.sharedFileService.listPlacementProblems(definition, resources, typeContext),
-      ...(typeContext.namingContext.surface === GoSurface.v1
-        ? this.listUnwrittenV1ModelParts(definition, typeContext)
-        : this.listUnwrittenV2ModelParts(definition, typeContext)),
-    ];
-    return problems.map((problem) =>
-      this.toShape(`${subject}: ${problem}`, definition.specPointer, null),
-    );
-  }
-
-  /**
-   * What v2 cannot write of a model (task 448): its response side (`ResponseTypeService`), and the
-   * params form of an object model requests use (`ParamTypeService`).
-   */
-  private listUnwrittenV2ModelParts(
-    definition: IModelDefinition,
-    typeContext: IGoTypeContext,
-  ): string[] {
-    const { responseTypeService, paramTypeService } = this.parts;
-    const isParamFormRefused =
-      definition.wireUse !== ModelWireUse.response &&
-      responseTypeService.toModelKind(definition, typeContext) === GoModelKind.object &&
-      !paramTypeService.isWrittenParamForm(definition, typeContext);
-    return [
-      ...responseTypeService.listUnwrittenModelParts(definition, typeContext),
-      ...(isParamFormRefused ? ['its params form'] : []),
-    ];
-  }
-
-  /**
-   * What v1 cannot write of a model: anything but a plain object of written types, a string enum,
-   * or a union `V1TypeService` writes.
-   */
-  private listUnwrittenV1ModelParts(
-    definition: IModelDefinition,
-    typeContext: IGoTypeContext,
-  ): string[] {
-    const kind = this.parts.v1TypeService.resolveModelKind(definition, typeContext);
-    if (kind === null) {
-      return [
-        definition.nonObjectType?.kind === TypeReferenceKind.enum
-          ? 'an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)'
-          : 'not a plain object, a string enum or a union of primitives and models',
-      ];
-    }
-    return kind === GoModelKind.object
-      ? this.parts.v1TypeService
-          .listUnwrittenProperties(definition, typeContext)
-          .map((wireName) => `property ${wireName}`)
-      : [];
-  }
-
-  /**
-   * Builds one shape of the kind the skeleton refuses.
-   *
-   * @param description - what it is, naming its subject.
-   * @param specPointer - its spec node, or `null`.
-   * @param configKeyPath - the config key that makes it, or `null`.
-   * @returns the shape, owned by F23 in M5.
-   */
+  /** One refusal, through the builder every Go refusal shares. */
   private toShape(
     description: string,
     specPointer: string | null,
     configKeyPath: string | null,
   ): IUnwritableShape {
-    return {
-      kind: UnwritableShapeKind.outsideSkeleton,
-      specPointer,
-      configKeyPath,
-      owner: goShapeOwner,
-      description,
-    };
+    return toGoNotYetWrittenShape(description, specPointer, configKeyPath);
   }
 }

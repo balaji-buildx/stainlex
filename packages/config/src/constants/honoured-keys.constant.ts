@@ -56,8 +56,14 @@
  * task 326): the root package's name, the module path (`module_path`, else the override, else
  * `github.com/<org>/<repo>` from `targets.go.production_repo`, M5b task 443; both set and different is
  * `Go/ModulePathConflict`) and the `go` directive. `targets.go.options.enable_v2` is F23's too (M5b
- * task 444): `true` selects the v2 surface and anything else v1 (`SurfaceSelectionService`). Every
- * other `targets.go` key, `code_style` included, still reports.
+ * task 444): `true` selects the v2 surface and anything else v1 (`SurfaceSelectionService`).
+ * `targets.go.options.client_name` is F23's too (M5b task 460): it names the client struct and its
+ * `New<Name>` constructor (`resolveGoClientName`). Every other `targets.go` key still reports:
+ * `code_style` (its meaning is UNCONFIRMED), `option_package_name`, `back_compat_options_field_name`,
+ * `nullable_map_items` and `escape_html_in_json` (honoured by design §3.2, but nothing writes them
+ * yet), and the four §3.2 options whose effect is not stated exactly: `union_property_getters` and
+ * `path_param_encoding` only off their documented default `true` (`documentedDefaultKeys`),
+ * `subtle_union_naming` and `remove_params_suffix` (no documented default) whenever set.
  *
  * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
  * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
@@ -489,6 +495,7 @@ export const honouredKeys: readonly string[] = [
   'targets.go.options.go_module_path_override',
   'targets.go.options.go_language_version',
   'targets.go.options.enable_v2',
+  'targets.go.options.client_name',
   'targets.typescript.options.enable_treeshaking',
   'targets.node.options.enable_treeshaking',
   'targets.typescript.publish.npm',

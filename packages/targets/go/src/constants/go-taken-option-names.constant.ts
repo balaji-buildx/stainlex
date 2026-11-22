@@ -64,7 +64,7 @@ export const runtimeOptionFunctionNames: readonly string[] = [
 /**
  * Whether a client option's PascalCase name is already taken in the runtime: by a `RequestConfig`
  * member its field would collide with, or by an option function its `With<Name>` would repeat. The
- * one rule `GoLanguageProfile.isClientOptionNameFree` and `GoShapeFinderService` read.
+ * one rule `GoLanguageProfile.isClientOptionNameFree` and `GoUnwritableShapeFinder` read.
  *
  * @param fieldName - the option's PascalCase name, for example `APIKey`.
  * @returns `true` when writing the option would not compile.

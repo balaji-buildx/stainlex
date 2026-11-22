@@ -65,7 +65,7 @@ export class ModulePathService {
    * @throws TargetConfigurationException (`Go/ModulePathConflict`) when `module_path` and
    *   `go_module_path_override` differ.
    * @throws UnwritableSdkModelException when `targets.go` is absent, or its package name or module
-   *   path is missing, which `GoShapeFinderService` reports first as `Unsupported/NotYetWritten`.
+   *   path is missing, which `GoUnwritableShapeFinder` reports first as `Unsupported/NotYetWritten`.
    */
   requireModuleIdentity(goTargetModel: IGoTargetModel | null): IGoModuleIdentity {
     const modulePath = this.resolveModulePath(goTargetModel);

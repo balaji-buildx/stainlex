@@ -287,7 +287,7 @@ describe('the v1 services and client (M5b task 455)', () => {
 
       expect(collisions).toEqual([
         {
-          kind: UnwritableShapeKind.outsideSkeleton,
+          kind: UnwritableShapeKind.notYetWritten,
           specPointer: null,
           configKeyPath: 'resources.widgets',
           owner: 'F23 (M5)',

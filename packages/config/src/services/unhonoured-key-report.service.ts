@@ -5,6 +5,7 @@ import {
 } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
+import { documentedDefaultKeys } from '../constants/documented-default-keys.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
@@ -32,7 +33,8 @@ const unknownTargetSubject = 'a known Stainless target';
  *    walked the same way. An unhonoured key inside any target with no writer raises nothing more.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
- * 3. A documented key that is not honoured raises `Config/NotYetHonoured`. F2's tiers set the
+ * 3. A documented key that is not honoured raises `Config/NotYetHonoured`, unless it is set to the
+ *    documented default its report waits for (`documentedDefaultKeys`). F2's tiers set the
  *    severity, in order: a key of a target with no writer is a Warning (the target is skipped); a
  *    key whose effect Stainless never documented is a Warning (D22); a key that would change a
  *    generated target's output is an Error (P2); anything else is a Note. The walk continues into
@@ -247,6 +249,22 @@ export class UnhonouredKeyReportService {
     );
   }
 
+  /**
+   * Tells whether a key is set to the documented default its report waits for: set so, the SDK is
+   * what it is with the key unset, so nothing is ignored (M5b task 460, `documentedDefaultKeys`).
+   */
+  private isSetToDocumentedDefault(
+    keyPath: string,
+    tokens: readonly string[],
+    document: IConfigDocument,
+  ): boolean {
+    const documentedDefault = documentedDefaultKeys.get(keyPath);
+    return (
+      documentedDefault !== undefined &&
+      this.keyPathService.readValue(document.data, tokens) === documentedDefault
+    );
+  }
+
   /** Reads a target name as the target it spells: `node` is `typescript` (F21). */
   private resolveTargetName(targetName: string): string {
     return nodeTargetSynonyms[targetName] ?? targetName;
@@ -258,7 +276,10 @@ export class UnhonouredKeyReportService {
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): void {
-    if (this.isInUnshippedTarget(tokens, scope)) {
+    if (
+      this.isInUnshippedTarget(tokens, scope) ||
+      this.isSetToDocumentedDefault(keyPath, tokens, scope.document)
+    ) {
       return;
     }
     const outcome = this.resolveTier(tokens, owner, scope);

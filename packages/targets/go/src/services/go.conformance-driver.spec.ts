@@ -146,7 +146,8 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       expect(v1Template).toBe(
         readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), path),
       );
-      expect(v1Template).toContain('\tsdk "conformance.invalid/acme-go"\n');
+      // main.go reaches the SDK only through calls.go's sdkClient alias and the option package.
+      expect(v1Template).toContain('"conformance.invalid/acme-go');
       expect(v1Template).not.toContain('packages/param');
       expect(v1Template).not.toContain('stainlex.invalid');
     },
@@ -184,6 +185,19 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       '\t\tif _, err := decodeArg(call.Args, "name", true, &body.Name); err != nil {\n',
     );
     expect(calls).toContain('\t\t\t\titems = append(items, item.RawJSON())\n');
+  });
+
+  it('reaches the client through the sdkClient alias, which client_name renames (M5b task 460)', () => {
+    const model = requireModel(GoSurface.v1);
+    const renamed: ISdkModel =
+      model.goTarget === null
+        ? model
+        : { ...model, goTarget: { ...model.goTarget, clientName: 'Acme' } };
+    const calls = readDriverFile(goConformanceDriver.files(renamed), 'conformance/calls.go');
+
+    expect(calls).toContain('type sdkClient = sdk.Acme\n');
+    expect(calls).toContain('\treturn sdk.NewAcme(opts...)\n');
+    expect(calls).toContain('func prepareCall(client *sdkClient, call driverCall)');
   });
 
   it('writes gofmt-canonical files on both surfaces, the same twice (P3)', () => {

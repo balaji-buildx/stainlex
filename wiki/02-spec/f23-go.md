@@ -275,10 +275,8 @@ object model, a list of them or a string; any other is refused. The evidence is 
 - **`retrieve` is `Get`** on both surfaces (O agency.go:37-38, H device.go:50, L card.go:64), as `create` is `New`.
 - **Excluded, read-only and write-only properties.** On both surfaces, a response struct drops write-only
   properties, a params form drops read-only ones, and a property or body field Go skips is dropped everywhere.
-- **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape. It
-  does not reach the collector yet. `ITargetWarning` has no severity, so core would raise it at Warning, which the
-  catalogue forbids for this code. Core also raises no warning for a target with any refused shape, and this
-  finding always comes with one.
+- **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape.
+  *Corrected 2026-11-22 (task 460):* it reaches the collector as a Note, on both surfaces ([status notes](f23-go-status.md)).
 - **Conformance.** `client/f10-acceptance-1-a` is replayed as a Go test against the v1 SDK. The conformance driver
   builds v2 only until task 461 gives it a v1 build variant.
 

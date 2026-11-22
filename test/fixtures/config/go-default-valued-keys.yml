@@ -1,0 +1,10 @@
+organization:
+  name: acme
+targets:
+  go:
+    package_name: acme
+    options:
+      go_module_path_override: example.invalid/acme-go
+      client_name: Acme
+      union_property_getters: true
+      path_param_encoding: true
