@@ -224,10 +224,12 @@ is a module of its own that aliases the renamed class: `types/content_block_star
 **Honoured.** A `python` `type_name` is PascalCased with the SDK's casing (ruling M76, "config wins", UNCONFIRMED as for
 TypeScript). It then takes the model checks the writer already has: a Python keyword, a module another model or a
 response alias has (checked over every written model, so a rename onto another model's name, or two renames onto one
-name, is refused, not dropped), and a module named like a types package. It also takes the one identifier-clash check
-(`toNameClashRefusal`, scope `types package`), which refuses a name the generated modules import (`BaseModel`, `List`,
-`TypedDict`, from `pythonImports`), and a class-identifier check. Another language's entries are carried and change
-nothing (D31).
+name, is refused, not dropped), a module a method's params are written in (task 479-P: `a module name a method's params
+has`, for a rename onto `<Resource><Method>Params` and for a spec schema of that name, compared as module paths so only a
+model in the method's own `types/` package clashes), and a module named like a types package. It also takes the one
+identifier-clash check (`toNameClashRefusal`, scope `types package`), which refuses a name the generated modules import
+(`BaseModel`, `List`, `TypedDict`, from `pythonImports`; `the name BaseModel, which the generated modules import`), and a
+class-identifier check. Another language's entries are carried and change nothing (D31).
 
 **Still refused (UNCONFIRMED, no pinned instance).** A `python` override of any other category (`model_name`,
 `variant_constructor`, `method_argument`) on a model: `a python naming override of category <category>`.
@@ -242,5 +244,8 @@ nothing (D31).
 - *The alias module* `content_block_start_event.py:7-8`, its docstring and `__all__`: no config key is known to cause it.
 - *Overrides on non-model types* (a `python` `type_name` on an array or a union variant, A's `Content`,
   `anthropic-04225437-openapi.yml:7259,12722`) are carried by their type, not honoured, as before this task.
-- *`api.md`.* The artefacts package writes it from the unrenamed SDK model, so it names a renamed model by its spec name,
-  as it does for a renamed TypeScript model.
+- *`api.md`.* Fixed by task 479-A, for Python and TypeScript. `ApiMdFileService.build` applies the target's own rename
+  first (`ILanguageProfile.applyNamingOverrides`, the writer's `applyTypeNameOverrides`), so `api.md` lists a renamed
+  model by its new name, as A's does (`A api.md:93@40155da` lists `RawContentBlockStartEvent`, the class its
+  `types/raw_content_block_start_event.py` writes). A's `api.md` is alphabetical and stainlex's follows model order, which
+  is unchanged and UNCONFIRMED.
