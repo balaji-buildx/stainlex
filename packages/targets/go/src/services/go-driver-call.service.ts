@@ -136,7 +136,10 @@ export class GoDriverCallService {
   /** The statement that sets one field from its argument, as the surface takes it. */
   private toFieldSetter(parameter: IParameterModel, context: IGoTypeContext): string {
     const { namingContext } = context;
-    const fieldName = this.parts.goNamingService.toExportedName(parameter.name, namingContext);
+    const fieldName =
+      namingContext.surface === GoSurface.v1
+        ? this.parts.v1TypeService.toFieldName(parameter.name, context)
+        : this.parts.responseTypeService.toFieldName(parameter.name, context);
     const head = `call.Args, "${parameter.wireName}", ${String(parameter.isRequired)}, &body.${fieldName}`;
     if (namingContext.surface === GoSurface.v2) {
       return `_, err := decodeArg(${head})`;

@@ -13,8 +13,8 @@ import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
  * seed:go`, task 324), and fails naming the seed command when the cache is missing. It is
  * `--isolated`, so it can run beside the shared-fixture suite. `pnpm check` runs it on the `go` on
  * `PATH`; a `pnpm check:matrix` cell (`tools/check-matrix.mjs`) names another Go version in
- * `STAINLEX_MATRIX_GO`, which becomes `GOTOOLCHAIN=go<version>`; the driver's prepare command sets
- * `GOTOOLCHAIN=local` over it (task 461), so until a ruling the compile stays on the `go` on `PATH`.
+ * `STAINLEX_MATRIX_GO`, which becomes `GOTOOLCHAIN=go<version>`, read from the seeded module proxy,
+ * never the network; the driver compile runs on it (task 461).
  */
 describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 task 326)', () => {
   beforeAll(() => {

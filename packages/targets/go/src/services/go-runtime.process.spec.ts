@@ -92,8 +92,8 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
     writeFiles(v2Directory, await goWriter.write(model, { generatorVersion: '0.0.0-test' }));
     copyRuntimeTests(v2Directory, v2Context.modulePath, GoSurface.v2);
 
-    // v1: the whole SDK the writer writes for a copy of the fixture without `enable_v2`, which the
-    // writer's own surface selection writes as v1 (tasks 444, 454 and 455).
+    // v1: the whole SDK the writer writes for the fixture itself, which sets no `enable_v2`, so the
+    // writer's own surface selection writes it as v1 (tasks 444, 454, 455 and 461).
     v1Directory = join(root, 'client-core-v1');
     const v1Model = await buildClientCoreModel(repositoryRoot, GoSurface.v1);
     const v1Context = goWriter.buildSdkContext(v1Model, '0.0.0-test');

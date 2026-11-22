@@ -22,8 +22,14 @@ export const goDriverModulePath = 'stainlex.invalid/conformance';
 export const goDriverBinaryName = process.platform === 'win32' ? 'driver.exe' : 'driver';
 
 /**
- * The seeded module proxy, relative to the repository root: the download cache of the module cache
- * `pnpm seed:go` fills (`tools/seed-go-modules.mjs`, `planGoSeed`: `.cache/gomod`, whose
- * `cache/download` is the offline `GOPROXY`).
+ * The offline Go build's variables, relative to the repository root (`IGoEnvironmentFile`); the Go
+ * seed reads the same file.
  */
-export const goModuleProxyPath = '.cache/gomod/cache/download';
+export const goEnvironmentFilePath = 'tools/seeds/go-environment.json';
+
+/**
+ * The Go toolchain the driver compiles on when none is given: `local`, the `go` on `PATH`, which
+ * never fetches a toolchain. A `check:matrix` cell names another (`GOTOOLCHAIN=go1.22.12`), which
+ * the composition root passes in.
+ */
+export const defaultGoToolchain = 'local';

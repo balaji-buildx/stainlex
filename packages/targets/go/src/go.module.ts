@@ -1,5 +1,7 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
+import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
+
 import type { IGoModule } from './interfaces/i-go-module.js';
 import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
 import type { IGoShapeFinderParts } from './interfaces/i-go-shape-finder-parts.js';
@@ -43,15 +45,19 @@ import { UnionService } from './services/union.service.js';
  *
  * @param modelNamingService - the SDK model's namer, which the Go namer wraps, so Go names and every
  *   other target's agree on casing and singular forms.
+ * @param goToolchain - the `GOTOOLCHAIN` the conformance driver compiles on (M5 task 461);
+ *   {@link defaultGoToolchain}, `local`, by default.
  * @returns the Go writer and its conformance driver, sharing one naming, type and source service.
  *   Every service is stateless between calls, so one instance serves the whole run.
  */
-export function createGoModule(modelNamingService: ModelNamingService): IGoModule {
+export function createGoModule(
+  modelNamingService: ModelNamingService,
+  goToolchain: string = defaultGoToolchain,
+): IGoModule {
   const shared = createSharedServices(modelNamingService);
   const {
     goNamingService,
     goTypeService,
-    goSourceService,
     v1TypeService,
     responseTypeService,
     paramTypeService,
@@ -94,16 +100,11 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   });
   return {
     goWriter,
-    goConformanceDriver: new GoConformanceDriver({
-      goDriverFileService: createDriverFileService({
-        goNamingService,
-        responseTypeService,
-        v1TypeService,
-        surfaceSelectionService,
-      }),
-      goSourceService,
+    goConformanceDriver: createConformanceDriver(
+      { ...shared, surfaceSelectionService },
       modulePathService,
-    }),
+      goToolchain,
+    ),
   };
 }
 
@@ -237,11 +238,24 @@ function createResourceFileServices(
 }
 
 /**
- * Builds the writer of the conformance driver's `calls.go` and its call cases (M5 task 461).
+ * Builds the conformance driver, with the writer of its `calls.go` and its call cases (M5 task 461).
  *
- * @param parts - the writer's naming, result-type and surface services.
- * @returns the driver file service.
+ * @param parts - the writer's naming, result-type and surface services, and its source service.
+ * @param modulePathService - names the SDK's module.
+ * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on.
+ * @returns the driver.
  */
-function createDriverFileService(parts: IGoDriverFileParts): GoDriverFileService {
-  return new GoDriverFileService(parts, new GoDriverCallService(parts));
+function createConformanceDriver(
+  parts: IGoDriverFileParts & Pick<IGoSharedServices, 'goSourceService'>,
+  modulePathService: ModulePathService,
+  goToolchain: string,
+): GoConformanceDriver {
+  return new GoConformanceDriver(
+    {
+      goDriverFileService: new GoDriverFileService(parts, new GoDriverCallService(parts)),
+      goSourceService: parts.goSourceService,
+      modulePathService,
+    },
+    goToolchain,
+  );
 }

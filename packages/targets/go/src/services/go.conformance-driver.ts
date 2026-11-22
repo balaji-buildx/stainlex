@@ -7,19 +7,22 @@ import {
   type IConformanceDriver,
   type IOutputFile,
   type IToolCommand,
+  type IToolEnvironmentVariable,
   singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import {
+  defaultGoToolchain,
   goConformanceBuildVariants,
   goDriverBinaryName,
   goDriverModulePath,
-  goModuleProxyPath,
+  goEnvironmentFilePath,
   goSdkDirectoryName,
 } from '../constants/go-conformance-driver.constant.js';
 import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
 import type { IGoConformanceDriverParts } from '../interfaces/i-go-conformance-driver-parts.js';
+import type { IGoEnvironmentFile } from '../interfaces/i-go-environment-file.js';
 
 /** This package's `conformance/` folder, which holds the driver templates, from `src/services/` or `dist/services/`. */
 const templateDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
@@ -27,7 +30,7 @@ const templateDirectory = fileURLToPath(new URL('../../conformance/', import.met
 /** The driver templates, the same for every SDK and surface: the entry point, then its helpers. */
 const templateNames: readonly string[] = ['main.go', 'support.go'];
 
-/** The repository root, from `src/services/` or `dist/services/`: where the seeded module proxy is. */
+/** The repository root, from `src/services/` or `dist/services/`: where the seed files and the module cache are. */
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** A line break as Windows, old Mac or POSIX tools write it. */
@@ -42,8 +45,9 @@ const lineBreakPattern = /\r\n?/g;
  * - Each fixture is built twice, `v1` and `v2` (`goConformanceBuildVariants`); `main.go` and
  *   `support.go` are the same for both, and `calls.go` (`GoDriverFileService`) holds what differs.
  * - The driver module requires the SDK and replaces it with `../sdk-go` (its `sdkDirectoryName`).
- *   The compile is offline: `GOPROXY` is the seeded module proxy under the repository root, as a
- *   `file://` URL, with `GOSUMDB=off`, `GOFLAGS=-mod=mod` and `GOTOOLCHAIN=local` (task 402's `env`).
+ *   The compile is offline, with the variables of `tools/seeds/go-environment.json` (the
+ *   repo-local `GOMODCACHE`, its `file://` `GOPROXY`, `GOSUMDB=off`, `GOFLAGS=-mod=mod` and
+ *   `GOWORK=off`), and on the `GOTOOLCHAIN` the module is given, `local` by default (task 402's `env`).
  * - It runs the `await`, `withResponse`, `concurrent` and `abortAfterMs` modes. `pages`,
  *   `iterateAll`, `consumeStream` and `downloadToFile` need a paginated, streaming or binary method,
  *   which the Go writer does not write yet (each refused as a shape), so they are a fault naming the
@@ -63,8 +67,13 @@ export class GoConformanceDriver implements IConformanceDriver {
 
   /**
    * @param parts - the module path, source and driver-file services.
+   * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on; {@link defaultGoToolchain},
+   *   `local`, by default.
    */
-  constructor(private readonly parts: IGoConformanceDriverParts) {}
+  constructor(
+    private readonly parts: IGoConformanceDriverParts,
+    private readonly goToolchain: string = defaultGoToolchain,
+  ) {}
 
   /**
    * {@inheritDoc IConformanceDriver.prepareCommands}
@@ -79,13 +88,32 @@ export class GoConformanceDriver implements IConformanceDriver {
         command: 'go',
         toolchain: ToolchainKind.go,
         args: ['-C', 'conformance', 'build', '-o', `../build/${goDriverBinaryName}`, '.'],
-        env: [
-          { name: 'GOPROXY', value: pathToFileURL(join(repositoryRoot, goModuleProxyPath)).href },
-          { name: 'GOSUMDB', value: 'off' },
-          { name: 'GOFLAGS', value: '-mod=mod' },
-          { name: 'GOTOOLCHAIN', value: 'local' },
-        ],
+        env: [...this.resolveGoEnvironment(), { name: 'GOTOOLCHAIN', value: this.goToolchain }],
       },
+    ];
+  }
+
+  /**
+   * Reads the offline variables from the file the Go seed reads too (`tools/seeds/go-environment.json`),
+   * so the two cannot drift.
+   *
+   * @returns `GOMODCACHE`, resolved against the repository root, `GOPROXY`, the `file://` URL of the
+   *   proxy inside it, then the fixed values, in the file's order.
+   */
+  private resolveGoEnvironment(): IToolEnvironmentVariable[] {
+    const { repositoryPaths, repositoryFileUrls, values } = JSON.parse(
+      readFileSync(join(repositoryRoot, goEnvironmentFilePath), 'utf8'),
+    ) as IGoEnvironmentFile;
+    return [
+      ...Object.entries(repositoryPaths).map(([name, path]) => ({
+        name,
+        value: join(repositoryRoot, path),
+      })),
+      ...Object.entries(repositoryFileUrls).map(([name, path]) => ({
+        name,
+        value: pathToFileURL(join(repositoryRoot, path)).href,
+      })),
+      ...Object.entries(values).map(([name, value]) => ({ name, value })),
     ];
   }
 

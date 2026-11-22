@@ -89,13 +89,14 @@ export async function buildClientCoreModel(
   try {
     copyFileSync(join(fixtureDirectory, 'openapi.yml'), join(copyDirectory, 'openapi.yml'));
     const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
-    writeFileSync(
-      join(copyDirectory, 'stainless.yml'),
-      config.replace(
-        'go_module_path_override: conformance.invalid/acme-go }',
-        'go_module_path_override: conformance.invalid/acme-go, enable_v2: true }',
-      ),
+    const v2Config = config.replace(
+      'go_module_path_override: conformance.invalid/acme-go }',
+      'go_module_path_override: conformance.invalid/acme-go, enable_v2: true }',
     );
+    if (v2Config === config) {
+      throw new Error('client-core/stainless.yml no longer has the go options this helper edits');
+    }
+    writeFileSync(join(copyDirectory, 'stainless.yml'), v2Config);
     return await buildFixtureModel(copyDirectory, ['go']);
   } finally {
     rmSync(copyDirectory, { recursive: true, force: true });

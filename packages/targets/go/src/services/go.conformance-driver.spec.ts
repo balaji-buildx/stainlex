@@ -25,6 +25,22 @@ const { modelNamingService } = createSdkModelModule(
 const toolchain = new ToolchainService(new EnvService());
 
 /**
+ * The offline variables every driver compile gets from `tools/seeds/go-environment.json`, in its
+ * order: the repo-local module cache and its file proxy, no checksum database, `-mod=mod` and no
+ * workspace file.
+ */
+const offlineEnvironment = [
+  { name: 'GOMODCACHE', value: join(repositoryRoot, '.cache/gomod') },
+  {
+    name: 'GOPROXY',
+    value: pathToFileURL(join(repositoryRoot, '.cache/gomod/cache/download')).href,
+  },
+  { name: 'GOSUMDB', value: 'off' },
+  { name: 'GOFLAGS', value: '-mod=mod' },
+  { name: 'GOWORK', value: 'off' },
+];
+
+/**
  * Finds one driver file's content.
  *
  * @param files - the driver's files.
@@ -77,15 +93,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         command: 'go',
         toolchain: ToolchainKind.go,
         args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
-        env: [
-          {
-            name: 'GOPROXY',
-            value: pathToFileURL(join(repositoryRoot, '.cache/gomod/cache/download')).href,
-          },
-          { name: 'GOSUMDB', value: 'off' },
-          { name: 'GOFLAGS', value: '-mod=mod' },
-          { name: 'GOTOOLCHAIN', value: 'local' },
-        ],
+        env: [...offlineEnvironment, { name: 'GOTOOLCHAIN', value: 'local' }],
       },
     ]);
     expect(goConformanceDriver.runCommand(join('/fixtures', 'client-core'))).toEqual({
@@ -93,6 +101,15 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       toolchain: ToolchainKind.builtBinary,
       args: [],
     });
+  });
+
+  it('compiles on the Go toolchain the module is given, such as a matrix cell names', () => {
+    const { goConformanceDriver: matrixDriver } = createGoModule(modelNamingService, 'go1.22.12');
+
+    expect(matrixDriver.prepareCommands()[0]?.env).toEqual([
+      ...offlineEnvironment,
+      { name: 'GOTOOLCHAIN', value: 'go1.22.12' },
+    ]);
   });
 
   it('writes a driver module that replaces the SDK with the fixture sdk-go/', () => {
