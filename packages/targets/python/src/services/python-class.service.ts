@@ -139,6 +139,7 @@ export class PythonClassService {
     const typedNameScope: IPythonNameScope = {
       owner: 'types module',
       memberNames: names,
+      importedNames: [],
       isPrivateNameTaken: false,
       isParameter: false,
       paramsModuleName: null,
