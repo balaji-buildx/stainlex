@@ -6,6 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { IToolchainLockfile } from '../interfaces/i-toolchain-lockfile.js';
+
 const bundler = fileURLToPath(new URL('../../tools/bundle-action.mjs', import.meta.url));
 const shipAssets = pathToFileURL(
   fileURLToPath(new URL('../../tools/ship-assets.mjs', import.meta.url)),
@@ -51,6 +53,33 @@ describe('bundle-action', () => {
     ];
 
     expect(shipped.filter((path) => !existsSync(join(outDirectory, path)))).toEqual([]);
+  });
+
+  // M6 task 596, fix round 2 (I2): the toolchain project the action installs with `npm ci`.
+  it('ships the check toolchain project, every package pinned to its tested version and integrity', () => {
+    const lockfile = JSON.parse(
+      readFileSync(join(outDirectory, 'check-toolchain', 'package-lock.json'), 'utf8'),
+    ) as IToolchainLockfile;
+    const project = lockfile.packages[''];
+    const entries = Object.entries(lockfile.packages).filter(([path]) => path !== '');
+
+    expect(lockfile.lockfileVersion).toBe(3);
+    expect(project?.dependencies).toMatchObject({ typescript: '5.9.3', jest: '29.7.0' });
+    expect(readFileSync(join(outDirectory, 'check-toolchain', 'package.json'), 'utf8')).toContain(
+      '"@stoplight/prism-cli": "5.16.0"',
+    );
+    for (const [name, version] of Object.entries(project?.dependencies ?? {})) {
+      expect(lockfile.packages[`node_modules/${name}`]?.version).toBe(version);
+    }
+    expect(entries.length).toBeGreaterThan(100);
+    expect(entries.filter(([, entry]) => !(entry.integrity ?? '').startsWith('sha512-'))).toEqual(
+      [],
+    );
+    expect(entries.filter(([, entry]) => entry.resolved !== undefined)).toEqual([]);
+    expect(lockfile.packages['node_modules/fsevents']).toMatchObject({
+      optional: true,
+      os: ['darwin'],
+    });
   });
 
   it('does not ship the conformance fixtures that are built at run time', () => {

@@ -17,7 +17,7 @@ import {
   createPreviewModeRunner,
   createReleaseModeParts,
 } from './action.module.js';
-import { checkToolchainFileName } from './constants/check-toolchain.constant.js';
+import { checkToolchainProjectDirectoryName } from './constants/check-toolchain.constant.js';
 import { ActionMode } from './enums/action-mode.enum.js';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
@@ -35,8 +35,8 @@ import { SyncModeService } from './services/sync-mode.service.js';
 // The action's entry point, bundled into `dist/main.mjs`. Each sub-action's `index.mjs` imports it,
 // so `process.argv[1]` is that file and its directory names the mode. Each mode's runner is wired
 // here by its task (M6 586 to 592); a mode not yet wired is refused. The modes that run the lint and
-// test steps first make the check toolchain available (M6 task 596): the bundle's list sits beside
-// `dist/main.mjs`, and a run from source has none.
+// test steps first make the check toolchain available (M6 task 596): the bundle's npm project sits
+// beside `dist/main.mjs`, and a run from source has none.
 // `process.exitCode` rather than `process.exit()`, so the output is flushed before the process ends.
 const diagnosticsModule = createDiagnosticsModule();
 const envService = new EnvService();
@@ -50,7 +50,7 @@ const toolchainInstall = new CheckToolchainInstallService(
   envService,
   childProcessService,
   new ToolchainService(envService),
-  fileURLToPath(new URL(checkToolchainFileName, import.meta.url)),
+  fileURLToPath(new URL(checkToolchainProjectDirectoryName, import.meta.url)),
 );
 const modeRunners = new Map<ActionMode, IActionModeRunner>([
   [ActionMode.build, toolchainInstall.withToolchain(buildModeService)],

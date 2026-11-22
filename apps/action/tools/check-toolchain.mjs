@@ -9,7 +9,11 @@
 // runner and the mock server search first.
 //
 // The versions are the exact ones stainlex itself is tested with: each package's resolved version in
-// the root importer of `pnpm-lock.yaml`, so they move only when the lockfile does.
+// the root importer of `pnpm-lock.yaml`, so they move only when the lockfile does. No install script
+// runs (`--ignore-scripts`). This fast path pins the top-level packages only: their transitive
+// dependencies resolve from the registry when the step runs. The action's own install, used when no
+// step named a toolchain, pins every package through the bundle's npm lockfile (`npm ci`,
+// `toolchain-lockfile.mjs`; M6 task 596, fix round 2).
 //
 // UNCONFIRMED, no pinned read: that a runner's image has npm beside `node`, and has network access to
 // the npm registry; `runner.temp`, `$RUNNER_TEMP` and `$GITHUB_ENV`; `$TMPDIR` on a GitLab runner, and
@@ -66,7 +70,7 @@ export function readCheckToolchainSpecifiers(repositoryRoot) {
 export function renderToolchainInstallStep(specifiers) {
   const prefix = `$RUNNER_TEMP/${toolchainDirectoryName}`;
   const script = [
-    `npm install --no-audit --no-fund --prefix "${prefix}" ${specifiers.join(' ')}`,
+    `npm install --ignore-scripts --no-audit --no-fund --prefix "${prefix}" ${specifiers.join(' ')}`,
     `echo "${toolchainModulesVariable}=${prefix}/node_modules" >> "$GITHUB_ENV"`,
   ].join('\n');
   return [
@@ -84,7 +88,7 @@ export function renderToolchainInstallStep(specifiers) {
 export function renderGitlabToolchainScript(specifiers) {
   const prefix = `\${TMPDIR:-/tmp}/${toolchainDirectoryName}`;
   return [
-    `npm install --no-audit --no-fund --prefix "${prefix}" ${specifiers.join(' ')}`,
+    `npm install --ignore-scripts --no-audit --no-fund --prefix "${prefix}" ${specifiers.join(' ')}`,
     `export ${toolchainModulesVariable}="${prefix}/node_modules"`,
   ];
 }

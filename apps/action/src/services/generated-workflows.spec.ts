@@ -219,7 +219,7 @@ describe('the generated workflows together', () => {
       const install = steps[actionIndex - 1]?.run ?? '';
 
       expect(install).toMatch(
-        /^npm install --no-audit --no-fund --prefix "\$RUNNER_TEMP\/stainlex-toolchain" /,
+        /^npm install --ignore-scripts --no-audit --no-fund --prefix "\$RUNNER_TEMP\/stainlex-toolchain" /,
       );
       expect(install).toContain(
         'echo "STAINLEX_TOOLCHAIN_NODE_MODULES=$RUNNER_TEMP/stainlex-toolchain/node_modules" >> "$GITHUB_ENV"',

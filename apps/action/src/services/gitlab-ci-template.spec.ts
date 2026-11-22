@@ -84,7 +84,7 @@ describe('the GitLab CI template', () => {
 
       expect(
         install?.startsWith(
-          `npm install --no-audit --no-fund --prefix "${toolchainDirectory}" typescript@`,
+          `npm install --ignore-scripts --no-audit --no-fund --prefix "${toolchainDirectory}" typescript@`,
         ),
       ).toBe(true);
       expect(install).toContain(' @stoplight/prism-cli@5.16.0');
