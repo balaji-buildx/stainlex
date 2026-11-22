@@ -4,6 +4,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
 import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
+  hasSecuritySelection,
   isParamsArgumentSent,
   listBodyFields,
   listHeaderFields,
@@ -163,6 +164,7 @@ export class GoServiceRenderer {
       ...(result.isPaged ? ['\tvar raw *http.Response'] : []),
       ...this.renderHeaderLoops(method, paramsArgument, context),
       `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
+      ...this.renderSecurityLines(method, context),
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter, index) => [
         `\tif ${argumentNames[index] ?? ''} == "" {`,
@@ -174,6 +176,32 @@ export class GoServiceRenderer {
       ...this.renderRequest(method, paramsArgument, result),
       '}',
     ].join('\n');
+  }
+
+  /**
+   * Under per-endpoint security, the line that gives the request its operation's security
+   * alternatives (F11 contract 5). It is the last option, so every credential option, the client's
+   * and the call's, is applied before `requestconfig.WithSecurity` picks the first alternative
+   * whose credentials are set. An operation with no effective security sends `{}`, nothing. Scopes
+   * are sorted and de-duplicated, as the token cache keys them. No pinned Go SDK selects per
+   * endpoint, so the line departs from H's method body (UNCONFIRMED); `requestconfig` is internal,
+   * so it adds no public shape.
+   */
+  private renderSecurityLines(method: IMethodModel, context: IGoSdkContext): string[] {
+    if (!hasSecuritySelection(context.model.client)) {
+      return [];
+    }
+    const alternatives =
+      method.securityAlternatives.length === 0 ? [[]] : method.securityAlternatives;
+    const literals = alternatives.map((alternative) => {
+      const entries = alternative.map(({ schemeName, scopes }) => {
+        const sorted = [...new Set(scopes)].sort().map((scope) => JSON.stringify(scope));
+        const value = sorted.length === 0 ? 'nil' : `{${sorted.join(', ')}}`;
+        return `${JSON.stringify(schemeName)}: ${value}`;
+      });
+      return `requestconfig.SecurityAlternative{${entries.join(', ')}}`;
+    });
+    return [`\topts = append(opts, requestconfig.WithSecurity(${literals.join(', ')}))`];
   }
 
   /**

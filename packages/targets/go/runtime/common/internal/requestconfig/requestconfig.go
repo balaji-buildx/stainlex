@@ -423,7 +423,7 @@ func (cfg *RequestConfig) send(handler middlewareNext) sendResult {
 		if ctx.Err() != nil {
 			return sendResult{err: ctx.Err(), cancel: cancel, isInterrupted: true}
 		}
-		if retryCount >= cfg.MaxRetries || !shouldRetry(cfg.Request, res) {
+		// stainlex:slot retry-decision
 			return sendResult{res: res, err: err, cancel: cancel}
 		}
 		if cfg.Request.GetBody != nil {

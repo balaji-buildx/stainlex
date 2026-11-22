@@ -120,6 +120,51 @@ export class GoCredentialOptionService {
     return this.isClientSecret(option, scheme) ? '\ttokens := newTokenManager()' : null;
   }
 
+  /**
+   * One row of `securitySchemes` in `internal/requestconfig/security.go`, under per-endpoint
+   * security: the scheme's name, the option functions that supply it (for the error that no
+   * alternative is set), whether they are all set, and the header or query parameter
+   * `WithSecurity` deletes when the scheme is not selected. An option is set when its `string` is
+   * not empty or its `*string` is not nil. An OAuth2 client-credentials scheme names no placement:
+   * its middleware sends the token only when the scheme is selected. No pinned Go SDK selects per
+   * endpoint (UNCONFIRMED, F11 contract 5).
+   *
+   * @param scheme - a written security scheme.
+   * @param context - the SDK.
+   * @returns the row, tab-indented, or `null` when no option supplies the scheme.
+   */
+  buildSecuritySchemeRow(scheme: ISecuritySchemeModel, context: IGoSdkContext): string | null {
+    const { client } = context.model;
+    const suppliers = client.options.filter(
+      ({ securitySchemeName }) => securitySchemeName === scheme.name,
+    );
+    if (suppliers.length === 0) {
+      return null;
+    }
+    const options = suppliers.map(
+      (option) =>
+        `option.${this.goNamingService.toOptionFunctionName(option, context.namingContext)}`,
+    );
+    const checks = suppliers.map((option) => {
+      const unset = this.toConfigFieldType(option, client) === '*string' ? 'nil' : '""';
+      return `r.${this.toField(option, context)} != ${unset}`;
+    });
+    const placement = this.toSecurityPlacement(scheme);
+    return `\t{name: ${JSON.stringify(scheme.name)}, options: ${JSON.stringify(options.join(' and '))}, isSet: func(r *RequestConfig) bool { return ${checks.join(' && ')} }${placement}},`;
+  }
+
+  /** The `header` or `query` field of a scheme's `securitySchemes` row, or none. */
+  private toSecurityPlacement(scheme: ISecuritySchemeModel): string {
+    if (scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null) {
+      return '';
+    }
+    if (scheme.kind !== SecuritySchemeKind.apiKey) {
+      return ', header: "Authorization"';
+    }
+    const name = JSON.stringify(scheme.apiKeyName ?? '');
+    return this.isQueryKey(scheme) ? `, query: ${name}` : `, header: ${name}`;
+  }
+
   /** The scheme an option supplies, or `undefined` when it names none. */
   private findScheme(
     option: IClientOptionModel,
@@ -228,9 +273,10 @@ export class GoCredentialOptionService {
 
   /**
    * OAuth2 client credentials: the id's option stores it; the secret's option stores the secret and
-   * adds the token middleware, reading both fields when a request is sent. The scopes are the root
-   * security list's, sorted and de-duplicated, because the writer sends every credential on every
-   * request (F11 contract 6).
+   * adds the token middleware, reading both fields when a request is sent. The scopes given are the
+   * root security list's, sorted and de-duplicated (F11 contract 6): a request without
+   * per-endpoint security, or one that selected no alternative, asks for them; under per-endpoint
+   * security a request asks for its selected alternative's (`oauth-scopes` slot).
    */
   private buildOAuthBody(
     scheme: ISecuritySchemeModel,

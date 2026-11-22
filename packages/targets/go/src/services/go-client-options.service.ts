@@ -2,13 +2,21 @@ import {
   type IClientModel,
   type IClientOptionModel,
   type IEnvironmentModel,
+  type ISecuritySchemeModel,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
-import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
+import {
+  hasSecuritySelection,
+  isWrittenEnvironment,
+} from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoCredentialOptionService } from './go-credential-option.service.js';
 import type { GoNamingService } from './go-naming.service.js';
+
+/** Whether a scheme fetches an OAuth2 client-credentials token, and so needs a token manager. */
+const isTokenScheme = ({ kind, tokenUrl }: ISecuritySchemeModel): boolean =>
+  kind === SecuritySchemeKind.oauth2 && tokenUrl !== null;
 
 /**
  * Writes the `client-options` slot of `option/requestoption.go`: one function per environment and
@@ -72,21 +80,23 @@ export class GoClientOptionsService {
   }
 
   /**
-   * Names the optional runtime files the SDK needs (`runtime/optional/`): `option/oauth.go` when a
-   * scheme fetches an OAuth2 client-credentials token, `internal/requestconfig/idempotency.go`
-   * when the client has an idempotency header.
+   * Names the optional runtime files the SDK needs (`runtime/optional/`): `option/oauth.go` and
+   * `internal/requestconfig/finalerror.go`, which ends a call whose token request failed, when a
+   * scheme fetches an OAuth2 client-credentials token; `internal/requestconfig/idempotency.go`
+   * when the client has an idempotency header; `internal/requestconfig/security.go` under
+   * per-endpoint security.
    *
    * @param context - the SDK.
    * @returns the files' paths in the SDK.
    */
   listOptionalFilePaths(context: IGoSdkContext): string[] {
     const { client } = context.model;
-    const isOAuth = client.securitySchemes.some(
-      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
-    );
     return [
-      ...(isOAuth ? ['option/oauth.go'] : []),
+      ...(client.securitySchemes.some(isTokenScheme)
+        ? ['option/oauth.go', 'internal/requestconfig/finalerror.go']
+        : []),
       ...(client.idempotencyHeader === null ? [] : ['internal/requestconfig/idempotency.go']),
+      ...(hasSecuritySelection(client) ? ['internal/requestconfig/security.go'] : []),
     ];
   }
 
@@ -94,16 +104,65 @@ export class GoClientOptionsService {
    * The slot texts of the optional files.
    *
    * @param context - the SDK.
-   * @returns `idempotency-header`: the constant naming the idempotency header, or an empty text.
+   * @returns `idempotency-header`: the constant naming the idempotency header, or an empty text;
+   *   `security-schemes`: the table `WithSecurity` selects from; `oauth-scopes`: the scopes a
+   *   token is asked for, the request's selected alternative's under per-endpoint security.
    */
   buildOptionalSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
-    const header = context.model.client.idempotencyHeader;
+    const { client } = context.model;
+    const header = client.idempotencyHeader;
+    const rows = client.securitySchemes.flatMap(
+      (scheme) => this.goCredentialOptionService.buildSecuritySchemeRow(scheme, context) ?? [],
+    );
     return new Map([
       [
         'idempotency-header',
         header === null ? '' : `const idempotencyHeader = ${JSON.stringify(header)}`,
       ],
+      ['security-schemes', ['var securitySchemes = []securityScheme{', ...rows, '}'].join('\n')],
+      ['oauth-scopes', this.buildOAuthScopes(client)],
     ]);
+  }
+
+  /**
+   * The `retry-decision` slot of `send`: whether a failed attempt is retried. With a token manager,
+   * a `FinalError` from its middleware ends the call first and returns the error it wraps, so a
+   * failed token request, which had retries of its own, is not retried by the call too, on any
+   * page (F11 contract 6). Without one the line is H's own (H:internal/requestconfig/requestconfig.go
+   * send loop, `8dd4897`), so the file does not move.
+   *
+   * @param context - the SDK.
+   * @returns the slot's text.
+   */
+  buildRetryDecision(context: IGoSdkContext): string {
+    const decision = '\t\tif retryCount >= cfg.MaxRetries || !shouldRetry(cfg.Request, res) {';
+    if (!context.model.client.securitySchemes.some(isTokenScheme)) {
+      return decision;
+    }
+    return [
+      '\t\tif final, ok := err.(*FinalError); ok {',
+      '\t\t\treturn sendResult{err: final.Err, cancel: cancel}',
+      '\t\t}',
+      decision,
+    ].join('\n');
+  }
+
+  /**
+   * The `oauth-scopes` slot of the token middleware: the scopes a token is asked for. Under
+   * per-endpoint security they are the selected alternative's, and a request that selected an
+   * alternative without the scheme is sent no token; otherwise the root list's.
+   */
+  private buildOAuthScopes(client: IClientModel): string {
+    const tokenScheme = client.securitySchemes.find(isTokenScheme);
+    if (!hasSecuritySelection(client) || tokenScheme === undefined) {
+      return '\t\tscopes := rootScopes';
+    }
+    return [
+      `\t\tscopes, isSent := requestconfig.SchemeScopes(config, ${JSON.stringify(tokenScheme.name)}, rootScopes)`,
+      '\t\tif !isSent {',
+      '\t\t\treturn next(req)',
+      '\t\t}',
+    ].join('\n');
   }
 
   /**

@@ -25,9 +25,12 @@ const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
 const context = { generatorVersion: '0.0.0-test' };
 const toolchain = new ToolchainService(new EnvService());
 
-/** The go target the auth fixtures are given, in place of their TypeScript one. */
-const goTargetBlock = (surfaceOptions: string): string =>
-  `settings:\n  per_endpoint_security: false\ntargets:\n  go: { package_name: authco, options: { go_module_path_override: conformance.invalid/authco-go${surfaceOptions} } }\n`;
+/**
+ * The go target the auth fixtures are given, in place of their TypeScript one. Their edition turns
+ * per-endpoint security on; contract 4, every credential on every request, is tested with it off.
+ */
+const goTargetBlock = (surfaceOptions: string, isPerEndpointSecurity: boolean): string =>
+  `${isPerEndpointSecurity ? '' : 'settings:\n  per_endpoint_security: false\n'}targets:\n  go: { package_name: authco, options: { go_module_path_override: conformance.invalid/authco-go${surfaceOptions} } }\n`;
 
 /** The notes spec with a basic scheme, and a config that supplies it. */
 const basicSpec = `openapi: 3.0.3
@@ -109,14 +112,14 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
    * Builds a fixture's SDK on the Go target, vets it and runs the Go tests beside it.
    *
    * @param fixtureName - a conformance fixture; its TypeScript target is replaced by Go.
-   * @param surfaceOptions - the extra target options, `, enable_v2: true` for v2.
+   * @param targetBlock - the config's tail in place of its targets, from `goTargetBlock`.
    * @param testFiles - the Go tests copied beside the SDK, from `test/go-tests/`.
    * @param editConfig - changes the fixture's config before the SDK is built; none by default.
    * @returns the written files.
    */
   async function writeAndTest(
     fixtureName: string,
-    surfaceOptions: string,
+    targetBlock: string,
     testFiles: readonly string[],
     editConfig: (config: string) => string = (config) => config,
   ): Promise<readonly IOutputFile[]> {
@@ -127,7 +130,7 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
     const config = editConfig(
       readFileSync(join(fixture, 'stainless.yml'), 'utf8')
         .replace(/\r\n/g, '\n')
-        .replace(/targets:[\s\S]*$/, goTargetBlock(surfaceOptions)),
+        .replace(/targets:[\s\S]*$/, targetBlock),
     );
     writeFileSync(join(configDirectory, 'stainless.yml'), config);
     const model = await buildFixtureModel(configDirectory, ['go']);
@@ -148,7 +151,7 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
     'sends a header key, a bearer token and a query key on every request (auth)',
     { timeout: goColdBuildTimeoutMs },
     async () => {
-      const files = await writeAndTest('auth', ', enable_v2: true', [
+      const files = await writeAndTest('auth', goTargetBlock(', enable_v2: true', false), [
         'auth_helper_test.go',
         'auth_test.go',
       ]);
@@ -164,10 +167,78 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
   );
 
   it(
+    'sends each operation only the credentials of its first set alternative, else fails before sending (auth, per-endpoint security, M5c task 458-P)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      const files = await writeAndTest('auth', goTargetBlock(', enable_v2: true', true), [
+        'auth_helper_test.go',
+        'auth_per_endpoint_test.go',
+      ]);
+      const records = files.find(({ path }) => path === 'record.go')?.content;
+
+      expect(records).toContain(
+        'opts = append(opts, requestconfig.WithSecurity(requestconfig.SecurityAlternative{}, requestconfig.SecurityAlternative{"ApiKeyAuth": nil}))',
+      );
+      expect(
+        files.find(({ path }) => path === 'internal/requestconfig/security.go')?.content,
+      ).toMatchSnapshot('internal/requestconfig/security.go');
+    },
+  );
+
+  it(
+    'sends an OAuth-only operation its token and nothing else, with the alternative scopes (auth-oauth, per-endpoint security, M5c task 458-P)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      const files = await writeAndTest('auth-oauth', goTargetBlock(', enable_v2: true', true), [
+        'auth_helper_test.go',
+        'auth_oauth_helper_test.go',
+        'auth_oauth_per_endpoint_test.go',
+      ]);
+
+      expect(files.find(({ path }) => path === 'record.go')?.content).toContain(
+        'requestconfig.WithSecurity(requestconfig.SecurityAlternative{"OAuth": {"read"}})',
+      );
+      expect(files.find(({ path }) => path === 'option/oauth.go')?.content).toContain(
+        'requestconfig.SchemeScopes(config, "OAuth", rootScopes)',
+      );
+    },
+  );
+
+  it.each([
+    ['auth', ''],
+    ['auth', ', enable_v2: true'],
+    ['auth-oauth', ''],
+    ['auth-oauth', ', enable_v2: true'],
+  ])(
+    'refuses nothing of %s under per-endpoint security (target options %j)',
+    async (fixtureName, surfaceOptions) => {
+      const fixture = join(fixturesDirectory, fixtureName);
+      const configDirectory = mkdtempSync(join(root, 'inspect-'));
+      writeFileSync(
+        join(configDirectory, 'openapi.yml'),
+        readFileSync(join(fixture, 'openapi.yml')),
+      );
+      writeFileSync(
+        join(configDirectory, 'stainless.yml'),
+        readFileSync(join(fixture, 'stainless.yml'), 'utf8')
+          .replace(/\r\n/g, '\n')
+          .replace(/targets:[\s\S]*$/, goTargetBlock(surfaceOptions, true)),
+      );
+      const model = await buildFixtureModel(configDirectory, ['go']);
+
+      expect(model.client.isPerEndpointSecurity).toBe(true);
+      expect(goWriter.inspect(model).shapes).toEqual([]);
+    },
+  );
+
+  it(
     'replaces Bearer with the scheme keyword on v1 (auth-legacy)',
     { timeout: goColdBuildTimeoutMs },
     async () => {
-      await writeAndTest('auth-legacy', '', ['auth_helper_test.go', 'auth_legacy_test.go']);
+      await writeAndTest('auth-legacy', goTargetBlock('', false), [
+        'auth_helper_test.go',
+        'auth_legacy_test.go',
+      ]);
     },
   );
 
@@ -177,8 +248,8 @@ describe('Go authentication, OAuth and idempotency (M5c task 458)', () => {
     async () => {
       const files = await writeAndTest(
         'auth-oauth',
-        ', enable_v2: true',
-        ['auth_helper_test.go', 'auth_oauth_test.go'],
+        goTargetBlock(', enable_v2: true', false),
+        ['auth_helper_test.go', 'auth_oauth_helper_test.go', 'auth_oauth_test.go'],
         (config) =>
           config
             .replace(

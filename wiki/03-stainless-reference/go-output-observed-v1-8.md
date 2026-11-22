@@ -91,7 +91,41 @@ Task 458 writes the credential options that task 451 left as "stores its value a
   which depends on the order and on the environment, and no pin shows either.
 - **Operations whose credentials no option supplies**: an operation that needs authentication and has no alternative
   whose schemes are all supplied (TypeScript's `missingCredentialOption`).
-- **Per-endpoint security**, as before.
+- **Per-endpoint security**, as before. (Lifted by task 458-P; see the note below.)
+
+## Note 2026-11-22: per-endpoint security and final token failures (task 458-P)
+
+No pinned Go SDK (H, A, L, O, K) has per-endpoint security, so nothing here is observed: it follows
+[F11](../02-spec/f11-authentication.md) contract 5 and the TypeScript and Python writers, and it is UNCONFIRMED. The
+public surface does not change. Every new name is in `internal/requestconfig`, which Go's `internal/` rule keeps out of
+reach of SDK users.
+
+- **The method.** Under per-endpoint security a method writes one more line after `opts = slices.Concat(r.Options,
+  opts)`: `opts = append(opts, requestconfig.WithSecurity(<alternatives>))`. Each alternative is a
+  `requestconfig.SecurityAlternative{"<Scheme>": <scopes or nil>}`, and an operation with no effective security sends
+  `{}`. The line departs from H's method body.
+- **The selection** (`internal/requestconfig/security.go`, written only under per-endpoint security). `WithSecurity` is
+  the last option, so every credential option has been applied when it runs: the client's, the environment's and the
+  call's. It picks the first alternative whose options are all set: a `string` that is not empty, a `*string` that is
+  not nil, and both of an OAuth2 pair. It then deletes the header or query parameter of every scheme the alternative
+  does not name, so the pinned option bodies stay byte-for-byte. With no alternative set, the call fails before any
+  request with a plain `error`, `no credentials for this request: set option.WithX, or option.WithY and
+  option.WithZ`; the wording is UNCONFIRMED. A request that gives no alternatives, such as `client.Get` or the token
+  request, sends what it did before.
+- **OAuth2.** The token middleware sends a token only when the selection names the scheme, and asks for that
+  alternative's scopes. Without a selection it asks for the root list's scopes. The selected alternative is a
+  `RequestConfig` field, and `Clone` keeps it for the next page.
+- **Deleted caller headers (UNCONFIRMED).** A header the caller sets with `option.WithHeader`, named like the header of
+  a scheme the operation does not select, is deleted too. TypeScript and Python keep it. Go keeps no record of which
+  option set a header.
+- **Still refused.** Two schemes that write one header or query parameter stay refused under every edition, because
+  deleting the unselected one's credential would delete the selected one's too. TypeScript lifted this under
+  per-endpoint security.
+- **A failed token request** (review N1). The middleware returns `requestconfig.FinalError`
+  (`internal/requestconfig/finalerror.go`, written with `option/oauth.go`). `send` returns the wrapped error unchanged,
+  without retrying, through the `retry-decision` slot of `requestconfig.go`. Without a token manager that slot holds
+  H's own line, so the file does not change. This replaces zeroing the call's `MaxRetries`, which did not reach a later
+  auto-paging page.
 
 ## Related
 

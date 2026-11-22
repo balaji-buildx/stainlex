@@ -1,5 +1,6 @@
 import {
   HttpMethod,
+  type IClientModel,
   type IEnvironmentModel,
   type IMethodModel,
   type IModelDefinition,
@@ -65,6 +66,21 @@ export const listWrittenResources = (resources: readonly IResourceModel[]): IRes
  */
 export const isWrittenEnvironment = ({ baseUrl }: Pick<IEnvironmentModel, 'baseUrl'>): boolean =>
   !baseUrl.includes('{');
+
+/**
+ * Whether the client sends each operation only the credentials its own security lists (F11
+ * contract 5): per-endpoint security is on and the client has a scheme to select. Each method then
+ * gives `requestconfig.WithSecurity` its alternatives, and `internal/requestconfig/security.go`
+ * picks one (M5c task 458-P, UNCONFIRMED: no pinned Go SDK has per-endpoint security).
+ *
+ * @param client - the client model.
+ * @returns whether the selection is written.
+ */
+export const hasSecuritySelection = ({
+  isPerEndpointSecurity,
+  securitySchemes,
+}: Pick<IClientModel, 'isPerEndpointSecurity' | 'securitySchemes'>): boolean =>
+  isPerEndpointSecurity && securitySchemes.length > 0;
 
 /**
  * The methods of a resource the Go target writes: those not excluded from it, in config order.
