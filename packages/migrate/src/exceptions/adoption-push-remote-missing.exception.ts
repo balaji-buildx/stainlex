@@ -6,8 +6,8 @@ import { DomainException } from '@stainlex/diagnostics';
  *
  * @remarks
  * Exit `2`, invalid usage (F42). The scratch clone has no remote of its own (M7 design §3.3,
- * decision 2), so `--push` publishes to the URL of the adopted repository's `origin`, as
- * `build --integrate --push` publishes to `origin` (stainlex's own choice, UNCONFIRMED). Nothing is
+ * decision 2), so `--push` publishes to the configured `url` of the adopted repository's `origin`,
+ * the remote name `build --integrate --push` publishes to (stainlex's own choice, UNCONFIRMED). Nothing is
  * pushed and no PR is opened.
  */
 export class AdoptionPushRemoteMissingException extends DomainException {

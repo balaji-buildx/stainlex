@@ -17,7 +17,9 @@ import {
   ReleaseManifestService,
 } from '@stainlex/release';
 import {
+  ForgeRequestFailedException,
   GitBranchService,
+  GitCommandFailedException,
   GithubGitHost,
   GitRepositoryService,
   PushRejectedException,
@@ -329,6 +331,48 @@ describe('AdoptionPushService', () => {
     });
     expect(first.reviewRequest).toMatchObject({ head: 'stainlex/adopt', base: 'next' });
     expect(second.reviewRequest?.id).toBe(first.reviewRequest?.id);
+  });
+
+  it('opens the PR on a second call after the forge failed once, pushing nothing new', async () => {
+    const adoption = await createIntegratedAdoption('forge-failed');
+    const { remotePath, integration } = adoption;
+    const service = createService(new SpawnProcessRunner());
+    api.scriptFailure({ method: 'POST', path: '/repos/o/r/pulls', status: 500, message: 'down' });
+
+    await expect(service.push(createRequest(adoption))).rejects.toBeInstanceOf(
+      ForgeRequestFailedException,
+    );
+    const remoteRefsAfterFailure = snapshotRefs(remotePath);
+    const second = await service.push(createRequest(adoption));
+
+    expect(snapshotRefs(remotePath)).toBe(remoteRefsAfterFailure);
+    expect(git(remotePath, 'rev-parse', 'stainlex/adopt')).toBe(integration.adoptedIntegrated);
+    expect(api.listPulls('o', 'r').map((pull) => pull.state)).toEqual(['open']);
+    expect(second.reviewRequest).toMatchObject({ head: 'stainlex/adopt', base: 'next' });
+  });
+
+  it('pushes nothing when the clone generated is at neither G0 nor G1', async () => {
+    const adoption = await createIntegratedAdoption('foreign-generated');
+    const { remotePath, workspace, integration } = adoption;
+    const foreign = git(
+      workspace.clonePath,
+      'commit-tree',
+      `${integration.adoptedGenerated}^{tree}`,
+      '-p',
+      integration.adoptedGenerated,
+      '-m',
+      'chore: foreign',
+    );
+    git(workspace.clonePath, 'update-ref', 'refs/heads/generated', foreign);
+    const remoteRefsBefore = snapshotRefs(remotePath);
+
+    await expect(
+      createService(new SpawnProcessRunner()).push(createRequest(adoption)),
+    ).rejects.toBeInstanceOf(GitCommandFailedException);
+
+    expect(snapshotRefs(remotePath)).toBe(remoteRefsBefore);
+    expect(git(workspace.clonePath, 'rev-parse', 'generated')).toBe(foreign);
+    expect(api.listRecordedRequests()).toEqual([]);
   });
 
   it('pushes nothing and calls no API with one error', async () => {
