@@ -130,6 +130,7 @@ export class ConfigBranchService {
           resolver: this.conflictResolution.createResolver(request.target, collector),
           collector,
         },
+        vetting: null,
       },
     );
     const invariantRequest: ICustomCodeInvariantRequest = {
@@ -143,6 +144,7 @@ export class ConfigBranchService {
       releaseManagedPaths: [],
       resolvedPaths: picked.resolvedPaths,
       isClosingReview: false,
+      isAcceptingCustomOnlyHunks: false,
     };
     if (
       picked.landed.length > 0 &&

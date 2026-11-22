@@ -2,9 +2,14 @@ import type { ICustomCodeInvariantRequest } from './i-custom-code-invariant-requ
 
 /**
  * What an integration run records before it moves anything, for the custom-code invariant: the
- * integrated tip, the generated commit it carried, and the paths a resumed review resolved.
+ * integrated tip, the generated commit it carried, the paths a resumed review resolved, and whether
+ * that review is a post-merge vetting one.
  */
 export type IIntegrationBaseline = Pick<
   ICustomCodeInvariantRequest,
-  'previousGenerated' | 'previousIntegrated' | 'resolvedPaths' | 'isClosingReview'
+  | 'previousGenerated'
+  | 'previousIntegrated'
+  | 'resolvedPaths'
+  | 'isClosingReview'
+  | 'isAcceptingCustomOnlyHunks'
 >;

@@ -312,7 +312,7 @@ describe('UnhonouredKeyReportService', () => {
     });
 
     it('is false for a key that is documented but not built', () => {
-      expect(unhonouredKeyReportService.isHonouredKey('codeflow.reviewers')).toBe(false);
+      expect(unhonouredKeyReportService.isHonouredKey('organization.github_org')).toBe(false);
     });
   });
 

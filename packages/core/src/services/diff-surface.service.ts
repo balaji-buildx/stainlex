@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { resolveReleaseBranch } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
   CompatibilityVerdict,
@@ -153,7 +154,7 @@ export class DiffSurfaceService {
             {
               ...checkRequest,
               repositoryPath,
-              releaseBranch: this.parts.releaseBranch,
+              releaseBranch: resolveReleaseBranch(head.targets, target),
             },
             collector,
           );

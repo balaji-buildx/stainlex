@@ -15,6 +15,11 @@ export interface IConflictReviewState {
   /** The paths the cherry-pick left unmerged, as the opening merge's trailers list them; a resume exempts them. */
   readonly conflictingPaths: readonly string[];
   /**
+   * Whether the opening merge marks the review as one of post-merge vetting (570-V): its resume
+   * vets the resolution and accepts the custom-only hunks the human added.
+   */
+  readonly isMergeVetReview: boolean;
+  /**
    * The review's newest base branch tip (the local or `origin`'s, whichever contains the other)
    * once it contains the conflicting commit, or `null` while the review is unmerged and integration
    * is paused.

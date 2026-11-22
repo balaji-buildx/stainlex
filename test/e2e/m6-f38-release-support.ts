@@ -230,6 +230,7 @@ export async function readReleaseSource(
   return {
     config: releaseConfig,
     manifest: services.manifests.read(`${manifestText}\n`, '.release-please-manifest.json'),
+    sourceCommit: git(clonePath, ['rev-parse', 'next']),
     commits: await services.commits.listCommitsSince(clonePath, 'next', `v${version}`),
     breaks: [],
     releaseBranch: 'main',

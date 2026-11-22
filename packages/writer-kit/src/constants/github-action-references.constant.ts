@@ -47,3 +47,22 @@ export const pinnedSetupNodeActionReference =
  */
 export const pinnedSetupUvActionReference =
   'astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5';
+
+/**
+ * `astral-sh/setup-uv` as stainlex's own CI pins it to install the toolchain the Python surface
+ * reader is verified against (`.github/actions/setup-toolchains/action.yml`, M4 design §CI): the
+ * release workflow installs the same uv for release mode's break detection (M6 task 591).
+ */
+export const pinnedSurfaceReaderSetupUvActionReference =
+  'astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3';
+
+/** The uv version stainlex's CI installs with {@link pinnedSurfaceReaderSetupUvActionReference}. */
+export const surfaceReaderUvVersion = '0.10.2';
+
+/**
+ * `actions/setup-go` as stainlex's own CI pins it to install the Go the Go surface reader is
+ * verified against (`.github/actions/setup-toolchains/action.yml`): the release workflow installs
+ * the same for release mode's break detection (M6 task 591).
+ */
+export const pinnedSurfaceReaderSetupGoActionReference =
+  'actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0';

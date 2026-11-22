@@ -1,9 +1,9 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
-
 import type { IGoModule } from './interfaces/i-go-module.js';
 import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
+import type { IGoParamStructParts } from './interfaces/i-go-param-struct-parts.js';
 import type { IGoShapeFinderParts } from './interfaces/i-go-shape-finder-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
@@ -31,7 +31,10 @@ import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
+import { ParamHeaderService } from './services/param-header.service.js';
 import { SharedFileService } from './services/shared-file.service.js';
+import { PaginationFileService } from './services/pagination-file.service.js';
+import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
 import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
@@ -64,6 +67,7 @@ export function createGoModule(
     constantFileService,
     goClientFileService,
     goRuntimeFilesService,
+    paginationSchemeService,
   } = shared;
   const resourceFileServices = createResourceFileServices(shared);
   const { sharedFileService, nameCollisionService } = createSharedFileServices(
@@ -78,6 +82,7 @@ export function createGoModule(
       v1TypeService,
       responseTypeService,
       paramTypeService,
+      paginationSchemeService,
       nameCollisionService,
       sharedFileService,
       goNamingService,
@@ -92,6 +97,7 @@ export function createGoModule(
       surfaceSelectionService,
     }),
     goClientFileService,
+    paginationFileService: shared.paginationFileService,
     ...resourceFileServices,
     sharedFileService,
     constantFileService,
@@ -121,15 +127,18 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const goSourceRenderer = new GoSourceRenderer(goSourceService);
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
+  const paginationSchemeService = new PaginationSchemeService(
+    goNamingService,
+    goTypeService,
+    responseTypeService,
+  );
   const responseStructService = new ResponseStructService(
     responseTypeService,
     goTypeService,
     unionService,
     goSourceService,
   );
-  const paramTypeService = new ParamTypeService(responseTypeService, goTypeService);
-  const paramStructService = new ParamStructService({
-    paramTypeService,
+  const { paramTypeService, paramStructService } = createParamServices({
     responseTypeService,
     responseStructService,
     goNamingService,
@@ -161,7 +170,30 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     v1TypeService: new V1TypeService(goNamingService, goTypeService),
     responseTypeService,
     paramTypeService,
+    paginationSchemeService,
+    paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     ...writers,
+  };
+}
+
+/**
+ * Builds the v2 params field type rule and the params struct writer over it.
+ *
+ * @param parts - the shared services the params writers read.
+ * @returns the two services.
+ */
+function createParamServices(
+  parts: Omit<IGoParamStructParts, 'paramTypeService'>,
+): Pick<IGoSharedServices, 'paramTypeService' | 'paramStructService'> {
+  const { responseTypeService, goTypeService } = parts;
+  const paramTypeService = new ParamTypeService(
+    responseTypeService,
+    goTypeService,
+    new ParamHeaderService(responseTypeService, goTypeService),
+  );
+  return {
+    paramTypeService,
+    paramStructService: new ParamStructService({ ...parts, paramTypeService }),
   };
 }
 
@@ -177,7 +209,11 @@ function createSharedFileServices(
   shared: IGoSharedServices,
   goResourceFileService: GoResourceFileService,
 ): Pick<IGoShapeFinderParts, 'sharedFileService' | 'nameCollisionService'> {
-  const sharedFileService = new SharedFileService(goResourceFileService, shared.goSourceService);
+  const sharedFileService = new SharedFileService(
+    goResourceFileService,
+    shared.goSourceService,
+    shared.goTypeService,
+  );
   return {
     sharedFileService,
     nameCollisionService: new NameCollisionService({ ...shared, sharedFileService }),
@@ -203,13 +239,15 @@ function createResourceFileServices(
     paramStructService,
     unionService,
     responseStructService,
+    paginationSchemeService,
   } = shared;
-  const goServiceRenderer = new GoServiceRenderer(
+  const goServiceRenderer = new GoServiceRenderer({
     goNamingService,
     responseTypeService,
     v1TypeService,
     goSourceService,
-  );
+    paginationSchemeService,
+  });
   const v1UnionService = new V1UnionService(goSourceService);
   return {
     goResourceFileService: new GoResourceFileService({

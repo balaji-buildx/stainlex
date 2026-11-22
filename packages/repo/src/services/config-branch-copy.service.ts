@@ -195,6 +195,7 @@ export class ConfigBranchCopyService {
       commit: snapshot,
       trailer: { key: configBranchTrailerKey, value: `${configBranch} ${configTip}` },
       resolver: null,
+      vetter: null,
     });
     if (outcome.commit === null) {
       throw new ConfigBranchConflictException(repositoryPath, {

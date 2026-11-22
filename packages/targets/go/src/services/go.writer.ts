@@ -89,6 +89,7 @@ export class GoWriter implements ITargetWriter {
     const isV2 = sdk.namingContext.surface === GoSurface.v2;
     const sharedAliases = isV2 ? sharedFileService.listAliasDeclarations(sdk) : [];
     const sharedFile = isV2 ? sharedFileService.buildFile(sdk) : null;
+    const paginationFile = this.parts.paginationFileService.buildFile(sdk);
     const typeFiles =
       sdk.namingContext.surface === GoSurface.v1
         ? this.parts.v1ResourceFileService.listFiles(sdk)
@@ -99,6 +100,7 @@ export class GoWriter implements ITargetWriter {
       goClientFileService.buildAliasesFile(sdk, sharedAliases),
       ...typeFiles,
       ...(sharedFile === null ? [] : [sharedFile]),
+      ...(paginationFile === null ? [] : [paginationFile]),
       ...goRuntimeFilesService.listFiles(sdk, goClientFileService.buildSlots(sdk)),
     ]);
   }

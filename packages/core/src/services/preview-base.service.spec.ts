@@ -184,4 +184,22 @@ describe('PreviewBaseService', () => {
 
     expect((await resolveRefusal(directory)).revision).toBe('unrelated');
   });
+
+  it('reads targets.go.publish.release.branch too, after typescript and python (M6-H)', async () => {
+    const { directory } = prepareRepository(null);
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      replaceOnce(
+        readFileSync(configPath, 'utf8'),
+        'typescript: { package_name: acme }',
+        'typescript: { package_name: acme }\n  go: { skip: true, publish: { release: { branch: gone } } }',
+      ),
+    );
+
+    const refusal = await resolveRefusal(directory);
+
+    expect(refusal.revision).toBe('gone');
+    expect(refusal.message).toContain('targets.go.publish.release.branch');
+  });
 });

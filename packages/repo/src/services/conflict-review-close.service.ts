@@ -107,6 +107,31 @@ export class ConflictReviewCloseService {
   }
 
   /**
+   * Tells whether a merged review's resolution is already integrated and checked: the integrated
+   * branch contains it and {@link reviewBaselineRef} names it (ON-45), as {@link resume} returns
+   * `null` for. A kept review in that state is not vetted again (570-V fix round 2).
+   *
+   * @param chain - the clone and its integrated branch.
+   * @param review - the review, with its merged tip, or `null` when there is none.
+   * @returns `false` with no review, an unmerged one, or a resolution not yet integrated or checked.
+   */
+  async isResolutionChecked(
+    chain: IIntegrationChainRequest,
+    review: IConflictReviewState | null,
+  ): Promise<boolean> {
+    const { repositoryPath, integratedBranch } = chain;
+    const mergedTip = review?.mergedTip ?? null;
+    if (mergedTip === null) {
+      return false;
+    }
+    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
+    const tip = await this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`);
+    return (
+      recorded === mergedTip && (await this.branches.isAncestor(repositoryPath, mergedTip, tip))
+    );
+  }
+
+  /**
    * Records a pick a resume just made on top of a resolution that is not checked yet, so a rerun
    * after an interruption knows the commit is the build's own (ON-48).
    *

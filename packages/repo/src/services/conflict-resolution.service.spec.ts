@@ -101,6 +101,7 @@ function pickWithAstMerge(
   return chain.pickQueue(repositoryPath, 'next', 'generated', {
     onPicked,
     resolution: { resolver: resolution.createResolver('typescript', collector), collector },
+    vetting: null,
   });
 }
 

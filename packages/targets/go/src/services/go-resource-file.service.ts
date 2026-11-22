@@ -134,15 +134,23 @@ export class GoResourceFileService {
     if (kind === GoModelKind.enum) {
       return [responseStructService.renderEnumModel(definition, context)];
     }
+    if (kind === GoModelKind.openEnum) {
+      return [responseStructService.renderOpenEnumModel(definition, context)];
+    }
     if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
       return [unionService.renderUnion(`${definition.name}Union`, type, context)];
     }
     if (kind !== GoModelKind.object) {
       throw new UnwritableSdkModelException(goTarget, `model ${definition.name}`, 'its type');
     }
+    return this.renderObjectModel(definition, context);
+  }
+
+  /** An object model's response struct and params form, by the sides that use it. */
+  private renderObjectModel(definition: IModelDefinition, context: IGoSdkContext): string[] {
     return [
       ...(this.isResponseStruct(definition, context)
-        ? [responseStructService.renderModel(definition, context)]
+        ? [this.parts.responseStructService.renderModel(definition, context)]
         : []),
       ...(this.isParamForm(definition, context)
         ? [

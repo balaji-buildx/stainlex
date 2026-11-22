@@ -273,7 +273,7 @@ export class V1TypeService {
    */
   resolveModelKind(definition: IModelDefinition, context: IGoTypeContext): GoModelKind | null {
     const type = definition.nonObjectType;
-    if (this.isComposedModel(definition)) {
+    if (this.goTypeService.isComposedModel(definition)) {
       return null;
     }
     if (type === null) {
@@ -384,17 +384,6 @@ export class V1TypeService {
       !type.isNullable &&
       this.goTypeService.toPrimitiveType(type) !== null &&
       goV1SharedUnionTypes.has(type.primitive)
-    );
-  }
-
-  /** An alias, an `allOf` composition, additional properties or a Go naming override. */
-  private isComposedModel(definition: IModelDefinition): boolean {
-    return (
-      definition.aliasOf !== null ||
-      definition.composedModels.length > 0 ||
-      definition.unmergedTypes.length > 0 ||
-      definition.additionalProperties !== null ||
-      this.goTypeService.hasGoNamingOverride(definition.namingOverrides)
     );
   }
 

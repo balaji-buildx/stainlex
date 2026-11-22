@@ -225,6 +225,15 @@ describe('F37 acceptance on TypeScript (custom-code preservation)', () => {
       const codes = await runIntegrate(false);
 
       expect(codes).toContain('Repo/KeepFileKept');
+      // The built CLI vets the pick with the production check (570-V): the TypeScript writer's
+      // `tsc --noEmit` from its check-only configs. It passes; it never lands unvetted.
+      for (const code of [
+        'Repo/MergeVetFailed',
+        'Repo/MergeVetInconclusive',
+        'Repo/MergeVetAlreadyFailing',
+      ]) {
+        expect(codes).not.toContain(code);
+      }
       for (const branch of ['generated', 'next']) {
         expect(runGit(repository.remote, ['rev-parse', `${branch}:${keptPath}`]), branch).toBe(
           keptBlob,

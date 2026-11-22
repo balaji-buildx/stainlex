@@ -10,4 +10,6 @@ export interface ICodeflowConfig {
   readonly publish_packages?: boolean;
   /** The GitHub environment a registry's publish job runs in, unless the registry names its own (F39). */
   readonly release_environment?: string;
+  /** The user names asked to review the release PR; the action's release mode reads it (F38). */
+  readonly reviewers?: readonly string[];
 }

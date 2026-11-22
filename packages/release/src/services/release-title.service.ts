@@ -3,13 +3,16 @@ import type { IReviewRequest } from '@stainlex/repo';
 
 import {
   computedVersionMarker,
+  plannedFromLabel,
   titleVersionPlaceholder,
 } from '../constants/release-pull-request.constant.js';
 import type { IReleaseTitleContext } from '../interfaces/i-release-title-context.js';
 import type { VersionRulesService } from './version-rules.service.js';
 
 /** The recorded computed version in a body stainlex wrote. */
-const computedVersionPattern = new RegExp(`<!-- ${computedVersionMarker} (\\S+) -->`);
+const computedVersionPattern = new RegExp(
+  `<!-- ${computedVersionMarker} (\\S+)(?: ${plannedFromLabel} ([0-9a-f]{40}))? -->`,
+);
 
 /**
  * Writes a release PR's title and decides whether a person's edit to it sets the version (F38
@@ -139,6 +142,17 @@ export class ReleaseTitleService {
   readReleasedVersion(title: string, titlePattern: string): string | null {
     const version = this.readTitleVersion(title, titlePattern);
     return version !== null && this.versions.isValidVersion(version) ? version : null;
+  }
+
+  /**
+   * Reads the `next` commit a release PR was planned from, out of its body's hidden line.
+   *
+   * @param body - the PR's body.
+   * @returns the commit's full hash, or `null` when the body has no hidden line or the line names no
+   *   commit (a PR stainlex did not write, or one written before the commit was recorded).
+   */
+  readPlannedFromCommit(body: string): string | null {
+    return computedVersionPattern.exec(body)?.[2] ?? null;
   }
 
   /**

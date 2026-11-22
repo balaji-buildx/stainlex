@@ -28,6 +28,7 @@ import type { IF37Build } from './interfaces/i-f37-build.js';
 import type { IF37Regeneration } from './interfaces/i-f37-regeneration.js';
 import type { IRemoteTipMove } from './interfaces/i-remote-tip-move.js';
 import { recordedGit, runGit } from './m6-f37-suite-support.js';
+import { F37TreeCheck } from './m6-f37-tree-check.js';
 
 /** The git stainlex's services run, as `build --integrate` runs it: `git` from `PATH`. */
 const gitExecutable = 'git';
@@ -41,7 +42,8 @@ export const remoteTipMoves: IRemoteTipMove[] = [];
 /**
  * One SDK repository on F37's branch model (M6b task 570): a bare `origin` that refuses non-fast-forward
  * pushes, a clone whose checkout stays on `main`, and the merge chain `build --integrate` runs, with
- * its conflict review opened on the scripted GitHub API instead of the local host.
+ * its conflict review opened on the scripted GitHub API instead of the local host, and each merged
+ * pick vetted by `F37TreeCheck` (570-V).
  */
 export class F37SdkRepository {
   /** Commits a build onto `generated`. */
@@ -175,6 +177,7 @@ export class F37SdkRepository {
         committedGenerated,
         isPushing: true,
         isResuming: false,
+        treeCheck: new F37TreeCheck(),
       },
       collector,
     );

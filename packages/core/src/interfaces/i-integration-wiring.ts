@@ -1,5 +1,6 @@
-import type { IProcessRunner } from '@stainlex/writer-kit';
+import type { IProcessRunner, ITargetWriter } from '@stainlex/writer-kit';
 
+import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
 
 /**
@@ -15,6 +16,10 @@ export interface IIntegrationWiring {
   targetBuildService: TargetBuildService;
   /** The registered writers' targets. */
   shippedTargets: readonly string[];
+  /** The registered writers, whose type checks vet each merged pick (570-V). */
+  writers: readonly ITargetWriter[];
+  /** Runs those type checks, as it runs the build's own check steps. */
+  checkCommandRunnerService: CheckCommandRunnerService;
   /** The generator's version. */
   generatorVersion: string;
 }

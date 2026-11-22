@@ -11,6 +11,11 @@ export interface IReleasePullRequestSource {
   readonly config: IReleaseConfig;
   /** `.release-please-manifest.json`, or `null` when the repository has none (the first release). */
   readonly manifest: IReleaseManifest | null;
+  /**
+   * The `next` commit the commits were listed up to and the head branch is built from, recorded in
+   * the PR body's hidden line so the run after the release starts from it.
+   */
+  readonly sourceCommit: string;
   /** The commits on `next` since the last release, in history order. */
   readonly commits: readonly IChangelogCommit[];
   /** The breaks F41 found, each with its reason, listed after the changelog section. */

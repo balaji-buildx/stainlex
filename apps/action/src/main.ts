@@ -9,7 +9,11 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { SpecBranchService } from '@stainlex/repo';
 
-import { createMergeModeRunner, createPreviewModeRunner } from './action.module.js';
+import {
+  createMergeModeRunner,
+  createPreviewModeRunner,
+  createReleaseModeParts,
+} from './action.module.js';
 import { ActionMode } from './enums/action-mode.enum.js';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
@@ -20,6 +24,7 @@ import { CommentModeService } from './services/comment-mode.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { PushModeService } from './services/push-mode.service.js';
+import { ReleaseModeService } from './services/release-mode.service.js';
 import { SyncModeService } from './services/sync-mode.service.js';
 
 // The action's entry point, bundled into `dist/main.mjs`. Each sub-action's `index.mjs` imports it,
@@ -52,6 +57,10 @@ const modeRunners = new Map<ActionMode, IActionModeRunner>([
       actionInputService,
       new PreviewCommentRendererService(new CommitMessageBlockService()),
     ),
+  ],
+  [
+    ActionMode.release,
+    new ReleaseModeService(createReleaseModeParts(actionInputService, process.cwd())),
   ],
 ]);
 const actionProgramService = new ActionProgramService(

@@ -9,7 +9,7 @@ import type { IPreviewRequest } from '../interfaces/i-preview-request.js';
 const defaultBaseRevision = 'origin/HEAD';
 
 /** The targets whose `publish.release.branch` the config types, in the order they are read. */
-const releaseBranchTargets = ['typescript', 'python'] as const;
+const releaseBranchTargets = ['typescript', 'python', 'go'] as const;
 
 /**
  * Finds the base `stainlex preview` compares the working tree with when `--base` is not given (F40,
@@ -17,11 +17,14 @@ const releaseBranchTargets = ['typescript', 'python'] as const;
  *
  * @remarks
  * - The branch is, in order: `targets.<target>.publish.release.branch` from the config (the first
- *   target that sets it, `typescript` then `python`), then `origin/HEAD`. Neither is guessed past:
- *   when the one found is missing from the repository or shares no history with `HEAD`, the run is
- *   refused with a hint to pass `--base`, and the next step is not tried. F38 names
+ *   target that sets it, `typescript`, `python`, then `go`), then `origin/HEAD`. Neither is guessed
+ *   past: when the one found is missing from the repository or shares no history with `HEAD`, the
+ *   run is refused with a hint to pass `--base`, and the next step is not tried. F38 names
  *   `publish.release.branch` as the release target's first source; reading it for the preview base,
  *   and the `origin/HEAD` fallback, are stainlex's own choices, UNCONFIRMED against Stainless.
+ * - Only the key is read, not `resolveReleaseBranch`'s whole order: a preview runs in the config's
+ *   repository, where `production_repo`'s `#branch` and `main` name nothing (they are the SDK
+ *   repository's), and its own default branch is `origin/HEAD`.
  * - An invalid config reads as no branch; the diff that follows reports its findings.
  */
 export class PreviewBaseService {

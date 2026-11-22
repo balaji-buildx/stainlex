@@ -65,6 +65,7 @@ describe('generate-action-metadata', () => {
     ActionMode.merge,
     ActionMode.comment,
     ActionMode.sync,
+    ActionMode.release,
   ])('the %s sub-action starts an entry file whose path selects its mode', (mode) => {
     const { distDirectory } = generate();
 

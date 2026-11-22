@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Writes the action's metadata into `dist/` (M6 design §3.2.8, task 585): the root `action.yml`, one
-// `action.yml` per sub-action (`build/`, `push/`, `preview/`, `merge/`, `comment/`, `sync/`), each
-// sub-action's `index.mjs`, which imports the bundle so that its own path names the mode, the
-// generated workflows under `workflows/` (task 589, `render-workflows.mjs`), and the GitLab CI template
+// `action.yml` per sub-action (`build/`, `push/`, `preview/`, `merge/`, `comment/`, `sync/`,
+// `release/`), each sub-action's `index.mjs`, which imports the bundle so that its own path names the
+// mode, the generated workflows under `workflows/` (task 589, `render-workflows.mjs`), and the GitLab
+// CI template
 // (`gitlab/stainlex.gitlab-ci.yml`, task 594, rendered by `render-gitlab-template.mjs`).
 //
 // The metadata names the hosted-service inputs (an existing workflow passes them, and the action
@@ -26,10 +27,11 @@ import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { commentOutputDirectoryDescription } from '../src/constants/comment-mode.constant.ts';
 import { renderGitlabTemplate } from './render-gitlab-template.mjs';
+import { renderReleaseWorkflows } from './render-release-workflow.mjs';
 import { renderWorkflows } from './render-workflows.mjs';
 
-/** The `ActionMode` values that ship a sub-action so far; release adds its own later. */
-const subActionModes = ['build', 'push', 'preview', 'merge', 'comment', 'sync'];
+/** The `ActionMode` values that ship a sub-action. */
+const subActionModes = ['build', 'push', 'preview', 'merge', 'comment', 'sync', 'release'];
 
 /** The Node runtime the metadata asks for. UNCONFIRMED: not from a pinned read of GitHub's docs. */
 const nodeRuntime = 'node24';
@@ -105,7 +107,7 @@ function renderFiles() {
     );
     files.set(`${mode}/index.mjs`, "import '../main.mjs';\n");
   }
-  for (const [path, text] of renderWorkflows(header)) {
+  for (const [path, text] of [...renderWorkflows(header), ...renderReleaseWorkflows(header)]) {
     files.set(path, text);
   }
   files.set('gitlab/stainlex.gitlab-ci.yml', renderGitlabTemplate(honouredActionInputs));
