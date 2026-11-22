@@ -6,8 +6,9 @@
 // the same one the tests use, so no package has to be built first.
 //
 // The files a package reads from its own `import.meta.url` (target runtimes, conformance templates,
-// scenarios, fixtures) and a dependency's side assets (Ruff's WebAssembly binary) are shipped beside
-// the bundle; see `ship-assets.mjs`. A missing side asset fails the build.
+// scenarios, fixtures), a dependency's side assets (Ruff's and web-tree-sitter's WebAssembly) and the
+// AST merge's grammar files are shipped beside the bundle; see `ship-assets.mjs`. A missing side asset
+// fails the build.
 //
 // Usage: node tools/bundle-action.mjs [--out <dir>]   (from apps/action; `pnpm build` runs it)
 //   --out  where to write (default: apps/action/dist)
@@ -18,7 +19,12 @@ import { parseArgs } from 'node:util';
 
 import { build } from 'esbuild';
 
-import { copySideAssets, copyWorkspaceAssets, createAssetTreePlugin } from './ship-assets.mjs';
+import {
+  copyGrammarFiles,
+  copySideAssets,
+  copyWorkspaceAssets,
+  createAssetTreePlugin,
+} from './ship-assets.mjs';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
@@ -54,3 +60,4 @@ const { metafile } = await build({
 
 await copySideAssets(packageRoot, outDirectory, Object.keys(metafile.inputs));
 await copyWorkspaceAssets(repositoryRoot, outDirectory);
+await copyGrammarFiles(repositoryRoot, outDirectory);

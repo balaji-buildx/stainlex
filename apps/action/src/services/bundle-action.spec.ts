@@ -32,6 +32,10 @@ describe('bundle-action', () => {
     const shipped = [
       'main.mjs',
       'ruff_wasm_bg.wasm',
+      'web-tree-sitter.wasm',
+      'tree/merge-grammars/tree-sitter-typescript.wasm',
+      'tree/merge-grammars/tree-sitter-python.wasm',
+      'tree/merge-grammars/tree-sitter-go.wasm',
       'tree/packages/core/package.json',
       'tree/packages/conformance/scenarios',
       'tree/packages/conformance/fixtures',

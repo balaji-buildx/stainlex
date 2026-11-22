@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { Language, type Node, Parser } from 'web-tree-sitter';
 
@@ -10,6 +12,32 @@ import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 
 /** Resolves a grammar package installed beside this one, so its WASM file is read from disk. */
 const requireFromHere = createRequire(import.meta.url);
+
+/**
+ * Where the action's bundle ships the grammar files (M6 task 596): `dist/tree/merge-grammars/`. The
+ * bundle points this file's `import.meta.url` at its own place under `dist/tree/`, four levels below
+ * that directory; in a source checkout the same path is the repository root's `merge-grammars/`, which
+ * does not exist, so the grammar packages are read instead.
+ */
+const shippedGrammarDirectory = fileURLToPath(
+  new URL('../../../../merge-grammars/', import.meta.url),
+);
+
+/**
+ * Finds a grammar's WASM file: the copy the action's bundle ships, else the one in its npm package.
+ *
+ * @param packageName - the package that ships it, for example `tree-sitter-go`.
+ * @param wasmFile - the file's name in the package's root.
+ * @returns its absolute path.
+ * @throws Error when neither copy exists (Node's own resolution error for the package).
+ */
+export function resolveGrammarWasmPath(packageName: string, wasmFile: string): string {
+  const shipped = join(shippedGrammarDirectory, wasmFile);
+  if (existsSync(shipped)) {
+    return shipped;
+  }
+  return join(dirname(requireFromHere.resolve(`${packageName}/package.json`)), wasmFile);
+}
 
 /**
  * What every web-tree-sitter merge grammar shares (F37, the AST merge): loading the pinned WASM
@@ -47,8 +75,7 @@ export abstract class TreeSitterMergeGrammar implements IMergeGrammar<IDeclarati
    */
   protected static async loadLanguage(packageName: string, wasmFile: string): Promise<Language> {
     await Parser.init();
-    const packageRoot = dirname(requireFromHere.resolve(`${packageName}/package.json`));
-    return Language.load(await readFile(join(packageRoot, wasmFile)));
+    return Language.load(await readFile(resolveGrammarWasmPath(packageName, wasmFile)));
   }
 
   /**

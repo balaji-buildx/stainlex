@@ -9,7 +9,8 @@
 // module's source file would have under `dist/tree/`. Every relative path a package already writes,
 // such as `../../runtime/`, then lands on the shipped copy with no change to the package.
 
-import { copyFile, cp, readFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, sep } from 'node:path';
 
 /** Where, under `dist/`, the repository-relative layout is shipped. */
@@ -34,11 +35,29 @@ export const shippedWorkspacePaths = [
 ];
 
 /**
- * Files a bundled dependency reads from beside itself at import time, so they are copied beside
- * `dist/main.mjs`: Ruff's WebAssembly binary, which the Python target's formatter loads through
- * `__dirname`. Keyed by the module's file name, because its directory is pnpm's, not ours.
+ * Files a bundled dependency reads from beside itself, so they are copied beside `dist/main.mjs`:
+ * Ruff's WebAssembly binary, which the Python target's formatter loads through `__dirname`, and
+ * web-tree-sitter's runtime, which it loads from `new URL('web-tree-sitter.wasm', import.meta.url)`
+ * when the AST merge first resolves a conflict (M6 task 596). Keyed by the module's file name,
+ * because its directory is pnpm's, not ours.
  */
-export const sideAssets = [{ module: 'ruff_wasm.js', asset: 'ruff_wasm_bg.wasm' }];
+export const sideAssets = [
+  { module: 'ruff_wasm.js', asset: 'ruff_wasm_bg.wasm' },
+  { module: 'web-tree-sitter.js', asset: 'web-tree-sitter.wasm' },
+];
+
+/**
+ * Where, under the shipped tree, the AST merge's grammar files go: `dist/tree/merge-grammars/`, which
+ * `resolveGrammarWasmPath` in `@stainlex/repo` finds from its own shipped place (M6 task 596).
+ */
+export const shippedGrammarDirectory = 'merge-grammars';
+
+/** The grammar files the AST merge loads, each with the package that ships it. */
+export const grammarFiles = [
+  { packageName: 'tree-sitter-typescript', file: 'tree-sitter-typescript.wasm' },
+  { packageName: 'tree-sitter-python', file: 'tree-sitter-python.wasm' },
+  { packageName: 'tree-sitter-go', file: 'tree-sitter-go.wasm' },
+];
 
 const toPosix = (path) => path.split(sep).join('/');
 
@@ -92,6 +111,23 @@ export async function copyWorkspaceAssets(repositoryRoot, outDirectory) {
       join(outDirectory, shippedTreeDirectory, workspacePath),
       { recursive: true },
     );
+  }
+}
+
+/**
+ * Copies {@link grammarFiles} into `<outDirectory>/tree/merge-grammars/`, each found from
+ * `@stainlex/repo`, the package that depends on it.
+ *
+ * @param {string} repositoryRoot the repository root
+ * @param {string} outDirectory the action's `dist/`
+ */
+export async function copyGrammarFiles(repositoryRoot, outDirectory) {
+  const repoRequire = createRequire(join(repositoryRoot, 'packages/repo/package.json'));
+  const target = join(outDirectory, shippedTreeDirectory, shippedGrammarDirectory);
+  await mkdir(target, { recursive: true });
+  for (const { packageName, file } of grammarFiles) {
+    const packageRoot = dirname(repoRequire.resolve(`${packageName}/package.json`));
+    await copyFile(join(packageRoot, file), join(target, file));
   }
 }
 
