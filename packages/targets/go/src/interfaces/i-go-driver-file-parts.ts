@@ -1,4 +1,5 @@
 import type { GoNamingService } from '../services/go-naming.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
@@ -14,6 +15,8 @@ export interface IGoDriverFileParts {
   responseTypeService: ResponseTypeService;
   /** Says what a method returns on v1. */
   v1TypeService: V1TypeService;
+  /** Names a paginated method's auto-paging twin and resolves its page. */
+  paginationSchemeService: PaginationSchemeService;
   /** Selects the surface the SDK is written on. */
   surfaceSelectionService: SurfaceSelectionService;
 }

@@ -84,6 +84,14 @@ type driverReport struct {
 // invocation runs one prepared call through the SDK with a context and the call's request options.
 type invocation func(ctx context.Context, opts []option.RequestOption) callOutcome
 
+// preparedCall is a call whose arguments are read: how it runs awaited, and, for a paginated
+// method, how it walks its pages and iterates every item; nil for a method that is not paginated.
+type preparedCall struct {
+	await      invocation
+	pages      invocation
+	iterateAll invocation
+}
+
 // guardTransport records every origin the SDK asks for, sends a conformance host to the scripted
 // server, and refuses any other origin without reaching the network.
 type guardTransport struct {
@@ -182,30 +190,30 @@ func runCall(ctx context.Context, client *sdk.Client, rawCall json.RawMessage) c
 	if err != nil {
 		return callOutcome{fault: err.Error()}
 	}
-	invoke, err := resolveCall(client, call)
+	prepared, err := resolveCall(client, call)
 	if err != nil {
 		return callOutcome{fault: err.Error()}
 	}
-	if invoke == nil {
+	if prepared == nil {
 		return callOutcome{Missing: true}
 	}
-	return runMode(ctx, call, invoke, opts)
+	return runMode(ctx, call, prepared, opts)
 }
 
 // resolveCall prepares the SDK method a call's target names, or else an undocumented call through
 // the client helper its verb names; nil when it names neither.
-func resolveCall(client *sdk.Client, call driverCall) (invocation, error) {
-	invoke, err := prepareCall(client, call)
+func resolveCall(client *sdk.Client, call driverCall) (*preparedCall, error) {
+	prepared, err := prepareCall(client, call)
 	method, isVerb := verbMethods[call.Target]
-	if err != nil || invoke != nil || !isVerb {
-		return invoke, err
+	if err != nil || prepared != nil || !isVerb {
+		return prepared, err
 	}
 	return verbCall(client, method, call)
 }
 
 // verbCall reads an undocumented call's args, path, body and query, for client.Execute, which the
 // client's verb helpers call: the body is sent as its JSON, and the response read as its JSON.
-func verbCall(client *sdk.Client, method string, call driverCall) (invocation, error) {
+func verbCall(client *sdk.Client, method string, call driverCall) (*preparedCall, error) {
 	if err := checkArgs(call.Args, "path", "body", "query"); err != nil {
 		return nil, err
 	}
@@ -221,7 +229,7 @@ func verbCall(client *sdk.Client, method string, call driverCall) (invocation, e
 	if body, ok := call.Args["body"]; ok {
 		params = body
 	}
-	return func(ctx context.Context, opts []option.RequestOption) callOutcome {
+	return &preparedCall{await: func(ctx context.Context, opts []option.RequestOption) callOutcome {
 		queryOpts := []option.RequestOption{}
 		for _, key := range sortedKeys(query) {
 			queryOpts = append(queryOpts, option.WithQuery(key, query[key]))
@@ -234,12 +242,14 @@ func verbCall(client *sdk.Client, method string, call driverCall) (invocation, e
 			return emptyResult(nil)
 		}
 		return rawResult(string(res))
-	}, nil
+	}}, nil
 }
 
-// runMode makes the call as its mode says. The pages, iterateAll, consumeStream and downloadToFile
-// modes need a paginated, streaming or binary method, which the Go writer does not write yet.
-func runMode(ctx context.Context, call driverCall, invoke invocation, opts []option.RequestOption) callOutcome {
+// runMode makes the call as its mode says. The pages and iterateAll modes need a paginated method;
+// consumeStream and downloadToFile need a streaming or binary method, which the Go writer does not
+// write yet.
+func runMode(ctx context.Context, call driverCall, prepared *preparedCall, opts []option.RequestOption) callOutcome {
+	invoke := prepared.await
 	switch call.Mode {
 	case "await":
 		return invoke(ctx, opts)
@@ -253,9 +263,23 @@ func runMode(ctx context.Context, call driverCall, invoke invocation, opts []opt
 		timer := time.AfterFunc(time.Duration(call.AbortAfterMs)*time.Millisecond, cancel)
 		defer timer.Stop()
 		return invoke(abortable, opts)
+	case "pages", "iterateAll":
+		return runPagedMode(ctx, call, prepared, opts)
 	default:
 		return callOutcome{fault: "the Go driver does not run the " + call.Mode + " mode"}
 	}
+}
+
+// runPagedMode walks a paginated method's pages, or iterates every item, as the call's mode says.
+func runPagedMode(ctx context.Context, call driverCall, prepared *preparedCall, opts []option.RequestOption) callOutcome {
+	invoke := prepared.pages
+	if call.Mode == "iterateAll" {
+		invoke = prepared.iterateAll
+	}
+	if invoke == nil {
+		return callOutcome{fault: "the Go driver does not run the " + call.Mode + " mode on " + call.Target + ", which is not paginated"}
+	}
+	return invoke(ctx, opts)
 }
 
 // withResponse reads the raw response through option.WithResponseInto, with each header's values

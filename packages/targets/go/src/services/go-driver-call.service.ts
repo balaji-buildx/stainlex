@@ -20,6 +20,9 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 
+/** The head of an invocation's function literal, whose body follows on the next lines. */
+const invocationHead = 'func(ctx context.Context, opts []option.RequestOption) callOutcome {';
+
 /** What a call case returns when an argument cannot be read. */
 const argumentFaultLines = ['\t\t\treturn nil, err', '\t\t}'];
 
@@ -85,6 +88,10 @@ export class GoDriverCallService {
     const resourceName = this.parts.goNamingService.toExportedName(resource.name, namingContext);
     const methodName = this.parts.goNamingService.toMethodName(method.name, namingContext);
     const call = `client.${resourceName}.${methodName}(${callArguments.join(', ')})`;
+    const autoPagingName =
+      method.pagination === null
+        ? null
+        : this.parts.paginationSchemeService.toAutoPagingMethodName(method, context);
     return [
       `\tcase "${resource.name}.${method.name}":`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
@@ -95,10 +102,89 @@ export class GoDriverCallService {
         ...argumentFaultLines,
       ]),
       ...this.buildBodyLines(resource, method, fields, context),
-      '\t\treturn func(ctx context.Context, opts []option.RequestOption) callOutcome {',
-      ...this.buildResultLines(method, call, context),
+      ...(autoPagingName === null
+        ? [
+            `\t\treturn &preparedCall{await: ${invocationHead}`,
+            ...this.buildResultLines(method, call, context),
+            '\t\t}}, nil',
+          ]
+        : this.buildPagedLines(
+            method,
+            call,
+            `client.${resourceName}.${autoPagingName}(${callArguments.join(', ')})`,
+            context,
+          )),
+    ];
+  }
+
+  /**
+   * A paginated method's prepared call (v2; v1 refuses pagination): `await` reports the first page
+   * by the JSON the API sent for it; `pages` reports each page's items, following `GetNextPage`
+   * until it returns no page; `iterateAll` reports every item of the method's `<Method>AutoPaging`
+   * pager, read with `Next` and `Current`, then `Err`.
+   */
+  private buildPagedLines(
+    method: IMethodModel,
+    call: string,
+    autoPagingCall: string,
+    context: IGoTypeContext,
+  ): string[] {
+    const itemsField = this.requireItemsFieldName(method, context);
+    return [
+      '\t\treturn &preparedCall{',
+      `\t\t\tawait: ${invocationHead}`,
+      ...[...this.buildErrorLines(call), '\t\t\treturn rawResult(res.RawJSON())'].map(
+        (line) => `\t${line}`,
+      ),
+      '\t\t\t},',
+      `\t\t\tpages: ${invocationHead}`,
+      `\t\t\t\tpage, err := ${call}`,
+      '\t\t\t\tpages := [][]string{}',
+      '\t\t\t\tfor err == nil && page != nil {',
+      `\t\t\t\t\titems := make([]string, 0, len(page.${itemsField}))`,
+      `\t\t\t\t\tfor _, item := range page.${itemsField} {`,
+      '\t\t\t\t\t\titems = append(items, item.RawJSON())',
+      '\t\t\t\t\t}',
+      '\t\t\t\t\tpages = append(pages, items)',
+      '\t\t\t\t\tpage, err = page.GetNextPage()',
+      '\t\t\t\t}',
+      '\t\t\t\tif err != nil {',
+      '\t\t\t\t\treturn errorOutcome(err)',
+      '\t\t\t\t}',
+      '\t\t\t\treturn rawPagesResult(pages)',
+      '\t\t\t},',
+      `\t\t\titerateAll: ${invocationHead}`,
+      `\t\t\t\tpager := ${autoPagingCall}`,
+      '\t\t\t\titems := []string{}',
+      '\t\t\t\tfor pager.Next() {',
+      '\t\t\t\t\titems = append(items, pager.Current().RawJSON())',
+      '\t\t\t\t}',
+      '\t\t\t\tif err := pager.Err(); err != nil {',
+      '\t\t\t\t\treturn errorOutcome(err)',
+      '\t\t\t\t}',
+      '\t\t\t\treturn rawListResult(items)',
+      '\t\t\t},',
       '\t\t}, nil',
     ];
+  }
+
+  /**
+   * The Go field of a paginated method's page that holds its items, from its scheme's page.
+   *
+   * @throws UnwritableSdkModelException when the scheme is not written (a missed shape).
+   */
+  private requireItemsFieldName(method: IMethodModel, context: IGoTypeContext): string {
+    const scheme = context.model.paginationSchemes.find(
+      ({ name }) => name === method.pagination?.schemeName,
+    );
+    const page =
+      scheme === undefined
+        ? null
+        : this.parts.paginationSchemeService.resolveScheme(scheme, context).page;
+    if (page === null) {
+      throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its pagination');
+    }
+    return page.itemsFieldName;
   }
 
   /** The params fields the method's struct holds on its surface. */

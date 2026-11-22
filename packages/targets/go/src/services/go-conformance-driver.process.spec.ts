@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -102,6 +102,37 @@ targets:
 `;
 }
 
+/** The scripted server's bodies by `<METHOD> <path>`; any other target is answered `{"id":"g3"}`. */
+const scriptedBodies = new Map([
+  ['GET /gadgets', '[{"id":"g1"},{"id":"g2"}]'],
+  ['GET /accounts', '{"data":[{"id":"a1"},{"id":"a2"}],"next_cursor":"a2","has_more":true}'],
+  ['GET /accounts?after=a2', '{"data":[{"id":"a3"}],"next_cursor":"","has_more":false}'],
+]);
+
+/** The shared pagination conformance fixture, whose `accounts.list` (`cursor_page`) Go writes on v2. */
+const paginationFixtureDirectory = join(repositoryRoot, 'packages/conformance/fixtures/pagination');
+
+/**
+ * Narrows the pagination fixture's config to what the Go writer writes of it, `cursor_page` and
+ * `accounts.list`, with a v2 Go target; every other scheme and resource is refused (task 452), and
+ * the pipeline would not build a fixture with a refused shape.
+ *
+ * @param config - the fixture's `stainless.yml`.
+ * @returns the narrowed config.
+ */
+function selectWrittenPagination(config: string): string {
+  const slice = (from: string, to: string): string =>
+    config.slice(config.indexOf(from), config.indexOf(to));
+  return [
+    slice('organization:', 'pagination:'),
+    'pagination:\n',
+    slice('  - name: cursor_page', '  - name: link_page'),
+    'resources:\n',
+    slice('  accounts:', '  transfers:'),
+    'targets:\n  go: { package_name: acme, options: { go_module_path_override: example.invalid/pagination-go, enable_v2: true } }\n',
+  ].join('');
+}
+
 /** One request the scripted server received. */
 interface IReceivedRequest {
   /** `<METHOD> <path>`. */
@@ -150,7 +181,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
           body: Buffer.concat(chunks).toString('utf8'),
         });
         response.setHeader('content-type', 'application/json');
-        response.end(target === 'GET /gadgets' ? '[{"id":"g1"},{"id":"g2"}]' : '{"id":"g3"}');
+        response.end(scriptedBodies.get(target) ?? '{"id":"g3"}');
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -163,8 +194,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
   });
 
   /**
-   * Writes the gadgets SDK and its driver on one surface, and compiles the driver as its prepare
-   * command does.
+   * Writes the gadgets SDK and its driver on one surface, and compiles the driver.
    *
    * @param surface - the surface.
    * @returns the fixture root.
@@ -174,8 +204,19 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
     mkdirSync(fixtureDirectory, { recursive: true });
     writeFileSync(join(fixtureDirectory, 'openapi.yml'), gadgetsSpec);
     writeFileSync(join(fixtureDirectory, 'stainless.yml'), buildGadgetsConfig(surface));
+    return buildFixtureDriver(fixtureDirectory, surface);
+  }
+
+  /**
+   * Writes a fixture's SDK and its driver, and compiles the driver as its prepare command does.
+   *
+   * @param fixtureDirectory - the fixture, holding `openapi.yml` and `stainless.yml`.
+   * @param name - the folder the SDK and driver are written to, under the scratch root.
+   * @returns the fixture root.
+   */
+  async function buildFixtureDriver(fixtureDirectory: string, name: string): Promise<string> {
     const model = await buildFixtureModel(fixtureDirectory, ['go']);
-    const directory = join(root, surface);
+    const directory = join(root, name);
     writeTree(
       join(directory, goConformanceDriver.sdkDirectoryName),
       await goWriter.write(model, context),
@@ -264,6 +305,49 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
   );
 
   it(
+    'on v2, walks the pagination fixture pages with GetNextPage and every item with ListAutoPaging',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const fixtureDirectory = join(root, 'fixture-pagination');
+      cpSync(paginationFixtureDirectory, fixtureDirectory, { recursive: true });
+      writeFileSync(
+        join(fixtureDirectory, 'stainless.yml'),
+        selectWrittenPagination(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')),
+      );
+      const directory = await buildFixtureDriver(fixtureDirectory, 'pagination');
+      received.length = 0;
+
+      const report = await runDriver(directory, {
+        serverOrigin,
+        fixtureHostSuffix: '.conformance.invalid',
+        clientOptions: {},
+        calls: [
+          { target: 'accounts.list', mode: 'pages' },
+          { target: 'accounts.list', mode: 'iterateAll' },
+          { target: 'accounts.list', mode: 'await' },
+        ],
+      });
+
+      expect(report).toMatchObject({
+        faults: [],
+        outcomes: [
+          { result: [[{ id: 'a1' }, { id: 'a2' }], [{ id: 'a3' }]] },
+          { result: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }] },
+          { result: { data: [{ id: 'a1' }, { id: 'a2' }], next_cursor: 'a2', has_more: true } },
+        ],
+      });
+      expect(received.map(({ target }) => target)).toEqual([
+        'GET /accounts',
+        'GET /accounts?after=a2',
+        'GET /accounts',
+        'GET /accounts?after=a2',
+        'GET /accounts',
+      ]);
+    },
+  );
+
+  it(
     'faults an unknown client option and an unwritten mode, naming each, and drops log_level',
     { timeout: goColdBuildTimeoutMs },
     async () => {
@@ -276,7 +360,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
         clientOptions: { api_key: 'k1', log_level: 'debug', proxy_url: 'http://proxy.invalid' },
         calls: [
           { target: 'gadgets.list', args: { limit: 1 }, mode: 'await' },
-          { target: 'gadgets.list', mode: 'pages' },
+          { target: 'gadgets.list', mode: 'consumeStream' },
         ],
       });
 
@@ -284,7 +368,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
         faults: [
           'unknown client option proxy_url',
           'call 0: unknown argument limit',
-          'call 1: the Go driver does not run the pages mode',
+          'call 1: the Go driver does not run the consumeStream mode',
         ],
         logs: [],
       });

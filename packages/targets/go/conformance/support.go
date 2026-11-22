@@ -116,6 +116,23 @@ func rawListResult(raws []string) callOutcome {
 	return callOutcome{Result: text}
 }
 
+// rawPagesResult reports each page's items by the JSON the API sent for each.
+func rawPagesResult(pages [][]string) callOutcome {
+	results := make([]json.RawMessage, 0, len(pages))
+	for _, raws := range pages {
+		outcome := rawListResult(raws)
+		if outcome.fault != "" {
+			return outcome
+		}
+		results = append(results, outcome.Result)
+	}
+	text, err := json.Marshal(results)
+	if err != nil {
+		return callOutcome{fault: err.Error()}
+	}
+	return callOutcome{Result: text}
+}
+
 // valueResult reports any other result as Go encodes it.
 func valueResult[T any](res *T, err error) callOutcome {
 	if err != nil {
