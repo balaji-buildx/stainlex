@@ -153,6 +153,14 @@ export interface ILanguageProfile {
    */
   listWrittenWebhookMethods(resource: IResourceModel): IWebhookUnwrapMethodModel[];
   /**
+   * Applies the target's naming overrides to the SDK model (`type_name`), as its writer does before
+   * it writes, so a file that names the SDK's types names them as the SDK exports them.
+   *
+   * @param model - the SDK model.
+   * @returns the model the writer writes: the same model when the target renames nothing.
+   */
+  applyNamingOverrides(model: ISdkModel): ISdkModel;
+  /**
    * Lists the models a resource declares that the target writes.
    *
    * @param resourcePath - the declaring resource's snake_case names from the top.

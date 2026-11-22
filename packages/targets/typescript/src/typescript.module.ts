@@ -81,8 +81,11 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
   const typeScriptLanguageProfile = new TypeScriptLanguageProfile(
     typeScriptNamingService,
     writerParts.resourceLayoutService,
-    new LiteralTypeService(),
-    new TypeScriptApiMdLineService(typeScriptNamingService),
+    {
+      literalTypeService: new LiteralTypeService(),
+      typeScriptApiMdLineService: new TypeScriptApiMdLineService(typeScriptNamingService),
+      namingOverrideService: writerParts.namingOverrideService,
+    },
   );
   const typeScriptWriter = new TypeScriptWriter(
     {

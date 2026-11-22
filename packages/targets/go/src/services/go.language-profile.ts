@@ -185,6 +185,16 @@ export class GoLanguageProfile implements ILanguageProfile {
     return [];
   }
 
+  /**
+   * {@inheritDoc ILanguageProfile.applyNamingOverrides}
+   *
+   * @remarks
+   * Go: none; the Go writer refuses a naming override on a model instead of honouring it.
+   */
+  applyNamingOverrides(model: ISdkModel): ISdkModel {
+    return model;
+  }
+
   /** {@inheritDoc ILanguageProfile.listWrittenModels} */
   listWrittenModels(resourcePath: readonly string[], model: ISdkModel): IModelDefinition[] {
     return model.models.filter(

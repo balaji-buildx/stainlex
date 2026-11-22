@@ -76,11 +76,11 @@ export function createPythonModule(
 ): IPythonModule {
   const pythonNamingService = new PythonNamingService(modelNamingService);
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
+  const pythonNamingOverrideService = createNamingOverrideService(pythonNamingService);
   const ruffFormatter = new RuffFormatter();
   const typesFileParts = createTypesFileParts(pythonLayoutService, pythonNamingService);
   const modelFileService = new ModelFileService(typesFileParts);
   const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
-  const paginationFileService = new PaginationFileService(paginationSchemeService, typesFileParts);
   const paramsFileService = new ParamsFileService(typesFileParts);
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
@@ -88,7 +88,7 @@ export function createPythonModule(
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
-      pythonNamingOverrideService: createNamingOverrideService(pythonNamingService),
+      pythonNamingOverrideService,
       pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
         pythonLayoutService,
         modelFileService,
@@ -108,7 +108,7 @@ export function createPythonModule(
       resourceFileService: createResourceFileService(typesFileParts, resourceMethodService),
       modelFileService,
       paramsFileService,
-      paginationFileService,
+      paginationFileService: new PaginationFileService(paginationSchemeService, typesFileParts),
       webhookFileService: webhookServices.webhookFileService,
       typesIndexService: new TypesIndexService(
         pythonLayoutService,
@@ -117,7 +117,7 @@ export function createPythonModule(
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
     },
-    createLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService),
+    createLanguageProfile(modelNamingService, typesFileParts, pythonNamingOverrideService),
     ruffFormatter,
   );
   return {
@@ -148,21 +148,22 @@ function createNamingOverrideService(
  * `api.md` lines through.
  *
  * @param modelNamingService - cases the class names.
- * @param pythonNamingService - the Python names.
- * @param pythonLayoutService - lists the written resources and methods.
+ * @param typesFileParts - its naming and layout services name the Python types and list the written
+ *   resources and methods.
+ * @param pythonNamingOverrideService - the writer's own, which renames the models a `type_name`
+ *   renames.
  * @returns the language profile.
  */
 function createLanguageProfile(
   modelNamingService: ModelNamingService,
-  pythonNamingService: PythonNamingService,
-  pythonLayoutService: PythonLayoutService,
+  typesFileParts: ITypesFileParts,
+  pythonNamingOverrideService: PythonNamingOverrideService,
 ): PythonLanguageProfile {
-  return new PythonLanguageProfile(
-    modelNamingService,
-    pythonNamingService,
-    pythonLayoutService,
-    new PythonApiMdLineService(pythonLayoutService, pythonNamingService),
-  );
+  const { pythonNamingService, pythonLayoutService } = typesFileParts;
+  return new PythonLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService, {
+    pythonApiMdLineService: new PythonApiMdLineService(pythonLayoutService, pythonNamingService),
+    pythonNamingOverrideService,
+  });
 }
 
 /**
