@@ -162,9 +162,10 @@ export class PrismMockServer implements IMockServer {
     try {
       return createRequire(import.meta.url).resolve(prismBinSpecifier);
     } catch {
+      const toolchainDirectoryNote = modulesDirectory === null ? '' : ` nor in ${modulesDirectory}`;
       throw new MockServerStartException(
         port,
-        `Prism (${prismBinSpecifier}) is not installed with stainlex`,
+        `Prism (${prismBinSpecifier}) is not installed with stainlex${toolchainDirectoryNote}`,
       );
     }
   }

@@ -54,5 +54,12 @@ describe('resolveToolInvocation', () => {
         args: [],
       }),
     ).toThrow(BaselineCheckUnavailableException);
+    expect(() =>
+      resolveToolInvocation(toolchain, {
+        command: 'no-such-package/bin/x',
+        toolchain: ToolchainKind.nodePackage,
+        args: [],
+      }),
+    ).toThrow(`no-such-package/bin/x is not installed with stainlex nor in ${modulesDirectory}`);
   });
 });

@@ -41,9 +41,10 @@ export function resolveToolInvocation(
     .map((directory) => join(directory, command.command))
     .find((candidate) => existsSync(candidate));
   if (installed === undefined) {
+    const toolchainDirectoryNote = modulesDirectory === null ? '' : ` nor in ${modulesDirectory}`;
     throw new BaselineCheckUnavailableException(
       command.command,
-      `${command.command} is not installed with stainlex`,
+      `${command.command} is not installed with stainlex${toolchainDirectoryNote}`,
     );
   }
   return { executable, args: [installed, ...command.args] };
