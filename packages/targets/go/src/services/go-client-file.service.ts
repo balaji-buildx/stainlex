@@ -165,6 +165,7 @@ export class GoClientFileService {
     const optionFieldNames = client.options.map((option) =>
       this.goNamingService.toExportedName(option.name, namingContext),
     );
+    const optionFieldTypes = this.goClientOptionsService.listConfigFieldTypes(client);
     return new Map([
       ...goSurfaceTemplateSlots[namingContext.surface],
       ['client', this.buildClientSlot(context)],
@@ -174,7 +175,7 @@ export class GoClientFileService {
           this.goSourceService.alignColumns(
             [
               ...requestConfigSlotFields.map(({ name, type }) => [name, type]),
-              ...optionFieldNames.map((name) => [name, 'string']),
+              ...optionFieldNames.map((name, index) => [name, optionFieldTypes[index] ?? 'string']),
             ],
             '\t',
           ),
@@ -190,7 +191,28 @@ export class GoClientFileService {
         ),
       ],
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
+      ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
     ]);
+  }
+
+  /**
+   * Names the optional runtime files the SDK needs (`GoClientOptionsService`).
+   *
+   * @param context - the SDK.
+   * @returns the files' paths in the SDK.
+   */
+  listOptionalFilePaths(context: IGoSdkContext): string[] {
+    return this.goClientOptionsService.listOptionalFilePaths(context);
+  }
+
+  /**
+   * The slot texts of the optional option-package files (`GoClientOptionsService`).
+   *
+   * @param context - the SDK.
+   * @returns the text of each slot by name.
+   */
+  buildOptionalSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
+    return this.goClientOptionsService.buildOptionalSlots(context);
   }
 
   /**
@@ -256,7 +278,8 @@ export class GoClientFileService {
 
   /** The options `DefaultClientOptions` starts from: the HTTP client, then the first environment. */
   private buildDefaultOptions(context: IGoSdkContext): string[] {
-    const [firstEnvironment] = context.model.client.environments;
+    const { environments } = context.model.client;
+    const [firstEnvironment] = environments;
     return [
       'option.WithHTTPClient(defaultHTTPClient())',
       ...(firstEnvironment === undefined

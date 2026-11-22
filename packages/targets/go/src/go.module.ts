@@ -7,10 +7,12 @@ import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
 import { GoBehaviourWarningService } from './services/go-behaviour-warning.service.js';
 import { GoClientFileService } from './services/go-client-file.service.js';
 import { GoClientOptionsService } from './services/go-client-options.service.js';
+import { GoCredentialOptionService } from './services/go-credential-option.service.js';
 import { GoNamingService } from './services/go-naming.service.js';
 import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
+import { GoSecuritySchemeShapeService } from './services/go-security-scheme-shape.service.js';
 import { GoShapeFinderService } from './services/go-shape-finder.service.js';
 import { GoSourceRenderer } from './services/go-source-renderer.service.js';
 import { GoSourceService } from './services/go-source.service.js';
@@ -51,7 +53,6 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   const {
     goNamingService,
     goTypeService,
-    goSourceService,
     v1TypeService,
     responseTypeService,
     paramTypeService,
@@ -77,6 +78,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       nameCollisionService,
       sharedFileService,
       goNamingService,
+      goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
       modulePathService,
       surfaceSelectionService,
     }),
@@ -98,9 +100,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   return {
     goWriter,
     goConformanceDriver: new GoConformanceDriver({
-      goNamingService,
-      goTypeService,
-      goSourceService,
+      ...shared,
       modulePathService,
       surfaceSelectionService,
     }),
@@ -148,18 +148,13 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     responseStructService,
     paramStructService,
-    constantFileService: new ConstantFileService(
-      goSourceService,
-      goTypeService,
-      responseTypeService,
-    ),
-    goClientFileService: new GoClientFileService(
+    ...createFileWriterServices({
       goNamingService,
+      goTypeService,
       goSourceService,
       goSourceRenderer,
-      new GoClientOptionsService(goNamingService),
-    ),
-    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
+      responseTypeService,
+    }),
   };
   return {
     goNamingService,
@@ -172,6 +167,44 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     paginationSchemeService,
     paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     ...writers,
+  };
+}
+
+/**
+ * Builds the shared services that write whole files: the constants file, the client file and the
+ * runtime files.
+ *
+ * @param services - the shared namer, type mappers and source services the writers use.
+ * @returns the three file writers.
+ */
+function createFileWriterServices(
+  services: Pick<
+    IGoSharedServices,
+    | 'goNamingService'
+    | 'goTypeService'
+    | 'goSourceService'
+    | 'goSourceRenderer'
+    | 'responseTypeService'
+  >,
+): Pick<
+  IGoSharedServices,
+  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+> {
+  const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
+    services;
+  return {
+    constantFileService: new ConstantFileService(
+      goSourceService,
+      goTypeService,
+      responseTypeService,
+    ),
+    goClientFileService: new GoClientFileService(
+      goNamingService,
+      goSourceService,
+      goSourceRenderer,
+      new GoClientOptionsService(goNamingService, new GoCredentialOptionService(goNamingService)),
+    ),
+    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
   };
 }
 

@@ -60,10 +60,10 @@ export class ReleaseBreakDetectionService {
     }
     const scratchRoot = await mkdtemp(join(tmpdir(), scratchDirectoryPrefix));
     try {
-      const [base, head] = await Promise.all([
-        this.readSurface(request, baseRevision, join(scratchRoot, 'base')),
-        this.readSurface(request, headRevision, join(scratchRoot, 'head')),
-      ]);
+      // One side at a time: when a side fails, nothing else is still writing under `scratchRoot`,
+      // so the `rm` below never races it and never replaces that failure with its own.
+      const base = await this.readSurface(request, baseRevision, join(scratchRoot, 'base'));
+      const head = await this.readSurface(request, headRevision, join(scratchRoot, 'head'));
       const breaks = this.classifier
         .classify(base, head)
         .changes.filter(({ verdict }) => verdict === CompatibilityVerdict.breaking)

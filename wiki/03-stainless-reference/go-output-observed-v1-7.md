@@ -57,7 +57,7 @@ rest of the v2 client. Each rule and its pin:
   `PreRequestOptionFunc` (O option/requestoption.go:268-280). Task 458 must not build on the first reading alone. The
   skeleton wrote a plain `RequestOptionFunc` returning nil, for which no pin exists.
 - **A credential of any other scheme kind** (an API key in a header, basic, digest, OAuth) stores its value and sends
-  nothing, and warns (`credential of the <kind> scheme (task 458)`). A's `WithAPIKey` sends `X-Api-Key`
+  nothing, and warns (`credential of the <kind> scheme (task 458)`) (*dated 2026-11-22, task 458: written or refused, see [part 8](go-output-observed-v1-8.md)*). A's `WithAPIKey` sends `X-Api-Key`
   (A option/requestoption.go:271-277) and L's sends `Authorization` (L option/requestoption.go:276-282), but neither
   spec's scheme is pinned (A's has no `securitySchemes` in the cached spec), so how the header is cased is
   **UNCONFIRMED** and left to task 458.

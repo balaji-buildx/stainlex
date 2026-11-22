@@ -130,6 +130,7 @@ export class ConfigBranchService {
           resolver: this.conflictResolution.createResolver(request.target, collector),
           collector,
         },
+        vetting: null,
       },
     );
     const invariantRequest: ICustomCodeInvariantRequest = {

@@ -73,6 +73,16 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
     citation: `H option/requestoption.go:1-261${hypeman}; O option/requestoption.go:1-262${oneBusAway} (O's interface{} at :171 is kept as any, one type)`,
     clause: RuntimeAdmissionClause.a,
   },
+  {
+    path: 'option/oauth.go',
+    citation: `H internal/requestconfig/requestconfig.go:85${hypeman} (the PreRequestOptionFunc and RequestOptionFunc types the token manager's options are built on), H option/requestoption.go:113${hypeman} (WithHeader). Written to the F11 contract (OAuth2 client credentials, F11 contract 6), which none of H, A, L, O and K has, so every identifier is unexported and the file is never a public shape (M5 design 3.0.1, decision 1)`,
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/requestconfig/idempotency.go',
+    citation: `H internal/requestconfig/requestconfig.go:71${hypeman} (X-Stainless-Lang is go, the language token of the key stainless-go-retry-<uuid4>). Written to the F12 contract (idempotency key, F12 contract 7), which none of H, A, L, O and K has (L's Idempotency-Key is a header parameter of two methods, L card.go:54-55${lithic}), so the generator is private and never a public shape (M5 design 3.0.1, decision 1)`,
+    clause: RuntimeAdmissionClause.contract,
+  },
 ];
 
 /**

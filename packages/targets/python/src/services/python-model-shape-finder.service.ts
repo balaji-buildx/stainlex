@@ -45,12 +45,16 @@ export class PythonModelShapeFinder {
    * writer would throw on (task 409).
    *
    * @param model - the SDK model.
+   * @remarks
+   * The models are listed before they are keyed by name (`mapModelsByName` keeps one per name), so
+   * two models a `python` `type_name` gives one name, or a rename onto a name another model has
+   * (task 479), are refused through `a module name another model has`, not dropped.
    * @returns the shapes, in model order, then those of a module beside a types package of its name
    *   (`findTypesPackageShapes`).
    */
   findShapes(model: ISdkModel): IUnwritableShape[] {
     const modelsByName = this.modelFileService.mapModelsByName(model);
-    const models = [...modelsByName.values()];
+    const models = this.typesFileParts.pythonLayoutService.listWrittenModels(model);
     const aliasModuleNames = this.listResponseAliasModuleNames(model);
     const modelShapes = models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
