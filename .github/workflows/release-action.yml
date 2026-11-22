@@ -1,0 +1,64 @@
+name: Release the action
+
+# Publishes the stainlex action (F40, M6 task 596, coordinator ruling): builds `apps/action/dist` and
+# pushes it as the root tree of a commit on the `action-dist` branch, tagged with the release tag, so
+# a workflow names `uses: <owner>/<repository>/<mode>@<tag>` and finds `<mode>/action.yml`. Nothing of
+# the 32 MB `dist/` is committed on a source branch: the release commit's tree is `dist/` alone, and
+# its parent is the previous release, so `action-dist` holds the releases' history.
+#
+# Run by hand only, like CI. Pushing a release is the maintainer's step; nothing else triggers this.
+#
+# UNCONFIRMED, no pinned read of GitHub's docs: `workflow_dispatch` inputs, `contents: write` letting
+# `GITHUB_TOKEN` push a branch and a tag, `actions/checkout` keeping that token for `git push`, and the
+# `github-actions[bot]` identity. The e2e `test/e2e/m6-f40-action.e2e.spec.ts` checks the same shape
+# offline: `dist/` committed as a ref's root and cloned at depth 1 runs every mode.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag, such as v1.0.0. It must not exist yet.'
+        required: true
+        type: string
+
+# One release at a time; a second run waits rather than racing for the branch.
+concurrency:
+  group: release-action
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and push the action's dist/
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm --filter @stainlex/action build
+      # The release commit is written with git's plumbing against a separate index, so the checkout's
+      # own index, working tree and ignore rules are untouched: `--work-tree` makes `dist/` the tree's
+      # root, and `--force` adds files the repository's `.gitignore` names (all of `dist/`).
+      - name: Commit dist/ as the release tree and push it
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null; then
+            echo "The tag ${TAG} already exists." >&2
+            exit 1
+          fi
+          git fetch --no-tags origin "+refs/heads/action-dist:refs/remotes/origin/action-dist" || true
+          export GIT_INDEX_FILE="${RUNNER_TEMP}/action-release-index"
+          git -c core.autocrlf=false --work-tree=apps/action/dist add --all --force .
+          tree="$(git write-tree)"
+          unset GIT_INDEX_FILE
+          parent="$(git rev-parse --quiet --verify refs/remotes/origin/action-dist || true)"
+          export GIT_AUTHOR_NAME='github-actions[bot]'
+          export GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="${GIT_AUTHOR_NAME}"
+          export GIT_COMMITTER_EMAIL="${GIT_AUTHOR_EMAIL}"
+          commit="$(git commit-tree "${tree}" ${parent:+-p "${parent}"} -m "action: ${TAG} from ${GITHUB_SHA}")"
+          git push origin "${commit}:refs/heads/action-dist" "${commit}:refs/tags/${TAG}"
