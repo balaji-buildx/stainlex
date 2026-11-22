@@ -9,7 +9,8 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * The variables, as the seed file holds them: `repositoryPaths` are relative to the repository root,
- * `repositoryFileUrls` too but given as `file://` URLs, and `values` are taken as they are.
+ * `moduleCacheFileUrls` are relative to `GOMODCACHE` and given as `file://` URLs, and `values` are
+ * taken as they are.
  *
  * @type {import('../interfaces/seed-plan.interface.ts').IGoEnvironmentFile}
  */
@@ -36,9 +37,9 @@ export function resolveGoEnvironment(repositoryRoot) {
       ]),
     ),
     ...Object.fromEntries(
-      Object.entries(environmentFile.repositoryFileUrls).map(([name, path]) => [
+      Object.entries(environmentFile.moduleCacheFileUrls).map(([name, path]) => [
         name,
-        pathToFileURL(join(repositoryRoot, path)).href,
+        pathToFileURL(join(repositoryRoot, moduleCache, path)).href,
       ]),
     ),
     ...environmentFile.values,

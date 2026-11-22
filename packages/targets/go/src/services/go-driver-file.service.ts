@@ -9,6 +9,9 @@ import type { GoDriverCallService } from './go-driver-call.service.js';
 /** The neutral client option that picks one of the client's environments by its config name. */
 const environmentOptionName = 'environment';
 
+/** The neutral request option that carries the caller's idempotency key. */
+const idempotencyKeyOptionName = 'idempotency_key';
+
 /**
  * Writes the driver's `calls.go` for one SDK on its surface (M5 task 461): the client constructor,
  * the client options and the call cases, everything of the driver that differs between SDKs and
@@ -21,6 +24,8 @@ const environmentOptionName = 'environment';
  *   the chosen environment's `WithEnvironment<Name>` function, when the client has written
  *   environments and declares no option of that name. Any other name falls to `support.go`'s built-in
  *   options, which refuse a name with no Go mapping.
+ * - The request option `idempotency_key` maps to `option.WithHeader(<idempotency header>, key)` when
+ *   the client declares an idempotency header; every other request option is built in.
  * - Every line is gofmt-canonical and LF only, so the file is the same bytes on every platform (P3).
  */
 export class GoDriverFileService {
@@ -78,6 +83,8 @@ export class GoDriverFileService {
       '\t}',
       '}',
       '',
+      ...this.buildRequestOptionFunction(context),
+      '',
       "// prepareCall reads a call's arguments for the method its neutral target names, and returns",
       '// the prepared call; it returns nil when the SDK has no such method.',
       'func prepareCall(client *sdk.Client, call driverCall) (*preparedCall, error) {',
@@ -89,6 +96,32 @@ export class GoDriverFileService {
       '}',
       '',
     ].join('\n');
+  }
+
+  /**
+   * `requestOption`: the request options the SDK maps itself, then the built-in ones. The neutral
+   * `idempotency_key` is the caller's key, sent as the idempotency header the model declares, which
+   * the SDK's private key generator keeps; an SDK with no idempotency header does not map it, so the
+   * built-in options fault it.
+   */
+  private buildRequestOptionFunction(context: IGoTypeContext): string[] {
+    const header = context.model.client.idempotencyHeader;
+    return [
+      '// requestOption maps one neutral request option the SDK declares to its option function; any',
+      '// other is a built-in option.',
+      'func requestOption(name string, value json.RawMessage) ([]option.RequestOption, error) {',
+      ...(header === null
+        ? []
+        : [
+            '	switch name {',
+            `	case "${idempotencyKeyOptionName}":`,
+            '		text, err := decodeOption[string](name, value)',
+            `		return []option.RequestOption{option.WithHeader(${JSON.stringify(header)}, text)}, err`,
+            '	}',
+          ]),
+      '	return builtInRequestOption(name, value)',
+      '}',
+    ];
   }
 
   /** `newClient`: v1's pointer as it is, v2's value by address. */
