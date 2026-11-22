@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import {
   diagnosticCatalogue,
@@ -12,6 +12,7 @@ import {
 import { GitRepositoryService } from '@stainlex/repo';
 import {
   BreakingClassifierService,
+  type IPublicSurface,
   SurfaceDiffService,
   TypeScriptCompatibilityRules,
   TypeScriptSurfaceReader,
@@ -123,6 +124,26 @@ describe('ReleaseBreakDetectionService', () => {
     );
 
     expect(breaks).toEqual([]);
+  });
+
+  it('reads one side at a time, so a failing side surfaces its own error and nothing is left writing', async () => {
+    const reads: string[] = [];
+    class FailingHeadReader extends TypeScriptSurfaceReader {
+      override async read(sdkDirectory: string): Promise<IPublicSurface> {
+        const side = basename(sdkDirectory);
+        if (side === 'head') {
+          throw new Error('the head cannot be read');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        reads.push(side);
+        return super.read(sdkDirectory);
+      }
+    }
+
+    await expect(
+      service.detectBreaks(requestFor({ reader: new FailingHeadReader() })),
+    ).rejects.toThrow('the head cannot be read');
+    expect(reads).toEqual(['base']);
   });
 
   it('leaves the repository as it was: same branch and an empty status', async () => {

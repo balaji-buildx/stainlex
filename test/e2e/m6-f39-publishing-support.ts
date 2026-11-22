@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IChildProcessOutcome } from '@stainlex/core';
@@ -75,6 +75,8 @@ export async function buildAcmeSdk(
  * @param script - the text of the generated `bin/publish-npm`.
  * @param version - the version the package declares.
  * @param registry - the started fake registry.
+ * @param sdkTree - a released SDK's files, which replace the scratch SDK's `package.json` and script, or
+ *   `undefined` to publish the scratch SDK's own.
  * @returns how the script ended.
  * @remarks
  * The scratch SDK, `pnpm` and `jq` stubs are the release package's (task 579); only `npm` differs. Here it
@@ -87,8 +89,12 @@ export async function runPublishScriptAgainstFake(
   script: string,
   version: string,
   registry: IFakeNpmRegistry,
+  sdkTree?: string,
 ): Promise<IChildProcessOutcome> {
   const scratch = createScratchSdk(script, version);
+  if (sdkTree !== undefined) {
+    cpSync(sdkTree, join(scratch, 'sdk'), { recursive: true });
+  }
   try {
     const home = join(scratch, 'home');
     const userconfig = join(home, '.npmrc');
