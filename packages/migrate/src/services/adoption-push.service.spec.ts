@@ -19,7 +19,6 @@ import {
 import {
   ForgeRequestFailedException,
   GitBranchService,
-  GitCommandFailedException,
   GithubGitHost,
   GitRepositoryService,
   PushRejectedException,
@@ -38,6 +37,7 @@ import {
 } from '../../../../test/support/forced-push-arguments.mjs';
 import type { IScriptedGithubApi } from '../../../../test/support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
+import { AdoptionPushBranchMovedException } from '../exceptions/adoption-push-branch-moved.exception.js';
 import { AdoptionPushRefusedException } from '../exceptions/adoption-push-refused.exception.js';
 import { AdoptionPushRemoteMissingException } from '../exceptions/adoption-push-remote-missing.exception.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
@@ -62,7 +62,10 @@ class RecordingRunner extends SpawnProcessRunner {
 
 /** One scenario: the SDK's bare remote, the user's clone of it, and step 5 done in a scratch clone. */
 interface IIntegratedAdoption {
-  /** The bare remote, refusing non-fast-forward updates. */
+  /**
+   * The bare remote, refusing non-fast-forward updates. That setting is only a second guard: with
+   * no `--force` and no `+` refspec, git refuses a non-fast-forward client-side before asking it.
+   */
   remotePath: string;
   /** The scratch clone `adopt` made from the user's clone: no remote configured. */
   workspace: IAdoptionWorkspace;
@@ -351,7 +354,7 @@ describe('AdoptionPushService', () => {
     expect(second.reviewRequest).toMatchObject({ head: 'stainlex/adopt', base: 'next' });
   });
 
-  it('pushes nothing when the clone generated is at neither G0 nor G1', async () => {
+  it('refuses a clone generated that is not at G1, pushing nothing', async () => {
     const adoption = await createIntegratedAdoption('foreign-generated');
     const { remotePath, workspace, integration } = adoption;
     const foreign = git(
@@ -368,11 +371,83 @@ describe('AdoptionPushService', () => {
 
     await expect(
       createService(new SpawnProcessRunner()).push(createRequest(adoption)),
-    ).rejects.toBeInstanceOf(GitCommandFailedException);
+    ).rejects.toMatchObject({
+      constructor: AdoptionPushBranchMovedException,
+      code: 'adoptionPushBranchMoved',
+      exitCode: 2,
+      tip: foreign,
+      expectedTip: integration.adoptedGenerated,
+    });
 
     expect(snapshotRefs(remotePath)).toBe(remoteRefsBefore);
     expect(git(workspace.clonePath, 'rev-parse', 'generated')).toBe(foreign);
     expect(api.listRecordedRequests()).toEqual([]);
+  });
+
+  it('refuses a stainlex/adopt the clone holds at another commit, pushing nothing', async () => {
+    const adoption = await createIntegratedAdoption('stale-local-review');
+    const { remotePath, workspace, integration } = adoption;
+    git(workspace.clonePath, 'update-ref', 'refs/heads/stainlex/adopt', integration.baseIntegrated);
+    const remoteRefsBefore = snapshotRefs(remotePath);
+
+    await expect(
+      createService(new SpawnProcessRunner()).push(createRequest(adoption)),
+    ).rejects.toMatchObject({
+      constructor: AdoptionPushBranchMovedException,
+      tip: integration.baseIntegrated,
+      expectedTip: integration.adoptedIntegrated,
+    });
+
+    expect(snapshotRefs(remotePath)).toBe(remoteRefsBefore);
+    expect(api.listRecordedRequests()).toEqual([]);
+  });
+
+  it('refuses a stale stainlex/adopt on the remote, pushing nothing', async () => {
+    const adoption = await createIntegratedAdoption('stale-remote-review');
+    const { remotePath, integration } = adoption;
+    git(remotePath, 'update-ref', 'refs/heads/stainlex/adopt', integration.baseIntegrated);
+    const remoteRefsBefore = snapshotRefs(remotePath);
+
+    const pushing = createService(new SpawnProcessRunner()).push(createRequest(adoption));
+
+    await expect(pushing).rejects.toMatchObject({
+      constructor: AdoptionPushBranchMovedException,
+      code: 'adoptionPushBranchMoved',
+      tip: integration.baseIntegrated,
+      expectedTip: integration.adoptedIntegrated,
+    });
+    await expect(pushing).rejects.toThrow(/stainlex\/adopt' on .*--delete/su);
+    expect(snapshotRefs(remotePath)).toBe(remoteRefsBefore);
+    expect(api.listRecordedRequests()).toEqual([]);
+  });
+
+  it('pushes to the pushurl, not the url', async () => {
+    const adoption = await createIntegratedAdoption('pushurl');
+    const { remotePath, workspace, integration } = adoption;
+    const pushPath = join(scratchDirectory, 'pushurl-push.git');
+    mkdirSync(pushPath);
+    git(pushPath, 'init', '--quiet', '--bare', '--initial-branch=generated');
+    git(workspace.sourcePath, 'config', 'remote.origin.pushurl', pushPath);
+    const fetchRefsBefore = snapshotRefs(remotePath);
+
+    const pushed = await createService(new SpawnProcessRunner()).push(createRequest(adoption));
+
+    expect(pushed.remoteUrl).toBe(pushPath);
+    expect(git(pushPath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
+    expect(git(pushPath, 'rev-parse', 'stainlex/adopt')).toBe(integration.adoptedIntegrated);
+    expect(snapshotRefs(remotePath)).toBe(fetchRefsBefore);
+  });
+
+  it('pushes to a relative origin resolved against the adopted repository', async () => {
+    const adoption = await createIntegratedAdoption('relative');
+    const { remotePath, workspace, integration } = adoption;
+    git(workspace.sourcePath, 'remote', 'set-url', 'origin', '../relative.git');
+
+    const pushed = await createService(new SpawnProcessRunner()).push(createRequest(adoption));
+
+    expect(pushed.remoteUrl).toBe(remotePath);
+    expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
+    expect(git(remotePath, 'rev-parse', 'stainlex/adopt')).toBe(integration.adoptedIntegrated);
   });
 
   it('pushes nothing and calls no API with one error', async () => {

@@ -107,3 +107,4 @@ export type { IAdoptionPushRequest } from './interfaces/i-adoption-push-request.
 export { AdoptionPushService } from './services/adoption-push.service.js';
 export { AdoptionPushRefusedException } from './exceptions/adoption-push-refused.exception.js';
 export { AdoptionPushRemoteMissingException } from './exceptions/adoption-push-remote-missing.exception.js';
+export { AdoptionPushBranchMovedException } from './exceptions/adoption-push-branch-moved.exception.js';

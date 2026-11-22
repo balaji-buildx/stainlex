@@ -5,9 +5,12 @@ import type { GitBranchService, GitRepositoryService, IReviewRequestHost } from 
  * The services `AdoptionPushService` publishes an adoption with.
  */
 export interface IAdoptionPushParts {
-  /** Reads the adopted repository's `origin` URL and pushes, fast-forward only and atomically. */
+  /** Pushes, fast-forward only and atomically. */
   gitRepositoryService: GitRepositoryService;
-  /** Reads and creates the local review branch, compare-and-swapped. */
+  /**
+   * Reads the adopted repository's push target, the local branches and the remote review branch,
+   * and creates the local review branch, compare-and-swapped.
+   */
   gitBranchService: GitBranchService;
   /** Finds or opens the adoption PR on the forge (a part of `IGitHost`). */
   reviewRequestHost: IReviewRequestHost;
