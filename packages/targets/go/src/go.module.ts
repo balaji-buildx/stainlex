@@ -1,9 +1,8 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
-import type { IGoModule } from './interfaces/i-go-module.js';
 import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
-import type { IGoParamStructParts } from './interfaces/i-go-param-struct-parts.js';
+import type { IGoModule } from './interfaces/i-go-module.js';
 import type { IGoShapeFinderParts } from './interfaces/i-go-shape-finder-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
@@ -138,7 +137,13 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     goSourceService,
   );
-  const { paramTypeService, paramStructService } = createParamServices({
+  const paramTypeService = new ParamTypeService(
+    responseTypeService,
+    goTypeService,
+    new ParamHeaderService(responseTypeService, goTypeService),
+  );
+  const paramStructService = new ParamStructService({
+    paramTypeService,
     responseTypeService,
     responseStructService,
     goNamingService,
@@ -149,18 +154,13 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     responseStructService,
     paramStructService,
-    constantFileService: new ConstantFileService(
-      goSourceService,
-      goTypeService,
-      responseTypeService,
-    ),
-    goClientFileService: new GoClientFileService(
+    ...createFileWriterServices({
       goNamingService,
+      goTypeService,
       goSourceService,
       goSourceRenderer,
-      new GoClientOptionsService(goNamingService),
-    ),
-    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
+      responseTypeService,
+    }),
   };
   return {
     goNamingService,
@@ -177,23 +177,40 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
 }
 
 /**
- * Builds the v2 params field type rule and the params struct writer over it.
+ * Builds the shared services that write whole files: the constants file, the client file and the
+ * runtime files.
  *
- * @param parts - the shared services the params writers read.
- * @returns the two services.
+ * @param services - the shared namer, type mappers and source services the writers use.
+ * @returns the three file writers.
  */
-function createParamServices(
-  parts: Omit<IGoParamStructParts, 'paramTypeService'>,
-): Pick<IGoSharedServices, 'paramTypeService' | 'paramStructService'> {
-  const { responseTypeService, goTypeService } = parts;
-  const paramTypeService = new ParamTypeService(
-    responseTypeService,
-    goTypeService,
-    new ParamHeaderService(responseTypeService, goTypeService),
-  );
+function createFileWriterServices(
+  services: Pick<
+    IGoSharedServices,
+    | 'goNamingService'
+    | 'goTypeService'
+    | 'goSourceService'
+    | 'goSourceRenderer'
+    | 'responseTypeService'
+  >,
+): Pick<
+  IGoSharedServices,
+  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+> {
+  const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
+    services;
   return {
-    paramTypeService,
-    paramStructService: new ParamStructService({ ...parts, paramTypeService }),
+    constantFileService: new ConstantFileService(
+      goSourceService,
+      goTypeService,
+      responseTypeService,
+    ),
+    goClientFileService: new GoClientFileService(
+      goNamingService,
+      goSourceService,
+      goSourceRenderer,
+      new GoClientOptionsService(goNamingService),
+    ),
+    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
   };
 }
 
