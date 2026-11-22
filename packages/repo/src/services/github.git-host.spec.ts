@@ -111,6 +111,16 @@ describe('GithubGitHost pull requests', () => {
     expect(api.listPulls('o', 'r')).toHaveLength(1);
   });
 
+  it('closes a pull request, which findReviewRequest then no longer finds', async () => {
+    const opened = await host.openReviewRequest(draft);
+
+    const closed = await host.closeReviewRequest(opened.id);
+
+    expect(closed).toMatchObject({ id: '1', state: ReviewRequestState.closed });
+    expect(api.listPulls('o', 'r')[0]?.state).toBe('closed');
+    expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
+  });
+
   it('requests reviewers by login', async () => {
     const opened = await host.openReviewRequest(draft);
 

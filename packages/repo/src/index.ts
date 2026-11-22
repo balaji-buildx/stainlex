@@ -44,6 +44,11 @@ export type { IConfigBranchRequest } from './interfaces/i-config-branch-request.
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';
 export type { ICustomCodeInvariantOutcome } from './interfaces/i-custom-code-invariant-outcome.js';
 export type { ICustomCodeInvariantRequest } from './interfaces/i-custom-code-invariant-request.js';
+export { releaseManagedPaths } from './constants/custom-code-invariant.constant.js';
+export type { IHunkFingerprint } from './interfaces/i-hunk-fingerprint.js';
+export type { IPushOptions } from './interfaces/i-push-options.js';
+export { RevertStatus } from './enums/revert-status.enum.js';
+export type { IRevertOutcome } from './interfaces/i-revert-outcome.js';
 export type { IGithubHostSettings } from './interfaces/i-github-host-settings.js';
 export type { IGitlabHostSettings } from './interfaces/i-gitlab-host-settings.js';
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';

@@ -9,11 +9,14 @@ import {
   releaseBranchRemote,
 } from '../constants/breaking-change-baseline.constant.js';
 import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
+import { RevertStatus } from '../enums/revert-status.enum.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { ICherryPickRequest } from '../interfaces/i-cherry-pick-request.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
+import type { IPushOptions } from '../interfaces/i-push-options.js';
+import type { IRevertOutcome } from '../interfaces/i-revert-outcome.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IScratchWorktree } from '../interfaces/i-scratch-worktree.js';
 import { GitCloneService } from './git-clone.service.js';
@@ -304,6 +307,68 @@ export class GitRepositoryService {
   }
 
   /**
+   * Commits the inverse of one commit's change on top of a local branch, as `git revert` does,
+   * without touching the user's checkout.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch that receives the revert, by name (no `refs/heads/`).
+   * @param commit - the one-parent commit whose change is undone, as a full hash. It need not be on
+   *   the branch: the inverse is a 3-way merge with the commit as base, so a squash-merged change
+   *   is undone as well.
+   * @param message - the revert's message and its trailers.
+   * @returns `reverted` with the new commit; or, with no commit and the branch not moved,
+   *   `conflicted` when the inverse conflicts with what the branch holds now (a conflict is never
+   *   settled here), or `nothingToRevert` when the branch already lacks the change.
+   * @throws RevisionNotFoundException when the repository has no such local branch.
+   * @throws GitCommandFailedException when the branch is checked out in any working tree, the
+   *   revert fails for a reason other than a conflict, or git cannot run.
+   * @remarks Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. Later
+   *   commits on the branch are kept: only the one commit's change is undone (P5).
+   */
+  async revertCommit(
+    repositoryPath: string,
+    branch: string,
+    commit: string,
+    message: IGitCommitMessage,
+  ): Promise<IRevertOutcome> {
+    return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
+      const revertArguments = ['revert', '--no-commit', commit];
+      const outcome = await this.commands.runGit(
+        scratch.directory,
+        revertArguments,
+        scratch.hooksOff,
+      );
+      if ((await this.conflicts.listUnmergedPaths(scratch.directory)).length > 0) {
+        return { status: RevertStatus.conflicted, commit: null };
+      }
+      this.commands.assertSucceeded(scratch.directory, revertArguments, outcome);
+      if (!(await this.hasStagedChanges(scratch.directory))) {
+        return { status: RevertStatus.nothingToRevert, commit: null };
+      }
+      const reverted = await this.commitStaged(scratch.directory, message, scratch.hooksOff);
+      await this.scratchWorktrees.moveBranch(repositoryPath, scratch, reverted);
+      return { status: RevertStatus.reverted, commit: reverted };
+    });
+  }
+
+  /**
+   * Tells whether a scratch worktree's index differs from its `HEAD`.
+   *
+   * @param worktreeDirectory - the scratch worktree.
+   * @returns whether anything is staged.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  private async hasStagedChanges(worktreeDirectory: string): Promise<boolean> {
+    const diffArguments = ['diff', '--cached', '--quiet'];
+    const outcome = await this.commands.runGit(worktreeDirectory, diffArguments, {});
+    if (outcome.spawnError === null && !outcome.timedOut && outcome.exitCode === 1) {
+      return true;
+    }
+    this.commands.assertSucceeded(worktreeDirectory, diffArguments, outcome);
+    return false;
+  }
+
+  /**
    * Commits a merged pick in its scratch worktree, reusing the picked commit's message and author
    * and appending the pick's trailer; empty when it changes nothing.
    *
@@ -351,10 +416,9 @@ export class GitRepositoryService {
    * @param repositoryPath - the repository's working directory.
    * @param remote - the remote's name.
    * @param branches - local branch names (no `refs/heads/`). The refspec is built here as
-   *   `refs/heads/<b>:refs/heads/<b>` and nothing else is passed: no `--force`,
+   *   `refs/heads/<b>:refs/heads/<b>`, and nothing else is passed but `--atomic` when asked: no `--force`,
    *   `--force-with-lease` or `+` refspec ever (F37).
-   * @param redoStep - the caller's step, called with no arguments at most `pushAttemptLimit - 1` times, each time after a rejection and the fetch (for example, the
-   *   integration that produced the branches). Without one, the push alone is tried again.
+   * @param options - the step to redo after a rejection, and whether the push is atomic.
    * @returns once every branch is pushed; at once when `branches` is empty.
    * @throws PushRejectedException when the remote rejects all `pushAttemptLimit` attempts.
    * @throws GitCommandFailedException when git cannot run or the push fails for another reason.
@@ -363,13 +427,17 @@ export class GitRepositoryService {
     repositoryPath: string,
     remote: string,
     branches: readonly string[],
-    redoStep?: () => Promise<void>,
+    options: IPushOptions = {},
   ): Promise<void> {
     if (branches.length === 0) {
       return;
     }
-    const refspecs = branches.map((branch) => `refs/heads/${branch}:refs/heads/${branch}`);
-    const gitArguments = ['push', remote, ...refspecs];
+    const gitArguments = [
+      'push',
+      ...(options.isAtomic === true ? ['--atomic'] : []),
+      remote,
+      ...branches.map((branch) => `refs/heads/${branch}:refs/heads/${branch}`),
+    ];
     for (let attempt = 1; attempt <= pushAttemptLimit; attempt += 1) {
       const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
       if (!this.isPushRejected(outcome)) {
@@ -378,7 +446,7 @@ export class GitRepositoryService {
       }
       if (attempt < pushAttemptLimit) {
         await this.fetch(repositoryPath, remote);
-        await redoStep?.();
+        await options.redoStep?.();
       }
     }
     throw new PushRejectedException(repositoryPath, remote, branches, pushAttemptLimit);

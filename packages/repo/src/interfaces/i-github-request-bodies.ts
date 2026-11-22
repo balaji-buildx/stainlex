@@ -33,6 +33,12 @@ export interface IGithubReleaseWriteBody {
   readonly prerelease: boolean;
 }
 
+/** The body of `pulls/update` that closes a pull request. */
+export interface IGithubPullStateWriteBody {
+  /** The new state: `closed`. */
+  readonly state: 'closed';
+}
+
 /** The body of `pulls/request-reviewers`. */
 export interface IGithubReviewersWriteBody {
   /** The user logins to ask. */
@@ -42,6 +48,7 @@ export interface IGithubReviewersWriteBody {
 /** Any body the adapter sends. */
 export type IGithubRequestBody =
   | IGithubPullWriteBody
+  | IGithubPullStateWriteBody
   | IGithubCommentWriteBody
   | IGithubReleaseWriteBody
   | IGithubReviewersWriteBody;

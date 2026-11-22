@@ -6,6 +6,7 @@ import { join, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
+import { RevertStatus } from '../enums/revert-status.enum.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
@@ -115,6 +116,68 @@ describe('GitRepositoryService writes', () => {
     });
   });
 
+  describe('revertCommit', () => {
+    let repositoryPath: string;
+    let picked: string;
+
+    beforeAll(() => {
+      repositoryPath = createRepository(scratchDirectory, 'revert', 'main', [
+        ['a.txt', 'one\n'],
+        ['b.txt', 'two\n'],
+      ]);
+      picked = commitFiles(repositoryPath, [['a.txt', 'ONE\n']], 'adopt');
+      git(repositoryPath, ['branch', 'later']);
+      git(repositoryPath, ['branch', 'clash']);
+      git(repositoryPath, ['branch', 'undone']);
+      git(repositoryPath, ['checkout', '--quiet', 'undone']);
+      commitFiles(repositoryPath, [['a.txt', 'one\n']], 'undoes adopt by hand');
+      git(repositoryPath, ['checkout', '--quiet', 'later']);
+      commitFiles(repositoryPath, [['b.txt', 'TWO\n']], 'custom after adopt');
+      git(repositoryPath, ['checkout', '--quiet', 'clash']);
+      commitFiles(repositoryPath, [['a.txt', 'One edited\n']], 'edits the same line');
+      git(repositoryPath, ['checkout', '--quiet', 'main']);
+    });
+
+    it('commits the inverse of one commit on a branch, keeping the commits after it', async () => {
+      const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+      const laterTip = git(repositoryPath, ['rev-parse', 'later']);
+
+      const outcome = await service.revertCommit(repositoryPath, 'later', picked, {
+        text: 'chore(internal): revert',
+        trailers: [],
+      });
+
+      expect(outcome).toEqual({
+        status: RevertStatus.reverted,
+        commit: git(repositoryPath, ['rev-parse', 'later']),
+      });
+      expect(git(repositoryPath, ['rev-parse', `${outcome.commit ?? ''}^`])).toBe(laterTip);
+      expect(git(repositoryPath, ['show', 'later:a.txt'])).toBe('one');
+      expect(git(repositoryPath, ['show', 'later:b.txt'])).toBe('TWO');
+      expect(git(repositoryPath, ['log', '-1', '--format=%s', 'later'])).toBe(
+        'chore(internal): revert',
+      );
+      expect(git(repositoryPath, ['worktree', 'list'])).not.toContain('\n');
+    });
+
+    it.each([
+      ['conflicts', 'clash', RevertStatus.conflicted],
+      ['is already absent from the branch', 'undone', RevertStatus.nothingToRevert],
+    ])('commits nothing and moves nothing when the inverse %s', async (_case, branch, status) => {
+      const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+      const tip = git(repositoryPath, ['rev-parse', branch]);
+
+      const outcome = await service.revertCommit(repositoryPath, branch, picked, {
+        text: 'chore(internal): revert',
+        trailers: [],
+      });
+
+      expect(outcome).toEqual({ status, commit: null });
+      expect(git(repositoryPath, ['rev-parse', branch])).toBe(tip);
+      expect(git(repositoryPath, ['worktree', 'list'])).not.toContain('\n');
+    });
+  });
+
   describe('fetch and pushFastForward', () => {
     it('fetches the remote, and pushes a fast-forward', async () => {
       const [remotePath, clonePath] = createRemoteAndClone('ff');
@@ -141,9 +204,11 @@ describe('GitRepositoryService writes', () => {
       let redoCount = 0;
 
       const failure = await service
-        .pushFastForward(clonePath, 'origin', ['main'], () => {
-          redoCount += 1;
-          return Promise.resolve();
+        .pushFastForward(clonePath, 'origin', ['main'], {
+          redoStep: () => {
+            redoCount += 1;
+            return Promise.resolve();
+          },
         })
         .catch((error: unknown) => error);
 
@@ -159,6 +224,34 @@ describe('GitRepositoryService writes', () => {
       expect(pushes[0]?.args.slice(-2)).toEqual(['origin', 'refs/heads/main:refs/heads/main']);
     });
 
+    it('pushes nothing at all with isAtomic when the remote refuses one of the branches', async () => {
+      const [remotePath, clonePath] = createRemoteAndClone('atomic');
+      const runner = new RecordingProcessRunner();
+      const service = new GitRepositoryService(runner, gitExecutable);
+      git(clonePath, ['branch', 'side']);
+      await service.pushFastForward(clonePath, 'origin', ['main', 'side']);
+      const remoteMain = git(remotePath, ['rev-parse', 'main']);
+      commitFiles(clonePath, [['a.txt', '2\n']], 'main moves on');
+      git(clonePath, ['checkout', '--quiet', 'side']);
+      git(clonePath, ['commit', '--quiet', '--amend', '-m', 'side rewritten']);
+      git(clonePath, ['checkout', '--quiet', 'main']);
+
+      const failure = await service
+        .pushFastForward(clonePath, 'origin', ['main', 'side'], { isAtomic: true })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(PushRejectedException);
+      expect(git(remotePath, ['rev-parse', 'main'])).toBe(remoteMain);
+      const pushes = runner.requests.filter((request) => request.args.includes('push'));
+      expect(pushes.at(-1)?.args.slice(-5)).toEqual([
+        'push',
+        '--atomic',
+        'origin',
+        'refs/heads/main:refs/heads/main',
+        'refs/heads/side:refs/heads/side',
+      ]);
+    });
+
     it.each([
       ['a remote name that is not configured', 'nowhere'],
       ['an unreachable remote URL', 'dead'],
@@ -170,9 +263,11 @@ describe('GitRepositoryService writes', () => {
       let redoCount = 0;
 
       const failure = await service
-        .pushFastForward(clonePath, remote, ['main'], () => {
-          redoCount += 1;
-          return Promise.resolve();
+        .pushFastForward(clonePath, remote, ['main'], {
+          redoStep: () => {
+            redoCount += 1;
+            return Promise.resolve();
+          },
         })
         .catch((error: unknown) => error);
 

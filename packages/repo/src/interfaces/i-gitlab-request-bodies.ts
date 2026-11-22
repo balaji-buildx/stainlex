@@ -16,6 +16,8 @@ export interface IGitlabMergeRequestWriteBody {
   readonly target_branch?: string;
   /** The user ids to set as reviewers; sent when asking for reviewers. */
   readonly reviewer_ids?: readonly number[];
+  /** The new state, by event: `close`; sent when closing (retrieved 2026-11-22). */
+  readonly state_event?: 'close';
 }
 
 /** The body of a merge request note's create and modify. */
