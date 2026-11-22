@@ -1,3 +1,5 @@
+import { isAbsolute, resolve } from 'node:path';
+
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
@@ -373,6 +375,70 @@ export class GitBranchService {
       }
       await this.commands.runSucceeding(repositoryPath, gitArguments, {});
     }
+  }
+
+  /**
+   * Deletes one branch on a remote only when the remote has it at the tip given, read live first:
+   * a plain `push --atomic <remote> --delete <ref>`, with no `--force` and no lease. A branch at any
+   * other tip, or gone, is left as it is.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name or URL.
+   * @param expected - the branch, by name, and the tip it must be at.
+   * @returns whether it was deleted.
+   * @throws GitCommandFailedException when git cannot run or the remote refuses.
+   */
+  async deleteRemoteBranchAtTip(
+    repositoryPath: string,
+    remote: string,
+    expected: IBranchTip,
+  ): Promise<boolean> {
+    const { branch, tip } = expected;
+    if ((await this.readRemoteTip(repositoryPath, remote, branch)) !== tip) {
+      return false;
+    }
+    await this.commands.runSucceeding(
+      repositoryPath,
+      ['push', '--atomic', remote, '--delete', `refs/heads/${branch}`],
+      {},
+    );
+    return true;
+  }
+
+  /**
+   * Reads where `git push <remote>` would push: `git remote get-url --push`, which returns the
+   * `pushurl` when one is set and the `url` otherwise, with `insteadOf` and `pushInsteadOf` applied.
+   * A local relative path is resolved as git resolves it, against the working tree's top level (or
+   * the git directory of a bare repository), so it can be pushed to from another directory.
+   *
+   * @param repositoryPath - the repository whose remote is read.
+   * @param remote - the remote's name.
+   * @returns the push target, or `null` when there is no such remote.
+   * @throws GitCommandFailedException when git cannot run or `repositoryPath` is not a repository.
+   */
+  async readPushTarget(repositoryPath: string, remote: string): Promise<string | null> {
+    const gitArguments = ['remote', 'get-url', '--push', remote];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    if (outcome.spawnError === null && outcome.exitCode === 2) {
+      return null;
+    }
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    const target = outcome.stdout.trim();
+    const isLocalRelative =
+      !target.includes('://') && !isAbsolute(target) && !/^[^/\\]+:/u.test(target);
+    if (!isLocalRelative) {
+      return target;
+    }
+    const topLevel = await this.commands.runGit(
+      repositoryPath,
+      ['rev-parse', '--show-toplevel'],
+      {},
+    );
+    const base =
+      topLevel.exitCode === 0
+        ? topLevel.stdout.trim()
+        : await this.commands.readSucceeding(repositoryPath, ['rev-parse', '--absolute-git-dir']);
+    return resolve(base, target);
   }
 
   /**
