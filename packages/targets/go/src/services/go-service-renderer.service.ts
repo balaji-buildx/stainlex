@@ -4,6 +4,11 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
 import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
+  findRawBody,
+  isRawResponse,
+  toRawResponseResult,
+} from '../constants/go-raw-content.constant.js';
+import {
   isParamsArgumentSent,
   listBodyFields,
   listHeaderFields,
@@ -52,6 +57,10 @@ const pathParameterPattern = /\{[^}]+\}/g;
  *   header loops, the options merged, then `option.WithResponseInto(&raw)` prepended; the request is
  *   built with `NewRequestConfig`, run with `Execute`, and the page handed its config and `raw`
  *   through `SetPageConfig`. `<Method>AutoPaging` follows it and wraps it in the scheme auto-pager.
+ * - **Raw content** (v2, task 457): a binary or text response is returned as the
+ *   `*http.Response`, with an `Accept` header prepended (A:betafile.go:90-101@80df704); a binary or
+ *   text body is a positional `body io.Reader` sent through `option.WithRequestBody`
+ *   (H:volume.go:76-82@8dd4897). See `go-raw-content.constant.ts`.
  * - O documents each method with its operation's description (O:agency.go:37@f279718); the SDK
  *   model carries none, so no method doc is written.
  */
@@ -106,6 +115,9 @@ export class GoServiceRenderer {
         ? [`${modulePath}/packages/${goPaginationPackageName}`]
         : []),
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
+      ...(methods.some((method) => findRawBody(method, context.namingContext.surface) !== null)
+        ? ['io']
+        : []),
       ...(hasHeaderFields ? ['fmt'] : []),
       `${modulePath}/option`,
     ];
@@ -163,6 +175,7 @@ export class GoServiceRenderer {
       ...(result.isPaged ? ['\tvar raw *http.Response'] : []),
       ...this.renderHeaderLoops(method, paramsArgument, context),
       `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
+      ...this.renderRawBodyLines(method, context),
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter, index) => [
         `\tif ${argumentNames[index] ?? ''} == "" {`,
@@ -245,14 +258,42 @@ export class GoServiceRenderer {
       method.name,
       namingContext,
     );
+    const rawBodyName = this.toRawBodyName(method, context);
     return {
       declarations: [
         'ctx context.Context',
         ...argumentNames.map((name) => `${name} string`),
+        ...(rawBodyName === null ? [] : [`${rawBodyName} io.Reader`]),
         ...(paramsArgument === null ? [] : [`${paramsArgument} ${paramsTypeName}`]),
       ],
-      names: ['ctx', ...argumentNames, ...(paramsArgument === null ? [] : [paramsArgument])],
+      names: [
+        'ctx',
+        ...argumentNames,
+        ...(rawBodyName === null ? [] : [rawBodyName]),
+        ...(paramsArgument === null ? [] : [paramsArgument]),
+      ],
     };
+  }
+
+  /** A written raw body's argument name (`findRawBody`), or `null` when the method has none. */
+  private toRawBodyName(method: IMethodModel, context: IGoSdkContext): string | null {
+    const rawBody = findRawBody(method, context.namingContext.surface);
+    return rawBody === null
+      ? null
+      : this.parts.goNamingService.toLocalName(rawBody.name, context.namingContext);
+  }
+
+  /**
+   * The line that sends a written raw body with its media type, prepended to the merged options
+   * (H:volume.go:77-78@8dd4897); none for any other method.
+   */
+  private renderRawBodyLines(method: IMethodModel, context: IGoSdkContext): string[] {
+    const rawBodyName = this.toRawBodyName(method, context);
+    return rawBodyName === null
+      ? []
+      : [
+          `\topts = append([]option.RequestOption{option.WithRequestBody("${method.requestMediaType ?? ''}", ${rawBodyName})}, opts...)`,
+        ];
   }
 
   /**
@@ -313,6 +354,9 @@ export class GoServiceRenderer {
         ],
         isPaged: true,
       };
+    }
+    if (isRawResponse(method, context.namingContext.surface)) {
+      return toRawResponseResult(method);
     }
     const resultType =
       context.namingContext.surface === GoSurface.v1

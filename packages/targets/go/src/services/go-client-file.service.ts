@@ -155,7 +155,11 @@ export class GoClientFileService {
    *
    * @param context - the SDK.
    * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
-   *   then `client`, `config-fields`, `clone-fields` and `client-options`.
+   *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults` and
+   *   `escape-html`: `escape_html_in_json` (default true, config-reference-targets.md:129) as the
+   *   fallback JSON encoder's `SetEscapeHTML` (O:internal/requestconfig/requestconfig.go:144@f279718,
+   *   the default). Only params with no encoding of their own reach that encoder; whether `false`
+   *   also changes what `apijson` and `param` encode is UNCONFIRMED (no pin sets it).
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const {
@@ -192,6 +196,10 @@ export class GoClientFileService {
       ],
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
       ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
+      [
+        'escape-html',
+        `\t\tencoder.SetEscapeHTML(${String(context.model.goTarget?.escapeHtmlInJson ?? true)})`,
+      ],
     ]);
   }
 

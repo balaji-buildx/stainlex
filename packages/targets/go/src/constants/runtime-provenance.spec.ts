@@ -25,6 +25,7 @@ const emptySlots = new Map(
     'client-options',
     'request-defaults',
     'idempotency-header',
+    'escape-html',
     ...goSurfaceTemplateSlots[GoSurface.v2].keys(),
   ].map((name) => [name, '']),
 );

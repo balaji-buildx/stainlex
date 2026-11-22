@@ -126,7 +126,8 @@ export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
 /**
  * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
  * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
- * (A:message.go:6613-6614@80df704), so it is a field, never dropped.
+ * (A:message.go:6613-6614@80df704), so it is a field, never dropped. A positional body, the whole
+ * body as one argument (`findRawBody`), is not a field.
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -135,6 +136,7 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   method.parameters.filter(
     (parameter) =>
       parameter.location === ParameterLocation.body &&
+      !parameter.isPositional &&
       !parameter.excludedTargets.includes(goTarget),
   );
 
