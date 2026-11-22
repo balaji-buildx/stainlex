@@ -283,6 +283,10 @@ export class GoShapeFinderService {
         this.parts.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
       );
     }
+    if (parameter.location === ParameterLocation.query) {
+      const { v1TypeService } = this.parts;
+      return v1TypeService.isWrittenQueryField(method, parameter, paramsTypeName, typeContext);
+    }
     return (
       parameter.location === ParameterLocation.body &&
       method.requestEncoding === RequestEncoding.json &&

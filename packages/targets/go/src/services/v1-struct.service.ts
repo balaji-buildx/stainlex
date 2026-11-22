@@ -10,6 +10,8 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
+import { arrayQueryFormats, nestedQueryFormats } from '../constants/go-params-methods.constant.js';
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoValueKeyword } from '../enums/go-value-keyword.enum.js';
 import type { IGoStructFieldDeclaration } from '../interfaces/i-go-struct-field-declaration.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -97,16 +99,19 @@ export class V1StructService {
   }
 
   /**
-   * Writes a params struct, its `MarshalJSON`, then its inline enums when it declares them.
+   * Writes a params struct, its `MarshalJSON` or `URLQuery`, then its inline enums when it declares
+   * them.
    *
    * @param struct - the struct's name, description, fields and enum owner.
    * @param context - the SDK model and its naming.
    * @returns the declarations, without a trailing newline.
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
-    const { typeName, enumOwnerName } = struct;
+    const { typeName, enumOwnerName, encoding } = struct;
     const ordered = orderGoFields(struct.fields);
-    const fields = ordered.map((field) => this.toParamsField(field, enumOwnerName, context));
+    const fields = ordered.map((field) =>
+      this.toParamsField(field, enumOwnerName, encoding, context),
+    );
     const inlineEnums = struct.declaresInlineEnums
       ? ordered.flatMap((field) => {
           const { type, description } = field;
@@ -126,9 +131,32 @@ export class V1StructService {
         description: struct.description,
         fields,
       }),
-      `func (r ${typeName}) MarshalJSON() (data []byte, err error) {\n\treturn apijson.MarshalRoot(r)\n}`,
+      encoding === GoParamsEncoding.query
+        ? this.renderUrlQuery(typeName, context)
+        : `func (r ${typeName}) MarshalJSON() (data []byte, err error) {\n\treturn apijson.MarshalRoot(r)\n}`,
       ...inlineEnums,
     ].join('\n\n');
+  }
+
+  /**
+   * A query params struct's `URLQuery`, which returns no error on v1, with the SDK's query settings
+   * (O:arrivalanddeparture.go:764-771@f279718): comma and brackets when `query_settings` sets none
+   * (design §3.0.3), the configured formats otherwise.
+   */
+  private renderUrlQuery(typeName: string, context: IGoTypeContext): string {
+    const { arrayFormat, nestedFormat } = context.model.querySettings;
+    return [
+      ...this.goSourceService.wrapComment(
+        `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
+        '',
+      ),
+      `func (r ${typeName}) URLQuery() (v url.Values) {`,
+      '\treturn apiquery.MarshalWithSettings(r, apiquery.QuerySettings{',
+      `\t\tArrayFormat:  apiquery.${arrayQueryFormats[arrayFormat]},`,
+      `\t\tNestedFormat: apiquery.${nestedQueryFormats[nestedFormat]},`,
+      '\t})',
+      '}',
+    ].join('\n');
   }
 
   /**
@@ -269,10 +297,11 @@ export class V1StructService {
     );
   }
 
-  /** A params field (L:card.go:1197,1203,1303@008aeaf). */
+  /** A params field (L:card.go:1197,1203,1303@008aeaf), `query:`-tagged in a query struct (O:arrivalanddeparture.go:757@f279718). */
   private toParamsField(
     field: IParameterModel | IPropertyModel,
     enumOwnerName: string,
+    encoding: GoParamsEncoding,
     context: IGoTypeContext,
   ): IGoStructFieldDeclaration {
     const { type, wireName, isRequired, description } = field;
@@ -282,7 +311,7 @@ export class V1StructService {
     return this.toField(
       this.v1TypeService.toFieldName(name, context),
       this.requireType(goType, `params field ${enumOwnerName}.${wireName}`),
-      `\`json:"${wireName}"${apiTag}${this.v1TypeService.toFormatTag(type)}\``,
+      `\`${encoding}:"${wireName}"${apiTag}${this.v1TypeService.toFormatTag(type)}\``,
       description,
     );
   }

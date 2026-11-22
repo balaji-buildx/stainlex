@@ -11,7 +11,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goTarget } from '../constants/go-target.constant.js';
 import { findRawBody, isRawResponse } from '../constants/go-raw-content.constant.js';
 import {
-  listBodyFields,
+  listV1ParamsFields,
   listParamsFields,
   listPathArguments,
   listWrittenMethods,
@@ -212,7 +212,7 @@ export class GoDriverCallService {
   /** The params fields the method's struct holds on its surface. */
   private listFields(method: IMethodModel, context: IGoTypeContext): IParameterModel[] {
     return context.namingContext.surface === GoSurface.v1
-      ? listBodyFields(method)
+      ? listV1ParamsFields(method)
       : listParamsFields(method);
   }
 

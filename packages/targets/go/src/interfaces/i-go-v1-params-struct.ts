@@ -1,5 +1,7 @@
 import type { IParameterModel, IPropertyModel } from '@stainlex/sdk-model';
 
+import type { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+
 /**
  * One v1 params struct to write: a method's `<Resource><Method>Params`, or a declared object model's
  * params form, `<Model>Param`.
@@ -16,6 +18,11 @@ export interface IGoV1ParamsStruct {
   enumOwnerName: string;
   /** Whether it declares its inline enums; a params form beside a response struct shares that struct's. */
   declaresInlineEnums: boolean;
-  /** Its fields: a method's body fields or a model's properties. */
+  /** Its fields: a method's body or query fields, or a model's properties. */
   fields: ReadonlyArray<IParameterModel | IPropertyModel>;
+  /**
+   * How it is sent: `json`, tagged `json:` with `MarshalJSON`, or `query`, tagged `query:` with
+   * `URLQuery` (task 457, O:arrivalanddeparture.go:756-771@f279718).
+   */
+  encoding: GoParamsEncoding;
 }

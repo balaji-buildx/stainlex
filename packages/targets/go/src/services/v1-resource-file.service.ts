@@ -13,10 +13,12 @@ import {
   listBodyFields,
   listRequestProperties,
   listResponseProperties,
+  listV1ParamsFields,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
@@ -67,8 +69,9 @@ export class V1ResourceFileService {
   ): IOutputFile {
     const models = this.listResourceModels(resource, context);
     const paramsMethods = listWrittenMethods(resource.methods).filter(
-      (method) => listBodyFields(method).length > 0,
+      (method) => listV1ParamsFields(method).length > 0,
     );
+    const queryMethods = paramsMethods.filter((method) => listBodyFields(method).length === 0);
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
       ...models.map((definition) => this.renderModel(definition, unions, context)),
@@ -84,7 +87,10 @@ export class V1ResourceFileService {
             description: null,
             enumOwnerName: typeName,
             declaresInlineEnums: true,
-            fields: listBodyFields(method),
+            fields: listV1ParamsFields(method),
+            encoding: queryMethods.includes(method)
+              ? GoParamsEncoding.query
+              : GoParamsEncoding.json,
           },
           context,
         );
@@ -93,7 +99,12 @@ export class V1ResourceFileService {
     const imports = this.parts.goSourceService.renderImports([
       ...new Set([
         ...this.parts.goServiceRenderer.listImports(resource, context),
-        ...this.listImports(models, paramsMethods.flatMap(listBodyFields), context),
+        ...this.listImports(
+          models,
+          paramsMethods.flatMap(listBodyFields),
+          queryMethods.flatMap(listV1ParamsFields),
+          context,
+        ),
       ]),
     ]);
     return {
@@ -104,12 +115,14 @@ export class V1ResourceFileService {
 
   /**
    * The packages a file's types use, each only when a declaration needs it, so no import is unused:
-   * `apijson` for a struct, a params struct or a registration; `param` for a params struct;
+   * `apijson` for a struct, a JSON params struct or a registration; `param` for a params struct;
+   * `net/url` and `apiquery` for a query params struct (O:arrivalanddeparture.go:10,15@f279718);
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
   private listImports(
     models: readonly IModelDefinition[],
     bodyFields: readonly IParameterModel[],
+    queryFields: readonly IParameterModel[],
     context: IGoSdkContext,
   ): string[] {
     const hasRegistration = models
@@ -123,14 +136,28 @@ export class V1ResourceFileService {
     const fields = [
       ...objectModels.flatMap((definition) => this.listFields(definition)),
       ...bodyFields,
+      ...queryFields,
     ];
-    const hasTime = fields.some(({ type }) => this.parts.v1TypeService.isTimeType(type));
+    const hasQuery = queryFields.length > 0;
     const { modulePath } = context;
     return [
-      ...(hasTime ? ['time'] : []),
+      ...this.listFieldImports(fields, hasQuery, modulePath),
       ...(hasRegistration ? ['reflect', 'github.com/tidwall/gjson', `${modulePath}/shared`] : []),
       ...(hasRegistration || hasStruct || hasParams ? [`${modulePath}/internal/apijson`] : []),
-      ...(hasParams ? [`${modulePath}/internal/param`] : []),
+      ...(hasParams || hasQuery ? [`${modulePath}/internal/param`] : []),
+    ];
+  }
+
+  /** The packages a file's fields use: `time` for a `time.Time` field, `net/url` and `apiquery` for a query params struct. */
+  private listFieldImports(
+    fields: ReadonlyArray<IParameterModel | IPropertyModel>,
+    hasQuery: boolean,
+    modulePath: string,
+  ): string[] {
+    const hasTime = fields.some(({ type }) => this.parts.v1TypeService.isTimeType(type));
+    return [
+      ...(hasTime ? ['time'] : []),
+      ...(hasQuery ? ['net/url', `${modulePath}/internal/apiquery`] : []),
     ];
   }
 
@@ -187,6 +214,7 @@ export class V1ResourceFileService {
       enumOwnerName: name,
       declaresInlineEnums: !hasResponseForm,
       fields: listRequestProperties(definition.properties),
+      encoding: GoParamsEncoding.json,
     };
     return [
       ...(hasResponseForm

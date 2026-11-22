@@ -11,6 +11,7 @@ import {
 import {
   isParamsArgumentSent,
   listBodyFields,
+  listV1ParamsFields,
   listHeaderFields,
   listParamsFields,
   listPathArguments,
@@ -302,7 +303,10 @@ export class GoServiceRenderer {
    */
   private toParamsArgument(method: IMethodModel, surface: GoSurface): string | null {
     if (surface === GoSurface.v1) {
-      return listBodyFields(method).length > 0 ? 'body' : null;
+      if (listV1ParamsFields(method).length === 0) {
+        return null;
+      }
+      return listBodyFields(method).length > 0 ? 'body' : 'query';
     }
     return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
   }
