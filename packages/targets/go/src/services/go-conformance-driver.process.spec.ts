@@ -25,6 +25,9 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 const execFileText = promisify(execFile);
 const context = { generatorVersion: '0.0.0-test' };
 
+/** The config's `idempotency` block, which gives the SDK an idempotency header. */
+const idempotencyConfigBlock = '  idempotency:\n    header: Idempotency-Key\n';
+
 /** A spec whose create method takes a path argument and a body with a model-typed field. */
 const gadgetsSpec = `openapi: 3.0.3
 info: { title: Gadgets API, version: 1.0.0 }
@@ -81,9 +84,10 @@ security:
  * The gadgets config on one surface.
  *
  * @param surface - the surface the config selects.
+ * @param idempotencyBlock - the config's `idempotency` block, or none.
  * @returns the config.
  */
-function buildGadgetsConfig(surface: GoSurface): string {
+function buildGadgetsConfig(surface: GoSurface, idempotencyBlock = ''): string {
   const surfaceOption = surface === GoSurface.v2 ? ', enable_v2: true' : '';
   return `organization: { name: gadgetco }
 environments:
@@ -91,7 +95,7 @@ environments:
 client_settings:
   opts:
     api_key: { type: string, read_env: GADGETCO_API_KEY, auth: { security_scheme: BearerAuth } }
-resources:
+${idempotencyBlock}resources:
   gadgets:
     models: { gadget: Gadget, gadget_spec: GadgetSpec }
     methods:
@@ -139,6 +143,8 @@ interface IReceivedRequest {
   target: string;
   /** Its authorization header. */
   authorization: string;
+  /** Its idempotency header, or none. */
+  idempotencyKey: string;
   /** Its body, as sent. */
   body: string;
 }
@@ -178,6 +184,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
         received.push({
           target,
           authorization: request.headers.authorization ?? '',
+          idempotencyKey: request.headers['idempotency-key']?.toString() ?? '',
           body: Buffer.concat(chunks).toString('utf8'),
         });
         response.setHeader('content-type', 'application/json');
@@ -197,14 +204,19 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
    * Writes the gadgets SDK and its driver on one surface, and compiles the driver.
    *
    * @param surface - the surface.
+   * @param idempotencyBlock - the config's `idempotency` block, or none.
    * @returns the fixture root.
    */
-  async function buildDriver(surface: GoSurface): Promise<string> {
-    const fixtureDirectory = join(root, `fixture-${surface}`);
+  async function buildDriver(surface: GoSurface, idempotencyBlock = ''): Promise<string> {
+    const name = `fixture-${surface}${idempotencyBlock === '' ? '' : '-idempotency'}`;
+    const fixtureDirectory = join(root, name);
     mkdirSync(fixtureDirectory, { recursive: true });
     writeFileSync(join(fixtureDirectory, 'openapi.yml'), gadgetsSpec);
-    writeFileSync(join(fixtureDirectory, 'stainless.yml'), buildGadgetsConfig(surface));
-    return buildFixtureDriver(fixtureDirectory, surface);
+    writeFileSync(
+      join(fixtureDirectory, 'stainless.yml'),
+      buildGadgetsConfig(surface, idempotencyBlock),
+    );
+    return buildFixtureDriver(fixtureDirectory, name);
   }
 
   /**
@@ -347,6 +359,39 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
     },
   );
 
+  it.each([GoSurface.v1, GoSurface.v2])(
+    'on %s, sends the idempotency_key request option as the declared idempotency header, and keeps it for a call that sets none',
+    { timeout: goColdBuildTimeoutMs },
+    async (surface) => {
+      requireGoModuleCache(repositoryRoot);
+      const directory = await buildDriver(surface, idempotencyConfigBlock);
+      received.length = 0;
+
+      const report = await runDriver(directory, {
+        serverOrigin,
+        fixtureHostSuffix: '.conformance.invalid',
+        clientOptions: { api_key: 'k1' },
+        calls: [
+          {
+            target: 'gadgets.create',
+            args: { shelf_id: 's1', name: 'n' },
+            requestOptions: { idempotency_key: 'caller-key' },
+            mode: 'await',
+          },
+          { target: 'gadgets.create', args: { shelf_id: 's1', name: 'n' }, mode: 'await' },
+          { target: 'gadgets.list', requestOptions: { idempotency_key: 'on-get' }, mode: 'await' },
+        ],
+      });
+
+      expect(report).toMatchObject({ faults: [] });
+      expect(received.map(({ idempotencyKey }) => idempotencyKey)).toEqual([
+        'caller-key',
+        expect.stringMatching(/^stainless-go-retry-/),
+        'on-get',
+      ]);
+    },
+  );
+
   it(
     'faults an unknown client option and an unwritten mode, naming each, and drops log_level',
     { timeout: goColdBuildTimeoutMs },
@@ -361,6 +406,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
         calls: [
           { target: 'gadgets.list', args: { limit: 1 }, mode: 'await' },
           { target: 'gadgets.list', mode: 'consumeStream' },
+          { target: 'gadgets.list', requestOptions: { idempotency_key: 'k' }, mode: 'await' },
         ],
       });
 
@@ -369,6 +415,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
           'unknown client option proxy_url',
           'call 0: unknown argument limit',
           'call 1: the Go driver does not run the consumeStream mode',
+          'call 2: unknown request option idempotency_key',
         ],
         logs: [],
       });

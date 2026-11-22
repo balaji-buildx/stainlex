@@ -98,20 +98,21 @@ export class GoConformanceDriver implements IConformanceDriver {
    * so the two cannot drift.
    *
    * @returns `GOMODCACHE`, resolved against the repository root, `GOPROXY`, the `file://` URL of the
-   *   proxy inside it, then the fixed values, in the file's order.
+   *   proxy inside it (relative to `GOMODCACHE`), then the fixed values, in the file's order.
    */
   private resolveGoEnvironment(): IToolEnvironmentVariable[] {
-    const { repositoryPaths, repositoryFileUrls, values } = JSON.parse(
+    const { repositoryPaths, moduleCacheFileUrls, values } = JSON.parse(
       readFileSync(join(repositoryRoot, goEnvironmentFilePath), 'utf8'),
     ) as IGoEnvironmentFile;
+    const moduleCache = join(repositoryRoot, repositoryPaths.GOMODCACHE);
     return [
       ...Object.entries(repositoryPaths).map(([name, path]) => ({
         name,
         value: join(repositoryRoot, path),
       })),
-      ...Object.entries(repositoryFileUrls).map(([name, path]) => ({
+      ...Object.entries(moduleCacheFileUrls).map(([name, path]) => ({
         name,
-        value: pathToFileURL(join(repositoryRoot, path)).href,
+        value: pathToFileURL(join(moduleCache, path)).href,
       })),
       ...Object.entries(values).map(([name, value]) => ({ name, value })),
     ];

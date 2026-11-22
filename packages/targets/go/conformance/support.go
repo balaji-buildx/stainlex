@@ -43,27 +43,31 @@ func builtInClientOption(name string, value json.RawMessage) ([]option.RequestOp
 	}
 }
 
-// requestOptions maps a call's neutral request options to option functions, by name; an option
-// with no Go mapping is an error naming it.
+// requestOptions maps a call's neutral request options to option functions, by name: the SDK's
+// own through requestOption (calls.go), the rest built in.
 func requestOptions(values map[string]json.RawMessage) ([]option.RequestOption, error) {
 	opts := []option.RequestOption{}
 	for _, name := range sortedKeys(values) {
-		var named []option.RequestOption
-		var err error
-		switch name {
-		case "headers":
-			named, err = headerOptions(name, values[name])
-		case "max_retries", "timeout":
-			named, err = limitOption(name, values[name])
-		default:
-			err = errors.New("unknown request option " + name)
-		}
+		named, err := requestOption(name, values[name])
 		if err != nil {
 			return nil, err
 		}
 		opts = append(opts, named...)
 	}
 	return opts, nil
+}
+
+// builtInRequestOption maps a neutral request option every SDK takes to its option functions; any
+// other name is an error naming it.
+func builtInRequestOption(name string, value json.RawMessage) ([]option.RequestOption, error) {
+	switch name {
+	case "headers":
+		return headerOptions(name, value)
+	case "max_retries", "timeout":
+		return limitOption(name, value)
+	default:
+		return nil, errors.New("unknown request option " + name)
+	}
 }
 
 // headerOptions sets each header, and removes one whose value is null.

@@ -2,8 +2,8 @@
   "repositoryPaths": {
     "GOMODCACHE": ".cache/gomod"
   },
-  "repositoryFileUrls": {
-    "GOPROXY": ".cache/gomod/cache/download"
+  "moduleCacheFileUrls": {
+    "GOPROXY": "cache/download"
   },
   "values": {
     "GOSUMDB": "off",
