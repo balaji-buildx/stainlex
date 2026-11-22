@@ -233,7 +233,10 @@ export const oneBusAwaySurface: ISurfaceFixture = {
 /**
  * anthropic-sdk-python v0.90.0 (`A`, `@40155da`) against the Anthropic-spec SDK: the pinned spec
  * `04225437…` with the derived config of `test/parity/anthropic-0.85.0/stainless.yml` and a
- * `targets.python` overlay, as task 427 builds it. Every resource is refused, so none is written.
+ * `targets.python` overlay, as task 427 builds it. Written whole since task 480 wrote its inline-object
+ * aliases, union list params and objects with properties and a map: no resource is dropped. The
+ * derived config is trimmed and leaves most of A's models inline, so its module names are not
+ * compared with A's (no `moduleNameGaps` entry stands for them).
  */
 export const anthropicSurface: ISurfaceFixture = {
   name: 'anthropic',
@@ -241,7 +244,7 @@ export const anthropicSurface: ISurfaceFixture = {
   configPath: 'test/parity/anthropic-0.85.0/stainless.yml',
   pythonTargetOverlay: '{ package_name: anthropic }',
   packageName: 'anthropic',
-  droppedResources: null,
+  droppedResources: [],
   removedModules: [],
   runtimeVintageModules: [],
   moduleNameGaps: [],
@@ -281,19 +284,7 @@ export const surfaceFixtures: readonly ISurfaceFixture[] = [
 /**
  * The F22 reason of each refusal the full configs meet, keyed by the reason the writer gives (the
  * last `: ` segment of a refusal). The F22 surface page (`wiki/02-spec/f22-python-surface.md`)
- * carries each with its pinned evidence; a refusal with no entry fails the ledger.
+ * carries each with its pinned evidence; a refusal with no entry fails the ledger. Empty since task
+ * 480: no full config meets a refusal.
  */
-export const refusalReasons: ReadonlyMap<string, string> = new Map([
-  [
-    'an alias of inline objects',
-    'not yet written: a union alias of inline objects (A types/content_block.py:22@40155da)',
-  ],
-  [
-    'a list param of union items',
-    'not yet written: a params twin of a list of union items (A types/content_block_source_param.py:13@40155da)',
-  ],
-  [
-    'an object with no properties, or with properties and a map',
-    'not yet written: a typed-or-map params alias (A types/tool_param.py:15-30@40155da)',
-  ],
-]);
+export const refusalReasons: ReadonlyMap<string, string> = new Map<string, string>();

@@ -176,8 +176,8 @@ function mapParameters(
 /**
  * A's model with `AnthropicBeta` declared, as A's generated output shows it declared: the union of a
  * string and its betas, whose params twin is `AnthropicBetaParam` (`A types/anthropic_beta_param.py:10@40155da`).
- * The parity config leaves it inline, a list param of union items (task 480), and declares no such
- * model, so it cannot write `List[AnthropicBetaParam]` (a ruling owed at task 481).
+ * The parity config leaves it inline, which task 480 writes as `List[Union[str, Literal[...]]]`, and
+ * declares no such model, so it cannot write `List[AnthropicBetaParam]` (a ruling owed at task 481).
  *
  * @param model - A's SDK model from the parity config.
  * @returns the model, each `betas` list item the declared model.
@@ -358,15 +358,22 @@ describe('a header the client sends, and a header parameter, as A writes them (M
     expect(merge[5]).toMatch(/^body = /);
   });
 
-  it('leaves the parity config refused only by its inline union item, a list param of union items (task 480)', () => {
-    expect(describeShapes(anthropic).filter((shape) => shape.startsWith('method '))).toEqual([
-      'method messages.create: a list param of union items',
-      'method messages.count_tokens: a list param of union items',
-      'method models.retrieve: a list param of union items',
-      'method models.list: a list param of union items',
-      'method beta.files.upload: a list param of union items',
-      'method beta.files.download: a list param of union items',
-    ]);
+  it('writes the inline betas item of the parity config as a list of the union (task 480; A types/model_list_params.py:33@40155da with anthropic_beta_param.py:10)', async () => {
+    const content = await formatTypeModule(
+      paramsFileService.buildParamsModule(
+        requireMethod(anthropic, 'models', 'list'),
+        ['types'],
+        modelFileService.mapModelsByName(anthropic),
+      ),
+    );
+
+    const collapsed = content.replace(/\s+/g, '');
+
+    expect(collapsed).toContain(
+      'betas:Annotated[List[Union[str,Literal["message-batches-2024-09-24",',
+    );
+    expect(collapsed).toContain('PropertyInfo(alias="anthropic-beta")');
+    expect(describeShapes(anthropic).filter((shape) => shape.startsWith('method '))).toEqual([]);
   });
 
   it.each([

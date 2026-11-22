@@ -25,7 +25,9 @@
       "^pyproject[.]toml$",
       "^[.]python-version$",
       "^src/openai/_models[.]py$",
-      "^src/openai/_types[.]py$"
+      "^src/openai/_types[.]py$",
+      "^src/openai/types/realtime/realtime_audio_formats[.]py$",
+      "^src/openai/types/realtime/realtime_audio_formats_param[.]py$"
     ],
     "files": [
       {
@@ -111,6 +113,14 @@
       {
         "path": "src/openai/resources/webhooks/webhooks.py",
         "sha256": "f8ab1f4ce97942bc0b7f0cf04e62d03a0e83292cdb87db1575a4b2560618a0d0"
+      },
+      {
+        "path": "src/openai/types/realtime/realtime_audio_formats.py",
+        "sha256": "4194d38a125e4960b010550ada48dfe27bda64d5d69c57c22925d979ef976be4"
+      },
+      {
+        "path": "src/openai/types/realtime/realtime_audio_formats_param.py",
+        "sha256": "3743450f5a5b87a66571b10d2afd74369f8ad9054f588a45b0bce5d24a0f8abb"
       },
       {
         "path": "src/openai/types/webhooks/__init__.py",

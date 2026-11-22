@@ -264,7 +264,8 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
 /**
  * The writer's one Python identifier-clash check, run on every name it emits at every resource
  * level: each resource's property name (top-level or sub-resource, HTTP or webhooks), each method's
- * name and each parameter's name. A name clashes when the class it lands on already has a member of
+ * name and each parameter's name, and the `…Typed` class name of an object with properties and a map
+ * against its module's other classes (task 480). A name clashes when the class it lands on already has a member of
  * that name, which one definition would silently replace (P1), or when it is `self`, which a
  * parameter cannot take beside the method's own (`def __init__(self, self: ...)` does not parse). No
  * pinned Python SDK shows either renamed, so both are refused (tasks 475 and 476 fix round 3). A

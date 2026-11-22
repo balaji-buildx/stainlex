@@ -11,6 +11,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { findListParamHead } from '../constants/list-param-heads.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
@@ -59,8 +60,10 @@ const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format=
  *   `A types/memory_tool_20250818_param.py:33@40155da`); a list of literals, or of a model aliasing
  *   scalars or literals, is `List[T]` (`A types/code_execution_tool_20250522_param.py:22@40155da`;
  *   `A types/completion_create_params.py:100@40155da` with
- *   `A types/anthropic_beta_param.py:10@40155da`);
- * - a map is `Dict[str, T]`;
+ *   `A types/anthropic_beta_param.py:10@40155da`); a list of an inline union takes the container its
+ *   variants agree on (`findListParamHead`, task 480);
+ * - a map is `Dict[str, T]`; in a param, an object with properties and a map is its nested name, the
+ *   alias `PythonClassService.renderNestedTypes` declares (`A types/tool_param.py:30,34@40155da`);
  * - a file is `FileTypes`, a list of files `SequenceNotStr[FileTypes]`, in a param and an argument
  *   (`A types/beta/file_upload_params.py:11@40155da`, `A types/beta/skill_create_params.py:23@40155da`);
  * - a union is `Union[...]`, wrapped as `Annotated[Union[...], PropertyInfo(discriminator="…")]` in a
@@ -77,8 +80,9 @@ const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format=
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
  * format in a model or inside an inline object, a map or a union of a param or an argument (task 477
- * review I1 and round 2), a file in a model, an inline object with no nested name, an object with no properties, a list of any
- * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
+ * review I1 and round 2), a file in a model, an inline object with no nested name, an object with no
+ * properties and no map, an object with properties and a map outside a params type (task 480), a
+ * list of any other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
  */
 export class PythonAnnotationService {
   /**
@@ -261,70 +265,12 @@ export class PythonAnnotationService {
     if (items.isNullable) {
       return this.refuse(scope, 'a list param of nullable items');
     }
-    const head = this.findListParamHead(items, scope);
+    const head = findListParamHead(items, scope.modelsByName);
     if (head === null) {
       return this.refuse(scope, `a list param of ${items.kind} items`);
     }
     const headImport = head === 'Iterable' ? pythonImports.iterable : pythonImports.list;
     return this.wrap(head, headImport, [item]);
-  }
-
-  /**
-   * Picks a list param's container by its item: `Iterable` for objects, maps and object models,
-   * `List` for literals and for models that alias scalars or literals (see the class remarks).
-   *
-   * @returns the container, or `null` for an item no SDK shows in a list param.
-   */
-  private findListParamHead(
-    items: TypeReference,
-    scope: IPythonTypeScope,
-  ): 'Iterable' | 'List' | null {
-    if (items.kind === TypeReferenceKind.object) {
-      return 'Iterable';
-    }
-    if (items.kind === TypeReferenceKind.model) {
-      return this.findModelListParamHead(items.name, scope);
-    }
-    const isLiteral =
-      items.kind === TypeReferenceKind.enum || items.kind === TypeReferenceKind.constant;
-    return isLiteral ? 'List' : null;
-  }
-
-  /** A list param of a declared model: `Iterable` for an object model, `List` for a scalar alias. */
-  private findModelListParamHead(
-    modelName: string,
-    scope: IPythonTypeScope,
-  ): 'Iterable' | 'List' | null {
-    const aliased = scope.modelsByName.get(modelName)?.nonObjectType ?? null;
-    if (aliased === null || this.isUnionOfObjectModels(aliased, scope)) {
-      return 'Iterable';
-    }
-    const aliasedTypes =
-      aliased.kind === TypeReferenceKind.union
-        ? aliased.variants.map(({ type }) => type)
-        : [aliased];
-    return aliasedTypes.every((type) => this.isLiteralOrScalar(type)) ? 'List' : null;
-  }
-
-  /** Says whether a type is a scalar, an enum or a constant. */
-  private isLiteralOrScalar(type: TypeReference): boolean {
-    return (
-      type.kind === TypeReferenceKind.primitive ||
-      type.kind === TypeReferenceKind.enum ||
-      type.kind === TypeReferenceKind.constant
-    );
-  }
-
-  /** Says whether a type is a union whose every variant is an object model. */
-  private isUnionOfObjectModels(type: TypeReference, scope: IPythonTypeScope): boolean {
-    return (
-      type.kind === TypeReferenceKind.union &&
-      type.variants.every(
-        ({ type: variant }) =>
-          variant.kind === TypeReferenceKind.model &&
-          scope.modelsByName.get(variant.name)?.nonObjectType === null,
-      )
-    );
   }
 
   /**
@@ -344,8 +290,11 @@ export class PythonAnnotationService {
       const value = this.toAnnotation(type.additionalProperties, scope);
       return this.wrap('Dict', pythonImports.dict, [{ text: 'str', imports: [] }, value]);
     }
-    if (!hasProperties || type.additionalProperties !== null) {
-      return this.refuse(scope, 'an object with no properties, or with properties and a map');
+    if (!hasProperties) {
+      return this.refuse(scope, 'an object with no properties and no map');
+    }
+    if (type.additionalProperties !== null && scope.side !== PythonTypeSide.params) {
+      return this.refuse(scope, 'an object with properties and a map, outside a params type');
     }
     if (type.nestedName === null) {
       return this.refuse(scope, 'an inline object with no nested name');

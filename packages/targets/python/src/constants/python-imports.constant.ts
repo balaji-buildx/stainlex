@@ -59,7 +59,8 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * a binary response the concrete response classes and the custom wrappers
  * (`A resources/beta/files.py:23-34@40155da`). A method timeout adds `is_given` and `DEFAULT_TIMEOUT`
  * (`A resources/completions.py:13,17@40155da`). A JSON Lines method adds the two decoders of
- * `_decoders.jsonl` (`A resources/messages/batches.py:19@40155da`, task 437).
+ * `_decoders.jsonl` (`A resources/messages/batches.py:19@40155da`, task 437). An object with properties
+ * and a map adds the runtime's `set_pydantic_config` (`A types/tool_param.py:9@40155da`, task 480).
  */
 export const pythonImports = {
   list: toLibraryImport('typing', 'List'),
@@ -77,6 +78,7 @@ export const pythonImports = {
   date: toLibraryImport('datetime', 'date'),
   datetimeModule: toWholeModuleImport('datetime'),
   baseModel: toRuntimeImport('_models', 'BaseModel'),
+  setPydanticConfig: toRuntimeImport('_models', 'set_pydantic_config'),
   propertyInfo: toRuntimeImport('_utils', 'PropertyInfo'),
   sequenceNotStr: toRuntimeImport('_types', 'SequenceNotStr'),
   fileTypes: toRuntimeImport('_types', 'FileTypes'),
