@@ -101,3 +101,9 @@ export { adoptionRevertTrailerKey } from './constants/adoption-rollback.constant
 export type { IAdoptionRollbackState } from './interfaces/i-adoption-rollback-state.js';
 export { AdoptionRevertBranchTakenException } from './exceptions/adoption-revert-branch-taken.exception.js';
 export { AdoptionAlreadyRevertedException } from './exceptions/adoption-already-reverted.exception.js';
+export type { IAdoptionPush } from './interfaces/i-adoption-push.js';
+export type { IAdoptionPushParts } from './interfaces/i-adoption-push-parts.js';
+export type { IAdoptionPushRequest } from './interfaces/i-adoption-push-request.js';
+export { AdoptionPushService } from './services/adoption-push.service.js';
+export { AdoptionPushRefusedException } from './exceptions/adoption-push-refused.exception.js';
+export { AdoptionPushRemoteMissingException } from './exceptions/adoption-push-remote-missing.exception.js';
