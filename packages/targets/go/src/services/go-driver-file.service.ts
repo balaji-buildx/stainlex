@@ -113,13 +113,13 @@ export class GoDriverFileService {
       ...(header === null
         ? []
         : [
-            '	switch name {',
-            `	case "${idempotencyKeyOptionName}":`,
-            '		text, err := decodeOption[string](name, value)',
-            `		return []option.RequestOption{option.WithHeader(${JSON.stringify(header)}, text)}, err`,
-            '	}',
+            '\tswitch name {',
+            `\tcase "${idempotencyKeyOptionName}":`,
+            '\t\ttext, err := decodeOption[string](name, value)',
+            `\t\treturn []option.RequestOption{option.WithHeader(${JSON.stringify(header)}, text)}, err`,
+            '\t}',
           ]),
-      '	return builtInRequestOption(name, value)',
+      '\treturn builtInRequestOption(name, value)',
       '}',
     ];
   }

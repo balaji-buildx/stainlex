@@ -30,15 +30,21 @@ export type ISeedEnvironment = Readonly<Record<string, string>>;
 /** `tools/seeds/python-environment.json`: the uv variables that pin installs to the seeded interpreters. */
 export interface IPythonEnvironmentFile {
   /** Variables whose value is a path relative to the repository root, such as `UV_PYTHON_INSTALL_DIR`. */
-  readonly repositoryPaths: ISeedEnvironment & { readonly GOMODCACHE: string };
+  readonly repositoryPaths: ISeedEnvironment;
   /** Variables taken as they are, such as `UV_PYTHON_PREFERENCE`. */
   readonly values: ISeedEnvironment;
+}
+
+/** The Go environment file's repository paths: `GOMODCACHE`, which the other Go paths are relative to, and any others. */
+export interface IGoRepositoryPaths extends ISeedEnvironment {
+  /** The repo-local module cache, relative to the repository root. */
+  readonly GOMODCACHE: string;
 }
 
 /** `tools/seeds/go-environment.json`: the offline Go build's variables. */
 export interface IGoEnvironmentFile {
   /** Variables whose value is a path relative to the repository root, such as `GOMODCACHE`. */
-  readonly repositoryPaths: ISeedEnvironment & { readonly GOMODCACHE: string };
+  readonly repositoryPaths: IGoRepositoryPaths;
   /** Variables whose value is a `file://` URL of a path relative to `GOMODCACHE`, `GOPROXY`. */
   readonly moduleCacheFileUrls: ISeedEnvironment;
   /** Variables taken as they are, such as `GOSUMDB`. */
