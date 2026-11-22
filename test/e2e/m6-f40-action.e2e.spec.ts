@@ -6,16 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { previewCommentAuthor } from '../../apps/action/src/constants/comment-mode.constant.js';
 import { previewCommentFileName } from '../../apps/action/src/constants/preview-comment.constant.js';
-import type {
-  IGithubPull,
-  IScriptedGithubApi,
-} from '../support/interfaces/i-scripted-github-api.js';
+import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../support/scripted-github-api.mjs';
 import { repositoryRoot, testTimeoutMs } from './e2e-support.js';
 import type { IF40ActionRun } from './interfaces/i-f40-action-run.js';
 import type { IF40Workspace } from './interfaces/i-f40-workspace.js';
 import {
   addEndpointBranch,
+  createRepositories,
   git,
   installTarball,
   linkToolchain,
@@ -25,24 +23,39 @@ import {
   warningBranch,
   writeEvent,
 } from './m6-f40-action-support.js';
+import {
+  addCustomCodeOnNext,
+  commitTagParameter,
+  customDeclaration,
+} from './m6-f40-conflict-support.js';
+import {
+  botToken,
+  editComment,
+  openPull,
+  postPreviewComment,
+  repositoryName,
+  repositoryOwner,
+  runComment,
+} from './m6-f40-forge-support.js';
 
 /**
  * F40's acceptance (M6 task 596), end to end through the released action: `apps/action/dist`
  * committed as the root of a release ref and cloned at depth 1, as a runner checks it out, with no
  * `node_modules` beside it or above it (carry 2). Each sub-action runs as `node <mode>/index.mjs`
  * with its inputs as `INPUT_*` variables, against local repositories and the scripted GitHub API;
- * nothing is pushed or published anywhere else. The check toolchain is a directory of links to this
- * checkout's packages named by `STAINLEX_TOOLCHAIN_NODE_MODULES`, as the generated workflows' install
- * step lays it out (carry 1). TypeScript is the one target `build` ships, so it is the target checked.
- * The tests run in order: the merge (5) reads the comment the first preview (1) posted. In the `rest`
- * shard, whose seeded pnpm store packs the readme SDK offline.
+ * nothing is pushed or published anywhere else.
+ *
+ * No run names a check toolchain (`STAINLEX_TOOLCHAIN_NODE_MODULES`), as in a workflow that only
+ * swapped `uses:`: the action makes its own (carry 1, fix round 1). Offline, the runner's temporary
+ * directory already holds links to this checkout's packages at the lockfile's versions, as the
+ * action's earlier install would leave them, so the action reuses them; the negative control shows
+ * that an empty directory makes it run npm. TypeScript is the one target `build` ships, so it is the
+ * target checked. In the `rest` shard, whose seeded pnpm store packs the readme SDK offline.
+ *
+ * Order: tests 1 and 2 read the one preview `beforeAll` runs (a second preview would add a minute),
+ * and test 5 merges the endpoint branch into `main`, so it runs last; every test opens its own pull
+ * request and posts its own comment.
  */
-
-/** The token the comment and push jobs pass, which the forge attributes to the workflow's bot. */
-const botToken = 'workflow-token';
-
-/** The repository the action runs in, on the scripted forge. */
-const repository = { owner: 'o', name: 'r' };
 
 /** The Stainless preview job's inputs, unchanged (F40's list; the upstream example's exact set is UNCONFIRMED). */
 const stainlessPreviewInputs: Readonly<Record<string, string>> = {
@@ -74,59 +87,19 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     git(workspace.api, ['checkout', '--quiet', branch]);
     const eventPath = writeEvent(workspace.root, 'pull-request', {
       pull_request: {
-        head: { repo: { full_name: `${headOwner}/${repository.name}` } },
-        base: { repo: { full_name: `${repository.owner}/${repository.name}` } },
+        head: { repo: { full_name: `${headOwner}/${repositoryName}` } },
+        base: { repo: { full_name: `${repositoryOwner}/${repositoryName}` } },
       },
     });
     return {
       GITHUB_WORKSPACE: workspace.api,
-      GITHUB_REPOSITORY: `${repository.owner}/${repository.name}`,
+      GITHUB_REPOSITORY: `${repositoryOwner}/${repositoryName}`,
       GITHUB_API_URL: api.origin,
       GITHUB_EVENT_PATH: eventPath,
       GITHUB_BASE_REF: 'main',
       GITHUB_HEAD_REF: branch,
-      STAINLEX_TOOLCHAIN_NODE_MODULES: workspace.toolchain,
       INPUT_OUTPUT_DIR: mkdtempSync(join(workspace.root, 'preview-')),
     };
-  }
-
-  /** Opens a pull request on the forge and returns its number. */
-  async function openPull(headOwner: string): Promise<number> {
-    const response = await fetch(
-      `${api.origin}/repos/${repository.owner}/${repository.name}/pulls`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: 'Add cards.delete',
-          head: `${headOwner}:${addEndpointBranch}`,
-          base: 'main',
-        }),
-      },
-    );
-    return ((await response.json()) as IGithubPull).number;
-  }
-
-  /** Runs the privileged comment job for a completed preview run on `headOwner`'s branch. */
-  function runComment(headOwner: string, documentDirectory: string): Promise<IF40ActionRun> {
-    const eventPath = writeEvent(workspace.root, 'workflow-run', {
-      workflow_run: {
-        event: 'pull_request',
-        head_branch: addEndpointBranch,
-        head_sha: git(workspace.api, ['rev-parse', addEndpointBranch]),
-        head_repository: {
-          full_name: `${headOwner}/${repository.name}`,
-          owner: { login: headOwner },
-        },
-      },
-    });
-    return runReleasedMode(workspace, 'comment', {
-      GITHUB_REPOSITORY: `${repository.owner}/${repository.name}`,
-      GITHUB_API_URL: api.origin,
-      GITHUB_EVENT_PATH: eventPath,
-      INPUT_OUTPUT_DIR: documentDirectory,
-      INPUT_GITHUB_TOKEN: botToken,
-    });
   }
 
   beforeAll(async () => {
@@ -134,7 +107,7 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     api = await startScriptedGithubApi();
     api.authenticateAs(botToken, previewCommentAuthor);
     api.trackBranchTips((branch) => git(workspace.api, ['rev-parse', branch]));
-    const variables = previewVariables(addEndpointBranch, repository.owner);
+    const variables = previewVariables(addEndpointBranch, repositoryOwner);
     previewDirectory = variables.INPUT_OUTPUT_DIR ?? '';
     firstPreview = await runReleasedMode(workspace, 'preview', {
       ...variables,
@@ -148,22 +121,31 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
   }, testTimeoutMs);
 
   it(
-    'runs from a clean checkout of the released dist/, and only with the toolchain directory (carries 1 and 2)',
+    'runs from a clean checkout of the released dist/, installing its own check toolchain when none is named (carries 1 and 2)',
     async () => {
       expect(listFileHashes(workspace.action)).toEqual(
         listFileHashes(join(repositoryRoot, 'apps/action/dist')),
       );
-      const withoutToolchain = await runReleasedMode(workspace, 'preview', {
-        ...previewVariables(addEndpointBranch, repository.owner),
-        STAINLEX_TOOLCHAIN_NODE_MODULES: '',
+      const emptyRunnerTemp = mkdtempSync(join(workspace.root, 'empty-runner-temp-'));
+      const installing = await runReleasedMode(workspace, 'preview', {
+        ...previewVariables(addEndpointBranch, repositoryOwner),
+        RUNNER_TEMP: emptyRunnerTemp,
+        npm_config_cache: mkdtempSync(join(workspace.root, 'empty-npm-cache-')),
       });
-      expect(withoutToolchain.exitCode).toBe(1);
-      expect(withoutToolchain.stderr).toMatch(/is not installed with stainlex/);
-      const withoutTypes = await runReleasedMode(workspace, 'preview', {
-        ...previewVariables(addEndpointBranch, repository.owner),
-        STAINLEX_TOOLCHAIN_NODE_MODULES: linkToolchain(workspace.root, ['@types/jest']),
+      expect(installing.exitCode).toBe(1);
+      expect(installing.stderr).toContain(
+        `Cannot install the check toolchain into ${join(emptyRunnerTemp, 'stainlex-toolchain')}`,
+      );
+      const namedWithoutTypes = await runReleasedMode(workspace, 'preview', {
+        ...previewVariables(addEndpointBranch, repositoryOwner),
+        STAINLEX_TOOLCHAIN_NODE_MODULES: linkToolchain(
+          join(mkdtempSync(join(workspace.root, 'toolchain-')), 'node_modules'),
+          ['@types/jest'],
+        ),
       });
-      expect(withoutTypes.stderr).toMatch(/@types\/jest is not installed with stainlex nor in /);
+      expect(namedWithoutTypes.stderr).toMatch(
+        /@types\/jest is not installed with stainlex nor in /,
+      );
     },
     testTimeoutMs,
   );
@@ -172,11 +154,11 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     'f40-acceptance-1: one comment with success, one new method, no break, and an artefact that installs',
     async () => {
       expect(firstPreview.exitCode, firstPreview.stderr).toBe(0);
-      const pull = await openPull(repository.owner);
-      const comment = await runComment(repository.owner, previewDirectory);
+      const pull = await openPull(api, repositoryOwner);
+      const comment = await runComment(workspace, api, repositoryOwner, previewDirectory);
       expect(comment.exitCode, comment.stderr).toBe(0);
 
-      const comments = api.listComments(repository.owner, repository.name, pull);
+      const comments = api.listComments(repositoryOwner, repositoryName, pull);
       expect(comments).toHaveLength(1);
       const body = comments[0]?.body ?? '';
       expect(comments[0]?.user.login).toBe(previewCommentAuthor);
@@ -202,9 +184,10 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     testTimeoutMs,
   );
 
-  // The run also names the toolchain directory, as the generated workflow's install step does: a
-  // workflow that only swaps `uses:` has no such step, and its lint step fails (task 596 concern 1).
-  it('f40-acceptance-2: the Stainless input set, unchanged, gives a working preview (given the check toolchain) and one Note per ignored input', () => {
+  // `github_token` is the upload action's token for its own comment; stainlex's preview posts none
+  // (the comment workflow does), so the input is ignored with its Note. F40 acceptance 2 asks for a
+  // working preview and a Note per ignored input, not a comment from this job (coordinator ruling).
+  it('f40-acceptance-2: the Stainless input set, unchanged, gives a working preview and one Note per ignored input', () => {
     expect(firstPreview.exitCode, firstPreview.stderr).toBe(0);
     expect(readFileSync(join(previewDirectory, previewCommentFileName), 'utf8')).toContain(
       '"headRef": "add-endpoint"',
@@ -225,7 +208,7 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
     'f40-acceptance-3: fail_on warning fails a pull request that introduces a Warning, and never does not',
     async () => {
       const failing = await runReleasedMode(workspace, 'preview', {
-        ...previewVariables(warningBranch, repository.owner),
+        ...previewVariables(warningBranch, repositoryOwner),
         INPUT_FAIL_ON: 'warning',
       });
       expect(failing.exitCode, failing.stderr).toBe(1);
@@ -233,7 +216,7 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
         'Parameter/MissingSchema warning',
       ]);
       const passing = await runReleasedMode(workspace, 'preview', {
-        ...previewVariables(warningBranch, repository.owner),
+        ...previewVariables(warningBranch, repositoryOwner),
         INPUT_FAIL_ON: 'never',
       });
       expect(passing.exitCode, passing.stderr).toBe(0);
@@ -253,10 +236,42 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
       expect(readDiagnostics(preview).map(({ code }) => code)).toEqual([
         'Action/ForkPreviewReadOnly',
       ]);
-      const pull = await openPull('fork');
-      const comment = await runComment('fork', variables.INPUT_OUTPUT_DIR ?? '');
+      const pull = await openPull(api, 'fork');
+      const comment = await runComment(workspace, api, 'fork', variables.INPUT_OUTPUT_DIR ?? '');
       expect(comment.exitCode, comment.stderr).toBe(0);
-      expect(api.listComments(repository.owner, repository.name, pull)).toHaveLength(1);
+      expect(api.listComments(repositoryOwner, repositoryName, pull)).toHaveLength(1);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    'resolves a conflict with the AST merge from the clean checkout (fix round 1)',
+    async () => {
+      const repositories = createRepositories(join(workspace.root, 'conflict'));
+      const runBuild = (message: string): Promise<IF40ActionRun> =>
+        runReleasedMode(
+          workspace,
+          'build',
+          {
+            GITHUB_WORKSPACE: repositories.api,
+            GITHUB_EVENT_PATH: writeEvent(workspace.root, 'push', { head_commit: { message } }),
+          },
+          repositories.api,
+        );
+      const first = await runBuild('base');
+      expect(first.exitCode, first.stderr).toBe(0);
+      addCustomCodeOnNext(repositories.api);
+      commitTagParameter(repositories.api);
+
+      const conflicting = await runBuild('Add a tag filter to cards.list');
+
+      expect(conflicting.exitCode, conflicting.stderr).toBe(0);
+      expect(readDiagnostics(conflicting).map(({ code }) => code)).toContain(
+        'Repo/SemanticMergeApplied',
+      );
+      const cards = git(repositories.sdkRemote, ['show', 'next:src/resources/cards.ts']);
+      expect(cards).toContain(customDeclaration);
+      expect(cards).toContain('  tag?: string;\n');
     },
     testTimeoutMs,
   );
@@ -264,45 +279,26 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
   it(
     'f40-acceptance-5: after the merge, generated and next receive the commit message as edited in the comment',
     async () => {
-      const [pull] = api.listPulls(repository.owner, repository.name);
-      const [comment] = api.listComments(repository.owner, repository.name, pull?.number ?? 0);
+      const pull = await openPull(api, repositoryOwner);
+      const commentId = await postPreviewComment(api, pull, previewDirectory);
       const edited = 'feat(api): add cards.delete, as a person edited it';
-      await fetch(
-        `${api.origin}/repos/${repository.owner}/${repository.name}/issues/comments/${String(comment?.id)}`,
-        {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            body: (comment?.body ?? '').replace('feat(api): api update', edited),
-          }),
-        },
-      );
+      await editComment(api, commentId, 'feat(api): api update', edited);
       git(workspace.api, ['checkout', '--quiet', 'main']);
-      git(workspace.api, [
-        'merge',
-        '--quiet',
-        '--no-ff',
-        addEndpointBranch,
-        '-m',
-        'Merge pull request #1',
-      ]);
+      git(workspace.api, ['merge', '--quiet', '--no-ff', addEndpointBranch, '-m', 'Merge']);
       const mergeCommit = git(workspace.api, ['rev-parse', 'HEAD']);
-      api.mergePull(repository.owner, repository.name, pull?.number ?? 0, mergeCommit);
+      api.mergePull(repositoryOwner, repositoryName, pull, mergeCommit);
+      const branchTip = git(workspace.api, ['rev-parse', addEndpointBranch]);
       const eventPath = writeEvent(workspace.root, 'push', {
         ref: 'refs/heads/main',
         after: mergeCommit,
-        commits: [
-          { id: git(workspace.api, ['rev-parse', addEndpointBranch]) },
-          { id: mergeCommit },
-        ],
+        commits: [{ id: branchTip }, { id: mergeCommit }],
       });
 
       const push = await runReleasedMode(workspace, 'push', {
         GITHUB_WORKSPACE: workspace.api,
-        GITHUB_REPOSITORY: `${repository.owner}/${repository.name}`,
+        GITHUB_REPOSITORY: `${repositoryOwner}/${repositoryName}`,
         GITHUB_API_URL: api.origin,
         GITHUB_EVENT_PATH: eventPath,
-        STAINLEX_TOOLCHAIN_NODE_MODULES: workspace.toolchain,
         INPUT_GITHUB_TOKEN: botToken,
       });
 

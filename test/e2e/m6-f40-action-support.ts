@@ -22,7 +22,9 @@ import { checkToolchainPackages } from '../../apps/action/tools/check-toolchain.
 import { replaceOnce } from '../support/replace-once.mjs';
 import { buildTreeManifest } from '../support/tree-manifest.mts';
 import { offlineInstallEnvironment, repositoryRoot } from './e2e-support.js';
+import { checkToolchainDirectoryName } from '../../apps/action/src/constants/check-toolchain.constant.js';
 import type { IF40ActionRun } from './interfaces/i-f40-action-run.js';
+import type { IF40Repositories } from './interfaces/i-f40-repositories.js';
 import type { IF40Workspace } from './interfaces/i-f40-workspace.js';
 
 /**
@@ -49,10 +51,19 @@ const fixtureGitEnvironment: Readonly<Record<string, string>> = {
 
 /**
  * The prefixes of the variables a released run never inherits from this process: a runner's own
- * `GITHUB_*` and `INPUT_*` (CI runs this suite on one), GitLab's, a `NODE_PATH` that a pnpm launcher
- * sets (it would reach this checkout's packages), and the toolchain variables, which each run names.
+ * `GITHUB_*`, `RUNNER_*` and `INPUT_*` (CI runs this suite on one), GitLab's, a `NODE_PATH` that a
+ * pnpm launcher sets (it would reach this checkout's packages), and the toolchain variables. Each
+ * run names its own `RUNNER_TEMP`, and no run names a toolchain unless a test says so.
  */
-const strippedVariablePrefixes = ['INPUT_', 'GITHUB_', 'GITLAB_', 'CI_', 'NODE_PATH', 'STAINLEX_'];
+const strippedVariablePrefixes = [
+  'INPUT_',
+  'GITHUB_',
+  'RUNNER_',
+  'GITLAB_',
+  'CI_',
+  'NODE_PATH',
+  'STAINLEX_',
+];
 
 /** How long one released run may take before it is killed and the test fails. */
 const runTimeoutMs = 240_000;
@@ -106,15 +117,15 @@ function publishReleasedAction(root: string): string {
 
 /**
  * Links this checkout's installed copies of the check toolchain packages into one `node_modules`
- * directory, as the generated workflows' `npm install --prefix` lays them out on a runner. Offline,
- * linking stands in for that install.
+ * directory, as `npm install --prefix` lays them out on a runner (the action's own install, or the
+ * generated workflows' install step). Offline, linking stands in for that install; the copies are
+ * the lockfile's versions, so the action reuses them.
  *
+ * @param modules - the `node_modules` directory to create.
  * @param omitted - packages left out, for a negative control.
  * @returns the directory.
  */
-export function linkToolchain(root: string, omitted: readonly string[] = []): string {
-  const toolchain = mkdtempSync(join(root, 'toolchain-'));
-  const modules = join(toolchain, 'node_modules');
+export function linkToolchain(modules: string, omitted: readonly string[] = []): string {
   for (const name of checkToolchainPackages.filter((candidate) => !omitted.includes(candidate))) {
     const link = join(modules, name);
     mkdirSync(dirname(link), { recursive: true });
@@ -148,6 +159,7 @@ function commitBranch(api: string, branch: string, edit: () => void): void {
 
 /** Creates the API repository: the base on `main`, and one branch per pull request. */
 function createApiRepository(root: string): string {
+  mkdirSync(root, { recursive: true });
   const api = join(root, 'api');
   copyReadmeFixture(api);
   editOnce(
@@ -208,19 +220,30 @@ function createSdkRepository(root: string, api: string): string {
 }
 
 /**
+ * Creates an API repository and its SDK repository under a directory.
+ *
+ * @param root - the directory, created when absent.
+ * @returns the two repositories.
+ */
+export function createRepositories(root: string): IF40Repositories {
+  const api = createApiRepository(root);
+  return { api, sdkRemote: createSdkRepository(root, api) };
+}
+
+/**
  * Builds everything the acceptance runs against, under a fresh temporary root.
  *
  * @returns the workspace.
  */
 export function prepareF40Workspace(): IF40Workspace {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-f40-'));
-  const api = createApiRepository(root);
+  const runnerTemp = join(root, 'runner-temp');
+  linkToolchain(join(runnerTemp, checkToolchainDirectoryName, 'node_modules'));
   return {
     root,
     action: publishReleasedAction(root),
-    toolchain: linkToolchain(root),
-    api,
-    sdkRemote: createSdkRepository(root, api),
+    runnerTemp,
+    ...createRepositories(root),
   };
 }
 
@@ -261,18 +284,21 @@ function resolveRunEnvironment(variables: Readonly<Record<string, string>>): Nod
  * process keeps answering while it runs.
  *
  * @param mode - the sub-action's directory, such as `preview`.
- * @param variables - the run's variables: inputs, the runner's `GITHUB_*` and the toolchain.
+ * @param variables - the run's variables: inputs and the runner's `GITHUB_*`; `RUNNER_TEMP` is the
+ *   workspace's unless they name another.
+ * @param cwd - the checkout it runs in: the workspace's API repository unless another is named.
  * @returns how it ended.
  */
 export function runReleasedMode(
   workspace: IF40Workspace,
   mode: string,
   variables: Readonly<Record<string, string>>,
+  cwd: string = workspace.api,
 ): Promise<IF40ActionRun> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(workspace.action, mode, 'index.mjs')], {
-      cwd: workspace.api,
-      env: resolveRunEnvironment(variables),
+      cwd,
+      env: resolveRunEnvironment({ RUNNER_TEMP: workspace.runnerTemp, ...variables }),
       timeout: runTimeoutMs,
     });
     let stdout = '';
