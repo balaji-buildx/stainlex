@@ -158,9 +158,9 @@ export class GoClientFileService {
    *
    * @param context - the SDK.
    * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
-   *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults` and
-   *   `retry-decision`. Under per-endpoint security `RequestConfig` also holds the alternative
-   *   `WithSecurity` selected, which `Clone` keeps for the next page.
+   *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults`,
+   *   `retry-decision` and `retry-imports`. Under per-endpoint security `RequestConfig` also holds
+   *   the alternative `WithSecurity` selected, which `Clone` keeps for the next page.
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const {
@@ -204,6 +204,7 @@ export class GoClientFileService {
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
       ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
       ['retry-decision', this.goClientOptionsService.buildRetryDecision(context)],
+      ['retry-imports', this.goClientOptionsService.buildRetryImports(context)],
     ]);
   }
 

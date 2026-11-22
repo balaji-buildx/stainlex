@@ -126,7 +126,7 @@ describe('a failed token request on a later page (M5c task 458-P, review N1)', (
       expect(output).toContain('--- PASS: TestTokenFailureOnALaterPageIsNotRetried');
       expect(
         files.find(({ path }) => path === 'internal/requestconfig/requestconfig.go')?.content,
-      ).toContain('if final, ok := err.(*FinalError); ok {');
+      ).toContain('if errors.As(err, &final) {');
     },
   );
 });

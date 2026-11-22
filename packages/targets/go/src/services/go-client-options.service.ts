@@ -128,8 +128,10 @@ export class GoClientOptionsService {
    * The `retry-decision` slot of `send`: whether a failed attempt is retried. With a token manager,
    * a `FinalError` from its middleware ends the call first and returns the error it wraps, so a
    * failed token request, which had retries of its own, is not retried by the call too, on any
-   * page (F11 contract 6). Without one the line is H's own (H:internal/requestconfig/requestconfig.go
-   * send loop, `8dd4897`), so the file does not move.
+   * page (F11 contract 6). `errors.As` finds it under a user middleware that wraps it. Without one
+   * the line is H's own (H:internal/requestconfig/requestconfig.go send loop, `8dd4897`), so the
+   * file does not move. The slot replaces only the `if` opener: its text must end with that open
+   * `{`, whose body and closing brace stay in the template.
    *
    * @param context - the SDK.
    * @returns the slot's text.
@@ -140,11 +142,25 @@ export class GoClientOptionsService {
       return decision;
     }
     return [
-      '\t\tif final, ok := err.(*FinalError); ok {',
+      '\t\tvar final *FinalError',
+      '\t\tif errors.As(err, &final) {',
       '\t\t\treturn sendResult{err: final.Err, cancel: cancel}',
       '\t\t}',
       decision,
     ].join('\n');
+  }
+
+  /**
+   * The `retry-imports` slot of `requestconfig.go`'s standard-library imports: H's own
+   * `encoding/json`, and `errors` beside it when `buildRetryDecision` matches a `FinalError`.
+   *
+   * @param context - the SDK.
+   * @returns the slot's text.
+   */
+  buildRetryImports(context: IGoSdkContext): string {
+    return context.model.client.securitySchemes.some(isTokenScheme)
+      ? '\t"encoding/json"\n\t"errors"'
+      : '\t"encoding/json"';
   }
 
   /**

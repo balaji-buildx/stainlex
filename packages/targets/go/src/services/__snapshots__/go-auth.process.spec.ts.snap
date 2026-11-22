@@ -270,6 +270,7 @@ package requestconfig
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 )
 
@@ -278,23 +279,25 @@ import (
 type SecurityAlternative map[string][]string
 
 // securityScheme is one of the client's security schemes: the options that
-// supply it, whether they are all set, and the header or query parameter its
-// credential is sent in. An OAuth2 client-credentials scheme names neither: its
-// middleware sends the token only when the scheme is selected.
+// supply it, whether they are all set, the header or query parameter its
+// credential is sent in, and the value its option sent there. An OAuth2
+// client-credentials scheme names none: its middleware sends the token only
+// when the scheme is selected.
 type securityScheme struct {
 	name    string
 	options string
 	isSet   func(*RequestConfig) bool
 	header  string
 	query   string
+	sent    func(*RequestConfig) string
 }
 
 // securitySchemes are the client's security schemes that an option supplies,
 // in the order it declares them.
 var securitySchemes = []securityScheme{
-	{name: "ApiKeyAuth", options: "option.WithAPIKey", isSet: func(r *RequestConfig) bool { return r.APIKey != "" }, header: "X-Api-Key"},
-	{name: "BearerAuth", options: "option.WithBearerToken", isSet: func(r *RequestConfig) bool { return r.BearerToken != "" }, header: "Authorization"},
-	{name: "QueryKey", options: "option.WithQueryKey", isSet: func(r *RequestConfig) bool { return r.QueryKey != nil }, query: "api_key"},
+	{name: "ApiKeyAuth", options: "option.WithAPIKey", isSet: func(r *RequestConfig) bool { return r.APIKey != "" }, header: "X-Api-Key", sent: func(r *RequestConfig) string { return r.APIKey }},
+	{name: "BearerAuth", options: "option.WithBearerToken", isSet: func(r *RequestConfig) bool { return r.BearerToken != "" }, header: "Authorization", sent: func(r *RequestConfig) string { return fmt.Sprintf("Bearer %s", r.BearerToken) }},
+	{name: "QueryKey", options: "option.WithQueryKey", isSet: func(r *RequestConfig) bool { return r.QueryKey != nil }, query: "api_key", sent: func(r *RequestConfig) string { return *r.QueryKey }},
 }
 
 // WithSecurity sends only the credentials of an operation's first alternative
@@ -351,20 +354,47 @@ func pickSecuritySchemes(alternative SecurityAlternative) []securityScheme {
 }
 
 // omitUnselectedSchemes leaves the credential of every scheme the alternative
-// does not name out of the request.
+// does not name out of the request. Only the value the scheme's option sent is
+// removed, so a parameter or a caller's header of the same name is still sent.
 func omitUnselectedSchemes(r *RequestConfig, alternative SecurityAlternative) {
 	for _, scheme := range securitySchemes {
-		if _, ok := alternative[scheme.name]; ok {
+		if _, ok := alternative[scheme.name]; ok || scheme.sent == nil || !scheme.isSet(r) {
 			continue
 		}
+		sent := scheme.sent(r)
 		if scheme.header != "" {
+			values := r.Request.Header.Values(scheme.header)
 			r.Request.Header.Del(scheme.header)
+			for _, value := range removeValue(values, sent) {
+				r.Request.Header.Add(scheme.header, value)
+			}
 		}
 		if query := r.Request.URL.Query(); scheme.query != "" && query.Has(scheme.query) {
-			query.Del(scheme.query)
+			query[scheme.query] = removeValue(query[scheme.query], sent)
+			if len(query[scheme.query]) == 0 {
+				query.Del(scheme.query)
+			}
 			r.Request.URL.RawQuery = query.Encode()
 		}
 	}
+}
+
+// removeValue returns the values without the first one equal to sent.
+func removeValue(values []string, sent string) []string {
+	for i, value := range values {
+		if value == sent {
+			return append(values[:i:i], values[i+1:]...)
+		}
+	}
+	return values
+}
+
+// basicAuthorization is the Authorization header of basic credentials, as the
+// standard library writes it.
+func basicAuthorization(username string, password string) string {
+	basic := &http.Request{Header: http.Header{}}
+	basic.SetBasicAuth(username, password)
+	return basic.Header.Get("Authorization")
 }
 "
 `;

@@ -5,7 +5,7 @@ package requestconfig
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	// stainlex:slot retry-imports
 	"fmt"
 	"io"
 	"math"

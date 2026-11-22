@@ -38,6 +38,7 @@ const emptySlots = new Map(
     'client-options',
     'request-defaults',
     'retry-decision',
+    'retry-imports',
     'idempotency-header',
     'security-schemes',
     'oauth-scopes',

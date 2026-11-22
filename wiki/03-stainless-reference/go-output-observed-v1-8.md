@@ -107,24 +107,30 @@ reach of SDK users.
 - **The selection** (`internal/requestconfig/security.go`, written only under per-endpoint security). `WithSecurity` is
   the last option, so every credential option has been applied when it runs: the client's, the environment's and the
   call's. It picks the first alternative whose options are all set: a `string` that is not empty, a `*string` that is
-  not nil, and both of an OAuth2 pair. It then deletes the header or query parameter of every scheme the alternative
-  does not name, so the pinned option bodies stay byte-for-byte. With no alternative set, the call fails before any
+  not nil, and both of an OAuth2 pair. For every set scheme the alternative does not name, it then removes from that
+  scheme's header or query parameter only the value the scheme's option sent. Each `securitySchemes` row carries that
+  value, written from the same formula as the option's body, so the pinned option bodies stay byte-for-byte. A declared
+  parameter or a caller's `option.WithHeader` of the same name is still sent, as TypeScript (`client-base.ts:919-936`)
+  and Python (`_base_client.py:387-392, 609-617`) send it: they never add an unselected scheme, and remove nothing
+  (fix round 1, review B1). With no alternative set, the call fails before any
   request with a plain `error`, `no credentials for this request: set option.WithX, or option.WithY and
   option.WithZ`; the wording is UNCONFIRMED. A request that gives no alternatives, such as `client.Get` or the token
   request, sends what it did before.
 - **OAuth2.** The token middleware sends a token only when the selection names the scheme, and asks for that
   alternative's scopes. Without a selection it asks for the root list's scopes. The selected alternative is a
   `RequestConfig` field, and `Clone` keeps it for the next page.
-- **Deleted caller headers (UNCONFIRMED).** A header the caller sets with `option.WithHeader`, named like the header of
-  a scheme the operation does not select, is deleted too. TypeScript and Python keep it. Go keeps no record of which
-  option set a header.
-- **Still refused.** Two schemes that write one header or query parameter stay refused under every edition, because
-  deleting the unselected one's credential would delete the selected one's too. TypeScript lifted this under
-  per-endpoint security.
+- **A same-name query parameter while the query key is set (UNCONFIRMED).** The pinned query-key body sets its
+  parameter with `WithQuery`, which replaces a declared query parameter of that name before `WithSecurity` runs. On an
+  operation that does not select the scheme, the declared value is then lost. While the key is unset, the parameter is
+  sent.
+- **Still refused.** Two schemes that write one header or query parameter stay refused under every edition. Both
+  pinned bodies `Set` the one header, so the earlier option's value is gone before the selection runs. TypeScript lifted
+  this under per-endpoint security.
 - **A failed token request** (review N1). The middleware returns `requestconfig.FinalError`
   (`internal/requestconfig/finalerror.go`, written with `option/oauth.go`). `send` returns the wrapped error unchanged,
-  without retrying, through the `retry-decision` slot of `requestconfig.go`. Without a token manager that slot holds
-  H's own line, so the file does not change. This replaces zeroing the call's `MaxRetries`, which did not reach a later
+  without retrying, through the `retry-decision` slot of `requestconfig.go`. It matches with `errors.As`, so a user
+  middleware that wraps the error does not defeat it, and the `retry-imports` slot adds `errors`. Without a token
+  manager both slots hold H's own lines, so the file does not change. This replaces zeroing the call's `MaxRetries`, which did not reach a later
   auto-paging page.
 
 ## Related
