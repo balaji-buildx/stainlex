@@ -93,7 +93,7 @@ export function createTargetBuildWiring(
     targetBuildService: createTargetBuildService(writers, targetParts, writerKitModule, {
       checkCommandRunnerService,
       childProcessService,
-      toolchainModulesDirectory: toolchainService.resolveModulesDirectory(),
+      resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
     }),
   };
 }
@@ -117,7 +117,8 @@ function createTargetBuildService(
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
-  const { checkCommandRunnerService, childProcessService, toolchainModulesDirectory } = checkWiring;
+  const { checkCommandRunnerService, childProcessService, resolveToolchainModulesDirectory } =
+    checkWiring;
   const registryPublishers = createRegistryPublishers();
   return new TargetBuildService({
     generatorVersion: targetParts.generatorVersion,
@@ -142,7 +143,8 @@ function createTargetBuildService(
         checkCommandRunnerService,
         checkCommandTimeoutMs,
       ),
-      mockServer: createMockServerModule(childProcessService, toolchainModulesDirectory).mockServer,
+      mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
+        .mockServer,
     }),
   });
 }

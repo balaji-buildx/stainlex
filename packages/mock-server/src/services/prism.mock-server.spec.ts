@@ -219,7 +219,7 @@ describe('PrismMockServer', () => {
     writeFileSync(entry, '');
     const launcher = new FakeProcessLauncher(true);
     try {
-      const handle = await new PrismMockServer(launcher, modulesDirectory).start(
+      const handle = await new PrismMockServer(launcher, () => modulesDirectory).start(
         fixtureSpecPath,
         await findFreePort(),
       );

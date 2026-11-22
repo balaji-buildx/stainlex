@@ -67,12 +67,13 @@ const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
 export class PrismMockServer implements IMockServer {
   /**
    * @param processLauncher - starts Prism's process and stops it with its process tree.
-   * @param toolchainModulesDirectory - a `node_modules` directory searched for Prism before
-   *   stainlex's own installation (the action on a CI runner, M6 task 596), or `null` for none.
+   * @param resolveModulesDirectory - names a `node_modules` directory searched for Prism before
+   *   stainlex's own installation (the action on a CI runner, M6 task 596), or `null` for none. Asked
+   *   at each start, so a directory named after this server was made is still found.
    */
   constructor(
     private readonly processLauncher: IProcessLauncher,
-    private readonly toolchainModulesDirectory: string | null = null,
+    private readonly resolveModulesDirectory: () => string | null = () => null,
   ) {}
 
   /**
@@ -152,10 +153,9 @@ export class PrismMockServer implements IMockServer {
    * stainlex's own installation.
    */
   private resolvePrismBin(port: number): string {
+    const modulesDirectory = this.resolveModulesDirectory();
     const toolchainPrism =
-      this.toolchainModulesDirectory === null
-        ? null
-        : join(this.toolchainModulesDirectory, prismBinSpecifier);
+      modulesDirectory === null ? null : join(modulesDirectory, prismBinSpecifier);
     if (toolchainPrism !== null && existsSync(toolchainPrism)) {
       return toolchainPrism;
     }

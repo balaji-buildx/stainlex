@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 
 import { toolchainModulesVariable } from '../../../packages/core/src/constants/external-toolchains.constant.ts';
+import { checkToolchainDirectoryName as toolchainDirectoryName } from '../src/constants/check-toolchain.constant.ts';
 
 /** The packages, as named in the root `package.json`; their order is the install command's. */
 export const checkToolchainPackages = [
@@ -34,9 +35,6 @@ export const checkToolchainPackages = [
   'standardwebhooks',
   '@stoplight/prism-cli',
 ];
-
-/** The directory, under the runner's temporary directory, the packages are installed into. */
-const toolchainDirectoryName = 'stainlex-toolchain';
 
 /**
  * Reads each package's exact version from the root importer of the lockfile.
