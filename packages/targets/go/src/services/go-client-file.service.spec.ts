@@ -190,24 +190,27 @@ describe('the v2 client (M5b task 451)', () => {
     },
   );
 
-  it('refuses a credential of a scheme no pin shows, and warns of it', async () => {
+  it('writes an API key in a header, and refuses an API key in a cookie', async () => {
     const spec = notesSpec.replace(
       '    BearerAuth: { type: http, scheme: bearer }\n',
-      '    BearerAuth: { type: http, scheme: bearer }\n    KeyAuth: { type: apiKey, in: header, name: X-Notes-Key }\n',
+      '    BearerAuth: { type: http, scheme: bearer }\n    KeyAuth: { type: apiKey, in: header, name: X-Notes-Key }\n    CookieAuth: { type: apiKey, in: cookie, name: session }\n',
     );
     const config = notesConfig.replace(
       'zeta_token: { type: string, read_env: NOTECO_ZETA_TOKEN, auth: { security_scheme: BearerAuth } }',
-      'zeta_token: { type: string, read_env: NOTECO_ZETA_TOKEN, auth: { security_scheme: KeyAuth } }',
+      'zeta_token: { type: string, read_env: NOTECO_ZETA_TOKEN, auth: { security_scheme: KeyAuth } }\n    session: { type: string, auth: { security_scheme: CookieAuth } }',
     );
     const model = await buildNotesModel(root, config, spec);
     const { shapes, warnings } = goWriter.inspect(model);
+    const files = await goWriter.write(model, context);
 
-    expect(shapes.map(({ description }) => description)).toContain(
-      'security scheme KeyAuth: only a bound bearer token',
-    );
-    expect(warnings.map(({ description }) => description)).toEqual([
-      'client: option zeta_token credential of the apiKey scheme (task 458) is not written yet (F23 (M5))',
+    expect(shapes.map(({ description }) => description)).toEqual([
+      'security scheme CookieAuth: an API key in a cookie',
+      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
     ]);
+    expect(warnings).toEqual([]);
+    expect(files.find(({ path }) => path === 'option/requestoption.go')?.content).toContain(
+      'r.Apply(WithHeader("X-Notes-Key", r.ZetaToken))',
+    );
   });
 
   it('does not write an environment whose URL has a server variable, and warns of it', async () => {
