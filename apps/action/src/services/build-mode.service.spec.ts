@@ -4,11 +4,18 @@ import { join } from 'node:path';
 
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { configHashTrailerKey, generatorTrailerKey, specHashTrailerKey } from '@stainlex/repo';
+import {
+  configHashTrailerKey,
+  generatorTrailerKey,
+  GithubGitHost,
+  GitlabReviewRequestHost,
+  specHashTrailerKey,
+} from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
+import { BuildSettingMissingException } from '../exceptions/build-setting-missing.exception.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
@@ -128,6 +135,7 @@ describe('BuildModeService', () => {
     });
     await service.run(createInputs(), {
       GITLAB_CI: 'true',
+      CI_PROJECT_PATH: 'acme/acme-sdk',
       [gitlabCommitMessageVariable]: 'feat: add an endpoint',
     });
 
@@ -200,13 +208,57 @@ describe('BuildModeService', () => {
     expect(outcome.diagnostics).toEqual([]);
   });
 
-  it("says github_token is not used, because the push uses the checkout's git credentials", async () => {
+  it('uses github_token, so it raises no Note', async () => {
     const outcome = await service.run(createInputs({ github_token: 'ghs_secret' }), {});
 
-    expect(outcome.diagnostics).toHaveLength(1);
-    expect(outcome.diagnostics[0]?.message).toContain('`github_token` is not used by build mode');
-    expect(outcome.diagnostics[0]?.message).toContain("checkout's own git credentials");
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('passes no review host when neither GitHub nor GitLab CI is configured, so the CLI keeps the local host', async () => {
+    await service.run(createInputs(), {});
+
+    expect(core.requests[0]).not.toHaveProperty('reviewHost');
+  });
+
+  it('passes the GitHub host when the workflow names its repository', async () => {
+    await service.run(createInputs({ github_token: 't' }), { GITHUB_REPOSITORY: 'acme/acme-sdk' });
+
+    expect(core.requests[0]?.reviewHost).toBeInstanceOf(GithubGitHost);
+  });
+
+  it('under GitLab CI raises a typed error naming CI_PROJECT_PATH before any build, when it is unset', async () => {
+    const failure = await service.run(createInputs(), { GITLAB_CI: 'true' }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(BuildSettingMissingException);
+    expect(failure).toHaveProperty('setting', 'CI_PROJECT_PATH');
+    expect(core.requests).toEqual([]);
+  });
+
+  it('under GitLab CI raises the InputNotUsed Note for a set github_token, and never reads it', async () => {
+    const outcome = await service.run(createInputs({ github_token: 'ghs_secret' }), {
+      GITLAB_CI: 'true',
+      CI_PROJECT_PATH: 'acme/acme-sdk',
+    });
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Action/InputNotUsed',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('`github_token`');
+    expect(outcome.diagnostics[0]?.message).toContain('GITLAB_TOKEN');
     expect(JSON.stringify(outcome.diagnostics)).not.toContain('ghs_secret');
+  });
+
+  it('passes the GitLab host under GitLab CI, even when GITHUB_REPOSITORY is set', async () => {
+    await service.run(createInputs(), {
+      GITLAB_CI: 'true',
+      CI_PROJECT_PATH: 'acme/acme-sdk',
+      GITHUB_REPOSITORY: 'acme/acme-sdk',
+    });
+
+    expect(core.requests[0]?.reviewHost).toBeInstanceOf(GitlabReviewRequestHost);
   });
 
   it('hands back the diagnostics and the error of a build that stopped, so both are reported', async () => {

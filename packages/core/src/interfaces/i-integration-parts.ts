@@ -1,6 +1,7 @@
 import type {
   GeneratedCommitService,
   IntegrationChainService,
+  IReviewRequestHost,
   ProductionCloneService,
 } from '@stainlex/repo';
 
@@ -18,8 +19,12 @@ export interface IIntegrationParts {
   productionCloneService: ProductionCloneService;
   /** Commits a built tree onto `generated`. */
   generatedCommitService: GeneratedCommitService;
-  /** Finds each clone's integrated branch, and carries the generated commits onto it (F37 merge chain). */
-  integrationChainService: IntegrationChainService;
+  /**
+   * Makes the merge chain that finds each clone's integrated branch and carries the generated
+   * commits onto it (F37), with the conflict review on the given forge, or on the local host when
+   * none is given.
+   */
+  createIntegrationChainService: (reviewHost?: IReviewRequestHost) => IntegrationChainService;
   /** Type-checks each merged pick before it lands, bound to the run's SDK model (570-V). */
   integratedTreeCheckService: IntegratedTreeCheckService;
   /** The registered writers' targets: only these are built, so only these need a clone. */

@@ -4,13 +4,11 @@ import {
   gitlabApiUrlVariable,
   gitlabMergeRequestIidVariable,
   gitlabProjectPathVariable,
+  gitlabTokenVariable,
 } from '../constants/gitlab-ci.constant.js';
 import { PreviewRefMissingException } from '../exceptions/preview-ref-missing.exception.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
 import type { PreviewCommentRendererService } from './preview-comment-renderer.service.js';
-
-/** The variable that carries the note's token; the adapter reads it, so the action passes it on. */
-const tokenVariable = 'GITLAB_TOKEN';
 
 /**
  * Posts the preview's one note on a GitLab merge request (F40 "GitLab"; M6b task 594), through
@@ -41,7 +39,7 @@ export class GitlabPreviewNoteService {
     const host = new GitlabReviewRequestHost({
       projectPath: this.requireVariable(environment, gitlabProjectPathVariable, 'the project path'),
       tokenInput: undefined,
-      environmentToken: environment[tokenVariable],
+      environmentToken: environment[gitlabTokenVariable],
       apiBaseUrl: this.readOptionalVariable(environment, gitlabApiUrlVariable),
     });
     const iid = this.requireVariable(

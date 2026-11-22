@@ -1,4 +1,5 @@
 import type { FailOnThreshold } from '@stainlex/diagnostics';
+import type { IReviewRequestHost } from '@stainlex/repo';
 
 import type { ICommitMessageSource } from './i-commit-message-source.js';
 
@@ -47,6 +48,12 @@ export interface IBuildRequest {
    * `isIntegrating`.
    */
   isResuming: boolean;
+  /**
+   * The forge that holds the conflict review's pull or merge request, for a caller running inside
+   * one (the action's `build` mode, M6b task 586-F). Absent, the review stays on the local host:
+   * its two branches and the route to them, as the CLI does. Meaningful only with `isIntegrating`.
+   */
+  reviewHost?: IReviewRequestHost;
   /**
    * Under `--integrate`, what supplies the subject and body each target's generated commit carries
    * in place of the fixed `chore: update generated SDK`: the commit messages the action's `merge`

@@ -50,7 +50,7 @@ export const honouredActionInputs: readonly IActionInputDefinition[] = [
   {
     name: 'github_token',
     description:
-      'Token for the pull request comment. Build mode does not use it: its push uses the git credentials of the checkout.',
+      'Token for the pull request comment, and for the pull request build mode opens when its integration conflicts. Build mode pushes with the git credentials of the checkout.',
     defaultValue: null,
   },
   {
