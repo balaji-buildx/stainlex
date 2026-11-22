@@ -129,17 +129,9 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
     });
   });
 
-  describe.each(surfaceFixtures.filter(({ droppedResources }) => droppedResources === null))(
-    '$name, refused',
-    (fixture) => {
-      it('writes nothing, so every checklist item is notWritten with the ledger reasons', async () => {
-        const { files, refusals } = await requireBuild(fixture, false);
-
-        expect(files).toBeNull();
-        expect(refusals.length).toBeGreaterThan(0);
-      });
-    },
-  );
+  it('no checklist SDK is left refused: each one names the resources it drops, none since task 480', () => {
+    expect(surfaceFixtures.filter(({ droppedResources }) => droppedResources === null)).toEqual([]);
+  });
 
   describe('onebusaway, written whole (task 478 wrote its api_key)', () => {
     const fixture = oneBusAwaySurface;

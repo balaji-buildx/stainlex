@@ -41,7 +41,8 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   after the classes of the inline objects it holds (`toAliasBody`, task 480);
  * - its params twin, `<name>_param.py`, is the same model as a `TypedDict` named `<Name>Param`
  *   (`A types/text_block_param.py:14@40155da`) or a `TypeAlias` (`A types/model_param.py:10@40155da`),
- *   its inline objects' statements before it, as A's one twin holding one has them
+ *   its inline objects' statements before it, as A's twins holding one have them (their own order
+ *   below the twin is UNCONFIRMED, `PythonClassService.renderNestedTypes`)
  *   (`A types/tool_param.py:15-33@40155da`, task 480; a method's params module keeps its class first),
  *   written when a request sends the model (`wireUse`): a model only requests use has the twin alone
  *   (`A types/metadata_param.py@40155da`, with no `metadata.py`);

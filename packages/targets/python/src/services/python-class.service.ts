@@ -108,17 +108,22 @@ export class PythonClassService {
 
   /**
    * Writes the classes of the inline objects a set of types holds: a field's, or the type a model
-   * aliases (task 480). An object with properties and a map is a `…Typed` class, its extra keys
-   * allowed through `set_pydantic_config`, and a `TypeAlias` of that class or a map under the
-   * object's own name, which `__all__` lists in place of the class (`A types/tool_param.py:12-30@40155da`,
-   * corroborated by `A types/beta/beta_tool_param.py:11-27@40155da`); a model never reaches it, as
-   * `PythonAnnotationService` refuses the shape outside a params type.
+   * aliases (task 480). An object with properties and a map is a `…Typed` class and a `TypeAlias` of
+   * that class or a map under the object's own name, which `__all__` lists in place of the class
+   * (`A types/tool_param.py:12-30@40155da`; the `Typed` class, the alias and `__all__` corroborated by
+   * `A types/beta/beta_tool_param.py:11-27@40155da`). Between them, `set_pydantic_config` allows the
+   * class's extra keys: that line follows `A types/tool_param.py:28@40155da` alone, as A's beta twin of
+   * the same schema omits it, so when Stainless writes it is UNCONFIRMED. A model never reaches the
+   * shape, as `PythonAnnotationService` refuses it outside a params type. The objects are ordered as
+   * `PythonAnnotationService.listNestedObjects` orders them; a twin's parents-first order below a
+   * variant or field is UNCONFIRMED (an openai-python 2.54.0 lead, never evidence, shows children first).
    *
    * @param types - the types.
    * @param scope - the side the classes are written for.
    * @returns the classes, ordered as `renderNestedClasses` orders them.
    * @throws UnwritableSdkModelException for a `…Typed` name another class of the module has, which
-   *   would replace it (P1; the writer's one clash check, `toNameClashRefusal`).
+   *   would replace it (P1; the writer's one clash check, `toNameClashRefusal`), or for an object
+   *   with properties and a map whose values hold an inline object of their own.
    */
   renderNestedTypes(
     types: readonly TypeReference[],
@@ -281,6 +286,15 @@ export class PythonClassService {
     const name = this.requireNestedName(object);
     if (object.additionalProperties === null || !this.isTypedOrMap(object)) {
       return [this.renderClass(name, base, fields, scope)];
+    }
+    if (
+      this.pythonAnnotationService.listNestedObjects(object.additionalProperties, false).length > 0
+    ) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        'an object with properties and a map of inline objects, whose alias would name a class declared after it',
+      );
     }
     const typedName = this.toTypedName(object);
     const value = this.pythonAnnotationService.toAnnotation(object.additionalProperties, scope);

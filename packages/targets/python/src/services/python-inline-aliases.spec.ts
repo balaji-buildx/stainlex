@@ -399,6 +399,24 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       );
     });
 
+    it('refuses a map whose values are a named inline object, which its alias would name before the class', () => {
+      const tool = requireModel(anthropic, 'Tool');
+      const inputSchema = requireObjectProperty(tool, 'input_schema');
+      const namedValue: IObjectTypeReference = {
+        ...inputSchema,
+        additionalProperties: null,
+        nestedName: { parentNames: ['Tool', 'InputSchema'], name: 'Value' },
+      };
+      const withNamedValues = withPropertyType(tool, 'input_schema', {
+        ...inputSchema,
+        additionalProperties: namedValue,
+      });
+
+      expect(findRefusal(anthropic, withNamedValues, PythonTypeSide.params)).toContain(
+        'an object with properties and a map of inline objects',
+      );
+    });
+
     it('keeps an object with no properties and no map refused, as no pinned SDK shows one', () => {
       const tool = requireModel(anthropic, 'Tool');
       const inputSchema = requireObjectProperty(tool, 'input_schema');

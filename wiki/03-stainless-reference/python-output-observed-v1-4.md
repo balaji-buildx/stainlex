@@ -27,5 +27,6 @@ their content at `5e36cd3` matches the 2.54.0 copies line for line below the ban
   - `<Name>: TypeAlias = Union[<Name>Typed, Dict[str, object]]`.
 
   The field names the alias. `__all__` lists the alias and leaves out the `Typed` class
-  (`A types/tool_param.py:9,12-34@40155da`, `A types/beta/beta_tool_param.py:11-30@40155da`). No pinned SDK has a
-  `Typed` model class.
+  (`A types/tool_param.py:9,12-34@40155da`). `A types/beta/beta_tool_param.py:11-30@40155da` shows the `Typed` class,
+  the alias and `__all__` the same way, but has no `set_pydantic_config` line, though the pinned spec gives both the
+  same schema. When Stainless writes that line is therefore UNCONFIRMED. No pinned SDK has a `Typed` model class.

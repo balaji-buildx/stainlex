@@ -42,7 +42,7 @@ dropped; the fixture keeps the field, empty.
 
 | Item | A (whole, task 480) | I (whole, task 475) | O (whole, task 478) |
 |---|---|---|---|
-| `src/<pkg>/` module names | not compared: the derived config is trimmed and leaves most of A's models inline, so A's module set cannot match | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
+| `src/<pkg>/` module names | not compared yet (task 481): the derived config is trimmed and leaves most of A's models inline, so A's module set cannot match | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
 | `Client`, `AsyncClient` and the named client | pass (`A _client.py:53,293,657,659`) | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
 | `<PREFIX>_API_KEY` | pass (`A _client.py:93,333`) | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
 | Exception class names (topic 9) | not compared yet (task 481) | pass: the same 14 classes as `I _exceptions.py` | not compared yet (task 481) |
@@ -182,7 +182,7 @@ classes, and transforms a `ToolParam` whose schema carries an extra key.
   (`P types/realtime/realtime_audio_formats.py:9-36@5e36cd3`, and `_param.py:8-35@5e36cd3` for the params twin, both recorded in [observed part 4](../03-stainless-reference/python-output-observed-v1-4.md) and
   newly pinned in `test/reference/openai-python-2.53.0/reference.json`). The classes keep an object model's order
   (children first in a model, parents first in a twin); for a class nested deeper than a variant that order is
-  UNCONFIRMED. Class names keep the concatenated path (`ContentBlockResponseTextBlock`), the vintage difference noted
+  UNCONFIRMED, and in a twin an openai-python 2.54.0 lead (never evidence) shows children first. Class names keep the concatenated path (`ContentBlockResponseTextBlock`), the vintage difference noted
   above.
 - **A list param of union items.** The item's variants decide the container, by the rule a model's aliased union
   already followed (`findListParamHead`): all objects or object models give `Iterable[Union[...]]`
@@ -193,7 +193,10 @@ classes, and transforms a `ToolParam` whose schema carries an extra key.
 - **An object with properties and a map, in a params type** (`Tool.input_schema`), is three statements before the
   class that holds it: `class <Name>Typed(TypedDict, total=False)`, `set_pydantic_config(<Name>Typed, {"extra":
   "allow"})`, and `<Name>: TypeAlias = Union[<Name>Typed, Dict[str, <value>]]`; the field names the alias and `__all__`
-  lists the alias, not the class (`A types/tool_param.py:9,12-34`, `A types/beta/beta_tool_param.py:11-30`). A
+  lists the alias, not the class (`A types/tool_param.py:9,12-34`; the `Typed` class, the alias and `__all__` also in
+  `A types/beta/beta_tool_param.py:11-30`). The `set_pydantic_config` line follows `A types/tool_param.py:28` alone:
+  A's beta twin of the same schema omits it, so when Stainless writes it is UNCONFIRMED. A map whose values hold an
+  inline object of their own is refused, since the alias would name a class declared after it (UNCONFIRMED). A
   model's params twin now puts every inline object's statements before its class, as A's one twin holding one does; a
   method's params module keeps its class first. The `…Typed` name takes the writer's one clash check
   (`toNameClashRefusal`) against the module's other classes.
@@ -203,6 +206,7 @@ Still refused, each re-owned here with no pinned instance (UNCONFIRMED):
 - `an object with properties and a map, outside a params type`: in a model, or as a method argument; no pinned SDK has
   a `…Typed` model class.
 - `an object with no properties and no map`: A's spec has none, and no pinned SDK shows one.
+- `an object with properties and a map of inline objects, …`: no pinned SDK shows one (fix round 1).
 - `a list param of union items`, for a mixed union.
 - A date inside any of these shapes stays `a string of the date format` (task 477).
 
