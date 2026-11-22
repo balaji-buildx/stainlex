@@ -7,13 +7,14 @@ import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
 
 /**
  * M4 task 326, the Go walking skeleton end to end: `client/f10-acceptance-1` runs through the Go
- * conformance driver, a `main.go` compiled once with the resolved `go` and run as a built binary
- * (ON-11), against the Go SDK the pipeline writes for `client-core`. The run is offline: Go reads its
- * modules from the seeded `GOPROXY` (`pnpm seed:go`, task 324), and fails naming the seed command
- * when the cache is missing. It is `--isolated`, so it can run beside the shared-fixture suite.
- * `pnpm check` runs it on the `go` on `PATH`; a `pnpm check:matrix` cell (`tools/check-matrix.mjs`)
- * names another Go version in `STAINLEX_MATRIX_GO`, which becomes `GOTOOLCHAIN=go<version>`, read
- * from the seeded module proxy, never the network.
+ * conformance driver on both build variants, `v1` and `v2` (M5 task 461), a driver compiled once
+ * with the resolved `go` and run as a built binary (ON-11), against the Go SDK the pipeline writes
+ * for `client-core`. The run is offline: Go reads its modules from the seeded `GOPROXY` (`pnpm
+ * seed:go`, task 324), and fails naming the seed command when the cache is missing. It is
+ * `--isolated`, so it can run beside the shared-fixture suite. `pnpm check` runs it on the `go` on
+ * `PATH`; a `pnpm check:matrix` cell (`tools/check-matrix.mjs`) names another Go version in
+ * `STAINLEX_MATRIX_GO`, which becomes `GOTOOLCHAIN=go<version>`, read from the seeded module proxy,
+ * never the network; the driver compile runs on it (task 461).
  */
 describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 task 326)', () => {
   beforeAll(() => {
@@ -33,7 +34,7 @@ describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 tas
   });
 
   it(
-    'both halves pass through the Go driver',
+    'both halves pass through the Go driver on both surfaces (M5 task 461)',
     async () => {
       const core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
 
@@ -46,10 +47,15 @@ describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 tas
 
       expect(
         report.results.map(({ id, outcome, failures }) => ({ id, outcome, failures })),
-      ).toEqual([
-        { id: 'f10-acceptance-1-a', outcome: ScenarioOutcomeKind.pass, failures: [] },
-        { id: 'f10-acceptance-1-b', outcome: ScenarioOutcomeKind.pass, failures: [] },
-      ]);
+      ).toEqual(
+        ['v1', 'v2'].flatMap((buildVariant) =>
+          ['a', 'b'].map((half) => ({
+            id: `f10-acceptance-1-${half}@${buildVariant}/default`,
+            outcome: ScenarioOutcomeKind.pass,
+            failures: [],
+          })),
+        ),
+      );
       expect(report.isFailing).toBe(false);
     },
     testTimeoutMs,

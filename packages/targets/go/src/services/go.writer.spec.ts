@@ -17,13 +17,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
-import { buildFixtureModel } from '../../test/fixture-model.js';
+import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { runGoOffline } from '../../test/go-process.js';
 import { createGoModule } from '../go.module.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const clientCoreDirectory = join(repositoryRoot, 'packages/conformance/fixtures/client-core');
 const context = { generatorVersion: '0.0.0-test' };
 const toolchain = new ToolchainService(new EnvService());
 
@@ -138,7 +138,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-go-writer-'));
-    model = await buildFixtureModel(clientCoreDirectory, ['go']);
+    model = await buildClientCoreModel(repositoryRoot, GoSurface.v2);
     files = await goWriter.write(model, context);
   });
 

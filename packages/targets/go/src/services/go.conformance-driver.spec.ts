@@ -1,85 +1,101 @@
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { ToolchainKind } from '@stainlex/writer-kit';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { EnvService, ToolchainService } from '../../../../core/src/index.js';
+import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
+import { buildClientCoreModel } from '../../test/fixture-model.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
 
-const clientCoreDirectory = fileURLToPath(
-  new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
-);
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const { yamlSourceService } = createSourcePositionsModule();
-const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
-  openapiModule,
-  configModule,
+const { modelNamingService } = createSdkModelModule(
+  createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
+  createConfigModule(yamlSourceService),
 );
+const toolchain = new ToolchainService(new EnvService());
 
 /**
- * Builds client-core's SDK model.
- *
- * @returns the model.
+ * The offline variables every driver compile gets from `tools/seeds/go-environment.json`, in its
+ * order: the repo-local module cache and its file proxy, no checksum database, `-mod=mod` and no
+ * workspace file.
  */
-async function buildClientCoreModel(): Promise<ISdkModel> {
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(
-    join(clientCoreDirectory, 'stainless.yml'),
-    collector,
-  );
-  const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = await openapiModule.specLoaderService.load(
-    {
-      specPaths: [join(clientCoreDirectory, 'openapi.yml')],
-      allowRemoteRefs: false,
-      readPaths: [],
-      transforms: [],
-      configPositions: null,
-    },
-    collector,
-  );
-  if (config === null || spec === null) {
-    throw new Error('client-core did not load');
-  }
-  return sdkModelBuilderService.build(
-    {
-      spec,
-      configDocument,
-      config,
-      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: ['go'], generatedTargets: ['go'] },
-      reservedTypeNames: [],
-    },
-    collector,
-  );
+const offlineEnvironment = [
+  { name: 'GOMODCACHE', value: join(repositoryRoot, '.cache/gomod') },
+  {
+    name: 'GOPROXY',
+    value: pathToFileURL(join(repositoryRoot, '.cache/gomod/cache/download')).href,
+  },
+  { name: 'GOSUMDB', value: 'off' },
+  { name: 'GOFLAGS', value: '-mod=mod' },
+  { name: 'GOWORK', value: 'off' },
+];
+
+/**
+ * Finds one driver file's content.
+ *
+ * @param files - the driver's files.
+ * @param path - the file's path under the fixture root.
+ * @returns its content, or an empty string.
+ */
+function readDriverFile(files: readonly IOutputFile[], path: string): string {
+  return files.find((file) => file.path === path)?.content ?? '';
 }
 
-describe('GoConformanceDriver (M4 task 326, ON-11)', () => {
+describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
   const { goConformanceDriver } = createGoModule(modelNamingService);
   const driverBinary = process.platform === 'win32' ? 'driver.exe' : 'driver';
-  let model: ISdkModel;
+  const models = new Map<GoSurface, ISdkModel>();
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-go-driver-'));
+
+  /**
+   * The client-core model built for a surface.
+   *
+   * @param surface - the surface.
+   * @returns the model `beforeAll` built.
+   */
+  function requireModel(surface: GoSurface): ISdkModel {
+    const model = models.get(surface);
+    if (model === undefined) {
+      throw new Error(`client-core was not built on ${surface}`);
+    }
+    return model;
+  }
 
   beforeAll(async () => {
-    model = await buildClientCoreModel();
+    for (const surface of [GoSurface.v1, GoSurface.v2]) {
+      models.set(surface, await buildClientCoreModel(repositoryRoot, surface));
+    }
   });
 
-  it('compiles once with go into build/, and runs the built binary directly', () => {
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('builds each fixture as v1 and v2, compiled once offline into build/ and run as a built binary', () => {
+    expect(goConformanceDriver.buildVariants).toEqual([
+      { name: 'v1', targetOptions: {} },
+      { name: 'v2', targetOptions: { enable_v2: true } },
+    ]);
+    expect(goConformanceDriver.runVariants).toEqual(['default']);
+    expect(goConformanceDriver.sdkDirectoryName).toBe('sdk-go');
     expect(goConformanceDriver.prepareCommands()).toEqual([
       {
         command: 'go',
         toolchain: ToolchainKind.go,
-        args: ['-C', 'conformance', 'build', '-mod=mod', '-o', `../build/${driverBinary}`, '.'],
+        args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
+        env: [...offlineEnvironment, { name: 'GOTOOLCHAIN', value: 'local' }],
       },
     ]);
-    expect(goConformanceDriver.sdkDirectoryName).toBe('sdk-go');
-    expect(goConformanceDriver.runVariants).toEqual(['default']);
-    expect(goConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
     expect(goConformanceDriver.runCommand(join('/fixtures', 'client-core'))).toEqual({
       command: join('/fixtures', 'client-core', 'build', driverBinary),
       toolchain: ToolchainKind.builtBinary,
@@ -87,33 +103,93 @@ describe('GoConformanceDriver (M4 task 326, ON-11)', () => {
     });
   });
 
-  it('writes a driver module that replaces the SDK with the fixture sdk-go/', () => {
-    const goMod = goConformanceDriver
-      .files(model)
-      .find(({ path }) => path === 'conformance/go.mod');
+  it('compiles on the Go toolchain the module is given, such as a matrix cell names', () => {
+    const { goConformanceDriver: matrixDriver } = createGoModule(modelNamingService, 'go1.22.12');
 
-    expect(goMod?.content).toBe(
+    expect(matrixDriver.prepareCommands()[0]?.env).toEqual([
+      ...offlineEnvironment,
+      { name: 'GOTOOLCHAIN', value: 'go1.22.12' },
+    ]);
+  });
+
+  it('writes a driver module that replaces the SDK with the fixture sdk-go/', () => {
+    const files = goConformanceDriver.files(requireModel(GoSurface.v2));
+
+    expect(files.map(({ path }) => path)).toEqual([
+      'conformance/go.mod',
+      'conformance/main.go',
+      'conformance/support.go',
+      'conformance/calls.go',
+    ]);
+    expect(readDriverFile(files, 'conformance/go.mod')).toBe(
       'module stainlex.invalid/conformance\n\ngo 1.22\n\nrequire conformance.invalid/acme-go v0.0.0\n\nreplace conformance.invalid/acme-go => ../sdk-go\n',
     );
   });
 
-  it('dispatches each written method by its neutral name and each option by its config name', () => {
-    const main = goConformanceDriver
-      .files(model)
-      .find(({ path }) => path === 'conformance/main.go');
+  it.each(['main.go', 'support.go'])(
+    'keeps %s the same on both surfaces, importing no surface package',
+    (name) => {
+      const path = `conformance/${name}`;
+      const v1Template = readDriverFile(
+        goConformanceDriver.files(requireModel(GoSurface.v1)),
+        path,
+      );
 
-    expect(main?.content).toContain('\tcase "cards.retrieve":\n');
-    expect(main?.content).toContain('return modelResult(client.Cards.Get(ctx, arg0))');
-    expect(main?.content).toContain('return listResult(client.Cards.List(ctx))');
-    expect(main?.content).toContain(
-      'if body.Name, err = requireArg[string](call.Args, "name"); err != nil {',
+      expect(v1Template).toBe(
+        readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), path),
+      );
+      expect(v1Template).toContain('\tsdk "conformance.invalid/acme-go"\n');
+      expect(v1Template).not.toContain('packages/param');
+      expect(v1Template).not.toContain('stainlex.invalid');
+    },
+  );
+
+  it('writes v1 calls with the client value, sdk.F fields and RawJSON on the JSON metadata', () => {
+    const calls = readDriverFile(
+      goConformanceDriver.files(requireModel(GoSurface.v1)),
+      'conformance/calls.go',
     );
-    expect(main?.content).toContain('\t\treturn option.WithAPIKey(text), nil\n');
-    expect(main?.content).toContain('sdk "conformance.invalid/acme-go"');
-    expect(main?.content).not.toContain('stainlex:slot');
+
+    expect(calls).toContain('\treturn sdk.NewClient(opts...)\n');
+    expect(calls).toContain('\tcase "cards.retrieve":\n');
+    expect(calls).toContain('\t\t\tres, err := client.Cards.Get(ctx, arg0, opts...)\n');
+    expect(calls).toContain('\t\t\treturn rawResult(res.JSON.RawJSON())\n');
+    expect(calls).toContain(
+      '\t\tif err := setField(call.Args, "name", true, &body.Name, sdk.F, sdk.Null); err != nil {\n',
+    );
+    expect(calls).toContain('\t\treturn []option.RequestOption{option.WithAPIKey(text)}, err\n');
+    expect(calls).toContain(
+      '\t\t\treturn []option.RequestOption{option.WithEnvironmentSandbox()}, nil\n',
+    );
+    expect(calls).not.toContain('packages/param');
   });
 
-  it('writes the same files twice (P3)', () => {
-    expect(goConformanceDriver.files(model)).toEqual(goConformanceDriver.files(model));
+  it('writes v2 calls with the client by address, fields decoded as declared and RawJSON on the model', () => {
+    const calls = readDriverFile(
+      goConformanceDriver.files(requireModel(GoSurface.v2)),
+      'conformance/calls.go',
+    );
+
+    expect(calls).toContain('\tclient := sdk.NewClient(opts...)\n\treturn &client\n');
+    expect(calls).toContain('\t\t\treturn rawResult(res.RawJSON())\n');
+    expect(calls).toContain(
+      '\t\tif _, err := decodeArg(call.Args, "name", true, &body.Name); err != nil {\n',
+    );
+    expect(calls).toContain('\t\t\t\titems = append(items, item.RawJSON())\n');
+  });
+
+  it('writes gofmt-canonical files on both surfaces, the same twice (P3)', () => {
+    for (const surface of [GoSurface.v1, GoSurface.v2]) {
+      const model = requireModel(surface);
+      const files = goConformanceDriver.files(model);
+      for (const file of files) {
+        const path = join(root, surface, file.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, file.content);
+      }
+
+      expect(goConformanceDriver.files(model)).toEqual(files);
+      expect(listUnformattedGoFiles(toolchain, join(root, surface))).toEqual([]);
+    }
   });
 });
