@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Language, type Node, Parser } from 'web-tree-sitter';
 
+import { shippedMergeGrammarDirectory } from '../constants/merge-grammar-directory.constant.js';
 import type { IDeclarationParse } from '../interfaces/i-declaration-parse.js';
 import type { IMergeDeclaration } from '../interfaces/i-merge-declaration.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
@@ -14,13 +15,15 @@ import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
 const requireFromHere = createRequire(import.meta.url);
 
 /**
- * Where the action's bundle ships the grammar files (M6 task 596): `dist/tree/merge-grammars/`. The
- * bundle points this file's `import.meta.url` at its own place under `dist/tree/`, four levels below
- * that directory; in a source checkout the same path is the repository root's `merge-grammars/`, which
- * does not exist, so the grammar packages are read instead.
+ * Where the action's bundle ships the grammar files (M6 task 596): `shippedMergeGrammarDirectory`
+ * under `dist/tree/`. The bundle points this file's `import.meta.url` at its own place under
+ * `dist/tree/`, mirroring `packages/repo/src/services/`, so `dist/tree/` is four levels up; in a source
+ * checkout the same path is the repository root, which has no such directory, so the grammar packages
+ * are read instead.
  */
-const shippedGrammarDirectory = fileURLToPath(
-  new URL('../../../../merge-grammars/', import.meta.url),
+const shippedGrammarDirectory = join(
+  fileURLToPath(new URL('../../../../', import.meta.url)),
+  shippedMergeGrammarDirectory,
 );
 
 /**

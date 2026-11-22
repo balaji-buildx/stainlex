@@ -11,6 +11,8 @@
 
 import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+
+import { shippedMergeGrammarDirectory } from '../../../packages/repo/src/constants/merge-grammar-directory.constant.ts';
 import { dirname, join, relative, sep } from 'node:path';
 
 /** Where, under `dist/`, the repository-relative layout is shipped. */
@@ -45,12 +47,6 @@ export const sideAssets = [
   { module: 'ruff_wasm.js', asset: 'ruff_wasm_bg.wasm' },
   { module: 'web-tree-sitter.js', asset: 'web-tree-sitter.wasm' },
 ];
-
-/**
- * Where, under the shipped tree, the AST merge's grammar files go: `dist/tree/merge-grammars/`, which
- * `resolveGrammarWasmPath` in `@stainlex/repo` finds from its own shipped place (M6 task 596).
- */
-export const shippedGrammarDirectory = 'merge-grammars';
 
 /** The grammar files the AST merge loads, each with the package that ships it. */
 export const grammarFiles = [
@@ -123,7 +119,7 @@ export async function copyWorkspaceAssets(repositoryRoot, outDirectory) {
  */
 export async function copyGrammarFiles(repositoryRoot, outDirectory) {
   const repoRequire = createRequire(join(repositoryRoot, 'packages/repo/package.json'));
-  const target = join(outDirectory, shippedTreeDirectory, shippedGrammarDirectory);
+  const target = join(outDirectory, shippedTreeDirectory, shippedMergeGrammarDirectory);
   await mkdir(target, { recursive: true });
   for (const { packageName, file } of grammarFiles) {
     const packageRoot = dirname(repoRequire.resolve(`${packageName}/package.json`));
