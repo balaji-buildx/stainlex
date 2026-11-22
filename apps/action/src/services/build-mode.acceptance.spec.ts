@@ -13,8 +13,19 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
+import { startScriptedGitlabApi } from '../../../../test/support/scripted-gitlab-api.mjs';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
+import {
+  gitlabApiUrlVariable,
+  gitlabProjectPathVariable,
+} from '../constants/gitlab-ci.constant.js';
+import {
+  apiUrlVariable,
+  repositoryVariable,
+  tokenVariable,
+} from '../constants/sync-mode.constant.js';
 import { ActionExitCode } from '../enums/action-exit-code.enum.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputService } from './action-input.service.js';
@@ -75,7 +86,10 @@ describe('the action build mode', () => {
   }
 
   /** Runs the action once, as a push whose head commit has this message started it. */
-  async function runPush(message: string): Promise<ActionExitCode> {
+  async function runPush(
+    message: string,
+    forgeEnvironment: NodeJS.ProcessEnv = {},
+  ): Promise<ActionExitCode> {
     const eventPath = join(root, 'event.json');
     writeFileSync(eventPath, JSON.stringify({ head_commit: { message } }));
     const diagnosticsModule = createDiagnosticsModule();
@@ -87,7 +101,7 @@ describe('the action build mode', () => {
         [ActionMode.build, new BuildModeService(core, workspace, new ActionInputService())],
       ]),
     );
-    return program.run(buildEntry, { [eventPathVariable]: eventPath });
+    return program.run(buildEntry, { [eventPathVariable]: eventPath, ...forgeEnvironment });
   }
 
   beforeEach(() => {
@@ -145,5 +159,52 @@ describe('the action build mode', () => {
 
     expect(core.builds).toBe(1);
     expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
+  });
+
+  /** Lands a `package.json` on `next` that the generator's own add conflicts with. */
+  function commitConflictingPackageJson(): void {
+    git(clone, ['checkout', '--quiet', 'next']);
+    writeFileSync(join(clone, 'package.json'), '{ "name": "custom" }\n');
+    git(clone, ['add', '--all']);
+    git(clone, ['commit', '--quiet', '-m', 'custom package.json']);
+    git(clone, ['push', '--quiet', 'origin', 'next']);
+    git(clone, ['checkout', '--quiet', 'main']);
+  }
+
+  it('opens one pull request on the GitHub API when the integration conflicts', async () => {
+    const api = await startScriptedGithubApi();
+    commitConflictingPackageJson();
+
+    await runPush('feat: add an endpoint', {
+      [repositoryVariable]: 'acme/acme-sdk',
+      [apiUrlVariable]: api.origin,
+      [tokenVariable]: 'token',
+    });
+
+    expect(api.listPulls('acme', 'acme-sdk').map(({ state }) => state)).toEqual(['open']);
+    await api.stop();
+  });
+
+  it('opens one merge request on the GitLab API under GitLab CI when the integration conflicts', async () => {
+    const api = await startScriptedGitlabApi();
+    commitConflictingPackageJson();
+
+    await runPush('feat: add an endpoint', {
+      GITLAB_CI: 'true',
+      GITLAB_TOKEN: 'token',
+      [gitlabProjectPathVariable]: 'acme/acme-sdk',
+      [gitlabApiUrlVariable]: `${api.origin}/api/v4`,
+    });
+
+    expect(api.listMergeRequests('acme/acme-sdk')).toHaveLength(1);
+    await api.stop();
+  });
+
+  it('opens no review request when no forge is configured, and the conflict stays on local branches', async () => {
+    commitConflictingPackageJson();
+
+    await runPush('feat: add an endpoint');
+
+    expect(git(clone, ['branch', '--list', '*merge-conflict'])).toContain('merge-conflict');
   });
 });

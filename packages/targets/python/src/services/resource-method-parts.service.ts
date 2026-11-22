@@ -9,33 +9,26 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
 import {
-  findResponseAliasName,
+  findResponseModuleTypeName,
   findScalarResponseText,
 } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
 import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
-import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
-import {
-  toParameterNameRefusal,
-  toSentDefaultRefusal,
-} from '../constants/unwritable-shape-rules.constant.js';
+import { listParameterRefusals } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
+import type { IPythonHeaderArgument } from '../interfaces/i-python-header-argument.js';
 import type { IMethodBodySource } from '../interfaces/i-method-body-source.js';
 import type { IMethodShapeReaders } from '../interfaces/i-method-shape-readers.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
-import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
-
-/** A dot or a hyphen, which only a model field is observed to write as `_` (task 409 review, M7). */
-const nameSeparatorPattern = /[.-]/;
 
 /**
  * Reads one resource method from the SDK model into what its Python is written from, and refuses
@@ -53,7 +46,8 @@ const nameSeparatorPattern = /[.-]/;
  * - the path parameters are positional `str` arguments (`O resources/agency.py:45@b90fe1f`); the
  *   others are keyword-only, the required ones first, then the optional ones in spec order
  *   (`O resources/arrival_and_departure.py:52-56@b90fe1f`, `I resources/rerankings.py:50-56@12b6674`;
- *   the order within each group is UNCONFIRMED, as for the params fields, task 409);
+ *   the order within each group is UNCONFIRMED, as for the params fields, task 409); a header list
+ *   comes after them all (`A resources/models.py:48,95@40155da`, task 478);
  * - the path is `path_template("/x/{name}", name=name)` with each placeholder renamed to its
  *   argument (`O resources/agency.py:69@b90fe1f`), or a plain string without path parameters
  *   (`I resources/embeddings.py:102@12b6674`);
@@ -62,14 +56,16 @@ const nameSeparatorPattern = /[.-]/;
  * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`), or the
  *   page a paginated method returns (`ResourcePagePartsService`, task 434), or, task 436, a list or
  *   map response's alias (`findResponseAliasName`,
- *   `H resources/workspaces/workspaces.py:54,298,334@9be4f05`), `object` for a schema-less one or
+ *   `H resources/workspaces/workspaces.py:54,298,334@9be4f05`), task 477, an inline object's class
+ *   (`findResponseClassName`, `O resources/current_time.py:17,51,58@b90fe1f`), `object` for a schema-less one or
  *   `str` for a plain string (`findScalarResponseText`), or `None` for one with no content
  *   (`UploadBodyService.readResponse`).
  *
  * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): any other response
- * that is not a declared JSON model (another scalar, a union, an inline object, a nullable one), as
+ * that is not a declared JSON model (another scalar, a union, a nullable one, an inline object of no
+ * properties, a map or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
- * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
+ * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
  * once cased (a keyword, or a body field that is no snake_case name), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
@@ -99,13 +95,14 @@ export class ResourceMethodPartsService {
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
   readMethodParts(method: IMethodModel, context: IResourceMethodContext): IResourceMethodParts {
+    const paramsTypeName = this.pythonLayoutService.findParamsTypeName(
+      method,
+      context.modelsByName,
+    );
     const paramsModulePath =
-      method.paramsTypeName === null
+      paramsTypeName === null
         ? null
-        : this.pythonLayoutService.toMethodParamsModulePath(
-            context.typesDirectory,
-            method.paramsTypeName,
-          );
+        : this.pythonLayoutService.toMethodParamsModulePath(context.typesDirectory, paramsTypeName);
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.argument,
       modelsByName: context.modelsByName,
@@ -113,13 +110,7 @@ export class ResourceMethodPartsService {
       nestedClassModule: paramsModulePath?.join('.') ?? null,
     };
     const parameters = this.pythonLayoutService.listWrittenParameters(method);
-    parameters.forEach((parameter, index) =>
-      this.assertWritableParameter(
-        parameter,
-        parameters.findIndex(({ name }) => name === parameter.name) !== index,
-        scope,
-      ),
-    );
+    this.assertWritableParameters(parameters, scope);
     this.assertNoShadowingParameter(method, parameters, context, scope);
     const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
@@ -145,12 +136,13 @@ export class ResourceMethodPartsService {
       pathArgumentNames,
       path: this.toPath(method, parameters, scope),
       keywordArguments,
+      headerArguments: this.listHeaderArguments(parameters, scope),
       paramsLocation: this.findParamsLocation(parameters, scope),
       paramsModuleImport:
         paramsModulePath === null
           ? null
           : this.pythonLayoutService.toModuleImport(paramsModulePath),
-      paramsTypeName: method.paramsTypeName,
+      paramsTypeName,
       ...bodyParts,
       securityArgument: this.toSecurityArgument(method, context),
       hasIdempotencyKey: this.takesIdempotencyKey(verb, context),
@@ -197,6 +189,20 @@ export class ResourceMethodPartsService {
     };
   }
 
+  /** Refuses each parameter `assertWritableParameter` refuses, in order. */
+  private assertWritableParameters(
+    parameters: readonly IParameterModel[],
+    scope: IPythonTypeScope,
+  ): void {
+    parameters.forEach((parameter, index) =>
+      this.assertWritableParameter(
+        parameter,
+        parameters.findIndex(({ name }) => name === parameter.name) !== index,
+        scope,
+      ),
+    );
+  }
+
   /**
    * Refuses a parameter whose argument no pinned SDK shows (see the class remarks), and one written
    * under the Python name of an earlier parameter (`fooBar` beside `foo_bar`), which the signature
@@ -212,32 +218,12 @@ export class ResourceMethodPartsService {
     isNameTaken: boolean,
     scope: IPythonTypeScope,
   ): void {
-    const { location, isPositional } = parameter;
-    const isPath = location === ParameterLocation.path;
-    const isRawBody = isPositional && location === ParameterLocation.body;
-    const refusals: readonly IRefusalCheck[] = [
-      { isRefused: parameter.isClientManaged, reason: 'sent by the client' },
-      {
-        isRefused: !isPath && !this.isKeywordLocation(location),
-        reason: `a ${location} parameter`,
-      },
-      {
-        isRefused:
-          isPositional && !isRawBody && (!isPath || findScalarAnnotation(parameter.type) !== 'str'),
-        reason: 'positional, and no string path parameter',
-      },
-      { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
-      toParameterNameRefusal(parameter, scope.nestedClassModule),
-      {
-        isRefused: isNameTaken,
-        reason: `the Python name ${parameter.name} of another parameter`,
-      },
-      {
-        isRefused: nameSeparatorPattern.test(parameter.wireName),
-        reason: 'a wire name with a dot or a hyphen',
-      },
-      toSentDefaultRefusal(parameter),
-    ];
+    const refusals = listParameterRefusals(
+      parameter,
+      isNameTaken,
+      scope.modelsByName,
+      scope.nestedClassModule,
+    );
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
       this.refuse(scope, `parameter ${parameter.wireName}: ${refusal.reason}`);
@@ -265,11 +251,6 @@ export class ResourceMethodPartsService {
     }
   }
 
-  /** Says whether a parameter at a location is passed by keyword: a query or body parameter. */
-  private isKeywordLocation(location: ParameterLocation): boolean {
-    return location === ParameterLocation.query || location === ParameterLocation.body;
-  }
-
   /** The positional path parameters, in path order: a raw body's positional parameter is not one. */
   private listPathParameters(parameters: readonly IParameterModel[]): IParameterModel[] {
     return parameters.filter(
@@ -283,7 +264,9 @@ export class ResourceMethodPartsService {
     scope: IPythonTypeScope,
   ): IPythonArgument[] {
     const keywordArguments = parameters
-      .filter(({ isPositional }) => !isPositional)
+      .filter(
+        ({ isPositional, location }) => !isPositional && location !== ParameterLocation.header,
+      )
       .map(({ name, type, isRequired }) => ({
         name,
         annotation: this.pythonAnnotationService.toAnnotation(type, scope),
@@ -296,6 +279,28 @@ export class ResourceMethodPartsService {
   }
 
   /**
+   * The header arguments, each typed for an argument (`A resources/models.py:48@40155da`): one at
+   * most, as no pinned SDK shows a method sending two (UNCONFIRMED).
+   *
+   * @throws UnwritableSdkModelException for two or more.
+   */
+  private listHeaderArguments(
+    parameters: readonly IParameterModel[],
+    scope: IPythonTypeScope,
+  ): IPythonHeaderArgument[] {
+    const headers = parameters.filter(({ location }) => location === ParameterLocation.header);
+    if (headers.length > 1) {
+      this.refuse(scope, 'two header parameters, which no pinned SDK shows');
+    }
+    return headers.map(({ name, wireName, type }) => ({
+      name,
+      wireName,
+      annotation: this.pythonAnnotationService.toAnnotation(type, scope),
+      isRequired: false,
+    }));
+  }
+
+  /**
    * Where the keyword arguments travel.
    *
    * @throws UnwritableSdkModelException for query and body parameters together.
@@ -305,7 +310,11 @@ export class ResourceMethodPartsService {
     scope: IPythonTypeScope,
   ): ParameterLocation | null {
     const locations = new Set(
-      parameters.filter(({ isPositional }) => !isPositional).map(({ location }) => location),
+      parameters
+        .filter(
+          ({ isPositional, location }) => !isPositional && location !== ParameterLocation.header,
+        )
+        .map(({ location }) => location),
     );
     if (locations.size > 1) {
       this.refuse(scope, 'query and body parameters together');
@@ -372,8 +381,8 @@ export class ResourceMethodPartsService {
   }
 
   /**
-   * What the response is read as: its alias (imported from its module), `object` for a schema-less
-   * one, or the declared model and its import.
+   * What the response is read as: its alias or inline object's class (imported from its module),
+   * `object` for a schema-less one, or the declared model and its import.
    *
    * @param typesDirectory - the `types/` package of the method's resource, where an alias is.
    * @throws UnwritableSdkModelException for any other response.
@@ -383,15 +392,15 @@ export class ResourceMethodPartsService {
     scope: IPythonTypeScope,
     typesDirectory: readonly string[],
   ): IPythonAnnotation {
-    const aliasName = findResponseAliasName(method);
-    if (aliasName !== null) {
+    const typeName = findResponseModuleTypeName(method);
+    if (typeName !== null) {
       const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
         typesDirectory,
-        aliasName,
+        typeName,
       );
       return {
-        text: aliasName,
-        imports: [{ module: modulePath.join('.'), name: aliasName, isPackageModule: true }],
+        text: typeName,
+        imports: [{ module: modulePath.join('.'), name: typeName, isPackageModule: true }],
       };
     }
     const scalarText = findScalarResponseText(method);

@@ -6,6 +6,7 @@ import {
   startScriptedGitlabApi,
 } from '../../../../test/support/scripted-gitlab-api.mjs';
 import { gitlabNotesPageSize } from '../constants/gitlab-api.constant.js';
+import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import { ForgeRequestFailedException } from '../exceptions/forge-request-failed.exception.js';
 import { ForgeReviewerNotFoundException } from '../exceptions/forge-reviewer-not-found.exception.js';
 import { ForgeTokenMissingException } from '../exceptions/forge-token-missing.exception.js';
@@ -76,6 +77,19 @@ describe('GitlabReviewRequestHost merge requests', () => {
     expect(found).toEqual(opened);
     expect(updated).toMatchObject({ id: '1', title: 'Resolved', body: 'Done.' });
     expect(api.listMergeRequests(projectPath)).toHaveLength(1);
+  });
+
+  it('closes a merge request, which findReviewRequest then no longer finds', async () => {
+    const opened = await host.openReviewRequest(draft);
+
+    const closed = await host.closeReviewRequest(opened.id);
+
+    expect(closed).toMatchObject({ id: '1', state: ReviewRequestState.closed });
+    expect(api.listMergeRequests(projectPath)[0]?.state).toBe('closed');
+    expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
+    expect((await host.listReviewRequests(draft.head)).map((request) => request.state)).toEqual([
+      ReviewRequestState.closed,
+    ]);
   });
 
   it('finds only the request between the two branches asked for', async () => {

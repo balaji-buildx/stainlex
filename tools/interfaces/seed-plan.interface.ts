@@ -35,6 +35,16 @@ export interface IPythonEnvironmentFile {
   readonly values: ISeedEnvironment;
 }
 
+/** `tools/seeds/go-environment.json`: the offline Go build's variables. */
+export interface IGoEnvironmentFile {
+  /** Variables whose value is a path relative to the repository root, such as `GOMODCACHE`. */
+  readonly repositoryPaths: ISeedEnvironment;
+  /** Variables whose value is a `file://` URL of a path relative to the repository root, `GOPROXY`. */
+  readonly repositoryFileUrls: ISeedEnvironment;
+  /** Variables taken as they are, such as `GOSUMDB`. */
+  readonly values: ISeedEnvironment;
+}
+
 /** A parsed pin list and the cache key it hashes to. */
 export interface ISeedPins {
   /** The pins, in file order. */

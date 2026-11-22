@@ -1,5 +1,7 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
+import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
+import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
 import type { IGoModule } from './interfaces/i-go-module.js';
 import type { IGoShapeFinderParts } from './interfaces/i-go-shape-finder-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
@@ -7,10 +9,12 @@ import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
 import { GoBehaviourWarningService } from './services/go-behaviour-warning.service.js';
 import { GoClientFileService } from './services/go-client-file.service.js';
 import { GoClientOptionsService } from './services/go-client-options.service.js';
+import { GoCredentialOptionService } from './services/go-credential-option.service.js';
 import { GoNamingService } from './services/go-naming.service.js';
 import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
+import { GoSecuritySchemeShapeService } from './services/go-security-scheme-shape.service.js';
 import { GoShapeFinderService } from './services/go-shape-finder.service.js';
 import { GoSourceRenderer } from './services/go-source-renderer.service.js';
 import { GoSourceService } from './services/go-source.service.js';
@@ -18,6 +22,8 @@ import { ModulePathService } from './services/module-path.service.js';
 import { SurfaceSelectionService } from './services/surface-selection.service.js';
 import { GoTypeService } from './services/go-type.service.js';
 import { GoConformanceDriver } from './services/go.conformance-driver.js';
+import { GoDriverCallService } from './services/go-driver-call.service.js';
+import { GoDriverFileService } from './services/go-driver-file.service.js';
 import { GoLanguageProfile } from './services/go.language-profile.js';
 import { GoWriter } from './services/go.writer.js';
 import { V1ResourceFileService } from './services/v1-resource-file.service.js';
@@ -43,21 +49,22 @@ import { UnionService } from './services/union.service.js';
  *
  * @param modelNamingService - the SDK model's namer, which the Go namer wraps, so Go names and every
  *   other target's agree on casing and singular forms.
+ * @param goToolchain - the `GOTOOLCHAIN` the conformance driver compiles on (M5 task 461);
+ *   {@link defaultGoToolchain}, `local`, by default.
  * @returns the Go writer and its conformance driver, sharing one naming, type and source service.
  *   Every service is stateless between calls, so one instance serves the whole run.
  */
-export function createGoModule(modelNamingService: ModelNamingService): IGoModule {
+export function createGoModule(
+  modelNamingService: ModelNamingService,
+  goToolchain: string = defaultGoToolchain,
+): IGoModule {
   const shared = createSharedServices(modelNamingService);
   const {
     goNamingService,
     goTypeService,
-    goSourceService,
     v1TypeService,
     responseTypeService,
     paramTypeService,
-    constantFileService,
-    goClientFileService,
-    goRuntimeFilesService,
     paginationSchemeService,
   } = shared;
   const resourceFileServices = createResourceFileServices(shared);
@@ -77,6 +84,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       nameCollisionService,
       sharedFileService,
       goNamingService,
+      goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
       modulePathService,
       surfaceSelectionService,
     }),
@@ -87,23 +95,18 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       goNamingService,
       surfaceSelectionService,
     }),
-    goClientFileService,
-    paginationFileService: shared.paginationFileService,
+    ...shared,
     ...resourceFileServices,
     sharedFileService,
-    constantFileService,
-    goRuntimeFilesService,
     goLanguageProfile: new GoLanguageProfile(goNamingService, surfaceSelectionService),
   });
   return {
     goWriter,
-    goConformanceDriver: new GoConformanceDriver({
-      goNamingService,
-      goTypeService,
-      goSourceService,
+    goConformanceDriver: createConformanceDriver(
+      { ...shared, surfaceSelectionService },
       modulePathService,
-      surfaceSelectionService,
-    }),
+      goToolchain,
+    ),
   };
 }
 
@@ -148,18 +151,13 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     responseStructService,
     paramStructService,
-    constantFileService: new ConstantFileService(
-      goSourceService,
-      goTypeService,
-      responseTypeService,
-    ),
-    goClientFileService: new GoClientFileService(
+    ...createFileWriterServices({
       goNamingService,
+      goTypeService,
       goSourceService,
       goSourceRenderer,
-      new GoClientOptionsService(goNamingService),
-    ),
-    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
+      responseTypeService,
+    }),
   };
   return {
     goNamingService,
@@ -172,6 +170,44 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     paginationSchemeService,
     paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     ...writers,
+  };
+}
+
+/**
+ * Builds the shared services that write whole files: the constants file, the client file and the
+ * runtime files.
+ *
+ * @param services - the shared namer, type mappers and source services the writers use.
+ * @returns the three file writers.
+ */
+function createFileWriterServices(
+  services: Pick<
+    IGoSharedServices,
+    | 'goNamingService'
+    | 'goTypeService'
+    | 'goSourceService'
+    | 'goSourceRenderer'
+    | 'responseTypeService'
+  >,
+): Pick<
+  IGoSharedServices,
+  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+> {
+  const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
+    services;
+  return {
+    constantFileService: new ConstantFileService(
+      goSourceService,
+      goTypeService,
+      responseTypeService,
+    ),
+    goClientFileService: new GoClientFileService(
+      goNamingService,
+      goSourceService,
+      goSourceRenderer,
+      new GoClientOptionsService(goNamingService, new GoCredentialOptionService(goNamingService)),
+    ),
+    goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
   };
 }
 
@@ -251,4 +287,27 @@ function createResourceFileServices(
       goSourceService,
     }),
   };
+}
+
+/**
+ * Builds the conformance driver, with the writer of its `calls.go` and its call cases (M5 task 461).
+ *
+ * @param parts - the writer's naming, result-type and surface services, and its source service.
+ * @param modulePathService - names the SDK's module.
+ * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on.
+ * @returns the driver.
+ */
+function createConformanceDriver(
+  parts: IGoDriverFileParts & Pick<IGoSharedServices, 'goSourceService'>,
+  modulePathService: ModulePathService,
+  goToolchain: string,
+): GoConformanceDriver {
+  return new GoConformanceDriver(
+    {
+      goDriverFileService: new GoDriverFileService(parts, new GoDriverCallService(parts)),
+      goSourceService: parts.goSourceService,
+      modulePathService,
+    },
+    goToolchain,
+  );
 }

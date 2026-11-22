@@ -160,8 +160,10 @@ describe('planGoSeed', () => {
       GOMODCACHE: join(repositoryRoot, '.cache/gomod'),
       GOSUMDB: 'off',
       GOFLAGS: '-mod=mod',
+      GOWORK: 'off',
       GOTOOLCHAIN: 'local',
     });
+    expect(plan.moduleCacheDirectory).toBe(join(repositoryRoot, '.cache/gomod'));
   });
 
   it('seeds the 1.22.12 and 1.24.0 toolchain modules of the platform, for the file proxy', () => {

@@ -1,7 +1,13 @@
 import { type IHeaderEntryModel, type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
 
+import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
-import { requestOptionNames } from '../constants/request-options.constant.js';
+import {
+  idempotencyKeyLines,
+  requestOptionArguments,
+  tailImports,
+  tailLines,
+} from '../constants/request-options.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -13,38 +19,6 @@ import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts
 import type { IStreamOverload } from '../interfaces/i-stream-overload.js';
 import type { ResourceMethodPartsService } from './resource-method-parts.service.js';
 import type { UploadBodyService } from './upload-body.service.js';
-
-/**
- * The fixed keyword tail of every method (`O resources/agency.py:49-52@b90fe1f`), after a comment of
- * stainlex's own wording.
- */
-const tailLines: readonly string[] = [
-  '        # Extra request parameters, for anything the arguments above do not cover.',
-  '        extra_headers: Headers | None = None,',
-  '        extra_query: Query | None = None,',
-  '        extra_body: Body | None = None,',
-  '        timeout: float | httpx.Timeout | None | NotGiven = not_given,',
-];
-
-/**
- * The keyword a method of a client with an idempotency header takes after the tail, for the key its
- * requests send. UNCONFIRMED: no pinned Python SDK sets an idempotency header, so no method shows it;
- * the runtime's `make_request_options(idempotency_key=)` is the one thing observed
- * (`O _base_client.py:1950-1978@b90fe1f`).
- */
-const idempotencyKeyLines: readonly string[] = ['        idempotency_key: str | None = None,'];
-
-/** What the tail's annotations import (`O resources/agency.py:7@b90fe1f`). */
-const tailImports: readonly IPythonImport[] = [
-  pythonImports.body,
-  pythonImports.query,
-  pythonImports.headers,
-  pythonImports.notGivenType,
-  pythonImports.notGiven,
-];
-
-/** The request options every call passes (`O resources/agency.py:70-72@b90fe1f`). */
-const requestOptionArguments = requestOptionNames.map((name) => `${name}=${name}`).join(', ');
 
 /**
  * Writes one method of a resource class, sync or async, as a class member.
@@ -98,7 +72,7 @@ export class ResourceMethodService {
    */
   renderMethod(method: IMethodModel, context: IResourceMethodContext): IPythonCodeBlock {
     const parts = this.resourceMethodPartsService.readMethodParts(method, context);
-    const defaults = this.renderRequestDefaults(method, context.resourceHeaders);
+    const defaults = this.renderRequestDefaults(method, context.resourceHeaders, parts);
     return parts.stream === null
       ? this.renderPlainMethod(parts, defaults)
       : this.renderStreamingMethod(parts, parts.stream, defaults);
@@ -110,24 +84,28 @@ export class ResourceMethodService {
    *   sets one (`A resources/completions.py:387-388@40155da`). The client's own timeout therefore
    *   beats the method's, against F12 contract 2, as the pinned shape does; a fractional second is
    *   written as a decimal (UNCONFIRMED);
+   * - each header argument's merge (`renderHeaderMerge`, task 478), after the timeout
+   *   (`A resources/completions.py:387-392@40155da`);
    * - its resource's `default_request_options.headers`, merged under every header the method or
    *   the caller sets, so theirs win (`P resources/beta/assistants.py:158,213@5e36cd3`, openai-python
-   *   v2.53.0; the chain after an `Accept` line `A resources/beta/files.py:215-226@40155da`).
-   *   Several headers in one line, and the placement after an upload's `Content-Type` line, are
-   *   UNCONFIRMED: A's uploads write the resource header before the body copy
-   *   (`A resources/beta/files.py:322,325,329@40155da`), an order its mutating form forces.
+   *   v2.53.0), after the header merge (`A resources/beta/files.py:216-226@40155da`). Several
+   *   headers in one line are UNCONFIRMED.
    *
-   * Both come after the path guards and the upload prelude; for the timeout that placement is
-   * UNCONFIRMED, A's one plain instance having neither.
+   * They come after the path guards and an `Accept` line, and before an upload's body
+   * (`UploadBodyService.renderPrelude`; `A resources/beta/files.py:215-226,312-325@40155da`). For
+   * the timeout beside an upload or an `Accept` line that placement is UNCONFIRMED, no pinned method
+   * having both.
    */
   private renderRequestDefaults(
     method: IMethodModel,
     resourceHeaders: readonly IHeaderEntryModel[],
+    { headerArguments }: IResourceMethodParts,
   ): IPythonCodeBlock {
     const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
     const headers = resourceHeaders.map(
       ({ name, value }) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`,
     );
+    const merges = headerArguments.map((argument) => renderHeaderMerge(argument));
     return {
       lines: [
         ...(timeoutMs === null
@@ -136,11 +114,15 @@ export class ResourceMethodService {
               '        if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT:',
               `            timeout = ${timeoutMs / 1000}`,
             ]),
+        ...merges.flatMap(({ lines }) => lines),
         ...(headers.length === 0
           ? []
           : [`        extra_headers = {${headers.join(', ')}, **(extra_headers or {})}`]),
       ],
-      imports: timeoutMs === null ? [] : [pythonImports.isGiven, pythonImports.defaultTimeout],
+      imports: [
+        ...(timeoutMs === null ? [] : [pythonImports.isGiven, pythonImports.defaultTimeout]),
+        ...merges.flatMap(({ imports }) => imports),
+      ],
     };
   }
 
@@ -163,8 +145,7 @@ export class ResourceMethodService {
           parts.response.text,
         ),
         ...this.renderGuards(parts),
-        ...this.uploadBodyService.renderPrelude(parts),
-        ...defaults.lines,
+        ...this.uploadBodyService.renderPrelude(parts, defaults.lines),
         `        return ${call}`,
       ],
       imports: [
@@ -260,13 +241,16 @@ export class ResourceMethodService {
 
   /** The imports every method needs: the tail's, the response's, the path's and the call's. */
   private listCommonImports(parts: IResourceMethodParts): IPythonImport[] {
-    const hasOptional = parts.keywordArguments.some(({ isRequired }) => !isRequired);
+    const hasOptional = [...parts.keywordArguments, ...parts.headerArguments].some(
+      ({ isRequired }) => !isRequired,
+    );
     return [
       ...tailImports,
       ...parts.response.imports,
       ...parts.castTo.imports,
       ...parts.path.imports,
       ...parts.keywordArguments.flatMap(({ annotation }) => annotation.imports),
+      ...parts.headerArguments.flatMap(({ annotation }) => annotation.imports),
       ...(parts.upload?.positionalArgument?.annotation.imports ?? []),
       ...(hasOptional ? [pythonImports.omitType, pythonImports.omit] : []),
       pythonImports.makeRequestOptions,
@@ -291,6 +275,7 @@ export class ResourceMethodService {
       ...this.renderBodyArgument(parts.upload?.positionalArgument ?? null),
       '        *,',
       ...keywordLines,
+      ...this.renderKeywordArguments(parts.headerArguments),
       ...tailLines,
       ...(parts.hasIdempotencyKey ? idempotencyKeyLines : []),
       `    ) -> ${returnText}:`,

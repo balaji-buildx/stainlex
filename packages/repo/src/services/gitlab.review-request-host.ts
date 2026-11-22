@@ -122,6 +122,21 @@ export class GitlabReviewRequestHost implements IReviewRequestHost {
   }
 
   /**
+   * Closes a merge request without merging it (https://docs.gitlab.com/api/merge_requests/,
+   * "Update a merge request", `state_event: close`; retrieved 2026-11-22).
+   *
+   * @inheritdoc
+   */
+  async closeReviewRequest(id: string): Promise<IReviewRequest> {
+    const request = await this.client.request<IGitlabMergeRequestPayload>({
+      method: 'PUT',
+      route: `${this.projectRoute}/merge_requests/${id}`,
+      body: { state_event: 'close' },
+    });
+    return toReviewRequest(request);
+  }
+
+  /**
    * Adds reviewers to a merge request: resolves each user name to an id
    * (https://docs.gitlab.com/api/users/, `GET /users?username=`), then sets the merge request's
    * reviewers to those already there plus the new ones, because `reviewer_ids` is taken to replace (the

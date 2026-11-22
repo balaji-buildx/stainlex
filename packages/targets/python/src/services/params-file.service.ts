@@ -50,8 +50,9 @@ export class ParamsFileService {
   constructor(private readonly parts: ITypesFileParts) {}
 
   /**
-   * Builds the params module of every written method that has params, in resource and method order.
-   * An alias method shares its target's params type, so only the target's is built.
+   * Builds the params module of every written method that has one
+   * (`PythonLayoutService.findParamsTypeName`), in resource and method order. An alias method shares
+   * its target's params type, so only the target's is built.
    *
    * @param resources - the written resources.
    * @param modelsByName - the written models.
@@ -64,7 +65,11 @@ export class ParamsFileService {
     return resources.flatMap(({ resource, typesDirectory }) =>
       this.parts.pythonLayoutService
         .listWrittenMethods(resource.methods)
-        .filter(({ paramsTypeName, aliasOf }) => paramsTypeName !== null && aliasOf === null)
+        .filter(
+          (method) =>
+            this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null &&
+            method.aliasOf === null,
+        )
         .map((method) => this.buildParamsModule(method, typesDirectory, modelsByName)),
     );
   }

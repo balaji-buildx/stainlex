@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import { ReviewRequestNotFoundException } from '../exceptions/review-request-not-found.exception.js';
 import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
 import { createRepository, git } from './git-fixture.spec-support.js';
@@ -92,6 +93,19 @@ describe('LocalGitHost review requests', () => {
     });
 
     expect(updated).toEqual({ ...request, title: 'New', body: 'Newer' });
+  });
+
+  it('closes a request, which findReviewRequest then no longer finds but listReviewRequests does', async () => {
+    const request = await host.openReviewRequest(draft);
+
+    const closed = await host.closeReviewRequest(request.id);
+
+    expect(closed).toEqual({ ...request, state: ReviewRequestState.closed });
+    expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
+    expect(await host.listReviewRequests(draft.head)).toEqual([closed]);
+    await expect(host.closeReviewRequest('x')).rejects.toBeInstanceOf(
+      ReviewRequestNotFoundException,
+    );
   });
 
   it('rejects a request it never opened', async () => {

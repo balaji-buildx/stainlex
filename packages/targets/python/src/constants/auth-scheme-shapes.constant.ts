@@ -1,7 +1,9 @@
 import {
   CredentialRole,
+  type IClientOptionModel,
   type ISecurityRequirementModel,
   type ISecuritySchemeModel,
+  OptionTransportLocation,
   ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
@@ -27,6 +29,34 @@ export const isClientCredentialsScheme = (scheme: ISecuritySchemeModel): boolean
  */
 export const isQueryKeyScheme = (scheme: ISecuritySchemeModel): boolean =>
   scheme.kind === SecuritySchemeKind.apiKey && scheme.apiKeyLocation === ParameterLocation.query;
+
+/**
+ * Reads a credential option as its scheme sends it (M5a task 478): a `send_as_query_param` that
+ * repeats its API key scheme's own query parameter, name for name, is the scheme's placement, so
+ * the scheme alone sends the key, once, and the option keeps no transport of its own. O names its
+ * key both ways (`auth.security_scheme: ApiKeyAuth`, `in: query`, `name: key`, and
+ * `send_as_query_param: key`) and sends it once, from `default_query`
+ * (`O _client.py:378-386@b90fe1f`); the TypeScript writer treats the same repeat as lossless
+ * (`SecuritySchemeShapeService.isSchemePlacement`). A repeat in a header has no pinned Python SDK,
+ * so it keeps its transport and stays refused as `sent beside its scheme`.
+ *
+ * @param option - a client option.
+ * @param schemes - the client's security schemes.
+ * @returns the option without its transport when the scheme repeats it, else the option.
+ */
+export function toSchemeSentOption(
+  option: IClientOptionModel,
+  schemes: readonly ISecuritySchemeModel[],
+): IClientOptionModel {
+  const { securitySchemeName, transport } = option;
+  const scheme = schemes.find(({ name }) => name === securitySchemeName);
+  const isQueryRepeat =
+    scheme !== undefined &&
+    transport?.location === OptionTransportLocation.query &&
+    isQueryKeyScheme(scheme) &&
+    scheme.apiKeyName === transport.name;
+  return isQueryRepeat ? { ...option, transport: null } : option;
+}
 
 /**
  * The header a scheme writes on every request it is sent with.

@@ -12,6 +12,17 @@ function toLibraryImport(module: string, name: string): IPythonImport {
 }
 
 /**
+ * Builds an import of a whole library module, `import <module>`: an empty `module`, the module as
+ * the `name` (`IPythonImport`).
+ *
+ * @param module - the library module, such as `datetime`.
+ * @returns the import.
+ */
+function toWholeModuleImport(module: string): IPythonImport {
+  return { module: '', name: module, isPackageModule: false };
+}
+
+/**
  * Builds an import from the SDK package's runtime.
  *
  * @param module - the runtime module, such as `_models`.
@@ -31,7 +42,9 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * `Required`, `Annotated`, `TypeAlias` and `TypedDict`
  * (`A types/completion_create_params.py:6@40155da`); pydantic's `Field` as `FieldInfo`
  * (`O types/agency_retrieve_response.py:5@b90fe1f`); `datetime` from `datetime`
- * (`A types/model_info.py:4@40155da`); and the runtime's `BaseModel`, `PropertyInfo` and
+ * (`A types/model_info.py:4@40155da`); `date` from `datetime` in a resource module
+ * (`O resources/schedule_for_stop.py:6@b90fe1f`) and the `datetime` module whole in a params module
+ * (`O types/schedule_for_stop_retrieve_params.py:5@b90fe1f`); and the runtime's `BaseModel`, `PropertyInfo` and
  * `SequenceNotStr` (`A types/completion_create_params.py:8-9@40155da`). `pagination.py` adds `Generic`,
  * `TypeVar`, `Any`, `cast`, `override`, `Protocol` and `runtime_checkable`, and the base client's page
  * names (`A pagination.py:3-6@40155da`, `L pagination.py:3-6@a345491`).
@@ -61,6 +74,8 @@ export const pythonImports = {
   typedDict: toLibraryImport('typing_extensions', 'TypedDict'),
   fieldInfo: toLibraryImport('pydantic', 'Field as FieldInfo'),
   datetime: toLibraryImport('datetime', 'datetime'),
+  date: toLibraryImport('datetime', 'date'),
+  datetimeModule: toWholeModuleImport('datetime'),
   baseModel: toRuntimeImport('_models', 'BaseModel'),
   propertyInfo: toRuntimeImport('_utils', 'PropertyInfo'),
   sequenceNotStr: toRuntimeImport('_types', 'SequenceNotStr'),
@@ -125,6 +140,7 @@ export const pythonImports = {
   ),
   makeRequestOptions: toRuntimeImport('_base_client', 'make_request_options'),
   isGiven: toRuntimeImport('_utils', 'is_given'),
+  stripNotGiven: toRuntimeImport('_utils', 'strip_not_given'),
   defaultTimeout: toRuntimeImport('_constants', 'DEFAULT_TIMEOUT'),
   stream: toRuntimeImport('_streaming', 'Stream'),
   asyncStream: toRuntimeImport('_streaming', 'AsyncStream'),

@@ -69,9 +69,9 @@ export async function buildFixtureModel(
 }
 
 /**
- * Builds the `client-core` fixture's model on one Go surface. The fixture sets `enable_v2: true`;
- * for v1 a copy without the option is built, so the writer's own surface selection picks v1, the
- * default (M5b task 444).
+ * Builds the `client-core` fixture's model on one Go surface. The fixture sets no surface, so the
+ * writer's own surface selection picks v1, the default (M5b task 444); for v2 a copy with
+ * `enable_v2: true` is built, as the conformance driver's `v2` build variant overlays it (task 461).
  *
  * @param repositoryRoot - the repository's root directory.
  * @param surface - the surface the model selects.
@@ -82,14 +82,21 @@ export async function buildClientCoreModel(
   surface: GoSurface,
 ): Promise<ISdkModel> {
   const fixtureDirectory = join(repositoryRoot, 'packages/conformance/fixtures/client-core');
-  if (surface === GoSurface.v2) {
+  if (surface === GoSurface.v1) {
     return buildFixtureModel(fixtureDirectory, ['go']);
   }
-  const copyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-core-v1-'));
+  const copyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-core-v2-'));
   try {
     copyFileSync(join(fixtureDirectory, 'openapi.yml'), join(copyDirectory, 'openapi.yml'));
     const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
-    writeFileSync(join(copyDirectory, 'stainless.yml'), config.replace(', enable_v2: true', ''));
+    const v2Config = config.replace(
+      'go_module_path_override: conformance.invalid/acme-go }',
+      'go_module_path_override: conformance.invalid/acme-go, enable_v2: true }',
+    );
+    if (v2Config === config) {
+      throw new Error('client-core/stainless.yml no longer has the go options this helper edits');
+    }
+    writeFileSync(join(copyDirectory, 'stainless.yml'), v2Config);
     return await buildFixtureModel(copyDirectory, ['go']);
   } finally {
     rmSync(copyDirectory, { recursive: true, force: true });

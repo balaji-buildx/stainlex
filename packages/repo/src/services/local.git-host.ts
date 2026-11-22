@@ -32,7 +32,8 @@ export class LocalGitHost implements IGitHost {
 
   /** @inheritdoc */
   findReviewRequest(head: string, base: string): Promise<IReviewRequest | null> {
-    return Promise.resolve(this.requests.get(requestId(head, base)) ?? null);
+    const request = this.requests.get(requestId(head, base));
+    return Promise.resolve(request?.state === ReviewRequestState.open ? request : null);
   }
 
   /** @inheritdoc */
@@ -69,6 +70,17 @@ export class LocalGitHost implements IGitHost {
     const updated: IReviewRequest = { ...current, title: draft.title, body: draft.body };
     this.requests.set(id, updated);
     return Promise.resolve(updated);
+  }
+
+  /** @inheritdoc */
+  closeReviewRequest(id: string): Promise<IReviewRequest> {
+    const current = this.requests.get(id);
+    if (current === undefined) {
+      return Promise.reject(new ReviewRequestNotFoundException(id));
+    }
+    const closed: IReviewRequest = { ...current, state: ReviewRequestState.closed };
+    this.requests.set(id, closed);
+    return Promise.resolve(closed);
   }
 
   /** @inheritdoc */

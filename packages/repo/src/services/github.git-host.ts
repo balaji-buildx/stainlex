@@ -127,6 +127,20 @@ export class GithubGitHost implements IGitHost {
   }
 
   /**
+   * Closes a pull request without merging it (`pulls/update` with `state: closed`).
+   *
+   * @inheritdoc
+   */
+  async closeReviewRequest(id: string): Promise<IReviewRequest> {
+    const pull = await this.client.request<IGithubPullPayload>({
+      method: 'PATCH',
+      route: `/pulls/${id}`,
+      body: { state: 'closed' },
+    });
+    return toReviewRequest(pull);
+  }
+
+  /**
    * Asks users to review a pull request (`pulls/request-reviewers`).
    *
    * @inheritdoc

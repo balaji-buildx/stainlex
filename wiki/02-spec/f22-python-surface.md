@@ -24,9 +24,9 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 
 | SDK | Config | Written? |
 |---|---|---|
-| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 18 refusals (task 475 lifted the four sub-resource rows, and four rows they hid now show) |
+| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 9 refusals since tasks 478 and 479 merged (16 after task 478 alone, 18 before it; task 475 lifted the four sub-resource rows, and four rows they hid showed) |
 | I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
-| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | No: 29 refusals (32 before task 476), the client and every resource but the two `report_problem_with_*` ones |
+| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | Yes, the whole config, since task 478 (1 refusal before it, 29 before task 477, 32 before task 476) |
 
 One refused shape stops the whole write. An SDK with no method is not built either (`NoHTTPMethodFound`), so A and O
 have no reduction that writes anything. The refusals of each full config are an exact ledger in
@@ -40,16 +40,16 @@ dropped; the fixture keeps the field, empty.
 
 ## Result per item
 
-| Item | A | I (whole, task 475) | O |
+| Item | A | I (whole, task 475) | O (whole, task 478) |
 |---|---|---|---|
-| `src/<pkg>/` module names | not written | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not written |
-| `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | not written |
-| `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | not written |
-| Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not written |
-| Auto-paging iteration | not written: `models.list` (`A resources/models.py:102`) is refused | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false` |
-| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | not written |
-| `with_options` | not written | pass (`I _client.py:206,404`) | not written |
-| `extra_headers`, `extra_query`, `extra_body` and `timeout` | not written | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | not written |
+| `src/<pkg>/` module names | not written | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
+| `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
+| `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
+| Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not compared yet (task 481) |
+| Auto-paging iteration | not written: `models.list` (`A resources/models.py:102`) is refused | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
+| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
+| `with_options` | not written | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
+| `extra_headers`, `extra_query`, `extra_body` and `timeout` | not written | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
 
 For A and O, the spec still checks the pinned lines it would compare against: `A _client.py:53,93,143,251,657`,
 `O _client.py:114,146,353,437,1590`, `A resources/models.py:98-101` and `O resources/agency.py:49-52`.
@@ -61,14 +61,9 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
-| `a response that is not a declared model` | O (26) | Not yet written: a generated response model (`O resources/current_time.py:51,58`) |
-| `a string of the date format` | O (`schedule_for_stop`, `schedule_for_route`) | Not yet written: a date param sent in ISO 8601 (`O types/schedule_for_stop_retrieve_params.py:15`, `resources/schedule_for_stop.py:51`). Found by task 476; task 477 owns it (ruling 2026-11-15) |
-| `sent beside its scheme` | O (`api_key`) | Not yet written: a key that the query scheme and `send_as_query_param` both name. O sends it once, through `default_query` (`O _client.py:381-386`). The TypeScript writer already treats a transport that repeats its scheme as lossless |
-| `sent by the client` | A (6 methods, `anthropic-version`, `messages.batches`' two since task 475) | Not yet written: leaving out a header parameter that the client already sends by default (`A resources/models.py:89-101`, `A _client.py:180`). A's `anthropic-beta` (`betas`) stays a header-parameter refusal ([responses notes](f22-python-responses.md)) |
-| `a header parameter` | A (`beta.files.upload`, `beta.files.download`, `anthropic-beta`, shown since task 475) | Re-owned by task 436: the one pinned instance, A's `betas`, is a list renamed by `x-stainless-param` ([responses notes](f22-python-responses.md); `A resources/models.py:77-80`) |
 | `naming overrides` | A (7) | Lifted by task 479 (see [Model naming overrides](#model-naming-overrides-task-479-2026-11-22)). A's seven models carry only `go` `model_name` entries, which Python carries and ignores; a `python` `type_name` is honoured, any other `python` category is still refused |
 | `an alias of inline objects` | A (`ContentBlock`) | Not yet written (`A types/content_block.py:22`) |
-| `a list param of union items` | A (`ContentBlockSource`) | Not yet written (`A types/content_block_source_param.py:13`) |
+| `a list param of union items` | A (`ContentBlockSource`; since task 478 also `messages.create` and `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`, whose item the parity config leaves an inline union) | Not yet written (`A types/content_block_source_param.py:13`; task 480) |
 | `an object with no properties, or with properties and a map` | A (`Tool`) | Not yet written: a typed-or-map params alias (`A types/tool_param.py:15-30`) |
 
 **Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
@@ -163,6 +158,115 @@ calls, so the body would call the parameter. No pinned SDK shows either renamed 
 **Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
+*Update 2026-11-22 (task 478):* both are lifted and O is written whole; `models.list` is now refused only for its
+`betas` item, an inline union in the parity config (`a list param of union items`, task 480). Task 480 alone does not
+give A's line: the parity config declares no `anthropic_beta` model, so even then it would write
+`List[Union[str, Literal[...]]]`, not `List[AnthropicBetaParam]` (`A resources/models.py:48`). Whether the parity config
+declares it is a ruling owed at task 481.
+
+## Client-sent headers and a key beside its scheme (task 478, 2026-11-22)
+
+Task 478 lifted `sent by the client` (6 A rows), `sent beside its scheme` (O's last row) and the `a header parameter`
+rows of A's `anthropic-beta` (controller note of 2026-11-15). O is written whole: no refusal, every resource.
+
+- **A header the client sends is left out of the method.** A header parameter named by a
+  `client_settings.default_headers` key, an option's `send_in_header` or a header an auth scheme bound to an option sends
+  (`IParameterModel.isClientManaged`) is not in the signature, the params type or the request: A's methods take no
+  `anthropic-version`, which its client sends from `default_headers` (`A resources/messages/batches.py:89-99`,
+  `A _client.py:180`). `PythonLayoutService.listWrittenParameters` drops it, so the generated tests and the conformance
+  driver drop it too. A client-sent header that the SDK fills as an `x-stainless-const` constant is kept, as the method
+  itself would send it, and stays refused (`a header parameter`).
+- **A key that repeats its scheme's query parameter is sent once.** O binds `api_key` to `ApiKeyAuth` (`in: query`,
+  `name: key`) and also names `send_as_query_param: key`. The scheme alone sends it, from `default_query`
+  (`O _client.py:378-386`), so the transport is read as the scheme's own (`toSchemeSentOption`), as the TypeScript writer
+  reads the same repeat. Still `sent beside its scheme`, no pinned Python SDK showing either: a transport to another
+  query name, and any repeat in a header.
+- **A header parameter written as A writes `betas`.** An optional list of string items (a string, a string enum, a
+  union of those, or a declared model aliasing one), renamed by `x-stainless-param` so its Python name differs from the
+  header name (`isJoinedHeaderList`), is:
+  - a keyword argument after the query or body ones, `betas: List[AnthropicBetaParam] | Omit = omit`
+    (`A resources/models.py:48`; `file` then `betas` on upload, `resources/beta/files.py:287-288`);
+  - a params field under its alias, `Annotated[List[...], PropertyInfo(alias="anthropic-beta")]`
+    (`A types/model_list_params.py:33`), kept out of the query dict and the upload body (`A resources/models.py:142-149`,
+    `resources/beta/files.py:325`);
+  - merged into `extra_headers` before the call, `**strip_not_given({"anthropic-beta": ",".join(str(e) for e in betas)
+    if is_given(betas) else not_given})`, the caller's headers winning (`A resources/models.py:12,77-80`), in this
+    order: a binary response's `Accept` line, a timeout default, the merge, a resource header, then an upload's body
+    copy (`A resources/beta/files.py:215-226,312-325`, `resources/completions.py:387-392`). A streaming method merges it
+    in its implementation, after the timeout default, as A's streaming `completions.create` does
+    (`A resources/completions.py:387-392`; fix round 1, C1).
+  - no params module of its own: a method whose every params field is a header list writes none, re-exports none and
+    links none in `api.md` (`PythonLayoutService.findParamsTypeName`; A has no `model_retrieve_params.py` or
+    `file_download_params.py`, `A api.md:244,541`; fix round 1, I1).
+
+  The spec is `python-client-sent-headers.spec.ts`, against A's model with `AnthropicBeta` declared, as A's generated
+  output shows it declared (`AnthropicBetaParam`, `A types/anthropic_beta_param.py:10`).
+
+Still refused or left, each labelled:
+- `a header parameter`, re-owned on F22 (task 436): a scalar header, a required one, one its name does not rename, a
+  list of other items, and a client-sent constant. `two header parameters, which no pinned SDK shows`: a method with
+  more than one written header parameter.
+- A's `beta.files` add a fixed `files-api-2025-04-14` beta to the joined list and the default header
+  (`A resources/beta/files.py:105-115,216-226`). Neither the parity config nor the pinned spec carries that value
+  (`test/parity/anthropic-0.85.0/derivation-log.md:141`; the spec's `x-stainless-extend-default: true` alone does not
+  name it), so it is not written; the plain `models.py` form is. This differs from A; neither input carries the
+  value.
+- The parity config leaves `AnthropicBeta` inline, so `betas` is a list of an inline union, `a list param of union items`
+  (task 480) on `models.retrieve`, `models.list` and both `beta.files` methods; `messages.create` and `count_tokens` show
+  the same reason for their own params. A header list of plain strings, typed `SequenceNotStr[str]`, follows from the
+  cited forms but has no pinned instance (UNCONFIRMED).
+
+## Responses that are not declared models, and date params (task 477, 2026-11-21)
+
+Task 477 lifted `a response that is not a declared model` (26 O rows) and `a string of the date format` (2 O rows),
+ruling ON-70. O now has one refusal, `sent beside its scheme` (task 478); every O resource is written.
+
+- **An inline-object response is a class module.** A plain JSON response, not streamed, paginated or enveloped, whose
+  type is a non-nullable object of properties with no map of other properties, no part an object cannot merge and at
+  most one composed model (`findResponseClassName`), is the class `<responseTypeName>` in
+  `types/<snake name>.py`, re-exported from `types/__init__.py`. It extends the model it composes, imported from its
+  module (`O types/current_time_retrieve_response.py:9,26`, `ResponseWrapper` from `.shared.response_wrapper`), or
+  `BaseModel` when it composes none (`H types/workspaces/peer_chat_response.py:8@9be4f05`, an inline object of the
+  pinned honcho spec `d0fe5dad`: the non-streaming branch of `peers.chat`, `cast_to=PeerChatResponse` at
+  `H resources/workspaces/peers/peers.py:282`, linked at `H api.md:44`; `A types/beta/skill_create_response.py:10@40155da`,
+  an inferred `<Resource><Method>Response` name, corroborates; task 477 review m1). Its inline objects are classes before it and `__all__` lists them after it, as
+  in a declared model's module, with no `from __future__` line. The method returns it and passes it as `cast_to`
+  (`O resources/current_time.py:17,51,58`); `api.md` links it to its module (`O api.md:65`). A declared model whose
+  module a response class takes is refused (`a module name a method response has`, the reason the response aliases of
+  task 436 now share). The spec is `python-object-responses.spec.ts`: all 28 O inline-object responses (the 26
+  refused rows and the two date-format methods') are compared with the pinned modules class by class, each class's
+  lines as a multiset (task 477 review m2).
+- **Date params.** A `date` string is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a
+  params module, which imports the `datetime` module whole (`O types/schedule_for_stop_retrieve_params.py:5,15`), and
+  `Union[str, date]` in the method's signature, `date` imported from `datetime` (`O resources/schedule_for_stop.py:6,51`).
+  Both pinned instances are a field named `date`, not nullable; that another field name, or a nullable date
+  (`Optional[...]` of the same form), takes the same form is UNCONFIRMED (task 477 review round 2, N1). The
+  spec is `python-date-params.spec.ts`. The generated tests send a date as a string (`"2024-01-01"`, the writer-kit
+  deriver's value), where O's tests call `parse_date` (`O tests/api_resources/test_schedule_for_stop.py:32`); both
+  reach the same wire value.
+
+Re-owned on F22 (no pinned Python SDK shows them), each a refusal:
+- an inline-object response composing two or more models (still `a response that is not a declared model`), or a
+  model that is no object model (`a response composing <Model>, which is no written object model`);
+- an inline-object response of no properties, or with a map of other properties, or nullable (still `a response that
+  is not a declared model`);
+- a date in a declared model, on both its sides, its params twin included, in a response class, and inside an inline
+  object, a map or a union of a param or an argument (still `a string of the date format`; the objects and maps added
+  by the task 477 review, I1, the union by its round 2, U1);
+- a module that would import both the `datetime` module and the name `datetime` from it, as a date param beside a
+  date-time param would (`the datetime module beside the name datetime imported from datetime, which no pinned SDK
+  shows`).
+
+**Gaps left.**
+- Field order: 12 of the 28 response modules order a class's fields (and so its nested classes) differently from O
+  (O sorts within each required/optional group, with `id` first); two more differ only by acronym spelling. This is
+  the standing decision of [python output observed v1-3](../03-stainless-reference/python-output-observed-v1-3.md),
+  task 409 update item 7: the field order conflicts across the SDKs, so the writer keeps spec order (UNCONFIRMED).
+  The spec compares each class's lines as a multiset (task 477 review m3).
+- Acronyms in type names: O writes `StopIDsForAgencyListResponse`, `RouteIDsForAgencyListResponse` and
+  `…NearbyStopID` where stainlex writes `StopIds…`, `RouteIds…` and `…NearbyStopId`; the module names agree. This is
+  the type-name side of the acronym gap task 481 owns for module names.
+- `api.md` still writes `None` as the return type of a task 436 response alias; only the response classes are linked.
 
 ## Sub-resources and the models they declare (task 475, 2026-11-15)
 

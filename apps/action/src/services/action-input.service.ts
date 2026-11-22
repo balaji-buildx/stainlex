@@ -1,11 +1,20 @@
 import { basename, dirname } from 'node:path';
 
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { hostedServiceActionInputs, type IGithubHostSettings } from '@stainlex/repo';
+import {
+  hostedServiceActionInputs,
+  type IGithubHostSettings,
+  type IGitlabHostSettings,
+} from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
 import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
-import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
+import {
+  gitlabApiUrlVariable,
+  gitlabCiVariable,
+  gitlabInputVariablePrefix,
+  gitlabTokenVariable,
+} from '../constants/gitlab-ci.constant.js';
 import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
@@ -190,6 +199,25 @@ export class ActionInputService {
    * Reads one input: `INPUT_<NAME>`, else under GitLab CI `STAINLEX_<NAME>`. A bare name is never read:
    * names such as `BRANCH`, `ORG` or `LOG_LEVEL` are ordinary project variables. An empty value is unset.
    */
+  /**
+   * The settings of the GitLab host a mode opens merge requests through: the project that runs the
+   * job, the `GITLAB_TOKEN` variable alone (a CI job token is not used, 593), and the REST API's
+   * base URL from `CI_API_V4_URL` when it is set.
+   *
+   * @param projectPath - the project's full path, as `CI_PROJECT_PATH` holds it.
+   * @param environment - the process environment.
+   * @returns the settings for `GitlabReviewRequestHost`.
+   */
+  toGitlabHostSettings(projectPath: string, environment: NodeJS.ProcessEnv): IGitlabHostSettings {
+    const apiBaseUrl = environment[gitlabApiUrlVariable];
+    return {
+      projectPath,
+      tokenInput: undefined,
+      environmentToken: environment[gitlabTokenVariable],
+      ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
+    };
+  }
+
   private readValue(environment: NodeJS.ProcessEnv, name: string): string | null {
     const upperName = name.toUpperCase();
     const inputValue = environment[`INPUT_${upperName}`] ?? '';

@@ -21,6 +21,9 @@ import type { GoSourceService } from './go-source.service.js';
 /** `runtime/`, resolved the same way from `src/services/` and `dist/services/`. */
 const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 
+/** The runtime files an SDK ships only when it needs them, under `runtime/`; they are written at the same path in the SDK. */
+const optionalDirectoryName = 'optional';
+
 /**
  * Ships the runtime under this package's `runtime/` into an SDK: the fixed runtime unchanged but
  * for its module path, and the bannered templates with their slots filled.
@@ -71,6 +74,33 @@ export class GoRuntimeFilesService {
         content: path.endsWith('.go') ? this.fillTemplate(content, context, slots) : content,
       };
     });
+  }
+
+  /**
+   * Lists the optional runtime files an SDK needs (`runtime/optional/`), filled like the
+   * templates: the OAuth2 client credentials' token manager and the idempotency key's generator.
+   *
+   * @param context - the SDK.
+   * @param paths - the files wanted, by their path in the SDK, such as `option/oauth.go`.
+   * @param slots - the text of each slot the files name.
+   * @returns the files, in the order asked.
+   */
+  listOptionalFiles(
+    context: IGoSdkContext,
+    paths: readonly string[],
+    slots: ReadonlyMap<string, string>,
+  ): IOutputFile[] {
+    return paths.map((path) => ({
+      path,
+      content: this.fillTemplate(
+        readFileSync(join(this.runtimeDirectory, optionalDirectoryName, path), 'utf8').replace(
+          /\r\n/g,
+          '\n',
+        ),
+        context,
+        slots,
+      ),
+    }));
   }
 
   /**

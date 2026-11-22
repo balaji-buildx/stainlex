@@ -7,7 +7,10 @@
 // cache, at `.cache/gomod/cache/download`; every later build points `GOPROXY` at it:
 //
 //   GOMODCACHE=<repo>/.cache/gomod  GOPROXY=file:///<abs>/.cache/gomod/cache/download
-//   GOSUMDB=off  GOFLAGS=-mod=mod
+//   GOSUMDB=off  GOFLAGS=-mod=mod  GOWORK=off
+//
+// Those variables live in `tools/seeds/go-environment.json` (`tools/lib/go-environment.mjs`), which
+// the Go conformance driver reads too.
 //
 // Go selects, for each module, the highest version any requirement asks for, so a consumer's build may
 // need a lower version's zip than the one the scratch module selects (gjson 1.18.0 asks for
@@ -44,6 +47,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { moduleCache, resolveGoEnvironment } from './lib/go-environment.mjs';
 import {
   captureStep,
   computeCacheKey,
@@ -159,7 +163,7 @@ export function parseModuleGraph(graphText) {
  *   environment every offline build adds.
  */
 export function planGoSeed(repositoryRoot, host = currentHost()) {
-  const moduleCacheDirectory = join(repositoryRoot, '.cache/gomod');
+  const moduleCacheDirectory = join(repositoryRoot, moduleCache);
   const { pins, cacheKey } = loadPins(join(repositoryRoot, pinFile));
   return {
     moduleCacheDirectory,
@@ -168,13 +172,7 @@ export function planGoSeed(repositoryRoot, host = currentHost()) {
     toolchainCacheKey: computeGoToolchainCacheKey(host),
     scratchGoMod: renderScratchGoMod(pins),
     downloadEnv: { GOMODCACHE: moduleCacheDirectory, GOFLAGS: '-mod=mod', GOTOOLCHAIN: 'local' },
-    offlineEnv: {
-      GOMODCACHE: moduleCacheDirectory,
-      GOPROXY: pathToFileURL(join(moduleCacheDirectory, 'cache/download')).href,
-      GOSUMDB: 'off',
-      GOFLAGS: '-mod=mod',
-      GOTOOLCHAIN: 'local',
-    },
+    offlineEnv: { ...resolveGoEnvironment(repositoryRoot), GOTOOLCHAIN: 'local' },
   };
 }
 

@@ -24,6 +24,9 @@ export const gitlabProjectDirectoryVariable = 'CI_PROJECT_DIR';
 /** The project's full path, such as `acme/api`, which the REST API takes URL-encoded as the project id. UNCONFIRMED. */
 export const gitlabProjectPathVariable = 'CI_PROJECT_PATH';
 
+/** The variable that carries the token the GitLab adapter authenticates with. */
+export const gitlabTokenVariable = 'GITLAB_TOKEN';
+
 /** The REST API's base URL for this GitLab instance, ending in `/api/v4`. UNCONFIRMED. */
 export const gitlabApiUrlVariable = 'CI_API_V4_URL';
 

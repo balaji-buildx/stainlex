@@ -222,13 +222,13 @@ export class ConflictReviewService {
    * Opens the review request for the conflict branches (or finds the one already open) and raises
    * `Repo/ConflictPrOpened`.
    *
-   * @param chain - the clone, its target and its integrated branch.
+   * @param chain - the target and its integrated branch; nothing else of the chain is read.
    * @param conflict - the conflicting commit and the unmerged paths.
    * @param collector - receives the Warning, naming the files and the local route.
    * @returns once the request is open.
    */
   async requestReview(
-    chain: IIntegrationChainRequest,
+    chain: Pick<IIntegrationChainRequest, 'target' | 'integratedBranch'>,
     conflict: IIntegrationConflict,
     collector: DiagnosticCollector,
   ): Promise<void> {

@@ -11,6 +11,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { toSchemeSentOption } from '../constants/auth-scheme-shapes.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
@@ -129,7 +130,7 @@ export class PythonUnwritableShapeFinder {
       ...client.options.flatMap((option) =>
         this.applyRules(
           keyOptionNames.has(option.name) ? webhookKeyOptionScopeRules : optionScopeRules,
-          option,
+          toSchemeSentOption(option, client.securitySchemes),
           this.toConfigSubject(
             `client option ${option.name}`,
             `client_settings.opts.${option.name}`,
@@ -331,7 +332,7 @@ export class PythonUnwritableShapeFinder {
         resourceHeaders: resource.defaultHeaders,
         typesDirectory,
       });
-      if (method.paramsTypeName !== null) {
+      if (this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null) {
         this.parts.paramsFileService.buildParamsModule(method, typesDirectory, modelsByName);
       }
       this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName);

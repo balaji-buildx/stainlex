@@ -20,7 +20,11 @@ interface IMergeRequestInput {
   title?: string;
   description?: string;
   reviewer_ids?: number[];
+  state_event?: string;
 }
+
+/** What `state_event` sets `state` to (GitLab: `close` and `reopen`). */
+const statesByEvent: Readonly<Record<string, string>> = { close: 'closed', reopen: 'opened' };
 
 /** The note write body. */
 interface INoteInput {
@@ -101,7 +105,7 @@ function listMergeRequests(call: IGitlabCall): IGitlabReply {
   const { query } = call;
   const matches = call.project.mergeRequests.filter(
     (mr) =>
-      (query.get('state') ?? 'all') !== 'closed' &&
+      ['all', mr.state].includes(query.get('state') ?? 'all') &&
       (query.get('source_branch') ?? mr.source_branch) === mr.source_branch &&
       (query.get('target_branch') ?? mr.target_branch) === mr.target_branch,
   );
@@ -151,7 +155,8 @@ function getMergeRequest(call: IGitlabCall): IGitlabReply {
 }
 
 /**
- * Updates a merge request's title, description and reviewers; `reviewer_ids` replaces them.
+ * Updates a merge request's title, description, reviewers and state; `reviewer_ids` replaces
+ * the reviewers, and `state_event` (`close` or `reopen`) sets the state; 400 for another event.
  *
  * @param call - the request.
  * @returns the reply.
@@ -165,6 +170,11 @@ function updateMergeRequest(call: IGitlabCall): IGitlabReply {
   if (input === undefined) {
     return errorReply(400, 'body is not a JSON object');
   }
+  const state = input.state_event === undefined ? found.state : statesByEvent[input.state_event];
+  if (state === undefined) {
+    return errorReply(400, 'state_event does not have a valid value');
+  }
+  found.state = state;
   found.title = input.title ?? found.title;
   found.description = input.description ?? found.description;
   found.reviewers =
