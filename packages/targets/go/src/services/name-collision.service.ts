@@ -8,6 +8,7 @@ import {
 
 import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
 import { goPagedMethodScopeNames } from '../constants/go-pagination.constant.js';
+import { findRawBody } from '../constants/go-raw-content.constant.js';
 import {
   goOptionsMemberName,
   goRootPackageScope,
@@ -183,9 +184,10 @@ export class NameCollisionService {
 
   /**
    * The names a v2 method's body sees (`GoServiceRenderer`, H:volume.go:46-60@8dd4897): the receiver
-   * `r`, `ctx`, each path argument, the params argument (`body` or `query`), `opts`, the results
-   * `res` (with a response) and `err`, the local `path`, and the packages the body calls. A path
-   * parameter named like any of them would not compile, so it is refused (task 449 review, Q2).
+   * `r`, `ctx`, each path argument, a raw body (`findRawBody`, task 457), the params argument
+   * (`body` or `query`), `opts`, the results `res` (with a response) and `err`, the local `path`,
+   * and the packages the body calls. A path parameter or raw body named like any of them would not
+   * compile, so it is refused (task 449 review, Q2).
    */
   private listMethodScopeNames(
     resource: IResourceModel,
@@ -196,6 +198,7 @@ export class NameCollisionService {
     const scope = `method ${resource.name}.${method.name}`;
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
     const hasParams = listParamsFields(method).length > 0;
+    const rawBody = findRawBody(method, context.namingContext.surface);
     return [
       ...[
         ...goMethodScopeNames,
@@ -207,6 +210,15 @@ export class NameCollisionService {
         name: goNamingService.toLocalName(name, context.namingContext),
         source: `path parameter ${wireName}`,
       })),
+      ...(rawBody === null
+        ? []
+        : [
+            {
+              scope,
+              name: goNamingService.toLocalName(rawBody.name, context.namingContext),
+              source: `raw body ${rawBody.wireName}`,
+            },
+          ]),
       ...(hasParams
         ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
         : []),

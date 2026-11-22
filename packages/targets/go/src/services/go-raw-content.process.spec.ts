@@ -28,8 +28,8 @@ const execFileText = promisify(execFile);
 const toolchain = new ToolchainService(new EnvService());
 const context = { generatorVersion: '0.0.0-test' };
 
-/** The shared uploads conformance fixture (F15). */
-const uploadsFixtureDirectory = join(repositoryRoot, 'packages/conformance/fixtures/uploads');
+/** The shared conformance fixtures, of which the uploads ones (F15) are copied. */
+const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
 
 /** The bytes the scripted server sends for a download: 0..255 repeated, 300 000 of them. */
 const downloadBytes = Buffer.from(Array.from({ length: 300_000 }, (_value, index) => index % 256));
@@ -110,6 +110,13 @@ describe('raw request bodies and raw responses on v2, and the indices query form
           contentType: request.headers['content-type'] ?? '',
           body: Buffer.concat(chunks),
         });
+        if (target === 'GET /files/file_hang/content') {
+          // Sends twice the bytes a cut download reads, then holds the response open, as
+          // f15-acceptance-5's server does: only a client that streams can finish.
+          response.setHeader('content-type', 'application/pdf');
+          response.write(downloadBytes.subarray(0, 131_072));
+          return;
+        }
         if (target.endsWith('/content')) {
           response.setHeader('content-type', 'application/pdf');
           response.end(downloadBytes);
@@ -129,6 +136,7 @@ describe('raw request bodies and raw responses on v2, and the indices query form
   });
 
   afterAll(async () => {
+    server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(root, { recursive: true, force: true });
   });
@@ -138,16 +146,22 @@ describe('raw request bodies and raw responses on v2, and the indices query form
    *
    * @param name - the copy's folder under the scratch root.
    * @param editConfig - the config edit.
+   * @param fixture - the conformance fixture copied, `uploads` by default.
+   * @param editSpec - the spec edit, none by default.
    * @returns the copy's folder and its model.
    */
   async function buildUploadsModel(
     name: string,
     editConfig: (config: string) => string,
+    fixture = 'uploads',
+    editSpec: (spec: string) => string = (spec) => spec,
   ): Promise<{ fixtureDirectory: string; model: ISdkModel }> {
     const fixtureDirectory = join(root, name);
-    cpSync(uploadsFixtureDirectory, fixtureDirectory, { recursive: true });
+    cpSync(join(fixturesDirectory, fixture), fixtureDirectory, { recursive: true });
     const configPath = join(fixtureDirectory, 'stainless.yml');
     writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
+    const specPath = join(fixtureDirectory, 'openapi.yml');
+    writeFileSync(specPath, editSpec(readFileSync(specPath, 'utf8')));
     return { fixtureDirectory, model: await buildFixtureModel(fixtureDirectory, ['go']) };
   }
 
@@ -229,12 +243,18 @@ describe('raw request bodies and raw responses on v2, and the indices query form
               args: { file_id: 'file_1', body: 'n' },
               mode: 'downloadToFile',
             },
+            {
+              target: 'files.download',
+              args: { file_id: 'file_hang' },
+              mode: 'downloadToFile',
+              readBytes: 65_536,
+            },
           ],
         }),
       );
       received.length = 0;
       const { command, args } = goConformanceDriver.runCommand(directory);
-      await execFileText(command, [...args, inputPath, reportPath]);
+      await execFileText(command, [...args, inputPath, reportPath], { timeout: 60_000 });
       const report = JSON.parse(readFileSync(reportPath, 'utf8')) as Record<string, unknown>;
       const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 
@@ -249,6 +269,7 @@ describe('raw request bodies and raw responses on v2, and the indices query form
           { result: { bytesWritten: 300_000, sha256: sha256(downloadBytes) } },
           { result: { bytesWritten: 65_536, sha256: sha256(downloadBytes.subarray(0, 65_536)) } },
           {},
+          { result: { bytesWritten: 65_536, sha256: sha256(downloadBytes.subarray(0, 65_536)) } },
         ],
       });
       expect(
@@ -269,6 +290,42 @@ describe('raw request bodies and raw responses on v2, and the indices query form
       expect(received[1]?.body.toString('utf8')).toBe('a short note');
     },
   );
+
+  it('writes uploads-repeat as uploads: multipart_settings changes no written shape, since every multipart list is refused', async () => {
+    const uploads = await buildUploadsModel('sdk-uploads', (config) =>
+      selectRawContent(config, true),
+    );
+    const repeat = await buildUploadsModel(
+      'sdk-uploads-repeat',
+      (config) => selectRawContent(config, true),
+      'uploads-repeat',
+    );
+
+    expect(goWriter.inspect(repeat.model).shapes).toEqual([]);
+    expect(await goWriter.write(repeat.model, context)).toEqual(
+      await goWriter.write(uploads.model, context),
+    );
+  });
+
+  it('refuses a raw body whose argument name a path parameter takes', async () => {
+    const { model } = await buildUploadsModel(
+      'raw-body-clash',
+      (config) =>
+        selectRawContent(config, true).replace('put /files/{file_id}/raw', 'put /files/{body}/raw'),
+      'uploads',
+      (spec) =>
+        spec
+          .replace('/files/{file_id}/raw:', '/files/{body}/raw:')
+          .replace(
+            '      operationId: putRawFile\n      parameters:\n        - name: file_id',
+            '      operationId: putRawFile\n      parameters:\n        - name: body',
+          ),
+    );
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toContainEqual(
+      expect.stringContaining('raw body body'),
+    );
+  });
 
   it('refuses every raw-content shape on v1, which no v1 pin shows', async () => {
     const { model } = await buildUploadsModel('sdk-v1', (config) =>
