@@ -185,6 +185,14 @@ parameter named like its method's params module (`f22-python-surface.md`, 2026-1
 The remaining O cases (`O resources/current_time.py:51,58`), beyond what 436 wrote. Lifts `a response that is not a
 declared model`. Commit: `feat(target-python): the remaining non-model responses`.
 
+*Done, 2026-11-21.* An inline-object response of properties composing at most one model is the class
+`<responseTypeName>` in its own `types/` module, extending the composed model (`O types/current_time_retrieve_response.py:26`)
+or `BaseModel` (`H types/workspaces/peer_chat_response.py:8@9be4f05`, task 477 review); the method returns it and `api.md` links it. A date param is
+`Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]`, the `datetime` module imported whole, and
+`Union[str, date]` in the signature (`O types/schedule_for_stop_retrieve_params.py:5,15`, `resources/schedule_for_stop.py:6,51`).
+O's 26 response rows and 2 date rows are gone from the ledger; O keeps only `sent beside its scheme` (task 478).
+Re-owned and gaps left (field order, acronym type names, alias links in `api.md`): `f22-python-surface.md`, task 477.
+
 ### Task 478: client-sent headers and a key sent beside its scheme (M)
 - **Dated 2026-11-15 (controller, from the 475 report).** 478 also lifts the `a header parameter` refusal (436 re-owned it) for anthropic's `anthropic-beta` header on `beta.files.upload`/`download`, and the `sent by the client` rows on `messages.batches.retrieve`/`results`, from A's pinned evidence; without them anthropic cannot be written whole at 481.
 *Depends on:* 428.
@@ -192,6 +200,19 @@ A header parameter the client already sends (`anthropic-version`: `A resources/m
 and an API key sent once beside its scheme (`O _client.py:381-386`; TS already treats the repeat as lossless). Lifts
 `sent by the client` and `sent beside its scheme`; with the header-param work this unblocks A's `models.list`
 auto-paging. Commit: `feat(target-python): client-sent headers and a key beside its scheme`.
+
+*Done, 2026-11-22.* A header the client sends (`isClientManaged`) is left out of the method unless the SDK fills it as a
+constant (`A resources/messages/batches.py:89-99`, `_client.py:180`). A key whose `send_as_query_param` repeats its
+scheme's query parameter is sent by the scheme alone (`O _client.py:378-386`), so O is written whole. A header list
+renamed by `x-stainless-param` is written as A's `betas`: a keyword argument after the others, a params field under its
+alias, merged into `extra_headers` with `strip_not_given` (`A resources/models.py:12,48,77-80`). A's six
+`sent by the client` rows and two `a header parameter` rows are gone; `models.retrieve`, `models.list` and both
+`beta.files` methods now show `a list param of union items` (task 480), as do `messages.create` and `count_tokens`.
+Not written: `beta.files`' fixed `files-api-2025-04-14` beta, which neither input carries (`f22-python-surface.md`,
+task 478). Task 480 alone will not give A's `List[AnthropicBetaParam]`: the parity config declares no `anthropic_beta`,
+so a ruling on declaring it is owed at task 481. *Fix round 1:* a streaming method merges the header list after its
+timeout default (`A resources/completions.py:387-392`); a method whose only params field is a header list writes no
+params module; the upload order is A's (merge, resource header, body; `A resources/beta/files.py:312-325`).
 
 ### Task 479: naming overrides (M)
 *Depends on:* 428.

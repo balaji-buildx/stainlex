@@ -54,7 +54,9 @@ F22 (M5):
 - **Server variables** (`the client: server variables`, and an option's `a server variable`): no pinned environment URL
   has a `{var}` (python-output-observed part 3, topic 1). A's `lib/bedrock` region URL is hand-written, not evidence.
 - **An option's default value** (`a default value`): no pinned generated client falls back to a literal for an option.
-- **A credential also sent beside its scheme** (`sent beside its scheme`), and an option sent as a query, body or path
+- **A credential also sent beside its scheme** (`sent beside its scheme`; *update 2026-11-22, task 478:* a
+  `send_as_query_param` that repeats its API key scheme's own query parameter is the scheme's placement and is written,
+  sent once, `O _client.py:378-386@b90fe1f`, [surface notes](f22-python-surface.md)), and an option sent as a query, body or path
   parameter (`sent outside a header`): no pinned SDK sends an option anywhere but a header.
 - **A method's `max_retries` request default** (`a max_retries request default`): no pinned method sets one, and
   `make_request_options` takes no `max_retries`.

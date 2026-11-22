@@ -176,12 +176,15 @@ export class UploadBodyService {
 
   /**
    * Writes the statements a method runs after its guards and before its call: the `Accept` of a
-   * binary or text response, then the body's copy, file extraction and `Content-Type`.
+   * binary or text response, then the request defaults (the header merges and the resource header
+   * among them), then the body's copy, file extraction and `Content-Type`, the order A writes
+   * (`A resources/beta/files.py:215-226,312-325@40155da`).
    *
    * @param parts - the method.
+   * @param requestDefaults - the request default lines (`ResourceMethodService.renderRequestDefaults`).
    * @returns the lines, indented as a method body.
    */
-  renderPrelude(parts: IResourceMethodParts): string[] {
+  renderPrelude(parts: IResourceMethodParts, requestDefaults: readonly string[]): string[] {
     const { upload, bodyResponse } = parts;
     const acceptLines =
       bodyResponse === null
@@ -190,10 +193,11 @@ export class UploadBodyService {
             `        extra_headers = {"Accept": ${JSON.stringify(bodyResponse.acceptMediaType)}, **(extra_headers or {})}`,
           ];
     if (upload === null) {
-      return acceptLines;
+      return [...acceptLines, ...requestDefaults];
     }
     return [
       ...acceptLines,
+      ...requestDefaults,
       ...(upload.encoding === RequestEncoding.multipart
         ? this.renderMultipart(parts, upload)
         : this.renderRawContentType(upload)),

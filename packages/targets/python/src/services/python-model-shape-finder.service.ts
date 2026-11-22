@@ -10,7 +10,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { findResponseAliasName } from '../constants/method-responses.constant.js';
+import { findResponseModuleTypeName } from '../constants/method-responses.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
@@ -27,7 +27,8 @@ export class PythonModelShapeFinder {
   /**
    * @param modelFileService - writes each model and its params twin, and maps the written models.
    * @param typesFileParts - its naming service names each model's module and finds a keyword
-   *   name; its layout service lists the written methods, whose response aliases take a module.
+   *   name; its layout service lists the written methods, whose response aliases and classes take
+   *   a module.
    */
   constructor(
     private readonly modelFileService: ModelFileService,
@@ -37,7 +38,7 @@ export class PythonModelShapeFinder {
   /**
    * Refuses the models the writer cannot write, a model named after a keyword
    * (`PythonNamingService.findNameNote`), and a model whose file another model or a method's
-   * response alias (task 436) already takes.
+   * response alias (task 436) or class (task 477) already takes.
    *
    * @remarks
    * Each model is written, side by side as its `wireUse` asks, by `ModelFileService`; the reason of
@@ -55,7 +56,7 @@ export class PythonModelShapeFinder {
   findShapes(model: ISdkModel): IUnwritableShape[] {
     const modelsByName = this.modelFileService.mapModelsByName(model);
     const models = this.typesFileParts.pythonLayoutService.listWrittenModels(model);
-    const aliasModuleNames = this.listResponseAliasModuleNames(model);
+    const responseModuleNames = this.listResponseModuleNames(model);
     const modelShapes = models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
         description: `model ${definition.name}`,
@@ -79,8 +80,8 @@ export class PythonModelShapeFinder {
         ...(firstIndex === index
           ? []
           : [toNotYetWrittenShape(subject, 'a module name another model has')]),
-        ...(this.isTakenByResponseAlias(definition, aliasModuleNames)
-          ? [toNotYetWrittenShape(subject, 'a module name a response alias has')]
+        ...(this.isTakenByResponse(definition, responseModuleNames)
+          ? [toNotYetWrittenShape(subject, 'a module name a method response has')]
           : []),
       ];
     });
@@ -147,9 +148,13 @@ export class PythonModelShapeFinder {
     };
   }
 
-  /** Each written method's modules: its params module and its response alias, when it has them. */
+  /**
+   * Each written method's modules: its params module (`findParamsTypeName`, task 478) and its
+   * response alias or class (`findResponseModuleTypeName`, task 477), when it has them.
+   */
   private listMethodModuleOwners(model: ISdkModel): ITypesModuleOwner[] {
     const { pythonLayoutService } = this.typesFileParts;
+    const modelsByName = pythonLayoutService.mapWrittenModels(model);
     return pythonLayoutService
       .listWrittenResources(model)
       .flatMap(({ resource, names, typesDirectory }) =>
@@ -157,7 +162,8 @@ export class PythonModelShapeFinder {
           .listWrittenMethods(resource.methods)
           .filter(({ aliasOf }) => aliasOf === null)
           .map((method) => {
-            const aliasName = findResponseAliasName(method);
+            const aliasName = findResponseModuleTypeName(method);
+            const paramsTypeName = pythonLayoutService.findParamsTypeName(method, modelsByName);
             return {
               subject: {
                 description: `method ${[...names, method.name].join('.')}`,
@@ -165,14 +171,9 @@ export class PythonModelShapeFinder {
                 configKeyPath: null,
               },
               modulePaths: [
-                ...(method.paramsTypeName === null
+                ...(paramsTypeName === null
                   ? []
-                  : [
-                      pythonLayoutService.toMethodParamsModulePath(
-                        typesDirectory,
-                        method.paramsTypeName,
-                      ),
-                    ]),
+                  : [pythonLayoutService.toMethodParamsModulePath(typesDirectory, paramsTypeName)]),
                 ...(aliasName === null
                   ? []
                   : [pythonLayoutService.toMethodResponseModulePath(typesDirectory, aliasName)]),
@@ -183,29 +184,30 @@ export class PythonModelShapeFinder {
   }
 
   /**
-   * The module names of the written methods' response aliases (`findResponseAliasName`); an alias
-   * method is refused, so it reserves none, as `ModelFileService.buildResponseModules` writes none.
+   * The module names of the written methods' response aliases and classes
+   * (`findResponseModuleTypeName`); an alias method is refused, so it reserves none, as
+   * `ModelFileService.buildResponseModules` writes none.
    */
-  private listResponseAliasModuleNames(model: ISdkModel): Set<string> {
+  private listResponseModuleNames(model: ISdkModel): Set<string> {
     const { pythonLayoutService } = this.typesFileParts;
     return new Set(
       pythonLayoutService
         .listWrittenResources(model)
         .flatMap(({ resource }) => pythonLayoutService.listWrittenMethods(resource.methods))
         .filter(({ aliasOf }) => aliasOf === null)
-        .flatMap((method) => findResponseAliasName(method) ?? [])
+        .flatMap((method) => findResponseModuleTypeName(method) ?? [])
         .map((name) => this.typesFileParts.pythonNamingService.toModuleName(name)),
     );
   }
 
-  /** Says whether a model's module in `types/` is one a response alias is written in. */
-  private isTakenByResponseAlias(
+  /** Says whether a model's module in `types/` is one a response alias or class is written in. */
+  private isTakenByResponse(
     definition: IModelDefinition,
-    aliasModuleNames: ReadonlySet<string>,
+    responseModuleNames: ReadonlySet<string>,
   ): boolean {
     return (
       definition.resourcePath[0] !== sharedResourceName &&
-      aliasModuleNames.has(this.typesFileParts.pythonNamingService.toModuleName(definition.name))
+      responseModuleNames.has(this.typesFileParts.pythonNamingService.toModuleName(definition.name))
     );
   }
 

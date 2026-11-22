@@ -51,10 +51,15 @@ F22 (M5):
   enveloped one. The pinned SDKs write none of these; the only union response alias is in openai-python 2.54.0, a lead.
   A list of any other item and a map of anything but schema-less values (`Dict[str, int]`, a map of models) are refused
   under the same reason.
+  *Update 2026-11-21 (task 477):* an inline object of properties composing at most one model is now written as a class
+  module ([surface notes](f22-python-surface.md), task 477); the other inline objects stay refused.
 - **A header parameter** (`a header parameter`): the one pinned instance is A's `betas`, a list renamed by
   `x-stainless-param` and joined with commas (anthropic spec `@0422543`, `A resources/models.py:77-80@40155da`). No
   pinned SDK sends a scalar header parameter or renames a hyphenated header name to snake case, so the `serialisation`
   fixture's `x-trace-id` stays refused.
+  *Update 2026-11-22 (task 478):* that one shape, an optional list renamed by `x-stainless-param` and joined with
+  commas, is now written; every other header parameter stays refused under this reason
+  ([surface notes](f22-python-surface.md), task 478).
 - **An `x-stainless-const` value** (`an x-stainless-const value`): no pinned spec of a Python SDK (anthropic, honcho,
   isaacus, lumaai, OneBusAway) marks one, so how Python fills it in is unobserved.
 

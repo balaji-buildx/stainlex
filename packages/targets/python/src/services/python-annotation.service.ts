@@ -13,7 +13,10 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
-import { pythonTypeByPrimitive } from '../constants/written-primitives.constant.js';
+import {
+  pythonTypeByPrimitive,
+  toLiteralAnnotation,
+} from '../constants/written-primitives.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
@@ -24,11 +27,14 @@ import type { PythonNamingService } from './python-naming.service.js';
 /** The OpenAPI string format written as a `datetime` (python-output-observed-v1.md, topic 5). */
 const dateTimeFormat = 'date-time';
 
-/** The string format whose Python form is UNCONFIRMED (only `O`'s `datetime.date`, once). */
+/** The string format written as a `date`, in a param and an argument only (task 477). */
 const dateFormat = 'date';
 
 /** The `PropertyInfo` format a date-time param is sent in (`A _utils/_transform.py:41-44@40155da`). */
 const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]';
+
+/** The `PropertyInfo` format a date param is sent in (`O types/schedule_for_stop_retrieve_params.py:15@b90fe1f`). */
+const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]';
 
 /**
  * Writes the Python annotation of an SDK model type, for a response model, a params type or a
@@ -40,7 +46,11 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  * - a scalar is `str`, `int`, `float` or `bool`; `date-time` is `datetime` in a model
  *   (`A types/model_info.py:4,20@40155da`) and `Annotated[Union[str, datetime],
  *   PropertyInfo(format="iso8601")]` in a param (`O types/arrival_and_departure_list_params.py:21@b90fe1f`);
- *   a schema-less value is `object`;
+ *   `date` is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a param, the
+ *   `datetime` module imported whole (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`),
+ *   and `Union[str, date]` in an argument (`O resources/schedule_for_stop.py:6,51@b90fe1f`); both
+ *   pinned instances are a field named `date` and not nullable, so whether another name, or a
+ *   nullable date (`Optional[...]` of the same form), takes the same form is UNCONFIRMED; a schema-less value is `object`;
  * - a nullable type is `Optional[T]`;
  * - an enum or a constant is `Literal[...]`;
  * - a list is `List[T]` in a model; in a param, a list of strings is `SequenceNotStr[str]`
@@ -66,7 +76,8 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  *
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
- * format, a file in a model, an inline object with no nested name, an object with no properties, a list of any
+ * format in a model or inside an inline object, a map or a union of a param or an argument (task 477
+ * review I1 and round 2), a file in a model, an inline object with no nested name, an object with no properties, a list of any
  * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
  */
 export class PythonAnnotationService {
@@ -130,6 +141,22 @@ export class PythonAnnotationService {
     ];
   }
 
+  /**
+   * Says whether a type holds a `date` string, through properties, list items, map values and
+   * union variants, without following into declared models: a declared model refuses one on both
+   * its sides, as no pinned SDK shows a date in a model or its params twin (task 477).
+   *
+   * @param type - the type.
+   * @returns `true` when a `date` string is reached.
+   */
+  holdsDate(type: TypeReference): boolean {
+    const isDate =
+      type.kind === TypeReferenceKind.primitive &&
+      type.primitive === PrimitiveKind.string &&
+      type.format === dateFormat;
+    return isDate || this.listChildTypes(type).some((child) => this.holdsDate(child));
+  }
+
   /** The annotation of a type, without its nullability. */
   private toNonNullAnnotation(type: TypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     switch (type.kind) {
@@ -142,7 +169,7 @@ export class PythonAnnotationService {
       case TypeReferenceKind.object:
         return this.toObjectAnnotation(type, scope);
       case TypeReferenceKind.enum:
-        return this.toLiteralAnnotation(type.members.map(({ value }) => value));
+        return toLiteralAnnotation(type.members.map(({ value }) => value));
       case TypeReferenceKind.constant:
         return this.toConstantAnnotation(type, scope);
       case TypeReferenceKind.union:
@@ -160,7 +187,7 @@ export class PythonAnnotationService {
       return this.toDateTimeAnnotation(scope.side);
     }
     if (isString && type.format === dateFormat) {
-      return this.refuse(scope, 'a string of the date format');
+      return this.toDateAnnotation(scope);
     }
     if (type.primitive === PrimitiveKind.unknown) {
       return { text: 'object', imports: [] };
@@ -188,6 +215,21 @@ export class PythonAnnotationService {
     return side === PythonTypeSide.params
       ? { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] }
       : { text: 'Union[str, datetime]', imports: [union, datetime] };
+  }
+
+  /**
+   * A date: in a param, sent as an ISO 8601 string from a string or a `datetime.date`; in an
+   * argument, the bare union (see the class remarks). A date in a model is refused: no pinned SDK
+   * shows one.
+   */
+  private toDateAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
+    const { annotated, union, propertyInfo, date, datetimeModule } = pythonImports;
+    if (scope.side === PythonTypeSide.model) {
+      return this.refuse(scope, 'a string of the date format');
+    }
+    return scope.side === PythonTypeSide.params
+      ? { text: dateParamText, imports: [annotated, union, datetimeModule, propertyInfo] }
+      : { text: 'Union[str, date]', imports: [union, date] };
   }
 
   /** A declared model: its class in a model, its params twin in a param. */
@@ -285,13 +327,17 @@ export class PythonAnnotationService {
     );
   }
 
-  /** An object: its nested class, or `Dict[str, T]` for a map. */
+  /**
+   * An object: its nested class, or `Dict[str, T]` for a map. One holding a date is refused on every
+   * side, as a declared model's params twin is: no pinned SDK shows a date below a top-level field.
+   */
   private toObjectAnnotation(
     type: IObjectTypeReference,
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
-    if (type.composedModels.length > 0 || type.unmergedTypes.length > 0) {
-      return this.refuse(scope, 'an inline composition');
+    const refusal = this.findObjectRefusal(type);
+    if (refusal !== null) {
+      return this.refuse(scope, refusal);
     }
     const hasProperties = type.properties.length > 0;
     if (!hasProperties && type.additionalProperties !== null) {
@@ -308,6 +354,20 @@ export class PythonAnnotationService {
       this.pythonNamingService.toNestedTypeName(type.nestedName),
       scope,
     );
+  }
+
+  /**
+   * Says why an object is refused before its shape is read: an inline composition, or a date it
+   * holds (see `toObjectAnnotation`).
+   *
+   * @param type - the object.
+   * @returns the reason, or `null` when neither applies.
+   */
+  private findObjectRefusal(type: IObjectTypeReference): string | null {
+    if (type.composedModels.length > 0 || type.unmergedTypes.length > 0) {
+      return 'an inline composition';
+    }
+    return this.holdsDate(type) ? 'a string of the date format' : null;
   }
 
   /**
@@ -334,22 +394,17 @@ export class PythonAnnotationService {
   ): IPythonAnnotation {
     return type.isAutoFilled
       ? this.refuse(scope, 'an x-stainless-const value')
-      : this.toLiteralAnnotation([type.value]);
+      : toLiteralAnnotation([type.value]);
   }
 
-  /** `Literal[...]` of the values, each as a Python literal. */
-  private toLiteralAnnotation(values: ReadonlyArray<string | number | boolean>): IPythonAnnotation {
-    const literals = values.map((value) => {
-      if (typeof value === 'boolean') {
-        return value ? 'True' : 'False';
-      }
-      return typeof value === 'string' ? JSON.stringify(value) : String(value);
-    });
-    return { text: `Literal[${literals.join(', ')}]`, imports: [pythonImports.literal] };
-  }
-
-  /** A union: `Union[...]`, annotated with its discriminator in a model. */
+  /**
+   * A union: `Union[...]`, annotated with its discriminator in a model. One holding a date is refused
+   * on every side, as an object holding one is (`toObjectAnnotation`; task 477 review round 2, U1).
+   */
   private toUnionAnnotation(type: IUnionTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    if (this.holdsDate(type)) {
+      return this.refuse(scope, 'a string of the date format');
+    }
     const variants = type.variants
       .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
       .map((variant) => this.toAnnotation(variant.type, scope));
