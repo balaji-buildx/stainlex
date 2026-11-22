@@ -1,6 +1,5 @@
 import {
   HttpMethod,
-  type IClientModel,
   type IEnvironmentModel,
   type IMethodModel,
   type IModelDefinition,
@@ -56,16 +55,6 @@ export const requireHttpMethodConstant = (method: IMethodModel): string => {
  */
 export const listWrittenResources = (resources: readonly IResourceModel[]): IResourceModel[] =>
   resources.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
-
-/**
- * The environments the Go target writes a `WithEnvironment<Name>` function for: those whose URL
- * holds no `{variable}`, as no pin shows how the variable is filled, in config order.
- *
- * @param client - the SDK model's client.
- * @returns the written environments.
- */
-export const listWrittenEnvironments = (client: IClientModel): IEnvironmentModel[] =>
-  client.environments.filter(({ baseUrl }) => !baseUrl.includes('{'));
 
 /**
  * Whether the Go target writes an environment's function: one whose URL holds no `{variable}`, as

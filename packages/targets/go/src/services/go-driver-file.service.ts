@@ -1,6 +1,6 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
-import { listWrittenEnvironments } from '../constants/go-written-scope.constant.js';
+import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -120,7 +120,7 @@ export class GoDriverFileService {
    */
   private buildEnvironmentCase(context: IGoTypeContext): string[] {
     const { client } = context.model;
-    const environments = listWrittenEnvironments(client);
+    const environments = client.environments.filter(isWrittenEnvironment);
     const isDeclared = client.options.some(({ name }) => name === environmentOptionName);
     if (environments.length === 0 || isDeclared) {
       return [];
