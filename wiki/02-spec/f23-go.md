@@ -333,7 +333,7 @@ What v2 refuses (`Unsupported/NotYetWritten`):
 - undiscriminated unions, unions with a primitive variant, and unions used in requests;
 - a params form with enums, unions or constants (*2026-11-16:* 449 writes all but unions, [part 6](../03-stainless-reference/go-output-observed-v1-6.md));
 - non-string or digit-leading constants;
-- arrays of enums or of inline unions;
+- arrays of enums or of inline unions (*2026-11-22:* 450-E writes open enums as an alias plus constants, a required field of one and a header list of one, [part 6](../03-stainless-reference/go-output-observed-v1-6.md));
 - an enum or union as a whole method response.
 
 The 447 review's minors are done:

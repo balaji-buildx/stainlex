@@ -26,7 +26,10 @@ import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
+import { ParamHeaderService } from './services/param-header.service.js';
 import { SharedFileService } from './services/shared-file.service.js';
+import { PaginationFileService } from './services/pagination-file.service.js';
+import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
 import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
@@ -55,6 +58,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
     constantFileService,
     goClientFileService,
     goRuntimeFilesService,
+    paginationSchemeService,
   } = shared;
   const resourceFileServices = createResourceFileServices(shared);
   const { sharedFileService, nameCollisionService } = createSharedFileServices(
@@ -69,6 +73,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       v1TypeService,
       responseTypeService,
       paramTypeService,
+      paginationSchemeService,
       nameCollisionService,
       sharedFileService,
       goNamingService,
@@ -83,6 +88,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       surfaceSelectionService,
     }),
     goClientFileService,
+    paginationFileService: shared.paginationFileService,
     ...resourceFileServices,
     sharedFileService,
     constantFileService,
@@ -114,13 +120,22 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const goSourceRenderer = new GoSourceRenderer(goSourceService);
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
+  const paginationSchemeService = new PaginationSchemeService(
+    goNamingService,
+    goTypeService,
+    responseTypeService,
+  );
   const responseStructService = new ResponseStructService(
     responseTypeService,
     goTypeService,
     unionService,
     goSourceService,
   );
-  const paramTypeService = new ParamTypeService(responseTypeService, goTypeService);
+  const paramTypeService = new ParamTypeService(
+    responseTypeService,
+    goTypeService,
+    new ParamHeaderService(responseTypeService, goTypeService),
+  );
   const paramStructService = new ParamStructService({
     paramTypeService,
     responseTypeService,
@@ -133,6 +148,51 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     unionService,
     responseStructService,
     paramStructService,
+    ...createFileWriterServices({
+      goNamingService,
+      goTypeService,
+      goSourceService,
+      goSourceRenderer,
+      responseTypeService,
+    }),
+  };
+  return {
+    goNamingService,
+    goTypeService,
+    goSourceService,
+    goSourceRenderer,
+    v1TypeService: new V1TypeService(goNamingService, goTypeService),
+    responseTypeService,
+    paramTypeService,
+    paginationSchemeService,
+    paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
+    ...writers,
+  };
+}
+
+/**
+ * Builds the shared services that write whole files: the constants file, the client file and the
+ * runtime files.
+ *
+ * @param services - the shared namer, type mappers and source services the writers use.
+ * @returns the three file writers.
+ */
+function createFileWriterServices(
+  services: Pick<
+    IGoSharedServices,
+    | 'goNamingService'
+    | 'goTypeService'
+    | 'goSourceService'
+    | 'goSourceRenderer'
+    | 'responseTypeService'
+  >,
+): Pick<
+  IGoSharedServices,
+  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+> {
+  const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
+    services;
+  return {
     constantFileService: new ConstantFileService(
       goSourceService,
       goTypeService,
@@ -145,16 +205,6 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
       new GoClientOptionsService(goNamingService),
     ),
     goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
-  };
-  return {
-    goNamingService,
-    goTypeService,
-    goSourceService,
-    goSourceRenderer,
-    v1TypeService: new V1TypeService(goNamingService, goTypeService),
-    responseTypeService,
-    paramTypeService,
-    ...writers,
   };
 }
 
@@ -170,7 +220,11 @@ function createSharedFileServices(
   shared: IGoSharedServices,
   goResourceFileService: GoResourceFileService,
 ): Pick<IGoShapeFinderParts, 'sharedFileService' | 'nameCollisionService'> {
-  const sharedFileService = new SharedFileService(goResourceFileService, shared.goSourceService);
+  const sharedFileService = new SharedFileService(
+    goResourceFileService,
+    shared.goSourceService,
+    shared.goTypeService,
+  );
   return {
     sharedFileService,
     nameCollisionService: new NameCollisionService({ ...shared, sharedFileService }),
@@ -196,13 +250,15 @@ function createResourceFileServices(
     paramStructService,
     unionService,
     responseStructService,
+    paginationSchemeService,
   } = shared;
-  const goServiceRenderer = new GoServiceRenderer(
+  const goServiceRenderer = new GoServiceRenderer({
     goNamingService,
     responseTypeService,
     v1TypeService,
     goSourceService,
-  );
+    paginationSchemeService,
+  });
   const v1UnionService = new V1UnionService(goSourceService);
   return {
     goResourceFileService: new GoResourceFileService({

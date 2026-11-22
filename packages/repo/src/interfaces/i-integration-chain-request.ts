@@ -1,3 +1,5 @@
+import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
+
 /**
  * What carrying one clone's generated commits onto its integrated branch needs (F37 merge chain).
  */
@@ -14,4 +16,9 @@ export interface IIntegrationChainRequest {
   readonly isPushing: boolean;
   /** `--resume`: a conflict review that is still open fails the run instead of pausing it. */
   readonly isResuming: boolean;
+  /**
+   * The target's type check, which every pick passes before it lands (F37 post-merge vetting);
+   * core binds it to the run's SDK model.
+   */
+  readonly treeCheck: IIntegratedTreeCheck;
 }

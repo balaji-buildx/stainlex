@@ -44,6 +44,8 @@ export function createBuildPipeline(
         runner: parts.childProcessService,
         targetBuildService: targetBuildWiring.targetBuildService,
         shippedTargets: writers.map((writer) => writer.target),
+        writers,
+        checkCommandRunnerService: targetBuildWiring.checkCommandRunnerService,
         generatorVersion,
       }),
     },

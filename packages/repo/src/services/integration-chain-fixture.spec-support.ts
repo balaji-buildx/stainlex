@@ -8,7 +8,9 @@ import { expect } from 'vitest';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 
 import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
+import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
 import { ConflictResolutionService } from './conflict-resolution.service.js';
 import { ConflictReviewService } from './conflict-review.service.js';
@@ -83,6 +85,21 @@ export function commitOn(
 }
 
 /**
+ * A type check every tree passes, so post-merge vetting lands each merged pick (task 570-V).
+ */
+export class PassingTreeCheck implements IIntegratedTreeCheck {
+  /** {@inheritDoc IIntegratedTreeCheck.check} */
+  check(): Promise<IIntegratedTreeCheckOutcome> {
+    return Promise.resolve({
+      isPassed: true,
+      command: 'tsc --noEmit',
+      outputExcerpt: '',
+      flaggedPaths: [],
+    });
+  }
+}
+
+/**
  * The invariant of a run that stops (a crash, Ctrl-C, a CI timeout) after the resume fast-forwarded
  * the integrated branch and picked the queue, and before the review was checked or closed.
  */
@@ -139,6 +156,7 @@ export function chainRequest(
     committedGenerated: null,
     isPushing: true,
     isResuming: false,
+    treeCheck: new PassingTreeCheck(),
     ...overrides,
   };
 }

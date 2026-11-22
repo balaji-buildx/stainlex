@@ -128,6 +128,56 @@ export class ResponseStructService {
   }
 
   /**
+   * Writes a declared open enum model: an alias of `string`, then a `const` block of its values,
+   * each deprecated one under its `Deprecated:` comment; no `Any of` line, as A has none.
+   *
+   * @param definition - a declared open enum model v2 writes.
+   * @param context - the SDK model and its naming.
+   * @returns the declarations.
+   * @throws UnwritableSdkModelException when v2 does not write it (a missed shape).
+   */
+  renderOpenEnumModel(definition: IModelDefinition, context: IGoTypeContext): string {
+    const { name, description } = definition;
+    const enumType = this.goTypeService.toOpenEnum(definition, context);
+    const names =
+      enumType === null ? null : this.goTypeService.toEnumConstantNames(enumType, name, context);
+    if (enumType === null || names === null) {
+      throw new UnwritableSdkModelException(goTarget, `enum ${name}`, 'its values');
+    }
+    return [
+      ...(description === null ? [] : this.goSourceService.wrapComment(description, '')),
+      `type ${name} = string`,
+      '',
+      'const (',
+      ...this.goSourceService.renderStructFields(
+        enumType.members.map((member, index) => ({
+          description: this.toDeprecationComment(member.deprecation),
+          cells: [names[index] ?? '', name, `= ${JSON.stringify(String(member.value))}`],
+        })),
+      ),
+      ')',
+    ].join('\n');
+  }
+
+  /**
+   * Lists the names a declared open enum model declares in the root package: its alias and its
+   * constants.
+   *
+   * @param definition - a declared open enum model v2 writes.
+   * @param context - the SDK model and its naming.
+   * @param source - what declares it, for the description.
+   * @returns the names.
+   */
+  listOpenEnumNames(
+    definition: IModelDefinition,
+    context: IGoTypeContext,
+    source: string,
+  ): IGoDeclaredName[] {
+    const enumType = this.goTypeService.toOpenEnum(definition, context);
+    return enumType === null ? [] : this.listEnumNames(definition.name, enumType, context, source);
+  }
+
+  /**
    * Lists the names a declared object model's response struct declares, for the name-clash check:
    * its type in the root package; its fields, `JSON`, `RawJSON`, `UnmarshalJSON` and (when requests
    * use it too) `ToParam` on the type; the `JSON` metadata struct's fields, one per field plus
@@ -155,21 +205,19 @@ export class ResponseStructService {
         name: member,
         source,
       })),
-      ...properties.flatMap(({ type, wireName }) =>
-        this.listInlineTypeNames(type, name, wireName, context),
-      ),
+      ...properties.flatMap((property) => this.listInlineTypeNames(property, name, context)),
     ];
   }
 
   /** The names a field's written inline enum or union declares. */
   private listInlineTypeNames(
-    type: TypeReference,
+    property: IPropertyModel,
     ownerName: string,
-    wireName: string,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
+    const { type, wireName } = property;
     const isWritten =
-      this.responseTypeService.toResponseFieldType(type, ownerName, wireName, context) !== null;
+      this.responseTypeService.toResponseFieldType(property, ownerName, context) !== null;
     const inlineName = `${ownerName}${this.toFieldName(wireName, context)}`;
     const source = `model ${ownerName} property ${wireName}`;
     if (isWritten && type.kind === TypeReferenceKind.enum) {
@@ -219,11 +267,12 @@ export class ResponseStructService {
       kind === GoModelKind.object &&
       definition.wireUse !== ModelWireUse.request &&
       listResponseProperties(definition.properties).some(
-        ({ type: fieldType, wireName }) =>
+        (property) =>
           this.responseTypeService
-            .toResponseFieldType(fieldType, definition.name, wireName, context)
+            .toResponseFieldType(property, definition.name, context)
             ?.startsWith(constantPrefix) === true ||
-          (fieldType.kind === TypeReferenceKind.union && this.hasConstantField(fieldType, context)),
+          (property.type.kind === TypeReferenceKind.union &&
+            this.hasConstantField(property.type, context)),
       )
     );
   }
@@ -307,6 +356,11 @@ export class ResponseStructService {
     ].join('\n');
   }
 
+  /** A deprecated constant's comment, `Deprecated:` and its message (A:message.go:4054@80df704). */
+  private toDeprecationComment(deprecation: string | null): string | null {
+    return deprecation === null ? null : `Deprecated: ${deprecation}`;
+  }
+
   /** A response field: its name, type and tags, and its doc with an enum's values. */
   private toResponseField(
     property: IPropertyModel,
@@ -314,7 +368,7 @@ export class ResponseStructService {
     context: IGoTypeContext,
   ): IGoStructField {
     const { type, wireName } = property;
-    const goType = this.responseTypeService.toResponseFieldType(type, ownerName, wireName, context);
+    const goType = this.responseTypeService.toResponseFieldType(property, ownerName, context);
     if (goType === null) {
       throw new UnwritableSdkModelException(goTarget, `property ${wireName}`, 'its type');
     }

@@ -8,9 +8,8 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { type IUnwritableShape, typeNameCategory, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { typeNameCategory } from '../constants/type-name-category.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 

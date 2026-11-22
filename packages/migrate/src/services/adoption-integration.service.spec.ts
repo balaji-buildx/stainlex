@@ -514,6 +514,7 @@ describe('AdoptionIntegrationService', () => {
       expect(integration.conflict).toEqual({
         previousGenerated: g0,
         conflictingCommit: integration.adoptedGenerated,
+        isMergeVetFailure: false,
         conflictingPaths: ['README.md'],
       });
       expect(git(clonePath, 'rev-parse', 'next')).toBe(n0);

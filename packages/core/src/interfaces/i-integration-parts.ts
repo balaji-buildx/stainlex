@@ -5,6 +5,7 @@ import type {
   ProductionCloneService,
 } from '@stainlex/repo';
 
+import type { IntegratedTreeCheckService } from '../services/integrated-tree-check.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
 
 /**
@@ -24,6 +25,8 @@ export interface IIntegrationParts {
    * none is given.
    */
   createIntegrationChainService: (reviewHost?: IReviewRequestHost) => IntegrationChainService;
+  /** Type-checks each merged pick before it lands, bound to the run's SDK model (570-V). */
+  integratedTreeCheckService: IntegratedTreeCheckService;
   /** The registered writers' targets: only these are built, so only these need a clone. */
   shippedTargets: readonly string[];
   /** The generator's version, recorded in each generated commit. */

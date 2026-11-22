@@ -261,6 +261,29 @@ describe('shared/shared.go on v2 (M5b task 451)', () => {
     ]);
   });
 
+  it('refuses a shared open enum, naming the shape', async () => {
+    const tierSchema = [
+      '    Tier:',
+      '      anyOf:',
+      '        - { type: string }',
+      '        - { type: string, enum: [free, pro], x-stainless-nominal: false }',
+      '    Tag:',
+      '',
+    ].join('\n');
+    const model = await buildSharedModel(
+      root,
+      sharedConfig.replace(
+        '      account: Account\n',
+        '      account: Account\n      tier: Tier\n',
+      ),
+      sharedSpec.replace('    Tag:\n', tierSchema),
+    );
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      expect.stringMatching(/^model Tier: a shared open enum \(no pin in A@80df704 or H@8dd4897/),
+    ]);
+  });
+
   it('refuses a union that has a shared model as a variant, naming it', async () => {
     const model = await buildSharedModel(root, unionConfig, unionSpec);
 
