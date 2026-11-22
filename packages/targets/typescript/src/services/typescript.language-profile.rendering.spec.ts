@@ -97,12 +97,14 @@ describe('TypeScriptLanguageProfile rendering members', () => {
 
   it('renders the Types entries of api.md, and none for no type', () => {
     expect(
-      languageProfile.renderApiMdTypes('src/resources/accounts.ts', ['Account', 'Page']),
+      languageProfile.renderApiMdTypes('src/resources/accounts.ts', ['Account', 'Page'], acmeModel),
     ).toEqual([
       '- <code><a href="./src/resources/accounts.ts">Account</a></code>',
       '- <code><a href="./src/resources/accounts.ts">Page</a></code>',
     ]);
-    expect(languageProfile.renderApiMdTypes('src/resources/accounts.ts', [])).toEqual([]);
+    expect(languageProfile.renderApiMdTypes('src/resources/accounts.ts', [], acmeModel)).toEqual(
+      [],
+    );
   });
 
   it('renders the method entries of api.md as they are written today', () => {

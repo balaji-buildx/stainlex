@@ -2,6 +2,7 @@ import type { IProcessRunner } from '@stainlex/writer-kit';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RemoteBranchRewoundException } from '../exceptions/remote-branch-rewound.exception.js';
+import type { IBranchCommit } from '../interfaces/i-branch-commit.js';
 import type { IBranchTip } from '../interfaces/i-branch-tip.js';
 import type { IBranchUpdate } from '../interfaces/i-branch-update.js';
 import type { ICommitTrailerValue } from '../interfaces/i-commit-trailer-value.js';
@@ -255,6 +256,45 @@ export class GitBranchService {
       ]);
     const [all, firstParent] = await Promise.all([count([]), count(['--first-parent'])]);
     return all === firstParent;
+  }
+
+  /**
+   * Lists the commits one revision holds that another does not, merges included.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param tip - the revision whose commits are listed, such as the release branch's tip.
+   * @param excluded - the revision whose history is left out, such as `next`'s tip.
+   * @returns each commit with its parents and subject, newest first in git's order; empty when
+   *   `excluded` contains `tip`.
+   * @throws GitCommandFailedException when git cannot run, either is not a commit, or the list is
+   *   longer than the kept output: a cut list would hide commits.
+   */
+  async listCommitsMissingFrom(
+    repositoryPath: string,
+    tip: string,
+    excluded: string,
+  ): Promise<readonly IBranchCommit[]> {
+    const gitArguments = ['log', '--format=%H%x09%P%x09%s', tip, `^${excluded}`, '--'];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    if (outcome.isOutputCut) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        gitArguments,
+        'it listed too many commits',
+      );
+    }
+    return outcome.stdout
+      .split(/\r?\n/)
+      .filter((line) => line !== '')
+      .map((line) => {
+        const [commit = '', parents = '', ...subject] = line.split('\t');
+        return {
+          commit,
+          parents: parents.split(' ').filter((hash) => hash !== ''),
+          subject: subject.join('\t'),
+        };
+      });
   }
 
   /**

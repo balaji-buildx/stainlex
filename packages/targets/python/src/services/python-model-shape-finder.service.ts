@@ -15,6 +15,7 @@ import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.consta
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
+import type { ITypesModuleOwner } from '../interfaces/i-types-module-owner.js';
 import type { ModelFileService } from './model-file.service.js';
 
 /**
@@ -44,13 +45,18 @@ export class PythonModelShapeFinder {
    * writer would throw on (task 409).
    *
    * @param model - the SDK model.
-   * @returns the shapes, in model order.
+   * @remarks
+   * The models are listed before they are keyed by name (`mapModelsByName` keeps one per name), so
+   * two models a `python` `type_name` gives one name, or a rename onto a name another model has
+   * (task 479), are refused through `a module name another model has`, not dropped.
+   * @returns the shapes, in model order, then those of a module beside a types package of its name
+   *   (`findTypesPackageShapes`).
    */
   findShapes(model: ISdkModel): IUnwritableShape[] {
     const modelsByName = this.modelFileService.mapModelsByName(model);
-    const models = [...modelsByName.values()];
+    const models = this.typesFileParts.pythonLayoutService.listWrittenModels(model);
     const aliasModuleNames = this.listResponseAliasModuleNames(model);
-    return models.flatMap((definition, index) => {
+    const modelShapes = models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
         description: `model ${definition.name}`,
         specPointer: definition.specPointer,
@@ -78,6 +84,102 @@ export class PythonModelShapeFinder {
           : []),
       ];
     });
+    return [...modelShapes, ...this.findTypesPackageShapes(model, models)];
+  }
+
+  /**
+   * Refuses each model or method one of whose `types/` modules is named like a package beside it:
+   * `types/beta.py` beside `types/beta/`, which a sub-resource's types are written in (task 475),
+   * would be shadowed by the package, so `from .beta import Beta` fails at import. None of A, I, O, L
+   * or P has a module beside a package of its name (their whole `types/` trees, at their pins), so it
+   * is refused, not laid out some other way (tasks 475 and 476 fix round 3, N-3). The packages are
+   * the directories the modules themselves are written in, so only a package that is written counts.
+   *
+   * @param model - the SDK model.
+   * @param models - the written models.
+   * @returns one shape per model, then per method, in model then resource and method order.
+   */
+  private findTypesPackageShapes(
+    model: ISdkModel,
+    models: readonly IModelDefinition[],
+  ): IUnwritableShape[] {
+    const owners = [
+      ...models.map((definition) => this.toModelModuleOwner(definition)),
+      ...this.listMethodModuleOwners(model),
+    ];
+    const packages = new Set(
+      owners.flatMap(({ modulePaths }) =>
+        modulePaths.flatMap((modulePath) =>
+          modulePath.slice(2).map((_, depth) => modulePath.slice(0, depth + 2).join('.')),
+        ),
+      ),
+    );
+    return owners
+      .filter(({ modulePaths }) =>
+        modulePaths.some((modulePath) => packages.has(modulePath.join('.'))),
+      )
+      .map(({ subject }) =>
+        toNotYetWrittenShape(
+          subject,
+          'a module named like the types package beside it, which no pinned Python SDK shows',
+        ),
+      );
+  }
+
+  /** A model's modules: its response form unless only requests use it, its params twin unless only responses do. */
+  private toModelModuleOwner(definition: IModelDefinition): ITypesModuleOwner {
+    const { pythonLayoutService } = this.typesFileParts;
+    const isShared = definition.resourcePath[0] === sharedResourceName;
+    return {
+      subject: {
+        description: `model ${definition.name}`,
+        specPointer: definition.specPointer,
+        configKeyPath: null,
+      },
+      modulePaths: [
+        ...(definition.wireUse === ModelWireUse.request
+          ? []
+          : [pythonLayoutService.toModelModulePath(definition)]),
+        ...(definition.wireUse === ModelWireUse.response || isShared
+          ? []
+          : [pythonLayoutService.toParamTwinModulePath(definition)]),
+      ],
+    };
+  }
+
+  /** Each written method's modules: its params module and its response alias, when it has them. */
+  private listMethodModuleOwners(model: ISdkModel): ITypesModuleOwner[] {
+    const { pythonLayoutService } = this.typesFileParts;
+    return pythonLayoutService
+      .listWrittenResources(model)
+      .flatMap(({ resource, names, typesDirectory }) =>
+        pythonLayoutService
+          .listWrittenMethods(resource.methods)
+          .filter(({ aliasOf }) => aliasOf === null)
+          .map((method) => {
+            const aliasName = findResponseAliasName(method);
+            return {
+              subject: {
+                description: `method ${[...names, method.name].join('.')}`,
+                specPointer: method.specPointer,
+                configKeyPath: null,
+              },
+              modulePaths: [
+                ...(method.paramsTypeName === null
+                  ? []
+                  : [
+                      pythonLayoutService.toMethodParamsModulePath(
+                        typesDirectory,
+                        method.paramsTypeName,
+                      ),
+                    ]),
+                ...(aliasName === null
+                  ? []
+                  : [pythonLayoutService.toMethodResponseModulePath(typesDirectory, aliasName)]),
+              ],
+            };
+          }),
+      );
   }
 
   /**

@@ -26,6 +26,11 @@ export interface IModelDefinition {
    * the config.
    */
   resourcePath: readonly string[];
+  /**
+   * Whether the resource that declares it sets `standalone_api: true`, copied from the resource as
+   * {@link resourcePath} is, so a target writer can place the model without walking the resource tree.
+   */
+  isStandaloneApi: boolean;
   /** The schema's properties, in the order the spec lists them, with its `allOf` merged in. */
   properties: readonly IPropertyModel[];
   /**

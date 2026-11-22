@@ -79,6 +79,13 @@ export class PythonWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
+    return this.inspectWritten(
+      this.parts.pythonNamingOverrideService.applyTypeNameOverrides(model),
+    );
+  }
+
+  /** Inspects the model the writer writes: the one a `python` `type_name` has renamed. */
+  private inspectWritten(model: ISdkModel): ITargetInspection {
     const inspection = this.parts.pythonUnwritableShapeFinder.inspect(model);
     if (inspection.shapes.length > 0) {
       return inspection;
@@ -90,14 +97,16 @@ export class PythonWriter implements ITargetWriter {
   /**
    * Writes the SDK's files.
    *
-   * @param model - the SDK model, with no shape `inspect` lists.
+   * @param sdkModel - the SDK model, with no shape `inspect` lists; the writer writes it with the
+   *   declared models a `python` `type_name` renames renamed.
    * @param context - the generator version, stamped into every generated file's header.
    * @returns the files, formatted.
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape `inspect`
    *   lists, which core never writes.
    */
-  async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const [unwritableShape] = this.inspect(model).shapes;
+  async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    const model = this.parts.pythonNamingOverrideService.applyTypeNameOverrides(sdkModel);
+    const [unwritableShape] = this.inspectWritten(model).shapes;
     if (unwritableShape !== undefined) {
       throw new UnwritableSdkModelException(
         pythonTarget,
@@ -185,6 +194,7 @@ export class PythonWriter implements ITargetWriter {
     } = this.parts;
     const webhookResources = pythonLayoutService.listWebhookResources(model);
     const resources = pythonLayoutService.listWrittenResources(model);
+    const topLevelResources = resources.filter(({ names }) => names.length === 1);
     const modelsByName = modelFileService.mapModelsByName(model);
     const typeModules = [
       ...modelFileService.buildModelModules(model),
@@ -196,15 +206,18 @@ export class PythonWriter implements ITargetWriter {
     ];
     const paginationFile = paginationFileService.buildPaginationFile(model);
     return [
-      clientFileService.buildClientFile(model, resources),
+      clientFileService.buildClientFile(model, topLevelResources),
       ...packageFileService.buildPackageFiles(model),
       ...resources.map((location) =>
         resourceFileService.buildResourceFile(model, location, modelsByName),
       ),
+      ...resources
+        .filter(({ subresources }) => subresources.length > 0)
+        .map((location) => resourceFileService.buildResourcePackageIndex(model, location)),
       ...webhookResources.map((location) => webhookFileService.buildWebhooksFile(model, location)),
       {
         path: pythonLayoutService.toModuleFilePath(model, ['resources', '__init__']),
-        content: resourceFileService.buildResourcesIndex(model, resources),
+        content: resourceFileService.buildResourcesIndex(model, topLevelResources),
       },
       ...typeModules.map(({ modulePath, content }) => ({
         path: pythonLayoutService.toModuleFilePath(model, modulePath),

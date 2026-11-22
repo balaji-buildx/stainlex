@@ -29,6 +29,7 @@ const configModule: IConfigModule = createConfigModule(
 const { migrationClassificationService, migrationReportService } = createMigrateModule(
   configModule,
   exportCheckParts,
+  { now: (): Date => new Date(0) },
 );
 const { diagnosticSuppressionService } = createDiagnosticsModule();
 

@@ -5,13 +5,15 @@ import {
   ModelWireUse,
   type TypeReference,
 } from '@stainlex/sdk-model';
-import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toNamingOverrideRefusals } from '../constants/naming-override-refusals.constant.js';
 import { findResponseAliasName } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
@@ -37,8 +39,9 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   `from __future__` line (`H types/workspace_search_response.py:1-10@9be4f05`), task 436.
  *
  * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
- * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
- * overrides apply.
+ * through `allOf`, a model with a map of additional properties, and a model whose `python`
+ * `x-stainless-naming` override is not a writable `type_name` (`toNamingOverrideRefusals`, task 479).
+ * A `type_name` is applied before this service sees the model (`PythonNamingOverrideService`).
  */
 export class ModelFileService {
   /**
@@ -93,15 +96,15 @@ export class ModelFileService {
    * @returns the modules, unformatted and without headers.
    */
   buildResponseModules(
-    resources: readonly IWrittenResource[],
+    resources: readonly IPythonResourceLocation[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IPythonTypeModule[] {
-    return resources
-      .flatMap(({ resource }) =>
-        this.parts.pythonLayoutService.listWrittenMethods(resource.methods),
-      )
-      .filter(({ aliasOf }) => aliasOf === null)
-      .flatMap((method) => this.buildResponseModule(method, modelsByName) ?? []);
+    return resources.flatMap(({ resource, typesDirectory }) =>
+      this.parts.pythonLayoutService
+        .listWrittenMethods(resource.methods)
+        .filter(({ aliasOf }) => aliasOf === null)
+        .flatMap((method) => this.buildResponseModule(method, typesDirectory, modelsByName) ?? []),
+    );
   }
 
   /**
@@ -109,6 +112,7 @@ export class ModelFileService {
    * the response side writes.
    *
    * @param method - the method.
+   * @param typesDirectory - the `types/` package of the method's resource.
    * @param modelsByName - the written models.
    * @returns the module, or `null` when the response is not read as an alias.
    * @throws UnwritableSdkModelException for an alias of inline objects, or a type the annotation
@@ -116,6 +120,7 @@ export class ModelFileService {
    */
   buildResponseModule(
     method: IMethodModel,
+    typesDirectory: readonly string[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
   ): IPythonTypeModule | null {
     const name = findResponseAliasName(method);
@@ -130,7 +135,7 @@ export class ModelFileService {
     };
     return this.parts.typesModuleService.assembleModule({
       ...this.toAliasBody(method.responseType, name, scope),
-      modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(name),
+      modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(typesDirectory, name),
       hasFutureAnnotations: false,
     });
   }
@@ -272,7 +277,7 @@ export class ModelFileService {
         reason: 'a composition',
       },
       { isRefused: definition.additionalProperties !== null, reason: 'additional properties' },
-      { isRefused: definition.namingOverrides.length > 0, reason: 'naming overrides' },
+      ...toNamingOverrideRefusals(definition),
     ];
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {

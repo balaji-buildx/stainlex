@@ -133,18 +133,14 @@ export class GoShapeFinderService {
   private listClientShapes(model: ISdkModel, surface: GoSurface): IUnwritableShape[] {
     const { client } = model;
     const [firstEnvironment] = client.environments;
+    const namingContext = { casing: model.casing, surface };
     return [
       ...listWrittenMethods(client.methods).map((method) =>
         this.toShape(`client method ${method.name}`, method.specPointer, null),
       ),
       ...client.options
         .filter(({ name }) =>
-          isGoOptionNameTaken(
-            this.parts.goNamingService.toExportedName(name, {
-              casing: model.casing,
-              surface,
-            }),
-          ),
+          isGoOptionNameTaken(this.parts.goNamingService.toExportedName(name, namingContext)),
         )
         .map(({ name }) =>
           this.toShape(
@@ -158,6 +154,9 @@ export class GoShapeFinderService {
         .map(({ name }) =>
           this.toShape(`client option ${name} of a non-string type`, null, 'client_settings.opts'),
         ),
+      ...this.parts.goNamingService
+        .listClientFunctionNameCollisions(client, namingContext)
+        .map(({ description, configKeyPath }) => this.toShape(description, null, configKeyPath)),
       ...client.securitySchemes
         .filter(
           ({ kind, name }) => kind !== SecuritySchemeKind.bearer || !this.isBound(model, name),
@@ -206,24 +205,22 @@ export class GoShapeFinderService {
       .map(({ what }) => this.toShape(`resource ${resource.name}: ${what}`, null, configKeyPath));
   }
 
-  /** One method's verb, streaming, pagination, response and parameters. */
+  /** One method's verb, streaming, pagination, response and parameters; a paged method's response is its page's. */
   private listMethodShapes(
     resource: IResourceModel,
     method: IMethodModel,
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `method ${resource.name}.${method.name}`;
+    const isResponseRefused =
+      method.pagination === null && this.toMethodResultType(method, typeContext) === undefined;
     const problems = [
       ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
       ...(method.streaming === null ? [] : ['streaming']),
-      ...(method.pagination === null ? [] : ['pagination']),
-      ...(this.toMethodResultType(method, typeContext) === undefined ? ['its response'] : []),
+      ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
+      ...(isResponseRefused ? ['its response'] : []),
       ...(method.bodyParameterName === null ? [] : ['a named whole body']),
-      ...method.parameters
-        .filter((parameter) => !isParameterFilledBySdk(parameter))
-        .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
-        .filter((parameter) => !this.isWrittenParameter(resource, method, parameter, typeContext))
-        .map(({ wireName, location }) => `${location} parameter ${wireName}`),
+      ...this.listUnwrittenParameters(resource, method, typeContext),
     ];
     return problems.map((problem) =>
       this.toShape(`${subject}: ${problem}`, method.specPointer, null),
@@ -241,13 +238,40 @@ export class GoShapeFinderService {
   }
 
   /**
-   * Whether the skeleton writes a parameter: a positional string path argument, or a JSON body
-   * field of a type the surface writes.
+   * The parameters a method's surface does not write: on v2 `ParamTypeService`'s rule (task 449),
+   * on v1 a positional string path argument or a JSON body field of a type v1 writes.
    */
-  private isWrittenParameter(
+  private listUnwrittenParameters(
     resource: IResourceModel,
     method: IMethodModel,
+    typeContext: IGoTypeContext,
+  ): string[] {
+    const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
+      resource.name,
+      method.name,
+      typeContext.namingContext,
+    );
+    if (typeContext.namingContext.surface === GoSurface.v2) {
+      return this.parts.paramTypeService.listUnwrittenMethodParams(
+        method,
+        paramsTypeName,
+        typeContext,
+      );
+    }
+    return method.parameters
+      .filter((parameter) => !isParameterFilledBySdk(parameter))
+      .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+      .filter(
+        (parameter) => !this.isWrittenV1Parameter(method, parameter, paramsTypeName, typeContext),
+      )
+      .map(({ wireName, location }) => `${location} parameter ${wireName}`);
+  }
+
+  /** Whether v1 writes a parameter: a positional string path argument, or a JSON body field. */
+  private isWrittenV1Parameter(
+    method: IMethodModel,
     parameter: IParameterModel,
+    paramsTypeName: string,
     typeContext: IGoTypeContext,
   ): boolean {
     if (parameter.isClientManaged) {
@@ -263,34 +287,13 @@ export class GoShapeFinderService {
       parameter.location === ParameterLocation.body &&
       method.requestEncoding === RequestEncoding.json &&
       !parameter.isPositional &&
-      this.isWrittenBodyFieldType(resource, method, parameter, typeContext)
+      this.parts.v1TypeService.toParamsFieldType(
+        parameter.type,
+        paramsTypeName,
+        parameter.name,
+        typeContext,
+      ) !== null
     );
-  }
-
-  /** Whether the surface writes a JSON body field's type: v1 through `V1TypeService`. */
-  private isWrittenBodyFieldType(
-    resource: IResourceModel,
-    method: IMethodModel,
-    parameter: IParameterModel,
-    typeContext: IGoTypeContext,
-  ): boolean {
-    const { namingContext } = typeContext;
-    if (namingContext.surface === GoSurface.v1) {
-      const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
-        resource.name,
-        method.name,
-        namingContext,
-      );
-      return (
-        this.parts.v1TypeService.toParamsFieldType(
-          parameter.type,
-          paramsTypeName,
-          parameter.name,
-          typeContext,
-        ) !== null
-      );
-    }
-    return this.parts.paramStructService.isWrittenParamFieldType(parameter.type, typeContext);
   }
 
   /** A model the writer declares: a plain object of written types in a written top-level resource. */
@@ -300,11 +303,8 @@ export class GoShapeFinderService {
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
-    const [resourceName, ...rest] = definition.resourcePath;
-    const isPlacedInWrittenResource =
-      rest.length === 0 && resources.some(({ name }) => name === resourceName);
     const problems = [
-      ...(isPlacedInWrittenResource ? [] : ['declared outside a written top-level resource']),
+      ...this.parts.sharedFileService.listPlacementProblems(definition, resources, typeContext),
       ...(typeContext.namingContext.surface === GoSurface.v1
         ? this.listUnwrittenV1ModelParts(definition, typeContext)
         : this.listUnwrittenV2ModelParts(definition, typeContext)),
@@ -316,17 +316,17 @@ export class GoShapeFinderService {
 
   /**
    * What v2 cannot write of a model (task 448): its response side (`ResponseTypeService`), and the
-   * params form of an object model requests use (`ParamStructService`).
+   * params form of an object model requests use (`ParamTypeService`).
    */
   private listUnwrittenV2ModelParts(
     definition: IModelDefinition,
     typeContext: IGoTypeContext,
   ): string[] {
-    const { responseTypeService, paramStructService } = this.parts;
+    const { responseTypeService, paramTypeService } = this.parts;
     const isParamFormRefused =
       definition.wireUse !== ModelWireUse.response &&
       responseTypeService.toModelKind(definition, typeContext) === GoModelKind.object &&
-      !paramStructService.isWrittenParamForm(definition, typeContext);
+      !paramTypeService.isWrittenParamForm(definition, typeContext);
     return [
       ...responseTypeService.listUnwrittenModelParts(definition, typeContext),
       ...(isParamFormRefused ? ['its params form'] : []),

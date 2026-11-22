@@ -138,11 +138,11 @@ function pinPageBase(syncClass: number, syncIter: number): ISurfacePinnedLine[] 
 }
 
 /**
- * isaacus-python v0.16.0 (`I`, `@12b6674`) against `test/fixtures/config/real/isaacus-dev-openapi`.
- * The three resources with sub-resources are refused, so the recorded reduction drops them, and
- * `enrichments` with them: its response imports `types/ilgs/v1/document.py`
- * (`I types/enrichment_response.py:6@12b6674`), which stainlex cannot write while `ilgs` is refused.
- * The pinned SDK is a Rye-vintage stock SDK without `_utils/_path.py`, which A and O carry.
+ * isaacus-python v0.16.0 (`I`, `@12b6674`) against `test/fixtures/config/real/isaacus-dev-openapi`,
+ * written whole since task 475 wrote sub-resources: no resource is dropped. Two modules keep the
+ * name `toSnakeCase` gives an acronym (`IDNumber`, `QACreateParams`), which I splits after the
+ * acronym; that is a naming gap, not a sub-resource one, listed in `moduleNameGaps`. The pinned SDK
+ * is a Rye-vintage stock SDK without `_utils/_path.py`, which A and O carry.
  */
 export const isaacusSurface: ISurfaceFixture = {
   name: 'isaacus',
@@ -150,45 +150,16 @@ export const isaacusSurface: ISurfaceFixture = {
   configPath: 'test/fixtures/config/real/isaacus-dev-openapi/stainless.yml',
   pythonTargetOverlay: null,
   packageName: 'isaacus',
-  droppedResources: ['classifications', 'extractions', 'ilgs', 'enrichments'],
-  removedModules: [
-    'resources/classifications/__init__.py',
-    'resources/classifications/classifications.py',
-    'resources/classifications/universal.py',
-    'resources/enrichments.py',
-    'resources/extractions/__init__.py',
-    'resources/extractions/extractions.py',
-    'resources/extractions/qa.py',
-    'types/classifications/__init__.py',
-    'types/classifications/universal/__init__.py',
-    'types/classifications/universal/universal_classification_response.py',
-    'types/classifications/universal/universal_create_params.py',
-    'types/enrichment_create_params.py',
-    'types/enrichment_response.py',
-    'types/extractions/__init__.py',
-    'types/extractions/qa/__init__.py',
-    'types/extractions/qa/answer_extraction_response.py',
-    'types/extractions/qa/qa_create_params.py',
-    'types/ilgs/__init__.py',
-    'types/ilgs/v1/__init__.py',
-    ...[
-      'crossreference',
-      'date',
-      'document',
-      'email',
-      'external_document',
-      'id_number',
-      'location',
-      'person',
-      'phone_number',
-      'quote',
-      'segment',
-      'span',
-      'term',
-      'website',
-    ].map((name) => `types/ilgs/v1/${name}.py`),
-  ],
+  droppedResources: [],
+  removedModules: [],
   runtimeVintageModules: ['_utils/_path.py'],
+  moduleNameGaps: [
+    {
+      pinned: 'types/extractions/qa/qa_create_params.py',
+      written: 'types/extractions/qa/qacreate_params.py',
+    },
+    { pinned: 'types/ilgs/v1/id_number.py', written: 'types/ilgs/v1/idnumber.py' },
+  ],
   checklist: [
     ...pinClientItems({
       name: 'Isaacus',
@@ -203,6 +174,20 @@ export const isaacusSurface: ISurfaceFixture = {
       lines: [
         ...pinResourceWrappers('embeddings', 'Embeddings', [29, 39, 122, 132]),
         ...pinResourceWrappers('rerankings', 'Rerankings', [29, 39, 140, 150]),
+        ...pinResourceWrappers(
+          'classifications/classifications',
+          'Classifications',
+          [25, 35, 50, 60],
+        ),
+        ...pinResourceWrappers('classifications/universal', 'Universal', [29, 39, 130, 140]),
+        ...pinResourceWrappers('extractions/extractions', 'Extractions', [25, 35, 50, 60]),
+        ...pinResourceWrappers('extractions/qa', 'QA', [29, 39, 129, 139]),
+        ...pin('resources/classifications/classifications.py', [
+          [21, 'def universal(self) -> UniversalResource:'],
+          [46, 'def universal(self) -> AsyncUniversalResource:'],
+          [74, 'def universal(self) -> UniversalResourceWithRawResponse:'],
+          [101, 'def universal(self) -> AsyncUniversalResourceWithStreamingResponse:'],
+        ]),
       ],
     },
     {
@@ -215,8 +200,8 @@ export const isaacusSurface: ISurfaceFixture = {
 
 /**
  * OneBusAway python-sdk v1.31.0 (`O`, `@b90fe1f`) against
- * `test/fixtures/config/real/OneBusAway-sdk-config`. Every resource is refused, and an SDK with no
- * method is not built (`NoHTTPMethodFound`), so no reduction is written.
+ * `test/fixtures/config/real/OneBusAway-sdk-config`. The client option `api_key` is refused, and
+ * every resource but the two `report_problem_with_*` ones (task 476), so no reduction is written.
  */
 export const oneBusAwaySurface: ISurfaceFixture = {
   name: 'onebusaway',
@@ -227,6 +212,7 @@ export const oneBusAwaySurface: ISurfaceFixture = {
   droppedResources: null,
   removedModules: [],
   runtimeVintageModules: [],
+  moduleNameGaps: [],
   checklist: [
     ...pinClientItems({
       name: 'OnebusawaySDK',
@@ -258,6 +244,7 @@ export const anthropicSurface: ISurfaceFixture = {
   droppedResources: null,
   removedModules: [],
   runtimeVintageModules: [],
+  moduleNameGaps: [],
   checklist: [
     ...pinClientItems({
       name: 'Anthropic',
@@ -298,14 +285,6 @@ export const surfaceFixtures: readonly ISurfaceFixture[] = [
  */
 export const refusalReasons: ReadonlyMap<string, string> = new Map([
   [
-    'sub-resources',
-    'not yet written: nested resources/<name>/ packages (I resources/classifications/universal.py:27@12b6674)',
-  ],
-  [
-    'a model declared by a sub-resource',
-    'not yet written: nested types/<name>/ packages (I types/classifications/universal/universal_classification_response.py:77@12b6674)',
-  ],
-  [
     'sent beside its scheme',
     'not yet written: a key both the scheme and send_as_query_param send (O _client.py:381-386@b90fe1f sends it once)',
   ],
@@ -314,8 +293,8 @@ export const refusalReasons: ReadonlyMap<string, string> = new Map([
     'not yet written: a generated response model (O resources/current_time.py:51,58@b90fe1f)',
   ],
   [
-    'a name that is no snake_case Python identifier',
-    'not yet written: the snake_case rename of a camelCase name (O resources/agency.py:45, resources/stops_for_location.py:48,94@b90fe1f)',
+    'a string of the date format',
+    'not yet written: a date param sent in ISO 8601 (O types/schedule_for_stop_retrieve_params.py:15, resources/schedule_for_stop.py:51@b90fe1f)',
   ],
   [
     'sent by the client',
@@ -330,8 +309,8 @@ export const refusalReasons: ReadonlyMap<string, string> = new Map([
     'not yet written: a params twin of a list of union items (A types/content_block_source_param.py:13@40155da)',
   ],
   [
-    'naming overrides',
-    'not yet written: a model renamed by the config (A types/__init__.py:121,143@40155da)',
+    'a header parameter',
+    're-owned on F22 (task 436): the one pinned instance, A betas, is a list renamed by x-stainless-param and joined with commas (A resources/models.py:77-80@40155da)',
   ],
   [
     'an object with no properties, or with properties and a map',

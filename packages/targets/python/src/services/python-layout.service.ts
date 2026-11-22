@@ -2,14 +2,22 @@ import {
   type ICasingModel,
   type IMethodModel,
   type IModelDefinition,
+  type IParameterModel,
+  ParameterLocation,
   type IResourceModel,
   type ISdkModel,
   sharedResourceName,
 } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
-import { isWebhookResource } from '../constants/webhook-method.constant.js';
+import {
+  isWebhookResource,
+  listWrittenWebhookMethods,
+} from '../constants/webhook-method.constant.js';
+import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
 /**
@@ -18,8 +26,9 @@ import type { PythonNamingService } from './python-naming.service.js';
  *
  * @remarks
  * The layout is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`,
- * topic 1): `src/<package_name>/`, one module per resource under `resources/`, one snake_case module
- * per model under `types/`. A resource class carries the `Resource` suffix of the stock output
+ * topic 1): `src/<package_name>/`, one module per resource under `resources/` (a package for one
+ * with sub-resources), one snake_case module per model under `types/` (a package per sub-resource
+ * whose types are not in `types/` itself). A resource class carries the `Resource` suffix of the stock output
  * (`I resources/embeddings.py:27@12b6674`, same in O; part 2, topic 6).
  */
 export class PythonLayoutService {
@@ -49,13 +58,33 @@ export class PythonLayoutService {
   }
 
   /**
-   * Lists the top-level resources the skeleton writes, with where each goes.
+   * Lists the resources the skeleton writes, with where each goes.
+   *
+   * @remarks
+   * - A resource with written sub-resources is a package, `resources/<name>/`, whose `<name>.py`
+   *   holds its classes beside one module per sub-resource (`I resources/classifications/
+   *   classifications.py`, `universal.py@12b6674`; `A resources/messages/messages.py`,
+   *   `batches.py@40155da`).
+   * - A resource with sub-resources but nothing to write in its whole tree is not written: I's
+   *   `ilgs` and its `v1`, which only declare models, have no resource module and no client property
+   *   (`I _client.py:34@12b6674`). A nested resource is written only when its tree has something to
+   *   write; a top-level resource without sub-resources is written as before.
    *
    * @param model - the SDK model.
-   * @returns the resources not excluded from Python and not webhooks resources, in config order.
+   * @returns the resources not excluded from Python and not webhooks resources, depth first, each
+   *   before its sub-resources, in config order.
    */
-  listWrittenResources(model: ISdkModel): IWrittenResource[] {
-    return this.locateResources(model, (resource) => !isWebhookResource(resource));
+  listWrittenResources(model: ISdkModel): IPythonResourceLocation[] {
+    const packageName = this.requirePackageName(model);
+    const topLevel = model.resources.filter(
+      (resource) =>
+        !resource.excludedTargets.includes(pythonTarget) &&
+        !isWebhookResource(resource) &&
+        (resource.subresources.length === 0 || this.hasWrittenMember(resource)),
+    );
+    return this.locateResources(topLevel, [], packageName, model.casing).flatMap((location) =>
+      this.flattenLocation(location),
+    );
   }
 
   /**
@@ -67,17 +96,12 @@ export class PythonLayoutService {
    * @returns the webhooks resources not excluded from Python, in config order.
    */
   listWebhookResources(model: ISdkModel): IWrittenResource[] {
-    return this.locateResources(model, isWebhookResource);
-  }
-
-  /** Locates the top-level resources Python does not exclude that the filter keeps. */
-  private locateResources(
-    model: ISdkModel,
-    isKept: (resource: IResourceModel) => boolean,
-  ): IWrittenResource[] {
     const packageName = this.requirePackageName(model);
     return model.resources
-      .filter((resource) => !resource.excludedTargets.includes(pythonTarget) && isKept(resource))
+      .filter(
+        (resource) =>
+          !resource.excludedTargets.includes(pythonTarget) && isWebhookResource(resource),
+      )
       .map((resource) => ({
         resource,
         names: [resource.name],
@@ -88,6 +112,100 @@ export class PythonLayoutService {
   }
 
   /**
+   * Locates resources and, recursively, the sub-resources that have something to write. `names`
+   * stays the config names (`IWrittenResource`); the client properties and the module and file paths
+   * take each segment's Python name (`toPythonName`), as O writes `trip-details` as
+   * `resources/trip_details.py` and `client.trip_details` (`O _client.py:299-300@b90fe1f`, task
+   * 476). A sub-resource segment is cased by the same rule, which no pinned SDK shows on a
+   * sub-resource (UNCONFIRMED).
+   */
+  private locateResources(
+    resources: readonly IResourceModel[],
+    parentNames: readonly string[],
+    packageName: string,
+    casing: ICasingModel,
+  ): IPythonResourceLocation[] {
+    return resources.map((resource) => {
+      const names = [...parentNames, resource.name];
+      const subresources = this.locateResources(
+        resource.subresources.filter(
+          (subresource) =>
+            !subresource.excludedTargets.includes(pythonTarget) &&
+            this.hasWrittenMember(subresource),
+        ),
+        names,
+        packageName,
+        casing,
+      );
+      const propertyPath = names.map(toPythonName);
+      const modulePath = [
+        'resources',
+        ...propertyPath,
+        ...(subresources.length > 0 ? propertyPath.slice(-1) : []),
+      ];
+      return {
+        resource,
+        names,
+        className: this.toResourceClassName(resource.name, casing),
+        propertyPath,
+        filePath: `src/${packageName}/${modulePath.join('/')}.py`,
+        modulePath,
+        typesDirectory: this.toTypesDirectory(names, resource.isStandaloneApi),
+        subresources,
+      };
+    });
+  }
+
+  /** A location, then its sub-resources' locations, depth first. */
+  private flattenLocation(location: IPythonResourceLocation): IPythonResourceLocation[] {
+    return [location, ...location.subresources.flatMap((child) => this.flattenLocation(child))];
+  }
+
+  /**
+   * Whether a resource's tree has anything to write: an HTTP, webhook-unwrap or WebSocket method
+   * Python does not exclude, on it or on a sub-resource it does not exclude. The webhook-unwrap and
+   * WebSocket methods count so a nested one is refused rather than dropped.
+   */
+  private hasWrittenMember(resource: IResourceModel): boolean {
+    const { webSocketMethod } = resource;
+    return (
+      this.listWrittenMethods(resource.methods).length > 0 ||
+      listWrittenWebhookMethods(resource).length > 0 ||
+      (webSocketMethod !== null && !webSocketMethod.excludedTargets.includes(pythonTarget)) ||
+      resource.subresources.some(
+        (subresource) =>
+          !subresource.excludedTargets.includes(pythonTarget) && this.hasWrittenMember(subresource),
+      )
+    );
+  }
+
+  /**
+   * Names the `types/` package of a resource's types.
+   *
+   * @remarks
+   * A top-level resource's types are in `types/` itself (`I types/embedding_response.py@12b6674`).
+   * A sub-resource's are in a package named by its path: the whole path when it sets
+   * `standalone_api: true` (`I types/classifications/universal/universal_classification_response.py`,
+   * `types/ilgs/v1/document.py@12b6674`, every I sub-resource being standalone), and the path
+   * without its own name otherwise (`A types/messages/message_batch.py`,
+   * `types/beta/file_metadata.py@40155da`, no A sub-resource being standalone). Keying the
+   * difference on `standalone_api` is UNCONFIRMED, since no pinned SDK has both kinds; the resource
+   * package's `__init__.py` is keyed on it the same way (`ResourceFileService`, F22 notes).
+   *
+   * Each segment is the name's Python name (`toPythonName`), as the resource modules are named.
+   *
+   * @param names - the resource's config names from the top.
+   * @param isStandaloneApi - whether the resource sets `standalone_api: true`.
+   * @returns the package, as segments from the package root.
+   */
+  private toTypesDirectory(names: readonly string[], isStandaloneApi: boolean): string[] {
+    if (names.length === 1) {
+      return ['types'];
+    }
+    return ['types', ...(isStandaloneApi ? names : names.slice(0, -1)).map(toPythonName)];
+  }
+
+  /**
    * Lists the methods the skeleton writes.
    *
    * @param methods - a resource's methods.
@@ -95,6 +213,28 @@ export class PythonLayoutService {
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return methods.filter((method) => !method.excludedTargets.includes(pythonTarget));
+  }
+
+  /**
+   * Lists the parameters a method's signature takes, each under the name its argument is written
+   * as: a path or query parameter takes its Python name (`toPythonName`), as O writes `agencyID` as
+   * `agency_id` and `latSpan` as `lat_span` (`O resources/agency.py:45`,
+   * `resources/stops_for_location.py:48@b90fe1f`, task 476); a body field keeps its name, since no
+   * pinned SDK shows one renamed (UNCONFIRMED). This is the one place a parameter's Python name is
+   * given: the method, its refusals, the generated tests and the conformance driver all read it.
+   *
+   * @param method - a method.
+   * @returns the parameters not excluded from Python, in order, each named as written.
+   */
+  listWrittenParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters
+      .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+      .map((parameter) => {
+        const isCasedLocation =
+          parameter.location === ParameterLocation.path ||
+          parameter.location === ParameterLocation.query;
+        return isCasedLocation ? { ...parameter, name: toPythonName(parameter.name) } : parameter;
+      });
   }
 
   /**
@@ -110,26 +250,18 @@ export class PythonLayoutService {
   /**
    * Names the module a declared model is written in: `types/<snake_case>`, or
    * `types/shared/<snake_case>` for a model of `$shared` (`O types/shared/references.py@b90fe1f`;
-   * python-output-observed-v1.md, topic 1).
+   * python-output-observed-v1.md, topic 1), or the `types/` package of the sub-resource that declares
+   * it (`toTypesDirectory`).
    *
    * @param definition - the model.
    * @returns the module's dotted path from the package root, as segments.
-   * @throws UnwritableSdkModelException for a model of a sub-resource, whose nested `types/`
-   *   directory the writer does not write yet.
    */
   toModelModulePath(definition: IModelDefinition): string[] {
     const moduleName = this.pythonNamingService.toModuleName(definition.name);
-    const [resourceName, ...subresourceNames] = definition.resourcePath;
-    if (subresourceNames.length > 0) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        `model ${definition.name}`,
-        'a model declared by a sub-resource',
-      );
-    }
-    return resourceName === sharedResourceName
+    const { resourcePath, isStandaloneApi } = definition;
+    return resourcePath[0] === sharedResourceName
       ? ['types', 'shared', moduleName]
-      : ['types', moduleName];
+      : [...this.toTypesDirectory(resourcePath, isStandaloneApi), moduleName];
   }
 
   /**
@@ -154,25 +286,47 @@ export class PythonLayoutService {
   }
 
   /**
-   * Names the module a method's params type is written in: `types/<snake_case of the type>`
-   * (`O types/arrival_and_departure_retrieve_params.py@b90fe1f`).
+   * Names the module a method's params type is written in: `<types package>/<snake_case of the
+   * type>` (`O types/arrival_and_departure_retrieve_params.py@b90fe1f`,
+   * `I types/classifications/universal/universal_create_params.py@12b6674`).
    *
+   * @param typesDirectory - the `types/` package of the method's resource.
    * @param paramsTypeName - the method's params type name, such as `CardListParams`.
    * @returns the module's dotted path from the package root, as segments.
    */
-  toMethodParamsModulePath(paramsTypeName: string): string[] {
-    return ['types', this.pythonNamingService.toModuleName(paramsTypeName)];
+  toMethodParamsModulePath(typesDirectory: readonly string[], paramsTypeName: string): string[] {
+    return [...typesDirectory, this.pythonNamingService.toModuleName(paramsTypeName)];
   }
 
   /**
-   * Names the module a method's response alias is written in: `types/<snake_case of the alias>`
-   * (`H types/workspace_search_response.py@9be4f05`, task 436).
+   * Names the module a method's response alias is written in: `<types package>/<snake_case of the
+   * alias>` (`H types/workspace_search_response.py@9be4f05`, task 436).
    *
+   * @param typesDirectory - the `types/` package of the method's resource.
    * @param responseTypeName - the method's inferred response type name, such as `CardListResponse`.
    * @returns the module's dotted path from the package root, as segments.
    */
-  toMethodResponseModulePath(responseTypeName: string): string[] {
-    return ['types', this.pythonNamingService.toModuleName(responseTypeName)];
+  toMethodResponseModulePath(
+    typesDirectory: readonly string[],
+    responseTypeName: string,
+  ): string[] {
+    return [...typesDirectory, this.pythonNamingService.toModuleName(responseTypeName)];
+  }
+
+  /**
+   * Imports a package module by its name from its package, as a resource module imports its
+   * methods' params modules (`from ...types.classifications.universal import universal_create_params`,
+   * `I resources/classifications/universal.py:21@12b6674`).
+   *
+   * @param modulePath - the module's dotted path from the package root, as segments.
+   * @returns the import.
+   */
+  toModuleImport(modulePath: readonly string[]): IPythonImport {
+    return {
+      module: modulePath.slice(0, -1).join('.'),
+      name: modulePath.at(-1) ?? '',
+      isPackageModule: true,
+    };
   }
 
   /**

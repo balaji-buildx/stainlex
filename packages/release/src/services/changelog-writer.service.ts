@@ -88,31 +88,34 @@ export class ChangelogWriterService {
    * Writes the breaking-change list.
    *
    * @param release - the release.
-   * @returns the heading and one `* ` note per breaking commit, in commit order; `null` when none is breaking.
+   * @returns the heading and one `* ` note per `BREAKING CHANGE` footer of each breaking commit, in commit order; `null` when none is breaking.
    */
   private formatBreakingList(release: IChangelogRelease): string | null {
     const notes = release.commits
       .filter((commit) => commit.isBreaking)
-      .map((commit) => this.formatBreakingNote(release, commit));
+      .flatMap((commit) => this.formatBreakingNotes(release, commit));
     return notes.length === 0 ? null : [`### ${breakingChangesHeading}`, '', ...notes].join('\n');
   }
 
   /**
-   * Writes one breaking note: the `BREAKING CHANGE` footer's text, or the subject when there is none.
+   * Writes the breaking notes of one commit: one per `BREAKING CHANGE` footer, or the subject when there is
+   * none. This keeps every note, as the pinned oracle does (`changelog-notes/default.ts:80-88` maps every
+   * note titled `BREAKING CHANGE`). How the unpinned commit parser splits several footers into notes is
+   * UNCONFIRMED.
    *
    * @param release - the release.
    * @param commit - a breaking commit.
-   * @returns `* **scope:** text`, with no commit link.
+   * @returns `* **scope:** text` per note, with no commit link.
    */
-  private formatBreakingNote(release: IChangelogRelease, commit: IChangelogCommit): string {
-    const footer = commit.footers.find((candidate) =>
-      breakingChangeFooterKeys.includes(candidate.key),
-    );
-    const text = (footer?.value ?? commit.description).replace(
-      noteIssuePattern,
-      `([#$1](${release.repositoryUrl}/issues/$1))`,
-    );
-    return `* ${this.formatScope(commit)}${text}`;
+  private formatBreakingNotes(release: IChangelogRelease, commit: IChangelogCommit): string[] {
+    const footerTexts = commit.footers
+      .filter((footer) => breakingChangeFooterKeys.includes(footer.key))
+      .map((footer) => footer.value);
+    const texts = footerTexts.length === 0 ? [commit.description] : footerTexts;
+    return texts.map((text) => {
+      const linked = text.replace(noteIssuePattern, `([#$1](${release.repositoryUrl}/issues/$1))`);
+      return `* ${this.formatScope(commit)}${linked}`;
+    });
   }
 
   /**

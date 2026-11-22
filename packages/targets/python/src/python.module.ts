@@ -1,5 +1,5 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createTestValueModule } from '@stainlex/writer-kit';
+import { createTestValueModule, ModelRenameService } from '@stainlex/writer-kit';
 
 import type { IClientServices } from './interfaces/i-client-services.js';
 import type { IPythonScopeParts } from './interfaces/i-python-scope-parts.js';
@@ -30,6 +30,7 @@ import { PythonClassService } from './services/python-class.service.js';
 import { PythonConformanceDriver } from './services/python.conformance-driver.js';
 import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
+import { PythonNamingOverrideService } from './services/python-naming-override.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonModelShapeFinder } from './services/python-model-shape-finder.service.js';
@@ -87,6 +88,7 @@ export function createPythonModule(
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
+      pythonNamingOverrideService: createNamingOverrideService(pythonNamingService),
       pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
         pythonLayoutService,
         modelFileService,
@@ -127,6 +129,18 @@ export function createPythonModule(
       runtimeLeg,
     ),
   };
+}
+
+/**
+ * Wires the service that renames the models a `python` `type_name` renames.
+ *
+ * @param pythonNamingService - cases a `type_name`.
+ * @returns the service, over the writer kit's model renamer.
+ */
+function createNamingOverrideService(
+  pythonNamingService: PythonNamingService,
+): PythonNamingOverrideService {
+  return new PythonNamingOverrideService(pythonNamingService, new ModelRenameService());
 }
 
 /**
@@ -194,6 +208,7 @@ function createRuntimeParts(
         new PythonTestArgumentsService(
           testValueModule,
           new PythonTestValueService(parts.pythonNamingService),
+          parts.pythonLayoutService,
         ),
         testValueModule.parts.testValueFindingService,
       ),

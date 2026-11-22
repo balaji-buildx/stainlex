@@ -1,10 +1,12 @@
 import { basename, dirname } from 'node:path';
 
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { hostedServiceActionInputs } from '@stainlex/repo';
+import { hostedServiceActionInputs, type IGithubHostSettings } from '@stainlex/repo';
 
 import { honouredActionInputs, sharedModeInputs } from '../constants/action-inputs.constant.js';
+import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
 import { gitlabCiVariable, gitlabInputVariablePrefix } from '../constants/gitlab-ci.constant.js';
+import { apiUrlVariable, tokenVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
@@ -77,7 +79,7 @@ export class ActionInputService {
         : null,
       makeComment: values.has('make_comment')
         ? this.readBoolean('make_comment', values.get('make_comment'))
-        : null,
+        : true,
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),
@@ -142,6 +144,35 @@ export class ActionInputService {
           `Remove \`${name}\` from the workflow.`,
         ),
       );
+  }
+
+  /**
+   * The settings of the GitHub host a mode comments or opens pull requests through: the repository
+   * that runs the workflow, the `github_token` input or else the `GITHUB_TOKEN` variable, and the
+   * REST API's base URL from `GITHUB_API_URL` when it is set, and the `preview_comment_author`
+   * input, else `previewCommentAuthor`, as the one author whose marked comment counts. The one place
+   * sync, comment, push and release mode read them.
+   *
+   * @param repository - `owner/repository`, as `GITHUB_REPOSITORY` holds it.
+   * @param inputs - the inputs read by {@link readInputs}.
+   * @param environment - the process environment.
+   * @returns the settings for `GithubGitHost`.
+   */
+  toGithubHostSettings(
+    repository: string,
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+  ): IGithubHostSettings {
+    const [owner = '', name = ''] = repository.split('/');
+    const apiBaseUrl = environment[apiUrlVariable];
+    return {
+      owner,
+      repository: name,
+      tokenInput: inputs.values.get('github_token'),
+      environmentToken: environment[tokenVariable],
+      markedCommentAuthor: inputs.values.get('preview_comment_author') ?? previewCommentAuthor,
+      ...(apiBaseUrl === undefined || apiBaseUrl === '' ? {} : { apiBaseUrl }),
+    };
   }
 
   /**

@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: Python sub-resource fixture
+  version: 1.0.0
+paths:
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts/{account_id}/cards:
+    post:
+      operationId: createCard
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: The created card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/limits:
+    get:
+      operationId: getCardLimits
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card's limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Limit'
+  /classifications/universal:
+    post:
+      operationId: classify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+      responses:
+        '200':
+          description: The classification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Classification'
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+    Card:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Limit:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: integer
+    Classification:
+      type: object
+      required:
+        - score
+      properties:
+        score:
+          type: number
+        entry:
+          $ref: '#/components/schemas/Entry'
+    Entry:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []

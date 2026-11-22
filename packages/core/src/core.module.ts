@@ -90,6 +90,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     childProcessService,
     workspaceRelativePathService: new WorkspaceRelativePathService(),
     generatorVersion: version,
+    clock: options.clock,
   };
   const { buildService, checkCommandRunnerService } = createBuildPipeline(
     pipelineParts,

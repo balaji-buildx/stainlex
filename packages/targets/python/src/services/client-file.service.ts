@@ -5,6 +5,7 @@ import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavo
 import { clientWrapperKinds } from '../constants/client-wrapper-kinds.constant.js';
 import type { IClientFileParts } from '../interfaces/i-client-file-parts.js';
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IStatusErrorClass } from '../interfaces/i-status-error-class.js';
 
 /** The status errors the client maps a status to, in the stock mapper's order (`I _client.py:209-237@12b6674`). */
@@ -56,7 +57,7 @@ export class ClientFileService {
    * @param resources - the written resources.
    * @returns the file, unformatted and without its header.
    */
-  buildClientFile(model: ISdkModel, resources: readonly IWrittenResource[]): IOutputFile {
+  buildClientFile(model: ISdkModel, resources: readonly IPythonResourceLocation[]): IOutputFile {
     const packageName = this.parts.pythonLayoutService.requirePackageName(model);
     const { client } = model;
     const content = [
@@ -81,7 +82,7 @@ export class ClientFileService {
   }
 
   /** The imports, the resources' classes under `TYPE_CHECKING`, and `__all__`. */
-  private renderImports(model: ISdkModel, resources: readonly IWrittenResource[]): string[] {
+  private renderImports(model: ISdkModel, resources: readonly IPythonResourceLocation[]): string[] {
     const { client } = model;
     const { className } = client;
     const {
@@ -140,29 +141,32 @@ export class ClientFileService {
 
   /**
    * The resources' classes, imported for the type checker only: the `resources` names, then each
-   * class (`L _client.py:84@a345491`), the webhooks resources' after the HTTP ones.
+   * class from its module (`L _client.py:84@a345491`; a resource with sub-resources from its
+   * package's module, `I _client.py:38-39@12b6674`), the webhooks resources' after the HTTP ones.
    */
   private renderTypeCheckingImports(
     model: ISdkModel,
-    resources: readonly IWrittenResource[],
+    resources: readonly IPythonResourceLocation[],
   ): string[] {
     const { pythonLayoutService, pythonNamingService } = this.parts;
+    const renderImport = (
+      { resource, className }: IWrittenResource,
+      modulePath: readonly string[],
+    ): string => {
+      const asyncClass = pythonNamingService.toAsyncResourceClassName(resource.name, model.casing);
+      return `    from .${modulePath.join('.')} import ${className}, ${asyncClass}`;
+    };
     return [
       'if TYPE_CHECKING:',
       ...(resources.length === 0
         ? []
         : [
-            `    from .resources import ${resources.map(({ resource }) => resource.name).join(', ')}`,
+            `    from .resources import ${resources.map(({ propertyPath }) => propertyPath.at(-1) ?? '').join(', ')}`,
           ]),
-      ...[...resources, ...pythonLayoutService.listWebhookResources(model)].map(
-        ({ resource, className: resourceClass }) => {
-          const asyncClass = pythonNamingService.toAsyncResourceClassName(
-            resource.name,
-            model.casing,
-          );
-          return `    from .resources.${resource.name} import ${resourceClass}, ${asyncClass}`;
-        },
-      ),
+      ...resources.map((location) => renderImport(location, location.modulePath)),
+      ...pythonLayoutService
+        .listWebhookResources(model)
+        .map((location) => renderImport(location, ['resources', ...location.propertyPath])),
     ];
   }
 
@@ -221,10 +225,14 @@ export class ClientFileService {
     ];
   }
 
-  /** One resource, built from the client on first use and imported in the property's body. */
+  /**
+   * One resource, built from the client on first use and imported in the property's body. The
+   * property takes the resource's last Python segment and the import its per-segment package path
+   * (`propertyPath`), so neither depends on the resource being top-level (task 476 review M-3).
+   */
   private renderResourceProperty(
     model: ISdkModel,
-    { resource, className }: IWrittenResource,
+    { resource, className, propertyPath }: IWrittenResource,
     flavour: IClientFlavour,
   ): string[] {
     const resourceClass = flavour.isAsync
@@ -232,8 +240,8 @@ export class ClientFileService {
       : className;
     return [
       '    @cached_property',
-      `    def ${resource.name}(self) -> ${resourceClass}:`,
-      `        from .resources.${resource.name} import ${resourceClass}`,
+      `    def ${propertyPath.at(-1) ?? ''}(self) -> ${resourceClass}:`,
+      `        from ${['.resources', ...propertyPath].join('.')} import ${resourceClass}`,
       '',
       `        return ${resourceClass}(self)`,
       '',

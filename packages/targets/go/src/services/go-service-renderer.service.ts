@@ -1,20 +1,23 @@
 import type { IMethodModel, IResourceModel } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
+import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
+  isParamsArgumentSent,
   listBodyFields,
+  listHeaderFields,
+  listParamsFields,
   listPathArguments,
   listWrittenMethods,
   requireHttpMethodConstant,
+  toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoMethodArguments } from '../interfaces/i-go-method-arguments.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
+import type { IGoServiceRendererParts } from '../interfaces/i-go-service-renderer-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
-import type { GoNamingService } from './go-naming.service.js';
-import type { GoSourceService } from './go-source.service.js';
-import type { ResponseTypeService } from './response-type.service.js';
-import type { V1TypeService } from './v1-type.service.js';
 
 /** A path template's parameter, `{name}`, which `fmt.Sprintf` fills with `%s`. */
 const pathParameterPattern = /\{[^}]+\}/g;
@@ -38,23 +41,25 @@ const pathParameterPattern = /\{[^}]+\}/g;
  *   (L:authrulev2.go:106-116@008aeaf). K's older v1 vintage merges with
  *   `append(r.Options[:], opts...)` and returns bare (K:audience.go:38-47@4b86a0d), a vintage
  *   difference, not written.
- * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf).
+ * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf); on v2,
+ *   one with only query fields takes `query <Prefix><Method>Params` (H:volume.go:54@8dd4897), which
+ *   `requestconfig` encodes through its `URLQuery` (task 449).
+ * - **Header fields** (v2, task 450): each item of a header list is added through
+ *   `option.WithHeaderAdd` before the options merge (A:betamessage.go:55-58@80df704). Beside body
+ *   or query fields the argument is `params`; alone it is `query` on a GET and `body` otherwise, and
+ *   `nil` is sent in its place (A:betafile.go:74-85, 90-101@80df704); see `toParamsArgumentName`.
+ * - **Paged method** (A:messagebatch.go:83-106@80df704; L:card.go:92-112@008aeaf): `var raw`, the
+ *   header loops, the options merged, then `option.WithResponseInto(&raw)` prepended; the request is
+ *   built with `NewRequestConfig`, run with `Execute`, and the page handed its config and `raw`
+ *   through `SetPageConfig`. `<Method>AutoPaging` follows it and wraps it in the scheme auto-pager.
  * - O documents each method with its operation's description (O:agency.go:37@f279718); the SDK
  *   model carries none, so no method doc is written.
  */
 export class GoServiceRenderer {
   /**
-   * @param goNamingService - names the service, its constructor, methods, params and arguments.
-   * @param responseTypeService - writes a method's result type on v2.
-   * @param v1TypeService - writes a method's result type on v1.
-   * @param goSourceService - wraps the doc comments as gofmt leaves them.
+   * @param parts - the naming, type, source and pagination services.
    */
-  constructor(
-    private readonly goNamingService: GoNamingService,
-    private readonly responseTypeService: ResponseTypeService,
-    private readonly v1TypeService: V1TypeService,
-    private readonly goSourceService: GoSourceService,
-  ) {}
+  constructor(private readonly parts: IGoServiceRendererParts) {}
 
   /**
    * Writes a resource's service and its methods.
@@ -68,16 +73,19 @@ export class GoServiceRenderer {
   renderService(resource: IResourceModel, context: IGoSdkContext): string {
     return [
       this.renderServiceType(resource, context),
-      ...listWrittenMethods(resource.methods).map((method) =>
+      ...listWrittenMethods(resource.methods).flatMap((method) => [
         this.renderMethod(resource, method, context),
-      ),
+        ...(method.pagination === null
+          ? []
+          : [this.renderAutoPagingMethod(resource, method, context)]),
+      ]),
     ].join('\n\n');
   }
 
   /**
    * The packages a resource's service section uses (O:agency.go:5-15@f279718): the service always
-   * names `option`; a method also uses `context`, `net/http`, `slices` and `requestconfig`, and a
-   * path argument `errors` and `fmt`.
+   * names `option`; a method also uses `context`, `net/http`, `slices` and `requestconfig`, a path
+   * argument `errors` and `fmt`, and a v2 header field `fmt` (A:betamessage.go:56@80df704).
    *
    * @param resource - a written top-level resource.
    * @param context - the SDK.
@@ -86,12 +94,19 @@ export class GoServiceRenderer {
   listImports(resource: IResourceModel, context: IGoSdkContext): string[] {
     const methods = listWrittenMethods(resource.methods);
     const hasPathArguments = methods.some((method) => listPathArguments(method).length > 0);
+    const hasHeaderFields =
+      context.namingContext.surface === GoSurface.v2 &&
+      methods.some((method) => listHeaderFields(method).length > 0);
     const { modulePath } = context;
     return [
       ...(methods.length > 0
         ? ['context', 'net/http', 'slices', `${modulePath}/internal/requestconfig`]
         : []),
+      ...(methods.some(({ pagination }) => pagination !== null)
+        ? [`${modulePath}/packages/${goPaginationPackageName}`]
+        : []),
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
+      ...(hasHeaderFields ? ['fmt'] : []),
       `${modulePath}/option`,
     ];
   }
@@ -99,28 +114,28 @@ export class GoServiceRenderer {
   /** The service struct and its constructor, by pointer on v1 (O:agency.go:31-35@f279718). */
   private renderServiceType(resource: IResourceModel, context: IGoSdkContext): string {
     const { namingContext } = context;
-    const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
-    const constructorName = this.goNamingService.toServiceConstructorName(
+    const serviceName = this.parts.goNamingService.toServiceName(resource.name, namingContext);
+    const constructorName = this.parts.goNamingService.toServiceConstructorName(
       resource.name,
       namingContext,
     );
     const isPointer = namingContext.surface === GoSurface.v1;
     return [
-      ...this.goSourceService.wrapComment(
+      ...this.parts.goSourceService.wrapComment(
         `${serviceName} contains methods and other services that help with interacting with the ${context.packageName} API.\n\nNote, unlike clients, this service does not read variables from the environment automatically. You should not instantiate this service directly, and instead use the [${constructorName}] method instead.`,
         '',
       ),
       `type ${serviceName} struct {`,
-      '\tOptions []option.RequestOption',
+      `\t${goOptionsMemberName} []option.RequestOption`,
       '}',
       '',
-      ...this.goSourceService.wrapComment(
+      ...this.parts.goSourceService.wrapComment(
         `${constructorName} generates a new service that applies the given options to each request. These options are applied after the parent client's options (if there is one), and before any request-specific options.`,
         '',
       ),
       `func ${constructorName}(opts ...option.RequestOption) (r ${isPointer ? '*' : ''}${serviceName}) {`,
       `\tr = ${isPointer ? '&' : ''}${serviceName}{}`,
-      '\tr.Options = opts',
+      `\tr.${goOptionsMemberName} = opts`,
       '\treturn',
       '}',
     ].join('\n');
@@ -133,28 +148,21 @@ export class GoServiceRenderer {
     context: IGoSdkContext,
   ): string {
     const { namingContext } = context;
-    const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
+    const serviceName = this.parts.goNamingService.toServiceName(resource.name, namingContext);
     const pathArguments = listPathArguments(method);
     const argumentNames = pathArguments.map(({ name }) =>
-      this.goNamingService.toLocalName(name, namingContext),
+      this.parts.goNamingService.toLocalName(name, namingContext),
     );
-    const hasBody = listBodyFields(method).length > 0;
-    const paramsTypeName = this.goNamingService.toParamsTypeName(
-      resource.name,
-      method.name,
-      namingContext,
-    );
-    const parameters = [
-      'ctx context.Context',
-      ...argumentNames.map((name) => `${name} string`),
-      ...(hasBody ? [`body ${paramsTypeName}`] : []),
-      'opts ...option.RequestOption',
-    ];
+    const paramsArgument = this.toParamsArgument(method, namingContext.surface);
+    const { declarations } = this.toMethodArguments(resource, method, context);
+    const parameters = [...declarations, 'opts ...option.RequestOption'];
     const result = this.toMethodResult(method, context);
-    const methodName = this.goNamingService.toMethodName(method.name, namingContext);
+    const methodName = this.parts.goNamingService.toMethodName(method.name, namingContext);
     return [
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
-      '\topts = slices.Concat(r.Options, opts)',
+      ...(result.isPaged ? ['\tvar raw *http.Response'] : []),
+      ...this.renderHeaderLoops(method, paramsArgument, context),
+      `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter, index) => [
         `\tif ${argumentNames[index] ?? ''} == "" {`,
@@ -163,10 +171,127 @@ export class GoServiceRenderer {
         '\t}',
       ]),
       `\tpath := ${this.toPathExpression(method.path, argumentNames)}`,
-      `\terr = requestconfig.ExecuteNewRequest(ctx, ${requireHttpMethodConstant(method)}, path, ${hasBody ? 'body' : 'nil'}, ${result.destination}, opts...)`,
-      result.finalReturn,
+      ...this.renderRequest(method, paramsArgument, result),
       '}',
     ].join('\n');
+  }
+
+  /**
+   * The request and the return: `ExecuteNewRequest` for an unpaged method, `NewRequestConfig` then
+   * `Execute` and `SetPageConfig` for a paged one (A:messagebatch.go:88-100@80df704).
+   */
+  private renderRequest(
+    method: IMethodModel,
+    paramsArgument: string | null,
+    result: IGoMethodResult,
+  ): string[] {
+    const call = `ctx, ${requireHttpMethodConstant(method)}, path, ${this.toSentArgument(method, paramsArgument)}, ${result.destination}, opts...`;
+    if (!result.isPaged) {
+      return [`\terr = requestconfig.ExecuteNewRequest(${call})`, result.finalReturn];
+    }
+    return [
+      `\tcfg, err := requestconfig.NewRequestConfig(${call})`,
+      '\tif err != nil {',
+      '\t\treturn nil, err',
+      '\t}',
+      '\terr = cfg.Execute()',
+      '\tif err != nil {',
+      '\t\treturn nil, err',
+      '\t}',
+      '\tres.SetPageConfig(cfg, raw)',
+      result.finalReturn,
+    ];
+  }
+
+  /** A paged method's twin that pages through every item (A:messagebatch.go:105-107@80df704). */
+  private renderAutoPagingMethod(
+    resource: IResourceModel,
+    method: IMethodModel,
+    context: IGoSdkContext,
+  ): string {
+    const serviceName = this.parts.goNamingService.toServiceName(
+      resource.name,
+      context.namingContext,
+    );
+    const methodName = this.parts.goNamingService.toMethodName(method.name, context.namingContext);
+    const { declarations, names } = this.toMethodArguments(resource, method, context);
+    const paged = this.parts.paginationSchemeService.toPagedTypes(method, context);
+    const autoPagingName = this.parts.paginationSchemeService.toAutoPagingMethodName(
+      method,
+      context,
+    );
+    const parameters = [...declarations, 'opts ...option.RequestOption'].join(', ');
+    const call = [...names, 'opts...'].join(', ');
+    return [
+      `func (r *${serviceName}) ${autoPagingName}(${parameters}) *${paged.autoPagerType} {`,
+      `\treturn ${paged.autoPagerConstructor}(r.${methodName}(${call}))`,
+      '}',
+    ].join('\n');
+  }
+
+  /** A method's arguments before its options: the context, the path arguments and the params. */
+  private toMethodArguments(
+    resource: IResourceModel,
+    method: IMethodModel,
+    context: IGoSdkContext,
+  ): IGoMethodArguments {
+    const { namingContext } = context;
+    const argumentNames = listPathArguments(method).map(({ name }) =>
+      this.parts.goNamingService.toLocalName(name, namingContext),
+    );
+    const paramsArgument = this.toParamsArgument(method, namingContext.surface);
+    const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
+      resource.name,
+      method.name,
+      namingContext,
+    );
+    return {
+      declarations: [
+        'ctx context.Context',
+        ...argumentNames.map((name) => `${name} string`),
+        ...(paramsArgument === null ? [] : [`${paramsArgument} ${paramsTypeName}`]),
+      ],
+      names: ['ctx', ...argumentNames, ...(paramsArgument === null ? [] : [paramsArgument])],
+    };
+  }
+
+  /**
+   * A method's params argument name, or `null` when it has none: on v1 `body` for JSON body fields;
+   * on v2 `body` or `query` by its params fields (task 449).
+   */
+  private toParamsArgument(method: IMethodModel, surface: GoSurface): string | null {
+    if (surface === GoSurface.v1) {
+      return listBodyFields(method).length > 0 ? 'body' : null;
+    }
+    return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
+  }
+
+  /**
+   * The loops that add each item of a v2 header list as a header of its own
+   * (A:betamessage.go:55-57@80df704); none on v1, which refuses headers.
+   */
+  private renderHeaderLoops(
+    method: IMethodModel,
+    paramsArgument: string | null,
+    context: IGoSdkContext,
+  ): string[] {
+    const { namingContext } = context;
+    if (paramsArgument === null || namingContext.surface === GoSurface.v1) {
+      return [];
+    }
+    return listHeaderFields(method).flatMap(({ name, wireName }) => [
+      `\tfor _, v := range ${paramsArgument}.${this.parts.responseTypeService.toFieldName(name, context)} {`,
+      `\t\topts = append(opts, option.WithHeaderAdd("${wireName}", fmt.Sprintf("%v", v)))`,
+      '\t}',
+    ]);
+  }
+
+  /**
+   * What a method sends `requestconfig` as its params: the argument, or `nil` when it has none or
+   * holds header fields alone.
+   */
+  private toSentArgument(method: IMethodModel, paramsArgument: string | null): string {
+    return paramsArgument !== null && isParamsArgumentSent(method) ? paramsArgument : 'nil';
   }
 
   /**
@@ -177,10 +302,22 @@ export class GoServiceRenderer {
    * @throws UnwritableSdkModelException when the surface cannot write the response (a missed shape).
    */
   private toMethodResult(method: IMethodModel, context: IGoSdkContext): IGoMethodResult {
+    if (method.pagination !== null) {
+      return {
+        signature: `(res *${this.parts.paginationSchemeService.toPagedTypes(method, context).pageType}, err error)`,
+        errorReturn: 'return nil, err',
+        destination: '&res',
+        finalReturn: '\treturn res, nil',
+        preludeLines: [
+          '\topts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)',
+        ],
+        isPaged: true,
+      };
+    }
     const resultType =
       context.namingContext.surface === GoSurface.v1
-        ? this.v1TypeService.toMethodResultType(method, context)
-        : this.responseTypeService.toMethodResultType(method, context);
+        ? this.parts.v1TypeService.toMethodResultType(method, context)
+        : this.parts.responseTypeService.toMethodResultType(method, context);
     if (resultType === undefined) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its response');
     }
@@ -193,6 +330,7 @@ export class GoServiceRenderer {
         preludeLines: [
           '\topts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)',
         ],
+        isPaged: false,
       };
     }
     return {
@@ -201,6 +339,7 @@ export class GoServiceRenderer {
       destination: '&res',
       finalReturn: '\treturn res, err',
       preludeLines: [],
+      isPaged: false,
     };
   }
 

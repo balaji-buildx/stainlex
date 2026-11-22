@@ -65,8 +65,8 @@ export class ClientWrapperService {
       `    def __init__(self, client: ${clientName}) -> None:`,
       '        self._client = client',
       '',
-      ...resources.flatMap(({ resource }) =>
-        this.renderResourceProperty(model, resource.name, flavour, kind),
+      ...resources.flatMap((location) =>
+        this.renderResourceProperty(model, location, flavour, kind),
       ),
       '',
     ];
@@ -81,20 +81,25 @@ export class ClientWrapperService {
     return `${flavour.classNamePrefix}${model.client.className}${kind.classNameSuffix}`;
   }
 
-  /** One resource's wrapper, imported in the property's body and built from the client's resource. */
+  /**
+   * One resource's wrapper, imported in the property's body and built from the client's resource.
+   * The property takes the resource's last Python segment and the import its per-segment package
+   * path (`propertyPath`), so neither depends on the resource being top-level (task 476 review M-3).
+   */
   private renderResourceProperty(
     model: ISdkModel,
-    resourceName: string,
+    { resource, propertyPath }: IWrittenResource,
     flavour: IClientFlavour,
     kind: IClientWrapperKind,
   ): string[] {
-    const classNames = this.pythonNamingService.toResourceClassNames(resourceName, model.casing);
+    const resourceName = propertyPath.at(-1) ?? '';
+    const classNames = this.pythonNamingService.toResourceClassNames(resource.name, model.casing);
     const wrapperClass =
       classNames[flavour.isAsync ? kind.asyncResourceClassKey : kind.syncResourceClassKey];
     return [
       '    @cached_property',
       `    def ${resourceName}(self) -> ${resourceName}.${wrapperClass}:`,
-      `        from .resources.${resourceName} import ${wrapperClass}`,
+      `        from ${['.resources', ...propertyPath].join('.')} import ${wrapperClass}`,
       '',
       `        return ${wrapperClass}(self._client.${resourceName})`,
       '',

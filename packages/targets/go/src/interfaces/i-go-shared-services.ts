@@ -1,14 +1,16 @@
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
-import type { NameCollisionService } from '../services/name-collision.service.js';
 import type { ResponseStructService } from '../services/response-struct.service.js';
 import type { UnionService } from '../services/union.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoSourceRenderer } from '../services/go-source-renderer.service.js';
 import type { GoSourceService } from '../services/go-source.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
+import type { PaginationFileService } from '../services/pagination-file.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamStructService } from '../services/param-struct.service.js';
+import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
@@ -28,18 +30,22 @@ export interface IGoSharedServices {
   v1TypeService: V1TypeService;
   /** Writes the v2 response types. */
   responseTypeService: ResponseTypeService;
+  /** The v2 params field type rule (task 449). */
+  paramTypeService: ParamTypeService;
   /** Writes the v2 params structs. */
   paramStructService: ParamStructService;
   /** Writes `shared/constant/constants.go` and finds its constants. */
   constantFileService: ConstantFileService;
   /** Writes the v2 flattened response unions. */
   unionService: UnionService;
+  /** Decides which schemes and paged methods are written. */
+  paginationSchemeService: PaginationSchemeService;
+  /** Writes `packages/pagination/pagination.go`. */
+  paginationFileService: PaginationFileService;
   /** Writes the v2 response structs and enums. */
   responseStructService: ResponseStructService;
   /** Writes `go.mod`, the version, the aliases and the client slots. */
   goClientFileService: GoClientFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
-  /** Finds the names a v2 SDK would declare twice in one scope. */
-  nameCollisionService: NameCollisionService;
 }

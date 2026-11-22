@@ -84,6 +84,7 @@ describe('@stainlex/surface', () => {
       'SurfaceSymbolKind',
       'TypeScriptCompatibilityRules',
       'TypeScriptSurfaceReader',
+      'buildSurfaceBreakDiagnostic',
       'compareOrdinal',
       'describeSurfaceChange',
       'describeTypeText',

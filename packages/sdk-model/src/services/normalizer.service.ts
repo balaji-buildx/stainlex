@@ -382,6 +382,7 @@ export class NormalizerService {
       name: uniqueName,
       configName: componentName,
       resourcePath: [sharedResourceName],
+      isStandaloneApi: false,
       reference,
       schema: target,
       aliasTarget: null,

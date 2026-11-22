@@ -342,6 +342,7 @@ describe('AdoptionInvariantService', () => {
             previousGenerated: integration.baseGenerated,
             conflictingCommit: integration.adoptedGenerated,
             conflictingPaths: ['src/client.ts'],
+            isMergeVetFailure: false,
           },
         },
       },

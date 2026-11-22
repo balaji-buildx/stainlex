@@ -18,6 +18,7 @@ import { MissingTargetWriterException } from '../exceptions/missing-target-write
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
+import type { IFullCheckCommandOutcome } from '../interfaces/i-full-check-command-outcome.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 import type { ChildProcessService } from './child-process.service.js';
 
@@ -36,6 +37,13 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
  * its summary.
  */
 const outputEndChars = 2000;
+
+/**
+ * How much of a command's output `runCommand` captures at each end: far above any type check's
+ * report, so a caller reads the files it names from all of it. Only the excerpt is cut to
+ * `outputEndChars`, for display.
+ */
+const fullOutputLimitChars = 8_000_000;
 
 /** A line break as Windows, old Mac or POSIX tools write it. */
 const lineBreakPattern = /\r\n?/g;
@@ -111,18 +119,7 @@ export class CheckCommandRunnerService {
       return false;
     }
     const outcome = this.toCheckCommandOutcome(
-      await this.childProcessService.run({
-        ...invocation,
-        cwd: request.workingDirectory,
-        environment: {
-          ...plainOutputEnvironment,
-          ...toToolEnvironment(checkCommand),
-          ...request.environment,
-        },
-        timeoutMs: this.timeoutMs,
-        outputLimitChars: outputEndChars,
-        isEnvironmentIsolated: false,
-      }),
+      await this.spawn(request, checkCommand, invocation, outputEndChars),
     );
     if (outcome.succeeded) {
       return true;
@@ -136,6 +133,86 @@ export class CheckCommandRunnerService {
       fix: null,
     });
     return false;
+  }
+
+  /**
+   * Runs one command a caller chose for a target, beside the writer's declared steps: the type
+   * check post-merge vetting runs over an integrated tree (F37, M6b task 570-V).
+   *
+   * @param request - the target, the working directory and the extra environment variables; the
+   *   step only names what the command is.
+   * @param checkCommand - the command.
+   * @returns how it ended, with everything it printed (up to {@link fullOutputLimitChars} at each
+   *   end) beside the excerpt, which alone is cut for display; nothing is reported, so the caller
+   *   decides what a failure means.
+   * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
+   * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed, or the
+   *   command did not run to its end (it could not start, or ran past the time limit): no verdict.
+   */
+  async runCommand(
+    request: ICheckCommandRequest,
+    checkCommand: IToolCommand,
+  ): Promise<IFullCheckCommandOutcome> {
+    const invocation = this.resolveInvocation(request.target, checkCommand);
+    const childOutcome = await this.spawn(request, checkCommand, invocation, fullOutputLimitChars);
+    if (childOutcome.timedOut || childOutcome.spawnError !== null) {
+      throw new CheckCommandUnavailableException(
+        request.target,
+        `${checkCommand.command} ${this.describeEnding(childOutcome)}`,
+      );
+    }
+    return {
+      ...this.toCheckCommandOutcome(this.capForDisplay(childOutcome)),
+      output: childOutcome.output.replace(lineBreakPattern, '\n'),
+    };
+  }
+
+  /**
+   * Cuts a fully captured child's output to the display limit, as if it had run with
+   * `outputEndChars`, so its excerpt reads as every other check's.
+   *
+   * @param childOutcome - how the child ended, its output captured up to `fullOutputLimitChars`.
+   * @returns the same ending with its head and tail cut to `outputEndChars`.
+   */
+  private capForDisplay(childOutcome: IChildProcessOutcome): IChildProcessOutcome {
+    const { output, outputHead } = childOutcome;
+    const isOutputCut = childOutcome.isOutputCut || output.length > 2 * outputEndChars;
+    return {
+      ...childOutcome,
+      outputHead: (childOutcome.isOutputCut ? outputHead : output).slice(0, outputEndChars),
+      output: isOutputCut ? output.slice(-outputEndChars) : output,
+      isOutputCut,
+    };
+  }
+
+  /**
+   * Starts a resolved command in the request's directory, within the time and output limits, with
+   * colour off and the command's and the request's variables set.
+   *
+   * @param request - the working directory and the extra environment variables.
+   * @param checkCommand - the command, for its own variables.
+   * @param invocation - what to start.
+   * @param outputLimitChars - how much of its output to keep at each end.
+   * @returns how the child ended.
+   */
+  private spawn(
+    request: ICheckCommandRequest,
+    checkCommand: IToolCommand,
+    invocation: IToolInvocation,
+    outputLimitChars: number,
+  ): Promise<IChildProcessOutcome> {
+    return this.childProcessService.run({
+      ...invocation,
+      cwd: request.workingDirectory,
+      environment: {
+        ...plainOutputEnvironment,
+        ...toToolEnvironment(checkCommand),
+        ...request.environment,
+      },
+      timeoutMs: this.timeoutMs,
+      outputLimitChars,
+      isEnvironmentIsolated: false,
+    });
   }
 
   /**
@@ -169,7 +246,8 @@ export class CheckCommandRunnerService {
 
   /**
    * Works out what to start for a command: Node with the installed bin for a `nodePackage`
-   * command, the toolchain's own executable with the command's arguments for any other kind.
+   * command, Node with the script for a pyright that resolves to its `index.js`, and the
+   * toolchain's own executable with the command's arguments for any other kind.
    *
    * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
    * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed.
@@ -181,6 +259,11 @@ export class CheckCommandRunnerService {
         command: executable,
         args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
       };
+    }
+    if (checkCommand.toolchain === ToolchainKind.pyright && executable.endsWith('.js')) {
+      // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v3, S10).
+      const node = this.toolchain.resolve(ToolchainKind.nodePackage);
+      return { command: node, args: [executable, ...checkCommand.args] };
     }
     return { command: executable, args: checkCommand.args };
   }

@@ -74,6 +74,14 @@ describe('LocalGitHost review requests', () => {
     ]);
   });
 
+  it('reads a comment back by its marker, and null for a marker never used', async () => {
+    const request = await host.openReviewRequest(draft);
+    const written = await host.upsertComment(request.id, 'stainlex:status', 'body');
+
+    expect(await host.findComment(request.id, 'stainlex:status')).toEqual(written);
+    expect(await host.findComment(request.id, 'stainlex:other')).toBeNull();
+  });
+
   it('replaces the title and body on update and keeps the branches', async () => {
     const request = await host.openReviewRequest(draft);
 

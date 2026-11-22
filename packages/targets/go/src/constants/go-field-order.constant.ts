@@ -1,5 +1,7 @@
 import type { IParameterModel, IPropertyModel } from '@stainlex/sdk-model';
 
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
+
 /** The wire names a Go struct writes first in their group, in this order (UNCONFIRMED beyond the two). */
 const leadingWireNames: readonly string[] = ['id', 'token'];
 
@@ -25,7 +27,7 @@ const leadingWireNames: readonly string[] = ['id', 'token'];
  * @param fields - a model's properties or a method's body fields.
  * @returns them in the order the struct declares them.
  */
-export const orderGoFields = <T extends IPropertyModel | IParameterModel>(
+export const orderGoFields = <T extends IPropertyModel | IParameterModel | IGoParamsField>(
   fields: readonly T[],
 ): T[] => {
   const rank = ({ wireName }: T): number => {

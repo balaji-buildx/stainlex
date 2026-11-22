@@ -1,0 +1,22 @@
+organization:
+  name: acme
+codeflow:
+  reviewers:
+    - alice
+targets:
+  typescript:
+    package_name: acme-sdk
+    production_repo: acme/acme-node
+    publish:
+      release:
+        prerelease: false
+      github:
+        release_assets:
+          - dist/acme.tgz
+          - name: Checksums
+            path: dist/SHA256SUMS
+  python:
+    package_name: acme
+    publish:
+      release:
+        prerelease: true

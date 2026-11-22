@@ -104,6 +104,11 @@ export class LocalGitHost implements IGitHost {
     return Promise.resolve(comment);
   }
 
+  /** @inheritdoc */
+  findComment(id: string, marker: string): Promise<IReviewComment | null> {
+    return Promise.resolve(this.comments.get(id)?.get(marker) ?? null);
+  }
+
   /**
    * Lists the comments a request holds, in the order their markers were first used.
    *

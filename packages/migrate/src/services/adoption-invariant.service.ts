@@ -147,6 +147,7 @@ export class AdoptionInvariantService {
         releaseManagedPaths: request.releaseManagedPaths,
         resolvedPaths: integration.resolvedPaths,
         isClosingReview: false,
+        isAcceptingCustomOnlyHunks: false,
       },
       privateCollector,
     );

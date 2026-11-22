@@ -22,6 +22,9 @@ export const runtimeLayerNames: Readonly<Record<GoSurface, readonly string[]>> =
   [GoSurface.v2]: ['common', 'v2'],
 };
 
+/** The options member the client and every service hold (H:client.go:20, health.go:23@8dd4897). */
+export const goOptionsMemberName = 'Options';
+
 /** The suffix of a Go test file: the runtime's own tests, which no SDK is shipped. */
 export const goTestFileSuffix = '_test.go';
 
@@ -70,3 +73,15 @@ export const productionRepoPattern = /^(?<organisation>[^/#\s]+)\/(?<repository>
 
 /** The scope the name-clash check gives the SDK's root package, where the generated types live. */
 export const goRootPackageScope = 'the root package';
+
+/** The resource path the config's `$shared` models carry (`IModelDefinition.resourcePath`). */
+export const sharedResourceName = '$shared';
+
+/**
+ * The package `$shared` models are written in, `shared/shared.go`; a root file refers to them as
+ * `shared.<Name>` (H:instance.go:1138@8dd4897, H:shared/shared.go:3@8dd4897).
+ */
+export const sharedPackageName = 'shared';
+
+/** The scope the name-clash check gives the `shared` package's top-level names. */
+export const goSharedPackageScope = 'the shared package';

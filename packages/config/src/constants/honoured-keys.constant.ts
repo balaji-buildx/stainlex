@@ -219,6 +219,19 @@
  * `publish_packages: false` publishes to no registry, so no publish workflow, script or release doctor
  * is written; `release_environment` is the environment of a publish job whose registry names none.
  * Their effect on any file is UNCONFIRMED against Stainless (release workflow observed, section 8).
+ *
+ * `codeflow.reviewers`, `targets.*.publish.release.prerelease` and `targets.*.publish.github.release_assets`
+ * with each entry's `name` and `path` are F38's and F39's (M6 tasks 575, 576 and 591): the action's
+ * `release` mode reads them for the target whose `production_repo` names the repository, requests the
+ * reviewers on the release pull request, marks the forge release a pre-release, and uploads each asset
+ * under its `name` (a bare path under its file name). Release mode is the only place they have meaning;
+ * `build` does not read them.
+ *
+ * `targets.*.publish.release.branch` is F38's (M6-H): `resolveReleaseBranch` takes it before
+ * `production_repo`'s `#branch` and `main`, and every reader of a release branch calls it:
+ * `build --integrate` (the integrated branch before a first release), the `diff --sdk-repo` baseline
+ * and the release mode (task 591, once it adopts the resolver). `preview` reads the key alone for its base, for
+ * `typescript`, `python` and `go`.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -231,6 +244,7 @@ export const honouredKeys: readonly string[] = [
   'codeflow.detect_breaking_changes',
   'codeflow.publish_packages',
   'codeflow.release_environment',
+  'codeflow.reviewers',
   'environments',
   'environments.*',
   'client_settings.opts.*.type',
@@ -452,6 +466,11 @@ export const honouredKeys: readonly string[] = [
   'targets.*.skip',
   'targets.*.production_repo',
   'targets.*.keep_files',
+  'targets.*.publish.release.branch',
+  'targets.*.publish.release.prerelease',
+  'targets.*.publish.github.release_assets',
+  'targets.*.publish.github.release_assets[].name',
+  'targets.*.publish.github.release_assets[].path',
   'settings.per_endpoint_security',
   'settings.normalizer',
   'prefer_title_over_refnames',

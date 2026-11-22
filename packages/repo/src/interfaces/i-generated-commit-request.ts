@@ -19,4 +19,10 @@ export interface IGeneratedCommitRequest {
   readonly configHash: string;
   /** The generator's version. */
   readonly generatorVersion: string;
+  /**
+   * The commit's subject and body in place of the fixed `chore: update generated SDK`, such as the
+   * message a person edited in the preview comment (the action's `merge` mode, M6 task 590). Absent
+   * for the fixed text. Never the trailers: a line starting one of stainlex's own is dropped.
+   */
+  readonly messageText?: string;
 }

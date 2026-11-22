@@ -71,11 +71,9 @@ export class CustomCodeInvariantService {
       diff(newGenerated, newIntegrated),
       diff(request.previousGenerated, newGenerated),
     ]);
-    const { violations, exemptHunks, absorbedHunks } = this.classify(
-      before,
-      after,
-      generated,
-      new Set(request.resolvedPaths),
+    const { violations, exemptHunks, absorbedHunks } = await this.acceptCustomOnlyHunks(
+      request,
+      this.classify(before, after, generated, new Set(request.resolvedPaths)),
     );
     const changedPaths = [...new Set(violations.map((hunk) => hunk.path))].sort((left, right) =>
       left < right ? -1 : 1,
@@ -96,6 +94,43 @@ export class CustomCodeInvariantService {
       ]);
     }
     return { isHeld: changedPaths.length === 0, changedPaths, exemptHunks, absorbedHunks };
+  }
+
+  /**
+   * Accepts, on the resume of a post-merge vetting review, every violating hunk in a file only
+   * custom code has (the file is not in `G_new`'s tree) that the review listed (its flagged files,
+   * in `resolvedPaths`; fix round 2): the human's fix of custom code that no
+   * longer compiled is new custom code, not a loss (570-V; controller ruling of 2026-11-21, a
+   * deliberate relaxation of ON-40 for that review alone).
+   *
+   * @param request - whether the resume is of such a review, and `G_new`.
+   * @param verdict - the classified hunks.
+   * @returns the verdict with those hunks moved from the violations to the exempt hunks, which
+   *   lists them; unchanged for any other integration.
+   */
+  private async acceptCustomOnlyHunks(
+    request: ICustomCodeInvariantRequest,
+    verdict: ICustomCodeVerdict,
+  ): Promise<ICustomCodeVerdict> {
+    if (!request.isAcceptingCustomOnlyHunks || verdict.violations.length === 0) {
+      return verdict;
+    }
+    const listed = new Set(request.resolvedPaths);
+    const paths = [...new Set(verdict.violations.map((hunk) => hunk.path))].filter((path) =>
+      listed.has(path),
+    );
+    const generatedFiles = await Promise.all(
+      paths.map((path) =>
+        this.git.history.readFileAt(request.repositoryPath, request.newGenerated, path),
+      ),
+    );
+    const customOnly = new Set(paths.filter((_, index) => generatedFiles[index] === null));
+    const accepted = verdict.violations.filter((hunk) => customOnly.has(hunk.path));
+    return {
+      violations: verdict.violations.filter((hunk) => !customOnly.has(hunk.path)),
+      exemptHunks: [...verdict.exemptHunks, ...accepted],
+      absorbedHunks: verdict.absorbedHunks,
+    };
   }
 
   /**

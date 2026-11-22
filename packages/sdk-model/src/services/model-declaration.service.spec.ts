@@ -350,6 +350,36 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
     expect(listFindings(diagnostics, ['Config/NotYetHonoured'])).toEqual([]);
   });
 
+  it('sets isStandaloneApi from the declaring resource for a config entry and for x-stainless-model alike (475 review M-4)', async () => {
+    const extendedSpec = specYaml.replace(
+      '    LegacyAccount:\n',
+      '    LegacyAccount:\n      x-stainless-model: accounts.cards.legacy_account\n',
+    );
+    const { model } = await buildInlineSdkModel(
+      extendedSpec,
+      [
+        'organization: { name: acme }',
+        'environments: { production: https://api.acme.example }',
+        'resources:',
+        '  accounts:',
+        '    models: { account: "#/components/schemas/Account" }',
+        '    methods:',
+        '      retrieve: get /accounts/{id}',
+        '    subresources:',
+        '      cards:',
+        '        standalone_api: true',
+        '        methods:',
+        '          legacy: get /legacy/{id}',
+        '',
+      ].join('\n'),
+    );
+
+    expect(model.models.map(({ name, isStandaloneApi }) => [name, isStandaloneApi])).toEqual([
+      ['Account', false],
+      ['LegacyAccount', true],
+    ]);
+  });
+
   it("an alias model's specPointer is null and its findings carry the config key", async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       specYaml,

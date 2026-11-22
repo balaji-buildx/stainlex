@@ -27,7 +27,7 @@ function requireMethod(model: ISdkModel, resourceName: string, methodName: strin
 /** Builds and formats one method's params module. */
 async function writeParamsModule(model: ISdkModel, method: IMethodModel): Promise<string> {
   return formatTypeModule(
-    paramsFileService.buildParamsModule(method, modelFileService.mapModelsByName(model)),
+    paramsFileService.buildParamsModule(method, ['types'], modelFileService.mapModelsByName(model)),
   );
 }
 
@@ -135,6 +135,7 @@ describe('ParamsFileService (M5a task 409)', () => {
     expect(() =>
       paramsFileService.buildParamsModule(
         requireMethod(serialisation, 'items', 'issue'),
+        ['types'],
         modelFileService.mapModelsByName(serialisation),
       ),
     ).toThrow(UnwritableSdkModelException);
@@ -167,6 +168,7 @@ describe('ParamsFileService (M5a task 409)', () => {
     const content = await formatTypeModule(
       paramsFileService.buildParamsModule(
         method,
+        ['types'],
         modelFileService.mapModelsByName({ ...serialisation, models }),
       ),
     );
