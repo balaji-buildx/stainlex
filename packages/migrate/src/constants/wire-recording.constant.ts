@@ -52,3 +52,20 @@ export const uuidWireValue = '<uuid>';
 
 /** A UUID in its canonical 8-4-4-4-12 hexadecimal form. */
 export const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * The version at the end of a Python or Go SDK's `user-agent`, compared by presence as the package
+ * version is (output parity §5, amended 2026-11-28, as TS ruling N4 did for `/JS `):
+ * anthropic-sdk-python 0.90.0 sends `{ClientClass}/Python {version}` (`src/anthropic/_base_client.py:714@40155da`),
+ * anthropic-sdk-go 1.31.0 sends `Anthropic/Go {version}` (`internal/requestconfig/requestconfig.go:29@80df704`).
+ */
+export const userAgentVersionPattern = /(?<=\/(?:Python|Go) )\S+$/;
+
+/**
+ * The `boundary` parameter of a multipart `content-type`, which each SDK picks at random (output
+ * parity §5, amended 2026-11-28): the second group is the token, quoted or not.
+ */
+export const multipartBoundaryPattern = /;\s*boundary=("?)([^";]+)\1/i;
+
+/** What stands in for a multipart boundary token, in the `content-type` and in a text body. */
+export const boundaryWireValue = '<boundary>';

@@ -132,6 +132,34 @@ stainlex SDK, and records every request: method, path, query, headers and body.
 This check covers the wire-behaviour row in §1, including the retry schedule, which the mock server
 exercises with `429` and `5xx` responses.
 
+**Note, 2026-11-28 (M7, task 630).** Check 3 now lives in `@stainlex/migrate`.
+`WireRecordingService` runs a Python or Go baseline's suite through the recording proxy against the
+mock. It runs once per SDK tree, sending `TEST_API_BASE_URL` to the proxy. `WireComparisonService`
+compares the recordings.
+
+**Two further normalisations (coordinator ruling).** Without them, the check reports differences
+that are not real:
+
+- **The multipart boundary token**, in the `content-type` header and in a body recorded as text. A
+  parsed multipart body is compared by its parts. Each SDK picks a random boundary, so without this
+  even a baseline compared with itself differs.
+- **The package version at the end of a Python or Go `user-agent`**, compared by presence only, as
+  TS ruling N4 ([phase 1, M2](../06-decisions/decision-log-phase-1-m2.md)) did for `/JS `. The
+  baselines send `{ClientClass}/Python {version}` (anthropic-sdk-python 0.90.0,
+  `src/anthropic/_base_client.py:714@40155da`) and `Anthropic/Go {version}` (anthropic-sdk-go
+  1.31.0, `internal/requestconfig/requestconfig.go:29@80df704`).
+
+**A stainlex rule, not a Stainless one.** An empty baseline recording counts as one difference,
+because comparing two empty recordings proves nothing. This generalises the TS parity run's
+`expectRealRequests`.
+
+**Two accepted deviations from the M7 close plan:**
+
+- `test/parity/wire-runner.ts` stays in `test/parity`, because it calls the real
+  `@anthropic-ai/sdk` and vitest, which product code cannot import.
+- `test/parity` re-imports the moved recording proxy and its types, not the two services. The TS
+  parity cases keep their own aspect comparison, so their results do not move.
+
 ---
 
 ## 6. Acceptable and unacceptable drift

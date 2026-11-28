@@ -34,6 +34,12 @@ const preMoveExchangeHash = 'c2f6d606c2d65b871a7372c904be7e2e7ed05e918ea36e9568f
 /** The scripted baselines' idempotency header, as a config's `client_settings.idempotency.header`. */
 const idempotencyHeader = 'idempotency-key';
 
+/**
+ * How long one suite command, and one test that records a suite twice, may run: a cold `go test`
+ * build took 16–19 s alone and outlasted `unit-process`'s 30 s beside a parallel build.
+ */
+const suiteRunTimeoutMs = 120_000;
+
 /** Go's settings for a stdlib-only module with no network: no proxy, no toolchain download. */
 const offlineGoEnvironment: Readonly<Record<string, string>> = {
   GOPROXY: 'off',
@@ -106,7 +112,7 @@ describe('WireRecordingService and WireComparisonService (M7 task 630)', () => {
       new InheritingProcessRunner(),
       new InstalledWireToolchain(python),
       new ScriptedMockServer(),
-      { timeoutMs: 120_000, outputLimitChars: 20_000 },
+      { timeoutMs: suiteRunTimeoutMs, outputLimitChars: 20_000 },
     );
 
   it('keeps the TS parity wire results byte-identical after the move', async () => {
@@ -115,28 +121,36 @@ describe('WireRecordingService and WireComparisonService (M7 task 630)', () => {
     expect(hashExchange(exchange)).toBe(preMoveExchangeHash);
   });
 
-  it('records a scripted Python baseline identically twice', async () => {
-    const recordings = await recordTwice(createService(), writePythonBaseline(root), {
-      commands: pythonWireCommands,
-      environment: {},
-    });
-
-    expectIdenticalRecordings(recordings);
-  });
-
-  it('records a scripted Go baseline identically twice', async () => {
-    const directory = writeGoBaseline();
-    try {
-      const recordings = await recordTwice(createService(), directory, {
-        commands: goWireCommands,
-        environment: offlineGoEnvironment,
+  it(
+    'records a scripted Python baseline identically twice',
+    async () => {
+      const recordings = await recordTwice(createService(), writePythonBaseline(root), {
+        commands: pythonWireCommands,
+        environment: {},
       });
 
       expectIdenticalRecordings(recordings);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  });
+    },
+    suiteRunTimeoutMs,
+  );
+
+  it(
+    'records a scripted Go baseline identically twice',
+    async () => {
+      const directory = writeGoBaseline();
+      try {
+        const recordings = await recordTwice(createService(), directory, {
+          commands: goWireCommands,
+          environment: offlineGoEnvironment,
+        });
+
+        expectIdenticalRecordings(recordings);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    suiteRunTimeoutMs,
+  );
 
   it('reports a changed header as one wire difference', () => {
     const baseline: IRecordedRequest = {
@@ -177,5 +191,41 @@ describe('WireRecordingService and WireComparisonService (M7 task 630)', () => {
           'the x-stainless-retry-count header is `0` from the baseline SDK and `1` from the new SDK',
       },
     ]);
+  });
+
+  it('shows no difference for a baseline-against-baseline upload or a version bump', () => {
+    const upload = (boundary: string, version: string): IRecordedRequest[] => [
+      {
+        method: 'POST',
+        path: '/v1/files',
+        query: '',
+        body: [{ name: 'file', fileName: 'notes.txt', type: 'text/plain', text: 'notes' }],
+        headers: {
+          'content-type': `multipart/form-data; boundary=${boundary}`,
+          'user-agent': `Anthropic/Python ${version}`,
+          'x-stainless-package-version': version,
+        },
+      },
+      {
+        method: 'POST',
+        path: '/v1/raw',
+        query: '',
+        body: `--${boundary}
+Content-Disposition: form-data; name="a"
+
+1
+--${boundary}--
+`,
+        headers: {
+          'content-type': `multipart/form-data; boundary="${boundary}"`,
+          'user-agent': `Anthropic/Go ${version}`,
+        },
+      },
+    ];
+    const compare = (baseline: IRecordedRequest[], head: IRecordedRequest[]): unknown =>
+      new WireComparisonService().compare({ baseline, head, idempotencyHeader });
+
+    expect(compare(upload('a1b2c3d4e5f6', '0.90.0'), upload('0f9e8d7c6b5a', '0.90.0'))).toEqual([]);
+    expect(compare(upload('a1b2c3d4e5f6', '0.90.0'), upload('a1b2c3d4e5f6', '0.91.0'))).toEqual([]);
   });
 });

@@ -1,7 +1,10 @@
 import {
+  boundaryWireValue,
+  multipartBoundaryPattern,
   presenceOnlyWireHeaders,
   presentWireValue,
   uuidPattern,
+  userAgentVersionPattern,
   uuidWireValue,
 } from '../constants/wire-recording.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
@@ -48,12 +51,40 @@ function describeValue(value: string | undefined): string {
 }
 
 /**
+ * Applies §5's normalisation to one header's value.
+ *
+ * @param name - the header, lower case.
+ * @param value - its value.
+ * @param idempotencyHeader - the idempotency header, or `null` for none.
+ * @returns the value, with a presence-only value, the user agent's version, an idempotency UUID or a
+ *   multipart boundary token replaced.
+ */
+function normaliseHeader(name: string, value: string, idempotencyHeader: string | null): string {
+  if (presenceOnlyWireHeaders.includes(name)) {
+    return presentWireValue;
+  }
+  if (name === 'user-agent') {
+    return value.replace(userAgentVersionPattern, presentWireValue);
+  }
+  if (name === 'content-type') {
+    return value.replace(multipartBoundaryPattern, (parameter, quote: string, token: string) =>
+      parameter.replace(`${quote}${token}${quote}`, `${quote}${boundaryWireValue}${quote}`),
+    );
+  }
+  return name === idempotencyHeader ? value.replace(uuidPattern, uuidWireValue) : value;
+}
+
+/**
  * Check 3 of output parity (§5): compares the wire recordings of one baseline's tests run against
  * the baseline SDK and against the new SDK, request by request and header by header.
  *
  * @remarks
- * - Normalisation is exactly §5's: the `X-Stainless-Package-Version` and runtime-version values are
- *   compared by presence, and the UUIDs in the idempotency header by format. Nothing else is masked.
+ * - Normalisation is exactly §5's, as amended on 2026-11-28: the `X-Stainless-Package-Version` and
+ *   runtime-version values and the user agent's version are compared by presence, the UUIDs in the
+ *   idempotency header by format, and the multipart boundary token not at all. Nothing else is
+ *   masked.
+ * - An empty baseline recording is one difference: a stainlex rule, generalising the TS parity
+ *   run's `expectRealRequests`, not a §5 one.
  * - Requests are paired by line (method, path and query), the nth of a line in one recording with
  *   the nth in the other, so a changed header is one difference and never shifts every later pair.
  * - Pure: it reads only the two recordings.
@@ -116,28 +147,30 @@ export class WireComparisonService {
   }
 
   /**
-   * Applies §5's normalisation to one request's headers.
+   * Applies §5's normalisation to one request: its headers, and the multipart boundary in a body
+   * recorded as text. A parsed multipart body holds no boundary.
    *
    * @param recorded - the request as recorded.
    * @param idempotencyHeader - the idempotency header, or `null` for none.
-   * @returns the request with each presence-only value and each idempotency UUID replaced.
+   * @returns the request with each presence-only value, the user agent's version, each idempotency
+   *   UUID and the multipart boundary token replaced.
    */
   private normalise(
     recorded: IRecordedRequest,
     idempotencyHeader: string | null,
   ): IRecordedRequest {
+    const boundary = multipartBoundaryPattern.exec(recorded.headers['content-type'] ?? '')?.[2];
     const headers = Object.fromEntries(
-      Object.entries(recorded.headers).map(([name, value]): [string, string] => {
-        if (presenceOnlyWireHeaders.includes(name)) {
-          return [name, presentWireValue];
-        }
-        return [
-          name,
-          name === idempotencyHeader ? value.replace(uuidPattern, uuidWireValue) : value,
-        ];
-      }),
+      Object.entries(recorded.headers).map(([name, value]): [string, string] => [
+        name,
+        normaliseHeader(name, value, idempotencyHeader),
+      ]),
     );
-    return { ...recorded, headers };
+    const body =
+      boundary !== undefined && typeof recorded.body === 'string'
+        ? recorded.body.replaceAll(boundary, boundaryWireValue)
+        : recorded.body;
+    return { ...recorded, headers, body };
   }
 
   /**
