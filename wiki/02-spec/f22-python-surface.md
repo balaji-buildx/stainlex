@@ -154,7 +154,7 @@ calls, so the body would call the parameter. No pinned SDK shows either renamed 
   body already uses for its params module`), which the body reads as `card_create_params.CardCreateParams`.
 `httpx`, bound by `import httpx` but read only in a signature's lazy annotation, is not refused.
 
-**Open (task 432 and the controller).** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
+**Open (task 432 and the controller), closed by task 481.** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
 Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
 refused until both `sent by the client` and the header-parameter refusal are lifted.
 *Update 2026-11-22 (task 478):* both are lifted and O is written whole; `models.list` is now refused only for its

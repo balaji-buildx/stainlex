@@ -13,4 +13,6 @@ export interface IPythonField {
   type: TypeReference;
   /** Whether the class requires it. */
   isRequired: boolean;
+  /** Its docstring's text: the property's or param's description, or `null` for none. */
+  description: string | null;
 }

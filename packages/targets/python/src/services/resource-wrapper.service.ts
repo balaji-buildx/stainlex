@@ -31,7 +31,8 @@ import type { IWrapperProperty } from '../interfaces/i-wrapper-property.js';
  * sub-resource, after the method assignments (`I resources/classifications/classifications.py:73-75`,
  * `A resources/messages/messages.py:2975-2984@40155da`).
  *
- * The properties' docstrings, which point at README anchors, are not written yet (task 432).
+ * The properties' docstrings, which point at README anchors, are not written yet: task 432 wrote
+ * the model and params docstrings only; follow-up 432-M owns these (F22, task 432 notes).
  */
 export class ResourceWrapperService {
   /**

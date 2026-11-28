@@ -53,7 +53,8 @@ Stainless and native `stainless.yml` migration. Version 3 adds the Python and Go
     stainlex's output is compared against what Stainless's own pin accepts.
 - **S11, mypy.** lithic-python pins `mypy==1.17` and runs it in `scripts/lint`; anthropic-sdk-python does not.
   mypy is pip-only, so it comes from the seeded wheelhouse and is **optional**: the pyright gate alone matches the
-  newer Stainless layout, and mypy runs when the wheelhouse holds it.
+  newer Stainless layout, and mypy runs when the wheelhouse holds it. *(Superseded 2026-11-14 by the note below; folded
+  in by M5 task 432.)*
   - **Note, 2026-11-14 (M5 task 404, M5 design decision 9, ON-16):** mypy is now **required**, not optional.
     F22 acceptance 5 names pyright and mypy, so both gate the generated package. `pnpm seed:python` seeds
     `mypy==1.17.1` (the 1.17 line) hash-pinned, for both seeded interpreters (CPython 3.9 and 3.14).

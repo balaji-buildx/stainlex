@@ -588,26 +588,20 @@ describe('PythonUnwritableShapeFinder', () => {
     ]);
   });
 
-  it('warns once per behaviour the writer always leaves out, with its owner (ON-25)', () => {
+  it('raises no Unsupported/BehaviourNotWritten Warning: the docstrings are written (task 432)', () => {
     const { warnings } = createTestPythonModule().pythonWriter.inspect(skeletonModel);
 
-    expect(warnings).toEqual(
-      ['the docstrings of the models, the params and their fields'].map((behaviour) => ({
-        code: 'Unsupported/BehaviourNotWritten',
-        specPointer: null,
-        description: `it does not write ${behaviour} yet (F22 (M5))`,
-      })),
-    );
+    expect(warnings).toEqual([]);
   });
 
-  it('warns of the omitted behaviours even beside a refused shape', () => {
+  it('raises no finding beside a refused package', () => {
     const { shapes, warnings } = createTestPythonModule().pythonWriter.inspect({
       ...skeletonModel,
       pythonTarget: { target: 'python' },
     });
 
     expect(shapes).toHaveLength(1);
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toEqual([]);
   });
 });
 

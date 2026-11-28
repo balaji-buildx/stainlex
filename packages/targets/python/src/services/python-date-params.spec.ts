@@ -153,6 +153,7 @@ function toDateHolderType(
     unmergedTypes: [],
     objectConstraints: null,
     isNullable: false,
+    description: null,
     isEmptyObject: false,
     nestedName: { parentNames: ['ScheduleForStopRetrieveParams'], name: 'date' },
     hasArraySuffix: false,

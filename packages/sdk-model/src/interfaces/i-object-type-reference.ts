@@ -48,6 +48,12 @@ export interface IObjectTypeReference {
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
   /**
+   * The object schema's own `description`, or `null` when it has none: for an object reached
+   * through a `$ref` to a schema that is not a declared model, the referenced schema's. A target
+   * that writes the object as a class of its own documents the class with it (F22, task 432).
+   */
+  description: string | null;
+  /**
    * `x-stainless-empty-object`: an object deliberately without properties, not an unknown type
    * (F19, M1b).
    */

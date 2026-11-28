@@ -50,6 +50,7 @@ const emptyObject: IObjectTypeReference = {
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
+  description: null,
   isEmptyObject: true,
   nestedName: null,
   isNullable: false,
@@ -156,6 +157,25 @@ describe('ScalarCompositionService', () => {
       ]);
 
       expect(composed).toEqual({ valueType: listOf(modelOf('Binding'), 2, 3), refusal: null });
+    });
+
+    it('keeps the one item type of lists whose inline-object items differ only in their description (task 432)', () => {
+      const item: IObjectTypeReference = {
+        ...emptyObject,
+        isEmptyObject: false,
+        properties: [idProperty],
+      };
+      const composed = service.resolveScalarComposition([
+        part([
+          listOf({ ...item, description: 'One.' }, null, null),
+          listOf({ ...item, description: 'Two.' }, null, null),
+        ]),
+      ]);
+
+      expect(composed).toEqual({
+        valueType: listOf({ ...item, description: 'One.' }, null, null),
+        refusal: null,
+      });
     });
 
     it('still refuses lists whose items differ and are not scalars', () => {

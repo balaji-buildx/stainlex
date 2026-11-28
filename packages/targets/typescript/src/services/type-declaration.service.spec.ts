@@ -136,6 +136,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
 
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  description: null,
   isEmptyObject: false,
   properties: [],
   additionalProperties: null,

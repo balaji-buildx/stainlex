@@ -20,6 +20,7 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
@@ -183,7 +184,11 @@ export class ModelFileService {
       return null;
     }
     const base = this.toResponseClassBase(responseType, scope);
-    return this.toClassBody(responseType.properties, className, base, scope);
+    return this.toClassBody(
+      responseType.properties,
+      { name: className, base, description: responseType.description },
+      scope,
+    );
   }
 
   /**
@@ -251,8 +256,11 @@ export class ModelFileService {
       definition.nonObjectType === null
         ? this.toClassBody(
             definition.properties,
-            name,
-            this.parts.pythonClassService.toDefaultBase(scope),
+            {
+              name,
+              base: this.parts.pythonClassService.toDefaultBase(scope),
+              description: definition.description,
+            },
             scope,
           )
         : this.toAliasBody(definition.nonObjectType, name, scope);
@@ -265,20 +273,21 @@ export class ModelFileService {
 
   /**
    * An object model or response, or a model's params twin: its inline objects' classes, then its
-   * own, extending `base` (see the class remarks for the twin's order).
+   * own, extending `base` (see the class remarks for the twin's order). The class docstring is the
+   * model's or response object's description, a model's on both sides (`A types/direct_caller.py:11@40155da`,
+   * `A types/direct_caller_param.py:11@40155da`).
    */
   private toClassBody(
     properties: readonly IPropertyModel[],
-    name: string,
-    base: IPythonAnnotation,
+    header: IPythonClassHeader,
     scope: IPythonTypeScope,
   ): IPythonModuleBody {
     const fields = this.parts.pythonClassService.toFields(properties, scope.side);
     const nested = this.parts.pythonClassService.renderNestedClasses(fields, scope);
-    const root = this.parts.pythonClassService.renderClass(name, base, fields, scope);
+    const root = this.parts.pythonClassService.renderClass(header, fields, scope);
     return {
-      exportedName: name,
-      publicNames: [name, ...nested.names],
+      exportedName: header.name,
+      publicNames: [header.name, ...nested.names],
       blocks: [...nested.blocks, root],
     };
   }

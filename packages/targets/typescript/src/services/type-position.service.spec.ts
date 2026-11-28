@@ -144,6 +144,7 @@ const bothSidedResponseScope = typePositionService.buildScope(
 const responseScope = typePositionService.buildScope(TypePosition.response, models);
 const inlineObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  description: null,
   isEmptyObject: false,
   properties: [property('card', model('Card'), true)],
   additionalProperties: null,

@@ -313,6 +313,7 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
           unmergedTypes: [],
           objectConstraints: null,
           isNullable: false,
+          description: null,
           isEmptyObject: false,
           nestedName: null,
           hasArraySuffix: false,

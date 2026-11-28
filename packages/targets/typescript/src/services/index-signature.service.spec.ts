@@ -53,6 +53,7 @@ const integer: IPrimitiveTypeReference = { ...text, primitive: PrimitiveKind.int
 const unknownType: IPrimitiveTypeReference = { ...text, primitive: PrimitiveKind.unknown };
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  description: null,
   isEmptyObject: false,
   properties: [],
   additionalProperties: null,

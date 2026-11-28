@@ -41,7 +41,7 @@ Each page maps what it documents onto the stainlex feature that implements it
 | [Python output observed (v1)](python-output-observed-v1.md) | The Python SDK shape seen in three public Stainless-generated repos (Anthropic, Isaacus, OneBusAway): the banner rule, a vintage drift table, topics 1 to 5, and the UNCONFIRMED list. |
 | ↳ [Python output observed (v1), continued](python-output-observed-v1-2.md) | Topics 6 to 14: resources, streaming, pagination, errors, uploads, query serialisation, tests, scripts and CI, README and `api.md`. |
 | ↳ [Python output observed (v1), part 3](python-output-observed-v1-3.md) | M5 task 400: lithic-python v0.130.0 pinned (surface only) and read beside openai-python, covering environments (`ENVIRONMENTS` and `environment=`), the two webhook shapes, WebSockets, OAuth client credentials, the `git log -S` checks on A, and provenance per file. |
-| ↳ [Python output observed (v1), part 4](python-output-observed-v1-4.md) | M5 task 480: a model alias that declares its inline objects' classes (P), and a params twin's object with properties and a map (A). |
+| ↳ [Python output observed (v1), part 4](python-output-observed-v1-4.md) | M5 task 480: a model alias that declares its inline objects' classes (P), and a params twin's object with properties and a map (A); M5 task 432: the model and params docstring layout (A, I, O). |
 | [Targets](targets/index.md) | One page per target: TypeScript, Python, Go, Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server, OpenAPI, SQL. |
 | [Diagnostics catalogue](diagnostics-catalogue.md) | Severities, the ignore mechanism, and every documented diagnostic code by category. |
 | [Editions](editions.md) | Top-level and per-target editions, what each one changed, defaults and opt-outs. |

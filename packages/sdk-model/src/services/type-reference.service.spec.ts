@@ -135,6 +135,7 @@ describe('TypeReferenceService', () => {
       composedModels: [],
       unmergedTypes: [],
       objectConstraints: null,
+      description: null,
       isEmptyObject: false,
       properties: [
         {
@@ -165,6 +166,31 @@ describe('TypeReferenceService', () => {
       namingOverrides: [],
       hasArraySuffix: false,
     });
+  });
+
+  it("an inline object carries its own schema's description, and an undeclared reference the referenced schema's (task 432)", async () => {
+    const context = await loadContext('acme/m0/openapi.yml');
+    const inline = typeReferenceService.buildTypeReference(
+      {
+        type: 'object',
+        description: 'Where the vehicle is.',
+        properties: { lat: { type: 'number' } },
+      },
+      context,
+      [],
+    );
+    const referenced = typeReferenceService.buildTypeReference(
+      { $ref: '#/components/schemas/Address' },
+      await loadContext('sdk-model/normalizer/openapi.yml'),
+      [],
+    );
+
+    expect(inline.kind === TypeReferenceKind.object ? inline.description : 'not an object').toBe(
+      'Where the vehicle is.',
+    );
+    expect(
+      referenced.kind === TypeReferenceKind.object ? referenced.description : 'not an object',
+    ).toBe('A postal address.');
   });
 
   it('an array of integers is an array reference', async () => {
@@ -211,6 +237,7 @@ describe('TypeReferenceService', () => {
       composedModels: [],
       unmergedTypes: [],
       objectConstraints: null,
+      description: null,
       isEmptyObject: false,
       properties: [
         {

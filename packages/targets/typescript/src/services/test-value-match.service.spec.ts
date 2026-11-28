@@ -109,6 +109,7 @@ const objectOf = (
   objectConstraints,
   isClosed: false,
   isNullable: false,
+  description: null,
   isEmptyObject: false,
   nestedName: null,
   namingOverrides: [],

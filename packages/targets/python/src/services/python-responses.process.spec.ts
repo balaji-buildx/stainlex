@@ -56,6 +56,7 @@ function withSchemalessAndMapResponses(model: ISdkModel): ISdkModel {
                 unmergedTypes: [],
                 objectConstraints: null,
                 isNullable: false,
+                description: null,
                 isEmptyObject: false,
                 nestedName: null,
                 hasArraySuffix: false,

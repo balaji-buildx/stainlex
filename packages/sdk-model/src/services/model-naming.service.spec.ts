@@ -90,6 +90,7 @@ function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReferenc
     objectConstraints: null,
     isNullable: false,
     nestedName: null,
+    description: null,
     isEmptyObject: false,
     hasArraySuffix: false,
   };

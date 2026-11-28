@@ -149,6 +149,23 @@ export async function installPython(root: string, pydanticMajor: 1 | 2): Promise
 }
 
 /**
+ * Creates a venv with no package on the seeded {@link pythonVersion} interpreter, offline, for a spec
+ * that only parses Python.
+ *
+ * @param root - the scratch directory.
+ * @returns the venv's Python.
+ */
+export async function createBarePython(root: string): Promise<string> {
+  const environment = join(root, 'venv-bare');
+  await execFileText(
+    uv,
+    ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, environment],
+    { env: new EnvService().resolveChildEnvironment(resolvePythonEnvironment(repositoryRoot)) },
+  );
+  return join(environment, venvPython);
+}
+
+/**
  * Runs the runtime's pytest files against the written SDK's package, beside the SDK's own
  * `test_client.py`; its resource tests, which need a mock server, are left to `runGeneratedPytest`.
  * The SDK's own `addopts`

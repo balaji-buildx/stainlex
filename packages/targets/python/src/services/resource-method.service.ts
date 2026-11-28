@@ -48,9 +48,9 @@ import type { UploadBodyService } from './upload-body.service.js';
  * - a paginated method: `return self._get_api_list(path, page=..., [body=...,] options=..., model=Item[,
  *   method="post"])`, its async twin unawaited (`ResourcePagePartsService`, task 434).
  *
- * Not written yet: the docstrings (task 432), so an overload's body is `...` alone, which the
- * formatter puts on the signature's last line (A's overloads, which have docstrings, show no such
- * case).
+ * Not written yet: the method docstrings, owned by follow-up 432-M (F22, task 432 notes), so an
+ * overload's body is `...` alone, which the formatter puts on the signature's last line (A's
+ * overloads, which have docstrings, show no such case).
  */
 export class ResourceMethodService {
   /**

@@ -407,6 +407,7 @@ describe('EndpointTestFileService', () => {
       objectConstraints: null,
       isNullable: true,
       nestedName: null,
+      description: null,
       isEmptyObject: false,
       namingOverrides: [],
       hasArraySuffix: false,

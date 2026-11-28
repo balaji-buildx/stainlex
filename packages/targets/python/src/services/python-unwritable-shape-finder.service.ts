@@ -16,10 +16,6 @@ import { isWritablePythonName } from '../constants/python-identifier.constant.js
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
-  behaviourNotWrittenCode,
-  skeletonOmittedBehaviours,
-} from '../constants/skeleton-omitted-behaviours.constant.js';
-import {
   methodScopeRules,
   optionScopeRules,
   resourceClassNameScope,
@@ -76,21 +72,16 @@ export class PythonUnwritableShapeFinder {
    *
    * @param model - the SDK model.
    * @returns the refused shapes, the package first (alone, when it has none), then the client, the
-   *   resources and their methods in config order, then the models; and the findings: one
-   *   `Unsupported/BehaviourNotWritten` Warning per behaviour the writer always leaves out
-   *   (`skeletonOmittedBehaviours`, ruling ON-25), then the `Python/NameNotAllowed` Notes in model
-   *   order, then the `Python/RequestParamShadowsDefault` Errors in method order. A package shape
-   *   comes with the behaviour Warnings alone, as nothing is located without the package.
+   *   resources and their methods in config order, then the models; and the findings: the
+   *   `Python/NameNotAllowed` Notes in model order, then the `Python/RequestParamShadowsDefault`
+   *   Errors in method order. A package shape comes with no finding, as nothing is located without
+   *   the package. No `Unsupported/BehaviourNotWritten` Warning is raised: the last behaviour the
+   *   writer left out, the model and params docstrings, is written since task 432.
    */
   inspect(model: ISdkModel): ITargetInspection {
-    const warnings = skeletonOmittedBehaviours.map((description) => ({
-      code: behaviourNotWrittenCode,
-      specPointer: null,
-      description,
-    }));
     const packageShapes = this.findPackageShapes(model);
     if (packageShapes.length > 0) {
-      return { shapes: packageShapes, warnings };
+      return { shapes: packageShapes, warnings: [] };
     }
     return {
       shapes: [
@@ -100,7 +91,6 @@ export class PythonUnwritableShapeFinder {
         ...this.parts.pythonModelShapeFinder.findShapes(model),
       ],
       warnings: [
-        ...warnings,
         ...this.parts.pythonModelShapeFinder.listNameNotes(model),
         ...this.listShadowingParameterErrors(model),
       ],

@@ -237,13 +237,17 @@ export class PaginationSchemeService {
     return properties.find((property) => property.paginationPurpose === purpose);
   }
 
-  /** One response property as a field of the page, written as a model field is. */
+  /**
+   * One response property as a field of the page, written as a model field is, with no docstring:
+   * a page's fields have none (`A pagination.py:13-17@40155da`).
+   */
   private toField(property: IPaginationPropertyModel): IPythonField {
     return {
       name: property.wireName,
       wireName: property.wireName,
       type: property.type,
       isRequired: property.isRequired,
+      description: null,
     };
   }
 

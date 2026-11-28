@@ -311,6 +311,7 @@ describe('PythonTestValueService through the writer-kit deriver (task 474)', () 
       unmergedTypes: [],
       objectConstraints: null,
       isNullable: false,
+      description: null,
       isEmptyObject: false,
       nestedName: null,
       hasArraySuffix: false,

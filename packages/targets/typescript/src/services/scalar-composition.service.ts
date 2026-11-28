@@ -99,6 +99,15 @@ export class ScalarCompositionService {
   }
 
   /**
+   * An item type as the same-type rule compares it: an inline object without its own description,
+   * which documents the schema and does not change what value satisfies it (task 432 added it to the
+   * SDK model; the TypeScript writer does not read it).
+   */
+  private withoutDescription(type: TypeReference): TypeReference {
+    return type.kind === TypeReferenceKind.object ? { ...type, description: null } : type;
+  }
+
+  /**
    * Finds the one list of an intersection of lists (`A[] & B[]`): every part's items must be scalars
    * that one item satisfies (`narrowScalars`), or the one same type (`A[] & A[]`, whose items are
    * `A`), and the list has at least the largest `minItems` and at most the smallest `maxItems` of
@@ -114,7 +123,10 @@ export class ScalarCompositionService {
     lists: readonly IArrayTypeReference[],
   ): IScalarComposition {
     const items = lists.map((list) => list.items);
-    const isSameItemType = items.every((type) => isDeepStrictEqual(type, first.items));
+    const firstItems = this.withoutDescription(first.items);
+    const isSameItemType = items.every((type) =>
+      isDeepStrictEqual(this.withoutDescription(type), firstItems),
+    );
     if (!isSameItemType && !items.every((type) => this.isScalarType(type))) {
       return {
         valueType: null,

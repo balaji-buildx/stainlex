@@ -1,12 +1,17 @@
 import type { IObjectTypeReference, IPropertyModel, TypeReference } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import {
+  renderClassDocstring,
+  renderFieldDocstring,
+} from '../constants/python-docstring.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { toNameClashRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonNameScope } from '../interfaces/i-python-name-scope.js';
@@ -30,8 +35,11 @@ import type { PythonNamingService } from './python-naming.service.js';
  * - a params field is `name: Required[T]` when required and `name: T` when not, in a
  *   `TypedDict(total=False)`; a renamed one is `Annotated[T, PropertyInfo(alias="wireName")]`
  *   inside the `Required` (`O types/arrival_and_departure_retrieve_params.py:13-21@b90fe1f`);
- * - fields are separated by a blank line, where the observed output puts each field's docstring.
- *   Docstrings are not written yet (`Unsupported/BehaviourNotWritten`).
+ * - fields are separated by a blank line; a field with a description has its docstring on the
+ *   lines after it, and a class with one opens with its docstring and a blank line
+ *   (`O types/vehicles_for_agency_list_response.py:28-35@b90fe1f`), laid out by
+ *   `renderFieldDocstring` and `renderClassDocstring`. A class with a docstring and no field keeps
+ *   its `pass` (UNCONFIRMED: no observed class is empty).
  * - Required fields come first, then the others (`O types/agency_retrieve_response.py:15-33@b90fe1f`
  *   against its spec's alphabetical `Agency`; `A types/completion_create_params.py:26-101@40155da`).
  *   Within each group the spec order is kept, as I's hash-verified spec shows
@@ -55,31 +63,37 @@ export class PythonClassService {
   /**
    * Writes one class.
    *
-   * @param name - the class name.
-   * @param base - what the class extends, such as `BaseModel` (see `toDefaultBase`).
+   * @param header - the class name, what it extends and its docstring's text.
    * @param fields - its fields, in source order.
    * @param scope - the side the class is written for.
    * @returns the class and its imports.
    */
   renderClass(
-    name: string,
-    base: IPythonAnnotation,
+    header: IPythonClassHeader,
     fields: readonly IPythonField[],
     scope: IPythonTypeScope,
   ): IPythonCodeBlock {
+    const { name, base, description } = header;
     const ordered = [
       ...fields.filter(({ isRequired }) => isRequired),
       ...fields.filter(({ isRequired }) => !isRequired),
     ];
-    const renderedFields = ordered.map((field) => this.renderField(field, scope));
+    const renderedFields = ordered.map((field) => ({
+      ...this.renderField(field, scope),
+      docstring: this.renderFieldDocstringLines(field.description),
+    }));
+    const docstring = this.indentInClass(renderClassDocstring(description));
     return {
       lines: [
         `class ${name}(${base.text}):`,
+        ...docstring,
+        ...(docstring.length === 0 ? [] : ['']),
         ...(renderedFields.length === 0
           ? ['    pass']
-          : renderedFields.flatMap(({ text }, index) => [
+          : renderedFields.flatMap(({ text, docstring: fieldDocstring }, index) => [
               ...(index === 0 ? [] : ['']),
               `    ${text}`,
+              ...fieldDocstring,
             ])),
       ],
       imports: [...base.imports, ...renderedFields.flatMap(({ imports }) => imports)],
@@ -186,6 +200,7 @@ export class PythonClassService {
         wireName: property.wireName,
         type: property.type,
         isRequired: property.isRequired && !(isModelSide && property.isWriteOnly),
+        description: property.description,
       }));
   }
 
@@ -286,7 +301,7 @@ export class PythonClassService {
     const fields = this.toFields(object.properties, scope.side);
     const name = this.requireNestedName(object);
     if (object.additionalProperties === null || !this.isTypedOrMap(object)) {
-      return [this.renderClass(name, base, fields, scope)];
+      return [this.renderClass({ name, base, description: object.description }, fields, scope)];
     }
     if (
       this.pythonAnnotationService.listNestedObjects(object.additionalProperties, false).length > 0
@@ -301,7 +316,7 @@ export class PythonClassService {
     const value = this.pythonAnnotationService.toAnnotation(object.additionalProperties, scope);
     const { setPydanticConfig, typeAlias, union, dict } = pythonImports;
     return [
-      this.renderClass(typedName, base, fields, scope),
+      this.renderClass({ name: typedName, base, description: object.description }, fields, scope),
       {
         lines: [`set_pydantic_config(${typedName}, {"extra": "allow"})`],
         imports: [setPydanticConfig],
@@ -311,6 +326,23 @@ export class PythonClassService {
         imports: [typeAlias, union, dict, ...value.imports],
       },
     ];
+  }
+
+  /**
+   * Writes a field's docstring as the lines after the field in a class body (see the class
+   * remarks), for a field the class writes itself or one written beside it, such as a streaming
+   * discriminator (`A types/message_create_params.py:317-330@40155da`).
+   *
+   * @param description - the field's description, or `null`.
+   * @returns the docstring's lines, indented, or none.
+   */
+  renderFieldDocstringLines(description: string | null): string[] {
+    return this.indentInClass(renderFieldDocstring(description));
+  }
+
+  /** Docstring lines inside a class body: indented, a blank line left empty. */
+  private indentInClass(lines: readonly string[]): string[] {
+    return lines.map((line) => (line === '' ? '' : `    ${line}`));
   }
 
   /** Says whether an inline object has both properties and a map of extra ones. */

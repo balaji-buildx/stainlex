@@ -109,6 +109,24 @@ describe('ParamsFileService (M5a task 409)', () => {
     expect(content).toMatchSnapshot('streaming types/message_create_params.py');
   });
 
+  it('writes the param docstrings, the discriminator in both classes and none on the params class (task 432; A types/message_create_params.py:317-330@40155da, I types/reranking_create_params.py:13@12b6674)', async () => {
+    const method = requireMethod(streaming, 'messages', 'create');
+    const described: IMethodModel = {
+      ...method,
+      parameters: method.parameters.map((parameter) => ({
+        ...parameter,
+        description: `The ${parameter.name} param.`,
+      })),
+    };
+    const content = await writeParamsModule(streaming, described);
+
+    expect(content).toContain(
+      'class MessageCreateParamsBase(TypedDict, total=False):\n    model: Required[str]\n    """The model param."""\n',
+    );
+    expect(content).toContain('    stream: Literal[False]\n    """The stream param."""\n');
+    expect(content).toContain('    stream: Required[Literal[True]]\n    """The stream param."""\n');
+  });
+
   it('writes the cursor params of a paginated list (pagination fixture)', async () => {
     const content = await writeParamsModule(pagination, requireMethod(pagination, 'cards', 'list'));
 

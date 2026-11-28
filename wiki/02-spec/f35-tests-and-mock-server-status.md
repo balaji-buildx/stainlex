@@ -366,7 +366,7 @@ serves must fail, so the suite proves it reaches Prism through that variable and
     the real pipeline, so it bypasses the writer's refusal rather than proving it. Nothing is added to either model,
     so Prism serves the spec the SDK was built from.
   - Full-fixture coverage waits on the Python writer lifting those refusals. Owner: the F22 refused-shape carries
-    (ON-65), recorded by task 432 (F22 corrections) with the re-owned items.
+    (ON-65), recorded by task 432 with the re-owned items ([F22 after M5a](f22-python-m5a.md): phase 3).
 - **Carried from the task 474 re-review.** Writer-kit exports `noFiniteValueReason` and `describeUndeclaredRequired`,
   which Python's specs read instead of copied text. An omitted value carries `source`, the object keywords or the
   property type it was derived from, by identity; Python's `rewordCause` rewords only the constraints and emptied

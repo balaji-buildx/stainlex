@@ -172,6 +172,7 @@ export class ObjectVariantService {
       unmergedTypes: [own, variant],
       objectConstraints: null,
       isNullable: own.isNullable && variant.isNullable,
+      description: null,
       isEmptyObject: false,
       nestedName: null,
       namingOverrides: [],

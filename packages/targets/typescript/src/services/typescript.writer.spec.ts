@@ -213,6 +213,7 @@ function mapOf(valueType: TypeReference): TypeReference {
     unmergedTypes: [],
     objectConstraints: null,
     isNullable: false,
+    description: null,
     isEmptyObject: false,
     nestedName: null,
     namingOverrides: [],

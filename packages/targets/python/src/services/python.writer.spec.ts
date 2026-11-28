@@ -58,11 +58,11 @@ describe('PythonWriter', () => {
     expect(pythonWriter.checkCommands).toEqual([]);
   });
 
-  it('finds nothing to refuse in the skeleton fixture, and warns of what it always leaves out', () => {
+  it('finds nothing to refuse in the skeleton fixture, and raises no finding (task 432)', () => {
     const { shapes, warnings } = pythonWriter.inspect(model);
 
     expect(shapes).toEqual([]);
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toEqual([]);
   });
 
   it('writes the pyproject, the generated modules and the runtime core', () => {

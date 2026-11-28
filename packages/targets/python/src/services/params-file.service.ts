@@ -103,7 +103,13 @@ export class ParamsFileService {
     const typeName = this.requireParamsTypeName(method, scope);
     const fields = method.parameters
       .filter((parameter) => this.isParamsField(parameter, scope))
-      .map(({ name, wireName, type, isRequired }) => ({ name, wireName, type, isRequired }));
+      .map(({ name, wireName, type, isRequired, description }) => ({
+        name,
+        wireName,
+        type,
+        isRequired,
+        description,
+      }));
     const discriminator = method.streaming?.paramDiscriminator ?? null;
     const body =
       discriminator === null
@@ -129,8 +135,7 @@ export class ParamsFileService {
     const { pythonClassService } = this.parts;
     const nested = pythonClassService.renderNestedClasses(fields, scope);
     const root = pythonClassService.renderClass(
-      typeName,
-      pythonClassService.toDefaultBase(scope),
+      { name: typeName, base: pythonClassService.toDefaultBase(scope), description: null },
       fields,
       scope,
     );
@@ -152,6 +157,9 @@ export class ParamsFileService {
     const names = pythonNamingService.toStreamingSplitNames(typeName);
     const memberName = this.requireDiscriminatorName(discriminator, fields, scope);
     const baseFields = fields.filter(({ name }) => name !== discriminator);
+    const discriminatorDocstring = pythonClassService.renderFieldDocstringLines(
+      fields.find(({ name }) => name === discriminator)?.description ?? null,
+    );
     const nested = pythonClassService.renderNestedClasses(baseFields, scope);
     const { literal, required, union } = pythonImports;
     return {
@@ -159,8 +167,7 @@ export class ParamsFileService {
       publicNames: [names.base, ...nested.names, names.nonStreaming, names.streaming],
       blocks: [
         pythonClassService.renderClass(
-          names.base,
-          pythonClassService.toDefaultBase(scope),
+          { name: names.base, base: pythonClassService.toDefaultBase(scope), description: null },
           baseFields,
           scope,
         ),
@@ -169,6 +176,7 @@ export class ParamsFileService {
           lines: [
             `class ${names.nonStreaming}(${names.base}, total=False):`,
             `    ${memberName}: Literal[False]`,
+            ...discriminatorDocstring,
           ],
           imports: [literal],
         },
@@ -176,6 +184,7 @@ export class ParamsFileService {
           lines: [
             `class ${names.streaming}(${names.base}):`,
             `    ${memberName}: Required[Literal[True]]`,
+            ...discriminatorDocstring,
           ],
           imports: [literal, required],
         },

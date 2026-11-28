@@ -21,6 +21,7 @@ const emptyObject: IObjectTypeReference = {
   objectConstraints: null,
   isNullable: false,
   nestedName: null,
+  description: null,
   isEmptyObject: true,
   hasArraySuffix: false,
 };

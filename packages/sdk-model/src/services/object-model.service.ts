@@ -6,6 +6,7 @@ import {
   type OpenApiSchemaNode,
 } from '@stainlex/openapi';
 
+import { emptyObject } from '../constants/empty-object.constant.js';
 import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { mergeStrictestConstraints } from '../constants/value-constraint-merge.constant.js';
@@ -23,22 +24,6 @@ import type { NormalizerService } from './normalizer.service.js';
 import type { ObjectConstraintService } from './object-constraint.service.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
-
-/** An object with nothing in it: what an `allOf` entry that adds nothing contributes. */
-const emptyObject: IObjectTypeReference = {
-  kind: TypeReferenceKind.object,
-  properties: [],
-  additionalProperties: null,
-  isClosed: false,
-  composedModels: [],
-  unmergedTypes: [],
-  objectConstraints: null,
-  isNullable: false,
-  nestedName: null,
-  isEmptyObject: false,
-  namingOverrides: [],
-  hasArraySuffix: false,
-};
 
 /**
  * Types an object schema, merging its `allOf` (F7; closes P12's `allOf` drop).
@@ -136,6 +121,7 @@ export class ObjectModelService {
       unmergedTypes: parts.flatMap((part) => part.unmergedTypes),
       objectConstraints: this.objectConstraintService.buildConstraints(schema, context),
       isNullable: schema.nullable === true,
+      description: schema.description ?? null,
       nestedName: null,
       isEmptyObject: schema['x-stainless-empty-object'] === true,
       namingOverrides: [],
