@@ -235,6 +235,21 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     expect(status).toMatchSnapshot('types/status.py');
   });
 
+  it('keeps the params twin of a closed enum only requests use, which no pinned SDK shows (UNCONFIRMED, task 481)', () => {
+    const aliasModels = buildAliasModels(requireDefinition(serialisation, 'Item')).map(
+      (definition) =>
+        definition.name === 'Status'
+          ? { ...definition, wireUse: ModelWireUse.request }
+          : definition,
+    );
+    const modulePaths = modelFileService
+      .buildModelModules({ ...serialisation, models: aliasModels })
+      .map(({ modulePath }) => modulePath.join('/'));
+
+    expect(modulePaths).toContain('types/status_param');
+    expect(modulePaths).not.toContain('types/status');
+  });
+
   it('writes a discriminated union model as Annotated[Union[...], PropertyInfo(discriminator=...)] (A types/content_block.py:22-37@40155da)', async () => {
     const aliasModels = buildAliasModels(requireDefinition(serialisation, 'Item'));
     const modules = modelFileService.buildModelModules({ ...serialisation, models: aliasModels });

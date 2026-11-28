@@ -15,11 +15,15 @@ import {
 import { checklistItemNames } from '../test-support/python-surface-pins.spec-support.js';
 import {
   buildSurface,
+  buildSurfaceModel,
   listPinnedFiles,
   readPinnedFile,
   readReference,
   repositoryRoot,
 } from '../test-support/python-surface.spec-support.js';
+import { createTestTypesServices } from './python-fixture.spec-support.js';
+
+const { pythonLayoutService } = createTestTypesServices();
 
 /** The refusal ledger of each full config, by fixture name. */
 const refusalLedger = JSON.parse(
@@ -155,6 +159,9 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
           ...fixture.staleModules,
         ]),
       );
+      expect(written).toEqual(
+        expect.arrayContaining(fixture.moduleNameGaps.map((gap) => gap.written)),
+      );
       if (fixture.isTrimmedConfig) {
         expect(listUnpinnedModules(fixture, written)).toEqual([]);
       } else {
@@ -219,6 +226,20 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
 
   describe('anthropic, written whole (task 480 wrote its inline aliases, union list params and map objects)', () => {
     const fixture = anthropicSurface;
+
+    it('the one-way module check has a floor: each model the derived config declares is written, in its module or its params twin', async () => {
+      const model = await buildSurfaceModel(fixture, true);
+      const written = listWrittenModules(fixture, await requireWrittenFiles(fixture));
+      const unwritten = model.models
+        .filter((definition) => {
+          const path = pythonLayoutService.toModelModulePath(definition, model.casing).join('/');
+          return !written.includes(`${path}.py`) && !written.includes(`${path}_param.py`);
+        })
+        .map(({ name }) => name);
+
+      expect(model.models.length).toBeGreaterThan(0);
+      expect(unwritten).toEqual([]);
+    });
 
     it('the derived anthropic_beta model types betas as A does (A types/model_list_params.py:33@40155da)', async () => {
       const files = await requireWrittenFiles(fixture);

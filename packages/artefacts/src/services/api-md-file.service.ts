@@ -81,6 +81,8 @@ export class ApiMdFileService {
    *
    * @param model - the SDK model.
    * @returns the groups, in order.
+   * @throws Error, as an internal guard, for a written resource's group the resource tree does not
+   *   reach, which would otherwise be left out of `api.md` unseen.
    */
   private buildGroups(model: ISdkModel): IApiMdGroup[] {
     const modelOnlyGroups = this.buildModelOnlyGroups(model);
@@ -94,12 +96,18 @@ export class ApiMdFileService {
       [...modelOnlyGroups, ...resourceGroups],
       model,
     );
+    const unplaced = resourceGroups.find((group) => !placed.includes(group));
+    if (unplaced !== undefined) {
+      throw new Error(
+        `api.md places no group for the written resource ${unplaced.path.join('.')}, which the resource tree lacks`,
+      );
+    }
     return [...modelOnlyGroups.filter((group) => !placed.includes(group)), ...placed];
   }
 
   /**
    * Lists the groups of a resource tree in config order, depth first: each resource's own group,
-   * or its heading alone when a models-only group lies below it, then its sub-resources'.
+   * or its heading alone when a group lies below it, then its sub-resources'.
    *
    * @param resources - the resources at one level.
    * @param parentPath - their parent's names from the top.

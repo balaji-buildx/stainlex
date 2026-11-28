@@ -71,9 +71,9 @@ UNCONFIRMED. The written `api.md` of I is now byte-identical to I's (`python-api
 
 The ordering is gated by a new port member, `ILanguageProfile.listsModelOnlyGroupsInResourceOrder`, true for Python
 only, so the TypeScript and Go `api.md` stay byte-identical. TS I places `# ILGS` the same way
-(`isaacus-typescript api.md:55-57@3c85fd30`), so the TypeScript side is a gap this task records and does not fix.
+(`isaacus-typescript api.md:55-57@3c85fd30`), so the TypeScript side is a gap, owned by follow-up 481-U.
 Python still lists no `$shared` group: O titles it `# Shared Types` with no `Types:` label (`O api.md:1-5`), a shape
-not written yet (no owner).
+not written yet (follow-up 481-S).
 
 ## The `anthropic_beta` ruling (controller, owed since task 478)
 
@@ -106,7 +106,7 @@ controller can overrule this and move them into the file.
   two `search_for_stop` twins, which nothing in O imports or lists: its `api.md` and resources show only `list`
   (`O api.md:306,318`, `resources/search_for_route.py:44`). They are left from a config whose method was `retrieve`,
   and are listed as `staleModules`.
-- **Acronym type names (no owner).** O writes `StopIDsForAgencyListResponse`, `RouteIDs…` and `…NearbyStopID`, and the
+- **Acronym type names (follow-up 481-T).** O writes `StopIDsForAgencyListResponse`, `RouteIDs…` and `…NearbyStopID`, and the
   `# StopIDsForAgency` heading; stainlex writes `StopIds…`, `RouteIds…`, `…NearbyStopId` (task 477 report). The module
   names agree. The names come from the SDK model's shared `toPascalCase`, which has no plural initialism; changing it
   there moves the TypeScript output, so it needs a ruling on where a plural initialism is cased.
