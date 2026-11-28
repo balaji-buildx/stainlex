@@ -10,9 +10,9 @@ open_in_later_phase:
   - criterion: Acceptance 4, a resolution on a config branch is not reopened on `next`
     owner: F37, phase 3
     reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
-  - criterion: Config branches reachable from a command
+  - criterion: Config branches in the action's `build` mode
     owner: 569-W
-    reason: `ConfigBranchService` (task 569) is exported and tested, but no command or action mode constructs it
+    reason: `build --integrate --config-branch` reaches `ConfigBranchService` since 569-W; no action mode passes a config branch yet
   - criterion: Acceptance 1 to 5 on the Python and Go targets
     owner: M5 close (task 520)
     reason: the scenarios run on TypeScript; both writers are still `releaseState` preview
@@ -340,3 +340,22 @@ No status change.
 - **Corrects the 570 note on forge hosts.** That note says no command opens a conflict pull request on a forge. Since task 586-F (merged `f7e586a7`) the action's `build` mode opens its conflict review on the forge the job runs in: GitHub, or GitLab under GitLab CI. `stainlex build --integrate` on a laptop still wires `LocalGitHost` (`packages/core/src/integration.wiring.ts`), so the CLI opens no forge request.
 - **569-W (new).** Nothing outside `packages/repo` constructs `ConfigBranchService`, so a config branch is reachable from no command and no action mode. Wiring it into `build --integrate` and the action's `build` mode has no task yet; it also carries the vetting 570-V did not give config branches. Owner: 569-W.
 - **Python and Go.** The AST merge for both languages is built and unit-tested, and `m6-f37-merge-costs` holds Python controls, but acceptance 1 to 5 are not run on them: `stainlex build` runs shipped writers only and both are preview until task 520.
+
+**2026-11-28 (M6 follow-up 569-W): config branches reachable from `build --integrate`, with post-merge vetting.** The integration composition root (`packages/core/src/integration.wiring.ts`) now constructs `ConfigBranchService` over the same git services, merge chain, invariant and AST-merge resolver as the integrated branch's chain. Stainlex-own, UNCONFIRMED against Stainless.
+- **How a build names `<B>`.** F37 and F40 say what a config branch is but not how a build is told which one it builds. `stainlex build --integrate --config-branch <B>` names it; without the flag nothing changes. The flag needs `--integrate`. It is refused with `--push` (F37 does not say what a config branch build pushes, and `ConfigBranchService` pushes nothing) and with `--resume` (a config branch opens no review to resume, ON-61); both are usage errors (exit 2). The flag's name and both refusals are stainlex's own choices for the controller to rule on. [F42](f42-stainlex-cli.md)'s command table does not list the flag yet.
+- **What the build does.** Each clone is checked and its integrated branch found as before. `ConfigBranchService.prepare` then makes sure `codegen/<B>` and `integrated/<B>` exist, with that integrated branch as `<B>`'s parent, before anything is built. A refused name stops the run before anything is built. Each target commits onto `codegen/<B>` instead of `generated`. Its queue is then carried onto `integrated/<B>`, and `<B>` is fast-forwarded as the 2026-11-13 note says. `generated` and the integrated branch never move. A target whose invariant failed is reported as not written, as on the integrated branch.
+- **Post-merge vetting on config branches.** This replaces the 570-V note's "Not vetted yet" for the build. Every pick onto `integrated/<B>` passes the target's type check before it lands. The check is bound to the run's SDK model, and the verdict order is the one in the 570-V fix-round-1 note: `failed` for a new custom-code error, then `alreadyFailing`, then `failed`, then `inconclusive`. The two landing Warnings are raised once per run. A check that cannot run throws, and `integrated/<B>` is first set back to its tip before the run, as the integrated branch is (ruling I4).
+- **A vetting failure opens no review (ON-61).** On the integrated branch a failed vetting opens the vetting review. On a config branch it does what a conflict does in phase 2:
+  - the pick does not land, and the queue stops there;
+  - `Repo/MergeVetFailed` is raised;
+  - `configBranchConflict` (exit 1) says the commit "merges cleanly but fails the type check in" the flagged files, and gives the hand route of the 2026-11-13 note, worded "fix the flagged files, custom code included".
+
+  A review for config branches stays phase 3 with ON-61.
+- **Not vetted yet.** The copy onto the parent (`mergeIntoParent`) is not vetted. No command calls it yet.
+- **Tested.** `config-branch.service.spec.ts` covers three cases: a vetting failure is refused and moves nothing; an already failing tree lands with one Warning; a throw mid-queue sets `integrated/<B>` back. `build-integrate.acceptance.spec.ts` covers the flag and its refusals. `test/e2e/m6-f37-config-branch.e2e.spec.ts` runs the built CLI with the production `tsc` check:
+  - a git conflict beside `Account` that the AST merge settles lands on `integrated/feature-x` with `Repo/SemanticMergeApplied`;
+  - a clean pick that breaks a custom file is refused with `Repo/MergeVetFailed` and `configBranchConflict`;
+  - `generated` and `next` never move.
+- **Still open.** The F40 action's `build` mode passes no config branch, so the action reaches no config branch yet (F40's open item stays with 569-W).
+
+No status change.
