@@ -135,3 +135,39 @@ Items 1, 2 and 4 are the user's ruling. Item 3 is the controller's ruling under 
   the client defaults, so this is the reverse order. That A's header comes from a resource config key is UNCONFIRMED.
 - No scenario shows the difference yet, because Go does not write client default headers (still a Warning).
 - Whoever writes client default headers for Go has to settle the order against D67.
+
+**Dated amendment, 2026-11-28 (task 464, controller ruling under D105): the v1 floor.** D105's rule applies to the v1
+surface the same way. The pinned non-Castiron v1 Go SDKs are L (lithic-go @008aeaf), K (knock-go @4b86a0d) and O
+(OneBusAway Go @f279718). openai-go is Castiron and never counts (D103).
+1. **The v1 floor is the v1 evidence ceiling:** `pass + divergence` = **41** (30 pass, 11 divergence), 0 fail,
+   `notApplicable` 4, `notWritten` 76. The gate asserts the exact lists (`f23-acceptance-1 (v1, 1.27.3)`). Neither 87,
+   92 nor 101 binds.
+2. **`notWritten` (76)** is v2's 59 plus:
+   - the 14 streaming scenarios: no pinned v1 Go SDK streams (task 440), so 456's refusal stands;
+   - the 3 `basic` scenarios (`f18-acceptance-1`, `f18-acceptance-4`, `harness-smoke-1`). They are fixture casualties
+     of `accounts.list`. Its `cursor_page`, a next-cursor field with `has_more`, is PARTIALLY PINNED: K has a
+     next-cursor field with no `has_more` (K pagination.go:255-354), and L has `has_more` only with `cursor_id`.
+3. **The 40 pagination, serialisation and uploads scenarios carry their own `buildVariant: v1` reasons**, from the task
+   464 v1 survey. The casualty split differs from v2:
+   - **Pagination:** body cursor, backward `cursor_id`, cursor_url, offset, page_number, the top-level-array fake_page
+     and `continue_on_empty_items` are NOT PINNED on v1.
+     - `f13-acceptance-5` (`pagination-single`) is the one pinned shape: L's `CursorPage` (pagination.go:14-120). It
+       is refused only because v1 writes no page types or auto-pager. That is a writer gap, re-owned and listed for
+       the controller in the task 464 report.
+   - **Serialisation:** a nullable params field is NOT PINNED (no K, L or O `param.Field` carries a nullable tag, and
+     their specs are not pinned). That refuses `items.list` (its `cursor`) and `items.update` (its `nickname`).
+     - The inline query object `filter` is pinned on v1 (K message.go:1380, 1434-1452), but writing it alone unlocks
+       nothing.
+     - Also not pinned: `x-stainless-useDefault` (`UseDefaultParam` has 0 callers) and `nested_format: dots`.
+     - The scalar header param is PARTIALLY PINNED (L card.go:1324).
+   - **Uploads:** multipart params, binary and text bodies and responses, and the form-urlencoded body are NOT
+     PINNED on v1. Every uploads scenario's own method is refused there, so none is a casualty on v1.
+4. **Divergences (11):** v2's 14, less `f14-acceptance-2`, `f14-acceptance-4` and `f18-acceptance-4`, whose
+   scenarios are notWritten on v1. Each remaining one is the same on O, and its scenario file now cites O. No v1-only
+   divergence is pinned.
+5. **The v1 name clashes are refused (the 460 review's carry).** `NameCollisionService.listV1Collisions` refuses,
+   as `Unsupported/NotYetWritten`:
+   - a v1 `client_name`, or its `New<Name>`, that equals the name of a written runtime, service, constructor, params
+     struct or model type;
+   - 450's member clashes on v1: a resource field against `Client`'s `Options` and runtime methods, and a method named
+     `options` against its service's `Options`.
