@@ -382,6 +382,12 @@ export class GitBranchService {
    * a plain `push --atomic <remote> --delete <ref>`, with no `--force` and no lease. A branch at any
    * other tip, or gone, is left as it is.
    *
+   * @remarks
+   * The read and the delete are two commands, so a push to the branch that lands between the live
+   * `ls-remote` read and the delete is deleted with the branch. This is accepted because stainlex
+   * never sends `--force-with-lease` here, and the one caller deletes stainlex's own adoption
+   * branch (`stainlex/adopt`, task 626 I-3).
+   *
    * @param repositoryPath - the repository's working directory.
    * @param remote - the remote's name or URL.
    * @param expected - the branch, by name, and the tip it must be at.
