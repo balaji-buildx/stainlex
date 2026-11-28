@@ -228,4 +228,86 @@ Content-Disposition: form-data; name="a"
     expect(compare(upload('a1b2c3d4e5f6', '0.90.0'), upload('0f9e8d7c6b5a', '0.90.0'))).toEqual([]);
     expect(compare(upload('a1b2c3d4e5f6', '0.90.0'), upload('a1b2c3d4e5f6', '0.91.0'))).toEqual([]);
   });
+
+  it('reports an empty baseline, an extra request of one line and a changed body exactly', () => {
+    const create = (name: string): IRecordedRequest => ({
+      method: 'POST',
+      path: '/v1/records',
+      query: '',
+      body: { name },
+      headers: { 'content-type': 'application/json' },
+    });
+    const compare = (baseline: IRecordedRequest[], head: IRecordedRequest[]): unknown =>
+      new WireComparisonService().compare({ baseline, head, idempotencyHeader });
+
+    expect(compare([], [create('first')])).toEqual([
+      {
+        check: ParityCheckKind.wire,
+        subject: 'the baseline recording',
+        detail: "the baseline's tests sent no request, so the recordings prove nothing",
+      },
+    ]);
+    expect(compare([create('first')], [create('second'), create('second')])).toEqual([
+      {
+        check: ParityCheckKind.wire,
+        subject: 'POST /v1/records (request 1 of 2)',
+        detail:
+          'the body is {"name":"first"} from the baseline SDK and {"name":"second"} from the new SDK',
+      },
+      {
+        check: ParityCheckKind.wire,
+        subject: 'POST /v1/records (request 2 of 2)',
+        detail: 'the new SDK sent this request and the baseline SDK did not',
+      },
+    ]);
+  });
+
+  it('keeps a user-agent class name and a multipart body change beyond the boundary as differences', () => {
+    const request = (userAgent: string, boundary: string, value: string): IRecordedRequest => ({
+      method: 'POST',
+      path: '/v1/raw',
+      query: '',
+      body: `--${boundary}\r\nContent-Disposition: form-data; name="a"\r\n\r\n${value}\r\n--${boundary}--\r\n`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+        'user-agent': userAgent,
+      },
+    });
+    const compare = (baseline: IRecordedRequest, head: IRecordedRequest): unknown =>
+      new WireComparisonService().compare({
+        baseline: [baseline],
+        head: [head],
+        idempotencyHeader,
+      });
+    const maskedBody = (value: string): string =>
+      JSON.stringify(
+        `--<boundary>\r\nContent-Disposition: form-data; name="a"\r\n\r\n${value}\r\n--<boundary>--\r\n`,
+      );
+
+    expect(
+      compare(
+        request('AsyncAnthropic/Python 0.90.0', 'da', '1'),
+        request('Anthropic/Python 0.91.0', 'xy', '1'),
+      ),
+    ).toEqual([
+      {
+        check: ParityCheckKind.wire,
+        subject: 'POST /v1/raw',
+        detail:
+          'the user-agent header is `AsyncAnthropic/Python <present>` from the baseline SDK and `Anthropic/Python <present>` from the new SDK',
+      },
+    ]);
+    expect(
+      compare(
+        request('Anthropic/Go 1.31.0', 'a1b2c3', '1'),
+        request('Anthropic/Go 1.31.0', 'f6e5d4', '2'),
+      ),
+    ).toEqual([
+      {
+        check: ParityCheckKind.wire,
+        subject: 'POST /v1/raw',
+        detail: `the body is ${maskedBody('1')} from the baseline SDK and ${maskedBody('2')} from the new SDK`,
+      },
+    ]);
+  });
 });

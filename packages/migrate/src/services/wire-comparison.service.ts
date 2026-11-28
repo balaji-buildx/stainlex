@@ -67,8 +67,10 @@ function normaliseHeader(name: string, value: string, idempotencyHeader: string 
     return value.replace(userAgentVersionPattern, presentWireValue);
   }
   if (name === 'content-type') {
-    return value.replace(multipartBoundaryPattern, (parameter, quote: string, token: string) =>
-      parameter.replace(`${quote}${token}${quote}`, `${quote}${boundaryWireValue}${quote}`),
+    return value.replace(
+      multipartBoundaryPattern,
+      (_parameter, prefix: string, quote: string) =>
+        `${prefix}${quote}${boundaryWireValue}${quote}`,
     );
   }
   return name === idempotencyHeader ? value.replace(uuidPattern, uuidWireValue) : value;
@@ -147,8 +149,8 @@ export class WireComparisonService {
   }
 
   /**
-   * Applies §5's normalisation to one request: its headers, and the multipart boundary in a body
-   * recorded as text. A parsed multipart body holds no boundary.
+   * Applies §5's normalisation to one request: its headers, and the multipart boundary in each
+   * `--` boundary line of a body recorded as text. A parsed multipart body holds no boundary.
    *
    * @param recorded - the request as recorded.
    * @param idempotencyHeader - the idempotency header, or `null` for none.
@@ -159,7 +161,7 @@ export class WireComparisonService {
     recorded: IRecordedRequest,
     idempotencyHeader: string | null,
   ): IRecordedRequest {
-    const boundary = multipartBoundaryPattern.exec(recorded.headers['content-type'] ?? '')?.[2];
+    const boundary = multipartBoundaryPattern.exec(recorded.headers['content-type'] ?? '')?.[3];
     const headers = Object.fromEntries(
       Object.entries(recorded.headers).map(([name, value]): [string, string] => [
         name,
@@ -168,7 +170,7 @@ export class WireComparisonService {
     );
     const body =
       boundary !== undefined && typeof recorded.body === 'string'
-        ? recorded.body.replaceAll(boundary, boundaryWireValue)
+        ? recorded.body.replaceAll(`--${boundary}`, `--${boundaryWireValue}`)
         : recorded.body;
     return { ...recorded, headers, body };
   }

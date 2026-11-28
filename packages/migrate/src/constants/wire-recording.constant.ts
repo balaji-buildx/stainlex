@@ -63,9 +63,13 @@ export const userAgentVersionPattern = /(?<=\/(?:Python|Go) )\S+$/;
 
 /**
  * The `boundary` parameter of a multipart `content-type`, which each SDK picks at random (output
- * parity §5, amended 2026-11-28): the second group is the token, quoted or not.
+ * parity §5, amended 2026-11-28): the first group is everything up to `boundary=`, the second the
+ * optional quote, the third the token.
  */
-export const multipartBoundaryPattern = /;\s*boundary=("?)([^";]+)\1/i;
+export const multipartBoundaryPattern = /(;\s*boundary=)("?)([^";]+)\2/i;
 
-/** What stands in for a multipart boundary token, in the `content-type` and in a text body. */
+/**
+ * What stands in for a multipart boundary token, in the `content-type` and in each `--` boundary
+ * line of a body recorded as text.
+ */
 export const boundaryWireValue = '<boundary>';
