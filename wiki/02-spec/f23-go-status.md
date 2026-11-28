@@ -37,8 +37,13 @@ The declared-model half sits in `GoModelShapeFinder`.
   The two spec extensions are carried in the SDK model (D31). The Go writer raises each use of one set to `true` as
   an Error beside one refusal owned by phase 3. `x-stainless-nominal`, on a model, a property or a parameter, is
   refused by the type it is. `x-stainless-go-rename-response-model`, on a model, gets a shape of its own, because
-  nothing else refuses it. Every refusal whose subject holds a nominal type or an unnamed value is owned by phase 3,
-  even when another cause refuses it too.
+  nothing else refuses it. A refusal is owned by phase 3 only when it names its subject alone
+  and that subject's type holds a nominal type or an unnamed value. Naming the subject alone means exactly
+  `property <name>`, the model's own type, or exactly `<location> parameter <name>`. A refusal that names an M5
+  cause stays F23 (M5): the params form, a query parameter beside a body, or a list of enums.
+- **Known fragility.** The owner is found by matching the refusal's description against those forms, because the
+  type services return descriptions, not structured problems. A changed description silently moves its refusal
+  back to F23 (M5). The exact-list specs catch that for the forms they cover.
 - **`client_name` is honoured.** It names the client struct, its `New<Name>` constructor and `client.go`'s receivers.
   The conformance driver reaches the client through a `sdkClient` alias. A name that is not an exported Go identifier
   is refused. The doc wording of a renamed client is UNCONFIRMED, as no pin shows one.

@@ -220,7 +220,12 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         ],
       ]);
       expect(shapes.map(({ description, owner }) => [description, owner])).toEqual(
-        descriptions.map((description) => [description, 'phase 3, re-check on new evidence']),
+        descriptions.map((description) => [
+          description,
+          description.endsWith('beside a body (no pin shows one)')
+            ? 'F23 (M5)'
+            : 'phase 3, re-check on new evidence',
+        ]),
       );
     },
   );

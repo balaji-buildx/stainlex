@@ -283,17 +283,13 @@ export class GoUnwritableShapeFinder {
   }
 
   /**
-   * The type of the parameter a method's refusal names (`<location> parameter <wire name>`, as
-   * both surfaces describe one), so its owner follows its cause; none for any other refusal.
+   * The type of the parameter a method's refusal names alone, exactly `<location> parameter <wire
+   * name>` as both surfaces describe one, so its owner follows its type; none for a refusal that
+   * names a further cause (`, <reason>`, `beside a body`), which stays F23's.
    */
   private listProblemParameterTypes(method: IMethodModel, problem: string): TypeReference[] {
     return method.parameters
-      .filter(({ location, wireName }) => {
-        const named = `${location} parameter ${wireName}`;
-        return (
-          problem === named || problem.startsWith(`${named},`) || problem.startsWith(`${named} `)
-        );
-      })
+      .filter(({ location, wireName }) => problem === `${location} parameter ${wireName}`)
       .map(({ type }) => type);
   }
 

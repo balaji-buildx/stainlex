@@ -56,9 +56,10 @@ const paramFormProblem = 'its params form';
  *   which the config's unhonoured-key report raises.
  * - One refusal per cause (task 460 review, I-1): a refusal whose subject's type is nominal, or an
  *   enum or constant with a value no Go name is observed for (the digit-leading rule, Go plan
- *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeOwner`). That holds
- *   when another cause refuses the subject too (a query parameter beside a body): it cannot be
- *   written until phase 3 settles the re-owned cause.
+ *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeOwner`). Only a
+ *   refusal that names the subject alone is re-owned: exactly `property <wire name>`, a refusal of
+ *   the model's own type, or exactly `<location> parameter <wire name>`. A refusal that names an
+ *   M5 cause (the params form, a query parameter beside a body, a list of enums) stays F23's.
  */
 export class GoModelShapeFinder {
   /**
@@ -119,7 +120,11 @@ export class GoModelShapeFinder {
       : goShapeOwner;
   }
 
-  /** The types a model's refusal is about: its property's, its params form's, or its own. */
+  /**
+   * The types a model's refusal names: its property's for `property <wire name>`, else its own type
+   * (a refusal of the model's own kind). Any other refusal, the params form included, names an M5
+   * cause and no type.
+   */
   private listProblemTypes(definition: IModelDefinition, problem: string): TypeReference[] {
     const property = definition.properties.find(
       ({ wireName }) => problem === `property ${wireName}`,
@@ -127,10 +132,9 @@ export class GoModelShapeFinder {
     if (property !== undefined) {
       return [property.type];
     }
-    if (problem === paramFormProblem) {
-      return definition.properties.map(({ type }) => type);
-    }
-    return definition.nonObjectType === null ? [] : [definition.nonObjectType];
+    return problem === paramFormProblem || definition.nonObjectType === null
+      ? []
+      : [definition.nonObjectType];
   }
 
   /** Whether a type is, or holds inline, a cause design §5 re-owns to phase 3. */
