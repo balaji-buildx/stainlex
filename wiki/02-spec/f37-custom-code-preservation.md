@@ -13,6 +13,9 @@ open_in_later_phase:
   - criterion: Config branches in the action's `build` mode
     owner: 569-W
     reason: `build --integrate --config-branch` reaches `ConfigBranchService` since 569-W; no action mode passes a config branch yet
+  - criterion: A config branch's merge into its parent
+    owner: 569-W
+    reason: `ConfigBranchService.mergeIntoParent` copies with no post-merge vetting, and no command or action mode calls it
   - criterion: Acceptance 1 to 5 on the Python and Go targets
     owner: M5 close (task 520)
     reason: the scenarios run on TypeScript; both writers are still `releaseState` preview

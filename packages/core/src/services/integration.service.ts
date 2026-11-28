@@ -255,7 +255,11 @@ export class IntegrationService {
         };
       }
       if (isHeld) {
-        writtenTargets.push({ ...written, outputPath: clone.outputPath });
+        writtenTargets.push({
+          ...written,
+          outputPath: clone.outputPath,
+          committedBranch: clone.configBranch?.codegenBranch ?? generatedBranch,
+        });
       } else {
         resetTargets.push(written.target);
       }

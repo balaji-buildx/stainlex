@@ -29,6 +29,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | `stainlex lint [--watch] [--fix]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
 | `stainlex build [--target <t>...]` | Full pipeline: emit, format, lint, test; write each target to its output path | [F20](f20-target-contract.md)–[F35](f35-tests-and-mock-server.md) |
 | `stainlex build --integrate [--push] [--resume]` | Also commit to `generated` and run the merge chain onto the integrated branch; `--push` pushes `generated` fast-forward only; `--resume` continues after the conflict review merges | [F37](f37-custom-code-preservation.md) |
+| `stainlex build --integrate --config-branch <B>` | Commit to `codegen/<B>` and run the merge chain onto `integrated/<B>` instead, leaving `generated` and the integrated branch alone; takes neither `--push` nor `--resume` (569-W; stainlex-own, UNCONFIRMED) | [F37](f37-custom-code-preservation.md), [F40](f40-preview-builds-and-ci.md) |
 | `stainlex preview [--base <rev>] [--watch]` | Build the base revision and the working tree, then show the diagnostics delta, SDK diff and breaking changes; rebuild on change with `--watch` | [F40](f40-preview-builds-and-ci.md) |
 | `stainlex diff <base> [<head>] [--breaking] [--sdk-repo <dir>]` | SDK and public-surface diff between two revisions; `--sdk-repo` names the repository whose baseline tests the compile check uses | [F41](f41-breaking-change-detection.md) |
 | `stainlex conformance --target <t>` | Run the conformance suite | [F20](f20-target-contract.md) |

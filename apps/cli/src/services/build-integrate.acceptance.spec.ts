@@ -337,16 +337,16 @@ describe('stainlex build --integrate', () => {
     const generatedBefore = git(clone, ['rev-parse', 'generated']);
     const nextBefore = git(clone, ['rev-parse', 'next']);
 
-    const run = await runCli([
-      'build',
-      '--integrate',
-      '--skip-tests',
-      '--config-branch',
-      'feature-x',
-    ]);
+    const run = await runCli(
+      ['build', '--integrate', '--skip-tests', '--config-branch', 'feature-x'],
+      'pretty',
+    );
 
-    expect(JSON.parse(run.stdout)).toMatchObject({ isFailing: false, error: null });
     expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toContain(
+      "Committed typescript to the 'codegen/feature-x' branch of out/typescript",
+    );
+    expect(run.stdout).not.toContain("'generated' branch");
     expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
     expect(git(clone, ['rev-parse', 'next'])).toBe(nextBefore);
     expect(git(clone, ['rev-parse', 'codegen/feature-x~1'])).toBe(generatedBefore);

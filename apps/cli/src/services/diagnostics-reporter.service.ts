@@ -68,21 +68,16 @@ export class DiagnosticsReporterService {
   ) {}
 
   /**
-   * Prints a finished run.
+   * Prints a finished run. In `pretty`, a target committed under `build --integrate` names the
+   * branch it was committed onto (`generated`, or `codegen/<B>` under `--config-branch`) instead of
+   * saying it was written to its output path.
    *
    * @param outcome - its diagnostics, its targets and the failure that ended it, if any.
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
    *   is `1`.
-   * @param isIntegrating - `build --integrate` ran: a written target was committed onto the clone's
-   *   `generated` branch, not written to its output path, and `pretty` says so.
    */
-  reportOutcome(
-    outcome: IBuildOutcome,
-    format: OutputFormat,
-    exitCode: ExitCode,
-    isIntegrating = false,
-  ): void {
+  reportOutcome(outcome: IBuildOutcome, format: OutputFormat, exitCode: ExitCode): void {
     if (format === OutputFormat.json) {
       this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
       return;
@@ -94,9 +89,7 @@ export class DiagnosticsReporterService {
     }
     const lines = [
       ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
-      ...outcome.writtenTargets.map((writtenTarget) =>
-        this.renderWrittenTarget(writtenTarget, isIntegrating),
-      ),
+      ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
       ...outcome.failedTargets.map(
         (target) =>
           `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
@@ -411,12 +404,12 @@ export class DiagnosticsReporterService {
    * One written target. Only a target whose lint and test steps passed is written; a target whose
    * writer declares no check command says that none ran, never that they passed.
    */
-  private renderWrittenTarget(writtenTarget: IWrittenTarget, isIntegrating: boolean): string {
+  private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
     const checks = writtenTarget.hasCheckCommands
       ? 'lint and tests passed'
       : 'no lint or test command was run for this target';
-    if (isIntegrating) {
-      return `Committed ${writtenTarget.target} to the 'generated' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
+    if (writtenTarget.committedBranch !== undefined) {
+      return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
     }
     return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
   }
