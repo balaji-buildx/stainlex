@@ -89,9 +89,18 @@ export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
-// `migrate`'s outcome carries these, so its callers need not import migrate.
-export { MigrationKeyStatus, MigrationRewriteKind } from '@stainlex/migrate';
+// `migrate`'s outcome and `adopt`'s report carry these, so their callers need not import migrate.
+export {
+  AdoptionCheckOutcome,
+  AdoptionLayoutVariant,
+  AdoptionRungOutcome,
+  DriftClass,
+  HostedServiceStatus,
+  MigrationKeyStatus,
+  MigrationRewriteKind,
+} from '@stainlex/migrate';
 export type {
+  IAdoptionReport,
   IClassifiedKey,
   IMigrationFinding,
   IMigrationInputs,

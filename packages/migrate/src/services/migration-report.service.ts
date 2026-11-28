@@ -115,7 +115,7 @@ export class MigrationReportService {
   }
 
   /** Turns one diagnostic into a findings row, naming the owner of the config key it points at. */
-  private toFinding(
+  toFinding(
     diagnostic: IDiagnostic,
     ownersByKey: ReadonlyMap<string, string | null>,
   ): IMigrationFinding {
@@ -145,10 +145,7 @@ export class MigrationReportService {
   }
 
   /** Counts the Errors, Fatals and Warnings, and fails on any Error or Fatal. */
-  private toResult(
-    diagnostics: readonly IDiagnostic[],
-    isReportIncomplete: boolean,
-  ): IMigrationResult {
+  toResult(diagnostics: readonly IDiagnostic[], isReportIncomplete: boolean): IMigrationResult {
     const errorSeverities = [DiagnosticSeverity.error, DiagnosticSeverity.fatal];
     return {
       errorCount: diagnostics.filter(({ severity }) => errorSeverities.includes(severity)).length,
@@ -296,7 +293,7 @@ export class MigrationReportService {
   }
 
   /** `file:line`, the file alone when there is no line, and nothing when there is no file. */
-  private renderLocation({ file, line }: IMigrationFinding): string {
+  renderLocation({ file, line }: IMigrationFinding): string {
     if (file === null) {
       return '';
     }
@@ -321,7 +318,7 @@ export class MigrationReportService {
   }
 
   /** The closing line: `Result: PASSED`, `PASSED with warnings` or `FAILED`, with the counts. */
-  private renderResult(result: IMigrationResult): string {
+  renderResult(result: IMigrationResult): string {
     const { errorCount, warningCount } = result;
     let verdict = 'PASSED';
     if (result.isFailing) {
@@ -335,7 +332,7 @@ export class MigrationReportService {
   }
 
   /** A Markdown table, or `None.` when there are no rows. Cells are escaped so a `|` cannot split one. */
-  private renderTable(header: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
+  renderTable(header: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
     if (rows.length === 0) {
       return 'None.';
     }
