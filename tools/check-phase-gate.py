@@ -15,8 +15,8 @@ An owner "names a later phase" when every comma-separated token of it is exactly
 `before phase 2 lands`) fails; a trailing ` # comment` is stripped first. An empty list on a page that is
 not `built` counts as no list, because a page that is not built must name what is open.
 
-`<feature>-status.md` companion pages (dated notes split from a feature page) carry no status of their
-own and are skipped.
+`<feature>-status.md` companion pages and any page whose own `status` is `notes` (dated notes split from a
+feature page to hold its line budget, such as `f22-python-m5a.md`) carry no status of their own and are skipped.
 
 Usage: python tools/check-phase-gate.py              check the real wiki; exit 1 on any problem
        python tools/check-phase-gate.py --self-test  run the fixtures and in-memory cases
@@ -43,6 +43,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 SPEC = os.path.join(ROOT, "wiki", "02-spec")
 FIXTURES = os.path.join(ROOT, "tools", "fixtures", "phase-gate")
 OPEN_KEY = "open_in_later_phase"
+NOTES_STATUS = "notes"
 ENTRY_KEYS = ("criterion", "owner", "reason")
 FEATURE_FILE = re.compile(r"^f\d+-")
 INDEX_ROW = re.compile(r"^\|\s*\*\*F(\d+)\*\*\s*\|\s*\[[^\]]*\]\(([^)]+)\)\s*\|[^|]*\|\s*(\d+)\s*\|\s*([\w-]+)\s*\|")
@@ -121,6 +122,8 @@ def load_pages(directory, ext):
         if not (FEATURE_FILE.match(name) and name.endswith(ext)) or name.endswith("-status" + ext):
             continue
         fm = front_matter(read_text(os.path.join(directory, name)))
+        if scalar(fm, "status") == NOTES_STATUS:
+            continue
         entries, error = parse_open_list(fm)
         pages[name] = {"id": scalar(fm, "id"), "status": scalar(fm, "status"),
                        "phase": scalar(fm, "phase"), "open": entries, "open_error": error}
@@ -243,6 +246,8 @@ def self_test():
         ("value on next line", "unparsable", run_case(
             one(ip, "open_in_later_phase:\n  - criterion:\n      A\n"), row())),
         ("phase 1 specified", "SPECIFIED", run_case(one("specified", ""), row("specified"))),
+        ("notes page skipped", None, run_case(
+            {**one("built", ""), "f90-b.txt": ("F90", "1", "notes", "")}, row("built"))),
         ("page without row", "no index row", run_case(one("built", ""), [])),
         ("row without page", "index row has no page", run_case({}, row())),
         ("status mismatch", "STATUS MISMATCH", run_case(one("built", ""), row())),

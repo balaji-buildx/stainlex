@@ -323,10 +323,10 @@ and the mock, README and `api.md`** are specified in [appendix](m5-design-append
 
 | Criterion | How it is met | Task |
 |---|---|---|
-| F22-1 | The F20 suite has 0 fail, sync and async, on 3.9 and 3.14 × Pydantic v2 and v1 (v1 skipped on 3.14). Exceptions are listed | 425, 426 |
-| F22-2 | A structural checklist **retargeted** to the pinned fixtures, because lithic-python is not pinned: anthropic v0.90.0, isaacus and OneBusAway module names, `Client`/`AsyncClient`, `<PREFIX>_API_KEY`, the exception names, auto-paging, the wrappers, `with_options` and `extra_*`. F22's text is corrected | 428, 432 |
-| F22-4 | The emitted script and `pyproject.toml` text is Rye with no edition and uv under `python.2025-11-20` (Rye is not installed or seeded, so the text is asserted, not run) | 429 |
-| F22-5 | pyright 1.1.399 strict and mypy 1.17 report 0 errors on every fixture SDK and on the Anthropic-spec SDK | 427 |
+| F22-1 | The F20 suite has 0 fail, sync and async, on 3.9 and 3.14 × Pydantic v2 and v1 (v1 skipped on 3.14). Exceptions are listed | 425, 426. Met: [M5a proof](m5a-proof-v1.md) |
+| F22-2 | A structural checklist **retargeted** to the pinned fixtures, because lithic-python is not pinned: anthropic v0.90.0, isaacus and OneBusAway module names, `Client`/`AsyncClient`, `<PREFIX>_API_KEY`, the exception names, auto-paging, the wrappers, `with_options` and `extra_*`. F22's text is corrected | 428, 432. Met: [M5a proof](m5a-proof-v1.md) |
+| F22-4 | The emitted script and `pyproject.toml` text is Rye with no edition and uv under `python.2025-11-20` (Rye is not installed or seeded, so the text is asserted, not run) | 429. Met: [M5a proof](m5a-proof-v1.md) |
+| F22-5 | pyright 1.1.399 strict and mypy 1.17 report 0 errors on every fixture SDK and on the Anthropic-spec SDK | 427. Open until the user runs the pyright and nox seeds: [M5a proof](m5a-proof-v1.md) |
 | F23-1 | 0 fail on v1 and v2, at Go 1.22 (the seeded toolchain) and 1.27.3 | 463–465 |
 | F23-2 | A checklist retargeted from lithic-go and openai-go (unpinned, or Castiron) to hypeman-go and anthropic-go (v2), and OneBusAway and knock (v1) | 469, 471 |
 | F23-4 | `go vet ./...` and `go build ./...` clean, and `gofmt -l` empty, on every fixture SDK on both surfaces | 468 |
