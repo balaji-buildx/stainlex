@@ -131,7 +131,7 @@ func encodeBody(u string, body any) (io.Reader, string, string, error) {
 	if body != nil && !isEncoded {
 		buffer := &bytes.Buffer{}
 		encoder := json.NewEncoder(buffer)
-		encoder.SetEscapeHTML(true)
+		// stainlex:slot escape-html
 		if err := encoder.Encode(body); err != nil {
 			return nil, "", "", err
 		}

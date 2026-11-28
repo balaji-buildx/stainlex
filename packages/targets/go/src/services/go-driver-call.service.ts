@@ -9,8 +9,9 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import { findRawBody, isRawResponse } from '../constants/go-raw-content.constant.js';
 import {
-  listBodyFields,
+  listV1ParamsFields,
   listParamsFields,
   listPathArguments,
   listWrittenMethods,
@@ -39,7 +40,8 @@ const rawJsonAccessors: Readonly<Record<GoSurface, string>> = {
  * reflection: every case is written from the SDK model, as the writer writes the method.
  *
  * @remarks
- * - The arguments are the method's: each path argument, a `string`, then its params struct, the
+ * - The arguments are the method's: each path argument, a `string`, then a raw body, read by
+ *   `readerArg` from a string or a harness file (task 457), then its params struct, the
  *   body fields on v1 and every params field on v2 (`GoServiceRenderer`), each set by its Go field
  *   name. An argument the method does not take is a fault, as is a required one left out.
  * - On v2 a field is decoded straight into its declared type: `param.Opt` reads JSON itself, and an
@@ -75,13 +77,15 @@ export class GoDriverCallService {
     method: IMethodModel,
     context: IGoTypeContext,
   ): string[] {
-    const pathArguments = listPathArguments(method);
-    const fields = this.listFields(method, context);
-    const wireNames = [...pathArguments, ...fields].map(({ wireName }) => `, "${wireName}"`);
     const { namingContext } = context;
+    const pathArguments = listPathArguments(method);
+    const rawBody = findRawBody(method, namingContext.surface);
+    const positionalArguments = rawBody === null ? pathArguments : [...pathArguments, rawBody];
+    const fields = this.listFields(method, context);
+    const wireNames = [...positionalArguments, ...fields].map(({ wireName }) => `, "${wireName}"`);
     const callArguments = [
       'ctx',
-      ...pathArguments.map((_parameter, index) => `arg${index}`),
+      ...positionalArguments.map((_parameter, index) => `arg${index}`),
       ...(fields.length > 0 ? ['body'] : []),
       'opts...',
     ];
@@ -96,24 +100,42 @@ export class GoDriverCallService {
       `\tcase "${resource.name}.${method.name}":`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
       ...argumentFaultLines,
-      ...pathArguments.flatMap((parameter, index) => [
-        `\t\targ${index}, err := requireArg[string](call.Args, "${parameter.wireName}")`,
+      ...positionalArguments.flatMap((parameter, index) => [
+        parameter === rawBody
+          ? `\t\targ${index}, err := readerArg(call.Args, "${parameter.wireName}")`
+          : `\t\targ${index}, err := requireArg[string](call.Args, "${parameter.wireName}")`,
         '\t\tif err != nil {',
         ...argumentFaultLines,
       ]),
       ...this.buildBodyLines(resource, method, fields, context),
       ...(autoPagingName === null
-        ? [
-            `\t\treturn &preparedCall{await: ${invocationHead}`,
-            ...this.buildResultLines(method, call, context),
-            '\t\t}}, nil',
-          ]
+        ? this.buildUnpagedLines(method, call, context)
         : this.buildPagedLines(
             method,
             call,
             `client.${resourceName}.${autoPagingName}(${callArguments.join(', ')})`,
             context,
           )),
+    ];
+  }
+
+  /**
+   * An unpaged method's prepared call: its invocation, reporting its result by its kind; for a raw
+   * response (task 457), `rawResponseCall` (`content.go`), which reads the body as text when awaited
+   * and writes it to disk in `downloadToFile` mode.
+   */
+  private buildUnpagedLines(method: IMethodModel, call: string, context: IGoTypeContext): string[] {
+    if (isRawResponse(method, context.namingContext.surface)) {
+      return [
+        '\t\treturn rawResponseCall(func(ctx context.Context, opts []option.RequestOption) (rawResponse, error) {',
+        `\t\t\treturn ${call}`,
+        '\t\t}), nil',
+      ];
+    }
+    return [
+      `\t\treturn &preparedCall{await: ${invocationHead}`,
+      ...this.buildResultLines(method, call, context),
+      '\t\t}}, nil',
     ];
   }
 
@@ -190,7 +212,7 @@ export class GoDriverCallService {
   /** The params fields the method's struct holds on its surface. */
   private listFields(method: IMethodModel, context: IGoTypeContext): IParameterModel[] {
     return context.namingContext.surface === GoSurface.v1
-      ? listBodyFields(method)
+      ? listV1ParamsFields(method)
       : listParamsFields(method);
   }
 

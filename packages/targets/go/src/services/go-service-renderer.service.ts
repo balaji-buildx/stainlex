@@ -4,9 +4,18 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
 import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
+  findRawBody,
+  goRawBodyArgumentName,
+  isRawResponse,
+  listRawBodyImports,
+  toRawBodyOptionLines,
+  toRawResponseResult,
+} from '../constants/go-raw-content.constant.js';
+import {
   hasSecuritySelection,
   isParamsArgumentSent,
   listBodyFields,
+  listV1ParamsFields,
   listHeaderFields,
   listParamsFields,
   listPathArguments,
@@ -53,6 +62,10 @@ const pathParameterPattern = /\{[^}]+\}/g;
  *   header loops, the options merged, then `option.WithResponseInto(&raw)` prepended; the request is
  *   built with `NewRequestConfig`, run with `Execute`, and the page handed its config and `raw`
  *   through `SetPageConfig`. `<Method>AutoPaging` follows it and wraps it in the scheme auto-pager.
+ * - **Raw content** (v2, task 457): a binary or text response is returned as the
+ *   `*http.Response`, with an `Accept` header prepended (A:betafile.go:90-101@80df704); a binary or
+ *   text body is a positional `body io.Reader` sent through `option.WithRequestBody`
+ *   (H:volume.go:76-82@8dd4897). See `go-raw-content.constant.ts`.
  * - O documents each method with its operation's description (O:agency.go:37@f279718); the SDK
  *   model carries none, so no method doc is written.
  */
@@ -107,6 +120,7 @@ export class GoServiceRenderer {
         ? [`${modulePath}/packages/${goPaginationPackageName}`]
         : []),
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
+      ...listRawBodyImports(methods, context.namingContext.surface),
       ...(hasHeaderFields ? ['fmt'] : []),
       `${modulePath}/option`,
     ];
@@ -164,6 +178,7 @@ export class GoServiceRenderer {
       ...(result.isPaged ? ['\tvar raw *http.Response'] : []),
       ...this.renderHeaderLoops(method, paramsArgument, context),
       `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
+      ...toRawBodyOptionLines(method, namingContext.surface),
       ...this.renderSecurityLines(method, context),
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter, index) => [
@@ -273,13 +288,21 @@ export class GoServiceRenderer {
       method.name,
       namingContext,
     );
+    const rawBodyName =
+      findRawBody(method, namingContext.surface) === null ? null : goRawBodyArgumentName;
     return {
       declarations: [
         'ctx context.Context',
         ...argumentNames.map((name) => `${name} string`),
+        ...(rawBodyName === null ? [] : [`${rawBodyName} io.Reader`]),
         ...(paramsArgument === null ? [] : [`${paramsArgument} ${paramsTypeName}`]),
       ],
-      names: ['ctx', ...argumentNames, ...(paramsArgument === null ? [] : [paramsArgument])],
+      names: [
+        'ctx',
+        ...argumentNames,
+        ...(rawBodyName === null ? [] : [rawBodyName]),
+        ...(paramsArgument === null ? [] : [paramsArgument]),
+      ],
     };
   }
 
@@ -289,7 +312,10 @@ export class GoServiceRenderer {
    */
   private toParamsArgument(method: IMethodModel, surface: GoSurface): string | null {
     if (surface === GoSurface.v1) {
-      return listBodyFields(method).length > 0 ? 'body' : null;
+      if (listV1ParamsFields(method).length === 0) {
+        return null;
+      }
+      return listBodyFields(method).length > 0 ? 'body' : 'query';
     }
     return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
   }
@@ -341,6 +367,9 @@ export class GoServiceRenderer {
         ],
         isPaged: true,
       };
+    }
+    if (isRawResponse(method, context.namingContext.surface)) {
+      return toRawResponseResult(method);
     }
     const resultType =
       context.namingContext.surface === GoSurface.v1

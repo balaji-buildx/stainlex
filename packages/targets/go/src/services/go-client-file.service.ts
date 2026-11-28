@@ -164,8 +164,12 @@ export class GoClientFileService {
    * @param context - the SDK.
    * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
    *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults`,
-   *   `retry-decision` and `retry-imports`. Under per-endpoint security `RequestConfig` also holds
-   *   the alternative `WithSecurity` selected, which `Clone` keeps for the next page.
+   *   `retry-decision`, `retry-imports` and `escape-html`: `escape_html_in_json` (default true,
+   *   config-reference-targets.md:129) as the fallback JSON encoder's `SetEscapeHTML`
+   *   (O:internal/requestconfig/requestconfig.go:144@f279718, the default). Only params with no
+   *   encoding of their own reach that encoder; whether `false` also changes what `apijson` and
+   *   `param` encode is UNCONFIRMED (no pin sets it). Under per-endpoint security `RequestConfig`
+   *   also holds the alternative `WithSecurity` selected, which `Clone` keeps for the next page.
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const {
@@ -210,6 +214,10 @@ export class GoClientFileService {
       ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
       ['retry-decision', this.goClientOptionsService.buildRetryDecision(context)],
       ['retry-imports', this.goClientOptionsService.buildRetryImports(context)],
+      [
+        'escape-html',
+        `\t\tencoder.SetEscapeHTML(${String(context.model.goTarget?.escapeHtmlInJson ?? true)})`,
+      ],
     ]);
   }
 

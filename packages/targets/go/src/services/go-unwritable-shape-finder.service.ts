@@ -1,4 +1,5 @@
 import {
+  ArrayFormat,
   type IGoTargetModel,
   type IMethodModel,
   type IParameterModel,
@@ -23,6 +24,7 @@ import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
+import { listUnwrittenContentParts, withoutRawBody } from '../constants/go-raw-content.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
   listWrittenMethods,
@@ -97,7 +99,7 @@ export class GoUnwritableShapeFinder {
     const typeContext: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
     return [
       ...this.listPackageShapes(model),
-      ...this.listSurfaceShapes(model.goTarget),
+      ...this.listSurfaceShapes(model, surface),
       ...this.listClientShapes(model, surface),
       ...resources.flatMap((resource) => [
         ...this.listResourceShapes(resource, typeContext.namingContext),
@@ -170,11 +172,24 @@ export class GoUnwritableShapeFinder {
       : null;
   }
 
-  /** What the surface options ask for that is not written yet; none when `targets.go` is absent. */
-  private listSurfaceShapes(goTargetModel: IGoTargetModel | null): IUnwritableShape[] {
-    return goTargetModel === null
-      ? []
-      : this.parts.surfaceSelectionService.listUnwrittenSelectionShapes(goTargetModel);
+  /**
+   * What the surface options ask for that is not written yet (none when `targets.go` is absent),
+   * and the `indices` query array format on v2: H's v2 `apiquery` panics when it builds that
+   * format's encoder (H:internal/apiquery/encoder.go:305-306@8dd4897; `runtime/v2/internal/apiquery/encoder.go`
+   * keeps the panic), so no SDK that could reach it is written.
+   */
+  private listSurfaceShapes(model: ISdkModel, surface: GoSurface): IUnwritableShape[] {
+    const isIndicesOnV2 =
+      surface === GoSurface.v2 && model.querySettings.arrayFormat === ArrayFormat.indices;
+    const description = 'the indices query array format on v2, whose runtime encoder panics';
+    return [
+      ...(model.goTarget === null
+        ? []
+        : this.parts.surfaceSelectionService.listUnwrittenSelectionShapes(model.goTarget)),
+      ...(isIndicesOnV2
+        ? [toGoNotYetWrittenShape(description, null, 'query_settings.array_format')]
+        : []),
+    ];
   }
 
   /** The client's methods, options, security and first environment. */
@@ -261,15 +276,14 @@ export class GoUnwritableShapeFinder {
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `method ${resource.name}.${method.name}`;
-    const isResponseRefused =
-      method.pagination === null && this.toMethodResultType(method, typeContext) === undefined;
+    const { surface } = typeContext.namingContext;
+    const hasResultType = this.toMethodResultType(method, typeContext) !== undefined;
     const problems = [
       ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
       ...(method.streaming === null ? [] : ['streaming']),
       ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
-      ...(isResponseRefused ? ['its response'] : []),
-      ...(method.bodyParameterName === null ? [] : ['a named whole body']),
-      ...this.listUnwrittenParameters(resource, method, typeContext),
+      ...listUnwrittenContentParts(method, surface, hasResultType),
+      ...this.listUnwrittenParameters(resource, withoutRawBody(method, surface), typeContext),
     ];
     return problems.map((problem) =>
       toGoNotYetWrittenShape(
@@ -350,6 +364,10 @@ export class GoUnwritableShapeFinder {
         parameter.isPositional &&
         this.parts.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
       );
+    }
+    if (parameter.location === ParameterLocation.query) {
+      const { v1TypeService } = this.parts;
+      return v1TypeService.isWrittenQueryField(method, parameter, paramsTypeName, typeContext);
     }
     return (
       parameter.location === ParameterLocation.body &&

@@ -40,6 +40,7 @@ const emptySlots = new Map(
     'retry-decision',
     'retry-imports',
     'idempotency-header',
+    'escape-html',
     'security-schemes',
     'oauth-scopes',
     ...goSurfaceTemplateSlots[GoSurface.v2].keys(),

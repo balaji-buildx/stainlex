@@ -38,6 +38,7 @@ every task here.
 ## Features
 
 ### Task 457: uploads, query and path (M)
+- **Dated 2026-11-28 (controller, from the 457 review).** The evidence rule overrides the brief's "both surfaces" here. JSON-encoded multipart parts are refused on v1 and v2, because neither A's nor H's `apiform` has a JSON-part path. Uploads (multipart), binary and text responses, and raw bodies are refused on v1, because no K, O or L params struct declares `MarshalMultipart`, returns `*http.Response` or takes a raw body. A v1 query list of enums (pinned at L event.go:776) stays refused and moves to follow-up 457-E, together with the same list in a JSON body.
 - **Dated 2026-11-15 (controller, from the 446 review).** H's v2 runtime panics when the `indices` query format's encoder is built. 457 raises a diagnostic (refused shape) for a config or spec that selects `indices` on v2, so no generated SDK ships a runtime that panics.
 *Depends on:* 450, 455.
 Both surfaces: `File`/`FileParam` and JSON parts in `apiform`; query settings per params struct, comma and brackets

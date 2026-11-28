@@ -1,0 +1,181 @@
+import {
+  type IMethodModel,
+  type IParameterModel,
+  ParameterLocation,
+  RequestEncoding,
+  ResponseKind,
+} from '@stainlex/sdk-model';
+
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
+import { listPathArguments } from './go-written-scope.constant.js';
+
+/**
+ * The `Accept` header a v2 method that returns raw bytes sends, prepended to its options after the
+ * merge: `application/binary`, whatever media type the spec names (A:betafile.go:94@80df704, whose
+ * operation's spec response is `application/octet-stream`, anthropic-04225437-openapi.yml:965).
+ * One source shows it, so whether Stainless ever follows the spec's media type is UNCONFIRMED.
+ */
+export const goBinaryAcceptType = 'application/binary';
+
+/**
+ * The name of a raw body's argument: `body`, as H names it whatever the spec calls the body
+ * (H:volume.go:76@8dd4897, whose spec body has no name, hypeman-ebac6953-openapi.yml:3656-3662).
+ */
+export const goRawBodyArgumentName = 'body';
+
+/** The response kinds v2 hands the caller as the raw `*http.Response`. */
+const rawResponseKinds: ReadonlySet<ResponseKind> = new Set([
+  ResponseKind.binary,
+  ResponseKind.text,
+]);
+
+/** The request encodings whose whole body v2 takes as one `io.Reader` argument. */
+const rawBodyEncodings: ReadonlySet<RequestEncoding> = new Set([
+  RequestEncoding.binary,
+  RequestEncoding.text,
+]);
+
+/** Whether a method's body is binary or `text/*`, with its media type known. */
+const isRawBodyEncoding = ({ requestEncoding, requestMediaType }: IMethodModel): boolean =>
+  requestEncoding !== null && rawBodyEncodings.has(requestEncoding) && requestMediaType !== null;
+
+/**
+ * Whether a method returns its response raw, as `(res *http.Response, err error)`: a binary or
+ * text response on v2 (A:betafile.go:90-101@80df704, `Download`). The caller reads and closes the
+ * body, which `requestconfig` hands over undecoded for a `**http.Response` destination. A text
+ * response is written the same way, UNCONFIRMED: no pin has one. v1 has no pin of either (K, O and L
+ * declare no method returning `*http.Response`), so v1 refuses both.
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns whether the response is raw.
+ */
+export const isRawResponse = (method: IMethodModel, surface: GoSurface): boolean =>
+  surface === GoSurface.v2 &&
+  method.pagination === null &&
+  rawResponseKinds.has(method.responseKind);
+
+/**
+ * How a method with a raw response reads it (`GoServiceRenderer`): `(res *http.Response, err
+ * error)` into `&res`, with an `Accept` header prepended after the options merge
+ * (A:betafile.go:90-101@80df704): {@link goBinaryAcceptType} for bytes; for text, the spec's
+ * response media type, UNCONFIRMED (no pin has a text response).
+ *
+ * @param method - a method with a raw response.
+ * @returns the result's parts.
+ */
+export const toRawResponseResult = (method: IMethodModel): IGoMethodResult => {
+  const acceptType =
+    method.responseKind === ResponseKind.text && method.responseMediaType !== null
+      ? method.responseMediaType
+      : goBinaryAcceptType;
+  return {
+    signature: '(res *http.Response, err error)',
+    errorReturn: 'return nil, err',
+    destination: '&res',
+    finalReturn: '\treturn res, err',
+    preludeLines: [
+      `\topts = append([]option.RequestOption{option.WithHeader("Accept", "${acceptType}")}, opts...)`,
+    ],
+    isPaged: false,
+  };
+};
+
+/**
+ * Finds the parameter a v2 method takes its whole raw body in, `body io.Reader`, sent with
+ * `option.WithRequestBody(<media type>, body)` (H:volume.go:76-78@8dd4897, `NewFromArchive`, whose
+ * spec body is `application/gzip`, hypeman-ebac6953-openapi.yml:3656-3662).
+ *
+ * @remarks
+ * - Written for a binary or a `text/*` body that is required, on a method whose only other
+ *   arguments are its path arguments. H's one instance also takes query params; a raw body beside
+ *   params fields is refused, since H's params then declare a `MarshalMultipart` the body option
+ *   overrides, which no rule here reproduces. The form without params is H's, less the params:
+ *   UNCONFIRMED.
+ * - A text body is an `io.Reader` too, UNCONFIRMED: no pin takes one, and `WithRequestBody` takes
+ *   only a reader or bytes.
+ * - v1 has no pin (L's `UploadEvidence`, L:dispute.go:187@008aeaf, is hand-written), so v1 refuses
+ *   it.
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns the body parameter, or `null` when the method has no written raw body.
+ */
+export const findRawBody = (method: IMethodModel, surface: GoSurface): IParameterModel | null => {
+  if (surface !== GoSurface.v2 || !isRawBodyEncoding(method)) {
+    return null;
+  }
+  const body = method.parameters.find(
+    ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
+  );
+  const hasOnlyPathArguments = method.parameters.length === listPathArguments(method).length + 1;
+  return body?.isRequired === true && hasOnlyPathArguments ? body : null;
+};
+
+/**
+ * What a method's content asks for that its surface does not write, for the shape finder: a
+ * response that is neither typed nor raw, a named whole body that is not a written raw body
+ * (NDJSON bodies among them, design §5), and JSON-encoded multipart parts, which no pin's params
+ * struct declares (v2 multipart fields are primitives and files, `ParamTypeService`).
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @param hasResultType - whether the surface's result-type rule types the response.
+ * @returns the problems, each a short phrase.
+ */
+export const listUnwrittenContentParts = (
+  method: IMethodModel,
+  surface: GoSurface,
+  hasResultType: boolean,
+): string[] => {
+  const isResponseRefused =
+    method.pagination === null && !hasResultType && !isRawResponse(method, surface);
+  const isBodyRefused = method.bodyParameterName !== null && findRawBody(method, surface) === null;
+  return [
+    ...(isResponseRefused ? ['its response'] : []),
+    ...(isBodyRefused ? ['a named whole body'] : []),
+    ...(method.jsonEncodedParts.length === 0 ? [] : ['JSON-encoded multipart parts']),
+  ];
+};
+
+/**
+ * A method without its written raw body, so the params rules see only the rest of its parameters.
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns the method, less the parameter `findRawBody` finds, or the method itself.
+ */
+export const withoutRawBody = (method: IMethodModel, surface: GoSurface): IMethodModel => {
+  const rawBody = findRawBody(method, surface);
+  return rawBody === null
+    ? method
+    : { ...method, parameters: method.parameters.filter((parameter) => parameter !== rawBody) };
+};
+
+/**
+ * The line that sends a method's written raw body with its media type, prepended to the merged
+ * options (H:volume.go:77-78@8dd4897); none for a method without one.
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns the line, or none.
+ */
+export const toRawBodyOptionLines = (method: IMethodModel, surface: GoSurface): string[] =>
+  findRawBody(method, surface) === null
+    ? []
+    : [
+        `\topts = append([]option.RequestOption{option.WithRequestBody("${method.requestMediaType ?? ''}", ${goRawBodyArgumentName})}, opts...)`,
+      ];
+
+/**
+ * The package a resource's raw bodies need: `io`, for `io.Reader`, when any method has one.
+ *
+ * @param methods - the resource's written methods.
+ * @param surface - the SDK's surface.
+ * @returns `['io']`, or none.
+ */
+export const listRawBodyImports = (
+  methods: readonly IMethodModel[],
+  surface: GoSurface,
+): string[] => (methods.some((method) => findRawBody(method, surface) !== null) ? ['io'] : []);

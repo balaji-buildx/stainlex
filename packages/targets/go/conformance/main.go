@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -27,7 +28,7 @@ import (
 var inputKeys = []string{"serverOrigin", "fixtureHostSuffix", "clientOptions", "calls", "captureLogs"}
 
 // The keys of a call the driver reads; any other is a fault.
-var callKeys = []string{"target", "args", "requestOptions", "mode", "abortAfterMs", "concurrency", "waitMs"}
+var callKeys = []string{"target", "args", "requestOptions", "mode", "abortAfterMs", "concurrency", "waitMs", "readBytes"}
 
 // The client helpers an undocumented call names by its verb (F18 contract 3), by HTTP method.
 var verbMethods = map[string]string{"get": http.MethodGet, "post": http.MethodPost, "put": http.MethodPut, "patch": http.MethodPatch, "delete": http.MethodDelete}
@@ -47,6 +48,7 @@ type driverCall struct {
 	AbortAfterMs   int64                      `json:"abortAfterMs"`
 	Concurrency    int                        `json:"concurrency"`
 	WaitMs         int64                      `json:"waitMs"`
+	ReadBytes      *int64                     `json:"readBytes"`
 }
 
 type driverError struct {
@@ -83,12 +85,14 @@ type driverReport struct {
 // invocation runs one prepared call through the SDK with a context and the call's request options.
 type invocation func(ctx context.Context, opts []option.RequestOption) callOutcome
 
-// preparedCall is a call whose arguments are read: how it runs awaited, and, for a paginated
-// method, how it walks its pages and iterates every item; nil for a method that is not paginated.
+// preparedCall is a call whose arguments are read: how it runs awaited; for a paginated method,
+// how it walks its pages and iterates every item; for a raw response, how it is written to disk.
+// Each is nil for a method it does not apply to.
 type preparedCall struct {
 	await      invocation
 	pages      invocation
 	iterateAll invocation
+	download   func(ctx context.Context, opts []option.RequestOption, readBytes *int64) callOutcome
 }
 
 // guardTransport records every origin the SDK asks for, sends a conformance host to the scripted
@@ -146,6 +150,7 @@ func run(inputPath string) (*driverReport, error) {
 	if err != nil {
 		return nil, err
 	}
+	runDirectory = filepath.Dir(inputPath)
 	var input driverInput
 	if err := json.Unmarshal(text, &input); err != nil {
 		return nil, err
@@ -244,9 +249,9 @@ func verbCall(client *sdkClient, method string, call driverCall) (*preparedCall,
 	}}, nil
 }
 
-// runMode makes the call as its mode says. The pages and iterateAll modes need a paginated method;
-// consumeStream and downloadToFile need a streaming or binary method, which the Go writer does not
-// write yet.
+// runMode makes the call as its mode says. The pages and iterateAll modes need a paginated method,
+// downloadToFile a raw response; consumeStream needs a streaming method, which the Go writer does
+// not write yet.
 func runMode(ctx context.Context, call driverCall, prepared *preparedCall, opts []option.RequestOption) callOutcome {
 	invoke := prepared.await
 	switch call.Mode {
@@ -264,6 +269,8 @@ func runMode(ctx context.Context, call driverCall, prepared *preparedCall, opts 
 		return invoke(abortable, opts)
 	case "pages", "iterateAll":
 		return runPagedMode(ctx, call, prepared, opts)
+	case "downloadToFile":
+		return runDownload(ctx, call, prepared, opts)
 	default:
 		return callOutcome{fault: "the Go driver does not run the " + call.Mode + " mode"}
 	}
