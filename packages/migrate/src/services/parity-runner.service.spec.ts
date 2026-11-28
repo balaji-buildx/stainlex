@@ -246,6 +246,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     headDirectory: writeTree(`${name}-head`, pythonFiles),
     specPath: 'scripted.yml',
     idempotencyHeader: null,
+    writerCheck: null,
   });
 
   /**
@@ -268,6 +269,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     headDirectory,
     specPath: 'scripted.yml',
     idempotencyHeader: null,
+    writerCheck: null,
     resultPath: join(root, `${name}-result`, 'parity-result.json'),
     collector: new DiagnosticCollector(diagnosticCatalogue),
   });
@@ -388,6 +390,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         headDirectory: writeTree('adopt-head', goBaseline),
         specPath: 'scripted.yml',
         idempotencyHeader: null,
+        writerCheck: null,
       };
 
       expect(await parityCheck.check(request)).toEqual([]);
@@ -419,6 +422,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         headDirectory: writeTree('broken-head', goBaseline),
         specPath: 'scripted.yml',
         idempotencyHeader: null,
+        writerCheck: null,
       };
       const pythonRunner = new ScriptedPythonProcessRunner(null);
       const pythonRequest = createPythonRequest('xdist');
@@ -585,6 +589,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         headDirectory: writeTree(`${name}-head`, goBaseline),
         specPath: 'scripted.yml',
         idempotencyHeader: null,
+        writerCheck: null,
       });
       const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
 

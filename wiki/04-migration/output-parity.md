@@ -221,6 +221,22 @@ once per difference, from any check, and writes `parity-result.json`. It also im
   difference only. The attribution is owned by the M7 fix rounds, tasks 636–639, which resolve each
   failing row against its config.
 
+**Note, 2026-11-28 (M7, task 633).** TypeScript now has check 1's compile step. Its rules are
+stainlex's, not Stainless's:
+
+- **The compile step uses the writer's type-check.** The caller passes the new SDK's TypeScript
+  writer check, `writerCheck`: the lint step `tsc --noEmit -p tsconfig.json`, plus the check-only
+  configs built from the SDK model the SDK was written from. M6's `diff` gives its baseline check
+  the same pair. With no writer check, checks 1 and 3 still do not run. Today `adopt` passes none,
+  because it carries no SDK model.
+- **A passing compile step is not a passing check 1.** Stainlex has no suite that runs a
+  TypeScript baseline's own tests on the mock. When the compile step passes, checks 1 and 3 are both
+  recorded as not run, with that reason. A compile failure is check 1's finding, as it is for
+  Python and Go.
+- **The baseline's test runner is not installed.** Running a TypeScript baseline's tests needs
+  that baseline's jest config and devDependencies at its lockfile versions. For the pinned TS
+  fixtures, none of these is pinned or available offline.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait
