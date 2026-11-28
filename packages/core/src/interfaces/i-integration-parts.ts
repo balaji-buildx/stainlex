@@ -1,4 +1,5 @@
 import type {
+  ConfigBranchService,
   GeneratedCommitService,
   IntegrationChainService,
   IReviewRequestHost,
@@ -25,6 +26,11 @@ export interface IIntegrationParts {
    * none is given.
    */
   createIntegrationChainService: (reviewHost?: IReviewRequestHost) => IntegrationChainService;
+  /**
+   * Prepares and integrates a config branch's `codegen/<B>` and `integrated/<B>` (F37 branch
+   * table), for `build --config-branch` (569-W).
+   */
+  configBranchService: ConfigBranchService;
   /** Type-checks each merged pick before it lands, bound to the run's SDK model (570-V). */
   integratedTreeCheckService: IntegratedTreeCheckService;
   /** The registered writers' targets: only these are built, so only these need a clone. */

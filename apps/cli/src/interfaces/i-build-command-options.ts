@@ -16,4 +16,10 @@ export interface IBuildCommandOptions {
    * fails the run instead of pausing it (F37).
    */
   resume: boolean;
+  /**
+   * `--config-branch <name>`: with `--integrate`, build onto config branch `<name>`'s
+   * `codegen/<name>`, `integrated/<name>` and `<name>` instead of `generated` and the integrated
+   * branch (F37 branch table, 569-W); absent for the integrated branch.
+   */
+  configBranch?: string;
 }

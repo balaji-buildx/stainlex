@@ -333,6 +333,61 @@ describe('stainlex build --integrate', () => {
     expect(resumeIntegrating.exitCode).toBe(ExitCode.success);
   });
 
+  it('builds config branch feature-x onto codegen/feature-x and integrated/feature-x, leaving generated and next alone (569-W)', async () => {
+    const generatedBefore = git(clone, ['rev-parse', 'generated']);
+    const nextBefore = git(clone, ['rev-parse', 'next']);
+
+    const run = await runCli([
+      'build',
+      '--integrate',
+      '--skip-tests',
+      '--config-branch',
+      'feature-x',
+    ]);
+
+    expect(JSON.parse(run.stdout)).toMatchObject({ isFailing: false, error: null });
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
+    expect(git(clone, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(clone, ['rev-parse', 'codegen/feature-x~1'])).toBe(generatedBefore);
+    expect(
+      git(clone, [
+        'log',
+        '-1',
+        '--format=%(trailers:key=Stainlex-Generated-Commit,valueonly)',
+        'integrated/feature-x',
+      ]),
+    ).toBe(git(clone, ['rev-parse', 'codegen/feature-x']));
+    expect(
+      git(clone, [
+        'ls-tree',
+        '--name-only',
+        'integrated/feature-x',
+        '--',
+        'package.json',
+        'custom.ts',
+      ]),
+    ).toBe('custom.ts\npackage.json');
+    expect(git(clone, ['rev-parse', 'feature-x'])).toBe(
+      git(clone, ['rev-parse', 'integrated/feature-x']),
+    );
+  });
+
+  it('refuses --config-branch without --integrate, or with --push or --resume, as usage errors (569-W)', async () => {
+    const runs = await Promise.all([
+      runCli(['build', '--config-branch', 'feature-x']),
+      runCli(['build', '--integrate', '--push', '--config-branch', 'feature-x']),
+      runCli(['build', '--integrate', '--resume', '--config-branch', 'feature-x']),
+    ]);
+
+    expect(runs.map(({ exitCode }) => exitCode)).toEqual([
+      ExitCode.usage,
+      ExitCode.usage,
+      ExitCode.usage,
+    ]);
+    expect(git(clone, ['branch', '--list', 'codegen/*'])).toBe('');
+  });
+
   it('refuses a clone whose integrated branch is checked out, before anything is built', async () => {
     git(clone, ['checkout', '--quiet', 'next']);
     const generatedBefore = git(clone, ['rev-parse', 'generated']);

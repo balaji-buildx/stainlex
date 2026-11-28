@@ -62,4 +62,11 @@ export interface IBuildRequest {
    * fixed text. The `Stainlex-*` trailers are always the pipeline's own, never taken from it.
    */
   commitMessageSource?: ICommitMessageSource;
+  /**
+   * Under `--integrate`, the config branch `<B>` to build (`build --config-branch`, 569-W): each
+   * target commits onto `codegen/<B>` and integrates onto `integrated/<B>` (F37 branch table),
+   * vetted as the integrated branch is, and `generated` and the integrated branch do not move. Such
+   * a run neither pushes nor resumes. Absent, the build integrates onto the integrated branch.
+   */
+  configBranch?: string;
 }

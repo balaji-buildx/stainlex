@@ -1,4 +1,5 @@
 import {
+  ConfigBranchService,
   ConflictResolutionService,
   ConflictReviewService,
   CustomCodeInvariantService,
@@ -6,6 +7,7 @@ import {
   GeneratedCommitService,
   GitBranchService,
   GitRepositoryService,
+  type IIntegrationChainParts,
   IntegrationChainService,
   type IReviewRequestHost,
   LocalGitHost,
@@ -24,7 +26,8 @@ import { ToolchainService } from './services/toolchain.service.js';
 /**
  * Wires `build --integrate`: git over the one child-process service, the clone check, the generated
  * commit, the merge chain onto the integrated branch (cherry-pick, the AST merge, the post-merge
- * type check, the custom-code invariant, the conflict review), and the target build that fills the
+ * type check, the custom-code invariant, the conflict review), the same chain onto a config
+ * branch's `integrated/<B>` for `--config-branch` (569-W), and the target build that fills the
  * scratch directory.
  *
  * @param wiring - the runner, the target build, the shipped targets, the writers, the check runner
@@ -42,6 +45,19 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
   const gitBranchService = new GitBranchService(wiring.runner, gitExecutable);
   const localReviewHost = new LocalGitHost(() => undefined);
   const toolchain = new ToolchainService(new EnvService());
+  const conflictResolution = new ConflictResolutionService(
+    mergeGrammarSources,
+    toolchain,
+    wiring.runner,
+  );
+  const createChainParts = (reviewHost: IReviewRequestHost): IIntegrationChainParts => ({
+    git: gitRepositoryService,
+    branches: gitBranchService,
+    generatedBranchService,
+    mergeChain: new MergeChainService(gitRepositoryService),
+    invariant: new CustomCodeInvariantService(gitRepositoryService),
+    conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
+  });
   return new IntegrationService({
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
@@ -54,20 +70,13 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     ),
     createIntegrationChainService: (reviewHost?: IReviewRequestHost) =>
       new IntegrationChainService(
-        {
-          git: gitRepositoryService,
-          branches: gitBranchService,
-          generatedBranchService,
-          mergeChain: new MergeChainService(gitRepositoryService),
-          invariant: new CustomCodeInvariantService(gitRepositoryService),
-          conflictReview: new ConflictReviewService(
-            gitRepositoryService,
-            gitBranchService,
-            reviewHost ?? localReviewHost,
-          ),
-        },
-        new ConflictResolutionService(mergeGrammarSources, toolchain, wiring.runner),
+        createChainParts(reviewHost ?? localReviewHost),
+        conflictResolution,
       ),
+    configBranchService: new ConfigBranchService(
+      createChainParts(localReviewHost),
+      conflictResolution,
+    ),
     integratedTreeCheckService: new IntegratedTreeCheckService(
       wiring.writers,
       wiring.checkCommandRunnerService,
