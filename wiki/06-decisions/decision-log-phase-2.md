@@ -175,3 +175,18 @@ surface the same way. The pinned non-Castiron v1 Go SDKs are L (lithic-go @008ae
      struct or model type;
    - 450's member clashes on v1: a resource field against `Client`'s `Options` and runtime methods, and a method named
      `options` against its service's `Options`.
+
+**Dated amendment, 2026-11-28 (task 464-P, controller ruling under D105): the new v1 ceiling.** Follow-up 464-P writes
+every v1 page form that a pinned v1 SDK shows whole ([Go output observed, part 10](../03-stainless-reference/go-output-observed-v1-10.md)):
+- L's forward `cursor_id` page (L pagination.go:14-121@008aeaf);
+- K's top-level next-cursor page, with no `has_more` (K pagination.go:255-354@4b86a0d);
+- K's next-cursor page with its cursor in `page_info` (K pagination.go:13-133@4b86a0d).
+
+Each comes with its auto-pager, the v1 paged method and its `AutoPaging` twin (L card.go:92-112@008aeaf), and driver
+support.
+1. **The v1 ceiling is now 42**: 31 pass, 11 divergence, 4 notApplicable, 75 notWritten, 0 fail. `f13-acceptance-5`
+   passes, and its v1 `notWritten` entry is removed. No other scenario builds, because each other paged fixture also
+   holds a form no pin shows. The gate asserts the new exact lists. v2 is unchanged (44, 14, 4, 59, 0).
+2. **Every other v1 page form stays an evidence gap owned by phase 3.** That includes `basic`'s next cursor with
+   `has_more`, a backward `cursor_id`, a body cursor, cursor_url, offset, page_number, a top-level-array fake_page
+   and `continue_on_empty_items`. The engine's refusal names the written forms.

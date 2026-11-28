@@ -53,7 +53,7 @@ export class PaginationFileService {
    * Writes the page file.
    *
    * @param context - the SDK.
-   * @returns the file, or `null` on v1 (whose paged methods are refused) or when no written method is
+   * @returns the file, or `null` on v1 (`V1PaginationFileService` writes it) or when no written method is
    *   paginated (A has the package only because its spec paginates, go-output-observed-v1 "Layout").
    */
   buildFile(context: IGoSdkContext): IOutputFile | null {

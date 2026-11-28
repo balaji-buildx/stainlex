@@ -234,7 +234,7 @@ describe('v2 pagination (M5 task 452)', () => {
       expect.objectContaining({
         owner: 'phase 3, re-check on new evidence',
         description:
-          "method files.list: pagination scheme page on v1, a cursor page in a form no pinned v1 Go SDK shows whole (only L's forward cursor_id page is pinned, L:pagination.go:14-120@008aeaf)",
+          "method files.list: pagination scheme page on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-120@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
       }),
     );
   });

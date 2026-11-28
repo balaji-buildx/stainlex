@@ -10,6 +10,7 @@ import type { SurfaceSelectionService } from '../services/surface-selection.serv
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
+import type { V1PaginationSchemeService } from '../services/v1-pagination-scheme.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
 /**
@@ -32,6 +33,8 @@ export interface IGoUnwritableShapeFinderParts {
   goStreamingMethodService: GoStreamingMethodService;
   /** Says which paginated methods are written. */
   paginationSchemeService: PaginationSchemeService;
+  /** Decides which schemes and paged methods v1 writes (task 464-P). */
+  v1PaginationSchemeService: V1PaginationSchemeService;
   /** Finds the names the SDK would declare twice in one scope. */
   nameCollisionService: NameCollisionService;
   /** Names each client option's field and each params type. */

@@ -337,8 +337,11 @@ export class V1StructService {
    * (`kybBusinessEntityJSON`, L:accountholder.go:878@008aeaf; `achPaymentUpdateActionJSON`,
    * L:authrulev2.go:255@008aeaf; `apiStatusJSON`, L:lithic.go:15@008aeaf; `nonPCICardJSON`,
    * L:card.go:641@008aeaf).
+   *
+   * @param typeName - the struct's name.
+   * @returns for example `cursorPageJSON`.
    */
-  private toMetadataName(typeName: string): string {
+  toMetadataName(typeName: string): string {
     const capitals = leadingCapitalsPattern.exec(typeName)?.[0] ?? '';
     const keepsLast =
       capitals.length > 1 && lowerCasePattern.test(typeName.charAt(capitals.length));

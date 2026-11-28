@@ -100,22 +100,20 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     expect(paged).toHaveLength(8);
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
     expect(paged.map(({ description }) => description)).toContain(
-      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (only L's forward cursor_id page is pinned, L:pagination.go:14-120@008aeaf)",
+      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-120@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
     );
     expect(await goWriter.write(model, context)).not.toContainEqual(
       expect.objectContaining({ path: 'packages/pagination/pagination.go' }),
     );
   });
 
-  it("refuses L's forward cursor_id page on v1 as a writer gap owned by 464-P (task 464)", async () => {
-    const { shapes } = goWriter.inspect(await buildModel('', 'pagination-single'));
+  it("writes L's forward cursor_id page on v1 and refuses nothing (task 464-P)", async () => {
+    const model = await buildModel('', 'pagination-single');
+    const files = await goWriter.write(model, context);
 
-    expect(shapes.filter(({ description }) => description.includes('pagination'))).toEqual([
-      expect.objectContaining({
-        owner: 'F23 (M5)',
-        description:
-          'method cards.list_cards: pagination scheme cursor_id_page on v1, a forward cursor_id page, whose page types and auto-pager v1 does not write yet (follow-up 464-P)',
-      }),
-    ]);
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(
+      files.find(({ path }) => path === 'packages/pagination/pagination.go')?.content,
+    ).toContain('field := value.FieldByName("ID")');
   });
 });

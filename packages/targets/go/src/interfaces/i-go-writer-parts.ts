@@ -11,6 +11,7 @@ import type { PaginationFileService } from '../services/pagination-file.service.
 import type { ModulePathService } from '../services/module-path.service.js';
 import type { SharedFileService } from '../services/shared-file.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
+import type { V1PaginationFileService } from '../services/v1-pagination-file.service.js';
 import type { V1ResourceFileService } from '../services/v1-resource-file.service.js';
 
 /**
@@ -35,6 +36,8 @@ export interface IGoWriterParts {
   v1ResourceFileService: V1ResourceFileService;
   /** Writes `packages/pagination/pagination.go` on v2. */
   paginationFileService: PaginationFileService;
+  /** Writes `packages/pagination/pagination.go` on v1 (task 464-P). */
+  v1PaginationFileService: V1PaginationFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
   /** Writes the `on_event` handlers into the stream runtime's loops. */
