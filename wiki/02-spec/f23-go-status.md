@@ -183,10 +183,13 @@ Go writes streaming on v2 and refuses it on v1.
   - On v1 the casualties are the 4 `serialisation-plain` scenarios on `items.count` and `items.retrieve`, and
     `f19-const-filled`. Each uploads scenario's own method is refused.
   - `f13-acceptance-5` is pinned on v1 (L `CursorPage`) and is refused only because v1 writes no page types or
-    auto-pager: a writer gap, listed for the controller.
+    auto-pager yet. That is a writer gap, owned by follow-up 464-P (M5, F23). When 464-P lands, the v1 counts change.
 - **The divergences** are v2's, less the three whose scenarios are notWritten on v1. Each scenario file now cites O as
   well as H.
-- **The v1 refusal for paged methods now names the real blocker:** "pagination on v1, whose page types and auto-pager
-  v1 does not write". The old text named the query params struct, which v1 now writes.
+- **The v1 refusal for paged methods names the real blocker, per scheme.** The old text named the query params
+  struct, which v1 now writes.
+  - L's forward `cursor_id` form: "…, a forward cursor_id page, whose page types and auto-pager v1 does not write yet
+    (follow-up 464-P)", owned by F23 (M5).
+  - Every other scheme: "…, a <kind> page in a form no pinned v1 Go SDK shows whole", owned by phase 3.
 - **v1 name clashes are refused.** A v1 `client_name`, or its `New<Name>`, that clashes with a written root name is
   refused. So are the `Client` and service member clashes 450 refuses on v2 (`NameCollisionService.listV1Collisions`).

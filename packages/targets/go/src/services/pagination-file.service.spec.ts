@@ -222,16 +222,20 @@ describe('v2 pagination (M5 task 452)', () => {
     ]);
   });
 
-  it('refuses paged methods on v1, whose page types and auto-pager are not written', async () => {
+  it('refuses a v1 cursor page with has_more as an evidence gap owned by phase 3 (task 464)', async () => {
     const model = await buildInlineModel(
       root,
       pagedSpec,
       pagedConfig.replace(', enable_v2: true', ''),
     );
-    const descriptions = goWriter.inspect(model).shapes.map(({ description }) => description);
+    const { shapes } = goWriter.inspect(model);
 
-    expect(descriptions).toContain(
-      'method files.list: pagination on v1, whose page types and auto-pager v1 does not write',
+    expect(shapes).toContainEqual(
+      expect.objectContaining({
+        owner: 'phase 3, re-check on new evidence',
+        description:
+          "method files.list: pagination scheme page on v1, a cursor page in a form no pinned v1 Go SDK shows whole (only L's forward cursor_id page is pinned, L:pagination.go:14-120@008aeaf)",
+      }),
     );
   });
 

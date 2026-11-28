@@ -284,7 +284,8 @@ describe('M5b gate 463: Go v2 conformance green', () => {
  *   `basic` casualties of `accounts.list`. On v1 the 40 pagination, serialisation and uploads
  *   scenarios carry their own `buildVariant: v1` reasons from the task 464 v1 survey of K, L and O.
  *   `f13-acceptance-5` is the one pinned shape among them (L's `cursor_id` page), refused because v1
- *   writes no page types: a writer gap the task 464 report lists for the controller.
+ *   writes no page types yet: a writer gap owned by follow-up 464-P (M5, F23), which updates these
+ *   counts when it lands.
  * - **`divergence` (11):** v2's 14 less the three whose scenarios are notWritten on v1. Each scenario
  *   file cites O for v1 too.
  */

@@ -108,6 +108,7 @@ export class GoUnwritableShapeFinder {
         ...listWrittenMethods(resource.methods).flatMap((method) => [
           ...this.listMethodShapes(resource, method, typeContext),
           ...this.parts.goStreamingMethodService.listShapes(resource, method, typeContext),
+          ...this.parts.paginationSchemeService.listV1Shapes(resource, method, typeContext),
         ]),
       ]),
       ...model.models

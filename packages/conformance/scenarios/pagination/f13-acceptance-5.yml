@@ -27,5 +27,5 @@ targetExceptions:
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: "notWritten on go v1: its own method cards.list_cards uses cursor_id_page, which is PINNED on v1 (L pagination.go:14-120@008aeaf: starting_after, has_more, the last item's id), and is refused only because v1 writes no page types or auto-pager; a writer gap, not an evidence gap, listed for the controller in the task 464 report"
+    owner: F23 (M5)
+    reason: "notWritten on go v1: its own method cards.list_cards uses cursor_id_page, which is PINNED on v1 (L pagination.go:14-120@008aeaf: starting_after, has_more, the last item's id), and is refused only because v1 writes no page types or auto-pager yet; writer gap, follow-up 464-P (M5, F23)"

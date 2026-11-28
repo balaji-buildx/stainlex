@@ -23,4 +23,4 @@ targetExceptions:
     kind: notWritten
     buildVariant: v1
     owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method items.update is refused (the nullable body field nickname: NOT PINNED: no K, L or O param.Field carries a nullable tag, and their specs are not pinned) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+    reason: "notWritten on go v1: its own method items.update is refused (the nullable body field nickname: NOT PINNED: K's and L's specs are not pinned, and O's pinned spec (c42d3d0a) has no nullable parameter) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence"
