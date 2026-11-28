@@ -27,10 +27,11 @@ export interface IAdoptionReportRequest {
   /** The open release PRs, as read from the forge; empty when none were read. */
   openReleasePullRequests: readonly IAdoptionOpenReleasePullRequest[];
   /**
-   * The ids of the hosted rows (`H5`) the run verified by comparison; every other row keeps its
-   * default mark. Absent when nothing was verified.
+   * The names under `.github/workflows/` on the integrated branch after adoption, read from the
+   * repository. `H5` is compared against the layout's names from before adoption; absent when the
+   * run did not read them, which leaves `H5` *manual*.
    */
-  verifiedHostedServiceIds?: readonly string[];
+  workflowNamesAfter?: readonly string[];
   /**
    * The run's diagnostics after `diagnostics.ignored` was applied, in the collector's order and with
    * paths relative to the repository.

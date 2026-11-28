@@ -17,6 +17,16 @@ export const detectBreakingChangesWorkflow = 'detect-breaking-changes.yml';
 export const registryTrustRowId = 'H5';
 
 /**
+ * The file-name prefix and suffix of a publish workflow (`publish-npm.yml`, `publish-pypi.yml`). Only
+ * the npm and PyPI names are confirmed (M7 design §3.5); the names for any other registry are
+ * UNCONFIRMED, so H5 compares whatever the repository holds under this shape and says so.
+ */
+export const publishWorkflowPrefix = 'publish-';
+
+/** The suffix of a publish workflow's file name; see {@link publishWorkflowPrefix}. */
+export const publishWorkflowSuffix = '.yml';
+
+/**
  * H1 to H12 of the publishing handover §1, each with the mark `adopt` gives it by default.
  *
  * @remarks
@@ -25,8 +35,9 @@ export const registryTrustRowId = 'H5';
  *   are not settled by the sources, so each row says UNCONFIRMED in its own detail, and is
  *   *manual*. The design also calls H12 detection *done by adopt*, but adopt adds no such
  *   workflow, so H12 is *manual* (UNCONFIRMED) unless the layout already holds
- *   {@link detectBreakingChangesWorkflow}. H5 is *manual* until a run reports it in
- *   `verifiedHostedServiceIds`, because a mark of *verified* needs the comparison to have happened.
+ *   {@link detectBreakingChangesWorkflow}. H5 is *manual* until a run reads the
+ *   workflow names after adoption, because *verified* needs the before and after comparison to have
+ *   happened; it is *failed* when a publish workflow's name is gone.
  * - **Words.** The names and the details are the handover's own, paraphrased. The report is product
  *   output, so no row names a hosted identifier (P8).
  * - The list is the one source of the rows; the report adds nothing to it.
