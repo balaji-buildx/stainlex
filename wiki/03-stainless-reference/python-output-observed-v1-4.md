@@ -11,7 +11,7 @@ retrieved: 2026-11-28
 # Python output observed (v1, part 4: M5 evidence)
 
 This page continues [part 3](python-output-observed-v1-3.md), whose conventions and evidence letters apply (A =
-anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3`). It records the forms M5 task 480 writes, and the docstring layout of task 432.
+anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3`). It records the forms M5 task 480 writes, the docstring layout of task 432, and the method docstrings of task 432-M.
 
 ## An alias with classes, and an object with properties and a map (task 480, 2026-11-22)
 
@@ -95,3 +95,34 @@ the first paragraph is on the opening line at 77 characters (`I types/ilgs/v1/sp
   line, a last `"`), and doubles such a backslash and every `\N`, so the module loads under `-W error`; a backslash
   that starts an escape is kept, as A keeps `\n`.
 - A class with a docstring and no field.
+
+## The method and wrapper-property docstrings (task 432-M, 2026-11-28)
+
+Read from the pinned caches (A, I, O; P at `5e36cd3`). Each sits at eight spaces, in a `resources/` module. What stainlex
+writes from these, and what stays UNCONFIRMED, is on the [F22 notes](../02-spec/f22-python-m5a.md#432-m-the-method-and-wrapper-property-docstrings-2026-11-28).
+
+- **Text.** The operation's `description` when it has one, else its `summary`: O writes the description where the
+  spec gives both (`O resources/agency.py:54-55`) and the summary where it gives only that (`O resources/block.py:54-55`).
+- **Forms.** `"""config"""` on one line for a method with no argument besides the request options
+  (`O resources/config.py:52`); a longer text wrapped at 80 under an opening `"""` of its own, with no `Args:`
+  (`O resources/agencies_with_coverage.py:52-55`). A first paragraph of two sentences goes on the opening line up to
+  its first sentence, cut from the paragraph as already wrapped (`A resources/messages/batches.py:100-108,143-149`).
+- **`Args:`.** Present for any argument besides the request options, even an undocumented path argument
+  (`O resources/agency.py:57-64`). One entry per documented argument in signature order, so a stream overload in its
+  own (`A resources/completions.py:111,209`), a header argument included (`A resources/models.py:65`), an undocumented
+  one left out (`O resources/routes_for_location.py:60-75`). An entry wraps at 80 not counting `name: `, later lines at
+  four more spaces (`I resources/embeddings.py:65-91`), with no summary split
+  (`O resources/arrivals_and_departures_for_location.py:80-81`, whose field docstring splits it,
+  `O types/arrivals_and_departures_for_location_list_params.py:29-32`). Four fixed request-option entries end it
+  (`O resources/agency.py:58-64`, `I resources/embeddings.py:93-99`).
+- **Overloads.** Every stream overload carries the docstring before `...`; the `@required_args` implementation has none
+  (`A resources/completions.py:69-152,367-386`).
+- **Path arguments.** A lists one (`A resources/models.py:63`); O lists none (`O resources/agency.py:57-64`) although its
+  cached spec describes the parameter. A's spec repeats the description on the parameter's schema and O's does not.
+  Neither spec is tied to its SHA, so the rule is UNCONFIRMED.
+- **Wrapper properties.** Fixed text with a README link on the SDK's own repository
+  (`I resources/embeddings.py:30-35,40-44`, `O resources/agency.py:26-31,36-40`, `A resources/models.py:27-32,37-41`).
+  The client's wrapper properties and the sub-resource accessors have none (`I _client.py:128-134`,
+  `I resources/classifications/classifications.py:20-22,73-75`).
+- **Unexplained.** A and P put a short one-sentence text on the opening line in some methods and not others of the same
+  file (`A resources/beta/files.py:80` against `:148`; `P resources/files.py:205` against `:165`).
