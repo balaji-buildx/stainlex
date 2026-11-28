@@ -7,8 +7,8 @@ import {
   type ServerResponse,
 } from 'node:http';
 
-import type { IInjectedResponse } from './interfaces/i-injected-response.js';
-import type { IRecordedRequest } from './interfaces/i-recorded-request.js';
+import type { IInjectedResponse } from '../interfaces/i-injected-response.js';
+import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import { isMultipartForm, readMultipartParts } from './multipart-body.js';
 
 /** The status the proxy answers with when Prism cannot be reached, so the failure is visible. */

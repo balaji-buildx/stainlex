@@ -1,0 +1,96 @@
+import type { IMockServer } from '@stainlex/mock-server';
+import type { IBaselineCheckLimits } from '@stainlex/surface';
+import type { IProcessRunner, IToolchain } from '@stainlex/writer-kit';
+
+import { wireBaseUrlVariable } from '../constants/wire-recording.constant.js';
+import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
+import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
+import type { IWireRecordingRequest } from '../interfaces/i-wire-recording-request.js';
+import { RecordingProxy } from './recording-proxy.js';
+
+/**
+ * Check 3's recorder (output parity §5, M7 design §3.4): starts the mock server on a spec and the
+ * recording proxy in front of it, then runs a baseline's test suite through the proxy once per SDK
+ * tree, recording every request: method, path, query, headers and body.
+ *
+ * @remarks
+ * - Every command runs through `IProcessRunner` on a toolchain `IToolchain` resolves (Python or Go),
+ *   with `TEST_API_BASE_URL` set to the proxy, which is where a Stainless-generated SDK's tests send
+ *   their requests.
+ * - The trees are only read. The mock server and the proxy are stopped on every path.
+ * - A suite whose tests fail is still recorded: what it sent is the evidence, and failing tests are
+ *   check 1's finding.
+ */
+export class WireRecordingService {
+  /**
+   * @param runner - runs each suite command.
+   * @param toolchain - finds each command's executable.
+   * @param mockServer - serves the spec the suite's requests are answered from.
+   * @param limits - the time and output bounds of one command.
+   */
+  constructor(
+    private readonly runner: IProcessRunner,
+    private readonly toolchain: IToolchain,
+    private readonly mockServer: IMockServer,
+    private readonly limits: IBaselineCheckLimits,
+  ) {}
+
+  /**
+   * Records a suite once per tree.
+   *
+   * @param request - the spec, the ports, the trees, the commands and their environment.
+   * @returns one recording per tree, in the request's order, each in arrival order.
+   * @throws WireRecordingUnavailableException when a command cannot start or runs past its limit.
+   * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
+   * @throws MockServerStartException when the mock server does not answer.
+   */
+  async record(request: IWireRecordingRequest): Promise<IRecordedRequest[][]> {
+    const mock = await this.mockServer.start(request.specPath, request.mockPort);
+    const proxy = new RecordingProxy(new URL(mock.baseUrl));
+    try {
+      const proxyBaseUrl = await proxy.listen(request.proxyPort);
+      const recordings: IRecordedRequest[][] = [];
+      for (const directory of request.suiteDirectories) {
+        proxy.beginCall([]);
+        await this.runSuite(request, directory, proxyBaseUrl);
+        recordings.push(proxy.takeRecording());
+      }
+      return recordings;
+    } finally {
+      await proxy.close();
+      await mock.stop();
+    }
+  }
+
+  /**
+   * Runs the suite's commands in one tree, in order.
+   *
+   * @param request - the commands and their environment.
+   * @param directory - the tree.
+   * @param proxyBaseUrl - the proxy's origin, which the tests send their requests to.
+   * @throws WireRecordingUnavailableException when a command cannot start or runs past its limit.
+   */
+  private async runSuite(
+    request: IWireRecordingRequest,
+    directory: string,
+    proxyBaseUrl: string,
+  ): Promise<void> {
+    for (const command of request.commands) {
+      const outcome = await this.runner.run({
+        command: this.toolchain.resolve(command.toolchain),
+        args: command.args,
+        cwd: directory,
+        environment: { ...request.environment, [wireBaseUrlVariable]: proxyBaseUrl },
+        timeoutMs: this.limits.timeoutMs,
+        outputLimitChars: this.limits.outputLimitChars,
+        isEnvironmentIsolated: false,
+      });
+      if (outcome.spawnError !== null || outcome.timedOut) {
+        throw new WireRecordingUnavailableException(
+          command.command,
+          outcome.spawnError ?? 'it ran past its time limit',
+        );
+      }
+    }
+  }
+}

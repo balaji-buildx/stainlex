@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
 import { WireAspect } from './enums/wire-aspect.enum.js';
-import type { IRecordedRequest } from './interfaces/i-recorded-request.js';
+import type { IRecordedRequest } from '@stainlex/migrate';
 import type { ISdkRunOutcome } from './interfaces/i-sdk-run-outcome.js';
 
 /** The header the per-request header case adds, compared by value. */

@@ -121,3 +121,17 @@ export type { IAdoptionReportPullRequest } from './interfaces/i-adoption-report-
 export type { IAdoptionReportReleaseState } from './interfaces/i-adoption-report-release-state.js';
 export type { IAdoptionReportRequest } from './interfaces/i-adoption-report-request.js';
 export { AdoptionReportService } from './services/adoption-report.service.js';
+export {
+  goWireCommands,
+  pythonWireCommands,
+  wireBaseUrlVariable,
+} from './constants/wire-recording.constant.js';
+export { WireRecordingUnavailableException } from './exceptions/wire-recording-unavailable.exception.js';
+export type { IInjectedResponse } from './interfaces/i-injected-response.js';
+export type { IRecordedPart } from './interfaces/i-recorded-part.js';
+export type { IRecordedRequest } from './interfaces/i-recorded-request.js';
+export type { IWireComparisonRequest } from './interfaces/i-wire-comparison-request.js';
+export type { IWireRecordingRequest } from './interfaces/i-wire-recording-request.js';
+export { RecordingProxy } from './services/recording-proxy.js';
+export { WireComparisonService } from './services/wire-comparison.service.js';
+export { WireRecordingService } from './services/wire-recording.service.js';

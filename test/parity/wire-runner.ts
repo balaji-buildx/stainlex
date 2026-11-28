@@ -4,7 +4,7 @@ import { expect, vi } from 'vitest';
 import type { IGeneratedClient } from './interfaces/i-generated-client.js';
 import type { IGeneratedClientOptions } from './interfaces/i-generated-client-options.js';
 import type { IGeneratedSdkModule } from './interfaces/i-generated-sdk-module.js';
-import type { IInjectedResponse } from './interfaces/i-injected-response.js';
+import type { IInjectedResponse } from '@stainlex/migrate';
 import type { ISdkErrorOutcome } from './interfaces/i-sdk-error-outcome.js';
 import type { ISdkRunOutcome } from './interfaces/i-sdk-run-outcome.js';
 import type { IWireCase } from './interfaces/i-wire-case.js';

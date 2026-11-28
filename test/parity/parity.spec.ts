@@ -8,6 +8,7 @@ import { createConfigModule } from '@stainlex/config';
 import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule, type IMockServerHandle } from '@stainlex/mock-server';
+import { RecordingProxy } from '@stainlex/migrate';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, beforeAll, describe, expect, it, type TestContext, vi } from 'vitest';
 
@@ -21,7 +22,6 @@ import type { ParityCase } from './parity-case.js';
 import { ParityCaseRunner } from './parity-case-runner.js';
 import { currentMilestone, isReachedBy, milestoneOrder } from './parity-milestone.js';
 import { childTimeoutMs, ParityWorkspace } from './parity-workspace.js';
-import { RecordingProxy } from './recording-proxy.js';
 import { SurfaceCheck } from './enums/surface-check.enum.js';
 import { SurfaceFixRowsRemainException } from './exceptions/surface-fix-rows-remain.exception.js';
 import { SurfaceDiffRunner } from './surface-diff-runner.js';

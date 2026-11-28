@@ -12,7 +12,7 @@ import type { IGeneratedFilesResource } from '../interfaces/i-generated-files-re
 import type { IGeneratedMessageBatchesResource } from '../interfaces/i-generated-message-batches-resource.js';
 import type { IGeneratedMessagesResource } from '../interfaces/i-generated-messages-resource.js';
 import type { IGeneratedRequestOptions } from '../interfaces/i-generated-request-options.js';
-import type { IInjectedResponse } from '../interfaces/i-injected-response.js';
+import type { IInjectedResponse } from '@stainlex/migrate';
 import type { IMessageCreateBody } from '../interfaces/i-message-create-body.js';
 import type { IPlannedCase } from '../interfaces/i-planned-case.js';
 import type { IRefuseCase } from '../interfaces/i-refuse-case.js';

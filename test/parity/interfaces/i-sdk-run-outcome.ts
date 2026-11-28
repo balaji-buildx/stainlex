@@ -1,4 +1,4 @@
-import type { IRecordedRequest } from './i-recorded-request.js';
+import type { IRecordedRequest } from '@stainlex/migrate';
 import type { ISdkErrorOutcome } from './i-sdk-error-outcome.js';
 
 /**

@@ -47,6 +47,7 @@
     "@stainlex/config": "workspace:*",
     "@stainlex/core": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/migrate": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/source-positions": "workspace:*",

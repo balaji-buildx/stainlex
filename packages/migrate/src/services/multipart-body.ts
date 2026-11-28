@@ -1,4 +1,4 @@
-import type { IRecordedPart } from './interfaces/i-recorded-part.js';
+import type { IRecordedPart } from '../interfaces/i-recorded-part.js';
 
 /** The media type of a multipart form body, whose parts are compared rather than its bytes. */
 const multipartFormMediaType = 'multipart/form-data';
