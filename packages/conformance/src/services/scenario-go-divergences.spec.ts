@@ -86,4 +86,16 @@ describe('the Go divergences of the shipped scenarios (M5b task 462)', () => {
     expect(divergence.expect.logs?.present).toBeUndefined();
     expect(divergence.expect.logs?.absent).toEqual(loaded.scenario.expect.logs?.absent);
   });
+
+  it('f12-acceptance-5 diverges for Go under all four editions: the Go retry key, the rest as the scenario', async () => {
+    const loaded = await loadShipped('idempotency/f12-acceptance-5');
+    const divergence = goDivergenceOf(loaded);
+
+    expect(divergence.editions).toEqual(goEditions);
+    expect(divergence.expect.requests[0]?.headers).toEqual({
+      'idempotency-key': { pattern: '^stainless-go-retry-' },
+    });
+    expect(divergence.expect.requests.slice(1)).toEqual(loaded.scenario.expect.requests.slice(1));
+    expect(divergence.expect.outcomes).toEqual(loaded.scenario.expect.outcomes);
+  });
 });
