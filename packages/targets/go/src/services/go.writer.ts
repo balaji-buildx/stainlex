@@ -30,10 +30,11 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  *   and `shared/union.go` follows them when a union has a primitive variant.
  * - Its source is gofmt-canonical as written: no formatter runs (the gofmt check in the specs
  *   proves it, task 322).
- * - `inspect` refuses every shape it does not write (`Unsupported/NotYetWritten`) and warns of every
- *   client behaviour it leaves out (`Unsupported/BehaviourNotWritten`), so nothing is dropped
- *   silently (P1). On v1 it also lists `Go/NameNotAllowed` for an enum value no pin names; core
- *   raises it as a Note beside the refused shape (task 417).
+ * - `inspect` is `GoUnwritableShapeFinder`'s (task 460): it refuses every shape the writer does not
+ *   write (`Unsupported/NotYetWritten`), warns of every client behaviour it leaves out
+ *   (`Unsupported/BehaviourNotWritten`), lists `Go/NameNotAllowed` for an enum value no pin names
+ *   and `Config/NotYetHonoured` for an unhonoured spec extension, each beside its refused shape, so
+ *   nothing is dropped silently (P1).
  * - It has no check commands yet: a build needs no Go toolchain, so a TypeScript build or
  *   conformance run of a config that also enables `go` never needs Go installed. The gofmt and
  *   compile checks are the specs' and the conformance driver's.
@@ -68,13 +69,7 @@ export class GoWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return {
-      shapes: this.parts.goShapeFinderService.listShapes(model),
-      warnings: [
-        ...this.parts.goBehaviourWarningService.listWarnings(model),
-        ...this.parts.goBehaviourWarningService.listNameNotes(model),
-      ],
-    };
+    return this.parts.goUnwritableShapeFinder.inspect(model);
   }
 
   /**

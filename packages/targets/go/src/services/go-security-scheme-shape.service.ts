@@ -6,18 +6,18 @@ import {
   ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 
 import {
-  goShapeOwner,
   listWrittenMethods,
   listWrittenResources,
+  toGoNotYetWrittenShape,
 } from '../constants/go-written-scope.constant.js';
 import type { IGoOperationSecurity } from '../interfaces/i-go-operation-security.js';
 
 /**
  * Lists the security schemes the Go writer cannot send a credential for (F11, M5c task 458), for
- * `GoShapeFinderService`.
+ * `GoUnwritableShapeFinder`.
  *
  * @remarks
  * Without per-endpoint security the writer sends every supplied credential on every request, so
@@ -204,12 +204,6 @@ export class GoSecuritySchemeShapeService {
     description: string,
     configKeyPath: string | null = null,
   ): IUnwritableShape {
-    return {
-      kind: UnwritableShapeKind.outsideSkeleton,
-      specPointer,
-      configKeyPath,
-      owner: goShapeOwner,
-      description,
-    };
+    return toGoNotYetWrittenShape(description, specPointer, configKeyPath);
   }
 }

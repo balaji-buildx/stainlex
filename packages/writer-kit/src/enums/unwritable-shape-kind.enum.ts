@@ -183,15 +183,10 @@ export enum UnwritableShapeKind {
    */
   paramVariantTypeNameClash = 'paramVariantTypeNameClash',
   /**
-   * A shape outside the subset a walking-skeleton target writes (M4), refused until its writer is
-   * built out (M5). The Go writer raises it; the Python writer, built out, raises `notYetWritten`
-   * (task 417). Unconfirmed name.
-   */
-  outsideSkeleton = 'outsideSkeleton',
-  /**
-   * A shape the Python writer does not write (M5a task 417), the reason in the description: one its
-   * writer services throw on, one a rule refuses because no pinned SDK shows it (design §3.0.1), or
-   * one design §5 re-owns. Unconfirmed name.
+   * A shape the Python or Go writer does not write (M5a task 417, M5b task 460, each replacing its
+   * walking skeleton's scope check), the reason in the description: one its writer services throw
+   * on, one a rule refuses because no pinned SDK shows it (design §3.0.1), or one design §5
+   * re-owns. Unconfirmed name.
    */
   notYetWritten = 'notYetWritten',
 }

@@ -63,6 +63,7 @@ WebSockets, if refused: `Unsupported/NotYetWritten` (owner "phase 3, re-check on
 audit passes for `go`. Commit: `feat(target-go): webhooks, WebSockets and environments (or their refusal)`.
 
 ### Task 460: the unwritable-shape finder (M)
+- **Dated 2026-11-28 (controller, from the 460 review).** Follow-up **460-K**: the design §3.2 keys that nothing writes yet stay `Config/NotYetHonoured` until each is written: `code_style`, `option_package_name`, `back_compat_options_field_name`, `nullable_map_items`, and `escape_html_in_json` until 457 writes it. 460 honours `client_name`.
 *Depends on:* 450, 455.
 `go-unwritable-shape-finder.service.ts` (`GoUnwritableShapeFinder`) replaces the skeleton's scope check (as task 326
 landed it). Raise, where the catalogue documents a trigger: `Go/AddedParamsSuffix` (Warning: a model's param type
@@ -118,6 +119,7 @@ three captureLogs scenarios); `notApplicable` = 4; `notWritten` ≤ 15, each lis
 Commit: `test(e2e): Go v2 conformance green`.
 
 ### Task 464: gate, v1 green (M)
+- **Dated 2026-11-28 (controller, from the 460 review).** A v1 `client_name` that equals a written model's name (or whose `New<Name>` does) writes Go that does not compile, because `NameCollisionService` runs on v2 only. 464 refuses it with the v1 `Client`/service clashes it already carries (450's note).
 *Depends on:* 453–461.
 Same file, test **`f23-acceptance-1 (v1, 1.27.3)`**, build variant `v1`: **0 fail**; `pass + divergence` ≥ **87**
 only once the controller has confirmed that floor (Go plan correction 3; ON-16 says 92). Unconfirmed, the floor is

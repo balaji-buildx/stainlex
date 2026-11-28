@@ -340,4 +340,8 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `adoptionPushBranchMoved` (exit 2) | exception code | 626 | none | `--push` refusal: the clone's `generated` is not at G1, or a `stainlex/adopt` in the clone or on the remote is not at N1 |
 | `readPushTarget`, `deleteRemoteBranchAtTip` | repo methods | 626 | none | where `git push <remote>` would push (`get-url --push`, relative path resolved); a plain remote delete guarded by a live read |
 | `sent outside a header`, `a max_retries request default` | refusal reasons | 435 | none | Python client-core refusal texts |
+| `GoModelShapeFinder`, `IGoModelShapeFinderParts`, `IGoUnwritableShapeFinderParts`, `IGoUnhonouredExtensionUse` | service, interfaces | 460 | none | the declared-model half of `GoUnwritableShapeFinder` (the plan's name), and one unhonoured extension use |
+| `toGoNotYetWrittenShape`, `goPhase3Owner` | constants | 460 | none | the one builder of every Go refusal, and the owner design §5 re-owns to |
+| `documentedDefaultKeys` | constant | 460 | none | unhonoured keys reported only off their documented default |
+| `resolveGoClientName`, `defaultGoClientName`, `goClientNamePattern`, `sdkClient` (driver) | constants, Go alias | 460 | none | `client_name`: the struct's name, its default, the names written, and the driver's alias for it |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |

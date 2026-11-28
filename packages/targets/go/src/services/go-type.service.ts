@@ -99,7 +99,7 @@ export class GoTypeService {
    * @param subject - what holds it, for the exception.
    * @returns the Go type.
    * @throws UnwritableSdkModelException when the skeleton cannot write it, which means
-   *   `GoShapeFinderService` missed the shape: never an empty type in the output.
+   *   `GoUnwritableShapeFinder` missed the shape: never an empty type in the output.
    */
   requireResponseType(type: TypeReference, subject: string): string {
     const goType = this.toResponseType(type);
