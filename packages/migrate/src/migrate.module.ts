@@ -12,12 +12,21 @@ import {
 } from '@stainlex/release';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
 import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
+import {
+  BaselineCompileCheckService,
+  GoSurfaceReader,
+  PythonSurfaceReader,
+  SurfaceDiffService,
+  TypeScriptSurfaceReader,
+} from '@stainlex/surface';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
+import { paritySuites } from './constants/parity-runner.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
 import { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
@@ -30,6 +39,9 @@ import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
+import { ParityRunnerService } from './services/parity-runner.service.js';
+import { WireComparisonService } from './services/wire-comparison.service.js';
+import { WireRecordingService } from './services/wire-recording.service.js';
 
 /**
  * Wires the migrate package: constructs its services and hands them to the composition root.
@@ -39,6 +51,8 @@ import { MigrationRewriteService } from './services/migration-rewrite.service.js
  * @param exportCheckParts - the file system and git services `migrate --check-export` reads an
  *   export through.
  * @param clock - the only source of time, which `adopt`'s release-state step ages release PRs by.
+ * @param parityParts - the process runner, toolchain, mock server and limits the parity runner's
+ *   readers, compile check and wire recorder run through.
  * @returns the package's services.
  * @remarks
  * There is no dependency-injection framework. The composition root in `packages/core` calls this
@@ -48,6 +62,7 @@ export function createMigrateModule(
   configModule: IConfigModule,
   exportCheckParts: IExportCheckParts,
   clock: IClock,
+  parityParts: IParityModuleParts,
 ): IMigrateModule {
   const adoptionDatePairingService = new AdoptionDatePairingService({
     gitRepositoryService: exportCheckParts.gitRepositoryService,
@@ -85,6 +100,7 @@ export function createMigrateModule(
     ),
     migrationReportService: new MigrationReportService(new FailOnPolicyService()),
     migrationRewriteService: new MigrationRewriteService(new YamlEditService()),
+    parityRunnerService: createParityRunnerService(exportCheckParts, parityParts),
   };
 }
 
@@ -110,5 +126,45 @@ function createAdoptionWorkspaceService(
       extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
       createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
     }),
+  });
+}
+
+/**
+ * Wires the parity runner (M7 task 631): the compile check, the TypeScript, Python and Go readers,
+ * the surface diff and the wire services, all running through the composition root's runner and
+ * toolchain, with the Python and Go suites.
+ *
+ * @param exportCheckParts - the git service the baseline ref is resolved and written through.
+ * @param parityParts - the process runner, toolchain, mock server and limits.
+ * @returns the service.
+ */
+function createParityRunnerService(
+  exportCheckParts: IExportCheckParts,
+  parityParts: IParityModuleParts,
+): ParityRunnerService {
+  const { gitRepositoryService } = exportCheckParts;
+  const { processRunner, toolchain, mockServer, limits, inheritedPythonPath } = parityParts;
+  return new ParityRunnerService({
+    gitRepositoryService,
+    baselineCompileCheckService: new BaselineCompileCheckService(
+      gitRepositoryService,
+      processRunner,
+      toolchain,
+      limits,
+    ),
+    readers: [
+      new TypeScriptSurfaceReader(),
+      new PythonSurfaceReader(toolchain, processRunner),
+      new GoSurfaceReader(toolchain, processRunner),
+    ],
+    surfaceDiffService: new SurfaceDiffService(),
+    wireRecordingService: new WireRecordingService(processRunner, toolchain, mockServer, limits),
+    wireComparisonService: new WireComparisonService(),
+    suites: paritySuites,
+    processRunner,
+    toolchain,
+    limits,
+    inheritedPythonPath,
+    createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   });
 }

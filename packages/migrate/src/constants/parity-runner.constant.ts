@@ -1,0 +1,91 @@
+import { goBaselineCheckCommands, pythonBaselineCheckCommands } from '@stainlex/surface';
+
+import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
+import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import { goWireCommands, pythonWireCommands } from './wire-recording.constant.js';
+
+/** The code raised for each difference a parity check finds (F4, output parity §7). */
+export const publicSurfaceChangedCode = 'Parity/PublicSurfaceChanged';
+
+/** The code raised when a parity baseline cannot be found (F4, output parity §7). */
+export const baselineMissingCode = 'Parity/BaselineMissing';
+
+/**
+ * The targets whose baseline tests checks 1 and 3 can run: M6's compile commands and task 630's
+ * suite commands. TypeScript is not here: its compile step needs the writer's check-only configs,
+ * which need an SDK model a baseline has none of, and its wire run lives in `test/parity`.
+ */
+export const paritySuites: readonly IParitySuite[] = [
+  {
+    target: 'python',
+    testRunner: ParityTestRunner.pytest,
+    checkCommands: pythonBaselineCheckCommands,
+    wireCommands: pythonWireCommands,
+    environment: {},
+  },
+  {
+    target: 'go',
+    testRunner: ParityTestRunner.goTest,
+    checkCommands: goBaselineCheckCommands,
+    wireCommands: goWireCommands,
+    environment: {},
+  },
+];
+
+/** How much of a suite command's output a difference or an exception quotes, from the end. */
+export const suiteOutputTailChars = 2_000;
+
+/**
+ * pytest's exit codes for a run that never got to its tests, with their meaning: pytest 9.0.2's
+ * `ExitCode` (`_pytest/config/__init__.py`): `INTERRUPTED`, `INTERNAL_ERROR`, `USAGE_ERROR` and
+ * `NO_TESTS_COLLECTED`. Task 630's report names a usage error the pinned `-n 0` meets when
+ * pytest-xdist is not installed. `1` (`TESTS_FAILED`) means the tests ran.
+ */
+export const pytestStartUpExitCodes: Readonly<Record<number, string>> = {
+  2: 'interrupted',
+  3: 'internal error',
+  4: 'usage error',
+  5: 'no tests collected',
+};
+
+/**
+ * What `go test` prints after a package it could not build or set up, observed on Go 1.27.3 with
+ * a scripted module: `FAIL\t<package> [build failed]` for a test file that does not compile and
+ * `FAIL\t<package> [setup failed]` for a missing module, each with exit code `1`, the same code as
+ * a failing test.
+ */
+export const goStartUpFailureMarkers: readonly string[] = ['[build failed]', '[setup failed]'];
+
+/**
+ * A failing test in pytest's short test summary, which pytest 9.0.2 prints by default (`-r fE`):
+ * `FAILED <node id>` or `ERROR <node id>`, optionally followed by ` - <message>`.
+ */
+export const pytestFailurePattern = /^(?:FAILED|ERROR) (\S+)/gm;
+
+/**
+ * A failing top-level test in `go test` output: `--- FAIL: TestName (0.00s)`, observed on Go 1.27.3.
+ * A failing subtest is indented below its parent, which fails too, so it is not matched.
+ */
+export const goFailurePattern = /^--- FAIL: (\S+)/gm;
+
+/** The variable that puts a Python SDK tree's import root ahead of every installed package. */
+export const pythonPathVariable = 'PYTHONPATH';
+
+/**
+ * A src layout's import root, which the pinned Python baselines use: anthropic-sdk-python 0.90.0
+ * (`packages = ["src/anthropic"]` in `pyproject.toml`), isaacus-python 12b6674c (`src/isaacus`) and
+ * onebusaway-python 1.31.0 (`src/onebusaway`). A tree without it is read as a flat layout.
+ */
+export const pythonSourceDirectory = 'src';
+
+/** Top-level directories of a flat layout that are never the SDK's package: its tests. */
+export const pythonNonSdkPackages: readonly string[] = ['tests'];
+
+/**
+ * The import guard run before each Python suite run: imports each named package under the run's own
+ * variables and prints `<package>=<file>` per package, so a line a package prints on import never
+ * shifts the mapping, and a package imported from outside the
+ * tree (an installed copy) is caught before it can make two trees look alike.
+ */
+export const pythonImportGuardScript =
+  "import importlib, sys; [print(name + '=' + importlib.import_module(name).__file__) for name in sys.argv[1:]]";

@@ -100,6 +100,8 @@ describe('@stainlex/surface', () => {
       'pythonBaselineCheckCommands',
       'pythonBaselineTests',
       'pythonGoldenInterpreterVersion',
+      'readBaselineTestFiles',
+      'scratchSeedExclusions',
       'typescriptBaselineTests',
     ]);
   });

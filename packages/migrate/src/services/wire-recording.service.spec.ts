@@ -8,11 +8,7 @@ import { goWireCommands, pythonWireCommands } from '../constants/wire-recording.
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IWireRecordingRequest } from '../interfaces/i-wire-recording-request.js';
-import {
-  findFreePort,
-  hashExchange,
-  runScriptedExchange,
-} from './recording-proxy-exchange.spec-support.js';
+import { hashExchange, runScriptedExchange } from './recording-proxy-exchange.spec-support.js';
 import { WireComparisonService } from './wire-comparison.service.js';
 import { WireRecordingService } from './wire-recording.service.js';
 import {
@@ -60,13 +56,15 @@ async function recordTwice(
   directory: string,
   parts: Pick<IWireRecordingRequest, 'commands' | 'environment'>,
 ): Promise<IRecordedRequest[][]> {
-  return service.record({
+  const recordings = await service.record({
     specPath: 'scripted.yml',
-    mockPort: await findFreePort(),
-    proxyPort: await findFreePort(),
-    suiteDirectories: [directory, directory],
+    trees: [
+      { directory, environment: {} },
+      { directory, environment: {} },
+    ],
     ...parts,
   });
+  return recordings.map(({ requests }) => requests);
 }
 
 /**

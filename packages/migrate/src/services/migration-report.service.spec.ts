@@ -16,6 +16,7 @@ import type { IMigrationInputs } from '../interfaces/i-migration-inputs.js';
 import type { IMigrationReport } from '../interfaces/i-migration-report.js';
 import { createMigrateModule } from '../migrate.module.js';
 import { exportCheckParts } from './export-check-parts.spec-support.js';
+import { createParityModuleParts } from './parity-runner.spec-support.js';
 
 const petStoreConfig = fileURLToPath(
   new URL(
@@ -30,6 +31,7 @@ const { migrationClassificationService, migrationReportService } = createMigrate
   configModule,
   exportCheckParts,
   { now: (): Date => new Date(0) },
+  createParityModuleParts(),
 );
 const { diagnosticSuppressionService } = createDiagnosticsModule();
 

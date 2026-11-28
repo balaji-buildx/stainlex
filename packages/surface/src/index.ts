@@ -5,6 +5,7 @@ export {
   pythonBaselineTests,
   typescriptBaselineTests,
 } from './constants/baseline-test-layouts.constant.js';
+export { scratchSeedExclusions } from './constants/scratch-seed.constant.js';
 export { CompatibilityVerdict } from './enums/compatibility-verdict.enum.js';
 export { ParameterPassing } from './enums/parameter-passing.enum.js';
 export { SurfaceChangeKind } from './enums/surface-change-kind.enum.js';
@@ -53,6 +54,7 @@ export { BreakingClassifierService } from './services/breaking-classifier.servic
 export { GoCompatibilityRules } from './services/go.compatibility-rules.js';
 export { GoSurfaceReader } from './services/go.surface-reader.js';
 export { BaselineCompileCheckService } from './services/baseline-compile-check.service.js';
+export { readBaselineTestFiles } from './services/baseline-test-files.js';
 export { parseGoCheckFailures } from './services/parse-go-check-failures.js';
 export { parsePyrightCheckFailures } from './services/parse-pyright-check-failures.js';
 export { parseTscCheckFailures } from './services/parse-tsc-check-failures.js';

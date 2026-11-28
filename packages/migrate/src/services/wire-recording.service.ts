@@ -1,11 +1,13 @@
 import type { IMockServer } from '@stainlex/mock-server';
 import type { IBaselineCheckLimits } from '@stainlex/surface';
-import type { IProcessRunner, IToolchain } from '@stainlex/writer-kit';
+import type { IChildProcessOutcome, IProcessRunner, IToolchain } from '@stainlex/writer-kit';
 
 import { wireBaseUrlVariable } from '../constants/wire-recording.constant.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
-import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
+import type { IWireRecording } from '../interfaces/i-wire-recording.js';
 import type { IWireRecordingRequest } from '../interfaces/i-wire-recording-request.js';
+import type { IWireRecordingTree } from '../interfaces/i-wire-recording-tree.js';
+import { reserveEphemeralPort } from './ephemeral-port.js';
 import { RecordingProxy } from './recording-proxy.js';
 
 /**
@@ -18,8 +20,11 @@ import { RecordingProxy } from './recording-proxy.js';
  *   with `TEST_API_BASE_URL` set to the proxy, which is where a Stainless-generated SDK's tests send
  *   their requests.
  * - The trees are only read. The mock server and the proxy are stopped on every path.
+ * - The mock and the proxy take free ephemeral ports, so recordings run side by side never collide;
+ *   the tests learn the proxy's real origin from `TEST_API_BASE_URL`.
  * - A suite whose tests fail is still recorded: what it sent is the evidence, and failing tests are
- *   check 1's finding.
+ *   check 1's finding. Each command's outcome comes back with the recording, so the caller can tell
+ *   a suite that failed at start-up (and so sent nothing) from one that ran and sent nothing.
  */
 export class WireRecordingService {
   /**
@@ -38,22 +43,23 @@ export class WireRecordingService {
   /**
    * Records a suite once per tree.
    *
-   * @param request - the spec, the ports, the trees, the commands and their environment.
-   * @returns one recording per tree, in the request's order, each in arrival order.
+   * @param request - the spec, the trees and their variables, the commands and their environment.
+   * @returns one recording per tree, in the request's order: its requests in arrival order and the
+   *   outcome of each command.
    * @throws WireRecordingUnavailableException when a command cannot start or runs past its limit.
    * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
    * @throws MockServerStartException when the mock server does not answer.
    */
-  async record(request: IWireRecordingRequest): Promise<IRecordedRequest[][]> {
-    const mock = await this.mockServer.start(request.specPath, request.mockPort);
+  async record(request: IWireRecordingRequest): Promise<IWireRecording[]> {
+    const mock = await this.mockServer.start(request.specPath, await reserveEphemeralPort());
     const proxy = new RecordingProxy(new URL(mock.baseUrl));
     try {
-      const proxyBaseUrl = await proxy.listen(request.proxyPort);
-      const recordings: IRecordedRequest[][] = [];
-      for (const directory of request.suiteDirectories) {
+      const proxyBaseUrl = await proxy.listen(0);
+      const recordings: IWireRecording[] = [];
+      for (const tree of request.trees) {
         proxy.beginCall([]);
-        await this.runSuite(request, directory, proxyBaseUrl);
-        recordings.push(proxy.takeRecording());
+        const outcomes = await this.runSuite(request, tree, proxyBaseUrl);
+        recordings.push({ requests: proxy.takeRecording(), outcomes });
       }
       return recordings;
     } finally {
@@ -66,21 +72,27 @@ export class WireRecordingService {
    * Runs the suite's commands in one tree, in order.
    *
    * @param request - the commands and their environment.
-   * @param directory - the tree.
+   * @param tree - the tree and its own variables.
    * @param proxyBaseUrl - the proxy's origin, which the tests send their requests to.
+   * @returns one outcome per command, in order.
    * @throws WireRecordingUnavailableException when a command cannot start or runs past its limit.
    */
   private async runSuite(
     request: IWireRecordingRequest,
-    directory: string,
+    tree: IWireRecordingTree,
     proxyBaseUrl: string,
-  ): Promise<void> {
+  ): Promise<IChildProcessOutcome[]> {
+    const outcomes: IChildProcessOutcome[] = [];
     for (const command of request.commands) {
       const outcome = await this.runner.run({
         command: this.toolchain.resolve(command.toolchain),
         args: command.args,
-        cwd: directory,
-        environment: { ...request.environment, [wireBaseUrlVariable]: proxyBaseUrl },
+        cwd: tree.directory,
+        environment: {
+          ...request.environment,
+          ...tree.environment,
+          [wireBaseUrlVariable]: proxyBaseUrl,
+        },
         timeoutMs: this.limits.timeoutMs,
         outputLimitChars: this.limits.outputLimitChars,
         isEnvironmentIsolated: false,
@@ -91,6 +103,8 @@ export class WireRecordingService {
           outcome.spawnError ?? 'it ran past its time limit',
         );
       }
+      outcomes.push(outcome);
     }
+    return outcomes;
   }
 }

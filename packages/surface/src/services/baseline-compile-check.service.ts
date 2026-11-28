@@ -11,6 +11,7 @@ import type {
   IToolCommand,
 } from '@stainlex/writer-kit';
 
+import { scratchSeedExclusions } from '../constants/scratch-seed.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
 import type { IBaselineCheckRequest } from '../interfaces/i-baseline-check-request.js';
@@ -31,9 +32,6 @@ import { compareOrdinal } from './surface-type-text.js';
 
 /** How much of a failed command's output a no-test-to-blame failure keeps, from the end. */
 const outputTailChars = 2_000;
-
-/** The directory names a seed copy leaves out: installed packages and git's own data. */
-const seedExclusions: readonly string[] = ['node_modules', '.git'];
 
 /**
  * Orders two failures by file, then symbol (none first), then message.
@@ -206,7 +204,7 @@ export class BaselineCompileCheckService {
       if (request.seedDirectory !== null) {
         await cp(request.seedDirectory, scratchDirectory, {
           recursive: true,
-          filter: (source) => !seedExclusions.includes(basename(source)),
+          filter: (source) => !scratchSeedExclusions.includes(basename(source)),
         });
       }
       await writeScratchFiles(scratchDirectory, request.files);

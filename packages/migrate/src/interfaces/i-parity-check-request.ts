@@ -8,4 +8,11 @@ export interface IParityCheckRequest {
   baselineDirectory: string;
   /** The absolute path of the new SDK's root directory: T1's tree. */
   headDirectory: string;
+  /** The OpenAPI spec the mock server serves to checks 1 and 3: the pinned spec T1 was built from. */
+  specPath: string;
+  /**
+   * The header carrying a generated idempotency key, lower case, as the config's
+   * `client_settings.idempotency.header` names it; `null` when it names none.
+   */
+  idempotencyHeader: string | null;
 }

@@ -229,6 +229,8 @@ async function classify(scenario: IScenario): Promise<IClassifiedRun> {
     layout,
     target: 'typescript',
     formatter: scenario.formatter ?? null,
+    specPath: 'openapi.yml',
+    idempotencyHeader: null,
     collector,
   });
   return { drift, collector, parityCheck, clonePath };
@@ -374,6 +376,8 @@ describe('AdoptionDriftService', () => {
         target: 'typescript',
         baselineDirectory: join(clonePath, '.git', 'stainlex', 'baseline'),
         headDirectory: join(clonePath, '.git', 'stainlex', 'regenerated'),
+        specPath: 'openapi.yml',
+        idempotencyHeader: null,
       },
     ]);
     expect(parityCheck.baselineSurfaces).toEqual([surface[surfaceFile]]);

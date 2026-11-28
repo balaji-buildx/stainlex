@@ -118,8 +118,8 @@ export class RecordingProxy {
   /**
    * Starts listening.
    *
-   * @param port - a free port on `127.0.0.1`.
-   * @returns the proxy's origin.
+   * @param port - a free port on `127.0.0.1`, or `0` for one the system picks.
+   * @returns the proxy's origin, with the port it is bound to.
    */
   async listen(port: number): Promise<string> {
     await new Promise<void>((resolve, reject) => {
@@ -129,7 +129,9 @@ export class RecordingProxy {
         resolve();
       });
     });
-    return `http://127.0.0.1:${String(port)}`;
+    const address = this.server.address();
+    const boundPort = address !== null && typeof address === 'object' ? address.port : port;
+    return `http://127.0.0.1:${String(boundPort)}`;
   }
 
   /**

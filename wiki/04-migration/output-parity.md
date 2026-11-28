@@ -184,6 +184,43 @@ Parity failures raise `Parity/PublicSurfaceChanged` (Error) for each item, givin
 the new symbol, and the key or extension responsible. If a baseline cannot be built at all (the old tests
 or the release tag are missing), stainlex raises `Parity/BaselineMissing` (Error).
 
+**Note, 2026-11-28 (M7, task 631).** `ParityRunnerService` in `@stainlex/migrate` runs checks 1–3 for a
+fixture against a full baseline ref (R0's tag, or G0's branch). It raises `Parity/PublicSurfaceChanged`
+once per difference, from any check, and writes `parity-result.json`. It also implements `adopt`'s
+`IParityCheck`, which raises nothing itself. Four stainlex rules, none of them Stainless's:
+
+- **A failed compile stops checks 1 and 3.** When a baseline test no longer compiles, its run on the
+  mock and check 3 are recorded as not run. Otherwise they would only repeat the compile failure.
+- **One suite run serves both checks.** The run on the mock in check 1 is also the new SDK's
+  recording for check 3.
+- **A broken baseline suite stops the run.** It is never compared as an empty recording. That covers
+  pytest exit codes 2–5, and a Go package reported `[build failed]` or `[setup failed]`.
+- **A check that did not run proves nothing.** For `adopt`, each one becomes a difference. Today
+  that means every check 1 and 3 for TypeScript, which has no product suite.
+
+**Fix round 1 (controller rulings, same date).** Three more stainlex rules:
+
+- **Each Python tree runs its own SDK.** Its suite gets `PYTHONPATH` with the tree's import root
+  first. That root is `src` for a src layout, as in every pinned baseline, or else the tree itself.
+  An import guard then refuses any package that resolves outside the tree, as a start-up failure.
+- **A test that fails on both SDKs is no regression.** It is listed in `parity-result.json` as
+  `failingOnBaseline`, never as a difference.
+- **No fixed ports.** The mock and the proxy each take a free ephemeral port, so two runs never
+  collide. The tests learn the proxy's real origin from `TEST_API_BASE_URL`.
+
+**Fix round 2 (review, same date).**
+
+- **An import guard failure on the new SDK's tree is check 1's finding.** It is not raised. A
+  baseline guard failure still stops the run, and its message names the baseline tree.
+- **A run that fails naming no test is summarised, never quoted.** The summary gives the exit code
+  with pytest's meaning, or Go's `[build failed]` or `[setup failed]` marker. Output carries timings
+  and scratch paths, so the same run always writes the same `parity-result.json`.
+- **Deferred: naming the responsible key or extension in each diagnostic.** This section asks for
+  it, but the runner has no SDK model, so it cannot trace a symbol back to the key or extension that
+  produced it. Each `Parity/PublicSurfaceChanged` therefore names the check, the subject and the
+  difference only. The attribution is owned by the M7 fix rounds, tasks 636–639, which resolve each
+  failing row against its config.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait
