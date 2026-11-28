@@ -170,8 +170,9 @@ export class EmptyPythonSurfaceReader implements ISurfaceReader {
 }
 
 /**
- * Answers pyright with a clean report and pytest with a usage error, as pytest 9.0.2 does for
- * `-n 0` when pytest-xdist is not installed, so a Python run fails at start-up with no venv.
+ * Answers pyright with a clean report and pytest with exit code `4`, `USAGE_ERROR` in pytest 9.0.2's
+ * `ExitCode`, so a Python run fails at start-up with no venv. The usage text is illustrative of a
+ * missing pytest-xdist under `-n 0` (UNCONFIRMED: never observed); only the exit code is read.
  */
 export class MissingXdistProcessRunner implements IProcessRunner {
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {

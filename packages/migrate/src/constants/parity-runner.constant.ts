@@ -44,9 +44,9 @@ export const suiteOutputTailChars = 2_000;
 
 /**
  * pytest's exit codes for a run that never got to its tests, with their meaning: pytest 9.0.2's
- * `ExitCode` (`_pytest/config/__init__.py`): `INTERRUPTED`, `INTERNAL_ERROR`, `USAGE_ERROR` (such as
- * `-n 0` without pytest-xdist installed) and `NO_TESTS_COLLECTED`. `1` (`TESTS_FAILED`) means the
- * tests ran.
+ * `ExitCode` (`_pytest/config/__init__.py`): `INTERRUPTED`, `INTERNAL_ERROR`, `USAGE_ERROR` and
+ * `NO_TESTS_COLLECTED`. Task 630's report names a usage error the pinned `-n 0` meets when
+ * pytest-xdist is not installed. `1` (`TESTS_FAILED`) means the tests ran.
  */
 export const pytestStartUpExitCodes: Readonly<Record<number, string>> = {
   2: 'interrupted',
