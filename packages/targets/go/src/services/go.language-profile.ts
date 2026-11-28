@@ -68,6 +68,9 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.hasApiMdTitle} */
   readonly hasApiMdTitle = true;
 
+  /** {@inheritDoc ILanguageProfile.listsModelOnlyGroupsInResourceOrder} Go lists no models-only group. */
+  readonly listsModelOnlyGroupsInResourceOrder = false;
+
   /** {@inheritDoc ILanguageProfile.nullLiteral} Go has none: the surface picks `param.Null` or a zero value. */
   readonly nullLiteral = 'nil';
 

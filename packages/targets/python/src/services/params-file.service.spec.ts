@@ -27,7 +27,12 @@ function requireMethod(model: ISdkModel, resourceName: string, methodName: strin
 /** Builds and formats one method's params module. */
 async function writeParamsModule(model: ISdkModel, method: IMethodModel): Promise<string> {
   return formatTypeModule(
-    paramsFileService.buildParamsModule(method, ['types'], modelFileService.mapModelsByName(model)),
+    paramsFileService.buildParamsModule(
+      method,
+      ['types'],
+      modelFileService.mapModelsByName(model),
+      model.casing,
+    ),
   );
 }
 
@@ -118,6 +123,7 @@ describe('ParamsFileService (M5a task 409)', () => {
     const modules = paramsFileService.buildParamsModules(
       resources,
       modelFileService.mapModelsByName(pagination),
+      pagination.casing,
     );
 
     expect(modules.map(({ modulePath }) => modulePath.join('/'))).toEqual([
@@ -137,10 +143,11 @@ describe('ParamsFileService (M5a task 409)', () => {
         requireMethod(serialisation, 'items', 'issue'),
         ['types'],
         modelFileService.mapModelsByName(serialisation),
+        serialisation.casing,
       ),
     ).toThrow(UnwritableSdkModelException);
   });
-  it('writes a list param of a scalar alias model as List[...] and of an object model as Iterable[...] (A types/completion_create_params.py:100, message_create_params.py:45@40155da)', async () => {
+  it('writes a list param of a scalar alias model as List[...] and of an object model as Iterable[...] (A types/completion_create_params.py:100, message_create_params.py:45@40155da); a closed enum is named itself, having no twin (task 481)', async () => {
     const [item] = serialisation.models;
     const list = requireMethod(serialisation, 'items', 'list');
     const [ids] = list.parameters;
@@ -170,10 +177,12 @@ describe('ParamsFileService (M5a task 409)', () => {
         method,
         ['types'],
         modelFileService.mapModelsByName({ ...serialisation, models }),
+        serialisation.casing,
       ),
     );
 
-    expect(content).toContain('    statuses: List[StatusParam]\n');
+    expect(content).toContain('    statuses: List[Status]\n');
+    expect(content).toContain('from .status import Status\n');
     expect(content).toContain('    circles: Iterable[CircleParam]\n');
   });
 });

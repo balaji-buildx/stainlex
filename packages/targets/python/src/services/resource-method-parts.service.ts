@@ -95,23 +95,21 @@ export class ResourceMethodPartsService {
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
   readMethodParts(method: IMethodModel, context: IResourceMethodContext): IResourceMethodParts {
-    const paramsTypeName = this.pythonLayoutService.findParamsTypeName(
-      method,
-      context.modelsByName,
-    );
+    const { modelsByName, typesDirectory, casing } = context;
+    const paramsTypeName = this.pythonLayoutService.findParamsTypeName(method, modelsByName);
     const paramsModulePath =
       paramsTypeName === null
         ? null
-        : this.pythonLayoutService.toMethodParamsModulePath(context.typesDirectory, paramsTypeName);
+        : this.pythonLayoutService.toMethodParamsModulePath(typesDirectory, paramsTypeName, casing);
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.argument,
-      modelsByName: context.modelsByName,
+      modelsByName,
+      casing,
       subject: `method ${method.name}`,
       nestedClassModule: paramsModulePath?.join('.') ?? null,
     };
     const parameters = this.pythonLayoutService.listWrittenParameters(method);
-    this.assertWritableParameters(parameters, scope);
-    this.assertNoShadowingParameter(method, parameters, context, scope);
+    this.assertWritableParameters(method, parameters, context, scope);
     const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
     if (keywordArguments.length > 0 && paramsModulePath === null) {
@@ -189,9 +187,14 @@ export class ResourceMethodPartsService {
     };
   }
 
-  /** Refuses each parameter `assertWritableParameter` refuses, in order. */
+  /**
+   * Refuses each parameter `assertWritableParameter` refuses, in order, then one that shadows a
+   * request option (`assertNoShadowingParameter`).
+   */
   private assertWritableParameters(
+    method: IMethodModel,
     parameters: readonly IParameterModel[],
+    context: IResourceMethodContext,
     scope: IPythonTypeScope,
   ): void {
     parameters.forEach((parameter, index) =>
@@ -201,6 +204,7 @@ export class ResourceMethodPartsService {
         scope,
       ),
     );
+    this.assertNoShadowingParameter(method, parameters, context, scope);
   }
 
   /**
@@ -397,6 +401,7 @@ export class ResourceMethodPartsService {
       const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
         typesDirectory,
         typeName,
+        scope.casing,
       );
       return {
         text: typeName,

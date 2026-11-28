@@ -42,22 +42,21 @@ dropped; the fixture keeps the field, empty.
 
 | Item | A (whole, task 480) | I (whole, task 475) | O (whole, task 478) |
 |---|---|---|---|
-| `src/<pkg>/` module names | not compared yet (task 481): the derived config is trimmed and leaves most of A's models inline, so A's module set cannot match | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
+| `src/<pkg>/` module names | pass since task 481: each written module is one of A's (the config is trimmed), one naming gap listed ([task 481](f22-python-surface-2.md)) | pass: I's `.py` modules, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1); no naming gap since task 481 | pass since task 481: O's modules, less four stale ones ([task 481](f22-python-surface-2.md)) |
 | `Client`, `AsyncClient` and the named client | pass (`A _client.py:53,293,657,659`) | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
 | `<PREFIX>_API_KEY` | pass (`A _client.py:93,333`) | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
-| Exception class names (topic 9) | not compared yet (task 481) | pass: the same 14 classes as `I _exceptions.py` | not compared yet (task 481) |
+| Exception class names (topic 9) | pass since task 481: A's less its four customer classes (`A _exceptions.py:115-135`) | pass: the same 14 classes as `I _exceptions.py` | pass since task 481: the same 14 classes as `O _exceptions.py` |
 | Auto-paging iteration | pass: `models.list` returns `SyncPage[ModelInfo]` (`A resources/models.py:102`), over `SyncPage` (`A pagination.py:13`) and the page base (`A _base_client.py:235,259`) | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
 | `.with_raw_response` / `.with_streaming_response` | pass, on the client (`A _client.py:143,147,383,387`) | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
 | `with_options` | pass (`A _client.py:251,491`) | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
 | `extra_headers`, `extra_query`, `extra_body` and `timeout` | pass (`A resources/models.py:98-101`) | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
 
 Since task 480, every cited line of A, as of I and O, is checked in the pinned SDK and then found in the written one
-(`python-surface.acceptance.spec.ts`, `anthropic, written whole`).
+(`python-surface.acceptance.spec.ts`). Task 481's comparisons and rulings: [F22 surface, part 2](f22-python-surface-2.md).
 
 ## The refusals and their reasons
 
-Each refusal is a writer gap that pinned evidence covers. None of them is re-owned, so each one needs a writer task of
-its own, the same treatment ON-65 gave to the gaps task 417 found.
+Each refusal is a writer gap that pinned evidence covers; those still refused are re-owned in the task sections below.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
@@ -66,9 +65,7 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 | `a list param of union items` | A (`ContentBlockSource`, `messages.create`, `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`) | Lifted by task 480 for a union whose variants are all objects or all scalars and literals; a mixed union keeps the reason |
 | `an object with no properties, or with properties and a map` | A (`Tool`) | Lifted by task 480 in a params type; split into `an object with no properties and no map` and `an object with properties and a map, outside a params type`, both still refused |
 
-Since task 480 no full config meets a refusal, so the ledger is empty for A, I and O.
-
-**Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
+Since task 480 no full config meets a refusal, so the ledger is empty for A, I and O. **Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
 `I types/embedding_response.py:10,21`). stainlex concatenates the path (`EmbeddingResponseEmbedding`), following the newer
 O vintage that the observed output records (topic 5, file naming). This is a vintage difference, and output parity (M7a)
 owns it.

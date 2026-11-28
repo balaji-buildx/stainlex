@@ -198,10 +198,10 @@ export class PythonWriter implements ITargetWriter {
     const modelsByName = modelFileService.mapModelsByName(model);
     const typeModules = [
       ...modelFileService.buildModelModules(model),
-      ...paramsFileService.buildParamsModules(resources, modelsByName),
-      ...modelFileService.buildResponseModules(resources, modelsByName),
+      ...paramsFileService.buildParamsModules(resources, modelsByName, model.casing),
+      ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
       ...webhookResources.flatMap((location) =>
-        webhookFileService.buildEventModules(location, modelsByName),
+        webhookFileService.buildEventModules(location, modelsByName, model.casing),
       ),
     ];
     const paginationFile = paginationFileService.buildPaginationFile(model);

@@ -1,165 +1,34 @@
-import type { ISurfaceClientLines } from '../interfaces/i-surface-client-lines.js';
-import type { ISurfaceChecklistItem } from '../interfaces/i-surface-checklist-item.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
-import type { ISurfacePinnedLine } from '../interfaces/i-surface-pinned-line.js';
-
-/** The checklist items of F22 acceptance 2, as the test titles name them. */
-export const checklistItemNames = {
-  clients: 'Client and AsyncClient, and the named client',
-  apiKey: '<PREFIX>_API_KEY',
-  wrappers: '.with_raw_response and .with_streaming_response',
-  withOptions: 'with_options',
-  requestArguments: 'the extra_headers, extra_query, extra_body and timeout keyword arguments',
-  autoPaging: 'auto-paging iteration',
-} as const;
-
-/**
- * Builds the pinned lines of one file.
- *
- * @param path - the file below `src/<pkg>/`.
- * @param entries - each line number with its text.
- * @returns the pinned lines.
- */
-function pin(
-  path: string,
-  entries: ReadonlyArray<readonly [number, string]>,
-): ISurfacePinnedLine[] {
-  return entries.map(([line, text]) => ({ path, line, text }));
-}
-
-/** The four request-option keyword arguments every generated method ends with. */
-const requestArgumentTexts = [
-  'extra_headers: Headers | None = None,',
-  'extra_query: Query | None = None,',
-  'extra_body: Body | None = None,',
-  'timeout: float | httpx.Timeout | None | NotGiven = not_given,',
-] as const;
-
-/**
- * Pins the four request-option keyword arguments, on consecutive lines from `firstLine`.
- *
- * @param path - the resource module below `src/<pkg>/`.
- * @param firstLine - the line of `extra_headers`.
- * @returns the pinned lines.
- */
-function pinRequestArguments(path: string, firstLine: number): ISurfacePinnedLine[] {
-  return pin(
-    path,
-    requestArgumentTexts.map((text, index) => [firstLine + index, text] as const),
-  );
-}
-
-/**
- * Pins a resource module's two wrapper properties, sync then async.
- *
- * @param resource - the resource module's name, such as `embeddings`.
- * @param className - the resource's class stem, such as `Embeddings`.
- * @param lines - the sync raw, sync streaming, async raw and async streaming lines.
- * @returns the pinned lines.
- */
-function pinResourceWrappers(
-  resource: string,
-  className: string,
-  lines: readonly [number, number, number, number],
-): ISurfacePinnedLine[] {
-  const [syncRaw, syncStreaming, asyncRaw, asyncStreaming] = lines;
-  return pin(`resources/${resource}.py`, [
-    [syncRaw, `def with_raw_response(self) -> ${className}ResourceWithRawResponse:`],
-    [
-      syncStreaming,
-      `def with_streaming_response(self) -> ${className}ResourceWithStreamingResponse:`,
-    ],
-    [asyncRaw, `def with_raw_response(self) -> Async${className}ResourceWithRawResponse:`],
-    [
-      asyncStreaming,
-      `def with_streaming_response(self) -> Async${className}ResourceWithStreamingResponse:`,
-    ],
-  ]);
-}
-
-/**
- * Builds the client-level checklist items of one pinned `_client.py`.
- *
- * @param client - the client's name and the line of each item.
- * @returns the four client-level items.
- */
-function pinClientItems(client: ISurfaceClientLines): ISurfaceChecklistItem[] {
-  const { name, prefix, classes, apiKey, wrappers, withOptions } = client;
-  const environment = `api_key = os.environ.get("${prefix}_API_KEY")`;
-  return [
-    {
-      item: checklistItemNames.clients,
-      lines: pin('_client.py', [
-        [classes[0], `class ${name}(SyncAPIClient):`],
-        [classes[1], `class Async${name}(AsyncAPIClient):`],
-        [classes[2], `Client = ${name}`],
-        [classes[3], `AsyncClient = Async${name}`],
-      ]),
-    },
-    {
-      item: checklistItemNames.apiKey,
-      lines: pin(
-        '_client.py',
-        apiKey.map((line) => [line, environment]),
-      ),
-    },
-    {
-      item: checklistItemNames.wrappers,
-      lines: pin('_client.py', [
-        [wrappers[0], `def with_raw_response(self) -> ${name}WithRawResponse:`],
-        [wrappers[1], `def with_streaming_response(self) -> ${name}WithStreamedResponse:`],
-        [wrappers[2], `def with_raw_response(self) -> Async${name}WithRawResponse:`],
-        [wrappers[3], `def with_streaming_response(self) -> Async${name}WithStreamedResponse:`],
-      ]),
-    },
-    {
-      item: checklistItemNames.withOptions,
-      lines: pin(
-        '_client.py',
-        withOptions.map((line) => [line, 'with_options = copy']),
-      ),
-    },
-  ];
-}
-
-/**
- * Pins the auto-paging base of `_base_client.py`: `BaseSyncPage`, whose `__iter__` walks every
- * item of every page.
- *
- * @param syncClass - the class line.
- * @param syncIter - the `__iter__` line.
- * @returns the pinned lines.
- */
-function pinPageBase(syncClass: number, syncIter: number): ISurfacePinnedLine[] {
-  return pin('_base_client.py', [
-    [syncClass, 'class BaseSyncPage(BasePage[_T], Generic[_T]):'],
-    [syncIter, 'def __iter__(self) -> Iterator[_T]:  # type: ignore'],
-  ]);
-}
+import {
+  checklistItemNames,
+  pin,
+  pinClientItems,
+  pinPageBase,
+  pinRequestArguments,
+  pinResourceWrappers,
+} from './python-surface-pins.spec-support.js';
 
 /**
  * isaacus-python v0.16.0 (`I`, `@12b6674`) against `test/fixtures/config/real/isaacus-dev-openapi`,
- * written whole since task 475 wrote sub-resources: no resource is dropped. Two modules keep the
- * name `toSnakeCase` gives an acronym (`IDNumber`, `QACreateParams`), which I splits after the
- * acronym; that is a naming gap, not a sub-resource one, listed in `moduleNameGaps`. The pinned SDK
- * is a Rye-vintage stock SDK without `_utils/_path.py`, which A and O carry.
+ * written whole since task 475 wrote sub-resources: no resource is dropped. Since task 481 a run of
+ * initialisms is split into its words (`IDNumber` in `id_number.py`, `QACreateParams` in
+ * `qa_create_params.py`), so no module name differs. The pinned SDK is a Rye-vintage stock SDK
+ * without `_utils/_path.py`, which A and O carry.
  */
 export const isaacusSurface: ISurfaceFixture = {
   name: 'isaacus',
   referenceDirectory: 'isaacus-python-12b6674c',
   configPath: 'test/fixtures/config/real/isaacus-dev-openapi/stainless.yml',
   pythonTargetOverlay: null,
+  configInsertions: [],
+  isTrimmedConfig: false,
   packageName: 'isaacus',
   droppedResources: [],
   removedModules: [],
+  staleModules: [],
   runtimeVintageModules: ['_utils/_path.py'],
-  moduleNameGaps: [
-    {
-      pinned: 'types/extractions/qa/qa_create_params.py',
-      written: 'types/extractions/qa/qacreate_params.py',
-    },
-    { pinned: 'types/ilgs/v1/id_number.py', written: 'types/ilgs/v1/idnumber.py' },
-  ],
+  moduleNameGaps: [],
+  customExceptionClasses: [],
   checklist: [
     ...pinClientItems({
       name: 'Isaacus',
@@ -202,17 +71,29 @@ export const isaacusSurface: ISurfaceFixture = {
  * OneBusAway python-sdk v1.31.0 (`O`, `@b90fe1f`) against
  * `test/fixtures/config/real/OneBusAway-sdk-config`, written whole since task 478 wrote its
  * `api_key`, which `send_as_query_param` sends where its scheme already does: no resource is dropped.
+ * O still carries four `search_for_*_retrieve_*` modules nothing imports, left from a config whose
+ * method was `retrieve`: its `api.md` and resources show only `list`
+ * (`O api.md:306,318`, `resources/search_for_route.py:44@b90fe1f`).
  */
 export const oneBusAwaySurface: ISurfaceFixture = {
   name: 'onebusaway',
   referenceDirectory: 'onebusaway-python-1.31.0',
   configPath: 'test/fixtures/config/real/OneBusAway-sdk-config/stainless.yml',
   pythonTargetOverlay: null,
+  configInsertions: [],
+  isTrimmedConfig: false,
   packageName: 'onebusaway',
   droppedResources: [],
   removedModules: [],
+  staleModules: [
+    'types/search_for_route_retrieve_params.py',
+    'types/search_for_route_retrieve_response.py',
+    'types/search_for_stop_retrieve_params.py',
+    'types/search_for_stop_retrieve_response.py',
+  ],
   runtimeVintageModules: [],
   moduleNameGaps: [],
+  customExceptionClasses: [],
   checklist: [
     ...pinClientItems({
       name: 'OnebusawaySDK',
@@ -235,19 +116,57 @@ export const oneBusAwaySurface: ISurfaceFixture = {
  * `04225437…` with the derived config of `test/parity/anthropic-0.85.0/stainless.yml` and a
  * `targets.python` overlay, as task 427 builds it. Written whole since task 480 wrote its inline-object
  * aliases, union list params and objects with properties and a map: no resource is dropped. The
- * derived config is trimmed and leaves most of A's models inline, so its module names are not
- * compared with A's (no `moduleNameGaps` entry stands for them).
+ * derived config is trimmed, so only the modules stainlex writes are compared, each with one of A's.
+ * Three models it leaves inline are declared as A writes them, each labelled derived (controller
+ * ruling on `anthropic_beta`, task 481). `ThinkingConfigParam` keeps the derived config's name, whose
+ * twin is `thinking_config_param_param.py` where A writes `thinking_config_param.py`. A's four
+ * customer exception classes are its own code (`A _exceptions.py:115-135@40155da`; topic 9).
  */
 export const anthropicSurface: ISurfaceFixture = {
   name: 'anthropic',
   referenceDirectory: 'anthropic-sdk-python-0.90.0',
   configPath: 'test/parity/anthropic-0.85.0/stainless.yml',
   pythonTargetOverlay: '{ package_name: anthropic }',
+  configInsertions: [
+    {
+      anchor: '      base64_image_source: Base64ImageSource',
+      lines: [
+        '      # derived (task 481), not from a public config: A types/message_tokens_count.py, api.md:86@40155da',
+        '      message_tokens_count: CountMessageTokensResponse',
+      ],
+    },
+    {
+      anchor: '  beta:',
+      lines: [
+        '    models:',
+        '      # derived (task 481), not from a public config: A types/anthropic_beta_param.py, api.md:253@40155da',
+        '      anthropic_beta: AnthropicBeta',
+      ],
+    },
+    {
+      anchor: '      files:',
+      lines: [
+        '        models:',
+        '          # derived (task 481), not from a public config: A types/beta/file_metadata.py, api.md:534@40155da',
+        '          file_metadata: FileMetadataSchema',
+      ],
+    },
+  ],
+  isTrimmedConfig: true,
   packageName: 'anthropic',
   droppedResources: [],
   removedModules: [],
+  staleModules: [],
   runtimeVintageModules: [],
-  moduleNameGaps: [],
+  moduleNameGaps: [
+    { pinned: 'types/thinking_config_param.py', written: 'types/thinking_config_param_param.py' },
+  ],
+  customExceptionClasses: [
+    'RequestTooLargeError',
+    'ServiceUnavailableError',
+    'OverloadedError',
+    'DeadlineExceededError',
+  ],
   checklist: [
     ...pinClientItems({
       name: 'Anthropic',

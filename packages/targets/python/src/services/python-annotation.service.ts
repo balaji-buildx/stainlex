@@ -5,6 +5,7 @@ import {
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IUnionTypeReference,
+  ModelWireUse,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -236,17 +237,23 @@ export class PythonAnnotationService {
       : { text: 'Union[str, date]', imports: [union, date] };
   }
 
-  /** A declared model: its class in a model, its params twin in a param. */
+  /**
+   * A declared model: its class in a model, its params twin in a param, or, in a param, its class
+   * when requests use it but it has no twin (`PythonLayoutService.hasParamTwin`, task 481).
+   */
   private toModelAnnotation(type: IModelTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     const definition = scope.modelsByName.get(type.name);
     if (definition === undefined) {
       return this.refuse(scope, `model ${type.name}, which is excluded from Python`);
     }
-    const isModelSide = scope.side === PythonTypeSide.model;
+    const isWrittenOnce =
+      definition.wireUse !== ModelWireUse.response &&
+      !this.pythonLayoutService.hasParamTwin(definition);
+    const isModelSide = scope.side === PythonTypeSide.model || isWrittenOnce;
     const text = isModelSide ? type.name : this.pythonNamingService.toParamTypeName(type.name);
     const modulePath = isModelSide
-      ? this.pythonLayoutService.toModelModulePath(definition)
-      : this.pythonLayoutService.toParamTwinModulePath(definition);
+      ? this.pythonLayoutService.toModelModulePath(definition, scope.casing)
+      : this.pythonLayoutService.toParamTwinModulePath(definition, scope.casing);
     return { text, imports: [{ module: modulePath.join('.'), name: text, isPackageModule: true }] };
   }
 

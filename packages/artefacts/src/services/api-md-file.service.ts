@@ -1,4 +1,9 @@
-import { findDeclaredResponseType, type IMethodModel, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  findDeclaredResponseType,
+  type IMethodModel,
+  type IResourceModel,
+  type ISdkModel,
+} from '@stainlex/sdk-model';
 import type { ILanguageProfile, IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import type { IApiMdGroup } from '../interfaces/i-api-md-group.js';
@@ -29,7 +34,11 @@ const modelOnlyPrefix = '$';
  * - a model is named as the SDK exports it: the target's naming overrides are applied first
  *   (`ILanguageProfile.applyNamingOverrides`, the writer's own rename), so a model renamed by a
  *   `type_name` is listed by its new name, as A's `api.md` lists `RawContentBlockStartEvent`
- *   (`A api.md:93@40155da`) for the class its `types/raw_content_block_start_event.py` writes.
+ *   (`A api.md:93@40155da`) for the class its `types/raw_content_block_start_event.py` writes;
+ * - where the profile says so (`listsModelOnlyGroupsInResourceOrder`), a models-only resource that
+ *   is not `$shared` is listed where it stands in the config, each ancestor with no group of its
+ *   own given its heading alone, as I writes `# ILGS`, `## v1` after `# Enrichments`
+ *   (`I api.md:65-72@12b6674`; task 481).
  */
 export class ApiMdFileService {
   /**
@@ -60,11 +69,76 @@ export class ApiMdFileService {
     const sections = [
       ...(this.languageProfile.hasApiMdTitle ? [`# ${model.client.className}`] : []),
       ...(clientMethods.length === 0 ? [] : [this.renderList('Methods:', clientMethods)]),
-      ...[...this.buildModelOnlyGroups(model), ...this.buildResourceGroups(model)].map((group) =>
-        this.renderGroup(group),
-      ),
+      ...this.buildGroups(model).map((group) => this.renderGroup(group)),
     ];
     return { path: apiMdFilePath, content: `${sections.join('\n\n')}\n` };
+  }
+
+  /**
+   * Builds every group: the models-only ones first, then the resources', or, where the profile
+   * lists models-only groups in resource order, those it cannot place first and the rest in
+   * resource order.
+   *
+   * @param model - the SDK model.
+   * @returns the groups, in order.
+   */
+  private buildGroups(model: ISdkModel): IApiMdGroup[] {
+    const modelOnlyGroups = this.buildModelOnlyGroups(model);
+    const resourceGroups = this.buildResourceGroups(model);
+    if (!this.languageProfile.listsModelOnlyGroupsInResourceOrder) {
+      return [...modelOnlyGroups, ...resourceGroups];
+    }
+    const placed = this.placeGroups(
+      model.resources,
+      [],
+      [...modelOnlyGroups, ...resourceGroups],
+      model,
+    );
+    return [...modelOnlyGroups.filter((group) => !placed.includes(group)), ...placed];
+  }
+
+  /**
+   * Lists the groups of a resource tree in config order, depth first: each resource's own group,
+   * or its heading alone when a models-only group lies below it, then its sub-resources'.
+   *
+   * @param resources - the resources at one level.
+   * @param parentPath - their parent's names from the top.
+   * @param groups - every group, keyed by `path`.
+   * @param model - the SDK model, whose casing titles a heading.
+   * @returns the groups, in order.
+   */
+  private placeGroups(
+    resources: readonly IResourceModel[],
+    parentPath: readonly string[],
+    groups: readonly IApiMdGroup[],
+    model: ISdkModel,
+  ): IApiMdGroup[] {
+    return resources.flatMap((resource) => {
+      const path = [...parentPath, resource.name];
+      const below = this.placeGroups(resource.subresources, path, groups, model);
+      const own = groups.find((group) => group.path.join('.') === path.join('.')) ?? null;
+      if (own !== null) {
+        return [own, ...below];
+      }
+      return below.length === 0 ? [] : [this.toHeadingGroup(path, model), ...below];
+    });
+  }
+
+  /**
+   * Builds a heading with nothing under it, for a resource only its sub-resources' groups are listed for.
+   *
+   * @param path - the resource's names from the top.
+   * @param model - the SDK model.
+   * @returns the group.
+   */
+  private toHeadingGroup(path: readonly string[], model: ISdkModel): IApiMdGroup {
+    return {
+      path,
+      heading: this.languageProfile.toTypeName(path.at(-1) ?? '', model.casing),
+      depth: path.length,
+      typeLines: [],
+      methodLines: [],
+    };
   }
 
   /**
@@ -78,6 +152,7 @@ export class ApiMdFileService {
       const filePath = this.languageProfile.toModelOnlyFilePath(resourcePath);
       const name = (resourcePath.at(-1) ?? '').replace(modelOnlyPrefix, '');
       return {
+        path: resourcePath,
         heading: this.languageProfile.toTypeName(name, model.casing),
         depth: resourcePath.length,
         typeLines: this.languageProfile.renderApiMdTypes(
@@ -103,6 +178,7 @@ export class ApiMdFileService {
       .listWrittenResources(model)
       .filter((location, _index, locations) => this.isDocumented(location, locations))
       .map((location) => ({
+        path: location.names,
         heading: this.languageProfile.toTypeName(location.resource.name, model.casing),
         depth: location.names.length,
         typeLines: this.languageProfile.renderApiMdTypes(

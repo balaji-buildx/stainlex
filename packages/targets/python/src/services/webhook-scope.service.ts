@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IModelDefinition,
   type IResourceModel,
   type ISdkModel,
@@ -113,17 +114,18 @@ export class WebhookScopeService {
     if (shapes.length > 0 || location === undefined) {
       return shapes;
     }
-    return this.findEventShapes(location, modelsByName, subject);
+    return this.findEventShapes(location, modelsByName, model.casing, subject);
   }
 
   /** Says why the event union module cannot be written, when it cannot. */
   private findEventShapes(
     location: IWrittenResource,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
     subject: IShapeSubject,
   ): IUnwritableShape[] {
     try {
-      this.parts.webhookFileService.buildEventModules(location, modelsByName);
+      this.parts.webhookFileService.buildEventModules(location, modelsByName, casing);
       return [];
     } catch (error) {
       if (error instanceof UnwritableSdkModelException) {

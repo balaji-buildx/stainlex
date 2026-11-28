@@ -3,6 +3,7 @@ import {
   isPositionalArgument,
   type ISdkModel,
   ResponseKind,
+  sharedResourceName,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -52,28 +53,61 @@ export class PythonApiMdLineService {
   ) {}
 
   /**
-   * Writes the fenced import of a resource's types, from the resource's `types/` package
-   * (`from isaacus.types.classifications.universal import ...`, `I api.md:20@12b6674`).
+   * Lists the resources other than `$shared` that declare written models but are no written
+   * resource, such as I's `ilgs.v1`, whose models `api.md` lists in a group of its own
+   * (`I api.md:65-88@12b6674`, task 481). `$shared` is left out: O titles its group `Shared Types`
+   * with no `Types:` label (`O api.md:1-5@b90fe1f`), which is not written yet.
    *
-   * @param filePath - the resource's file, `src/<package>/resources/<name>.py`.
+   * @param model - the SDK model.
+   * @returns the resource paths, in the order their first model comes.
+   */
+  listModelOnlyResourcePaths(model: ISdkModel): Array<readonly string[]> {
+    const writtenPaths = new Set(
+      this.pythonLayoutService.listWrittenResources(model).map(({ names }) => names.join('.')),
+    );
+    const paths = new Map<string, readonly string[]>();
+    for (const { resourcePath } of this.pythonLayoutService.listWrittenModels(model)) {
+      const key = resourcePath.join('.');
+      if (resourcePath[0] !== sharedResourceName && !writtenPaths.has(key) && !paths.has(key)) {
+        paths.set(key, resourcePath);
+      }
+    }
+    return [...paths.values()];
+  }
+
+  /**
+   * Names a models-only resource for `api.md`, relative to the package: `types/<names>/__init__.py`,
+   * the `types/` package its models are written in when it sets `standalone_api` (I's `ilgs.v1`).
+   * `renderTypes` reads the package from the models themselves, so the path only identifies the
+   * resource.
+   *
+   * @param resourcePath - the resource's snake_case names from the top.
+   * @returns the path.
+   */
+  toModelOnlyFilePath(resourcePath: readonly string[]): string {
+    return `types/${resourcePath.join('/')}/__init__.py`;
+  }
+
+  /**
+   * Writes the fenced import of a resource's types, from the resource's `types/` package
+   * (`from isaacus.types.classifications.universal import ...`, `I api.md:20@12b6674`), or from the
+   * package a models-only resource's models are written in (`from isaacus.types.ilgs.v1 import (`,
+   * `I api.md:72@12b6674`).
+   *
+   * @param filePath - the resource's file, `src/<package>/resources/<name>.py`, or a models-only
+   *   resource's `toModelOnlyFilePath`.
    * @param typeNames - the types' names.
-   * @param model - the SDK model, whose layout names the resource's `types/` package.
+   * @param model - the SDK model, whose layout names the `types/` package.
    * @returns the fence's lines; none when there is no type.
-   * @throws UnwritableSdkModelException, as an internal guard, for a file outside `src/<package>/`.
    */
   renderTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[] {
     if (typeNames.length === 0) {
       return [];
     }
-    const [root, packageName] = filePath.split('/');
-    if (root !== 'src' || packageName === undefined) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        `the types of ${filePath}`,
-        'api.md names types of a file under src/<package>/',
-      );
-    }
-    const typesModule = [packageName, ...this.requireTypesDirectory(filePath, model)].join('.');
+    const typesModule = [
+      this.pythonLayoutService.requirePackageName(model),
+      ...this.requireTypesDirectory(filePath, model),
+    ].join('.');
     const line = `from ${typesModule} import ${typeNames.join(', ')}`;
     const importLines =
       line.length > apiMdImportLineLimit
@@ -108,6 +142,7 @@ export class PythonApiMdLineService {
               this.pythonLayoutService.toMethodParamsModulePath(
                 this.requireTypesDirectory(owner.filePath, model),
                 paramsTypeName,
+                model.casing,
               ),
             )}">params</a>`,
           ];
@@ -117,9 +152,9 @@ export class PythonApiMdLineService {
   }
 
   /**
-   * Finds the `types/` package of the written resource a file holds (`PythonLayoutService`). The
-   * artefacts writer passes only the files of `listWrittenResources`: Python lists no client
-   * method, no models-only resource and no webhook-unwrap method in `api.md`.
+   * Finds the `types/` package of the written resource a file holds (`PythonLayoutService`), or of
+   * the models-only resource it names: the package its first model is written in. Python lists no
+   * client method, no `$shared` group and no webhook-unwrap method in `api.md`.
    *
    * @param filePath - the resource's file.
    * @param model - the SDK model.
@@ -132,6 +167,12 @@ export class PythonApiMdLineService {
       .find((candidate) => candidate.filePath === filePath);
     if (location !== undefined) {
       return location.typesDirectory;
+    }
+    const modelOnly = this.pythonLayoutService
+      .listWrittenModels(model)
+      .find(({ resourcePath }) => this.toModelOnlyFilePath(resourcePath) === filePath);
+    if (modelOnly !== undefined) {
+      return this.pythonLayoutService.toModelModulePath(modelOnly, model.casing).slice(0, -1);
     }
     throw new UnwritableSdkModelException(
       pythonTarget,
@@ -161,6 +202,7 @@ export class PythonApiMdLineService {
       const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
         this.requireTypesDirectory(filePath, model),
         className,
+        model.casing,
       );
       const classPath = this.pythonLayoutService.toModuleFilePath(model, modulePath);
       return `<a href="./${classPath}">${className}</a>`;
@@ -196,7 +238,7 @@ export class PythonApiMdLineService {
     }
     const filePath = this.pythonLayoutService.toModuleFilePath(
       model,
-      this.pythonLayoutService.toModelModulePath(definition),
+      this.pythonLayoutService.toModelModulePath(definition, model.casing),
     );
     return `<a href="./${filePath}">${toText(reference.name)}</a>`;
   }

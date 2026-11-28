@@ -324,7 +324,7 @@ export class PythonUnwritableShapeFinder {
     context: IMethodScopeContext,
     { resource, typesDirectory }: IPythonResourceLocation,
   ): string | null {
-    const { modelsByName } = context;
+    const { modelsByName, casing } = context;
     try {
       this.parts.resourceMethodService.renderMethod(method, {
         ...context,
@@ -333,9 +333,14 @@ export class PythonUnwritableShapeFinder {
         typesDirectory,
       });
       if (this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null) {
-        this.parts.paramsFileService.buildParamsModule(method, typesDirectory, modelsByName);
+        this.parts.paramsFileService.buildParamsModule(
+          method,
+          typesDirectory,
+          modelsByName,
+          casing,
+        );
       }
-      this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName);
+      this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName, casing);
       return null;
     } catch (error) {
       if (error instanceof UnwritableSdkModelException) {
