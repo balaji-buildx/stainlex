@@ -525,8 +525,16 @@ export class V1TypeService {
     return this.toSideName(name, kind, isParams);
   }
 
-  /** A union or object model's name on one side: `…Union`/`…UnionParam`, or the name/`…Param`. */
-  private toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
+  /**
+   * Names a union or object model on one side of the wire: `…Union`/`…UnionParam`, or the
+   * name/`…Param`; an enum's name on either side.
+   *
+   * @param name - the declared model's name.
+   * @param kind - what v1 writes it as (`resolveModelKind`).
+   * @param isParams - whether the side is the params side.
+   * @returns the Go type name.
+   */
+  toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
     if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }

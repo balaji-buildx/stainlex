@@ -222,7 +222,7 @@ describe('v2 pagination (M5 task 452)', () => {
     ]);
   });
 
-  it('refuses paged methods on v1, whose query params struct is not written', async () => {
+  it('refuses paged methods on v1, whose page types and auto-pager are not written', async () => {
     const model = await buildInlineModel(
       root,
       pagedSpec,
@@ -231,7 +231,7 @@ describe('v2 pagination (M5 task 452)', () => {
     const descriptions = goWriter.inspect(model).shapes.map(({ description }) => description);
 
     expect(descriptions).toContain(
-      'method files.list: pagination on v1, whose paged methods take a query params struct v1 does not write',
+      'method files.list: pagination on v1, whose page types and auto-pager v1 does not write',
     );
   });
 

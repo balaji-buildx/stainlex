@@ -43,8 +43,8 @@ import {
  *
  * @remarks
  * - The shapes are the package and module path, the surface options, the client, each written
- *   resource and its methods, each declared model (`GoModelShapeFinder`), and on v2 the names
- *   declared twice (`NameCollisionService`). Each goes through `toGoNotYetWrittenShape`.
+ *   resource and its methods, each declared model (`GoModelShapeFinder`), and the names declared
+ *   twice (`NameCollisionService`; v1's narrower check from task 464). Each goes through `toGoNotYetWrittenShape`.
  * - The findings are the behaviours the client could carry but the writer leaves out
  *   (`Unsupported/BehaviourNotWritten`, `GoBehaviourWarningService`), `Go/NameNotAllowed` (Note) for
  *   an enum value no pin names beside its refused enum (Go plan correction 5), and
@@ -116,10 +116,9 @@ export class GoUnwritableShapeFinder {
           this.parts.goModelShapeFinder.listModelShapes(definition, resources, typeContext),
         ),
       ...(surface === GoSurface.v2
-        ? this.parts.nameCollisionService
-            .listCollisions(typeContext)
-            .map((description) => toGoNotYetWrittenShape(description, null, null))
-        : []),
+        ? this.parts.nameCollisionService.listCollisions(typeContext)
+        : this.parts.nameCollisionService.listV1Collisions(typeContext)
+      ).map((description) => toGoNotYetWrittenShape(description, null, null)),
     ];
   }
 

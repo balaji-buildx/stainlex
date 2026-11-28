@@ -73,6 +73,18 @@ targets:
   go: { package_name: gadgetco, options: { go_module_path_override: example.invalid/gadgetco-go{options} } }
 `;
 
+/** A `GET /gadgets/extra` path returning a gadget, for a further method or resource. */
+const extraGadgetsPath = `  /gadgets/extra:
+    get:
+      operationId: getExtraGadget
+      responses:
+        '200':
+          description: The gadget.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gadget' }
+`;
+
 /** The Go options of each surface, appended inside `targets.go.options`. */
 const surfaceOptions: ReadonlyArray<readonly [string, string]> = [
   ['v1', ''],
@@ -276,6 +288,90 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         owner: 'F23 (M5)',
         description: 'client name acme, which is no exported Go identifier',
       },
+    ]);
+  });
+
+  /**
+   * Inspects the v1 gadgets SDK, with a `GET /gadgets/extra` path, under a changed config.
+   *
+   * @param editConfig - changes the v1 gadgets config.
+   * @returns the refused shapes' descriptions.
+   */
+  async function inspectV1Gadgets(editConfig: (config: string) => string): Promise<string[]> {
+    const directory = mkdtempSync(join(root, 'fixture-'));
+    writeFileSync(
+      join(directory, 'openapi.yml'),
+      gadgetsSpec.replace('components:\n', `${extraGadgetsPath}components:\n`),
+    );
+    writeFileSync(
+      join(directory, 'stainless.yml'),
+      editConfig(gadgetsConfig.replace('{options}', '')),
+    );
+    const model = await buildFixtureModel(directory, ['go']);
+    return goWriter.inspect(model).shapes.map(({ description }) => description);
+  }
+
+  it.each([
+    {
+      clientName: 'Gadget',
+      clashes: ['the name Gadget in the root package, declared by the client and model Gadget'],
+    },
+    {
+      clientName: 'GadgetService',
+      clashes: [
+        'the name GadgetService in the root package, declared by the client and resource gadgets',
+        'the name NewGadgetService in the root package, declared by the client and resource gadgets',
+        'the name Options in type GadgetService, declared by the client and resource gadgets',
+      ],
+    },
+    {
+      clientName: 'GadgetNewParams',
+      clashes: [
+        'the name GadgetNewParams in the root package, declared by the client and method gadgets.create',
+      ],
+    },
+  ])(
+    'refuses a v1 client_name $clientName that clashes with a written name (task 464)',
+    async ({ clientName, clashes }) => {
+      const shapes = await inspectV1Gadgets((config) =>
+        config.replace('gadgetco-go }', `gadgetco-go, client_name: ${clientName} }`),
+      );
+
+      expect(shapes).toEqual(clashes);
+    },
+  );
+
+  it.each([
+    { resource: 'get', name: 'Get', source: 'the runtime' },
+    { resource: 'execute', name: 'Execute', source: 'the runtime' },
+    { resource: 'patch', name: 'Patch', source: 'the runtime' },
+    { resource: 'options', name: 'Options', source: 'the client' },
+  ])(
+    "refuses a v1 resource $resource whose client field clashes with Client's $name (task 464)",
+    async ({ resource, name, source }) => {
+      const shapes = await inspectV1Gadgets((config) =>
+        config.replace(
+          'targets:\n',
+          `  ${resource}:\n    methods:\n      list: get /gadgets/extra\ntargets:\n`,
+        ),
+      );
+
+      expect(shapes).toEqual([
+        `the name ${name} in type Client, declared by ${source} and resource ${resource}`,
+      ]);
+    },
+  );
+
+  it("refuses a v1 method options that clashes with its service's Options field (task 464)", async () => {
+    const shapes = await inspectV1Gadgets((config) =>
+      config.replace(
+        '      create: post /gadgets\n',
+        '      create: post /gadgets\n      options: get /gadgets/extra\n',
+      ),
+    );
+
+    expect(shapes).toEqual([
+      'the name Options in type GadgetService, declared by resource gadgets and method gadgets.options',
     ]);
   });
 

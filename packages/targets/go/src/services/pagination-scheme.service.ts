@@ -117,6 +117,13 @@ export class PaginationSchemeService {
    * @param method - a written method.
    * @param context - the SDK model and its naming.
    * @returns the reasons; empty for a method that is not paginated or that is written.
+   *
+   * @remarks
+   * Every paged method is refused on v1, which writes no page types or auto-pager. v1 query params
+   * structs are written now (task 457), so they no longer block it (task 464). v1 pins exist for
+   * `cursor_id` (L:pagination.go:14-120@008aeaf) and for a top-level next-cursor field with no
+   * `has_more` (K:pagination.go:255-354@4b86a0d), but no v1 pin shows a next-cursor field with
+   * `has_more`.
    */
   listUnwrittenMethodParts(method: IMethodModel, context: IGoTypeContext): string[] {
     const { pagination } = method;
@@ -124,7 +131,7 @@ export class PaginationSchemeService {
       return [];
     }
     if (context.namingContext.surface === GoSurface.v1) {
-      return ['pagination on v1, whose paged methods take a query params struct v1 does not write'];
+      return ['pagination on v1, whose page types and auto-pager v1 does not write'];
     }
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
