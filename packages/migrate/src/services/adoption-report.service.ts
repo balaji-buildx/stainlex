@@ -1,6 +1,8 @@
 import { compareOrdinal, describeSurfaceChange } from '@stainlex/surface';
 
 import {
+  breakingChangeRowId,
+  detectBreakingChangesWorkflow,
   generatedNotIntegratedCode,
   hostedServiceRows,
   stainlessBotActiveCode,
@@ -66,7 +68,7 @@ export class AdoptionReportService {
       drift: this.toDrift(request),
       invariant: this.toInvariant(request),
       releaseState: this.toReleaseState(request),
-      hostedServices: this.toHostedServices(request.verifiedHostedServiceIds ?? []),
+      hostedServices: this.toHostedServices(request),
       findings: diagnostics.map((diagnostic) =>
         this.migrationReportService.toFinding(diagnostic, new Map()),
       ),
@@ -162,7 +164,7 @@ export class AdoptionReportService {
           ({ subject, check, detail }) => `${subject} (${check}): ${detail}`,
         ),
       ],
-      hasPublicDrift: drift.hasPublicDrift,
+      hasPublicDrift: drift.hasPublicDrift || unclassified.length > 0,
     };
   }
 
@@ -198,12 +200,24 @@ export class AdoptionReportService {
     };
   }
 
-  /** H1 to H12, with each manual row the run verified marked verified. */
-  private toHostedServices(verifiedIds: readonly string[]): IAdoptionHostedService[] {
-    return hostedServiceRows.map((row) =>
-      row.status === HostedServiceStatus.manual && verifiedIds.includes(row.id)
-        ? { ...row, status: HostedServiceStatus.verified }
-        : row,
-    );
+  /**
+   * H1 to H12, with a manual row marked verified when the run verified it, and H12 marked verified
+   * when the layout already holds the breaking-change workflow.
+   */
+  private toHostedServices(request: IAdoptionReportRequest): IAdoptionHostedService[] {
+    const verifiedIds = request.verifiedHostedServiceIds ?? [];
+    const hasDetectionWorkflow =
+      request.run.layout?.workflows.includes(detectBreakingChangesWorkflow) ?? false;
+    return hostedServiceRows.map((row) => {
+      if (row.id === breakingChangeRowId && hasDetectionWorkflow) {
+        return {
+          ...row,
+          status: HostedServiceStatus.verified,
+          detail: `Detected: ${detectBreakingChangesWorkflow} is among the repository's workflows.`,
+        };
+      }
+      const isVerified = row.status === HostedServiceStatus.manual && verifiedIds.includes(row.id);
+      return isVerified ? { ...row, status: HostedServiceStatus.verified } : row;
+    });
   }
 }

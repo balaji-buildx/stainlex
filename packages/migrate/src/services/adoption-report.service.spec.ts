@@ -124,8 +124,15 @@ function refusedRequest(): IAdoptionReportRequest {
 
 describe('AdoptionReportService', () => {
   it('writes byte-identical reports on two runs', () => {
+    const request = fullRequest();
+    const { drift } = request;
+    const reordered: IAdoptionReportRequest = {
+      ...request,
+      drift: drift === null ? null : { ...drift, paths: [...drift.paths].reverse() },
+      driftHunks: [...request.driftHunks].reverse(),
+    };
     const first = service.build(fullRequest());
-    const second = service.build(fullRequest());
+    const second = service.build(reordered);
     expect(JSON.stringify(first)).toBe(JSON.stringify(second));
     expect(service.renderMarkdown(first)).toBe(service.renderMarkdown(second));
     expect(service.renderMarkdown(first)).not.toContain('\r');
@@ -142,13 +149,42 @@ describe('AdoptionReportService', () => {
     }
   });
 
-  it('marks each H-row done by adopt, verified or manual', () => {
-    const marks = service.build(fullRequest()).hostedServices.map(({ status }) => status);
-    expect(marks.every((mark) => Object.values(HostedServiceStatus).includes(mark))).toBe(true);
-    expect(marks[11]).toBe(HostedServiceStatus.doneByAdopt);
-    expect(marks[4]).toBe(HostedServiceStatus.manual);
+  it('pins the mark of every H-row', () => {
+    const marks = service.build(fullRequest()).hostedServices.map(({ id, status }) => [id, status]);
+    expect(marks).toEqual(
+      Array.from({ length: 12 }, (_, index) => [
+        `H${String(index + 1)}`,
+        HostedServiceStatus.manual,
+      ]),
+    );
+  });
+
+  it('marks H5 verified when the run verified it', () => {
     const verified = service.build({ ...fullRequest(), verifiedHostedServiceIds: ['H5'] });
     expect(verified.hostedServices[4]?.status).toBe(HostedServiceStatus.verified);
+  });
+
+  it('marks H12 verified only when the layout holds the detection workflow', () => {
+    const request = fullRequest();
+    const { layout } = request.run;
+    const withWorkflow: IAdoptionReportRequest = {
+      ...request,
+      run: {
+        ...request.run,
+        layout: layout === null ? null : { ...layout, workflows: ['detect-breaking-changes.yml'] },
+      },
+    };
+    const row = service.build(withWorkflow).hostedServices[11];
+    expect(row?.status).toBe(HostedServiceStatus.verified);
+    expect(row?.detail).toContain('detect-breaking-changes.yml');
+  });
+
+  it('labels the unsettled H-rows UNCONFIRMED in the report itself', () => {
+    const rows = service.build(fullRequest()).hostedServices;
+    for (const index of [2, 5, 6, 11]) {
+      expect(rows[index]?.detail).toContain('UNCONFIRMED');
+    }
+    expect(service.renderMarkdown(service.build(fullRequest()))).toContain('UNCONFIRMED');
   });
 
   it('counts each hunk in its own file class and lists the public items', () => {

@@ -7,6 +7,12 @@ export const stainlessBotActiveCode = 'Adoption/StainlessBotActive';
 /** The code `adopt` raises when a generated commit has not reached the integrated branch (precondition 2). */
 export const generatedNotIntegratedCode = 'Adoption/GeneratedNotIntegrated';
 
+/** The row id of the breaking-change-detection piece, which the layout can show is already in place. */
+export const breakingChangeRowId = 'H12';
+
+/** The workflow file whose presence shows breaking-change detection is already in the repository (repo adoption §1). */
+export const detectBreakingChangesWorkflow = 'detect-breaking-changes.yml';
+
 /** The row id of the registry-trust piece, the one `adopt` can verify by comparison (M7 design §3.5). */
 export const registryTrustRowId = 'H5';
 
@@ -14,12 +20,13 @@ export const registryTrustRowId = 'H5';
  * H1 to H12 of the publishing handover §1, each with the mark `adopt` gives it by default.
  *
  * @remarks
- * - **Marks.** M7 design §3.5 names H12 detection and the workflows *done by adopt*, H5 *verified*
- *   and H1, H8, H9, H10 and H11 *manual*. H7 is *done by adopt* because the publishing handover §5
- *   makes its change part of the scaffolding drift adoption reviews once. H2, H3, H4 and H6 are
- *   not named by the design and adoption does nothing for them, so they are *manual*: UNCONFIRMED.
- *   H5 is *manual* until a run reports it in `verifiedHostedServiceIds`, because a mark of
- *   *verified* needs the comparison to have happened.
+ * - **Marks.** M7 design §3.5 names H5 *verified* and H1, H8, H9, H10 and H11 *manual*. Repo
+ *   adoption §6 step 3 and the publishing handover §4 settle H4 and H2 as *manual*. H3, H6 and H7
+ *   are not settled by the sources, so each row says UNCONFIRMED in its own detail, and is
+ *   *manual*. The design also calls H12 detection *done by adopt*, but adopt adds no such
+ *   workflow, so H12 is *manual* (UNCONFIRMED) unless the layout already holds
+ *   {@link detectBreakingChangesWorkflow}. H5 is *manual* until a run reports it in
+ *   `verifiedHostedServiceIds`, because a mark of *verified* needs the comparison to have happened.
  * - **Words.** The names and the details are the handover's own, paraphrased. The report is product
  *   output, so no row names a hosted identifier (P8).
  * - The list is the one source of the rows; the report adds nothing to it.
@@ -37,21 +44,21 @@ export const hostedServiceRows: readonly IAdoptionHostedService[] = [
     name: 'Staging repositories',
     status: HostedServiceStatus.manual,
     detail:
-      'None needed: stainlex writes straight to the production repository. Mirror each staging repository before access ends.',
+      'None needed: stainlex writes straight to the production repository. Mirror each staging repository before access ends (publishing handover §4).',
   },
   {
     id: 'H3',
     name: 'Config repository and Studio branches',
     status: HostedServiceStatus.manual,
     detail:
-      'Commit the config beside the spec in your API repository; config branches become ordinary git branches.',
+      'UNCONFIRMED. Commit the config beside the spec in your API repository; config branches become ordinary git branches (publishing handover §4).',
   },
   {
     id: 'H4',
     name: 'Spec sync',
     status: HostedServiceStatus.manual,
     detail:
-      'Run the stainlex CI action on spec pushes, or a scheduled workflow that polls the spec URL.',
+      'Remove the spec-upload workflows and run the stainlex CI action on spec pushes, or a scheduled workflow that polls the spec URL (repo adoption §6 step 3, publishing handover §4).',
   },
   {
     id: registryTrustRowId,
@@ -65,14 +72,14 @@ export const hostedServiceRows: readonly IAdoptionHostedService[] = [
     name: 'Preview packages',
     status: HostedServiceStatus.manual,
     detail:
-      'Move anyone who pinned a preview package to a released version; previews come from your own CI.',
+      'UNCONFIRMED. Move anyone who pinned a preview package to a released version; previews come from your own CI (publishing handover §5).',
   },
   {
     id: 'H7',
     name: 'Hosted spec for mock tests',
-    status: HostedServiceStatus.doneByAdopt,
+    status: HostedServiceStatus.manual,
     detail:
-      'The spec is committed into the repository and the mock script reads it: part of the scaffolding drift listed above for review.',
+      'UNCONFIRMED. Listed for review as scaffolding drift (repo adoption §4 step 3, publishing handover §5); commit the spec into the repository so the mock script reads it.',
   },
   {
     id: 'H8',
@@ -101,7 +108,8 @@ export const hostedServiceRows: readonly IAdoptionHostedService[] = [
   {
     id: 'H12',
     name: 'Breaking-change detection',
-    status: HostedServiceStatus.doneByAdopt,
-    detail: 'Run `detect-breaking-changes` in your own CI.',
+    status: HostedServiceStatus.manual,
+    detail:
+      'UNCONFIRMED. The design calls this done by adopt, but adopt adds no workflow: run `detect-breaking-changes` in your own CI.',
   },
 ];
