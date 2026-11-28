@@ -1,4 +1,4 @@
-import type { IModelDefinition } from '@stainlex/sdk-model';
+import type { ICasingModel, IModelDefinition } from '@stainlex/sdk-model';
 
 import type { PythonTypeSide } from '../enums/python-type-side.enum.js';
 
@@ -11,6 +11,8 @@ export interface IPythonTypeScope {
   side: PythonTypeSide;
   /** Every declared model the Python writer writes, by name, so a reference finds its module. */
   modelsByName: ReadonlyMap<string, IModelDefinition>;
+  /** The SDK model's casing, whose initialisms name a referenced model's module. */
+  casing: ICasingModel;
   /** What holds the type, such as `model Item`, named when the type cannot be written. */
   subject: string;
   /**

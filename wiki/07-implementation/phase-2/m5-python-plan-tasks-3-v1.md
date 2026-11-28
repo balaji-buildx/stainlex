@@ -240,3 +240,9 @@ with no properties and no map, and a mixed union list.
 Re-run `python-surface.acceptance.spec.ts` with anthropic and OneBusAway written: every checklist item passes on each,
 auto-paging exercised on A's `models.list`; the refusal ledger shrinks to rows re-owned with a reason. Update
 `f22-python-surface.md`. Commit: `test(target-python): the F22 structural checklist on all three SDKs`.
+
+*Done, 2026-11-28.* Every checklist item passes on A, I and O, module names and exception classes included, and the
+ledger has no row. A run of initialisms is split in a module name (`id_number.py`, `qa_create_params.py`,
+`url_pdf_source_param.py`); a closed enum both sides use has no params twin; I's ILGS group is listed in resource
+order, so I's `api.md` is written byte-identical; the surface fixture declares `anthropic_beta` and two similar models,
+labelled derived (controller ruling). Details and the gaps left: [F22 surface, part 2](../../02-spec/f22-python-surface-2.md).

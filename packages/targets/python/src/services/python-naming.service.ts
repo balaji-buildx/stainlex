@@ -5,7 +5,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { toPythonName, toSnakeCase } from '../constants/python-identifier.constant.js';
+import { toPythonName, toSnakeCaseByInitialisms } from '../constants/python-identifier.constant.js';
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
@@ -103,13 +103,16 @@ export class PythonNamingService {
   }
 
   /**
-   * Names the module a model's file takes.
+   * Names the module a type's file takes: its name in snake_case, a run of initialisms split into
+   * its initialisms (`toSnakeCaseByInitialisms`; `IDNumber` is in `id_number`,
+   * `I types/ilgs/v1/id_number.py:11@12b6674`).
    *
-   * @param typeName - the model's PascalCase name, such as `CardDetail`.
+   * @param typeName - the type's PascalCase name, such as `CardDetail`.
+   * @param casing - the SDK model's casing, whose initialisms split a capital run.
    * @returns the snake_case module name, such as `card_detail`.
    */
-  toModuleName(typeName: string): string {
-    return toSnakeCase(typeName);
+  toModuleName(typeName: string, casing: ICasingModel): string {
+    return toSnakeCaseByInitialisms(typeName, casing.initialisms);
   }
 
   /**

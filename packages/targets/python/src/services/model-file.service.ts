@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IMethodModel,
   type IModelDefinition,
   type IObjectTypeReference,
@@ -89,11 +90,13 @@ export class ModelFileService {
     return [
       ...definitions
         .filter(({ wireUse }) => wireUse !== ModelWireUse.request)
-        .map((definition) => this.buildModelModule(definition, modelsByName, PythonTypeSide.model)),
-      ...definitions
-        .filter(({ wireUse }) => wireUse !== ModelWireUse.response)
         .map((definition) =>
-          this.buildModelModule(definition, modelsByName, PythonTypeSide.params),
+          this.buildModelModule(definition, modelsByName, model.casing, PythonTypeSide.model),
+        ),
+      ...definitions
+        .filter((definition) => this.parts.pythonLayoutService.hasParamTwin(definition))
+        .map((definition) =>
+          this.buildModelModule(definition, modelsByName, model.casing, PythonTypeSide.params),
         ),
     ];
   }
@@ -105,17 +108,21 @@ export class ModelFileService {
    *
    * @param resources - the written resources.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the modules.
    * @returns the modules, unformatted and without headers.
    */
   buildResponseModules(
     resources: readonly IPythonResourceLocation[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule[] {
     return resources.flatMap(({ resource, typesDirectory }) =>
       this.parts.pythonLayoutService
         .listWrittenMethods(resource.methods)
         .filter(({ aliasOf }) => aliasOf === null)
-        .flatMap((method) => this.buildResponseModule(method, typesDirectory, modelsByName) ?? []),
+        .flatMap(
+          (method) => this.buildResponseModule(method, typesDirectory, modelsByName, casing) ?? [],
+        ),
     );
   }
 
@@ -126,6 +133,7 @@ export class ModelFileService {
    * @param method - the method.
    * @param typesDirectory - the `types/` package of the method's resource.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the module.
    * @returns the module, or `null` when the response is neither an alias nor such a class.
    * @throws UnwritableSdkModelException for an alias of inline objects, a class composing a model
    *   that is no written object model, or a type the annotation service refuses.
@@ -134,10 +142,12 @@ export class ModelFileService {
     method: IMethodModel,
     typesDirectory: readonly string[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule | null {
     const body = this.toResponseBody(method, {
       side: PythonTypeSide.model,
       modelsByName,
+      casing,
       subject: `method ${method.name}`,
       nestedClassModule: null,
     });
@@ -148,6 +158,7 @@ export class ModelFileService {
           modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(
             typesDirectory,
             body.exportedName,
+            casing,
           ),
           hasFutureAnnotations: false,
         });
@@ -207,6 +218,7 @@ export class ModelFileService {
    *
    * @param definition - the model.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the module and those it imports.
    * @param side - the response form or the params twin.
    * @returns the module.
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
@@ -214,11 +226,13 @@ export class ModelFileService {
   buildModelModule(
     definition: IModelDefinition,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
     side: PythonTypeSide,
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = {
       side,
       modelsByName,
+      casing,
       subject: `model ${definition.name}`,
       nestedClassModule: null,
     };
@@ -228,8 +242,8 @@ export class ModelFileService {
     }
     const isModelSide = side === PythonTypeSide.model;
     const modulePath = isModelSide
-      ? this.parts.pythonLayoutService.toModelModulePath(definition)
-      : this.parts.pythonLayoutService.toParamTwinModulePath(definition);
+      ? this.parts.pythonLayoutService.toModelModulePath(definition, casing)
+      : this.parts.pythonLayoutService.toParamTwinModulePath(definition, casing);
     const name = isModelSide
       ? definition.name
       : this.parts.pythonNamingService.toParamTypeName(definition.name);

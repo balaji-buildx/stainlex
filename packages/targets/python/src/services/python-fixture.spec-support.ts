@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 
 import {
+  defaultInitialisms,
+  type ICasingModel,
   type IModelDefinition,
   type IModelTypeReference,
   type IPropertyModel,
@@ -37,6 +39,9 @@ import { UploadBodyService } from './upload-body.service.js';
 import { RuffFormatter } from './ruff.formatter.js';
 import { TypesIndexService } from './types-index.service.js';
 import { TypesModuleService } from './types-module.service.js';
+
+/** The default casing, no `custom_casings`: what a spec with no fixture model names modules by. */
+export const defaultCasing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
 
 /** The Python skeleton's reduction of the conformance `client-core` fixture. */
 export const skeletonFixtureDirectory = fileURLToPath(

@@ -7,19 +7,23 @@ import type { ISurfaceBuild } from '../interfaces/i-surface-build.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
 import {
   anthropicSurface,
-  checklistItemNames,
   isaacusSurface,
   oneBusAwaySurface,
   refusalReasons,
   surfaceFixtures,
 } from '../test-support/python-surface-fixtures.spec-support.js';
+import { checklistItemNames } from '../test-support/python-surface-pins.spec-support.js';
 import {
   buildSurface,
+  buildSurfaceModel,
   listPinnedFiles,
   readPinnedFile,
   readReference,
   repositoryRoot,
 } from '../test-support/python-surface.spec-support.js';
+import { createTestTypesServices } from './python-fixture.spec-support.js';
+
+const { pythonLayoutService } = createTestTypesServices();
 
 /** The refusal ledger of each full config, by fixture name. */
 const refusalLedger = JSON.parse(
@@ -79,14 +83,14 @@ function listClassNames(content: string): string[] {
 
 /**
  * Lists the pinned modules the written SDK should have: the pinned `.py` files, less those the
- * reduction removes (listed one by one), each listed naming gap under the name stainlex writes, plus
- * the newer runtime vintage's modules.
+ * reduction removes and the stale ones (each listed one by one), each listed naming gap under the
+ * name stainlex writes, plus the newer runtime vintage's modules.
  *
  * @param fixture - a written checklist SDK.
  * @returns the module paths below `src/<pkg>/`, sorted.
  */
 function listExpectedModules(fixture: ISurfaceFixture): string[] {
-  const removed = new Set(fixture.removedModules);
+  const removed = new Set([...fixture.removedModules, ...fixture.staleModules]);
   const renamed = new Map(fixture.moduleNameGaps.map(({ pinned, written }) => [pinned, written]));
   return [
     ...listPinnedFiles(fixture)
@@ -94,6 +98,40 @@ function listExpectedModules(fixture: ISurfaceFixture): string[] {
       .map((path) => renamed.get(path) ?? path),
     ...fixture.runtimeVintageModules,
   ].sort();
+}
+
+/**
+ * Lists the `.py` modules a written SDK has below `src/<pkg>/`.
+ *
+ * @param fixture - a written checklist SDK.
+ * @param files - its files by path.
+ * @returns the module paths below `src/<pkg>/`, sorted.
+ */
+function listWrittenModules(
+  fixture: ISurfaceFixture,
+  files: ReadonlyMap<string, string>,
+): string[] {
+  const prefix = `src/${fixture.packageName}/`;
+  return [...files.keys()]
+    .filter((path) => path.startsWith(prefix) && path.endsWith('.py'))
+    .map((path) => path.slice(prefix.length))
+    .sort();
+}
+
+/**
+ * Lists the written modules of a trimmed config that the pinned SDK lacks, each listed naming gap
+ * read under the pinned name.
+ *
+ * @param fixture - a written checklist SDK built from a trimmed config.
+ * @param written - its written modules.
+ * @returns the modules no pinned module stands for; none when every one is the pinned SDK's.
+ */
+function listUnpinnedModules(fixture: ISurfaceFixture, written: readonly string[]): string[] {
+  const pinned = new Set([...listPinnedFiles(fixture), ...fixture.runtimeVintageModules]);
+  const renamed = new Map(
+    fixture.moduleNameGaps.map(({ pinned: name, written: path }) => [path, name]),
+  );
+  return written.filter((path) => !pinned.has(renamed.get(path) ?? path));
 }
 
 /**
@@ -110,6 +148,37 @@ function countLine(content: string, text: string): number {
 describe('F22 acceptance 2: the structural checklist against the pinned Python SDKs', () => {
   describe.each(surfaceFixtures)('$name', (fixture) => {
     const sha = readReference(fixture).tests.commit.slice(0, 7);
+
+    it(`the src/<pkg>/ module names are the pinned SDK's (@${sha}), the listed gaps, stale and vintage modules aside`, async () => {
+      const files = await requireWrittenFiles(fixture);
+      const written = listWrittenModules(fixture, files);
+
+      expect(listPinnedFiles(fixture)).toEqual(
+        expect.arrayContaining([
+          ...fixture.moduleNameGaps.map(({ pinned }) => pinned),
+          ...fixture.staleModules,
+        ]),
+      );
+      expect(written).toEqual(
+        expect.arrayContaining(fixture.moduleNameGaps.map((gap) => gap.written)),
+      );
+      if (fixture.isTrimmedConfig) {
+        expect(listUnpinnedModules(fixture, written)).toEqual([]);
+      } else {
+        expect(written).toEqual(listExpectedModules(fixture));
+      }
+    });
+
+    it(`the exception class names are the pinned _exceptions.py's (@${sha}), its own classes aside (topic 9)`, async () => {
+      const files = await requireWrittenFiles(fixture);
+      const written = files.get(`src/${fixture.packageName}/_exceptions.py`) ?? '';
+      const pinned = listClassNames(readPinnedFile(fixture, '_exceptions.py'));
+
+      expect(pinned).toEqual(expect.arrayContaining([...fixture.customExceptionClasses]));
+      expect(listClassNames(written)).toEqual(
+        pinned.filter((name) => !fixture.customExceptionClasses.includes(name)),
+      );
+    });
 
     it(`the cited lines read as cited in the pinned SDK (@${sha})`, () => {
       const pinnedLines = fixture.checklist.flatMap(({ lines }) => lines);
@@ -158,6 +227,32 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
   describe('anthropic, written whole (task 480 wrote its inline aliases, union list params and map objects)', () => {
     const fixture = anthropicSurface;
 
+    it('the one-way module check has a floor: each model the derived config declares is written, in its module or its params twin', async () => {
+      const model = await buildSurfaceModel(fixture, true);
+      const written = listWrittenModules(fixture, await requireWrittenFiles(fixture));
+      const unwritten = model.models
+        .filter((definition) => {
+          const path = pythonLayoutService.toModelModulePath(definition, model.casing).join('/');
+          return !written.includes(`${path}.py`) && !written.includes(`${path}_param.py`);
+        })
+        .map(({ name }) => name);
+
+      expect(model.models.length).toBeGreaterThan(0);
+      expect(unwritten).toEqual([]);
+    });
+
+    it('the derived anthropic_beta model types betas as A does (A types/model_list_params.py:33@40155da)', async () => {
+      const files = await requireWrittenFiles(fixture);
+      const betas =
+        'betas: Annotated[List[AnthropicBetaParam], PropertyInfo(alias="anthropic-beta")]';
+      const pinned = listTrimmedLines(readPinnedFile(fixture, 'types/model_list_params.py'));
+      const written = files.get(`src/${fixture.packageName}/types/model_list_params.py`) ?? '';
+
+      expect(pinned[32]).toBe(betas);
+      expect(listTrimmedLines(written)).toContain(betas);
+      expect(files.has(`src/${fixture.packageName}/types/anthropic_beta_param.py`)).toBe(true);
+    });
+
     it('the whole config is written with no refusal', async () => {
       const { refusals, files } = await requireBuild(fixture, false);
 
@@ -185,29 +280,6 @@ describe('F22 acceptance 2: the structural checklist against the pinned Python S
 
       expect(refusals).toEqual([]);
       expect(files).not.toBeNull();
-    });
-
-    it('the src/isaacus/ module names match I @12b6674, the two listed naming gaps aside, plus O _utils/_path.py @b90fe1f', async () => {
-      const files = await requireWrittenFiles(fixture);
-      const prefix = `src/${fixture.packageName}/`;
-      const written = [...files.keys()]
-        .filter((path) => path.startsWith(prefix) && path.endsWith('.py'))
-        .map((path) => path.slice(prefix.length))
-        .sort();
-
-      expect(listPinnedFiles(fixture)).toEqual(
-        expect.arrayContaining(fixture.moduleNameGaps.map(({ pinned }) => pinned)),
-      );
-      expect(written).toEqual(listExpectedModules(fixture));
-    });
-
-    it('the exception class names match topic 9 (I _exceptions.py:21-107@12b6674)', async () => {
-      const files = await requireWrittenFiles(fixture);
-      const written = files.get(`src/${fixture.packageName}/_exceptions.py`) ?? '';
-
-      expect(listClassNames(written)).toEqual(
-        listClassNames(readPinnedFile(fixture, '_exceptions.py')),
-      );
     });
 
     it.each(fixture.checklist)(

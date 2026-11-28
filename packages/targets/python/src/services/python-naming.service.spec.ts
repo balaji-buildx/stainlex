@@ -86,9 +86,70 @@ describe('PythonNamingService (M5a task 408)', () => {
   });
 
   it('names a model module in snake_case', () => {
-    expect(pythonNamingService.toModuleName('CardDetail')).toBe('card_detail');
-    expect(pythonNamingService.toModuleName('Card')).toBe('card');
+    expect(pythonNamingService.toModuleName('CardDetail', casing)).toBe('card_detail');
+    expect(pythonNamingService.toModuleName('Card', casing)).toBe('card');
     expect(pythonNamingService.toTypeName('none', casing)).toBe('None');
+  });
+
+  describe('splits a run of initialisms into its words (task 481)', () => {
+    /** The casing of I's config: the defaults, with `qa` and `ilgs` added. */
+    const isaacusCasing: ICasingModel = {
+      initialisms: [...defaultInitialisms, 'qa', 'ilgs'],
+      overrides: [],
+    };
+    /** The casing of the derived A config: the defaults, with `pdf` and `json` added. */
+    const anthropicCasing: ICasingModel = {
+      initialisms: [...defaultInitialisms, 'pdf', 'json'],
+      overrides: [],
+    };
+
+    it.each([
+      ['IDNumber', 'id_number', 'I types/ilgs/v1/id_number.py:11@12b6674'],
+      [
+        'QACreateParams',
+        'qa_create_params',
+        'I types/extractions/qa/qa_create_params.py:13@12b6674',
+      ],
+    ])('%s is in %s (%s)', (typeName, moduleName) => {
+      expect(pythonNamingService.toModuleName(typeName, isaacusCasing)).toBe(moduleName);
+    });
+
+    it.each([
+      ['Base64PDFSource', 'base64_pdf_source', 'A types/base64_pdf_source.py:10@40155da'],
+      ['URLPDFSourceParam', 'url_pdf_source_param', 'A types/url_pdf_source_param.py:10@40155da'],
+      [
+        'URLImageSourceParam',
+        'url_image_source_param',
+        'A types/url_image_source_param.py:10@40155da',
+      ],
+      [
+        'JSONOutputFormatParam',
+        'json_output_format_param',
+        'A types/json_output_format_param.py:11@40155da',
+      ],
+    ])('%s is in %s (%s)', (typeName, moduleName) => {
+      expect(pythonNamingService.toModuleName(typeName, anthropicCasing)).toBe(moduleName);
+    });
+
+    it.each([
+      [
+        'StopIDsForAgencyListResponse',
+        'stop_ids_for_agency_list_response',
+        'O types/stop_ids_for_agency_list_response.py:22@b90fe1f',
+      ],
+      [
+        'StopIdsForAgencyListResponse',
+        'stop_ids_for_agency_list_response',
+        'the name stainlex gives O',
+      ],
+    ])('a plural initialism stays one word: %s is in %s (%s)', (typeName, moduleName) => {
+      expect(pythonNamingService.toModuleName(typeName, casing)).toBe(moduleName);
+    });
+
+    it('keeps a capital run that is no run of initialisms as one word (UNCONFIRMED)', () => {
+      expect(pythonNamingService.toModuleName('ABCThing', casing)).toBe('abcthing');
+      expect(pythonNamingService.toModuleName('HTTPSettings', casing)).toBe('http_settings');
+    });
   });
 
   it('refuses a page alias, which the skeleton never writes', () => {

@@ -1,0 +1,112 @@
+---
+id: F22
+title: Python target, the structural checklist on all three SDKs (task 481) notes
+status: notes
+area: target
+phase: 2
+depends_on: [F22, F34]
+stainless_keys: []
+---
+
+# Python target: the structural checklist on all three SDKs (M5 task 481)
+
+Dated notes of task 481, kept out of the [structural checklist](f22-python-surface.md) page, which is at its 400-line
+budget. Evidence letters as there: A = anthropic-sdk-python v0.90.0 `@40155da`, I = isaacus-python v0.16.0 `@12b6674`,
+O = OneBusAway python-sdk v1.31.0 `@b90fe1f`. The spec is
+`packages/targets/python/src/services/python-surface.acceptance.spec.ts`.
+
+## Result (2026-11-28)
+
+Every checklist item passes on each SDK, and each comparison names what it sets aside.
+
+| Item | A (derived config, trimmed) | I (whole) | O (whole) |
+|---|---|---|---|
+| `src/<pkg>/` module names | pass: every module stainlex writes is one A has; one naming gap listed (below) | pass: equal to I's, plus `_utils/_path.py` (topic 1); no naming gap since this task | pass: equal to O's, less four stale modules (below) |
+| Exception class names (topic 9) | pass: A's 18 less its four customer classes `RequestTooLargeError`, `ServiceUnavailableError`, `OverloadedError`, `DeadlineExceededError` (`A _exceptions.py:115-135`; [observed part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 9) | pass: the same 14 classes | pass: the same 14 classes |
+| Auto-paging | pass on `models.list` (task 480) | not exercised (topic 8) | not exercised: every method `paginated: false` |
+| The other five items | pass (task 480) | pass | pass |
+
+A's config is trimmed to some of A's resources, so A's module check is one way: each written module must be one of
+A's (`isTrimmedConfig`). I's and O's configs are their SDKs' whole configs, so theirs is equality.
+
+**The refusal ledger** (`test/fixtures/target-python/surface/refusals.json`) has no row for A, I or O. The refusals
+that remain in the writer are each re-owned with its reason and no pinned instance (UNCONFIRMED): the five task 480
+lists in [its section](f22-python-surface.md#inline-object-aliases-union-list-params-and-map-objects-task-480-2026-11-22),
+the date shapes of task 477, and the per-task guards above them on that page. None is met by a checklist config.
+
+## Module names of a run of initialisms
+
+A type's module is its name in snake_case, with a run of capitals split into the casing's initialisms, longest first,
+where a capital starts what follows (`toSnakeCaseByInitialisms`, through `PythonNamingService.toModuleName`, which now
+takes the SDK model's casing):
+
+- `IDNumber` in `id_number.py` (`I types/ilgs/v1/id_number.py:11`), `QACreateParams` in `qa_create_params.py`
+  (`I types/extractions/qa/qa_create_params.py:13`; I's config adds `qa` and `ilgs` as initialisms);
+- `Base64PDFSource` in `base64_pdf_source.py`, `URLPDFSourceParam` in `url_pdf_source_param.py`,
+  `URLImageSourceParam` in `url_image_source_param.py`, `JSONOutputFormatParam` in `json_output_format_param.py`
+  (`A types/base64_pdf_source.py:10`, `url_pdf_source_param.py:10`, `url_image_source_param.py:10`,
+  `json_output_format_param.py:11`; the derived config adds `pdf` and `json`).
+
+A plural initialism stays one word: O writes `StopIDsForAgencyListResponse` in `stop_ids_for_agency_list_response.py`
+(`O types/stop_ids_for_agency_list_response.py:22`). A capital run that is no run of initialisms stays one word
+(`ABCThing` is `abcthing`): no pinned SDK shows one (UNCONFIRMED). Member names (`toPythonName`) are unchanged. Every
+module clash check reads the same `toModuleName`, so a renamed module meets the existing refusals.
+
+## A closed enum both sides use has no params twin
+
+A writes a closed enum that responses and requests both use once, as a `Literal` alias with no `_param` module, and a
+params module imports the alias itself (`A types/web_search_tool_result_error_code.py:7`,
+`types/web_search_tool_request_error_param.py:7,13`; A's six `…_error_code.py` modules have no twin). An open enum
+keeps its twin (`A types/model_param.py:10`). `PythonLayoutService.hasParamTwin` is the one place this is decided:
+the model writer, the annotation writer and the shape finder read it. A closed enum only requests use keeps its twin:
+no pinned SDK shows one (UNCONFIRMED).
+
+## I's ILGS group in `api.md`
+
+I lists a models-only sub-resource where its resource stands in the config, after `# Enrichments`, with a heading
+alone for its parent, which has no group of its own: `# ILGS`, then `## v1` with its types
+(`I api.md:65-88`). The models are listed by name: I lists `Document` third, where its config declares `document`
+last (`I api.md:73-86`); O's two `$shared` models agree (`O api.md:4`). The order of names alike but for case is
+UNCONFIRMED. The written `api.md` of I is now byte-identical to I's (`python-api-md-model-only.spec.ts`).
+
+The ordering is gated by a new port member, `ILanguageProfile.listsModelOnlyGroupsInResourceOrder`, true for Python
+only, so the TypeScript and Go `api.md` stay byte-identical. TS I places `# ILGS` the same way
+(`isaacus-typescript api.md:55-57@3c85fd30`), so the TypeScript side is a gap, owned by follow-up 481-U.
+Python still lists no `$shared` group: O titles it `# Shared Types` with no `Types:` label (`O api.md:1-5`), a shape
+not written yet (follow-up 481-S).
+
+## The `anthropic_beta` ruling (controller, owed since task 478)
+
+The derived parity config may declare `anthropic_beta`, and similar models, as declared models, where A's generated
+SDK writes a standalone module for them, labelled derived and not taken from a public config. The surface fixture
+declares three, each line carrying its evidence as a YAML comment (`configInsertions`):
+
+| Model | Declared under | A's module and listing |
+|---|---|---|
+| `anthropic_beta: AnthropicBeta` | `beta` | `A types/anthropic_beta_param.py`, `api.md:253` |
+| `message_tokens_count: CountMessageTokensResponse` | `messages` | `A types/message_tokens_count.py`, `api.md:86` |
+| `file_metadata: FileMetadataSchema` | `beta.files` | `A types/beta/file_metadata.py`, `api.md:534` |
+
+With them, `betas` is `Annotated[List[AnthropicBetaParam], PropertyInfo(alias="anthropic-beta")]`, as
+`A types/model_list_params.py:33` writes it, and no written module lacks a counterpart in A.
+
+**Where the declaration lives, a departure from the ruling's wording.** The three lines are inserted by the Python
+surface fixture into the derived config as it builds it, not committed to
+`test/parity/anthropic-0.85.0/stainless.yml`. That file is the TypeScript parity suite's derived config
+(`derivation-log.md`, `surface-classification`), and committing them would move the TypeScript parity output. The
+controller can overrule this and move them into the file.
+
+## Gaps the comparisons list
+
+- **A's `ThinkingConfigParam`.** The derived config names the model `thinking_config_param`, so its twin is
+  `thinking_config_param_param.py`, where A writes `ThinkingConfigParam` in `thinking_config_param.py` and has no
+  `thinking_config.py`. It is a derivation artefact of the parity config, listed as a naming gap
+  (`moduleNameGaps`). The ruling covers declaring models, not renaming one, so it is left for the controller.
+- **O's stale modules.** O carries `types/search_for_route_retrieve_params.py`, `…_retrieve_response.py` and the
+  two `search_for_stop` twins, which nothing in O imports or lists: its `api.md` and resources show only `list`
+  (`O api.md:306,318`, `resources/search_for_route.py:44`). They are left from a config whose method was `retrieve`,
+  and are listed as `staleModules`.
+- **Acronym type names (follow-up 481-T).** O writes `StopIDsForAgencyListResponse`, `RouteIDs…` and `…NearbyStopID`, and the
+  `# StopIDsForAgency` heading; stainlex writes `StopIds…`, `RouteIds…`, `…NearbyStopId` (task 477 report). The module
+  names agree. The names come from the SDK model's shared `toPascalCase`, which has no plural initialism; changing it
+  there moves the TypeScript output, so it needs a ruling on where a plural initialism is cased.

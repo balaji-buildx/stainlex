@@ -38,6 +38,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     findResponseBodyTypeName: () => null,
     codeFenceLanguage: 'text',
     hasApiMdTitle: true,
+    listsModelOnlyGroupsInResourceOrder: false,
     nullLiteral: 'null',
     renderArrayLiteral: (itemSources) => `[${itemSources.join(', ')}]`,
     renderObjectLiteral: (fields) =>

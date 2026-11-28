@@ -189,6 +189,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
         requireMethod(oneBusAway, name),
         ['types'],
         modelFileService.mapModelsByName(oneBusAway),
+        oneBusAway.casing,
       );
       const written = (await formatTypeModule(module)).split('\n').map((line) => line.trim());
 
@@ -232,7 +233,12 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
     };
     let reason = 'written';
     try {
-      modelFileService.buildModelModule(dated, modelsByName, PythonTypeSide.params);
+      modelFileService.buildModelModule(
+        dated,
+        modelsByName,
+        oneBusAway.casing,
+        PythonTypeSide.params,
+      );
     } catch (error) {
       reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);
     }
@@ -258,7 +264,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
 
       expect(
         describeRefusal(() =>
-          paramsFileService.buildParamsModule(changed, ['types'], modelsByName),
+          paramsFileService.buildParamsModule(changed, ['types'], modelsByName, oneBusAway.casing),
         ),
       ).toBe('a string of the date format');
       expect(
@@ -291,6 +297,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
         { ...method, parameters: [...method.parameters, time] },
         ['types'],
         modelFileService.mapModelsByName(oneBusAway),
+        oneBusAway.casing,
       );
     } catch (error) {
       reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);

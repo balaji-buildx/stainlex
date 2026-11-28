@@ -66,7 +66,9 @@ async function writeModelModule(
 ): Promise<string> {
   const modelsByName = new Map(modelFileService.mapModelsByName(model));
   modelsByName.set(definition.name, definition);
-  return formatTypeModule(modelFileService.buildModelModule(definition, modelsByName, side));
+  return formatTypeModule(
+    modelFileService.buildModelModule(definition, modelsByName, model.casing, side),
+  );
 }
 
 /**
@@ -85,7 +87,7 @@ function findRefusal(
   const modelsByName = new Map(modelFileService.mapModelsByName(model));
   modelsByName.set(definition.name, definition);
   try {
-    modelFileService.buildModelModule(definition, modelsByName, side);
+    modelFileService.buildModelModule(definition, modelsByName, model.casing, side);
     return null;
   } catch (error) {
     if (error instanceof UnwritableSdkModelException) {
@@ -288,6 +290,7 @@ describe('task 480: inline-object aliases, union list params, and objects with p
           { ...retrieve, responseType: namedMap, responseTypeName: 'ModelRetrieveResponse' },
           ['types'],
           modelFileService.mapModelsByName(anthropic),
+          anthropic.casing,
         ),
       ).toThrow('a method response alias of inline objects');
     });

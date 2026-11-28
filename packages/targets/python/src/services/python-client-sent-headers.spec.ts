@@ -177,7 +177,8 @@ function mapParameters(
  * A's model with `AnthropicBeta` declared, as A's generated output shows it declared: the union of a
  * string and its betas, whose params twin is `AnthropicBetaParam` (`A types/anthropic_beta_param.py:10@40155da`).
  * The parity config leaves it inline, which task 480 writes as `List[Union[str, Literal[...]]]`, and
- * declares no such model, so it cannot write `List[AnthropicBetaParam]` (a ruling owed at task 481).
+ * declares no such model. Since task 481 the surface fixture declares it, labelled derived; this spec
+ * builds the parity config as committed, without that insertion, so both forms stay covered.
  *
  * @param model - A's SDK model from the parity config.
  * @returns the model, each `betas` list item the declared model.
@@ -228,7 +229,7 @@ describe('a header the client sends, and a header parameter, as A writes them (M
   let declared: ISdkModel;
 
   beforeAll(async () => {
-    anthropic = await buildSurfaceModel(anthropicSurface, false);
+    anthropic = await buildSurfaceModel({ ...anthropicSurface, configInsertions: [] }, false);
     declared = declareAnthropicBeta(anthropic);
   });
 
@@ -263,6 +264,7 @@ describe('a header the client sends, and a header parameter, as A writes them (M
       requireMethod(declared, 'models', 'list'),
       ['types'],
       modelFileService.mapModelsByName(declared),
+      declared.casing,
     );
     const params = (await formatTypeModule(module)).split('\n').map((line) => line.trim());
     const models = (await listResourceLines(declared, 'models')).join('\n');
@@ -298,7 +300,7 @@ describe('a header the client sends, and a header parameter, as A writes them (M
       requireLocation(declared, 'beta.files'),
     ];
     const modules = paramsFileService
-      .buildParamsModules(resources, modelFileService.mapModelsByName(declared))
+      .buildParamsModules(resources, modelFileService.mapModelsByName(declared), declared.casing)
       .map(({ modulePath }) => modulePath.join('/'));
     const owner = { clientPath: 'client.models', filePath: 'src/anthropic/resources/models.py' };
     const retrieve = createApiMdLineService().renderMethodLine(
@@ -364,6 +366,7 @@ describe('a header the client sends, and a header parameter, as A writes them (M
         requireMethod(anthropic, 'models', 'list'),
         ['types'],
         modelFileService.mapModelsByName(anthropic),
+        anthropic.casing,
       ),
     );
 
