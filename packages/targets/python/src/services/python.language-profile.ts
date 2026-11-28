@@ -21,7 +21,7 @@ import {
 import type { IPythonLanguageProfileParts } from '../interfaces/i-python-language-profile-parts.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
-import { pythonTarget } from '../constants/python-target.constant.js';
+import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
@@ -48,10 +48,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /**
    * The language-neutral artefacts, `LICENSE` and `.stats.yml`, and the breaking-change workflow,
-   * whose service writes Python's own check (F41). The README, `api.md`, the organisation files, the
-   * migration guide and the mock spec are written in TypeScript's shape today, so Python gets them
-   * from M5 (F22). Each one skipped raises a Warning (ON-25). The README and `api.md` are written
-   * in Python's own form (task 422).
+   * whose service writes Python's own check (F41). The README and `api.md` are written in Python's own
+   * form (task 422). The organisation files, the migration guide and the mock spec are not: the pinned
+   * cache of A, I and O (`@40155da`, `@12b6674`, `@b90fe1f`) holds no `CONTRIBUTING.md`, `SECURITY.md`,
+   * `CODEOWNERS`, `MIGRATION.md` or `scripts/mock-spec.json` to write them from, so phase 3 owns them
+   * (task 433). Each one skipped raises a Warning (ON-25).
    */
   readonly artefactSupport: IArtefactSupport = {
     writtenArtefacts: [
@@ -61,7 +62,7 @@ export class PythonLanguageProfile implements ILanguageProfile {
       ArtefactKind.stats,
       ArtefactKind.breakingChangeWorkflow,
     ],
-    owner: 'F22 (M5)',
+    owner: pythonPhase3Owner,
   };
 
   readonly codeFenceLanguage = 'python';

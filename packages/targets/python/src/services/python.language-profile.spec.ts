@@ -93,6 +93,14 @@ describe('PythonLanguageProfile', () => {
     expect(profile.hasApiMdTitle).toBe(false);
   });
 
+  it('leaves the organisation files, MIGRATION.md and the mock spec to phase 3 (task 433)', () => {
+    const { writtenArtefacts, owner } = profile.artefactSupport;
+    expect(writtenArtefacts).not.toContain(ArtefactKind.organisationFiles);
+    expect(writtenArtefacts).not.toContain(ArtefactKind.migrationGuide);
+    expect(writtenArtefacts).not.toContain(ArtefactKind.mockSpec);
+    expect(owner).toBe('phase 3, re-check on new evidence');
+  });
+
   it('writes Python literals for a nested value', () => {
     expect(profile.nullLiteral).toBe('None');
     expect(profile.renderArrayLiteral(['1', '"a"'])).toBe('[1, "a"]');
