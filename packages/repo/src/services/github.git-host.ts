@@ -320,6 +320,7 @@ function toReviewRequest(pull: IGithubPullPayload): IReviewRequest {
     reviewers: pull.requested_reviewers?.map((user) => user.login) ?? [],
     state: toPullState(pull),
     headCommit: pull.head.sha,
+    createdAt: new Date(pull.created_at),
   };
 }
 

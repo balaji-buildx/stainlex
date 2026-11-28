@@ -21,6 +21,8 @@ export interface IGitlabMergeRequest {
   description: string;
   state: string;
   reviewers: IGitlabUser[];
+  /** When it was opened: always the fake's one fixed time. */
+  readonly created_at: string;
 }
 
 /** A merge request note as the fake holds and serves it. */

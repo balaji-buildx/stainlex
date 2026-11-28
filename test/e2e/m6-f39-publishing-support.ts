@@ -224,6 +224,7 @@ export function publishRelease(
       reviewers: [],
       state: ReviewRequestState.merged,
       headCommit: null,
+      createdAt: null,
     },
     config: releaseConfig,
     repositoryPath: repository.clonePath,

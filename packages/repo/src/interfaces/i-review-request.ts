@@ -21,4 +21,9 @@ export interface IReviewRequest extends IReviewRequestDraft {
    * closed or merged one the tip it last had. `null` when the host does not know it (a local host).
    */
   readonly headCommit: string | null;
+  /**
+   * When the request was opened, as the host records it (GitHub's and GitLab's `created_at`);
+   * `null` when the host records no such time (a local host). `adopt` ages open release PRs by it.
+   */
+  readonly createdAt: Date | null;
 }
