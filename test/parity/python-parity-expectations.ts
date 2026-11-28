@@ -4,8 +4,8 @@ import type { IPythonParityExpectation } from './interfaces/i-python-parity-expe
  * What stops the parity runner on a Python SDK that builds: check 1's compile step runs
  * `python -m pyright --outputjson` (surface's `pythonBaselineCheckCommands`), the seeded wheelhouse
  * holds no `pyright` module, so the command prints `No module named pyright` and its output is no
- * JSON report. `pnpm seed:pyright` does not lift it: that seed installs npm pyright for
- * `STAINLEX_TOOLCHAIN_PYRIGHT`, which `python -m pyright` never runs.
+ * JSON report. `pnpm seed:pyright` should not lift it (read from the code; not run): that seed
+ * installs npm pyright for `STAINLEX_TOOLCHAIN_PYRIGHT`, which `python -m pyright` never runs.
  */
 const pyrightMissing = 'The pyright output could not be read: it is not a JSON report.';
 
