@@ -1,7 +1,8 @@
 import type { IResourceModel } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 
-import { goPhase3Owner, goTarget } from './go-target.constant.js';
+import { goTarget } from './go-target.constant.js';
+import { goPhase3Owner, toGoNotYetWrittenShape } from './go-written-scope.constant.js';
 
 /**
  * Lists the webhook and WebSocket shapes of a resource the Go writer refuses (M5 task 459), each as
@@ -19,13 +20,8 @@ import { goPhase3Owner, goTarget } from './go-target.constant.js';
  */
 export const listWebhookRefusals = (resource: IResourceModel): IUnwritableShape[] => {
   const { name, webSocketMethod, webhookUnwrapMethods } = resource;
-  const toShape = (what: string, configKeyPath: string): IUnwritableShape => ({
-    kind: UnwritableShapeKind.notYetWritten,
-    specPointer: null,
-    configKeyPath,
-    owner: goPhase3Owner,
-    description: `resource ${name}: ${what}`,
-  });
+  const toShape = (what: string, configKeyPath: string): IUnwritableShape =>
+    toGoNotYetWrittenShape(`resource ${name}: ${what}`, null, configKeyPath, goPhase3Owner);
   return [
     ...(webhookUnwrapMethods.some(({ excludedTargets }) => !excludedTargets.includes(goTarget))
       ? [

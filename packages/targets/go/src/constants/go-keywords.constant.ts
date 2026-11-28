@@ -35,3 +35,10 @@ export const goKeywords: readonly string[] = [
  * digit, as the observed SDKs' package names are (`hypeman`, `anthropic`; go-output-observed-v1).
  */
 export const goPackageNamePattern = /^[a-z_][a-z0-9_]*$/;
+
+/**
+ * A client name the writer writes (`options.client_name`, M5b task 460): an exported ASCII Go
+ * identifier, as the struct and its `New<Name>` constructor must be exported to be used. Whether
+ * Stainless accepts or rewrites any other name is UNCONFIRMED, so any other is refused.
+ */
+export const goClientNamePattern = /^[A-Z][A-Za-z0-9_]*$/;

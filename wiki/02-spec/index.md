@@ -136,10 +136,10 @@ documented key at exactly one owning feature.
 | **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | built |
 | **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | built |
 | **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
-| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | specified |
-| **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |
-| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
-| **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
+| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | in-progress |
+| **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | in-progress |
+| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | in-progress |
+| **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | in-progress |
 | **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | in-progress |
 | **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
@@ -163,7 +163,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 structural checklist](f22-python-surface.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F23](f23-go-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 structural checklist](f22-python-surface.md) [F22 structural checklist, part 2](f22-python-surface-2.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -201,3 +201,5 @@ Status-note companion pages (dated notes split from the feature page, no status 
 **Phase 1 signed off (2026-11-10, D96).** The user signed off D87 to D96 and the M3 names, and set the generated TypeScript SDK floor at Node 20: F21 acceptance 1 now reads Node 20, Node 22, Deno and Bun, and the runtime matrix runs Node 20 in place of Node 18. No Node 20 run is recorded yet, so that part stays owned by phase 2.
 
 **M4 note (2026-11-10, task 329).** No status flips. The task 308 evidence verdicts are recorded as dated notes on F7, F8, F11, F13, F14, F15, F19, F21 and F37, and the M5 build rows, the M4 ticks and the items owned by "phase 3, re-check on new evidence" are on [pending work: phase 2](../05-roadmap/pending-work-phase-2.md). F22 and F23 stay as they are, as `python tools/check-phase-gate.py` requires.
+
+**M6b note (2026-11-28, task 598).** F37, F38, F39 and F40 move from `specified` to `in-progress`, as F41 did after M6a (task 549, 2026-11-12). Each page ends with a dated note naming the acceptance rows that pass (all on TypeScript; F37 acceptance 4 is phase 3, ON-59) and an `open_in_later_phase` list: config branches reachable from no command (569-W), the Python release version bump (597-P), `release status` and detected breaks (577-B), the `stainlex init` fallback (M7), and Python and Go end to end (task 520). None is `built`. F41 keeps `in-progress`, with two entries closed (see its note of 2026-11-28). F42 stays `built`; its command table and a dated note now match the built commands. The open work is in [pending work: phase 2](../05-roadmap/pending-work-phase-2.md).

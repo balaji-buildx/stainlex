@@ -34,6 +34,10 @@ lumaai = lumaai-python `@6360134` (tier A, ON-26). openai-python 2.54.0 `@03b3ec
 - **A map of anything** (an object with no properties, no composition and schema-less additional values, from
   `additionalProperties: true`): the same alias form, `Dict[str, object]`
   (`H types/workspaces/peer_working_representation_response.py:8`). Fix round 1 narrowed it to exactly this.
+  *Update 2026-11-22 (task 480):* a declared model aliasing inline objects now declares their classes before the alias,
+  but a method response alias still writes none: one whose type holds a named inline object is refused as
+  `a method response alias of inline objects`, as no pinned response alias declares a class
+  ([surface notes](f22-python-surface.md), task 480).
 - **A schema-less response** (`{}`): `-> object` and `cast_to=object`, with no module
   (`H resources/workspaces/webhooks.py:108,135`).
 - **A plain string response** (a JSON string of no format): `-> str` and `cast_to=str`, with no module and no `Accept`

@@ -81,6 +81,14 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it('gives a fixture a module path from its name, on a host that never resolves, unless it sets one', () => {
+    expect(goConformanceDriver.fixtureOverlayDefault('auth')).toEqual({
+      keyPath: ['options', 'go_module_path_override'],
+      value: 'stainlex.invalid/fixtures/auth',
+      unlessSet: [['module_path'], ['production_repo'], ['options', 'go_module_path_override']],
+    });
+  });
+
   it('builds each fixture as v1 and v2, compiled once offline into build/ and run as a built binary', () => {
     expect(goConformanceDriver.buildVariants).toEqual([
       { name: 'v1', targetOptions: {} },
@@ -138,7 +146,10 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       expect(v1Template).toBe(
         readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), path),
       );
-      expect(v1Template).toContain('\tsdk "conformance.invalid/acme-go"\n');
+      // main.go reaches the client only through calls.go's sdkClient alias (M5b task 460).
+      expect(v1Template.includes('\tsdk "')).toBe(name !== 'main.go');
+      expect(v1Template.includes('\tsdk "conformance.invalid/acme-go"\n')).toBe(name !== 'main.go');
+      expect(v1Template).toContain('\t"conformance.invalid/acme-go/option"\n');
       expect(v1Template).not.toContain('packages/param');
       expect(v1Template).not.toContain('stainlex.invalid');
     },
@@ -176,6 +187,19 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       '\t\tif _, err := decodeArg(call.Args, "name", true, &body.Name); err != nil {\n',
     );
     expect(calls).toContain('\t\t\t\titems = append(items, item.RawJSON())\n');
+  });
+
+  it('reaches the client through the sdkClient alias, which client_name renames (M5b task 460)', () => {
+    const model = requireModel(GoSurface.v1);
+    const renamed: ISdkModel =
+      model.goTarget === null
+        ? model
+        : { ...model, goTarget: { ...model.goTarget, clientName: 'Acme' } };
+    const calls = readDriverFile(goConformanceDriver.files(renamed), 'conformance/calls.go');
+
+    expect(calls).toContain('type sdkClient = sdk.Acme\n');
+    expect(calls).toContain('\treturn sdk.NewAcme(opts...)\n');
+    expect(calls).toContain('func prepareCall(client *sdkClient, call driverCall)');
   });
 
   it('writes gofmt-canonical files on both surfaces, the same twice (P3)', () => {

@@ -56,4 +56,19 @@ export class EnvService {
     });
     return { ...Object.fromEntries(keptEntries), ...variables };
   }
+
+  /**
+   * Sets one variable of stainlex's own environment, so every later read sees it.
+   *
+   * @param name - the variable.
+   * @param value - its value.
+   * @remarks
+   * The one write to the process environment, and only for a value stainlex resolved for itself
+   * before anything reads it: the CI action names the check toolchain it installed
+   * (`STAINLEX_TOOLCHAIN_NODE_MODULES`, M6 task 596) before any check runs. Children built by the
+   * methods above inherit it like any other variable.
+   */
+  assignProcessVariable(name: string, value: string): void {
+    process.env[name] = value;
+  }
 }

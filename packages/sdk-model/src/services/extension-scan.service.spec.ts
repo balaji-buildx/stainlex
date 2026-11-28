@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  documentedDefaultKeys,
   honouredKeys,
   type ITransformConfig,
   KeyOwnershipRegistryService,
@@ -45,8 +46,7 @@ const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership
 const unhonouredKeyReportService = new UnhonouredKeyReportService(
   keyOwnershipRegistryService,
   keyPathService,
-  honouredKeys,
-  undocumentedEffectKeys,
+  { honouredKeys, undocumentedEffectKeys, documentedDefaultKeys },
 );
 const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-extension-scan-'));

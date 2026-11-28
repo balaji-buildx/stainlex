@@ -236,6 +236,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
           method,
           location.typesDirectory,
           modelsByName,
+          oneBusAway.casing,
         );
         const path = `${module?.modulePath.join('/') ?? 'none'}.py`;
         const pinned = pinnedPaths.has(path)
@@ -308,6 +309,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
       withComposedModels(method, []),
       ['types'],
       modelFileService.mapModelsByName(oneBusAway),
+      oneBusAway.casing,
     );
     if (module === null) {
       throw new Error('the response is written as a class');
@@ -361,6 +363,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
           withComposedModels(method, [toModelReference('Code')]),
           ['types'],
           aliasModels,
+          oneBusAway.casing,
         ),
       ),
     ).toBe('method retrieve: a response composing Code, which is no written object model');
@@ -403,6 +406,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
           dated,
           ['types'],
           modelFileService.mapModelsByName(oneBusAway),
+          oneBusAway.casing,
         ),
       ),
     ).toBe('method retrieve: a string of the date format');
@@ -423,7 +427,12 @@ describe('responses that are not declared models, as O writes them (M5a task 477
 
     expect(
       describeRefusal(() =>
-        modelFileService.buildModelModule(dated, modelsByName, PythonTypeSide.model),
+        modelFileService.buildModelModule(
+          dated,
+          modelsByName,
+          oneBusAway.casing,
+          PythonTypeSide.model,
+        ),
       ),
     ).toMatch(/: a string of the date format$/);
   });

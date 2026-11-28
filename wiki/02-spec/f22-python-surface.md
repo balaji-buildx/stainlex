@@ -24,7 +24,7 @@ I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe
 
 | SDK | Config | Written? |
 |---|---|---|
-| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | No: 9 refusals since tasks 478 and 479 merged (16 after task 478 alone, 18 before it; task 475 lifted the four sub-resource rows, and four rows they hid showed) |
+| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | Yes, the whole config, since task 480 (9 refusals before it, since tasks 478 and 479 merged; 16 after task 478 alone, 18 before it; task 475 lifted the four sub-resource rows, and four rows they hid showed) |
 | I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
 | O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | Yes, the whole config, since task 478 (1 refusal before it, 29 before task 477, 32 before task 476) |
 
@@ -40,33 +40,32 @@ dropped; the fixture keeps the field, empty.
 
 ## Result per item
 
-| Item | A | I (whole, task 475) | O (whole, task 478) |
+| Item | A (whole, task 480) | I (whole, task 475) | O (whole, task 478) |
 |---|---|---|---|
-| `src/<pkg>/` module names | not written | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
-| `Client`, `AsyncClient` and the named client | not written | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
-| `<PREFIX>_API_KEY` | not written | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
-| Exception class names (topic 9) | not written | pass: the same 14 classes as `I _exceptions.py` | not compared yet (task 481) |
-| Auto-paging iteration | not written: `models.list` (`A resources/models.py:102`) is refused | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
-| `.with_raw_response` / `.with_streaming_response` | not written | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
-| `with_options` | not written | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
-| `extra_headers`, `extra_query`, `extra_body` and `timeout` | not written | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
+| `src/<pkg>/` module names | pass since task 481: each written module is one of A's (the config is trimmed), one naming gap listed ([task 481](f22-python-surface-2.md)) | pass: I's `.py` modules, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1); no naming gap since task 481 | pass since task 481: O's modules, less four stale ones ([task 481](f22-python-surface-2.md)) |
+| `Client`, `AsyncClient` and the named client | pass (`A _client.py:53,293,657,659`) | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
+| `<PREFIX>_API_KEY` | pass (`A _client.py:93,333`) | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
+| Exception class names (topic 9) | pass since task 481: A's less its four customer classes (`A _exceptions.py:115-135`) | pass: the same 14 classes as `I _exceptions.py` | pass since task 481: the same 14 classes as `O _exceptions.py` |
+| Auto-paging iteration | pass: `models.list` returns `SyncPage[ModelInfo]` (`A resources/models.py:102`), over `SyncPage` (`A pagination.py:13`) and the page base (`A _base_client.py:235,259`) | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
+| `.with_raw_response` / `.with_streaming_response` | pass, on the client (`A _client.py:143,147,383,387`) | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
+| `with_options` | pass (`A _client.py:251,491`) | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
+| `extra_headers`, `extra_query`, `extra_body` and `timeout` | pass (`A resources/models.py:98-101`) | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
 
-For A and O, the spec still checks the pinned lines it would compare against: `A _client.py:53,93,143,251,657`,
-`O _client.py:114,146,353,437,1590`, `A resources/models.py:98-101` and `O resources/agency.py:49-52`.
+Since task 480, every cited line of A, as of I and O, is checked in the pinned SDK and then found in the written one
+(`python-surface.acceptance.spec.ts`). Task 481's comparisons and rulings: [F22 surface, part 2](f22-python-surface-2.md).
 
 ## The refusals and their reasons
 
-Each refusal is a writer gap that pinned evidence covers. None of them is re-owned, so each one needs a writer task of
-its own, the same treatment ON-65 gave to the gaps task 417 found.
+Each refusal is a writer gap that pinned evidence covers; those still refused are re-owned in the task sections below.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
 | `naming overrides` | A (7) | Lifted by task 479 (see [Model naming overrides](#model-naming-overrides-task-479-2026-11-22)). A's seven models carry only `go` `model_name` entries, which Python carries and ignores; a `python` `type_name` is honoured, any other `python` category is still refused |
-| `an alias of inline objects` | A (`ContentBlock`) | Not yet written (`A types/content_block.py:22`) |
-| `a list param of union items` | A (`ContentBlockSource`; since task 478 also `messages.create` and `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`, whose item the parity config leaves an inline union) | Not yet written (`A types/content_block_source_param.py:13`; task 480) |
-| `an object with no properties, or with properties and a map` | A (`Tool`) | Not yet written: a typed-or-map params alias (`A types/tool_param.py:15-30`) |
+| `an alias of inline objects` | A (`ContentBlock`) | Lifted by task 480 (see [Inline-object aliases](#inline-object-aliases-union-list-params-and-map-objects-task-480-2026-11-22)) for a declared model; a method response alias holding an inline object is still refused, as `a method response alias of inline objects` |
+| `a list param of union items` | A (`ContentBlockSource`, `messages.create`, `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`) | Lifted by task 480 for a union whose variants are all objects or all scalars and literals; a mixed union keeps the reason |
+| `an object with no properties, or with properties and a map` | A (`Tool`) | Lifted by task 480 in a params type; split into `an object with no properties and no map` and `an object with properties and a map, outside a params type`, both still refused |
 
-**Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
+Since task 480 no full config meets a refusal, so the ledger is empty for A, I and O. **Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
 `I types/embedding_response.py:10,21`). stainlex concatenates the path (`EmbeddingResponseEmbedding`), following the newer
 O vintage that the observed output records (topic 5, file naming). This is a vintage difference, and output parity (M7a)
 owns it.
@@ -163,6 +162,50 @@ refused until both `sent by the client` and the header-parameter refusal are lif
 give A's line: the parity config declares no `anthropic_beta` model, so even then it would write
 `List[Union[str, Literal[...]]]`, not `List[AnthropicBetaParam]` (`A resources/models.py:48`). Whether the parity config
 declares it is a ruling owed at task 481.
+*Update 2026-11-22 (task 480):* lifted; `models.list` is written and auto-pages. Its `betas` field is
+`List[Union[str, Literal[...]]]`, as foreseen.
+
+## Inline-object aliases, union list params and map objects (task 480, 2026-11-22)
+
+Task 480 lifted the last three reasons A met. A is written whole: no refusal, every resource, and every checklist
+line is found in the written SDK. Throwaway check, not committed: the written SDK compiles (`compileall`, CPython
+3.12, not the seeded 3.14), imports with pydantic 2.12, validates a `text` and a `tool_use` content block into their
+classes, and transforms a `ToolParam` whose schema carries an extra key.
+
+- **A declared model aliasing a union of inline objects** (`ContentBlock`, whose twelve variants the derived config
+  leaves inline) declares the inline objects' classes in its own module, then the alias, which keeps the discriminated
+  form `Annotated[Union[...], PropertyInfo(discriminator="type")]` (`A types/content_block.py:22-38`). `__all__` lists
+  the alias, then the classes. A aliases declared models only; the shape with classes in the module is P's
+  (`P types/realtime/realtime_audio_formats.py:9-36@5e36cd3`, and `_param.py:8-35@5e36cd3` for the params twin, both recorded in [observed part 4](../03-stainless-reference/python-output-observed-v1-4.md) and
+  newly pinned in `test/reference/openai-python-2.53.0/reference.json`). The classes keep an object model's order
+  (children first in a model, parents first in a twin); for a class nested deeper than a variant that order is
+  UNCONFIRMED, and in a twin an openai-python 2.54.0 lead (never evidence) shows children first. Class names keep the concatenated path (`ContentBlockResponseTextBlock`), the vintage difference noted
+  above.
+- **A list param of union items.** The item's variants decide the container, by the rule a model's aliased union
+  already followed (`findListParamHead`): all objects or object models give `Iterable[Union[...]]`
+  (`A types/content_block_source_param.py:14`, whose item A declares as a model), all scalars or literals give
+  `List[Union[...]]` (`A types/model_list_params.py:33` with `types/anthropic_beta_param.py:10`). That the inline union
+  is written in place of A's declared one is UNCONFIRMED; no pinned SDK inlines one. A mixed union, or one holding a
+  list, keeps `a list param of union items`.
+- **An object with properties and a map, in a params type** (`Tool.input_schema`), is three statements before the
+  class that holds it: `class <Name>Typed(TypedDict, total=False)`, `set_pydantic_config(<Name>Typed, {"extra":
+  "allow"})`, and `<Name>: TypeAlias = Union[<Name>Typed, Dict[str, <value>]]`; the field names the alias and `__all__`
+  lists the alias, not the class (`A types/tool_param.py:9,12-34`; the `Typed` class, the alias and `__all__` also in
+  `A types/beta/beta_tool_param.py:11-30`). The `set_pydantic_config` line follows `A types/tool_param.py:28` alone:
+  A's beta twin of the same schema omits it, so when Stainless writes it is UNCONFIRMED. A map whose values hold an
+  inline object of their own is refused, since the alias would name a class declared after it (UNCONFIRMED). A
+  model's params twin now puts every inline object's statements before its class, as A's one twin holding one does; a
+  method's params module keeps its class first. The `…Typed` name takes the writer's one clash check
+  (`toNameClashRefusal`) against the module's other classes.
+
+Still refused, each re-owned here with no pinned instance (UNCONFIRMED):
+- `a method response alias of inline objects`: no pinned response alias declares a class.
+- `an object with properties and a map, outside a params type`: in a model, or as a method argument; no pinned SDK has
+  a `…Typed` model class.
+- `an object with no properties and no map`: A's spec has none, and no pinned SDK shows one.
+- `an object with properties and a map of inline objects, …`: no pinned SDK shows one (fix round 1).
+- `a list param of union items`, for a mixed union.
+- A date inside any of these shapes stays `a string of the date format` (task 477).
 
 ## Client-sent headers and a key beside its scheme (task 478, 2026-11-22)
 

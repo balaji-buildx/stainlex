@@ -48,7 +48,7 @@ const embedAliasDeclarations: readonly string[] = [
  *   without the generated "The property X is required" sentence, then `This is an alias to an
  *   internal type.` (H:aliases.go:22-26,34-35@8dd4897); that an object's description is kept the
  *   same way is UNCONFIRMED, as no pinned shared object has one.
- * - A `$shared` model that uses a model of a resource is refused (`GoShapeFinderService`): package
+ * - A `$shared` model that uses a model of a resource is refused (`GoUnwritableShapeFinder`): package
  *   `shared` cannot import the root package. So is a `$shared` open enum: no pin shows one, and its
  *   alias in `aliases.go` could not carry the constants' `Deprecated:` comments.
  */

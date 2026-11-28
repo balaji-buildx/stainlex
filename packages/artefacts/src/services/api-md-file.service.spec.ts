@@ -11,9 +11,11 @@ import {
   StreamFormat,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { ILanguageProfile, IWrittenResource } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
+import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
@@ -251,5 +253,36 @@ describe('ApiMdFileService', () => {
     expect(
       content.indexOf('client.<a href="./src/resources/top-level.ts">retrieve</a>'),
     ).toBeLessThan(content.indexOf('# Shared'));
+  });
+});
+
+describe('ApiMdFileService, models-only groups in resource order (task 481)', () => {
+  /** A profile that lists groups in resource order and writes the given resource locations. */
+  function buildWithWritten(names: readonly string[]): string {
+    const profile: ILanguageProfile = {
+      ...createStubLanguageProfile('stub'),
+      listsModelOnlyGroupsInResourceOrder: true,
+      listWrittenResources: (): IWrittenResource[] => [
+        {
+          resource: modelsResource,
+          names,
+          className: 'Models',
+          propertyPath: names,
+          filePath: 'models',
+        },
+      ],
+    };
+    const { apiMdFileService: service } = createArtefactsModule(profile, new SpecPointerService());
+    return service.build(modelWith(modelsResource)).content;
+  }
+
+  it('places a written resource the resource tree reaches', () => {
+    expect(buildWithWritten(['models'])).toContain('# models');
+  });
+
+  it('throws, as an internal guard, for a written resource the resource tree does not reach, rather than leaving it out', () => {
+    expect(() => buildWithWritten(['elsewhere'])).toThrow(
+      'api.md places no group for the written resource elsewhere, which the resource tree lacks',
+    );
   });
 });

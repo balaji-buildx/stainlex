@@ -32,7 +32,7 @@ const sharedReferencePattern = new RegExp(String.raw`^[^/"]*\b${sharedPackageNam
  *   responses do, H:ingress.go:139-170@8dd4897); an enum model (`ResponseStructService`); a union
  *   model, `<Model>Union` (`UnionService`). Then each method's params type. Params forms and
  *   params types are `ParamStructService`'s.
- * - Fields are in `orderGoFields` order. Only what `GoShapeFinderService` lets through reaches here.
+ * - Fields are in `orderGoFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
  */
 export class GoResourceFileService {
   /**

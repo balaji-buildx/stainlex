@@ -69,3 +69,11 @@ export const npmCliScriptPaths: readonly string[] = [
  * puts on `PATH` (`Git\cmd\git.exe` beside `Git\bin\bash.exe`), without the Windows extension.
  */
 export const gitForWindowsBashPath = '../bin/bash';
+
+/**
+ * The variable that names a `node_modules` directory holding the Node packages a check runs on
+ * (`typescript`, `jest`, `ts-jest`, the `@types` packages and Prism), for a run with no
+ * `node_modules` beside stainlex: the action on a CI runner, whose workflow installs them there (M6
+ * task 596). It is searched before stainlex's own installation. Name unconfirmed.
+ */
+export const toolchainModulesVariable = 'STAINLEX_TOOLCHAIN_NODE_MODULES';

@@ -1,13 +1,9 @@
 import type { IGoTargetModel, ISdkModel } from '@stainlex/sdk-model';
-import {
-  type IUnwritableShape,
-  TargetConfigurationException,
-  UnwritableShapeKind,
-} from '@stainlex/writer-kit';
+import { type IUnwritableShape, TargetConfigurationException } from '@stainlex/writer-kit';
 
 import { enableV2ContradictedByCodeStyle } from '../constants/go-surface-options.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
-import { goShapeOwner } from '../constants/go-written-scope.constant.js';
+import { toGoNotYetWrittenShape } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoUnwrittenSelection } from '../interfaces/i-go-unwritten-selection.js';
@@ -82,12 +78,8 @@ export class SurfaceSelectionService {
     if (goTargetModel.codeStyle === 'v2_migration') {
       unwritten.push({ description: 'code_style v2_migration', option: 'code_style' });
     }
-    return unwritten.map(({ description, option }) => ({
-      kind: UnwritableShapeKind.outsideSkeleton,
-      specPointer: null,
-      configKeyPath: `targets.go.options.${option}`,
-      owner: goShapeOwner,
-      description,
-    }));
+    return unwritten.map(({ description, option }) =>
+      toGoNotYetWrittenShape(description, null, `targets.go.options.${option}`),
+    );
   }
 }

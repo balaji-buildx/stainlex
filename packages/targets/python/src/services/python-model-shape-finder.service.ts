@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IModelDefinition,
   type ISdkModel,
   ModelWireUse,
@@ -69,10 +70,10 @@ export class PythonModelShapeFinder {
       };
       const firstIndex = models.findIndex(
         ({ name }) =>
-          this.typesFileParts.pythonNamingService.toModuleName(name) ===
-          this.typesFileParts.pythonNamingService.toModuleName(definition.name),
+          this.typesFileParts.pythonNamingService.toModuleName(name, model.casing) ===
+          this.typesFileParts.pythonNamingService.toModuleName(definition.name, model.casing),
       );
-      const reasons = this.findUnwritableReasons(definition, modelsByName);
+      const reasons = this.findUnwritableReasons(definition, modelsByName, model.casing);
       const nameNote = this.typesFileParts.pythonNamingService.findNameNote(definition.name, null);
       return [
         ...reasons.map((reason) => toNotYetWrittenShape(subject, reason)),
@@ -84,10 +85,10 @@ export class PythonModelShapeFinder {
         ...(firstIndex === index
           ? []
           : [toNotYetWrittenShape(subject, 'a module name another model has')]),
-        ...(this.isTakenByResponse(definition, responseModuleNames)
+        ...(this.isTakenByResponse(definition, responseModuleNames, model.casing)
           ? [toNotYetWrittenShape(subject, 'a module name a method response has')]
           : []),
-        ...(this.isTakenByMethodParams(definition, paramsModulePaths)
+        ...(this.isTakenByMethodParams(definition, paramsModulePaths, model.casing)
           ? [toNotYetWrittenShape(subject, "a module name a method's params has")]
           : []),
       ];
@@ -112,7 +113,7 @@ export class PythonModelShapeFinder {
     models: readonly IModelDefinition[],
   ): IUnwritableShape[] {
     const owners = [
-      ...models.map((definition) => this.toModelModuleOwner(definition)),
+      ...models.map((definition) => this.toModelModuleOwner(definition, model.casing)),
       ...this.listMethodModuleOwners(model),
     ];
     const packages = new Set(
@@ -135,7 +136,10 @@ export class PythonModelShapeFinder {
   }
 
   /** A model's modules: its response form unless only requests use it, its params twin unless only responses do. */
-  private toModelModuleOwner(definition: IModelDefinition): ITypesModuleOwner {
+  private toModelModuleOwner(
+    definition: IModelDefinition,
+    casing: ICasingModel,
+  ): ITypesModuleOwner {
     const { pythonLayoutService } = this.typesFileParts;
     const isShared = definition.resourcePath[0] === sharedResourceName;
     return {
@@ -147,10 +151,10 @@ export class PythonModelShapeFinder {
       modulePaths: [
         ...(definition.wireUse === ModelWireUse.request
           ? []
-          : [pythonLayoutService.toModelModulePath(definition)]),
-        ...(definition.wireUse === ModelWireUse.response || isShared
+          : [pythonLayoutService.toModelModulePath(definition, casing)]),
+        ...(!pythonLayoutService.hasParamTwin(definition) || isShared
           ? []
-          : [pythonLayoutService.toParamTwinModulePath(definition)]),
+          : [pythonLayoutService.toParamTwinModulePath(definition, casing)]),
       ],
     };
   }
@@ -180,10 +184,22 @@ export class PythonModelShapeFinder {
               modulePaths: [
                 ...(paramsTypeName === null
                   ? []
-                  : [pythonLayoutService.toMethodParamsModulePath(typesDirectory, paramsTypeName)]),
+                  : [
+                      pythonLayoutService.toMethodParamsModulePath(
+                        typesDirectory,
+                        paramsTypeName,
+                        model.casing,
+                      ),
+                    ]),
                 ...(aliasName === null
                   ? []
-                  : [pythonLayoutService.toMethodResponseModulePath(typesDirectory, aliasName)]),
+                  : [
+                      pythonLayoutService.toMethodResponseModulePath(
+                        typesDirectory,
+                        aliasName,
+                        model.casing,
+                      ),
+                    ]),
               ],
             };
           }),
@@ -203,7 +219,7 @@ export class PythonModelShapeFinder {
         .flatMap(({ resource }) => pythonLayoutService.listWrittenMethods(resource.methods))
         .filter(({ aliasOf }) => aliasOf === null)
         .flatMap((method) => findResponseModuleTypeName(method) ?? [])
-        .map((name) => this.typesFileParts.pythonNamingService.toModuleName(name)),
+        .map((name) => this.typesFileParts.pythonNamingService.toModuleName(name, model.casing)),
     );
   }
 
@@ -225,7 +241,7 @@ export class PythonModelShapeFinder {
             return paramsTypeName === null
               ? []
               : pythonLayoutService
-                  .toMethodParamsModulePath(typesDirectory, paramsTypeName)
+                  .toMethodParamsModulePath(typesDirectory, paramsTypeName, model.casing)
                   .join('.');
           }),
       ),
@@ -236,9 +252,10 @@ export class PythonModelShapeFinder {
   private isTakenByMethodParams(
     definition: IModelDefinition,
     paramsModulePaths: ReadonlySet<string>,
+    casing: ICasingModel,
   ): boolean {
     return paramsModulePaths.has(
-      this.typesFileParts.pythonLayoutService.toModelModulePath(definition).join('.'),
+      this.typesFileParts.pythonLayoutService.toModelModulePath(definition, casing).join('.'),
     );
   }
 
@@ -246,10 +263,12 @@ export class PythonModelShapeFinder {
   private isTakenByResponse(
     definition: IModelDefinition,
     responseModuleNames: ReadonlySet<string>,
+    casing: ICasingModel,
   ): boolean {
+    const { pythonNamingService } = this.typesFileParts;
     return (
       definition.resourcePath[0] !== sharedResourceName &&
-      responseModuleNames.has(this.typesFileParts.pythonNamingService.toModuleName(definition.name))
+      responseModuleNames.has(pythonNamingService.toModuleName(definition.name, casing))
     );
   }
 
@@ -263,14 +282,17 @@ export class PythonModelShapeFinder {
   private findUnwritableReasons(
     definition: IModelDefinition,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): string[] {
     const sides = [
       ...(definition.wireUse === ModelWireUse.request ? [] : [PythonTypeSide.model]),
-      ...(definition.wireUse === ModelWireUse.response ? [] : [PythonTypeSide.params]),
+      ...(this.typesFileParts.pythonLayoutService.hasParamTwin(definition)
+        ? [PythonTypeSide.params]
+        : []),
     ];
     const reasons = sides.flatMap((side) => {
       try {
-        this.modelFileService.buildModelModule(definition, modelsByName, side);
+        this.modelFileService.buildModelModule(definition, modelsByName, casing, side);
         return [];
       } catch (error) {
         if (error instanceof UnwritableSdkModelException) {

@@ -225,9 +225,24 @@ Honour the config's model naming overrides in Python type names and exports (`A 
 of union items), `A types/tool_param.py:15-30` (an object with no properties, or properties and a map). Lifts the three
 matching refusals. Commit: `feat(target-python): inline aliases, union list params and map objects`.
 
+*Done, 2026-11-22.* A declared model aliasing inline objects declares their classes before the alias
+(`P types/realtime/realtime_audio_formats.py:9-36@5e36cd3`, newly pinned; the alias line as `A types/content_block.py:22-38`).
+A list param of a union takes the container its variants agree on (`A types/content_block_source_param.py:14`,
+`types/model_list_params.py:33`). An object with properties and a map in a params type is A's `…Typed` class,
+`set_pydantic_config` and alias, before the twin's class (`A types/tool_param.py:9,12-34`). A is written whole: its
+ledger is empty, and every checklist line, auto-paging on `models.list` included, is found in the written SDK. Still
+refused and re-owned on F22: a method response alias of inline objects, the map shape outside a params type, an object
+with no properties and no map, and a mixed union list.
+
 ### Task 481: F22 acceptance 2 on all three SDKs (S)
 - **Dated 2026-11-15 (controller, from the 475 report).** 481 also closes two gaps with no other owner: acronym module names (`id_number.py`, `qa_create_params.py` where stainlex writes `idnumber.py`, `qacreate_params.py`; `I` evidence) and isaacus's ILGS group in `api.md` (`I api.md:65-72`).
 *Depends on:* 475–480.
 Re-run `python-surface.acceptance.spec.ts` with anthropic and OneBusAway written: every checklist item passes on each,
 auto-paging exercised on A's `models.list`; the refusal ledger shrinks to rows re-owned with a reason. Update
 `f22-python-surface.md`. Commit: `test(target-python): the F22 structural checklist on all three SDKs`.
+
+*Done, 2026-11-28.* Every checklist item passes on A, I and O, module names and exception classes included, and the
+ledger has no row. A run of initialisms is split in a module name (`id_number.py`, `qa_create_params.py`,
+`url_pdf_source_param.py`); a closed enum both sides use has no params twin; I's ILGS group is listed in resource
+order, so I's `api.md` is written byte-identical; the surface fixture declares `anthropic_beta` and two similar models,
+labelled derived (controller ruling). Details and the gaps left: [F22 surface, part 2](../../02-spec/f22-python-surface-2.md).

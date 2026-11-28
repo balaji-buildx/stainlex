@@ -1,15 +1,5 @@
 {
   "isaacus": [],
   "onebusaway": [],
-  "anthropic": [
-    "method messages.create: a list param of union items",
-    "method messages.count_tokens: a list param of union items",
-    "method models.retrieve: a list param of union items",
-    "method models.list: a list param of union items",
-    "method beta.files.upload: a list param of union items",
-    "method beta.files.download: a list param of union items",
-    "model ContentBlock: an alias of inline objects",
-    "model ContentBlockSource: a list param of union items",
-    "model Tool: an object with no properties, or with properties and a map"
-  ]
+  "anthropic": []
 }

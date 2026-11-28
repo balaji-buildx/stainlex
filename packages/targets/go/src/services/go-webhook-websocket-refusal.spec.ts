@@ -11,7 +11,7 @@ import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
-import { goPhase3Owner } from '../constants/go-target.constant.js';
+import { goPhase3Owner } from '../constants/go-written-scope.constant.js';
 import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));

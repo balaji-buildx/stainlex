@@ -8,6 +8,7 @@ import {
 } from '@stainlex/repo';
 
 import {
+  adoptionReviewBranch,
   adoptionRevertBranch,
   adoptionRevertSubject,
   adoptionRevertTrailerKey,
@@ -32,6 +33,9 @@ import { AdoptionRollbackStateService } from './adoption-rollback-state.service.
  * - **After `--push`, before the PR to the integrated branch merges:** in §C's order, the open
  *   adoption PR (`stainlex/adopt` at N1) is closed, then a revert commit (tree G0, only parent G1,
  *   `chore(internal): revert stainlex adoption`) is pushed onto `generated` as a fast-forward.
+ *   Last, the remote `stainlex/adopt` is deleted while it is still at N1 (a plain `push --delete`,
+ *   read first; coordinator ruling on task 626 I-3), so a re-adoption's `--push` finds no stale
+ *   branch. One a reviewer moved is left as it is.
  * - **After the merge:** the same revert commit on `generated`, plus a revert PR on the integrated
  *   branch: N1's change undone on top of the integrated tip, so commits made after the merge stay
  *   (P5), whether the PR was merged, squashed or rebased. The merge is told by N1 being reachable
@@ -118,6 +122,7 @@ export class AdoptionRollbackService {
       remoteRevert ?? localRevert ?? (await this.commitGeneratedRevert(request));
     await this.moveLocalBranch(request, generatedBranch, localGenerated, generatedRevert);
     await this.pushReverts(request, state, generatedRevert, integratedRevert);
+    await this.deleteReviewBranch(request, isFinished, mergedCommit);
     const revertRequest =
       integratedRevert === null
         ? null
@@ -140,6 +145,29 @@ export class AdoptionRollbackService {
     return openProposal === undefined
       ? null
       : this.parts.reviewRequestHost.closeReviewRequest(openProposal.id);
+  }
+
+  /**
+   * Deletes the remote `stainlex/adopt` while it is at N1, on the path before the merge only; one a
+   * reviewer moved, or already gone, is left as it is.
+   *
+   * @param request - the clone, the remote and N1.
+   * @param isFinished - whether the rollback had already finished: nothing is deleted then.
+   * @param mergedCommit - the merged adoption, or `null` before the merge: only then is it deleted.
+   */
+  private async deleteReviewBranch(
+    request: IAdoptionRollbackRequest,
+    isFinished: boolean,
+    mergedCommit: string | null,
+  ): Promise<void> {
+    const { adoptedIntegrated } = request.integration;
+    if (!isFinished && mergedCommit === null && adoptedIntegrated !== null) {
+      await this.parts.gitBranchService.deleteRemoteBranchAtTip(
+        request.repositoryPath,
+        request.remote,
+        { branch: adoptionReviewBranch, tip: adoptedIntegrated },
+      );
+    }
   }
 
   /**

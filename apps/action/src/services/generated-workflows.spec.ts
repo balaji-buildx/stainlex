@@ -193,12 +193,13 @@ describe('the generated push workflow', () => {
     });
   });
 
-  it('checks out the pushed commit with its first parent, then runs the push action', () => {
-    const [checkout, run] = listSteps(push);
+  it('checks out the pushed commit with its first parent, installs the check toolchain, then runs the push action', () => {
+    const [checkout, install, run] = listSteps(push);
 
     expect(checkout?.uses).toBe('actions/checkout@v4');
     expect(checkout?.with?.ref).toBeUndefined();
     expect(Number(checkout?.with?.['fetch-depth'])).toBeGreaterThanOrEqual(2);
+    expect(install?.run).toContain('npm install');
     expect(run?.uses).toBe('<owner>/<repository>/push@<ref>');
     expect(run?.with).toEqual({
       github_token: toExpression('secrets.GITHUB_TOKEN'),
@@ -208,9 +209,37 @@ describe('the generated push workflow', () => {
 });
 
 describe('the generated workflows together', () => {
+  // M6 task 596, carry 1: a runner has no node_modules beside the action, so each job whose mode runs
+  // the TypeScript lint or test step installs the toolchain, at the lockfile's versions, and names it.
+  it('install the pinned check toolchain right before the preview and push actions, and the comment job installs nothing', () => {
+    const lockfile = readFileSync(new URL('../../../../pnpm-lock.yaml', import.meta.url), 'utf8');
+    for (const workflow of [preview, push]) {
+      const steps = listSteps(workflow);
+      const actionIndex = steps.findIndex(({ uses }) => uses?.startsWith('<owner>/') === true);
+      const install = steps[actionIndex - 1]?.run ?? '';
+
+      expect(install).toMatch(
+        /^npm install --ignore-scripts --no-audit --no-fund --prefix "\$RUNNER_TEMP\/stainlex-toolchain" /,
+      );
+      expect(install).toContain(
+        'echo "STAINLEX_TOOLCHAIN_NODE_MODULES=$RUNNER_TEMP/stainlex-toolchain/node_modules" >> "$GITHUB_ENV"',
+      );
+      for (const specifier of [
+        'typescript@5.',
+        'jest@29.7.0',
+        'ts-jest@29.4.15',
+        '@stoplight/prism-cli@5.16.0',
+      ]) {
+        expect(install).toContain(` ${specifier}`);
+      }
+      expect(lockfile).toContain(/ typescript@(\S+)/.exec(install)?.[1] ?? 'missing');
+    }
+    expect(listSteps(comment).some(({ run }) => run !== undefined)).toBe(false);
+  });
+
   it('name the same preview_comment_author in the comment workflow that writes the comment and the push workflow that trusts it', () => {
     const [, , post] = listSteps(comment);
-    const [, run] = listSteps(push);
+    const [, , run] = listSteps(push);
 
     expect(post?.with?.preview_comment_author).toBe(previewCommentAuthor);
     expect(run?.with?.preview_comment_author).toBe(post?.with?.preview_comment_author);

@@ -1,3 +1,5 @@
+import type { IGoTargetModel } from '@stainlex/sdk-model';
+
 import { GoSurface } from '../enums/go-surface.enum.js';
 
 /**
@@ -21,6 +23,23 @@ export const runtimeLayerNames: Readonly<Record<GoSurface, readonly string[]>> =
   [GoSurface.v1]: ['common', 'v1'],
   [GoSurface.v2]: ['common', 'v2'],
 };
+
+/**
+ * The client struct's name when `options.client_name` is not set (config-reference-targets.md,
+ * `targets.go.options.client_name`; H:client.go:19@8dd4897), as the runtime's `client.go` template
+ * spells its receivers.
+ */
+export const defaultGoClientName = 'Client';
+
+/**
+ * Names the client struct: `options.client_name`, else `Client`. Its constructor is `New<Name>`
+ * (config-reference-targets.md, retrieved 2026-10-28: "the constructor becomes `New<Name>`").
+ *
+ * @param goTargetModel - the Go target, or `null` when `targets.go` is absent.
+ * @returns the struct's name.
+ */
+export const resolveGoClientName = (goTargetModel: IGoTargetModel | null): string =>
+  goTargetModel?.clientName ?? defaultGoClientName;
 
 /** The options member the client and every service hold (H:client.go:20, health.go:23@8dd4897). */
 export const goOptionsMemberName = 'Options';
@@ -85,9 +104,3 @@ export const sharedPackageName = 'shared';
 
 /** The scope the name-clash check gives the `shared` package's top-level names. */
 export const goSharedPackageScope = 'the shared package';
-
-/**
- * The owner of a shape Go refuses until new evidence is found: webhooks and WebSockets (M5 task 459,
- * by task 440's verdicts). The same owner Python's refusals name.
- */
-export const goPhase3Owner = 'phase 3, re-check on new evidence';

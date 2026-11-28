@@ -121,7 +121,7 @@ export class ConformanceFixtureService {
     await this.redirectOutput(stagedSource, fixtureRoot, driver);
     const configPath = join(stagedSource, fixtureConfigName);
     const config = await readFile(configPath, 'utf8');
-    const overlaidConfig = this.overlayConfig(config, driver.target, preparation.buildVariant);
+    const overlaidConfig = this.overlayConfig(config, driver, fixture, preparation.buildVariant);
     if (overlaidConfig !== config) {
       await writeFile(configPath, overlaidConfig, 'utf8');
     }
@@ -151,19 +151,34 @@ export class ConformanceFixtureService {
   }
 
   /**
-   * The config with the overlay: `targets.<target>.package_name: acme` when it names none, then each
-   * of the build variant's target options at `targets.<target>.options.<key>`, in their order.
+   * The config with the overlay: `targets.<target>.package_name: acme` when it names none, the
+   * driver's overlay default when the fixture sets none of the keys it stands in for, then each of
+   * the build variant's target options at `targets.<target>.options.<key>`, in their order.
    */
   private overlayConfig(
     config: string,
-    target: string,
+    driver: IConformanceDriver,
+    fixture: string,
     buildVariant: IConformanceBuildVariant,
   ): string {
     const { yamlEditService } = this;
-    const targetSegments = ['targets', target];
+    const targetSegments = ['targets', driver.target];
     let overlaidConfig = yamlEditService.hasIn(config, [...targetSegments, 'package_name'])
       ? config
       : yamlEditService.setIn(config, [...targetSegments, 'package_name'], overlayPackageName);
+    const overlayDefault = driver.fixtureOverlayDefault?.(fixture);
+    if (
+      overlayDefault !== undefined &&
+      !overlayDefault.unlessSet.some((path) =>
+        yamlEditService.hasIn(config, [...targetSegments, ...path]),
+      )
+    ) {
+      overlaidConfig = yamlEditService.setIn(
+        overlaidConfig,
+        [...targetSegments, ...overlayDefault.keyPath],
+        overlayDefault.value,
+      );
+    }
     for (const [option, value] of Object.entries(buildVariant.targetOptions)) {
       overlaidConfig = yamlEditService.setIn(
         overlaidConfig,

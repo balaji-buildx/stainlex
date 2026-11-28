@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IModelDefinition,
   type IModelTypeReference,
   type IObjectTypeReference,
@@ -99,7 +100,7 @@ export class WebhookFileService {
         'from .._models import construct_type',
         `from .._resource import ${syncApiResource.name}, ${asyncApiResource.name}`,
         `from .._exceptions import ${source.errorClass}`,
-        `from ..types.${pythonNamingService.toModuleName(parsedWebhookEventName)} import ${parsedWebhookEventName}`,
+        `from ..types.${pythonNamingService.toModuleName(parsedWebhookEventName, model.casing)} import ${parsedWebhookEventName}`,
         '',
         `__all__ = [${publicNames.map((name) => JSON.stringify(name)).join(', ')}]`,
         '',
@@ -122,6 +123,7 @@ export class WebhookFileService {
    *
    * @param location - the webhooks resource whose written method names the events.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the modules.
    * @returns the modules, the union's last, unformatted and without headers.
    * @throws UnwritableSdkModelException for an event that is neither a declared model nor an object,
    *   an object event named like a declared model, or a shape the model or annotation writer refuses.
@@ -129,6 +131,7 @@ export class WebhookFileService {
   buildEventModules(
     { resource }: IWrittenResource,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule[] {
     const method = this.requireMethod(resource.name, listWrittenWebhookMethods(resource));
     const subject = `webhook method ${resource.name}.${method.name}`;
@@ -145,7 +148,7 @@ export class WebhookFileService {
     for (const definition of eventDefinitions) {
       scopeModels.set(definition.name, definition);
     }
-    this.assertNoNameClash(eventDefinitions, modelsByName, subject);
+    this.assertNoNameClash(eventDefinitions, modelsByName, casing, subject);
     const eventReferences = new Map(
       eventDefinitions.map(({ name }) => [name, this.toModelReference(name)]),
     );
@@ -157,11 +160,22 @@ export class WebhookFileService {
           type: eventReferences.get(variant.name) ?? variant.type,
         })),
       },
-      { side: PythonTypeSide.model, modelsByName: scopeModels, subject, nestedClassModule: null },
+      {
+        side: PythonTypeSide.model,
+        modelsByName: scopeModels,
+        casing,
+        subject,
+        nestedClassModule: null,
+      },
     );
     return [
       ...eventDefinitions.map((definition) =>
-        this.modelFileService.buildModelModule(definition, scopeModels, PythonTypeSide.model),
+        this.modelFileService.buildModelModule(
+          definition,
+          scopeModels,
+          casing,
+          PythonTypeSide.model,
+        ),
       ),
       this.renderUnionModule(unionAnnotation),
     ];
@@ -280,13 +294,16 @@ export class WebhookFileService {
   private assertNoNameClash(
     eventDefinitions: readonly IModelDefinition[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
     subject: string,
   ): void {
     const { pythonNamingService } = this.parts;
     const takenModules = [...modelsByName.keys(), parsedWebhookEventName].map((name) =>
-      pythonNamingService.toModuleName(name),
+      pythonNamingService.toModuleName(name, casing),
     );
-    const eventModules = eventDefinitions.map(({ name }) => pythonNamingService.toModuleName(name));
+    const eventModules = eventDefinitions.map(({ name }) =>
+      pythonNamingService.toModuleName(name, casing),
+    );
     const isClash = eventModules.some(
       (module, index) => takenModules.includes(module) || eventModules.indexOf(module) !== index,
     );

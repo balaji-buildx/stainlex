@@ -12,7 +12,11 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  UnwritableSdkModelException,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { goTarget, sharedResourceName } from './go-target.constant.js';
 
@@ -20,6 +24,35 @@ import { goTarget, sharedResourceName } from './go-target.constant.js';
  * The owner every shape the Go skeleton refuses names: F23's writer, built in M5 (phase 2 plan).
  */
 export const goShapeOwner = 'F23 (M5)';
+
+/**
+ * The owner of what the M5 design re-owns for want of a source (§5): the six `Config/NotYetHonoured`
+ * options of §3.2, among them `x-stainless-nominal` and `x-stainless-go-rename-response-model`.
+ */
+export const goPhase3Owner = 'phase 3, re-check on new evidence';
+
+/**
+ * Builds one shape the Go writer refuses (`Unsupported/NotYetWritten`), the one builder every Go
+ * refusal goes through (M5b task 460, as the Python writer's `toNotYetWrittenShape` since task 417).
+ *
+ * @param description - what it is, naming its subject.
+ * @param specPointer - its spec node, or `null`.
+ * @param configKeyPath - the config key that makes it, or `null`.
+ * @param owner - who writes it: F23's M5 writer unless the design re-owns it.
+ * @returns the shape.
+ */
+export const toGoNotYetWrittenShape = (
+  description: string,
+  specPointer: string | null,
+  configKeyPath: string | null,
+  owner: string = goShapeOwner,
+): IUnwritableShape => ({
+  kind: UnwritableShapeKind.notYetWritten,
+  specPointer,
+  configKeyPath,
+  owner,
+  description,
+});
 
 /**
  * The HTTP verbs the skeleton writes, through `http.Method<Verb>` (H:image.go:53@8dd4897); the rest

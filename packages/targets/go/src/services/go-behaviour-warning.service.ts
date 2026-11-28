@@ -17,6 +17,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import {
   goShapeOwner,
   listBodyFields,
+  listParamsFields,
   listRequestProperties,
   listResponseProperties,
   listWrittenMethods,
@@ -33,7 +34,7 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
 /**
  * Lists the client behaviours the SDK model asks for that the Go skeleton does not write yet, each
  * as an `Unsupported/BehaviourNotWritten` Warning, so none is dropped silently (P1) while the SDK is
- * still built; and, on v1, the `Go/NameNotAllowed` findings (`listNameNotes`).
+ * still built; and the `Go/NameNotAllowed` findings (`listNameNotes`).
  *
  * @remarks
  * Each is a behaviour of a request the SDK sends, not part of its API: an option's transport,
@@ -65,21 +66,21 @@ export class GoBehaviourWarningService {
   }
 
   /**
-   * Lists the `Go/NameNotAllowed` findings of a v1 SDK: one per string enum it would write with a
-   * value no pin names (`V1TypeService.findNameNote`), whose shape the shape finder refuses beside
-   * it (Go plan correction 5). The enums are each written model's own and its properties', then
-   * each written method's body fields'.
+   * Lists the `Go/NameNotAllowed` findings: one per string enum the SDK would write with a value no
+   * pin names (`V1TypeService.findNameNote`), whose shape the shape finder refuses beside it (Go
+   * plan correction 5), on both surfaces (task 460; v2's are 450-N's refused TTL values). The enums
+   * are each written model's own and its properties', then each written method's fields': its body
+   * fields on v1, its params struct's fields on v2. An inline enum is `<Owner><Field>` on both
+   * surfaces (`V1TypeService.toInlineTypeName`, `ParamTypeService`).
    *
    * @param model - the SDK model.
-   * @returns the findings; none on v2, which refuses such a value as a shape alone.
+   * @returns the findings.
    * @throws TargetConfigurationException (`Go/ConflictingSurfaceOptions`) when `code_style` and
    *   `enable_v2` name different surfaces.
    */
   listNameNotes(model: ISdkModel): ITargetWarning[] {
     const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
-    if (surface !== GoSurface.v1) {
-      return [];
-    }
+    const listFields = surface === GoSurface.v1 ? listBodyFields : listParamsFields;
     const context: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
     const bodyUses = listWrittenResources(model.resources).flatMap((resource) =>
       listWrittenMethods(resource.methods).flatMap((method) => {
@@ -88,7 +89,7 @@ export class GoBehaviourWarningService {
           method.name,
           context.namingContext,
         );
-        return listBodyFields(method).flatMap(({ type, name, specPointer }) =>
+        return listFields(method).flatMap(({ type, name, specPointer }) =>
           this.toEnumUses(
             type,
             this.parts.v1TypeService.toInlineTypeName(owner, name, context),

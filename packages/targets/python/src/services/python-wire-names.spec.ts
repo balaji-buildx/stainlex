@@ -92,6 +92,7 @@ function writeParamsLines(model: ISdkModel, name: string): string[] {
     method,
     ['types'],
     modelFileService.mapModelsByName(model),
+    model.casing,
   );
   return listTrimmedLines(module.content);
 }

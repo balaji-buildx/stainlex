@@ -269,28 +269,35 @@ export class CheckCommandRunnerService {
   }
 
   /**
-   * Finds a package, or a file inside one, in stainlex's own installation by walking the
-   * `node_modules` directories above this file: a check's toolchain (ruling G42).
+   * Finds a package, or a file inside one, in the toolchain's `node_modules` directory when it
+   * names one (`IToolchain.resolveModulesDirectory`), then in
+   * stainlex's own installation by walking the `node_modules` directories above this file: a
+   * check's toolchain (ruling G42; the directory, M6 task 596).
    *
    * @param target - the target whose check needs it, for the exception message.
    * @param specifier - a package (`ts-jest`, `@types/node`) or a path inside one, such as the bin
    *   `typescript/bin/tsc`.
    * @returns its absolute path.
-   * @throws CheckCommandUnavailableException when it is not installed with stainlex.
+   * @throws CheckCommandUnavailableException when it is in neither place.
    * @remarks
    * Not `require.resolve` on the specifier itself: a package's `exports` map may hide a bin path
    * (`jest/bin/jest.js` is exported only as `jest/bin/jest`), a bin is a file to run, not a module
    * to import, and a type package has no entry point at all.
    */
   resolveInstalledPath(target: string, specifier: string): string {
-    const searchDirectories = this.nodeRequire.resolve.paths(specifier) ?? [];
+    const modulesDirectory = this.toolchain.resolveModulesDirectory?.() ?? null;
+    const searchDirectories = [
+      ...(modulesDirectory === null ? [] : [modulesDirectory]),
+      ...(this.nodeRequire.resolve.paths(specifier) ?? []),
+    ];
     const found = searchDirectories
       .map((directory) => join(directory, specifier))
       .find((candidate) => existsSync(candidate));
     if (found === undefined) {
+      const toolchainDirectoryNote = modulesDirectory === null ? '' : ` nor in ${modulesDirectory}`;
       throw new CheckCommandUnavailableException(
         target,
-        `${specifier} is not installed with stainlex`,
+        `${specifier} is not installed with stainlex${toolchainDirectoryNote}`,
       );
     }
     return found;

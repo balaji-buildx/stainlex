@@ -6,19 +6,34 @@
 // the same one the tests use, so no package has to be built first.
 //
 // The files a package reads from its own `import.meta.url` (target runtimes, conformance templates,
-// scenarios, fixtures) and a dependency's side assets (Ruff's WebAssembly binary) are shipped beside
-// the bundle; see `ship-assets.mjs`. A missing side asset fails the build.
+// scenarios, fixtures), a dependency's side assets (Ruff's and web-tree-sitter's WebAssembly) and the
+// AST merge's grammar files are shipped beside the bundle; see `ship-assets.mjs`. A missing side asset
+// fails the build. The check toolchain's npm project, `dist/check-toolchain/` (`package.json` and a
+// `package-lock.json` derived from `pnpm-lock.yaml`), is what the action installs with `npm ci` when a
+// runner names no toolchain (M6 task 596).
 //
 // Usage: node tools/bundle-action.mjs [--out <dir>]   (from apps/action; `pnpm build` runs it)
 //   --out  where to write (default: apps/action/dist)
 
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { build } from 'esbuild';
 
-import { copySideAssets, copyWorkspaceAssets, createAssetTreePlugin } from './ship-assets.mjs';
+import {
+  checkToolchainLockfileName,
+  checkToolchainManifestName,
+  checkToolchainProjectDirectoryName,
+} from '../src/constants/check-toolchain.constant.ts';
+import { buildToolchainProject } from './toolchain-lockfile.mjs';
+import {
+  copyGrammarFiles,
+  copySideAssets,
+  copyWorkspaceAssets,
+  createAssetTreePlugin,
+} from './ship-assets.mjs';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
@@ -54,3 +69,15 @@ const { metafile } = await build({
 
 await copySideAssets(packageRoot, outDirectory, Object.keys(metafile.inputs));
 await copyWorkspaceAssets(repositoryRoot, outDirectory);
+await copyGrammarFiles(repositoryRoot, outDirectory);
+const toolchainProject = buildToolchainProject(repositoryRoot);
+const toolchainDirectory = resolve(outDirectory, checkToolchainProjectDirectoryName);
+await mkdir(toolchainDirectory, { recursive: true });
+await writeFile(
+  resolve(toolchainDirectory, checkToolchainManifestName),
+  `${JSON.stringify(toolchainProject.packageJson, null, 2)}\n`,
+);
+await writeFile(
+  resolve(toolchainDirectory, checkToolchainLockfileName),
+  `${JSON.stringify(toolchainProject.packageLock, null, 2)}\n`,
+);

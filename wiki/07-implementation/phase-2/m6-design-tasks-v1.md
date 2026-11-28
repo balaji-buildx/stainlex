@@ -44,6 +44,8 @@ The codes M6 adds (design §3.3). Tasks 530 and 550 add each to [F4](../../02-sp
 | `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited message block, so the computed message is used | F40 |
 | `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off, so `stainlex init` drafted the config | F40 |
 
+**Dated 2026-11-28 (task 598).** [F4](../../02-spec/f04-diagnostics.md) is the catalogue of record; this table is the plan's list and is left as written. Codes added to F4 during M6b that it does not list: `Breaking/DetectionNotRun`, `Repo/MergeVetFailed`, `Repo/MergeVetInconclusive`, `Repo/MergeVetAlreadyFailing`, `Repo/IntegratedBranchStarted`, `Repo/ConflictPrCloseDeferred`, `Repo/IntegratedBranchHeldBack`, `Repo/ConfigBranchRecordUnreadable`, `Release/ExtraFileNotUpdated`, `Release/TitleVersionBelowComputed`, `Release/ExtraFileMissing`, `Release/ComputedVersionMarkerMissing`, `Release/ExtraFileNotListed`, `Release/HeadBranchMoved`, `Release/PlannedFromCommitMissing`, `Release/PlannedFromCommitUnreachable`, `Release/ReleaseBranchDiverged`, `Action/InputNotUsed`, `Action/SyncBranchStale`, `Action/ArtefactPackFailed`, `Action/PushMergesRefused`, `Action/PreviewCommentNotPosted`, and `Toolchain/VersionMismatch`. `Repo/ResolutionReplayed` is in this table but has no F4 row and is never raised: automatic replay was descoped to phase 3 (ON-59).
+
 - **Reused, not duplicated:**
   - `TypeScript/PublishingWithoutOIDC` and `Python/PublishingWithoutOIDC` (Stainless's own);
   - `Config/NotYetHonoured`;
