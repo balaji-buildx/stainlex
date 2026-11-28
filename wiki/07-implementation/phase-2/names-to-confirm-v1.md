@@ -334,5 +334,10 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `IPushOptions` (`redoStep`, `isAtomic`) | interface | 623 | none | `pushFastForward`'s options; `isAtomic` sends `--atomic` |
 | `AdoptionRollbackStateService`, `isFinished` | service, field | 623 | none | the rollback's read side; a re-run after the rollback finished on the integrated branch |
 | `adoptionAlreadyReverted` (exit 1); `RevertStatus` (`reverted`, `conflicted`, `nothingToRevert`), `IRevertOutcome` | exception code; enum, interface | 623 | none | N1's change is already gone from the integrated branch; `revertCommit`'s three outcomes |
+| `AdoptionPushService`, `push`; `IAdoptionPush`, `IAdoptionPushRequest`, `IAdoptionPushParts` | service, method, interfaces | 626 | none | `adopt --push`: publishes G1 and N1 from the scratch clone |
+| `adoptionPushRefused` (exit 1), `adoptionPushRemoteMissing` (exit 2) | exception codes | 626 | none | `--push` refusals: an unsuppressed Error or Fatal remains; the adopted repository has no `origin` |
+| the adoption PR's body (title is G1's subject) | wording | 626 | none | the PR from `stainlex/adopt` into the integrated branch |
+| `adoptionPushBranchMoved` (exit 2) | exception code | 626 | none | `--push` refusal: the clone's `generated` is not at G1, or a `stainlex/adopt` in the clone or on the remote is not at N1 |
+| `readPushTarget`, `deleteRemoteBranchAtTip` | repo methods | 626 | none | where `git push <remote>` would push (`get-url --push`, relative path resolved); a plain remote delete guarded by a live read |
 | `sent outside a header`, `a max_retries request default` | refusal reasons | 435 | none | Python client-core refusal texts |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |
