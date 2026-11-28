@@ -8,9 +8,11 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toDriverStreamLines } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
+import { findRawBody, isRawResponse } from '../constants/go-raw-content.constant.js';
 import {
-  listBodyFields,
+  listV1ParamsFields,
   listParamsFields,
   listPathArguments,
   listWrittenMethods,
@@ -39,7 +41,8 @@ const rawJsonAccessors: Readonly<Record<GoSurface, string>> = {
  * reflection: every case is written from the SDK model, as the writer writes the method.
  *
  * @remarks
- * - The arguments are the method's: each path argument, a `string`, then its params struct, the
+ * - The arguments are the method's: each path argument, a `string`, then a raw body, read by
+ *   `readerArg` from a string or a harness file (task 457), then its params struct, the
  *   body fields on v1 and every params field on v2 (`GoServiceRenderer`), each set by its Go field
  *   name. An argument the method does not take is a fault, as is a required one left out.
  * - On v2 a field is decoded straight into its declared type: `param.Opt` reads JSON itself, and an
@@ -75,17 +78,19 @@ export class GoDriverCallService {
     method: IMethodModel,
     context: IGoTypeContext,
   ): string[] {
+    const { namingContext } = context;
     const pathArguments = listPathArguments(method);
+    const rawBody = findRawBody(method, namingContext.surface);
+    const positionalArguments = rawBody === null ? pathArguments : [...pathArguments, rawBody];
     const fields = this.listFields(method, context);
     const streamSwitch = method.streaming?.paramDiscriminator ?? null;
     const wireNames = [
-      ...[...pathArguments, ...fields].map(({ wireName }) => wireName),
+      ...[...positionalArguments, ...fields].map(({ wireName }) => wireName),
       ...(streamSwitch === null ? [] : [streamSwitch]),
     ].map((wireName) => `, "${wireName}"`);
-    const { namingContext } = context;
     const callArguments = [
       'ctx',
-      ...pathArguments.map((_parameter, index) => `arg${index}`),
+      ...positionalArguments.map((_parameter, index) => `arg${index}`),
       ...(fields.length > 0 ? ['body'] : []),
       'opts...',
     ];
@@ -94,8 +99,10 @@ export class GoDriverCallService {
       `\tcase "${resource.name}.${method.name}":`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
       ...argumentFaultLines,
-      ...pathArguments.flatMap((parameter, index) => [
-        `\t\targ${index}, err := requireArg[string](call.Args, "${parameter.wireName}")`,
+      ...positionalArguments.flatMap((parameter, index) => [
+        parameter === rawBody
+          ? `\t\targ${index}, err := readerArg(call.Args, "${parameter.wireName}")`
+          : `\t\targ${index}, err := requireArg[string](call.Args, "${parameter.wireName}")`,
         '\t\tif err != nil {',
         ...argumentFaultLines,
       ]),
@@ -120,15 +127,16 @@ export class GoDriverCallService {
         method,
         context.namingContext,
       );
-      return this.buildStreamLines(
-        method,
-        call,
+      const streamSwitch = method.streaming.paramDiscriminator;
+      return toDriverStreamLines(
+        streamSwitch,
+        this.parts.goStreamingMethodService.toEventTypeName(method, context),
         `${service}.${streamingName}(${callArguments})`,
-        context,
+        streamSwitch === null ? [] : this.buildUnpagedLines(method, call, context),
       );
     }
     if (method.pagination === null) {
-      return this.buildAwaitLines(method, call, context);
+      return this.buildUnpagedLines(method, call, context);
     }
     const autoPagingName = this.parts.paginationSchemeService.toAutoPagingMethodName(
       method,
@@ -143,40 +151,18 @@ export class GoDriverCallService {
   }
 
   /**
-   * A streaming method's prepared call (v2; v1 refuses streaming): `consumeStream` reads each item
-   * of its `<Method>Streaming` stream by the JSON the API sent (`streamResult`). When a param
-   * switches it, the call's switch argument picks the method: `true` the stream, else the awaited
-   * method, which the SDK sends without the switch (`isStreamSwitch`).
+   * An unpaged method's prepared call: its invocation, reporting its result by its kind; for a raw
+   * response (task 457), `rawResponseCall` (`content.go`), which reads the body as text when awaited
+   * and writes it to disk in `downloadToFile` mode.
    */
-  private buildStreamLines(
-    method: IMethodModel,
-    call: string,
-    streamCall: string,
-    context: IGoTypeContext,
-  ): string[] {
-    const eventTypeName = this.parts.goStreamingMethodService.toEventTypeName(method, context);
-    const streamLines = [
-      `\t\treturn &preparedCall{consumeStream: func(ctx context.Context, opts []option.RequestOption, breakAfter int) callOutcome {`,
-      `\t\t\treturn streamResult[sdk.${eventTypeName}](${streamCall}, breakAfter)`,
-      '\t\t}}, nil',
-    ];
-    const streamSwitch = method.streaming?.paramDiscriminator ?? null;
-    if (streamSwitch === null) {
-      return streamLines;
+  private buildUnpagedLines(method: IMethodModel, call: string, context: IGoTypeContext): string[] {
+    if (isRawResponse(method, context.namingContext.surface)) {
+      return [
+        '\t\treturn rawResponseCall(func(ctx context.Context, opts []option.RequestOption) (rawResponse, error) {',
+        `\t\t\treturn ${call}`,
+        '\t\t}), nil',
+      ];
     }
-    return [
-      '\t\tvar isStreamed bool',
-      `\t\tif _, err := decodeArg(call.Args, "${streamSwitch}", false, &isStreamed); err != nil {`,
-      ...argumentFaultLines,
-      '\t\tif isStreamed {',
-      ...streamLines.map((line) => `\t${line}`),
-      '\t\t}',
-      ...this.buildAwaitLines(method, call, context),
-    ];
-  }
-
-  /** The plain prepared call: `await` runs the method and reports its result. */
-  private buildAwaitLines(method: IMethodModel, call: string, context: IGoTypeContext): string[] {
     return [
       `\t\treturn &preparedCall{await: ${invocationHead}`,
       ...this.buildResultLines(method, call, context),
@@ -257,7 +243,7 @@ export class GoDriverCallService {
   /** The params fields the method's struct holds on its surface. */
   private listFields(method: IMethodModel, context: IGoTypeContext): IParameterModel[] {
     return context.namingContext.surface === GoSurface.v1
-      ? listBodyFields(method)
+      ? listV1ParamsFields(method)
       : listParamsFields(method);
   }
 

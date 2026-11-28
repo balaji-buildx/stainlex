@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -27,7 +28,7 @@ import (
 var inputKeys = []string{"serverOrigin", "fixtureHostSuffix", "clientOptions", "calls", "captureLogs"}
 
 // The keys of a call the driver reads; any other is a fault.
-var callKeys = []string{"target", "args", "requestOptions", "mode", "abortAfterMs", "concurrency", "waitMs", "breakAfter"}
+var callKeys = []string{"target", "args", "requestOptions", "mode", "abortAfterMs", "concurrency", "waitMs", "readBytes", "breakAfter"}
 
 // The client helpers an undocumented call names by its verb (F18 contract 3), by HTTP method.
 var verbMethods = map[string]string{"get": http.MethodGet, "post": http.MethodPost, "put": http.MethodPut, "patch": http.MethodPatch, "delete": http.MethodDelete}
@@ -47,6 +48,7 @@ type driverCall struct {
 	AbortAfterMs   int64                      `json:"abortAfterMs"`
 	Concurrency    int                        `json:"concurrency"`
 	WaitMs         int64                      `json:"waitMs"`
+	ReadBytes      *int64                     `json:"readBytes"`
 	BreakAfter     int                        `json:"breakAfter"`
 }
 
@@ -88,13 +90,15 @@ type invocation func(ctx context.Context, opts []option.RequestOption) callOutco
 // stream ends, or until breakAfter of them when it is not zero.
 type streamInvocation func(ctx context.Context, opts []option.RequestOption, breakAfter int) callOutcome
 
-// preparedCall is a call whose arguments are read: how it runs awaited, and, for a paginated
-// method, how it walks its pages and iterates every item; nil for a method that is not paginated.
-// A call to a streaming method has consumeStream instead, and no await when it streams only.
+// preparedCall is a call whose arguments are read: how it runs awaited; for a paginated method,
+// how it walks its pages and iterates every item; for a raw response, how it is written to disk;
+// for a streaming method, how its items are read, with no await when it streams only. Each is nil
+// for a method it does not apply to.
 type preparedCall struct {
 	await         invocation
 	pages         invocation
 	iterateAll    invocation
+	download      func(ctx context.Context, opts []option.RequestOption, readBytes *int64) callOutcome
 	consumeStream streamInvocation
 }
 
@@ -153,6 +157,7 @@ func run(inputPath string) (*driverReport, error) {
 	if err != nil {
 		return nil, err
 	}
+	runDirectory = filepath.Dir(inputPath)
 	var input driverInput
 	if err := json.Unmarshal(text, &input); err != nil {
 		return nil, err
@@ -252,8 +257,7 @@ func verbCall(client *sdkClient, method string, call driverCall) (*preparedCall,
 }
 
 // runMode makes the call as its mode says. The pages and iterateAll modes need a paginated method,
-// consumeStream a streaming one; downloadToFile needs a binary method, which the Go writer does not
-// write yet.
+// downloadToFile a raw response, consumeStream a streaming one.
 func runMode(ctx context.Context, call driverCall, prepared *preparedCall, opts []option.RequestOption) callOutcome {
 	if call.Mode == "consumeStream" {
 		return runStreamMode(ctx, call, prepared, opts)
@@ -277,6 +281,8 @@ func runMode(ctx context.Context, call driverCall, prepared *preparedCall, opts 
 		return invoke(abortable, opts)
 	case "pages", "iterateAll":
 		return runPagedMode(ctx, call, prepared, opts)
+	case "downloadToFile":
+		return runDownload(ctx, call, prepared, opts)
 	default:
 		return callOutcome{fault: "the Go driver does not run the " + call.Mode + " mode"}
 	}

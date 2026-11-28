@@ -175,8 +175,8 @@ export const listBodyFields = (method: IMethodModel): IParameterModel[] =>
 
 /**
  * A method's query fields: its query parameters the SDK does not fill itself and Go does not
- * exclude. v2 writes them into the params struct (task 449); v1 refuses them. A query constant the
- * SDK fills is refused on v2 (`ParamTypeService`), as no pin shows one.
+ * exclude. v2 writes them into the params struct (task 449), and so does v1 (task 457). A query
+ * constant the SDK fills is refused on v2 (`ParamTypeService`), as no pin shows one.
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -190,9 +190,23 @@ export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
+ * The fields of a v1 method's params struct: its JSON body fields, else its query fields
+ * (O:arrivalanddeparture.go:756-789@f279718). A method with both is refused, as no v1 pin shows
+ * one.
+ *
+ * @param method - a written method.
+ * @returns the fields.
+ */
+export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => {
+  const bodyFields = listBodyFields(method);
+  return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
+};
+
+/**
  * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
  * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
- * (A:message.go:6613-6614@80df704), so it is a field, never dropped.
+ * (A:message.go:6613-6614@80df704), so it is a field, never dropped. A positional body, the whole
+ * body as one argument (`findRawBody`), is not a field.
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -201,6 +215,7 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   method.parameters.filter(
     (parameter) =>
       parameter.location === ParameterLocation.body &&
+      !parameter.isPositional &&
       !parameter.excludedTargets.includes(goTarget) &&
       !isStreamSwitch(method, parameter),
   );

@@ -127,11 +127,23 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       'conformance/go.mod',
       'conformance/main.go',
       'conformance/support.go',
+      'conformance/content.go',
       'conformance/calls.go',
     ]);
     expect(readDriverFile(files, 'conformance/go.mod')).toBe(
       'module stainlex.invalid/conformance\n\ngo 1.22\n\nrequire conformance.invalid/acme-go v0.0.0\n\nreplace conformance.invalid/acme-go => ../sdk-go\n',
     );
+  });
+
+  it('keeps content.go the same on both surfaces, naming only the option package (task 457)', () => {
+    const path = 'conformance/content.go';
+    const v1Content = readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v1)), path);
+
+    expect(v1Content).toBe(
+      readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), path),
+    );
+    expect(v1Content).toContain('\t"conformance.invalid/acme-go/option"\n');
+    expect(v1Content).not.toContain('stainlex.invalid');
   });
 
   it.each(['main.go', 'support.go'])(

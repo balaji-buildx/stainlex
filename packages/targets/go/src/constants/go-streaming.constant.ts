@@ -43,3 +43,42 @@ export const goJsonLinesHandlersSlot = 'jsonl-line-handlers';
  */
 export const isStreamOnly = ({ streaming }: IMethodModel): boolean =>
   streaming !== null && streaming.paramDiscriminator === null;
+
+/**
+ * Writes a streaming method's case return in the conformance driver's `calls.go` (v2; v1 refuses
+ * streaming): `consumeStream` reads each item of its `<Method>Streaming` stream by the JSON the API
+ * sent (`streamResult`). When a param switches it, the call's switch argument picks the method:
+ * `true` the stream, else the awaited method, which the SDK sends without the switch
+ * (`isStreamSwitch`).
+ *
+ * @param streamSwitch - the method's `param_discriminator`, or `null` when it always streams.
+ * @param eventTypeName - the event's Go type, named in package `sdk`.
+ * @param streamCall - the call of `<Method>Streaming`.
+ * @param awaitLines - the awaited method's return, used only when a param switches it.
+ * @returns the lines.
+ */
+export const toDriverStreamLines = (
+  streamSwitch: string | null,
+  eventTypeName: string,
+  streamCall: string,
+  awaitLines: readonly string[],
+): string[] => {
+  const streamLines = [
+    '\t\treturn &preparedCall{consumeStream: func(ctx context.Context, opts []option.RequestOption, breakAfter int) callOutcome {',
+    `\t\t\treturn streamResult[sdk.${eventTypeName}](${streamCall}, breakAfter)`,
+    '\t\t}}, nil',
+  ];
+  if (streamSwitch === null) {
+    return streamLines;
+  }
+  return [
+    '\t\tvar isStreamed bool',
+    `\t\tif _, err := decodeArg(call.Args, ${JSON.stringify(streamSwitch)}, false, &isStreamed); err != nil {`,
+    '\t\t\treturn nil, err',
+    '\t\t}',
+    '\t\tif isStreamed {',
+    ...streamLines.map((line) => `\t${line}`),
+    '\t\t}',
+    ...awaitLines,
+  ];
+};

@@ -285,4 +285,26 @@ describe('the v2 client (M5b task 451)', () => {
 
     expect(goWriter.inspect(model).shapes).toEqual([]);
   });
+
+  it.each([
+    ['', 'true'],
+    [', escape_html_in_json: true', 'true'],
+    [', escape_html_in_json: false', 'false'],
+  ])(
+    'writes escape_html_in_json%s as the fallback JSON encoder SetEscapeHTML(%s), on v2 and v1 (M5b task 457)',
+    async (option, escaped) => {
+      for (const surfaceOption of [', enable_v2: true', '']) {
+        const config = notesConfig.replace(', enable_v2: true', `${surfaceOption}${option}`);
+        const model = await buildNotesModel(root, config);
+        const requestConfig = (await goWriter.write(model, context)).find(
+          ({ path }) => path === 'internal/requestconfig/requestconfig.go',
+        )?.content;
+
+        expect(goWriter.inspect(model).shapes).toEqual([]);
+        expect(requestConfig).toContain(
+          `encoder := json.NewEncoder(buffer)\n\t\tencoder.SetEscapeHTML(${escaped})\n`,
+        );
+      }
+    },
+  );
 });

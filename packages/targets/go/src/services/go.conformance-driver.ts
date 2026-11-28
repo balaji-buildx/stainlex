@@ -30,7 +30,7 @@ import type { IGoEnvironmentFile } from '../interfaces/i-go-environment-file.js'
 const templateDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
 
 /** The driver templates, the same for every SDK and surface: the entry point, then its helpers. */
-const templateNames: readonly string[] = ['main.go', 'support.go'];
+const templateNames: readonly string[] = ['main.go', 'support.go', 'content.go'];
 
 /** The repository root, from `src/services/` or `dist/services/`: where the seed files and the module cache are. */
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -40,22 +40,22 @@ const lineBreakPattern = /\r\n?/g;
 
 /**
  * The Go target's conformance driver (F20; M4 task 326, M5 task 461): a Go program generated from
- * the SDK model for each fixture and surface, `main.go` with `support.go` and `calls.go`, compiled once per fixture
+ * the SDK model for each fixture and surface, `main.go` with `support.go`, `content.go` and `calls.go`, compiled once per fixture
  * build and run per scenario as a built binary (controller ruling ON-11, `ToolchainKind.builtBinary`).
  *
  * @remarks
- * - Each fixture is built twice, `v1` and `v2` (`goConformanceBuildVariants`); `main.go` and
- *   `support.go` are the same for both, and `calls.go` (`GoDriverFileService`) holds what differs.
+ * - Each fixture is built twice, `v1` and `v2` (`goConformanceBuildVariants`); `main.go`,
+ *   `support.go` and `content.go` are the same for both, and `calls.go` (`GoDriverFileService`) holds what differs.
  * - The driver module requires the SDK and replaces it with `../sdk-go` (its `sdkDirectoryName`).
  *   The compile is offline, with the variables of `tools/seeds/go-environment.json` (the
  *   repo-local `GOMODCACHE`, its `file://` `GOPROXY`, `GOSUMDB=off`, `GOFLAGS=-mod=mod` and
  *   `GOWORK=off`), and on the `GOTOOLCHAIN` the module is given, `local` by default (task 402's `env`).
- * - It runs the `await`, `withResponse`, `concurrent` and `abortAfterMs` modes. `pages` and
- *   `iterateAll` need a paginated method (task 452) and `consumeStream` a streaming one, read with
- *   `Next` and `Current` and closed, after `breakAfter` items when given (task 456); either mode on
- *   another method is a fault naming it. `downloadToFile` needs a binary method, which the Go writer
- *   does not write yet, so it is a fault naming the mode. Any unknown input key, argument or option
- *   is a fault too, never silently ignored.
+ * - It runs the `await`, `withResponse`, `concurrent` and `abortAfterMs` modes; `pages` and
+ *   `iterateAll` on a paginated method (task 452); `downloadToFile` on a raw response (task 457),
+ *   writing `download.bin` in the run's folder; `consumeStream` on a streaming method, read with
+ *   `Next` and `Current` and closed, after `breakAfter` items when given (task 456). Each mode on
+ *   another method is a fault naming it. Any unknown input key, argument or option is a fault too,
+ *   never silently ignored.
  */
 export class GoConformanceDriver implements IConformanceDriver {
   readonly target = goTarget;
