@@ -291,7 +291,7 @@ describe('raw request bodies and raw responses on v2, and the indices query form
     },
   );
 
-  it('writes uploads-repeat as uploads: multipart_settings changes no written shape, since every multipart list is refused', async () => {
+  it('writes the raw-content methods of uploads-repeat as those of uploads', async () => {
     const uploads = await buildUploadsModel('sdk-uploads', (config) =>
       selectRawContent(config, true),
     );
@@ -326,6 +326,76 @@ describe('raw request bodies and raw responses on v2, and the indices query form
       expect.stringContaining('raw body body'),
     );
   });
+
+  it.each([
+    [
+      'v1',
+      false,
+      [
+        'method files.upload: body parameter file',
+        'method files.upload: body parameter purpose',
+        'method files.upload: body parameter tags',
+        'method files.upload: body parameter meta',
+        'method files.download: its response',
+        'method files.put_raw: a named whole body',
+        'method files.put_raw: body parameter body',
+        'method files.put_note: a named whole body',
+        'method files.put_note: body parameter body',
+        'method files.summary: its response',
+        'method forms.submit: body parameter purpose',
+        'method forms.submit: body parameter tags',
+      ],
+    ],
+    [
+      'v2',
+      true,
+      [
+        'method files.upload: body parameter file',
+        'method files.upload: body parameter tags',
+        'method files.upload: body parameter meta',
+        'method forms.submit: body parameter purpose',
+        'method forms.submit: body parameter tags',
+      ],
+    ],
+  ])(
+    'refuses the same shapes of the whole uploads and uploads-repeat fixtures on %s: an optional single file, a multipart list and inline object, a form-encoded body',
+    async (surface, isV2, refused) => {
+      const addGoTarget = (config: string): string =>
+        config.replace(/^targets:\n.*$/ms, `targets:\n${goTarget(isV2)}`);
+      const uploads = await buildUploadsModel(`whole-uploads-${surface}`, addGoTarget);
+      const repeat = await buildUploadsModel(
+        `whole-uploads-repeat-${surface}`,
+        addGoTarget,
+        'uploads-repeat',
+      );
+      const describeShapes = (model: ISdkModel): string[] =>
+        goWriter.inspect(model).shapes.map(({ description }) => description);
+
+      expect(describeShapes(uploads.model)).toEqual(refused);
+      expect(describeShapes(repeat.model)).toEqual(describeShapes(uploads.model));
+    },
+  );
+
+  it.each([false, true])(
+    'refuses a JSON-encoded multipart part (enable_v2 %s): no pin shows one',
+    async (isV2) => {
+      const { model } = await buildUploadsModel(
+        `json-part-${String(isV2)}`,
+        (config) => config.replace(/^targets:\n.*$/ms, `targets:\n${goTarget(isV2)}`),
+        'uploads',
+        (spec) =>
+          spec.replace(
+            '          multipart/form-data:\n',
+            '          multipart/form-data:\n            encoding: { meta: { contentType: application/json } }\n',
+          ),
+      );
+
+      expect(model.resources[0]?.methods[0]?.jsonEncodedParts).toEqual(['meta']);
+      expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toContain(
+        'method files.upload: JSON-encoded multipart parts',
+      );
+    },
+  );
 
   it('refuses every raw-content shape on v1, which no v1 pin shows', async () => {
     const { model } = await buildUploadsModel('sdk-v1', (config) =>

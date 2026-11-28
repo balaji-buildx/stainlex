@@ -52,6 +52,11 @@ Task 457 writes uploads, query and path shapes where a pin shows them, and refus
   query field, a query field the SDK sends a default for, a soft-required one, and a query beside a JSON body.
 - **On v2:** a raw body beside params fields; a query list, struct or `date-time` (no v2 pin); an optional single
   file, a multipart list and an inline object in a multipart body (as before).
+  - A list of files **is** pinned on v2 (`Files []io.Reader`, optional, `format:"binary"`; A betaskill.go:298,
+    betaskillversion.go:310), and A's `apiform` sends a multipart list by the array format (A
+    internal/apiform/encoder.go:183-205, 402-415). It is pinned but not written yet. Until a multipart list is
+    written, `multipart_settings.array_format` changes no Go output; once one is, it becomes live. A list of
+    strings in a multipart body (the uploads fixtures' `tags`) stays unpinned.
 - **JSON-encoded multipart parts** on both surfaces: no pin's params struct declares one.
 - **The `indices` array format on v2**, as `query_settings.array_format`, because the runtime would panic.
 - **NDJSON request bodies** and **path-parameter escaping** (design §5): a named whole body that is not a raw body
