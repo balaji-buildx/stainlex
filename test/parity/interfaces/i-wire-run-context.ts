@@ -1,4 +1,4 @@
-import type { RecordingProxy } from '../recording-proxy.js';
+import type { RecordingProxy } from '@stainlex/migrate';
 import type { IGeneratedSdkModule } from './i-generated-sdk-module.js';
 
 /**

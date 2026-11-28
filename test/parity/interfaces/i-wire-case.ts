@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { ParityCaseKind } from '../enums/parity-case-kind.enum.js';
 import type { WireAspect } from '../enums/wire-aspect.enum.js';
 import type { IGeneratedClient } from './i-generated-client.js';
-import type { IInjectedResponse } from './i-injected-response.js';
+import type { IInjectedResponse } from '@stainlex/migrate';
 import type { IParityCaseBase } from './i-parity-case-base.js';
 import type { IWireClientSetup } from './i-wire-client-setup.js';
 

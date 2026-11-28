@@ -23,6 +23,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:packages/diagnostics
+      '@stainlex/migrate':
+        specifier: workspace:*
+        version: link:packages/migrate
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
@@ -324,6 +327,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/mock-server':
+        specifier: workspace:*
+        version: link:../mock-server
       '@stainlex/release':
         specifier: workspace:*
         version: link:../release

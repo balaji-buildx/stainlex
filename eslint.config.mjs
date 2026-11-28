@@ -310,6 +310,14 @@ export default tseslint.config(
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
   },
 
+  // The wire recording specs' process runner stands in for core's ChildProcessService in the same way
+  // (migrate cannot import core), and their venv set-up hands uv the process environment as the
+  // Python process specs do.
+  {
+    files: ['packages/migrate/src/services/wire-recording.spec-support.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
   // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and
   // follow the shape of Stainless's published SDKs, so renaming `ClientOptions` to `IClientOptions`
   // or splitting `core/` to meet a file cap would break a public surface. Correctness stays on:

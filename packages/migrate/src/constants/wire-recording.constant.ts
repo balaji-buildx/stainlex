@@ -1,0 +1,54 @@
+import { type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
+
+/**
+ * The variable a Stainless-generated SDK's tests read their mock server's origin from. Every pinned
+ * baseline reads it: anthropic-sdk-python 0.90.0 (`tests/api_resources/test_completions.py:14`),
+ * anthropic-sdk-go 1.31.0 (`betafile_test.go:22`) and hypeman-go 0.21.0 (`build_test.go:21`).
+ */
+export const wireBaseUrlVariable = 'TEST_API_BASE_URL';
+
+/**
+ * Python's wire run: the baseline's pytest suite, as its `scripts/test` runs it, with xdist kept in
+ * one process (`-n 0`, which overrides the pinned `addopts = "--tb=short -n auto"`) so requests
+ * arrive in one order every run, and no cache written into the tree. `command` is not read for a
+ * non-node toolchain; the arguments run on the `python` toolchain.
+ */
+export const pythonWireCommands: readonly IToolCommand[] = [
+  {
+    command: 'pytest',
+    toolchain: ToolchainKind.python,
+    args: ['-m', 'pytest', '-n', '0', '-p', 'no:cacheprovider'],
+  },
+];
+
+/**
+ * Go's wire run: `go test ./...`, as the baseline's `scripts/test` runs it, never served from the
+ * test cache (`-count=1`, or the second run sends nothing) and one package and one test at a time
+ * (`-p 1 -parallel 1`), so requests arrive in one order every run.
+ */
+export const goWireCommands: readonly IToolCommand[] = [
+  {
+    command: 'go',
+    toolchain: ToolchainKind.go,
+    args: ['test', '-count=1', '-p', '1', '-parallel', '1', './...'],
+  },
+];
+
+/**
+ * The headers output parity §5 compares by presence only: the package version and the runtime
+ * version, which both baselines send (anthropic-sdk-python 0.90.0 `_base_client.py:2202-2206`,
+ * anthropic-sdk-go 1.31.0 `internal/requestconfig/requestconfig.go:72-76`).
+ */
+export const presenceOnlyWireHeaders: readonly string[] = [
+  'x-stainless-package-version',
+  'x-stainless-runtime-version',
+];
+
+/** What stands in for a presence-only header's value. */
+export const presentWireValue = '<present>';
+
+/** A generated UUID, which output parity §5 compares by format: what stands in for each one. */
+export const uuidWireValue = '<uuid>';
+
+/** A UUID in its canonical 8-4-4-4-12 hexadecimal form. */
+export const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
