@@ -26,10 +26,22 @@ export const supportedReleaseTypes: readonly string[] = ['python', 'node', 'go']
 export const supportedVersioning = 'prerelease';
 
 /** The one `type` of an object `extra-files` entry observed (`isaacus-typescript`, `:67-71@3c85fd3`). */
-export const jsonExtraFileType = 'json';
+export const jsonExtraFileType = 'json' as const;
 
 /** The one `jsonpath` observed for a `json` `extra-files` entry. */
-export const versionJsonPath = '$.version';
+export const versionJsonPath = '$.version' as const;
+
+/** The `type` of an object `extra-files` entry for `pyproject.toml` (task 597-P, UNCONFIRMED against release-please's unpinned `GenericToml`). */
+export const tomlExtraFileType = 'toml' as const;
+
+/** The one `jsonpath` supported for a `toml` entry: the `[project]` table's `version`. */
+export const tomlVersionPath = '$.project.version' as const;
+
+/** The line that opens the `[project]` table, with an optional trailing comment. */
+export const projectTablePattern = /^\s*\[project\]\s*(?:#.*)?$/;
+
+/** A `version = "…"` line: the text up to the opening quote, then the value. */
+export const tomlVersionLinePattern = /^(?<before>\s*version\s*=\s*")(?<value>[^"]*)"/;
 
 /**
  * The extensions release-please treats as structured files when an `extra-files` entry is a bare

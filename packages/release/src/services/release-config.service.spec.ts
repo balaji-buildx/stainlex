@@ -48,8 +48,13 @@ const refusals: readonly IRefusal[] = [
   },
   {
     name: 'an unobserved object type',
-    change: { 'extra-files': [{ type: 'toml', path: 'a.toml', jsonpath: '$.version' }] },
+    change: { 'extra-files': [{ type: 'yaml', path: 'a.yaml', jsonpath: '$.version' }] },
     field: 'extra-files[0].type',
+  },
+  {
+    name: 'a toml jsonpath other than the project version',
+    change: { 'extra-files': [{ type: 'toml', path: 'a.toml', jsonpath: '$.version' }] },
+    field: 'extra-files[0].jsonpath',
   },
   {
     name: 'an unobserved jsonpath',
@@ -137,6 +142,20 @@ describe('ReleaseConfigService', () => {
     });
   });
 
+  it("reads and writes the toml extra-files object for pyproject.toml's project version", () => {
+    const text = changedKnockConfig({
+      'extra-files': [{ type: 'toml', path: 'pyproject.toml', jsonpath: '$.project.version' }],
+    });
+
+    const config = service.read(text, file, collector);
+
+    expect(collector.list()).toEqual([]);
+    expect(config.extraFiles).toEqual([
+      { type: 'toml', path: 'pyproject.toml', jsonpath: '$.project.version' },
+    ]);
+    expect(service.write(config)).toBe(text);
+  });
+
   it('raises Release/UnsupportedOption (Error), naming the field, for an extra field', () => {
     service.read(changedKnockConfig({ reviewers: ['someone'] }), file, collector);
 
@@ -158,10 +177,10 @@ describe('ReleaseConfigService', () => {
 
   it('locates a nested refusal at its key, one-based', () => {
     const edited = changedKnockConfig({
-      'extra-files': [{ type: 'toml', path: 'a', jsonpath: '$.version' }],
+      'extra-files': [{ type: 'yaml', path: 'a', jsonpath: '$.version' }],
     });
     const lines = edited.split('\n');
-    const index = lines.findIndex((candidate) => candidate.includes('"toml"'));
+    const index = lines.findIndex((candidate) => candidate.includes('"yaml"'));
     service.read(edited, file, collector);
 
     expect(collector.list()[0]?.location.config).toEqual({

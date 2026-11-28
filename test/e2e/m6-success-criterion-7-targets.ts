@@ -46,9 +46,9 @@ async function publishToNpmFake(request: IC7PublishRequest): Promise<IC7Publicat
 
 /**
  * Builds the released Python tree with `uv` and uploads it to the fake PyPI index. UNCONFIRMED and
- * unrun: the Python writer's `releaseState` is `preview`, so the case is skipped. `pyproject.toml`'s
- * version is not a JSON file, so the release PR does not bump it yet (`ExtraFilesUpdaterService`
- * takes JSON or marked lines), and this case will fail at the version check until that is settled.
+ * unrun: the Python writer's `releaseState` is `preview`, so the case is skipped. The release PR bumps
+ * `pyproject.toml`'s `[project] version` through the `toml` extra file (task 597-P), so the version
+ * check reads the released tree's bumped version once the writer ships.
  */
 async function publishToPypiFake(request: IC7PublishRequest): Promise<IC7Publication> {
   const index = await startFakePypiIndex();
@@ -100,6 +100,13 @@ async function publishToGoProxyFake(request: IC7PublishRequest): Promise<IC7Publ
 /** The package.json file the release PR bumps for the TypeScript target. */
 const packageJsonExtraFile = { type: 'json', path: 'package.json', jsonpath: '$.version' } as const;
 
+/** The pyproject.toml file the release PR bumps for the Python target (task 597-P). */
+const pyprojectExtraFile = {
+  type: 'toml',
+  path: 'pyproject.toml',
+  jsonpath: '$.project.version',
+} as const;
+
 /** The targets of the success criterion 7 flow; Python and Go run once their writers ship. */
 export const criterionTargets: readonly IC7Target[] = [
   {
@@ -113,7 +120,7 @@ export const criterionTargets: readonly IC7Target[] = [
     target: 'python',
     targetConfig: `{ package_name: acme, ${productionRepo}, publish: { pypi: true } }`,
     releaseType: 'python',
-    extraFiles: [],
+    extraFiles: [pyprojectExtraFile],
     publish: publishToPypiFake,
   },
   {
