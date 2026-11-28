@@ -18,4 +18,15 @@ export interface IToolchain {
    *   is the program, run directly.
    */
   resolve(kind: ToolchainKind): string;
+
+  /**
+   * Names the `node_modules` directory that holds the Node packages a check runs on (`typescript`,
+   * `jest`, `ts-jest`, the `@types` packages and Prism) when they are not installed beside stainlex:
+   * the action on a CI runner, whose workflow installs them (M6 task 596). It is searched before
+   * stainlex's own installation. Optional, so a test double that never runs a Node check need not
+   * answer.
+   *
+   * @returns the absolute directory, or `null` when none is named.
+   */
+  resolveModulesDirectory?(): string | null;
 }

@@ -77,6 +77,8 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
  * @param targetParts - the version and the spec pointer service.
  * @param childProcessService - runs every check command, so `stop` can kill them.
  * @returns the check runner, which the conformance run also uses, and the target build service.
+ *   The check runner and the mock server both search the `node_modules` directory
+ *   `STAINLEX_TOOLCHAIN_NODE_MODULES` names first (M6 task 596).
  */
 export function createTargetBuildWiring(
   writers: readonly ITargetWriter[],
@@ -84,10 +86,11 @@ export function createTargetBuildWiring(
   targetParts: ITargetBuildWiringInputs,
   childProcessService: ChildProcessService,
 ): ITargetBuildWiring {
+  const toolchainService = new ToolchainService(new EnvService());
   const checkCommandRunnerService = new CheckCommandRunnerService(
     writerKitModule.targetWriterRegistryService,
     childProcessService,
-    new ToolchainService(new EnvService()),
+    toolchainService,
     checkCommandTimeoutMs,
   );
   return {
@@ -95,6 +98,7 @@ export function createTargetBuildWiring(
     targetBuildService: createTargetBuildService(writers, targetParts, writerKitModule, {
       checkCommandRunnerService,
       childProcessService,
+      resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
     }),
   };
 }
@@ -118,7 +122,8 @@ function createTargetBuildService(
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
-  const { checkCommandRunnerService, childProcessService } = checkWiring;
+  const { checkCommandRunnerService, childProcessService, resolveToolchainModulesDirectory } =
+    checkWiring;
   const registryPublishers = createRegistryPublishers();
   return new TargetBuildService({
     generatorVersion: targetParts.generatorVersion,
@@ -143,7 +148,8 @@ function createTargetBuildService(
         checkCommandRunnerService,
         checkCommandTimeoutMs,
       ),
-      mockServer: createMockServerModule(childProcessService).mockServer,
+      mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
+        .mockServer,
     }),
   });
 }

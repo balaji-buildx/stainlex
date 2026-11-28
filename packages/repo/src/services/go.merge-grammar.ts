@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 
 import { Language, type Node, Parser } from 'web-tree-sitter';
 
 import type { IMergeDeclaration } from '../interfaces/i-merge-declaration.js';
 import type { ITree, ITreeRoot } from '../interfaces/i-tree.js';
 import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
+import { resolveGrammarWasmPath } from './tree-sitter.merge-grammar.js';
 
 /** The kind of an import spec: the one kind {@link GoMergeGrammar.isImport} accepts. */
 const importKind = 'import';
@@ -328,9 +327,8 @@ export class GoMergeGrammar implements IMergeGrammar<GoMergeTree> {
    */
   static async load(): Promise<GoMergeGrammar> {
     await Parser.init();
-    const packagePath = createRequire(import.meta.url).resolve('tree-sitter-go/package.json');
     const language = await Language.load(
-      await readFile(join(dirname(packagePath), 'tree-sitter-go.wasm')),
+      await readFile(resolveGrammarWasmPath('tree-sitter-go', 'tree-sitter-go.wasm')),
     );
     const parser = new Parser();
     parser.setLanguage(language);

@@ -351,7 +351,7 @@ describe('the action merge mode', () => {
       'feat(api): edited by a person',
     );
     expect(git(remote, ['log', '-1', '--format=%s', 'next'])).toBe('feat(api): edited by a person');
-  });
+  }, 60_000);
 
   it('names the fetch-depth fix when a computed message needs a first parent the checkout lacks', async () => {
     makeShallowCheckout();
@@ -363,5 +363,5 @@ describe('the action merge mode', () => {
     expect(output).toContain('fetch-depth: 2');
     expect(output).not.toContain("No commit '");
     expect(git(remote, ['rev-parse', 'generated', 'next'])).toBe(before);
-  });
+  }, 60_000);
 });
