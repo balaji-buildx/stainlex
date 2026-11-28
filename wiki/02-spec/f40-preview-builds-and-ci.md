@@ -1,11 +1,24 @@
 ---
 id: F40
 title: Preview builds, config branches and CI
-status: specified
+status: in-progress
 area: workflow
 phase: 2
 depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: The `stainlex init` fallback for `guess_config` with no assist plugin
+    owner: M7
+    reason: task 585 builds from the existing config and raises `Action/GuessConfigWithoutAssist`; the bootstrap fallback is wired when `init` leaves its later-phase stubs
+  - criterion: Config branches in the action
+    owner: 569-W
+    reason: `ConfigBranchService` is constructed by no action mode
+  - criterion: Acceptance 1 to 5 on Python and Go
+    owner: M5 close (task 520)
+    reason: the e2e runs TypeScript; both writers are `releaseState` preview, so `build` and `preview` ship only TypeScript
+  - criterion: Studio links in the preview comment
+    owner: F43
+    reason: the Studio is phase 3
 ---
 
 # F40 — Preview builds, config branches and CI
@@ -158,6 +171,13 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
   - A `contents: read` build job, with no stored credentials, uploads `dist/` as an artefact.
   - A `contents: write` job that installs and builds nothing then commits that artefact and pushes the branch and the tag with `git push --atomic`.
   - A fetch failure fails the run; only an absent branch or tag is tolerated, checked with `git ls-remote --exit-code`.
+
+**Note (2026-11-28, M6 task 598): status after M6b.** The front matter moves from `specified` to `in-progress`; what stays open is in `open_in_later_phase`. The notes above are left as written.
+- **Acceptance 1 to 5 pass on TypeScript.** `test/e2e/m6-f40-action.e2e.spec.ts` (task 596, merged `688cb72d`) runs `f40-acceptance-1` to `-5` from a depth-1 clone of a released `apps/action/dist` against the scripted GitHub API, 7 of 7 tests. "Per v1 target" in acceptance 1 is checked for TypeScript only. The Python wheel and sdist packing has its own e2e (`m6-action-preview-python-pack`, task 587).
+- **The action's modes, as built.** Seven, not the five the plan names: `build`, `push`, `preview`, `comment`, `merge`, `sync` and `release` (`ActionMode`). `push` and `comment` are the two the fork-safety design added (589). The published `dist/` holds one sub-action directory per mode, `action.yml`, the generated workflows (`dist/workflows/`), the GitLab template (`dist/gitlab/`), the wasm grammars and `check-toolchain/`. Merged by task: 585 (`a30a6b98`), 587 (`483050fd`), 589 (`8cda6035`), 590 (`d9e6207e`), 591 (`ba9755e0`), 592 (`a524b899`), 594 (`c8514d3a` to `a1f7fe64`), 595 (`d7425959`), 596 (`688cb72d`).
+- **`Action/InputNotUsed`.** One Note per input that is set but unused by the mode that ran. Task 592 reused the code task 586 added and dropped its own `Action/InputNotUsedByMode`. [F4](f04-diagnostics.md) has the row; the M6 task list's table of new codes now points there.
+- **Conflict reviews on a forge.** `build` mode opens the conflict review on GitHub, or on GitLab under GitLab CI (586-F, `f7e586a7`). `merge` mode reads edited commit messages only from the preview comment the action's own login wrote.
+- **Open.** The `stainlex init` fallback (task 585, owner M7); config branches (569-W); Python and Go end to end (task 520). Task 596 left three items for the next action-template task: two toolchain install paths (the action's own `npm ci` and the generated workflows' fast path), the wording of a comment at `release-action.yml:21`, and a temporary-directory race shared by the install paths.
 
 ---
 

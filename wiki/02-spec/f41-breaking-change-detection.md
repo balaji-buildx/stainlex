@@ -7,12 +7,9 @@ phase: 2
 depends_on: [F20, F35]
 stainless_keys: [codeflow.detect_breaking_changes]
 open_in_later_phase:
-  - criterion: Acceptance 3 in the product path, a detected break turns the release PR into the next major
-    owner: 591
-    reason: the service and its e2e on the scripted API are built (task 578); the action's `release` mode does not call `detectBreaks` until 591 wires it
-  - criterion: Where results go, the preview PR comment and the Studio build view
-    owner: F40, F43
-    reason: the F40 action (M6b) and the Studio (F43) consume `stainlex diff --breaking`; neither is built
+  - criterion: Where results go, the Studio build view
+    owner: F43
+    reason: the Studio (F43) consumes `stainlex diff --breaking`; it is not built
   - criterion: The compile check for Java, Kotlin, Ruby, PHP and C#
     owner: F24, F25, F26, F27, F28
     reason: each needs its target writer; the key raises Config/NotYetHonoured for them until then
@@ -209,6 +206,8 @@ reader and saying detection did not run, never passing no breaks as if it had.
 target against its release branch as [F38](f38-versioning-and-release.md) orders it: `targets.<target>.publish.release.branch`
 from the head side's config, then `production_repo`'s `#branch`, then `main` (`resolveReleaseBranch`). It was `main` for every
 target before.
+
+**Note, 2026-11-28 (M6 task 598): two open entries close.** Task 591 (merged `ba9755e0`, fix round 3 wiring the real `ReleaseBreakFinderService`) makes the action's `release` mode detect the release PR's breaks, so acceptance 3 holds in the product path as well as in the e2e. Task 587 (merged `483050fd`) puts F41's result in the preview comment, byte-equal to `stainlex diff --breaking` (`f41-acceptance-4`), so the PR-comment half of "where results go" is built too. The front matter drops the 591 entry and narrows the other to the Studio view. The compile check for Java, Kotlin, Ruby, PHP and C# stays open. Python and Go breaks are read by their surface readers (539, 547) in release mode, but only a TypeScript SDK reaches a release until task 520.
 
 ---
 
