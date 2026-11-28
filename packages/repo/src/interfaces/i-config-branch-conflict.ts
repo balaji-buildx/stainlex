@@ -12,8 +12,13 @@ export interface IConfigBranchConflict {
   readonly destination: string;
   /** The `codegen/<B>` commit that conflicted, or `<B>`'s tip whose code was being copied. */
   readonly conflictingCommit: string;
-  /** The repo-relative paths git left unmerged, sorted. */
+  /**
+   * The repo-relative paths, sorted: those git left unmerged, or, for a pick that merged but failed
+   * post-merge vetting, the files the type check flagged.
+   */
   readonly conflictingPaths: readonly string[];
+  /** Whether the pick merged cleanly but failed post-merge vetting (569-W); `false` for a copy. */
+  readonly isMergeVetFailure: boolean;
   /** The `codegen/<B>` commits that landed on `integrated/<B>` before the conflict, oldest first; empty for a copy. */
   readonly landedCommits: readonly string[];
   /** Whether `<B>` was created or fast-forwarded with those commits. */

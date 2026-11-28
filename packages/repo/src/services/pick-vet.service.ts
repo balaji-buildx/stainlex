@@ -126,11 +126,15 @@ export class PickVetService {
    * Makes a run's post-merge vetting (570-V): the request's type check, its target, the collector,
    * and an empty log of the picks that land unvetted.
    *
-   * @param request - the clone's target and type check.
+   * @param request - the clone's target and type check: the integrated branch's run, or a config
+   *   branch's (569-W).
    * @param collector - receives vetting's Warnings.
    * @returns the vetting every pick and a resolution of the run share.
    */
-  createRun(request: IIntegrationChainRequest, collector: DiagnosticCollector): IQueuePickVetting {
+  createRun(
+    request: Pick<IIntegrationChainRequest, 'target' | 'treeCheck'>,
+    collector: DiagnosticCollector,
+  ): IQueuePickVetting {
     const log = { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' };
     return { check: request.treeCheck, target: request.target, collector, log };
   }
