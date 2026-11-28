@@ -12,6 +12,11 @@ import type { IConfiguredTargetModel } from './i-configured-target-model.js';
  * `packageName` is `targets.python.package_name`, and `target` is `python`.
  */
 export interface IPythonTargetModel extends IConfiguredTargetModel {
+  /**
+   * The customer repo, `targets.python.production_repo` (`org/repo`, `org/repo#branch`, or `null` for a
+   * config that sets it to null), which the resource wrappers' docstrings link to (task 432-M).
+   */
+  productionRepo?: string | null;
   /** The distribution name `pip install` takes: `targets.python.project_name`. */
   projectName?: string;
   /**

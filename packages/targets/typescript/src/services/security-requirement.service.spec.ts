@@ -67,6 +67,8 @@ function buildMethod(
     aliasOf: null,
     excludedTargets: [],
     deprecation: null,
+    summary: null,
+    description: null,
     isDocumented: true,
     snippets: [],
     responseStatuses: ['200'],

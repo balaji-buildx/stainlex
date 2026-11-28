@@ -286,6 +286,7 @@ export class TargetOptionModelService {
       target: 'python',
       packageName: python.package_name,
       projectName: python.project_name,
+      productionRepo: python.production_repo,
       useUv: this.resolveUseUv(options.use_uv, isUvDefault),
       useEagerIterables: options.use_eager_iterables,
       pythonVersionRange: options.python_version_range,
