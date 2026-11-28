@@ -608,6 +608,7 @@ describe('the package modules', () => {
             mockServer: createMockServerModule(new ChildProcessService(new EnvService(), 0))
               .mockServer,
             limits: { timeoutMs: 1_000, outputLimitChars: 1_000 },
+            inheritedPythonPath: null,
           },
         ),
       ),

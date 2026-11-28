@@ -23,11 +23,7 @@ import type { IClock } from '@stainlex/writer-kit';
 
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
-import {
-  parityMockPort,
-  parityProxyPort,
-  paritySuites,
-} from './constants/parity-runner.constant.js';
+import { paritySuites } from './constants/parity-runner.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
 import type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
@@ -136,7 +132,7 @@ function createAdoptionWorkspaceService(
 /**
  * Wires the parity runner (M7 task 631): the compile check, the TypeScript, Python and Go readers,
  * the surface diff and the wire services, all running through the composition root's runner and
- * toolchain, with the Python and Go suites, the default mock port and the proxy port after it.
+ * toolchain, with the Python and Go suites.
  *
  * @param exportCheckParts - the git service the baseline ref is resolved and written through.
  * @param parityParts - the process runner, toolchain, mock server and limits.
@@ -147,7 +143,7 @@ function createParityRunnerService(
   parityParts: IParityModuleParts,
 ): ParityRunnerService {
   const { gitRepositoryService } = exportCheckParts;
-  const { processRunner, toolchain, mockServer, limits } = parityParts;
+  const { processRunner, toolchain, mockServer, limits, inheritedPythonPath } = parityParts;
   return new ParityRunnerService({
     gitRepositoryService,
     baselineCompileCheckService: new BaselineCompileCheckService(
@@ -165,8 +161,10 @@ function createParityRunnerService(
     wireRecordingService: new WireRecordingService(processRunner, toolchain, mockServer, limits),
     wireComparisonService: new WireComparisonService(),
     suites: paritySuites,
-    mockPort: parityMockPort,
-    proxyPort: parityProxyPort,
+    processRunner,
+    toolchain,
+    limits,
+    inheritedPythonPath,
     createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   });
 }

@@ -1,4 +1,3 @@
-import { mockServerPort } from '@stainlex/sdk-model';
 import { goBaselineCheckCommands, pythonBaselineCheckCommands } from '@stainlex/surface';
 
 import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
@@ -10,12 +9,6 @@ export const publicSurfaceChangedCode = 'Parity/PublicSurfaceChanged';
 
 /** The code raised when a parity baseline cannot be found (F4, output parity §7). */
 export const baselineMissingCode = 'Parity/BaselineMissing';
-
-/** The port the parity runner's mock server listens on: a generated SDK's default (F35). */
-export const parityMockPort = mockServerPort;
-
-/** The port the parity runner's recording proxy listens on: the one after the mock's (a stainlex choice). */
-export const parityProxyPort = mockServerPort + 1;
 
 /**
  * The targets whose baseline tests checks 1 and 3 can run: M6's compile commands and task 630's
@@ -74,3 +67,24 @@ export const pytestFailurePattern = /^(?:FAILED|ERROR) (\S+)/gm;
  * A failing subtest is indented below its parent, which fails too, so it is not matched.
  */
 export const goFailurePattern = /^--- FAIL: (\S+)/gm;
+
+/** The variable that puts a Python SDK tree's import root ahead of every installed package. */
+export const pythonPathVariable = 'PYTHONPATH';
+
+/**
+ * A src layout's import root, which the pinned Python baselines use: anthropic-sdk-python 0.90.0
+ * (`packages = ["src/anthropic"]` in `pyproject.toml`), isaacus-python 12b6674c (`src/isaacus`) and
+ * onebusaway-python 1.31.0 (`src/onebusaway`). A tree without it is read as a flat layout.
+ */
+export const pythonSourceDirectory = 'src';
+
+/** Top-level directories of a flat layout that are never the SDK's package: its tests. */
+export const pythonNonSdkPackages: readonly string[] = ['tests'];
+
+/**
+ * The import guard run before each Python suite run: imports each named package under the run's own
+ * variables and prints the file it came from, one per line, so a package imported from outside the
+ * tree (an installed copy) is caught before it can make two trees look alike.
+ */
+export const pythonImportGuardScript =
+  'import importlib, sys; [print(importlib.import_module(name).__file__) for name in sys.argv[1:]]';

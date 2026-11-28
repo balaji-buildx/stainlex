@@ -198,6 +198,16 @@ once per difference, from any check, and writes `parity-result.json`. It also im
 - **A check that did not run proves nothing.** For `adopt`, each one becomes a difference. Today
   that means every check 1 and 3 for TypeScript, which has no product suite.
 
+**Fix round 1 (controller rulings, same date).** Three more stainlex rules:
+
+- **Each Python tree runs its own SDK.** Its suite gets `PYTHONPATH` with the tree's import root
+  first. That root is `src` for a src layout, as in every pinned baseline, or else the tree itself.
+  An import guard then refuses any package that resolves outside the tree, as a start-up failure.
+- **A test that fails on both SDKs is no regression.** It is listed in `parity-result.json` as
+  `failingOnBaseline`, never as a difference.
+- **No fixed ports.** The mock and the proxy each take a free ephemeral port, so two runs never
+  collide. The tests learn the proxy's real origin from `TEST_API_BASE_URL`.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

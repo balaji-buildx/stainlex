@@ -53,13 +53,15 @@ function compareCheckOrder(
  * Joins the parts of a comparison into check order (1, 2, 3), keeping each check's own order.
  *
  * @param parts - comparisons of some of the checks each.
- * @returns one comparison; the checked files are the first part's that has any.
+ * @returns one comparison; the checked files are the first part's that has any, and the tests
+ *   failing on the baseline every part's.
  */
 export function joinComparisons(parts: readonly IParityComparison[]): IParityComparison {
   return {
     checks: parts.flatMap(({ checks }) => checks).sort(compareCheckOrder),
     differences: parts.flatMap(({ differences }) => differences).sort(compareCheckOrder),
     checkedFiles: parts.find(({ checkedFiles }) => checkedFiles.length > 0)?.checkedFiles ?? [],
+    failingOnBaseline: parts.flatMap(({ failingOnBaseline }) => failingOnBaseline),
   };
 }
 

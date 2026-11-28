@@ -50,6 +50,11 @@ baseline compile check, `ISurfaceReader`, the wire services. **Produces:** `Pari
 method')`; `it('raises BaselineMissing for an absent tag')`; `it('implements IParityCheck for adopt')`. Commit:
 `feat(migrate): the parity runner`. **Depends on:** 630, M6.
 
+**Note, 2026-11-28 (controller ruling, task 631 fix round 1).** The first test raises two
+`Parity/PublicSurfaceChanged`, one for the check 1 compile failure and one for the check 2 removal. That is correct:
+each failing item raises one. The test is now named `it('raises one PublicSurfaceChanged per failing item, check 1
+and check 2, for a removed method')`. The original text above is kept.
+
 ### Task 632: the fixture matrix and the tier C probe (S)
 `test/parity/fixture-matrix.ts`, a typed constant of appendix §A as updated by task 600, committed **before** any
 verdict. The tier C probe: stainlex's endpoint count and `api.md` resource and method set equal R0's, else the fixture

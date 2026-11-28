@@ -8,6 +8,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { GoSurfaceReader, pythonBaselineCheckCommands } from '@stainlex/surface';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { pythonPathVariable } from '../constants/parity-runner.constant.js';
 import { pythonWireCommands } from '../constants/wire-recording.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityCheckStatus } from '../enums/parity-check-status.enum.js';
@@ -26,12 +27,11 @@ import {
   createParityRunnerParts,
   EmptyPythonSurfaceReader,
   type IParitySpecParts,
-  MissingXdistProcessRunner,
   offlineGoSuite,
   parityTestTimeoutMs,
+  ScriptedPythonProcessRunner,
   writeFiles,
 } from './parity-runner.spec-support.js';
-import { findFreePort } from './recording-proxy-exchange.spec-support.js';
 import { InheritingProcessRunner, InstalledWireToolchain } from './wire-recording.spec-support.js';
 
 /** A scripted Go SDK's module file. */
@@ -105,6 +105,18 @@ import "testing"
 func TestCreate(t *testing.T) { t.Skip("the mock tests are skipped") }
 `;
 
+/** A test that fails against either SDK. */
+const goFailingTest = `
+func TestFailing(t *testing.T) { t.Fatal("this test fails against every SDK") }
+`;
+
+/** A src-layout Python SDK with one test, which the scripted runner never runs for real. */
+const pythonFiles: Readonly<Record<string, string>> = {
+  'src/acme/__init__.py': '',
+  'tests/__init__.py': '',
+  'tests/test_wire.py': 'def test_x():\n    pass\n',
+};
+
 /** The baseline SDK, R0. */
 const goBaseline: Readonly<Record<string, string>> = {
   'go.mod': goModule,
@@ -137,8 +149,8 @@ describe('ParityRunnerService (M7 task 631)', () => {
     return directory;
   };
 
-  /** The runner's parts on the developer's Go, with free ports. */
-  const createGoParts = async (): Promise<IParitySpecParts> => {
+  /** The runner's parts on the developer's Go. */
+  const createGoParts = (): IParitySpecParts => {
     const processRunner = new InheritingProcessRunner();
     const toolchain = new InstalledWireToolchain(null);
     return {
@@ -146,10 +158,46 @@ describe('ParityRunnerService (M7 task 631)', () => {
       toolchain,
       readers: [new GoSurfaceReader(toolchain, processRunner)],
       suites: [offlineGoSuite],
-      mockPort: await findFreePort(),
-      proxyPort: await findFreePort(),
     };
   };
+
+  /**
+   * A Python runner on the scripted runner, which needs no venv.
+   *
+   * @param processRunner - the scripted runner.
+   * @returns the service.
+   */
+  const createPythonService = (processRunner: ScriptedPythonProcessRunner): ParityRunnerService =>
+    new ParityRunnerService(
+      createParityRunnerParts({
+        processRunner,
+        toolchain: new BareNameToolchain(),
+        readers: [new EmptyPythonSurfaceReader()],
+        suites: [
+          {
+            target: 'python',
+            testRunner: ParityTestRunner.pytest,
+            checkCommands: pythonBaselineCheckCommands,
+            wireCommands: pythonWireCommands,
+            environment: {},
+          },
+        ],
+      }),
+    );
+
+  /**
+   * A parity check request on two Python trees of one src-layout package.
+   *
+   * @param name - names both trees.
+   * @returns the request.
+   */
+  const createPythonRequest = (name: string): IParityCheckRequest => ({
+    target: 'python',
+    baselineDirectory: writeTree(`${name}-baseline`, pythonFiles),
+    headDirectory: writeTree(`${name}-head`, pythonFiles),
+    specPath: 'scripted.yml',
+    idempotencyHeader: null,
+  });
 
   /**
    * A fixture run's request on a Go repository.
@@ -176,7 +224,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
   });
 
   it(
-    'raises one PublicSurfaceChanged and a check 1 failure for a removed method',
+    'raises one PublicSurfaceChanged per failing item, check 1 and check 2, for a removed method',
     async () => {
       const repositoryPath = writeTree('removed-repository', goBaseline);
       commitRepository(repositoryPath, 'v1.0.0');
@@ -185,7 +233,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         'client.go': goClientHead,
         'client_test.go': goTestHead,
       });
-      const service = new ParityRunnerService(createParityRunnerParts(await createGoParts()));
+      const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
       const request = createFixtureRequest('removed', repositoryPath, headDirectory);
 
       const result = await service.run(request);
@@ -221,6 +269,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
           },
         ],
         checkedFiles: ['client_test.go'],
+        failingOnBaseline: [],
       });
       expect(
         request.collector.list().map(({ code, severity, message }) => [code, severity, message]),
@@ -245,7 +294,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     const repositoryPath = writeTree('untagged-repository', goBaseline);
     commitRepository(repositoryPath, null);
     const headDirectory = writeTree('untagged-head', goBaseline);
-    const service = new ParityRunnerService(createParityRunnerParts(await createGoParts()));
+    const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
     const request = createFixtureRequest('untagged', repositoryPath, headDirectory);
 
     const result = await service.run(request);
@@ -264,6 +313,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
       ],
       differences: [],
       checkedFiles: [],
+      failingOnBaseline: [],
     });
     expect(
       request.collector.list().map(({ code, severity, message }) => [code, severity, message]),
@@ -281,7 +331,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     'implements IParityCheck for adopt',
     async () => {
       const parityCheck: IParityCheck = new ParityRunnerService(
-        createParityRunnerParts(await createGoParts()),
+        createParityRunnerParts(createGoParts()),
       );
       const request: IParityCheckRequest = {
         target: 'go',
@@ -306,7 +356,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
   it(
     'raises a baseline suite that fails at start-up instead of comparing an empty recording',
     async () => {
-      const goParts = await createGoParts();
+      const goParts = createGoParts();
       const brokenBaseline = writeTree('broken-baseline', {
         ...goBaseline,
         'client.go': goClient.replace(
@@ -321,35 +371,8 @@ describe('ParityRunnerService (M7 task 631)', () => {
         specPath: 'scripted.yml',
         idempotencyHeader: null,
       };
-      const pythonFiles = {
-        'tests/__init__.py': '',
-        'tests/test_wire.py': 'def test_x():\n    pass\n',
-      };
-      const pythonRequest: IParityCheckRequest = {
-        target: 'python',
-        baselineDirectory: writeTree('xdist-baseline', pythonFiles),
-        headDirectory: writeTree('xdist-head', pythonFiles),
-        specPath: 'scripted.yml',
-        idempotencyHeader: null,
-      };
-      const pythonService = new ParityRunnerService(
-        createParityRunnerParts({
-          processRunner: new MissingXdistProcessRunner(),
-          toolchain: new BareNameToolchain(),
-          readers: [new EmptyPythonSurfaceReader()],
-          suites: [
-            {
-              target: 'python',
-              testRunner: ParityTestRunner.pytest,
-              checkCommands: pythonBaselineCheckCommands,
-              wireCommands: pythonWireCommands,
-              environment: {},
-            },
-          ],
-          mockPort: await findFreePort(),
-          proxyPort: await findFreePort(),
-        }),
-      );
+      const pythonRunner = new ScriptedPythonProcessRunner(null);
+      const pythonRequest = createPythonRequest('xdist');
       const skippedFiles = {
         'go.mod': goModule,
         'client.go': goClient,
@@ -363,11 +386,15 @@ describe('ParityRunnerService (M7 task 631)', () => {
       expect(String(goFailure)).toMatch(
         /The wire recording could not run go on the baseline SDK: it exited 1 before its tests ran: .*undefined: undefinedSender.*\[build failed\]/,
       );
-      await expect(pythonService.check(pythonRequest)).rejects.toThrow(
+      await expect(createPythonService(pythonRunner).check(pythonRequest)).rejects.toThrow(
         'The wire recording could not run pytest on the baseline SDK: it exited 4 (usage error): ERROR: usage: python -m pytest [options] [file_or_dir] [file_or_dir] [...] python -m pytest: error: unrecognized arguments: -n.',
       );
+      const pytestRun = pythonRunner.requests.find(({ args }) => args.includes('pytest'));
+      expect(pytestRun?.environment[pythonPathVariable]).toBe(
+        join(pythonRequest.baselineDirectory, 'src'),
+      );
       expect(
-        await new ParityRunnerService(createParityRunnerParts(await createGoParts())).check({
+        await new ParityRunnerService(createParityRunnerParts(createGoParts())).check({
           ...goRequest,
           baselineDirectory: writeTree('skipped-baseline', skippedFiles),
           headDirectory: writeTree('skipped-head', skippedFiles),
@@ -379,6 +406,65 @@ describe('ParityRunnerService (M7 task 631)', () => {
           detail: "the baseline's tests sent no request, so the recordings prove nothing",
         },
       ]);
+    },
+    parityTestTimeoutMs,
+  );
+
+  it('raises a Python suite whose package resolves outside its tree', async () => {
+    const installed = join(root, 'site-packages');
+    const request = createPythonRequest('installed');
+
+    const failure: unknown = await createPythonService(new ScriptedPythonProcessRunner(installed))
+      .check(request)
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(WireRecordingUnavailableException);
+    expect(String(failure)).toContain(
+      `The wire recording could not run python: the suite would import acme from ${join(installed, 'acme', '__init__.py')}, outside the SDK tree `,
+    );
+  });
+
+  it(
+    'lists a test failing on both SDKs as failingOnBaseline, not a difference',
+    async () => {
+      const failingFiles = { ...goBaseline, 'client_test.go': `${goTest}${goFailingTest}` };
+      const repositoryPath = writeTree('failing-repository', failingFiles);
+      commitRepository(repositoryPath, 'v1.0.0');
+      const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
+      const request = createFixtureRequest(
+        'failing',
+        repositoryPath,
+        writeTree('failing-head', failingFiles),
+      );
+
+      const result = await service.run(request);
+
+      expect(result.differences).toEqual([]);
+      expect(result.failingOnBaseline).toEqual(['TestFailing']);
+      expect(result.hasParity).toBe(true);
+      expect(request.collector.list()).toEqual([]);
+    },
+    parityTestTimeoutMs,
+  );
+
+  it(
+    'runs two parity checks side by side without a port collision',
+    async () => {
+      const createRequest = (name: string): IParityCheckRequest => ({
+        target: 'go',
+        baselineDirectory: writeTree(`${name}-baseline`, goBaseline),
+        headDirectory: writeTree(`${name}-head`, goBaseline),
+        specPath: 'scripted.yml',
+        idempotencyHeader: null,
+      });
+      const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
+
+      const outcomes = await Promise.all([
+        service.check(createRequest('side-a')),
+        service.check(createRequest('side-b')),
+      ]);
+
+      expect(outcomes).toEqual([[], []]);
     },
     parityTestTimeoutMs,
   );

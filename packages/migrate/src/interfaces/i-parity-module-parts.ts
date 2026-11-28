@@ -15,4 +15,9 @@ export interface IParityModuleParts {
   mockServer: IMockServer;
   /** The time and output bounds of one check or suite command. */
   limits: IBaselineCheckLimits;
+  /**
+   * The process's own `PYTHONPATH`, which each Python tree's import root is put ahead of; `null` when
+   * it is not set. Read by the composition root, since no package reads the environment itself.
+   */
+  inheritedPythonPath: string | null;
 }

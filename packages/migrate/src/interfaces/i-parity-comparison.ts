@@ -14,4 +14,9 @@ export interface IParityComparison {
    * `baselineTests` layout. Empty when the baseline holds none.
    */
   checkedFiles: string[];
+  /**
+   * The baseline tests that fail on the mock against both SDKs, in the new SDK's order: no
+   * regression, so they are listed here and never as differences. Empty when none.
+   */
+  failingOnBaseline: string[];
 }

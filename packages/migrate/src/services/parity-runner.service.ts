@@ -36,8 +36,13 @@ import {
   toNotRunOutcome,
   writeParityResult,
 } from './parity-comparison.js';
-import { describeStartUpFailure, listRunDifferences } from './parity-suite-outcome.js';
+import {
+  describeStartUpFailure,
+  listFailingOnBoth,
+  listRunDifferences,
+} from './parity-suite-outcome.js';
 import { runInSuiteTree } from './parity-suite-tree.js';
+import { resolveTreeEnvironment } from './parity-tree-environment.js';
 
 /** What stands in for a recording the recorder did not return, which never happens for two trees. */
 const missingRecording: IWireRecording = { requests: [], outcomes: [] };
@@ -68,7 +73,11 @@ const allChecks: readonly ParityCheckKind[] = [
  *   Stainless one.
  * - **One suite run serves check 1's run and check 3.** The baseline's tests run once on the
  *   baseline SDK and once on a copy of the new SDK with those tests laid over it. Failing tests on
- *   the new SDK are check 1's finding; what each run sent is check 3's.
+ *   the new SDK are check 1's finding, except a test that fails on the baseline too: that is no
+ *   regression, so it is listed as `failingOnBaseline` instead. What each run sent is check 3's.
+ * - **Each tree runs its own SDK.** A Python tree's suite gets `PYTHONPATH` with that tree's import
+ *   root first, and an import guard refuses a package that resolves outside the tree, so an
+ *   installed copy can never make the two runs alike.
  * - **A baseline suite that never reaches its tests stops the run** (pytest exit 2–5, a Go package
  *   that does not build), so a broken baseline is never compared as an empty recording. A run that
  *   exits `0` having sent nothing (every test skipped) is compared, and the comparison reports the
@@ -245,6 +254,7 @@ export class ParityRunnerService implements IParityCheck {
         checks: [toCheckOutcome(ParityCheckKind.surface, surfaceDifferences)],
         differences: surfaceDifferences,
         checkedFiles: [],
+        failingOnBaseline: [],
       },
     ]);
   }
@@ -286,6 +296,7 @@ export class ParityRunnerService implements IParityCheck {
         ],
         differences: compileDifferences,
         checkedFiles,
+        failingOnBaseline: [],
       };
     }
     return { ...(await this.runTests(request, reader, suite, files)), checkedFiles };
@@ -346,19 +357,23 @@ export class ParityRunnerService implements IParityCheck {
       request.headDirectory,
       reader.baselineTests,
       files,
-      (tree) =>
+      async (tree) =>
         this.parts.wireRecordingService.record({
           specPath: request.specPath,
-          mockPort: this.parts.mockPort,
-          proxyPort: this.parts.proxyPort,
-          suiteDirectories: [request.baselineDirectory, tree],
+          trees: await Promise.all(
+            [request.baselineDirectory, tree].map(async (directory) => ({
+              directory,
+              environment: await resolveTreeEnvironment(this.parts, suite, directory),
+            })),
+          ),
           commands: suite.wireCommands,
           environment: suite.environment,
         }),
     );
     const [baseline = missingRecording, head = missingRecording] = recordings;
     this.assertSuiteStarted(suite, baseline);
-    const runDifferences = listRunDifferences(suite, head.outcomes);
+    const failingOnBaseline = listFailingOnBoth(suite, baseline.outcomes, head.outcomes);
+    const runDifferences = listRunDifferences(suite, head.outcomes, failingOnBaseline);
     const wireDifferences = this.parts.wireComparisonService.compare({
       baseline: baseline.requests,
       head: head.requests,
@@ -370,6 +385,7 @@ export class ParityRunnerService implements IParityCheck {
         toCheckOutcome(ParityCheckKind.wire, wireDifferences),
       ],
       differences: [...runDifferences, ...wireDifferences],
+      failingOnBaseline,
     };
   }
 
@@ -405,6 +421,7 @@ export class ParityRunnerService implements IParityCheck {
       checks: checks.map((check) => toNotRunOutcome(check, reason)),
       differences: [],
       checkedFiles: [],
+      failingOnBaseline: [],
     };
   }
 }

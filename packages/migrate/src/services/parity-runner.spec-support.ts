@@ -76,6 +76,7 @@ export function createParityModuleParts(): IParityModuleParts {
     toolchain: new InstalledWireToolchain(null),
     mockServer: new ScriptedMockServer(),
     limits: parityLimits,
+    inheritedPythonPath: null,
   };
 }
 
@@ -85,8 +86,6 @@ export interface IParitySpecParts {
   toolchain: IToolchain;
   readers: readonly ISurfaceReader[];
   suites: readonly IParitySuite[];
-  mockPort: number;
-  proxyPort: number;
 }
 
 /**
@@ -117,8 +116,10 @@ export function createParityRunnerParts(parts: IParitySpecParts): IParityRunnerP
     ),
     wireComparisonService: new WireComparisonService(),
     suites: parts.suites,
-    mockPort: parts.mockPort,
-    proxyPort: parts.proxyPort,
+    processRunner,
+    toolchain,
+    limits: parityLimits,
+    inheritedPythonPath: null,
     createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   };
 }
@@ -169,17 +170,33 @@ export class EmptyPythonSurfaceReader implements ISurfaceReader {
   }
 }
 
+/** pytest's usage error, as the scripted Python runner prints it. */
+const pytestUsageOutput =
+  'ERROR: usage: python -m pytest [options] [file_or_dir] [file_or_dir] [...]\npython -m pytest: error: unrecognized arguments: -n\n';
+
+/** A clean pyright report. */
+const cleanPyrightReport = '{"generalDiagnostics":[],"summary":{"errorCount":0}}';
+
 /**
- * Answers pyright with a clean report and pytest with exit code `4`, `USAGE_ERROR` in pytest 9.0.2's
- * `ExitCode`, so a Python run fails at start-up with no venv. The usage text is illustrative of a
- * missing pytest-xdist under `-n 0` (UNCONFIRMED: never observed); only the exit code is read.
+ * Answers pyright with a clean report, the import guard with each package's `__init__.py` under an
+ * import root, and pytest with exit code `4`, `USAGE_ERROR` in pytest 9.0.2's `ExitCode`, so a
+ * Python run reaches each step with no venv. The usage text is illustrative of a missing
+ * pytest-xdist under `-n 0` (UNCONFIRMED: never observed); only the exit code is read.
  */
-export class MissingXdistProcessRunner implements IProcessRunner {
+export class ScriptedPythonProcessRunner implements IProcessRunner {
+  /** Every request, in order. */
+  readonly requests: IChildProcessRequest[] = [];
+
+  /**
+   * @param importRoot - where the guard says every package was imported from, or `null` for the
+   *   run's own tree's `src`, as a correctly pinned run reports.
+   */
+  constructor(private readonly importRoot: string | null) {}
+
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    this.requests.push(request);
     const isPytest = request.args.includes('pytest');
-    const output = isPytest
-      ? 'ERROR: usage: python -m pytest [options] [file_or_dir] [file_or_dir] [...]\npython -m pytest: error: unrecognized arguments: -n\n'
-      : '{"generalDiagnostics":[],"summary":{"errorCount":0}}';
+    const output = isPytest ? pytestUsageOutput : this.answer(request);
     return Promise.resolve({
       exitCode: isPytest ? 4 : 0,
       signal: null,
@@ -192,6 +209,24 @@ export class MissingXdistProcessRunner implements IProcessRunner {
       outputChars: output.length,
       isOutputCut: false,
     });
+  }
+
+  /**
+   * Answers the import guard or pyright.
+   *
+   * @param request - the command.
+   * @returns each guarded package's file, one per line, or a clean pyright report.
+   */
+  private answer(request: IChildProcessRequest): string {
+    const guardIndex = request.args.indexOf('-c');
+    if (guardIndex === -1) {
+      return cleanPyrightReport;
+    }
+    const root = this.importRoot ?? join(request.cwd, 'src');
+    return request.args
+      .slice(guardIndex + 2)
+      .map((name) => join(root, name, '__init__.py'))
+      .join('\n');
   }
 }
 

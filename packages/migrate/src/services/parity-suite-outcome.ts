@@ -95,12 +95,16 @@ function describeGoStartUpFailure(exitCode: number, output: string): string | nu
  *
  * @param suite - the target's suite, whose wire commands the outcomes are of.
  * @param outcomes - one per wire command, in order.
- * @returns one difference per failing test each command names, or one for a command that failed
- *   naming none (a build failure, a crash); empty when every command exited `0`.
+ * @param failingOnBaseline - tests that fail on the baseline SDK too: not a regression, so never a
+ *   difference.
+ * @returns one difference per failing test each command names outside `failingOnBaseline`, or one
+ *   for a command that failed naming none (a build failure, a crash); empty when every command
+ *   exited `0`.
  */
 export function listRunDifferences(
   suite: IParitySuite,
   outcomes: readonly IChildProcessOutcome[],
+  failingOnBaseline: readonly string[],
 ): IParityDifference[] {
   return outcomes.flatMap((outcome, index) => {
     if (outcome.exitCode === 0) {
@@ -108,11 +112,13 @@ export function listRunDifferences(
     }
     const failingTests = listFailingTests(suite.testRunner, outcome.output);
     if (failingTests.length > 0) {
-      return failingTests.map((test) => ({
-        check: ParityCheckKind.compiledTests,
-        subject: test,
-        detail: 'the baseline test fails against the new SDK on the mock',
-      }));
+      return failingTests
+        .filter((test) => !failingOnBaseline.includes(test))
+        .map((test) => ({
+          check: ParityCheckKind.compiledTests,
+          subject: test,
+          detail: 'the baseline test fails against the new SDK on the mock',
+        }));
     }
     const command = suite.wireCommands[index]?.command ?? 'a suite command';
     return [
@@ -123,4 +129,24 @@ export function listRunDifferences(
       },
     ];
   });
+}
+
+/**
+ * Lists the tests that fail on both SDKs: a failure the baseline already had is no regression, so
+ * it is listed in the result (`failingOnBaseline`) and never reported as a difference.
+ *
+ * @param suite - the target's suite.
+ * @param baselineOutcomes - the baseline SDK's run, one outcome per wire command.
+ * @param headOutcomes - the new SDK's run, one outcome per wire command.
+ * @returns each test failing in both runs, once, in the new SDK's order.
+ */
+export function listFailingOnBoth(
+  suite: IParitySuite,
+  baselineOutcomes: readonly IChildProcessOutcome[],
+  headOutcomes: readonly IChildProcessOutcome[],
+): string[] {
+  const listAll = (outcomes: readonly IChildProcessOutcome[]): string[] =>
+    outcomes.flatMap(({ output }) => listFailingTests(suite.testRunner, output));
+  const baselineFailing = new Set(listAll(baselineOutcomes));
+  return [...new Set(listAll(headOutcomes))].filter((test) => baselineFailing.has(test));
 }

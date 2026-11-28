@@ -136,6 +136,7 @@ export { RecordingProxy } from './services/recording-proxy.js';
 export { WireComparisonService } from './services/wire-comparison.service.js';
 export { WireRecordingService } from './services/wire-recording.service.js';
 export type { IWireRecording } from './interfaces/i-wire-recording.js';
+export type { IWireRecordingTree } from './interfaces/i-wire-recording-tree.js';
 export {
   baselineMissingCode,
   paritySuites,

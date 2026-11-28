@@ -34,7 +34,8 @@ export function createMigrateMethod(
 ): Pick<IStainlexCore, 'adopt' | 'migrate'> {
   const { childProcessService } = pipelineParts;
   const gitRepositoryService = new GitRepositoryService(childProcessService, 'git');
-  const toolchain = new ToolchainService(new EnvService());
+  const envService = new EnvService();
+  const toolchain = new ToolchainService(envService);
   const migrateModule = createMigrateModule(
     pipelineParts.configModule,
     {
@@ -50,6 +51,7 @@ export function createMigrateMethod(
         toolchain.resolveModulesDirectory(),
       ).mockServer,
       limits: { timeoutMs: checkCommandTimeoutMs, outputLimitChars: baselineCheckOutputLimitChars },
+      inheritedPythonPath: envService.resolveProcessEnvironment().PYTHONPATH ?? null,
     },
   );
   const migrateCommandService = new MigrateCommandService({
