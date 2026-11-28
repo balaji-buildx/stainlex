@@ -159,9 +159,56 @@ describe('AdoptionReportService', () => {
     );
   });
 
-  it('marks H5 verified when the run verified it', () => {
-    const verified = service.build({ ...fullRequest(), verifiedHostedServiceIds: ['H5'] });
-    expect(verified.hostedServices[4]?.status).toBe(HostedServiceStatus.verified);
+  /** The full request, with the given workflow names before and after adoption. */
+  function withPublishWorkflows(
+    before: readonly string[],
+    after: readonly string[] | undefined,
+  ): IAdoptionReportRequest {
+    const request = fullRequest();
+    const { layout } = request.run;
+    return {
+      ...request,
+      run: { ...request.run, layout: layout === null ? null : { ...layout, workflows: before } },
+      workflowNamesAfter: after,
+    };
+  }
+
+  it('marks H5 verified when the publish workflow names are unchanged', () => {
+    const names = ['publish-pypi.yml', 'ci.yml'];
+    const row = service.build(withPublishWorkflows(names, names)).hostedServices[4];
+    expect(row?.status).toBe(HostedServiceStatus.verified);
+    expect(row?.detail).toContain('publish-pypi.yml');
+  });
+
+  it('fails H5 when publish-pypi.yml is renamed', () => {
+    const request = withPublishWorkflows(['publish-pypi.yml'], ['publish-python.yml']);
+    const row = service.build(request).hostedServices[4];
+    expect(row?.status).toBe(HostedServiceStatus.failed);
+    expect(row?.detail).toContain('publish-pypi.yml');
+  });
+
+  it('keeps H5 verified when a workflow is added after adoption', () => {
+    const request = withPublishWorkflows(
+      ['publish-npm.yml'],
+      ['publish-npm.yml', 'publish-docs.yml'],
+    );
+    expect(service.build(request).hostedServices[4]?.status).toBe(HostedServiceStatus.verified);
+  });
+
+  it('lists several missing publish workflows in sorted order', () => {
+    const request = withPublishWorkflows(['publish-pypi.yml', 'publish-npm.yml'], ['ci.yml']);
+    const row = service.build(request).hostedServices[4];
+    expect(row?.status).toBe(HostedServiceStatus.failed);
+    expect(row?.detail).toContain('publish-npm.yml, publish-pypi.yml');
+  });
+
+  it('leaves H5 manual when nothing was compared', () => {
+    const unread = service.build(withPublishWorkflows(['publish-npm.yml'], undefined));
+    expect(unread.hostedServices[4]?.status).toBe(HostedServiceStatus.manual);
+    expect(unread.hostedServices[4]?.detail).toContain('UNCONFIRMED');
+    const none = service.build(withPublishWorkflows([], ['ci.yml']));
+    expect(none.hostedServices[4]?.status).toBe(HostedServiceStatus.manual);
+    expect(none.hostedServices[4]?.detail).toContain('UNCONFIRMED');
   });
 
   it('marks H12 verified only when the layout holds the detection workflow', () => {

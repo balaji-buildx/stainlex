@@ -5,6 +5,9 @@ import {
   detectBreakingChangesWorkflow,
   generatedNotIntegratedCode,
   hostedServiceRows,
+  publishWorkflowPrefix,
+  publishWorkflowSuffix,
+  registryTrustRowId,
   stainlessBotActiveCode,
 } from '../constants/adoption-report.constant.js';
 import { AdoptionCheckOutcome } from '../enums/adoption-check-outcome.enum.js';
@@ -201,11 +204,11 @@ export class AdoptionReportService {
   }
 
   /**
-   * H1 to H12, with a manual row marked verified when the run verified it, and H12 marked verified
-   * when the layout already holds the breaking-change workflow.
+   * H1 to H12, with H5 compared by publish workflow file names before and after adoption, and H12
+   * marked verified when the layout already holds the breaking-change workflow. Every other row
+   * keeps its default mark.
    */
   private toHostedServices(request: IAdoptionReportRequest): IAdoptionHostedService[] {
-    const verifiedIds = request.verifiedHostedServiceIds ?? [];
     const hasDetectionWorkflow =
       request.run.layout?.workflows.includes(detectBreakingChangesWorkflow) ?? false;
     return hostedServiceRows.map((row) => {
@@ -216,8 +219,47 @@ export class AdoptionReportService {
           detail: `Detected: ${detectBreakingChangesWorkflow} is among the repository's workflows.`,
         };
       }
-      const isVerified = row.status === HostedServiceStatus.manual && verifiedIds.includes(row.id);
-      return isVerified ? { ...row, status: HostedServiceStatus.verified } : row;
+      return row.id === registryTrustRowId ? this.compareRegistryTrust(row, request) : row;
     });
+  }
+
+  /**
+   * Marks H5 by comparing the publish workflow file names the layout read before adoption with the
+   * names read after it. Nothing is assumed: with no names read after, or no publish workflow
+   * before, the row stays *manual* and says what was not checked.
+   */
+  private compareRegistryTrust(
+    row: IAdoptionHostedService,
+    request: IAdoptionReportRequest,
+  ): IAdoptionHostedService {
+    const isPublishWorkflow = (name: string): boolean =>
+      name.startsWith(publishWorkflowPrefix) && name.endsWith(publishWorkflowSuffix);
+    const before = (request.run.layout?.workflows ?? []).filter(isPublishWorkflow);
+    const after = request.workflowNamesAfter;
+    if (after === undefined) {
+      return {
+        ...row,
+        detail: `${row.detail} UNCONFIRMED: the workflow names after adoption were not read, so nothing was compared.`,
+      };
+    }
+    if (before.length === 0) {
+      return {
+        ...row,
+        detail: `${row.detail} UNCONFIRMED: no ${publishWorkflowPrefix}*${publishWorkflowSuffix} workflow was found before adoption, so nothing was compared.`,
+      };
+    }
+    const missing = before.filter((name) => !after.includes(name)).sort(compareOrdinal);
+    if (missing.length > 0) {
+      return {
+        ...row,
+        status: HostedServiceStatus.failed,
+        detail: `Renamed or removed by adoption: ${missing.join(', ')}. A trusted publisher names the workflow file, so publishing breaks until the registry is updated.`,
+      };
+    }
+    return {
+      ...row,
+      status: HostedServiceStatus.verified,
+      detail: `Unchanged: ${[...before].sort(compareOrdinal).join(', ')} before and after adoption. The environment and the token secrets are not checked here (runbook step 18).`,
+    };
   }
 }

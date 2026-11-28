@@ -115,6 +115,16 @@ store its key as a CI secret.
 - one adoption commit on `generated` whose parent is G0;
 - the integrated branch advanced by exactly the drift.
 
+*Added 2026-11-28:* today the command is `stainlex adopt <repo> --frozen-at <time> --spec <spec> --config <config>`
+(`--frozen-at` is an ISO 8601 time such as `2026-11-13T09:00:00Z`; `--spec` and `--config` go together).
+It prints `--format pretty` only: `--format json` exits 2 and the adoption report is not wired into the
+command yet. UNCONFIRMED until task 628 wires the report in: the report's **Hosted services** section.
+Once it is, H5 is marked *verified* only when the publish workflow file names under `.github/workflows/`
+(`publish-npm.yml`, `publish-pypi.yml`) are the same before and after adoption, and *failed* when one is
+renamed or gone. Names for other registries are UNCONFIRMED. H12 is marked *verified* only when
+`detect-breaking-changes.yml` is already in the repository; otherwise it stays *manual* (UNCONFIRMED). H1 and
+H8 to H11 are always *manual*: adopt checks none of them.
+
 **16. Review the adoption conflict PR, if one was opened.** Resolve it once, keeping the customer's
 intent.
 *Verify:* after the merge, the interdiff between `diff(G0, N0)` and `diff(G1, N1)`, excluding
@@ -131,6 +141,10 @@ release-managed paths, is empty apart from the resolved hunks ([repo adoption §
 workflow file name, and an environment equal to `codeflow.release_environment`. Confirm each token
 secret is still present.
 *Verify:* `bin/check-release-environment` passes on a draft release PR.
+
+*Added 2026-11-28:* the adoption report's H5 row covers the workflow file name only. The environment and the
+token secrets are not read, so check them by hand as above. Check by hand, too, that the Stainless GitHub App
+is gone from the repository's installed apps and from every bypass list (H1): `stainlex adopt` cannot see it.
 
 **19. Replace spec sync with stainlex CI.** Add the stainlex CI action to the API repo for previews and
 integration. If the spec lives only at a URL, add a scheduled poll instead
