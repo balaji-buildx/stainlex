@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import type { IStainlessRepoOptions } from './interfaces/i-stainless-repo-options.js';
 import type { IStainlessRepository } from './interfaces/i-stainless-repository.js';
 import { stainlessLayoutFiles } from './stainless-layout-files.mjs';
+import { renderReleasePleaseConfig } from './stainless-release-files.mjs';
+import { stainlessSdkFiles } from './stainless-sdk-files.mjs';
 
 /** The options a caller does not name: a complete, adoptable export of a linked production repo. */
 export const defaultStainlessRepoOptions: IStainlessRepoOptions = {
@@ -20,28 +22,9 @@ export const defaultStainlessRepoOptions: IStainlessRepoOptions = {
   hasTestsDirectory: true,
   layout: null,
   extraBranches: [],
-};
-
-/**
- * The integrated branch's `release-please-config.json`: every field the release package requires,
- * with the values release workflow observed §2 records, and no `extra-files`. `release-type` is
- * `node` because the generated files are TypeScript.
- */
-const releasePleaseConfig = {
-  packages: { '.': {} },
-  $schema:
-    'https://raw.githubusercontent.com/stainless-api/release-please/main/schemas/config.json',
-  'include-v-in-tag': true,
-  'include-component-in-tag': false,
-  versioning: 'prerelease',
-  prerelease: true,
-  'bump-minor-pre-major': true,
-  'bump-patch-for-minor-pre-major': false,
-  'pull-request-header': 'Automated Release PR',
-  'pull-request-title-pattern': `release: $${'{version}'}`,
-  'changelog-sections': [{ type: 'feat', section: 'Features' }],
-  'release-type': 'node',
-  'extra-files': [],
+  sdk: 'typescript',
+  generatedExtraFiles: [],
+  customerExtraFiles: [],
 };
 
 /** The author and committer of every commit that is not the bot's: the customer's side. */
@@ -122,7 +105,7 @@ function commit(
 
 /**
  * The files one generated commit writes: the root adds the surface files, each later one edits the
- * client, so a later pick never conflicts with custom code.
+ * revision file, so a later pick never conflicts with custom code.
  *
  * @param index - the commit's position, the root being 0.
  * @param options - what the repository holds.
@@ -132,10 +115,8 @@ function generatedFiles(
   index: number,
   options: IStainlessRepoOptions,
 ): ReadonlyArray<readonly [string, string]> {
-  const client: readonly [string, string] = [
-    'src/client.ts',
-    `export const revision = ${String(index)};\n`,
-  ];
+  const sdkFiles = stainlessSdkFiles[options.sdk];
+  const client: readonly [string, string] = [sdkFiles.revisionPath, sdkFiles.renderRevision(index)];
   if (index > 0) {
     return [client];
   }
@@ -143,8 +124,9 @@ function generatedFiles(
     options.layout === null ? [] : stainlessLayoutFiles[options.layout].generatedFiles;
   const surface: Array<readonly [string, string]> = [
     client,
-    ['README.md', '# SDK\n'],
+    ...sdkFiles.surfaceFiles,
     ...layoutFiles,
+    ...options.generatedExtraFiles,
   ];
   if (options.hasApiReference) {
     surface.push(['api.md', '# API\n']);
@@ -164,7 +146,7 @@ function generatedFiles(
 function commitCustomerWork(workingPath: string, options: IStainlessRepoOptions): void {
   commit(
     workingPath,
-    [['custom/notes.ts', 'export const note = 1;\n']],
+    [['custom/notes.ts', 'export const note = 1;\n'], ...options.customerExtraFiles],
     'feat: custom code',
     customerIdentity,
   );
@@ -180,7 +162,10 @@ function commitCustomerWork(workingPath: string, options: IStainlessRepoOptions)
       workingPath,
       [
         ['.release-please-manifest.json', `${JSON.stringify(manifest, null, 2)}\n`],
-        ['release-please-config.json', `${JSON.stringify(releasePleaseConfig, null, 2)}\n`],
+        [
+          'release-please-config.json',
+          renderReleasePleaseConfig(stainlessSdkFiles[options.sdk].releaseType),
+        ],
       ],
       `release: ${options.manifestVersion}`,
       customerIdentity,

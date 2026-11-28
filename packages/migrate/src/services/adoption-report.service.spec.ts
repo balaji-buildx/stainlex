@@ -258,6 +258,25 @@ describe('AdoptionReportService', () => {
     });
   });
 
+  it('marks the drift public for one hunk on an unclassified path alone', () => {
+    const base = fullRequest();
+    const request: IAdoptionReportRequest = {
+      ...base,
+      drift: {
+        surfaceChanges: [],
+        paths: [{ path: 'src/a.ts', driftClass: DriftClass.cosmetic }],
+        parityDifferences: [],
+        hasPublicDrift: false,
+      },
+      driftHunks: [hunkOf('src/a.ts', '1'), hunkOf('src/unknown.ts', '9')],
+      diagnostics: [],
+    };
+    const classifiedOnly = { ...request, driftHunks: [hunkOf('src/a.ts', '1')] };
+
+    expect(service.build(request).drift?.hasPublicDrift).toBe(true);
+    expect(service.build(classifiedOnly).drift?.hasPublicDrift).toBe(false);
+  });
+
   it('reports the preconditions from what each step found', () => {
     const request = fullRequest();
     const failing = {
