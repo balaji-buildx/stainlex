@@ -7,7 +7,6 @@ import type { IWrapperPropertyDocstring } from '../interfaces/i-wrapper-property
 import {
   escapeLine,
   escapeSingleLine,
-  firstSentencePattern,
   joinBlockLines,
   readFieldBlocks,
   singleLineLimit,
@@ -24,6 +23,8 @@ import {
 
 /** A method docstring's indent, a class member's body (`I resources/embeddings.py:62-100@12b6674`). */
 const docstringIndent = ' '.repeat(8);
+/** A sentence end that more text follows on the same wrapped line (`P resources/files.py:73-75@5e36cd3`). */
+const sentenceEndInLine = /\. (?=\S)/;
 /** An `Args:` entry's indent below the docstring's (`I resources/embeddings.py:66@12b6674`). */
 const argumentIndent = ' '.repeat(2);
 /** An entry's later lines' indent below the docstring's (`I resources/embeddings.py:67,71@12b6674`). */
@@ -50,10 +51,14 @@ const requestOptionEntries: readonly string[] = [
  *   within 79 characters, is `"""text"""` (`O resources/config.py:52@b90fe1f`); the 79 is the field
  *   docstring's, no pinned method being longer (UNCONFIRMED).
  * - **Opening.** The opening `"""` stands alone (`O resources/agencies_with_coverage.py:52-55`,
- *   `O resources/agency.py:54-55@b90fe1f`), unless the first paragraph holds more than one sentence:
- *   the paragraph is wrapped first, then cut after its first sentence, which goes on the opening
- *   line, the rest keeping its wrapped lines after a blank one
- *   (`A resources/messages/batches.py:100-106,143-147@40155da`).
+ *   `O resources/agency.py:54-55@b90fe1f`), unless a line of the first paragraph, wrapped at 80, holds
+ *   a sentence end followed by more text on that line (`. ` then a character): the paragraph is cut
+ *   there, the part before it going on the opening line and the rest keeping its wrapped lines after
+ *   a blank one (`A resources/messages/batches.py:100-106,143-147@40155da`,
+ *   `P resources/files.py:73-77`, `P resources/images.py:66-68@5e36cd3`). A sentence that ends at the
+ *   end of a wrapped line is not cut (`P resources/images.py:619-621@5e36cd3`, the same at `:745`,
+ *   `:871`, `:1624`, `:1750`, `:1876`). This one rule fits every pinned case, but A's spec is not tied
+ *   to its SHA and P's is not pinned, so it is UNCONFIRMED.
  * - **`Args:`.** Written when the signature has any argument besides the request options, even when
  *   none is documented (`O resources/agency.py:57-64@b90fe1f`), and only then
  *   (`O resources/agencies_with_coverage.py:52-55@b90fe1f`): an entry per argument with a
@@ -78,15 +83,15 @@ export function renderMethodDocstring(
     return [];
   }
   const blocks = readFieldBlocks(description);
-  const documented = listSignatureArguments(parts, keywordArguments);
-  const hasArguments = parts.pathArgumentNames.length > 0 || documented.length > 0;
+  const signatureArguments = listSignatureArguments(parts, keywordArguments);
+  const hasArguments = parts.pathArgumentNames.length > 0 || signatureArguments.length > 0;
   const singleLine = hasArguments ? null : toSingleLine(blocks);
   if (singleLine !== null) {
     return [`${docstringIndent}${singleLine}`];
   }
   const lines = [
     ...layOutText(blocks),
-    ...(hasArguments ? ['', 'Args:', ...renderArgumentEntries(documented)] : []),
+    ...(hasArguments ? ['', 'Args:', ...renderArgumentEntries(signatureArguments)] : []),
     '"""',
   ];
   return lines.map((line) => (line === '' ? '' : `${docstringIndent}${line}`));
@@ -137,38 +142,34 @@ function layOutText(blocks: readonly IPythonDocstringBlock[]): string[] {
 }
 
 /**
- * Cuts a paragraph's wrapped lines after its first sentence (`firstSentencePattern`), keeping both
- * halves' lines as wrapped (`A resources/messages/batches.py:100-106@40155da`).
+ * Cuts a paragraph's wrapped lines at the first sentence end that more text follows on the same
+ * line (see `renderMethodDocstring`, Opening), keeping both halves' lines as wrapped
+ * (`A resources/messages/batches.py:100-106@40155da`).
  *
- * @returns the sentence's lines and the rest as a paragraph, or `null` for a paragraph of one
- *   sentence, or a block that is no paragraph.
+ * @returns the sentence's lines and the rest as a paragraph, or `null` for a block that is no
+ *   paragraph, or a paragraph with no such sentence end.
  */
 function cutFirstSentence(block: IPythonDocstringBlock): IDocstringSentenceCut | null {
-  const [, sentence = ''] = firstSentencePattern.exec(block.text) ?? [];
-  if (block.kind !== PythonDocstringBlockKind.paragraph || sentence === '') {
+  const index = block.lines.findIndex((line) => sentenceEndInLine.test(line));
+  const line = block.lines[index];
+  if (block.kind !== PythonDocstringBlockKind.paragraph || line === undefined) {
     return null;
   }
-  let consumed = 0;
-  const index = block.lines.findIndex((line) => {
-    consumed += line.length + 1;
-    return consumed > sentence.length;
-  });
-  const line = block.lines[index] ?? '';
-  const cutAt = sentence.length - (consumed - line.length - 1);
-  const tail = line.slice(cutAt).trim();
+  const cutAt = line.search(sentenceEndInLine) + 1;
+  const remainder = [line.slice(cutAt).trim(), ...block.lines.slice(index + 1)];
   return {
     sentence: [...block.lines.slice(0, index), line.slice(0, cutAt)],
     remainder: {
       kind: PythonDocstringBlockKind.paragraph,
-      text: block.text.slice(sentence.length).trim(),
-      lines: [...(tail === '' ? [] : [tail]), ...block.lines.slice(index + 1)],
+      text: remainder.join(' '),
+      lines: remainder,
     },
   };
 }
 
 /** The `Args:` entries: each documented argument's, then the request options', a blank line apart. */
-function renderArgumentEntries(documented: readonly IPythonArgument[]): string[] {
-  const entries = documented.flatMap(({ name, description }) => {
+function renderArgumentEntries(signatureArguments: readonly IPythonArgument[]): string[] {
+  const entries = signatureArguments.flatMap(({ name, description }) => {
     if (description === null || description.trim() === '') {
       return [];
     }

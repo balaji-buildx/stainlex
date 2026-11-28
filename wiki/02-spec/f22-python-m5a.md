@@ -76,7 +76,7 @@ Acceptance 5 names pyright and mypy, so both gate the generated package. The opt
 | `Python/PublishingWithoutOIDC` | Yes, Warning | The SDK model's PyPI publishing findings (task 580, F39) |
 | `Python/PyPiPackageNameDeprecated` | Yes, by `stainlex migrate` | The rename of `publish.pypi.package_name` to `project_name` |
 | `Python/PackageNameNotAllowed` | Yes, Error (432-C, 2026-11-28) | A package name that is no snake_case identifier, beside its `Unsupported/NotYetWritten` refusal |
-| `Python/DuplicateDeclaration` | Yes, Warning (432-C, 2026-11-28); not shown while refused, see below | Two models of one Python module name, beside the refusal `a module name another model has` (tasks 479, 481) |
+| `Python/DuplicateDeclaration` | Yes, Warning (432-C, 2026-11-28), named in its refusal's reason, see below | A model whose module another model, a method response or a method's params takes, beside that refusal (tasks 436, 477-479, 481) |
 
 The catalogue documents a trigger for both ([diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)).
 Follow-up 432-C raises each beside its refusal (see [432-C](#432-c-the-two-codes-raised-2026-11-28) below).
@@ -143,9 +143,14 @@ docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
 - **One line.** A method with no argument besides the request options and a text of one line is `"""config"""`
   (`O resources/config.py:52`). The limit is the field docstring's 79 characters (UNCONFIRMED for a method).
 - **Opening.** The opening `"""` stands alone (`O resources/agencies_with_coverage.py:52-55`, `O resources/agency.py:54`),
-  unless the first paragraph holds two sentences: it is wrapped at 80 first, then cut after the first sentence, which
-  goes on the opening line, the rest keeping its wrapped lines (`A resources/messages/batches.py:100-108,143-149`).
-  A's spec cannot be tied to its SHA, and no I or O method has such a paragraph.
+  unless a line of the first paragraph, wrapped at 80, holds a sentence end that more text follows on the same line:
+  the paragraph is cut there, the part before going on the opening line and the rest keeping its wrapped lines after a
+  blank one (`A resources/messages/batches.py:100-108,143-149`; P `@5e36cd3` `resources/files.py:73-77` and
+  `resources/images.py:66-68`). A sentence that ends at the end of a wrapped line is not cut
+  (`P resources/images.py:619-621`, repeated at `:745`, `:871`, `:1624`, `:1750`, `:1876`, where "Creates an image given
+  a prompt." ends line one and its link fills line two). Narrowed in fix round 1 (2026-11-28): this one rule fits every
+  pinned case, but A's spec cannot be tied to its SHA and P's is not pinned, and no I or O method has such a paragraph,
+  so it is UNCONFIRMED.
 - **`Args:`.** Written when the signature has any argument besides the request options, even with none documented
   (`O resources/agency.py:57-64`), never otherwise (`O resources/agencies_with_coverage.py:52-55`). An entry per
   documented argument, in the signature's order, so each stream overload in its own (`A resources/completions.py:111,209`),
@@ -171,10 +176,11 @@ docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
   other opening-line forms (`A resources/beta/files.py:80`, `P resources/files.py:205`), which no rule here explains.
 - **The check.** `python-docstrings.acceptance.spec.ts` builds I and O whole and compares every method and
   wrapper-property docstring of each written `resources/` module with the pinned one: I's 38 and O's 176, async twins
-  included. The text is compared as written and the `Args:` entries as a set, each entry's whole text, since stainlex's
-  keyword order is not O's in nine methods (the ordering gap of the [surface](f22-python-surface.md) page, fix round 2).
-  All match but for a ledger (`test/fixtures/target-python/surface/method-docstring-differences.json`) of I's
-  `dimensions` and `top_n` entries (follow-up 432-D, the field documented by its variant), one row per differing entry.
+  included, member by member (class lower-cased, as follow-up 481-T leaves acronym casing apart). The text is compared
+  as written, the spacing of the entries exactly, and the `Args:` entries as a set, each entry's whole text, since
+  stainlex's keyword order is not O's in nine methods (the ordering gap task 634 owns). All match but for a ledger
+  (`test/fixtures/target-python/surface/method-docstring-differences.json`) of I's `dimensions` and `top_n` entries
+  (follow-up 432-D, the field documented by its variant), one row per differing entry (fix round 1, 2026-11-28).
 
 ### 432-C: the two codes raised (2026-11-28)
 
@@ -182,14 +188,15 @@ docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
   no snake_case identifier Python imports as it is (`listPackageNameErrors`); stainlex's reading of the catalogue's
   "invalid" (UNCONFIRMED). It has no spec node, so core locates it at `targets.python`, not `targets.python.package_name`.
   An unset package name raises nothing.
-- **`Python/DuplicateDeclaration` (Warning).** Raised beside the refusal `a module name another model has`, at the later
-  model (`PythonModelShapeFinder.listDuplicateDeclarationWarnings`): two models, by a `python` `type_name` or by
-  initialisms, of one Python name. The other clash refusals are not two types (a clash with `self`, a member or an
-  import), and a `…Typed` class clash is a writer refusal with no model to place it on, so neither raises it.
-- **Not shown while refused.** Core reports a Warning only for a target with no refused shape
-  (`TargetBuildService.reportUnwritableShapes`, `packages/core/src/services/target-build.service.ts:108-111`), and
-  this Warning always comes with its refusal, so it never reaches a build's diagnostics. Changing that filter is
-  cross-target and is left to a controller ruling.
+- **`Python/DuplicateDeclaration` (Warning).** Raised at the model beside each refusal of a model whose module another
+  type of the same Python name takes (`PythonModelShapeFinder.findModuleClashes`): an earlier model (`a module name
+  another model has`; by a `python` `type_name` or by initialisms), a method response's alias or class (`a module name a
+  method response has`), or a method's params (`a module name a method's params has`), each two types of one name
+  (fix round 1 added the last two). A clash with `self`, a member or an import is not two types, and a `…Typed` class
+  clash is a writer refusal with no model to place it on, so neither raises it.
+- **Named in the refusal (fix round 1, 2026-11-28).** Core reports a Warning only for a target with no refused shape
+  (`TargetBuildService.reportUnwritableShapes`, `packages/core/src/services/target-build.service.ts:108-111`, ruled to
+  stay), so each of those refusals' reasons ends `(Python/DuplicateDeclaration)`, which a user does see.
 
 ### The floor
 

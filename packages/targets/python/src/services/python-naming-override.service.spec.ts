@@ -139,8 +139,12 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
 
       // The second model listed is the one refused, named as renamed: Widget when Card takes its
       // name, Card when Widget takes Card's.
-      expect(describeShapes(toWidget)).toEqual(['model Widget: a module name another model has']);
-      expect(describeShapes(toCard)).toEqual(['model Card: a module name another model has']);
+      expect(describeShapes(toWidget)).toEqual([
+        'model Widget: a module name another model has (Python/DuplicateDeclaration)',
+      ]);
+      expect(describeShapes(toCard)).toEqual([
+        'model Card: a module name another model has (Python/DuplicateDeclaration)',
+      ]);
     });
 
     it('refuses two models renamed onto one name', () => {
@@ -162,7 +166,7 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
       };
 
       expect(describeShapes(renamed)).toEqual([
-        'model SharedName: a module name another model has',
+        'model SharedName: a module name another model has (Python/DuplicateDeclaration)',
       ]);
     });
   });
@@ -205,7 +209,10 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
       ]);
 
       expect(describeShapes(renamed)).toEqual([
-        "model CardRetrieveParams: a module name a method's params has",
+        "model CardRetrieveParams: a module name a method's params has (Python/DuplicateDeclaration)",
+      ]);
+      expect(pythonWriter.inspect(renamed).warnings.map(({ code }) => code)).toEqual([
+        'Python/DuplicateDeclaration',
       ]);
     });
 
@@ -217,7 +224,7 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
       );
 
       expect(describeShapes(specNamed)).toEqual([
-        "model CardRetrieveParams: a module name a method's params has",
+        "model CardRetrieveParams: a module name a method's params has (Python/DuplicateDeclaration)",
       ]);
     });
   });

@@ -337,7 +337,9 @@ describe('responses that are not declared models, as O writes them (M5a task 477
       createTestPythonModule()
         .pythonWriter.inspect(colliding)
         .shapes.map(({ description }) => description),
-    ).toContain('model CurrentTimeRetrieveResponse: a module name a method response has');
+    ).toContain(
+      'model CurrentTimeRetrieveResponse: a module name a method response has (Python/DuplicateDeclaration)',
+    );
   });
 
   it('refuses what no pinned SDK shows: two composed models, and a composed model that is no object model', () => {

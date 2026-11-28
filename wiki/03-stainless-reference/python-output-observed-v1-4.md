@@ -105,8 +105,11 @@ writes from these, and what stays UNCONFIRMED, is on the [F22 notes](../02-spec/
   spec gives both (`O resources/agency.py:54-55`) and the summary where it gives only that (`O resources/block.py:54-55`).
 - **Forms.** `"""config"""` on one line for a method with no argument besides the request options
   (`O resources/config.py:52`); a longer text wrapped at 80 under an opening `"""` of its own, with no `Args:`
-  (`O resources/agencies_with_coverage.py:52-55`). A first paragraph of two sentences goes on the opening line up to
-  its first sentence, cut from the paragraph as already wrapped (`A resources/messages/batches.py:100-108,143-149`).
+  (`O resources/agencies_with_coverage.py:52-55`). A first paragraph whose wrapped line holds a sentence end with more
+  text after it on that line goes on the opening line up to that sentence end, cut from the paragraph as already
+  wrapped (`A resources/messages/batches.py:100-108,143-149`; `P resources/files.py:73-77`, `resources/images.py:66-68`).
+  One whose first sentence ends a wrapped line is not cut (`P resources/images.py:619-621`, and `:745`, `:871`,
+  `:1624`, `:1750`, `:1876`). The rule is UNCONFIRMED: A's spec is not tied to its SHA and P's is not pinned.
 - **`Args:`.** Present for any argument besides the request options, even an undocumented path argument
   (`O resources/agency.py:57-64`). One entry per documented argument in signature order, so a stream overload in its
   own (`A resources/completions.py:111,209`), a header argument included (`A resources/models.py:65`), an undocumented

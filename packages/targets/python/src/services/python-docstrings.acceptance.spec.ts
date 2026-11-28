@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import type { IMemberDocstring } from '../interfaces/i-member-docstring.js';
 import { surfaceFixtures } from '../test-support/python-surface-fixtures.spec-support.js';
 import {
   buildSurface,
@@ -26,10 +27,10 @@ const differenceLedger = JSON.parse(
 
 /**
  * The method and wrapper-property docstrings each fixture's written `resources/` modules and the
- * pinned ones do not share, as the text or the `Args:` entry that differs, by fixture name (F22,
- * task 432-M notes). The entries are compared as a set (`sortEntries`), since stainlex's keyword
- * order is not O's (the surface page's ordering gap). I's rows are its `dimensions` and `top_n`
- * entries, documented by their variant (follow-up 432-D).
+ * pinned ones do not share, member by member, as the text, the spacing or the `Args:` entry that
+ * differs, by fixture name (F22, task 432-M notes). The entries are compared as a set
+ * (`diffMemberDocstrings`), since stainlex's keyword order is not O's (the ordering gap task 634
+ * owns). I's rows are its `dimensions` and `top_n` entries, documented by their variant (432-D).
  */
 const methodDifferenceLedger = JSON.parse(
   readFileSync(
@@ -159,17 +160,24 @@ const comparedMemberDocstringCounts: Readonly<Record<string, number>> = {
 /** Where an `Args:` entry starts in a member docstring. */
 const argumentEntryStart = /^ {10}\S/;
 
+/** A resource module's class line, which names the members after it. */
+const classLine = /^class (\w+)/;
+
+/** A member's `def` line, a method's or a property's. */
+const memberLine = /^ {4}(?:async )?def (\w+)\(/;
+
 /**
- * Splits a member docstring into its text and its `Args:` entries, each part's lines joined.
+ * Reads one member docstring: its text, its entries, and whether the entries are spaced as the
+ * pinned SDKs space them (each one blank line after `Args:` or the entry before).
  *
- * @param docstring - the docstring's lines, joined.
- * @returns the text up to `Args:` (all of it when it has none), then each entry.
+ * @param member - the member's key.
+ * @param lines - the docstring's lines, from its opening quotes to its closing ones.
+ * @returns the docstring.
  */
-function splitMemberDocstring(docstring: string): string[] {
-  const lines = docstring.split('\n');
+function toMemberDocstring(member: string, lines: readonly string[]): IMemberDocstring {
   const argsIndex = lines.indexOf('        Args:');
   if (argsIndex === -1) {
-    return [docstring];
+    return { member, text: lines.join('\n'), entries: [], isSpacedAsWritten: true };
   }
   const entries: string[][] = [];
   for (const line of lines.slice(argsIndex + 1, -1)) {
@@ -179,25 +187,91 @@ function splitMemberDocstring(docstring: string): string[] {
       entries.at(-1)?.push(line);
     }
   }
-  return [
-    lines.slice(0, argsIndex).join('\n'),
-    ...entries.map((entry) => entry.join('\n').trimEnd()),
-  ];
+  const trimmed = entries.map((entry) => entry.join('\n').trimEnd());
+  const respaced = ['        Args:', trimmed.join('\n\n'), '        """'].join('\n');
+  return {
+    member,
+    text: lines.slice(0, argsIndex).join('\n'),
+    entries: trimmed,
+    isSpacedAsWritten: respaced === lines.slice(argsIndex).join('\n'),
+  };
 }
 
 /**
- * A member docstring with its `Args:` entries sorted, so two that differ only in the order of their
- * entries (stainlex's keyword order against O's, the surface page's ordering gap) compare equal,
- * while every entry's own text is still compared.
+ * Lists a resource module's member docstrings, each keyed by its class and member, an overload by
+ * its place among the member's definitions.
  *
- * @param docstring - the docstring's lines, joined.
- * @returns the docstring's text and sorted entries, joined.
+ * @param content - the module's text.
+ * @returns the docstrings, in module order.
  */
-function sortEntries(docstring: string): string {
-  const [text = '', ...entries] = splitMemberDocstring(docstring);
-  return entries.length === 0
-    ? docstring
-    : [text, '        Args:', ...entries.sort(), '        """'].join('\n');
+function listMemberDocstrings(content: string): IMemberDocstring[] {
+  const lines = content.split('\n');
+  const docstrings: IMemberDocstring[] = [];
+  const definitionCounts = new Map<string, number>();
+  let className = '';
+  let memberName = '';
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    className = classLine.exec(line)?.[1] ?? className;
+    const definedMember = memberLine.exec(line)?.[1];
+    if (definedMember !== undefined) {
+      // The class lower-cased, as stainlex's acronym casing is not O's (`RouteIdsForAgencyResource`,
+      // `RouteIDsForAgencyResource`; follow-up 481-T).
+      memberName = `${className.toLowerCase()}.${definedMember}`;
+      definitionCounts.set(memberName, (definitionCounts.get(memberName) ?? 0) + 1);
+    }
+    if (!memberDocstringStart.test(line)) {
+      continue;
+    }
+    const isOneLine = line.trim().length > 6 && line.trimEnd().endsWith('"""');
+    const end = isOneLine
+      ? index
+      : lines.findIndex((other, position) => position > index && other.trimEnd().endsWith('"""'));
+    const member = `${memberName}#${String(definitionCounts.get(memberName) ?? 0)}`;
+    docstrings.push(toMemberDocstring(member, lines.slice(index, end + 1)));
+    index = end;
+  }
+  return docstrings;
+}
+
+/**
+ * The differences of one member's pinned and written docstrings: its text, its spacing, and its
+ * entries compared as a set (stainlex's keyword order is not O's, the ordering gap task 634 owns).
+ *
+ * @param label - `<module> <member>`, which each row starts with.
+ * @param pinned - the pinned docstring.
+ * @param written - the written docstring, if the member has one.
+ * @returns one row per difference.
+ */
+function diffMemberDocstrings(
+  label: string,
+  pinned: IMemberDocstring,
+  written: IMemberDocstring | undefined,
+): string[] {
+  if (written === undefined) {
+    return [`${label} pinned only: ${toFirstTextLine(pinned.text)}`];
+  }
+  const spacing = [pinned, written]
+    .filter(({ isSpacedAsWritten }) => !isSpacedAsWritten)
+    .map(
+      (docstring) =>
+        `${label} ${docstring === pinned ? 'pinned' : 'written'} entries not one blank line apart`,
+    );
+  return [
+    ...(pinned.text === written.text
+      ? []
+      : [
+          `${label} text pinned only: ${toFirstTextLine(pinned.text)}`,
+          `${label} text written only: ${toFirstTextLine(written.text)}`,
+        ]),
+    ...spacing,
+    ...listExtra(pinned.entries, written.entries).map(
+      (entry) => `${label} pinned only: ${toFirstTextLine(entry)}`,
+    ),
+    ...listExtra(written.entries, pinned.entries).map(
+      (entry) => `${label} written only: ${toFirstTextLine(entry)}`,
+    ),
+  ];
 }
 
 describe('F22 task 432-M: the method and wrapper-property docstrings against the pinned Python SDKs', () => {
@@ -211,22 +285,23 @@ describe('F22 task 432-M: the method and wrapper-property docstrings against the
         .filter((path) => path.startsWith('resources/') && path.endsWith('.py'))
         .flatMap((path) => {
           const written = files?.get(`src/${fixture.packageName}/${path}`) ?? '';
-          const pinned = listDocstrings(readPinnedFile(fixture, path), memberDocstringStart);
-          const ours = listDocstrings(written, memberDocstringStart);
+          const pinned = listMemberDocstrings(readPinnedFile(fixture, path));
+          const ours = listMemberDocstrings(written);
           comparedCount += pinned.length;
-          const pinnedParts = listExtra(pinned.map(sortEntries), ours.map(sortEntries)).flatMap(
-            splitMemberDocstring,
-          );
-          const writtenParts = listExtra(ours.map(sortEntries), pinned.map(sortEntries)).flatMap(
-            splitMemberDocstring,
-          );
+          const pinnedMembers = new Set(pinned.map(({ member }) => member));
           return [
-            ...listExtra(pinnedParts, writtenParts).map(
-              (part) => `${path} pinned only: ${toFirstTextLine(part)}`,
+            ...pinned.flatMap((docstring) =>
+              diffMemberDocstrings(
+                `${path} ${docstring.member}`,
+                docstring,
+                ours.find(({ member }) => member === docstring.member),
+              ),
             ),
-            ...listExtra(writtenParts, pinnedParts).map(
-              (part) => `${path} written only: ${toFirstTextLine(part)}`,
-            ),
+            ...ours
+              .filter(({ member }) => !pinnedMembers.has(member))
+              .map(
+                ({ member, text }) => `${path} ${member} written only: ${toFirstTextLine(text)}`,
+              ),
           ];
         });
 

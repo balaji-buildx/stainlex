@@ -63,8 +63,8 @@ import type { IClientSettingRefusalCheck } from '../interfaces/i-client-setting-
  *   parameter named after a request option, refused beside it by `ResourceMethodPartsService`
  *   because the renaming rule is UNCONFIRMED; `Python/PackageNameNotAllowed` (Error) for a package
  *   name that is no snake_case identifier, refused beside it (task 432-C); `Python/DuplicateDeclaration`
- *   (Warning) for two models of one Python name, refused beside it by `PythonModelShapeFinder`
- *   (task 432-C). The other `Python/*` codes have no documented trigger and stay unraised.
+ *   (Warning) for a model whose module another type of its Python name takes, refused beside it by
+ *   `PythonModelShapeFinder`, whose reason names the code (task 432-C). The other `Python/*` codes have no documented trigger and stay unraised.
  */
 export class PythonUnwritableShapeFinder {
   /**

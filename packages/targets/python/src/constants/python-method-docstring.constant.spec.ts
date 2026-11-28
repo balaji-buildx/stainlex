@@ -197,6 +197,27 @@ describe('renderMethodDocstring (task 432-M)', () => {
     ]);
   });
 
+  it('cuts two sentences of one wrapped line (P resources/images.py:66-68@5e36cd3)', () => {
+    const text = 'Creates a variation of a given image. This endpoint only supports `dall-e-2`.';
+    expect(renderMethodDocstring(toParts(text), [toArgument('n', null)]).slice(0, 4)).toEqual([
+      '        """Creates a variation of a given image.',
+      '',
+      '        This endpoint only supports `dall-e-2`.',
+      '',
+    ]);
+  });
+
+  it('does not cut a sentence that ends at the end of a wrapped line (P resources/images.py:619-621@5e36cd3)', () => {
+    const text =
+      'Creates an image given a prompt. [Learn more](https://platform.openai.com/docs/guides/images).';
+    expect(renderMethodDocstring(toParts(text), [toArgument('prompt', null)]).slice(0, 4)).toEqual([
+      '        """',
+      '        Creates an image given a prompt.',
+      '        [Learn more](https://platform.openai.com/docs/guides/images).',
+      '',
+    ]);
+  });
+
   it('escapes the text and the entries with the one-pass docstring escapes (UNCONFIRMED)', () => {
     expect(renderMethodDocstring(toParts('Matches \\d+ "quoted"'), [])).toEqual([
       '        """Matches \\\\d+ "quoted\\""""',

@@ -32,7 +32,7 @@ const numberedItemWord = /^\d+\.$/;
 /** A Markdown link, which wrapping never splits, with what follows it up to a space (`I types/reranking_create_params.py:42-44@12b6674`). */
 const wrapWordPattern = /\[[^\]]*\]\([^)]*\)\S*|\S+/g;
 /** A paragraph's first sentence and the rest (`O types/trip_for_vehicle_retrieve_params.py:26-30@b90fe1f`). */
-export const firstSentencePattern = /^(.*?\.)\s+(\S.*)$/;
+const firstSentencePattern = /^(.*?\.)\s+(\S.*)$/;
 
 /**
  * Lays out a field's docstring, of a model or a params type: the description in blocks split at

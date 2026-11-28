@@ -289,10 +289,14 @@ describe('ResourceFileService (M5a task 410)', () => {
     const documented = {
       ...create,
       description: 'Create a Message.',
-      parameters: create.parameters.map((parameter) => ({
-        ...parameter,
-        description: `The ${parameter.name}.`,
-      })),
+      // An optional argument declared before the discriminator, which the later overloads move
+      // the discriminator in front of.
+      parameters: create.parameters.flatMap((parameter) => [
+        ...(parameter.name === 'stream'
+          ? [{ ...parameter, name: 'metadata', wireName: 'metadata', description: 'The metadata.' }]
+          : []),
+        { ...parameter, description: `The ${parameter.name}.` },
+      ]),
     };
     const content = await writeResource(streaming, {
       ...location,
@@ -311,9 +315,9 @@ describe('ResourceFileService (M5a task 410)', () => {
       [true, true, true],
     );
     expect(docstrings.map(toEntryNames)).toEqual([
-      ['model', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
-      ['model', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
-      ['model', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
+      ['model', 'metadata', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
+      ['model', 'stream', 'metadata', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
+      ['model', 'stream', 'metadata', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
     ]);
     expect(sync).toContain(') -> Message | Stream[MessageEvent]:\n        return self._post(');
   });

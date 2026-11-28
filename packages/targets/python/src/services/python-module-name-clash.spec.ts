@@ -30,7 +30,7 @@ describe('two model names a run of initialisms splits into one module (task 481)
     const shapes = pythonWriter.inspect(withModels(['IDNumber', 'IdNumber'])).shapes;
 
     expect(shapes.map(({ description }) => description)).toEqual([
-      'model IdNumber: a module name another model has',
+      'model IdNumber: a module name another model has (Python/DuplicateDeclaration)',
     ]);
   });
 
@@ -42,8 +42,7 @@ describe('two model names a run of initialisms splits into one module (task 481)
       {
         code: 'Python/DuplicateDeclaration',
         specPointer: card?.specPointer,
-        description:
-          'model IdNumber: model IDNumber has the same Python name, so the model is not written',
+        description: 'model IdNumber: a module name another model has, so the model is not written',
       },
     ]);
   });
