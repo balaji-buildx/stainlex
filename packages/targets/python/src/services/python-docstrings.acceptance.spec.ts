@@ -26,10 +26,10 @@ const differenceLedger = JSON.parse(
 
 /**
  * The method and wrapper-property docstrings each fixture's written `resources/` modules and the
- * pinned ones do not share, in the same form, by fixture name (F22, task 432-M notes). I's are its
- * `dimensions` and `top_n` entries, documented by their variant (follow-up 432-D); O's are nine
- * methods whose `Args:` follow stainlex's keyword order, not O's (the surface page's ordering gap),
- * their entries otherwise the same.
+ * pinned ones do not share, as the text or the `Args:` entry that differs, by fixture name (F22,
+ * task 432-M notes). The entries are compared as a set (`sortEntries`), since stainlex's keyword
+ * order is not O's (the surface page's ordering gap). I's rows are its `dimensions` and `top_n`
+ * entries, documented by their variant (follow-up 432-D).
  */
 const methodDifferenceLedger = JSON.parse(
   readFileSync(
@@ -156,6 +156,50 @@ const comparedMemberDocstringCounts: Readonly<Record<string, number>> = {
   onebusaway: 176,
 };
 
+/** Where an `Args:` entry starts in a member docstring. */
+const argumentEntryStart = /^ {10}\S/;
+
+/**
+ * Splits a member docstring into its text and its `Args:` entries, each part's lines joined.
+ *
+ * @param docstring - the docstring's lines, joined.
+ * @returns the text up to `Args:` (all of it when it has none), then each entry.
+ */
+function splitMemberDocstring(docstring: string): string[] {
+  const lines = docstring.split('\n');
+  const argsIndex = lines.indexOf('        Args:');
+  if (argsIndex === -1) {
+    return [docstring];
+  }
+  const entries: string[][] = [];
+  for (const line of lines.slice(argsIndex + 1, -1)) {
+    if (argumentEntryStart.test(line)) {
+      entries.push([line]);
+    } else {
+      entries.at(-1)?.push(line);
+    }
+  }
+  return [
+    lines.slice(0, argsIndex).join('\n'),
+    ...entries.map((entry) => entry.join('\n').trimEnd()),
+  ];
+}
+
+/**
+ * A member docstring with its `Args:` entries sorted, so two that differ only in the order of their
+ * entries (stainlex's keyword order against O's, the surface page's ordering gap) compare equal,
+ * while every entry's own text is still compared.
+ *
+ * @param docstring - the docstring's lines, joined.
+ * @returns the docstring's text and sorted entries, joined.
+ */
+function sortEntries(docstring: string): string {
+  const [text = '', ...entries] = splitMemberDocstring(docstring);
+  return entries.length === 0
+    ? docstring
+    : [text, '        Args:', ...entries.sort(), '        """'].join('\n');
+}
+
 describe('F22 task 432-M: the method and wrapper-property docstrings against the pinned Python SDKs', () => {
   describe.each(comparedFixtures)('$name', (fixture) => {
     const sha = readReference(fixture).tests.commit.slice(0, 7);
@@ -170,12 +214,18 @@ describe('F22 task 432-M: the method and wrapper-property docstrings against the
           const pinned = listDocstrings(readPinnedFile(fixture, path), memberDocstringStart);
           const ours = listDocstrings(written, memberDocstringStart);
           comparedCount += pinned.length;
+          const pinnedParts = listExtra(pinned.map(sortEntries), ours.map(sortEntries)).flatMap(
+            splitMemberDocstring,
+          );
+          const writtenParts = listExtra(ours.map(sortEntries), pinned.map(sortEntries)).flatMap(
+            splitMemberDocstring,
+          );
           return [
-            ...listExtra(pinned, ours).map(
-              (docstring) => `${path} pinned only: ${toFirstTextLine(docstring)}`,
+            ...listExtra(pinnedParts, writtenParts).map(
+              (part) => `${path} pinned only: ${toFirstTextLine(part)}`,
             ),
-            ...listExtra(ours, pinned).map(
-              (docstring) => `${path} written only: ${toFirstTextLine(docstring)}`,
+            ...listExtra(writtenParts, pinnedParts).map(
+              (part) => `${path} written only: ${toFirstTextLine(part)}`,
             ),
           ];
         });

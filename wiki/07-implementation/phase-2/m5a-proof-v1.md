@@ -126,7 +126,8 @@ conformance fixtures (task 425), `pnpm seed:pyright` and `STAINLEX_TOOLCHAIN_PYR
 - **F22 acceptance 5**, as above. The user's two seeds are the only blocker.
 - **Follow-ups named in the ledgers:** 432-D (a nullable field documented by its variant, moves TypeScript output),
   432-M (method and wrapper-property docstrings), 432-C (raise `Python/PackageNameNotAllowed` and
-  `Python/DuplicateDeclaration` beside their refusals), 481-T, 481-S and 481-U.
+  `Python/DuplicateDeclaration` beside their refusals), 481-T, 481-S and 481-U. (2026-11-28: 432-M and 432-C are
+  built; see the [F22 notes](../../02-spec/f22-python-m5a.md).)
 - **The generated CI `test` job** is red until the customer adds `openapi_spec_url` to `.stats.yml` or sets
   `TEST_API_BASE_URL` ([scripts notes](../../02-spec/f22-python-scripts.md)).
 - **Re-owned to phase 3:** the items of the [F22 table](../../02-spec/f22-python-m5a.md).

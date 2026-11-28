@@ -171,10 +171,10 @@ docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
   other opening-line forms (`A resources/beta/files.py:80`, `P resources/files.py:205`), which no rule here explains.
 - **The check.** `python-docstrings.acceptance.spec.ts` builds I and O whole and compares every method and
   wrapper-property docstring of each written `resources/` module with the pinned one: I's 38 and O's 176, async twins
-  included. All match but for a ledger (`test/fixtures/target-python/surface/method-docstring-differences.json`): I's
-  `dimensions` and `top_n` entries (follow-up 432-D, the field documented by its variant) and nine O methods whose
-  entries follow stainlex's keyword order, not O's (the ordering gap of the [surface](f22-python-surface.md) page,
-  fix round 2); their entries are otherwise the same.
+  included. The text is compared as written and the `Args:` entries as a set, each entry's whole text, since stainlex's
+  keyword order is not O's in nine methods (the ordering gap of the [surface](f22-python-surface.md) page, fix round 2).
+  All match but for a ledger (`test/fixtures/target-python/surface/method-docstring-differences.json`) of I's
+  `dimensions` and `top_n` entries (follow-up 432-D, the field documented by its variant), one row per differing entry.
 
 ### 432-C: the two codes raised (2026-11-28)
 
@@ -202,5 +202,5 @@ the gate checks.
 
 ### F4
 
-Task 432 adds no diagnostic code, so F4 gains no row. The Python writer no longer raises
-`Unsupported/BehaviourNotWritten` from its inspection. Core still raises it for the three artefacts above.
+Task 432 adds no diagnostic code, so F4 gains no row. Follow-up 432-C raises two catalogued codes and adds none.
+The Python writer no longer raises `Unsupported/BehaviourNotWritten` from its inspection. Core still raises it for the three artefacts above.
