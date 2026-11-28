@@ -61,14 +61,6 @@ export function createGoModule(
   goToolchain: string = defaultGoToolchain,
 ): IGoModule {
   const shared = createSharedServices(modelNamingService);
-  const {
-    goNamingService,
-    goTypeService,
-    v1TypeService,
-    responseTypeService,
-    paramTypeService,
-    paginationSchemeService,
-  } = shared;
   const resourceFileServices = createResourceFileServices(shared);
   const { sharedFileService, nameCollisionService } = createSharedFileServices(
     shared,
@@ -77,35 +69,18 @@ export function createGoModule(
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
   const goWriter = new GoWriter({
-    goUnwritableShapeFinder: new GoUnwritableShapeFinder({
-      goTypeService,
-      v1TypeService,
-      responseTypeService,
-      paramTypeService,
-      paginationSchemeService,
+    goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
+      sharedFileService,
       nameCollisionService,
-      goNamingService,
-      goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
       modulePathService,
       surfaceSelectionService,
-      goModelShapeFinder: new GoModelShapeFinder({
-        sharedFileService,
-        v1TypeService,
-        responseTypeService,
-        paramTypeService,
-      }),
-      goBehaviourWarningService: new GoBehaviourWarningService({
-        v1TypeService,
-        goNamingService,
-        surfaceSelectionService,
-      }),
     }),
     modulePathService,
     surfaceSelectionService,
     ...shared,
     ...resourceFileServices,
     sharedFileService,
-    goLanguageProfile: new GoLanguageProfile(goNamingService, surfaceSelectionService),
+    goLanguageProfile: new GoLanguageProfile(shared.goNamingService, surfaceSelectionService),
   });
   return {
     goWriter,
@@ -115,6 +90,46 @@ export function createGoModule(
       goToolchain,
     ),
   };
+}
+
+/**
+ * Builds the unwritable-shape finder with its model finder and behaviour warnings (M5b task 460).
+ *
+ * @param shared - the services `createGoModule` built once.
+ * @param parts - the `shared` package writer, the name-clash check, the module path and surface.
+ * @returns the finder.
+ */
+function createUnwritableShapeFinder(
+  shared: IGoSharedServices,
+  parts: Pick<
+    IGoUnwritableShapeFinderParts,
+    'nameCollisionService' | 'modulePathService' | 'surfaceSelectionService'
+  > &
+    Pick<IGoModelShapeFinderParts, 'sharedFileService'>,
+): GoUnwritableShapeFinder {
+  const { goNamingService, v1TypeService, responseTypeService, paramTypeService } = shared;
+  return new GoUnwritableShapeFinder({
+    ...parts,
+    goTypeService: shared.goTypeService,
+    v1TypeService,
+    responseTypeService,
+    paramTypeService,
+    paginationSchemeService: shared.paginationSchemeService,
+    goNamingService,
+    goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
+    goModelShapeFinder: new GoModelShapeFinder({
+      sharedFileService: parts.sharedFileService,
+      v1TypeService,
+      responseTypeService,
+      paramTypeService,
+      goNamingService,
+    }),
+    goBehaviourWarningService: new GoBehaviourWarningService({
+      v1TypeService,
+      goNamingService,
+      surfaceSelectionService: parts.surfaceSelectionService,
+    }),
+  });
 }
 
 /**

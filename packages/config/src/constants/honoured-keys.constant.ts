@@ -60,8 +60,8 @@
  * `targets.go.options.client_name` is F23's too (M5b task 460): it names the client struct and its
  * `New<Name>` constructor (`resolveGoClientName`). Every other `targets.go` key still reports:
  * `code_style` (its meaning is UNCONFIRMED), `option_package_name`, `back_compat_options_field_name`,
- * `nullable_map_items` and `escape_html_in_json` (honoured by design §3.2, but nothing writes them
- * yet), and the four §3.2 options whose effect is not stated exactly: `union_property_getters` and
+ * `nullable_map_items` (honoured by design §3.2, but nothing writes them yet: follow-up 460-K),
+ * `escape_html_in_json` until task 457, which writes it, lists it here, and the four §3.2 options whose effect is not stated exactly: `union_property_getters` and
  * `path_param_encoding` only off their documented default `true` (`documentedDefaultKeys`),
  * `subtle_union_naming` and `remove_params_suffix` (no documented default) whenever set.
  *

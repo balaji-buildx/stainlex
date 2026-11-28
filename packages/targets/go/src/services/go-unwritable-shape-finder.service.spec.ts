@@ -101,12 +101,22 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
    *
    * @param specYaml - the spec.
    * @param goOptions - the text appended inside `targets.go.options`.
+   * @param modelsLine - the resource's `models` line, which declares the gadget model by default.
    * @returns the SDK model.
    */
-  async function buildGadgetsModel(specYaml: string, goOptions: string): Promise<ISdkModel> {
+  async function buildGadgetsModel(
+    specYaml: string,
+    goOptions: string,
+    modelsLine = '    models: { gadget: Gadget }\n',
+  ): Promise<ISdkModel> {
     const directory = mkdtempSync(join(root, 'fixture-'));
     writeFileSync(join(directory, 'openapi.yml'), specYaml);
-    writeFileSync(join(directory, 'stainless.yml'), gadgetsConfig.replace('{options}', goOptions));
+    writeFileSync(
+      join(directory, 'stainless.yml'),
+      gadgetsConfig
+        .replace('{options}', goOptions)
+        .replace('    models: { gadget: Gadget }\n', modelsLine),
+    );
     return buildFixtureModel(directory, ['go']);
   }
 
@@ -150,9 +160,30 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
     },
   );
 
-  it.each(surfaceOptions)(
-    'reports x-stainless-nominal on a property and a body field as Errors beside their refused shapes, on %s',
-    async (_surface, options) => {
+  it.each([
+    [
+      'v1',
+      '',
+      [
+        'method gadgets.create: query parameter tier',
+        'method gadgets.create: body parameter size',
+        'model Gadget: property size',
+        'model GadgetKind: an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)',
+      ],
+    ],
+    [
+      'v2',
+      ', enable_v2: true',
+      [
+        'method gadgets.create: query parameter tier beside a body (no pin shows one)',
+        'method gadgets.create: body parameter size',
+        'model Gadget: property size',
+        'model GadgetKind: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
+      ],
+    ],
+  ])(
+    'reports x-stainless-nominal on a model, a property, a body field and a query parameter as Errors, each refused once by phase 3, on %s',
+    async (_surface, options, descriptions) => {
       const nominalKind = '{ type: string, enum: [small, large], x-stainless-nominal: true }';
       const spec = gadgetsSpec
         .replace(
@@ -162,55 +193,66 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         .replace(
           '                name: { type: string }\n',
           `                name: { type: string }\n                size: ${nominalKind}\n`,
-        );
-      const { shapes, warnings } = goWriter.inspect(await buildGadgetsModel(spec, options));
-      const unhonoured = warnings.filter(({ code }) => code === 'Config/NotYetHonoured');
+        )
+        .replace(
+          '      operationId: createGadget\n',
+          `      operationId: createGadget\n      parameters:\n        - { name: tier, in: query, schema: ${nominalKind} }\n`,
+        )
+        .replace('  securitySchemes:\n', `    GadgetKind: ${nominalKind}\n  securitySchemes:\n`);
+      const model = await buildGadgetsModel(
+        spec,
+        options,
+        '    models: { gadget: Gadget, gadget_kind: GadgetKind }\n',
+      );
+      const { shapes, warnings } = goWriter.inspect(model);
 
-      expect(unhonoured.map(({ severity, specPointer }) => [severity, specPointer])).toEqual([
+      expect(
+        warnings
+          .filter(({ code }) => code === 'Config/NotYetHonoured')
+          .map(({ severity, specPointer }) => [severity, specPointer]),
+      ).toEqual([
         [DiagnosticSeverity.error, '/components/schemas/Gadget/properties/size'],
+        [DiagnosticSeverity.error, '/components/schemas/GadgetKind'],
+        [DiagnosticSeverity.error, '/paths/~1gadgets/post/parameters/0'],
         [
           DiagnosticSeverity.error,
           '/paths/~1gadgets/post/requestBody/content/application~1json/schema/properties/size',
         ],
       ]);
-      expect(shapes.map(({ description }) => description)).toEqual(
-        expect.arrayContaining([
-          'model Gadget: property size: x-stainless-nominal',
-          'parameter size: x-stainless-nominal',
-        ]),
+      expect(shapes.map(({ description, owner }) => [description, owner])).toEqual(
+        descriptions.map((description) => [description, 'phase 3, re-check on new evidence']),
       );
     },
   );
 
   it.each([
-    ['v1', '', "enum GadgetInterval: the value '5m' has no Go name a pinned SDK shows (ON-50)"],
-    [
-      'v2',
-      ', enable_v2: true',
-      "enum GadgetInterval: the value '5m' has no Go name a pinned SDK shows (ON-50)",
-    ],
+    ['v1', '', ['model Gadget: property interval']],
+    ['v2', ', enable_v2: true', ['model Gadget: property interval']],
   ])(
-    'raises Go/NameNotAllowed as a Note beside a refused digit-leading enum value, on %s',
-    async (_surface, options, description) => {
+    'raises Go/NameNotAllowed as a Note beside the one refusal of a digit-leading enum value, owned by phase 3, on %s',
+    async (_surface, options, descriptions) => {
       const spec = gadgetsSpec.replace(
         '        id: { type: string }\n',
         '        id: { type: string }\n        interval: { type: string, enum: [5m, 1h] }\n',
       );
       const { shapes, warnings } = goWriter.inspect(await buildGadgetsModel(spec, options));
 
-      expect(shapes).toContainEqual({
-        kind: UnwritableShapeKind.notYetWritten,
-        specPointer: '/components/schemas/Gadget/properties/interval',
-        configKeyPath: null,
-        owner: 'phase 3, re-check on new evidence',
-        description,
-      });
+      expect(shapes).toEqual(
+        descriptions.map((description) => ({
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: '/components/schemas/Gadget',
+          configKeyPath: null,
+          owner: 'phase 3, re-check on new evidence',
+          description,
+        })),
+      );
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
         {
           code: 'Go/NameNotAllowed',
           severity: DiagnosticSeverity.note,
           specPointer: '/components/schemas/Gadget/properties/interval',
-          description,
+          description:
+            "enum GadgetInterval: the value '5m' has no Go name a pinned SDK shows (ON-50)",
         },
       ]);
     },

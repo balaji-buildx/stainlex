@@ -3,6 +3,7 @@ import {
   type IResourceModel,
   type ISdkModel,
   ModelWireUse,
+  PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -15,6 +16,7 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   goPhase3Owner,
+  goShapeOwner,
   listWrittenMethods,
   listWrittenResources,
   toGoNotYetWrittenShape,
@@ -34,6 +36,9 @@ const nominalExtension = 'x-stainless-nominal';
 /** The extension that keeps a model's earlier Go name once it appears in responses (F8, F23). */
 const renameResponseModelExtension = 'x-stainless-go-rename-response-model';
 
+/** The v2 refusal of an object model's params form (task 448). */
+const paramFormProblem = 'its params form';
+
 /**
  * Finds what the Go writer cannot write of the SDK model's declared models and types, for
  * `GoUnwritableShapeFinder` (M5b task 460, split from it as Python's `PythonModelShapeFinder` is).
@@ -45,8 +50,15 @@ const renameResponseModelExtension = 'x-stainless-go-rename-response-model';
  * - The two spec extensions of design §3.2's six `Config/NotYetHonoured` options are read into the
  *   SDK model and carried (D31) but not written: their effect is not stated exactly and no instance
  *   is observed (M5 design §3.2, re-owned to phase 3 by §5). Each use set off its default (`true`)
- *   raises `Config/NotYetHonoured` at Error, paired with its refused shape, so it is never ignored
- *   silently (P1). The other four are config keys, which the config's unhonoured-key report raises.
+ *   raises `Config/NotYetHonoured` at Error, beside one refusal, so it is never ignored silently
+ *   (P1). A nominal type is refused by the type it is (`GoTypeService`), so only the rename
+ *   extension, which nothing else refuses, gets a shape of its own. The other four are config keys,
+ *   which the config's unhonoured-key report raises.
+ * - One refusal per cause (task 460 review, I-1): a refusal whose subject's type is nominal, or an
+ *   enum or constant with a value no Go name is observed for (the digit-leading rule, Go plan
+ *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeOwner`). That holds
+ *   when another cause refuses the subject too (a query parameter beside a body): it cannot be
+ *   written until phase 3 settles the re-owned cause.
  */
 export class GoModelShapeFinder {
   /**
@@ -67,14 +79,84 @@ export class GoModelShapeFinder {
     resources: readonly IResourceModel[],
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
-    const problems = [
-      ...this.parts.sharedFileService.listPlacementProblems(definition, resources, typeContext),
-      ...(typeContext.namingContext.surface === GoSurface.v1
+    const subject = `model ${definition.name}`;
+    const placementProblems = this.parts.sharedFileService.listPlacementProblems(
+      definition,
+      resources,
+      typeContext,
+    );
+    const typeProblems =
+      typeContext.namingContext.surface === GoSurface.v1
         ? this.listUnwrittenV1ModelParts(definition, typeContext)
-        : this.listUnwrittenV2ModelParts(definition, typeContext)),
+        : this.listUnwrittenV2ModelParts(definition, typeContext);
+    return [
+      ...placementProblems.map((problem) =>
+        toGoNotYetWrittenShape(`${subject}: ${problem}`, definition.specPointer, null),
+      ),
+      ...typeProblems.map((problem) =>
+        toGoNotYetWrittenShape(
+          `${subject}: ${problem}`,
+          definition.specPointer,
+          null,
+          this.resolveTypeOwner(this.listProblemTypes(definition, problem), typeContext),
+        ),
+      ),
     ];
-    return problems.map((problem) =>
-      toGoNotYetWrittenShape(`model ${definition.name}: ${problem}`, definition.specPointer, null),
+  }
+
+  /**
+   * Names who writes what a refusal leaves out, by the types of its subject: phase 3 when one of
+   * them is, or holds inline, a nominal enum or constant, or a string enum or constant with a value
+   * no Go name is observed for (design §5); F23's M5 writer otherwise.
+   *
+   * @param types - the refused subject's types.
+   * @param typeContext - the SDK model and its naming.
+   * @returns the owner.
+   */
+  resolveTypeOwner(types: readonly TypeReference[], typeContext: IGoTypeContext): string {
+    return types.some((type) => this.hasReOwnedCause(type, typeContext))
+      ? goPhase3Owner
+      : goShapeOwner;
+  }
+
+  /** The types a model's refusal is about: its property's, its params form's, or its own. */
+  private listProblemTypes(definition: IModelDefinition, problem: string): TypeReference[] {
+    const property = definition.properties.find(
+      ({ wireName }) => problem === `property ${wireName}`,
+    );
+    if (property !== undefined) {
+      return [property.type];
+    }
+    if (problem === paramFormProblem) {
+      return definition.properties.map(({ type }) => type);
+    }
+    return definition.nonObjectType === null ? [] : [definition.nonObjectType];
+  }
+
+  /** Whether a type is, or holds inline, a cause design §5 re-owns to phase 3. */
+  private hasReOwnedCause(type: TypeReference, typeContext: IGoTypeContext): boolean {
+    if (type.kind === TypeReferenceKind.enum) {
+      return (
+        type.isNominal ||
+        (type.primitive === PrimitiveKind.string &&
+          type.members.some(({ value }) => this.isUnnamedValue(String(value), typeContext)))
+      );
+    }
+    if (type.kind === TypeReferenceKind.constant) {
+      return (
+        type.isNominal ||
+        (typeof type.value === 'string' && this.isUnnamedValue(type.value, typeContext))
+      );
+    }
+    return this.listInlineTypes(type).some((inlineType) =>
+      this.hasReOwnedCause(inlineType, typeContext),
+    );
+  }
+
+  /** Whether no Go name is observed for a string value on the surface (ON-50, correction 5). */
+  private isUnnamedValue(value: string, typeContext: IGoTypeContext): boolean {
+    return (
+      this.parts.goNamingService.toEnumConstantName('', value, typeContext.namingContext) === null
     );
   }
 
@@ -84,7 +166,8 @@ export class GoModelShapeFinder {
    * methods of the written resources.
    *
    * @param model - the SDK model.
-   * @returns per use, in that order, a shape owned by phase 3 and its `Config/NotYetHonoured` Error.
+   * @returns per use, in that order, its `Config/NotYetHonoured` Error; and a shape owned by phase 3
+   *   for each rename use, which nothing else refuses (a nominal type is refused as its type).
    */
   findUnhonouredExtensions(model: ISdkModel): ITargetInspection {
     const definitions = model.models.filter(
@@ -107,9 +190,11 @@ export class GoModelShapeFinder {
         })),
     ];
     return {
-      shapes: uses.map(({ subject, extension, specPointer }) =>
-        toGoNotYetWrittenShape(`${subject}: ${extension}`, specPointer, null, goPhase3Owner),
-      ),
+      shapes: uses
+        .filter(({ extension }) => extension === renameResponseModelExtension)
+        .map(({ subject, extension, specPointer }) =>
+          toGoNotYetWrittenShape(`${subject}: ${extension}`, specPointer, null, goPhase3Owner),
+        ),
       warnings: uses.map(({ subject, extension, specPointer }) => ({
         code: notYetHonouredCode,
         severity: DiagnosticSeverity.error,
@@ -183,7 +268,7 @@ export class GoModelShapeFinder {
       !paramTypeService.isWrittenParamForm(definition, typeContext);
     return [
       ...responseTypeService.listUnwrittenModelParts(definition, typeContext),
-      ...(isParamFormRefused ? ['its params form'] : []),
+      ...(isParamFormRefused ? [paramFormProblem] : []),
     ];
   }
 

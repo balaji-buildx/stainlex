@@ -4,6 +4,7 @@ export { deprecatedKeys } from './constants/deprecated-keys.constant.js';
 export { documentStart } from './constants/document-start.constant.js';
 export { editionRegistry, topLevelEditionScope } from './constants/edition-registry.constant.js';
 export { keyOwnership } from './constants/key-ownership.constant.js';
+export { documentedDefaultKeys } from './constants/documented-default-keys.constant.js';
 export { honouredKeys } from './constants/honoured-keys.constant.js';
 export {
   findReadmeExampleConfig,

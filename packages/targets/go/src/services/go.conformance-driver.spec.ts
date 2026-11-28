@@ -146,8 +146,10 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       expect(v1Template).toBe(
         readDriverFile(goConformanceDriver.files(requireModel(GoSurface.v2)), path),
       );
-      // main.go reaches the SDK only through calls.go's sdkClient alias and the option package.
-      expect(v1Template).toContain('"conformance.invalid/acme-go');
+      // main.go reaches the client only through calls.go's sdkClient alias (M5b task 460).
+      expect(v1Template.includes('\tsdk "')).toBe(name !== 'main.go');
+      expect(v1Template.includes('\tsdk "conformance.invalid/acme-go"\n')).toBe(name !== 'main.go');
+      expect(v1Template).toContain('\t"conformance.invalid/acme-go/option"\n');
       expect(v1Template).not.toContain('packages/param');
       expect(v1Template).not.toContain('stainlex.invalid');
     },

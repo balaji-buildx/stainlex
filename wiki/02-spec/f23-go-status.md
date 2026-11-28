@@ -22,19 +22,23 @@ The declared-model half sits in `GoModelShapeFinder`.
 
 - **`Go/NameNotAllowed` reaches the collector as a Note**, on both surfaces. This corrects the task 455 line on the main page,
   which said it did not: writer-kit's `ITargetWarning` has carried a severity since the Python task 455 follow-up, and
-  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. Each Note comes with
-  its own refused shape, owned by phase 3 as plan correction 5 says. The type's own refusal still names F23 (M5).
-- **`Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised.** The writer names every params form
-  `<Model>Param`, request-only or not, so a suffix "gained" shows only against an earlier build. The catalogue names
-  no variant type that Stainless's Go refuses. Raising either code would invent its trigger.
+  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. The value's one
+  refusal, by the property, model or parameter its type is, is owned by phase 3 as plan correction 5 says.
+- **`Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised.** In one build, a params type gains
+  `Param` only when `remove_params_suffix` is set and a model shared by params and responses keeps the suffix
+  ([Go target](../03-stainless-reference/targets/go.md)). That key is still refused, and the writer names every
+  params form `<Model>Param`, so the Warning comes with honouring `remove_params_suffix`. The catalogue names no
+  variant type that Stainless's Go refuses. Raising either code now would invent its trigger.
 - **The six `Config/NotYetHonoured` options of M5 design §3.2.** The four config keys are reported by the config's
   unhonoured-key report:
   - `union_property_getters` and `path_param_encoding` only once set off their documented default, `true`;
   - `subtle_union_naming` and `remove_params_suffix` have no documented default, so they report whenever set.
 
   The two spec extensions are carried in the SDK model (D31). The Go writer raises each use of one set to `true` as
-  an Error beside a refused shape owned by phase 3: `x-stainless-nominal` on a model, a property or a parameter, and
-  `x-stainless-go-rename-response-model` on a model.
+  an Error beside one refusal owned by phase 3. `x-stainless-nominal`, on a model, a property or a parameter, is
+  refused by the type it is. `x-stainless-go-rename-response-model`, on a model, gets a shape of its own, because
+  nothing else refuses it. Every refusal whose subject holds a nominal type or an unnamed value is owned by phase 3,
+  even when another cause refuses it too.
 - **`client_name` is honoured.** It names the client struct, its `New<Name>` constructor and `client.go`'s receivers.
   The conformance driver reaches the client through a `sdkClient` alias. A name that is not an exported Go identifier
   is refused. The doc wording of a renamed client is UNCONFIRMED, as no pin shows one.

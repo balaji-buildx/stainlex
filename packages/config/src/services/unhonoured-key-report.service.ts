@@ -5,13 +5,13 @@ import {
 } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
-import { documentedDefaultKeys } from '../constants/documented-default-keys.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
 import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
+import type { IUnhonouredKeyRules } from '../interfaces/i-unhonoured-key-rules.js';
 import type { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
@@ -57,14 +57,12 @@ export class UnhonouredKeyReportService {
   /**
    * @param keyOwnershipRegistryService - says who owns a key and suggests corrections.
    * @param keyPathService - reads key paths and matches them against patterns.
-   * @param honouredKeys - the patterns stainlex honours today.
-   * @param undocumentedEffectKeys - the D22 patterns, which stay Warnings.
+   * @param rules - the honoured, D22 and documented-default key lists.
    */
   constructor(
     private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
     private readonly keyPathService: KeyPathService,
-    private readonly honouredKeys: readonly string[],
-    private readonly undocumentedEffectKeys: readonly string[],
+    private readonly rules: IUnhonouredKeyRules,
   ) {}
 
   /**
@@ -220,7 +218,7 @@ export class UnhonouredKeyReportService {
    * key as its `typescript` twin, OD-53).
    */
   private isHonoured(tokens: readonly string[], documentedTokens: readonly string[]): boolean {
-    return this.honouredKeys.some(
+    return this.rules.honouredKeys.some(
       (keyPattern) =>
         this.keyPathService.matches(keyPattern, tokens) ||
         this.keyPathService.matches(keyPattern, documentedTokens),
@@ -244,7 +242,7 @@ export class UnhonouredKeyReportService {
 
   /** Tells whether a key is a container above an honoured key. */
   private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
-    return this.honouredKeys.some((keyPattern) =>
+    return this.rules.honouredKeys.some((keyPattern) =>
       this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
     );
   }
@@ -258,7 +256,7 @@ export class UnhonouredKeyReportService {
     tokens: readonly string[],
     document: IConfigDocument,
   ): boolean {
-    const documentedDefault = documentedDefaultKeys.get(keyPath);
+    const documentedDefault = this.rules.documentedDefaultKeys.get(keyPath);
     return (
       documentedDefault !== undefined &&
       this.keyPathService.readValue(document.data, tokens) === documentedDefault
@@ -320,7 +318,7 @@ export class UnhonouredKeyReportService {
       return this.resolveNoWriterTier(ownerTargets);
     }
     if (
-      this.undocumentedEffectKeys.some((keyPattern) =>
+      this.rules.undocumentedEffectKeys.some((keyPattern) =>
         this.keyPathService.matches(keyPattern, tokens),
       )
     ) {

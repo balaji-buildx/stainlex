@@ -1,3 +1,4 @@
+import type { GoNamingService } from '../services/go-naming.service.js';
 import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { SharedFileService } from '../services/shared-file.service.js';
@@ -15,4 +16,6 @@ export interface IGoModelShapeFinderParts {
   responseTypeService: ResponseTypeService;
   /** Says which params forms v2 writes. */
   paramTypeService: ParamTypeService;
+  /** Says whether a value has an observed Go name, for a refusal's owner. */
+  goNamingService: GoNamingService;
 }
