@@ -10,4 +10,6 @@ export interface IPythonArgument {
   annotation: IPythonAnnotation;
   /** Whether the caller must pass it. */
   isRequired: boolean;
+  /** What the spec says it is (`IParameterModel.description`), for the method's `Args:` entry; `null` when nothing. */
+  description: string | null;
 }

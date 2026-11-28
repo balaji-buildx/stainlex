@@ -24,22 +24,40 @@ const differenceLedger = JSON.parse(
   ),
 ) as Readonly<Record<string, readonly string[]>>;
 
+/**
+ * The method and wrapper-property docstrings each fixture's written `resources/` modules and the
+ * pinned ones do not share, in the same form, by fixture name (F22, task 432-M notes). I's are its
+ * `dimensions` and `top_n` entries, documented by their variant (follow-up 432-D); O's are nine
+ * methods whose `Args:` follow stainlex's keyword order, not O's (the surface page's ordering gap),
+ * their entries otherwise the same.
+ */
+const methodDifferenceLedger = JSON.parse(
+  readFileSync(
+    join(repositoryRoot, 'test/fixtures/target-python/surface/method-docstring-differences.json'),
+    'utf8',
+  ),
+) as Readonly<Record<string, readonly string[]>>;
+
 /** Where an indented class or field docstring starts. */
 const docstringStart = /^ {4}"""/;
 
+/** Where a method or property docstring of a resource class starts (task 432-M). */
+const memberDocstringStart = /^ {8}"""/;
+
 /**
- * Lists a module's class and field docstrings: each run of lines from an indented `"""` to the
- * line that closes it.
+ * Lists a module's docstrings at one indent: each run of lines from an indented `"""` to the line
+ * that closes it.
  *
  * @param content - the module's text.
+ * @param start - where a docstring of the indent starts: `docstringStart` or `memberDocstringStart`.
  * @returns the docstrings, each joined by newlines, sorted.
  */
-function listDocstrings(content: string): string[] {
+function listDocstrings(content: string, start: RegExp = docstringStart): string[] {
   const lines = content.split('\n');
   const docstrings: string[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
-    if (!docstringStart.test(line)) {
+    if (!start.test(line)) {
       continue;
     }
     const isOneLine = line.trim().length > 6 && line.trimEnd().endsWith('"""');
@@ -125,6 +143,45 @@ describe('F22 task 432: the model and params docstrings against the pinned Pytho
       expect(unwrittenModules).toEqual(fixture.staleModules);
       expect(comparedCount).toBe(comparedDocstringCounts[fixture.name]);
       expect(differences).toEqual(differenceLedger[fixture.name]);
+    });
+  });
+});
+
+/**
+ * How many method and wrapper-property docstrings of each fixture's pinned `resources/` modules are
+ * compared, sync and async twins both counted (task 432-M).
+ */
+const comparedMemberDocstringCounts: Readonly<Record<string, number>> = {
+  isaacus: 38,
+  onebusaway: 176,
+};
+
+describe('F22 task 432-M: the method and wrapper-property docstrings against the pinned Python SDKs', () => {
+  describe.each(comparedFixtures)('$name', (fixture) => {
+    const sha = readReference(fixture).tests.commit.slice(0, 7);
+
+    it(`every written resources/ module holds the pinned module's member docstrings (@${sha}), the ledger's differences aside`, async () => {
+      const { files } = await buildSurface(fixture, true);
+      let comparedCount = 0;
+      const differences = listPinnedFiles(fixture)
+        .filter((path) => path.startsWith('resources/') && path.endsWith('.py'))
+        .flatMap((path) => {
+          const written = files?.get(`src/${fixture.packageName}/${path}`) ?? '';
+          const pinned = listDocstrings(readPinnedFile(fixture, path), memberDocstringStart);
+          const ours = listDocstrings(written, memberDocstringStart);
+          comparedCount += pinned.length;
+          return [
+            ...listExtra(pinned, ours).map(
+              (docstring) => `${path} pinned only: ${toFirstTextLine(docstring)}`,
+            ),
+            ...listExtra(ours, pinned).map(
+              (docstring) => `${path} written only: ${toFirstTextLine(docstring)}`,
+            ),
+          ];
+        });
+
+      expect(comparedCount).toBe(comparedMemberDocstringCounts[fixture.name]);
+      expect(differences).toEqual(methodDifferenceLedger[fixture.name]);
     });
   });
 });

@@ -280,6 +280,44 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(content).toMatchSnapshot('streaming resources/messages.py');
   });
 
+  it('writes the docstring on each stream overload before its ..., in its own argument order, and none on the @required_args implementation (A completions.py:69-152,175-258,367-386@40155da; task 432-M)', async () => {
+    const location = requireResource(streaming, 'messages');
+    const [create, ...others] = location.resource.methods;
+    if (create === undefined) {
+      throw new Error('messages has create');
+    }
+    const documented = {
+      ...create,
+      description: 'Create a Message.',
+      parameters: create.parameters.map((parameter) => ({
+        ...parameter,
+        description: `The ${parameter.name}.`,
+      })),
+    };
+    const content = await writeResource(streaming, {
+      ...location,
+      resource: { ...location.resource, methods: [documented, ...others] },
+    });
+    const sync = content.slice(0, content.indexOf('class AsyncMessagesResource'));
+    const docstrings = sync.split('        """\n        Create a Message.\n').slice(1);
+    const toEntryNames = (docstring: string): string[] =>
+      (docstring.split('        """')[0] ?? '')
+        .split('\n')
+        .filter((line) => /^ {10}\w+:/.test(line))
+        .map((line) => line.trim().split(':')[0] ?? '');
+
+    expect(docstrings).toHaveLength(3);
+    expect(docstrings.map((docstring) => docstring.includes('        """\n        ...\n'))).toEqual(
+      [true, true, true],
+    );
+    expect(docstrings.map(toEntryNames)).toEqual([
+      ['model', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
+      ['model', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
+      ['model', 'stream', 'extra_headers', 'extra_query', 'extra_body', 'timeout'],
+    ]);
+    expect(sync).toContain(') -> Message | Stream[MessageEvent]:\n        return self._post(');
+  });
+
   it('types query arguments as arguments: a bare date-time union, an inline object through its params module', async () => {
     const content = await writeResource(
       serialisation,

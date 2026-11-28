@@ -73,7 +73,7 @@ export class ResourceFileService {
       this.renderResourceClass(
         classNames,
         isAsync,
-        resourceWrapperService.renderSubresourceProperties(subresources, isAsync),
+        this.renderPropertyBlocks(model, classNames, subresources, isAsync),
         renderMethods(isAsync),
       );
     const classBlocks = [
@@ -190,20 +190,37 @@ export class ResourceFileService {
   }
 
   /**
-   * One resource class: the sub-resource properties, the wrapper properties, then the methods, each
-   * member after a blank line; `pass` when it has none.
+   * The property blocks of one resource class: its sub-resources', then its wrappers', whose
+   * docstrings link to `targets.python.production_repo` (task 432-M).
+   */
+  private renderPropertyBlocks(
+    model: ISdkModel,
+    classNames: IResourceClassNames,
+    subresources: readonly ISubresourceAccessor[],
+    isAsync: boolean,
+  ): IPythonCodeBlock[] {
+    const { resourceWrapperService } = this.parts;
+    return [
+      resourceWrapperService.renderSubresourceProperties(subresources, isAsync),
+      resourceWrapperService.renderWrapperProperties(
+        classNames,
+        isAsync,
+        model.pythonTarget?.productionRepo,
+      ),
+    ];
+  }
+
+  /**
+   * One resource class: the sub-resource properties and the wrapper properties, each block that has
+   * lines, then the methods, each member after a blank line; `pass` when it has none.
    */
   private renderResourceClass(
     classNames: IResourceClassNames,
     isAsync: boolean,
-    subresourceBlock: IPythonCodeBlock,
+    propertyBlocks: readonly IPythonCodeBlock[],
     methodBlocks: readonly IPythonCodeBlock[],
   ): IPythonCodeBlock {
-    const members = [
-      ...(subresourceBlock.lines.length === 0 ? [] : [subresourceBlock]),
-      this.parts.resourceWrapperService.renderWrapperProperties(classNames, isAsync),
-      ...methodBlocks,
-    ];
+    const members = [...propertyBlocks.filter(({ lines }) => lines.length > 0), ...methodBlocks];
     const base = isAsync ? pythonImports.asyncApiResource : pythonImports.syncApiResource;
     return {
       lines: [

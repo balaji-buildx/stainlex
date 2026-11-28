@@ -16,7 +16,7 @@ const wrapWidth = 80;
  * The longest text written as `"""…"""` on one line: 79 characters (`A types/model_capabilities.py:37@40155da`),
  * where 80 takes three lines (`I types/extractions/qa/answer_extraction_response.py:30-32@12b6674`).
  */
-const singleLineLimit = 79;
+export const singleLineLimit = 79;
 /**
  * The longest first paragraph, or split-off first sentence, written on the opening line: 81
  * (`O types/trip_for_vehicle_retrieve_params.py:26-30@b90fe1f`), where 82 opens on its own line
@@ -32,7 +32,7 @@ const numberedItemWord = /^\d+\.$/;
 /** A Markdown link, which wrapping never splits, with what follows it up to a space (`I types/reranking_create_params.py:42-44@12b6674`). */
 const wrapWordPattern = /\[[^\]]*\]\([^)]*\)\S*|\S+/g;
 /** A paragraph's first sentence and the rest (`O types/trip_for_vehicle_retrieve_params.py:26-30@b90fe1f`). */
-const firstSentencePattern = /^(.*?\.)\s+(\S.*)$/;
+export const firstSentencePattern = /^(.*?\.)\s+(\S.*)$/;
 
 /**
  * Lays out a field's docstring, of a model or a params type: the description in blocks split at
@@ -91,6 +91,28 @@ function layOut(blocks: readonly IPythonDocstringBlock[]): readonly string[] {
   if (singleLine !== null) {
     return [singleLine];
   }
+  const [opening = '', ...afterOpening] = joinBlockLines(blocks).map((line) => escapeLine(line));
+  const isOnOpeningLine =
+    rest.length > 0 &&
+    first.kind === PythonDocstringBlockKind.paragraph &&
+    first.text.length <= openingLineLimit;
+  return isOnOpeningLine
+    ? [`"""${opening}`, ...afterOpening, '"""']
+    : ['"""', opening, ...afterOpening, '"""'];
+}
+
+/**
+ * The lines of the blocks, unescaped: one blank line between two blocks, none between two list
+ * items (`A types/message_create_params.py:216-220@40155da`).
+ *
+ * @param blocks - the blocks, as `readFieldBlocks` reads them.
+ * @returns their lines, an empty line for a blank one.
+ */
+export function joinBlockLines(blocks: readonly IPythonDocstringBlock[]): string[] {
+  const [first, ...rest] = blocks;
+  if (first === undefined) {
+    return [];
+  }
   const body: string[] = [...first.lines];
   rest.reduce((previous, block) => {
     const isItemAfterItem =
@@ -99,14 +121,7 @@ function layOut(blocks: readonly IPythonDocstringBlock[]): readonly string[] {
     body.push(...(isItemAfterItem ? [] : ['']), ...block.lines);
     return block;
   }, first);
-  const [opening = '', ...afterOpening] = body.map((line) => escapeLine(line));
-  const isOnOpeningLine =
-    rest.length > 0 &&
-    first.kind === PythonDocstringBlockKind.paragraph &&
-    first.text.length <= openingLineLimit;
-  return isOnOpeningLine
-    ? [`"""${opening}`, ...afterOpening, '"""']
-    : ['"""', opening, ...afterOpening, '"""'];
+  return body;
 }
 
 /** The one-line `"""…"""` of a lone paragraph of one line within 79 characters, else `null`. */
@@ -125,8 +140,12 @@ function toSingleLine(first: IPythonDocstringBlock, restCount: number): string |
 /**
  * Reads a field description's blocks: a fence up to its closing fence, a `- ` item, or a paragraph,
  * each ended by a blank line or the next block; a line that starts no block joins the one before.
+ * A paragraph's or item's whitespace is collapsed and its text wrapped at 80 columns.
+ *
+ * @param description - the description.
+ * @returns the blocks, each with its laid-out lines.
  */
-function readFieldBlocks(description: string): readonly IPythonDocstringBlock[] {
+export function readFieldBlocks(description: string): readonly IPythonDocstringBlock[] {
   const lines = normaliseNewlines(description).split('\n');
   const read: IPythonDocstringBlock[] = [];
   let open: IPythonDocstringBlock | null = null;
@@ -275,7 +294,7 @@ const singleLineTokenPattern =
  * @param pattern - `bodyTokenPattern`, or `singleLineTokenPattern` for the one-line form.
  * @returns the escaped text.
  */
-function escapeLine(line: string, pattern: RegExp = bodyTokenPattern): string {
+export function escapeLine(line: string, pattern: RegExp = bodyTokenPattern): string {
   return line.replace(pattern, (token) => {
     if (token === '\\') {
       return '\\\\';
@@ -284,7 +303,12 @@ function escapeLine(line: string, pattern: RegExp = bodyTokenPattern): string {
   });
 }
 
-/** A one-line docstring's text, escaped as `escapeLine` escapes it on the one-line form. */
-function escapeSingleLine(text: string): string {
+/**
+ * A one-line docstring's text, escaped as `escapeLine` escapes it on the one-line form.
+ *
+ * @param text - the text.
+ * @returns the escaped text.
+ */
+export function escapeSingleLine(text: string): string {
   return escapeLine(text, singleLineTokenPattern);
 }

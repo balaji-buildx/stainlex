@@ -118,3 +118,18 @@ export function renderSecurityAlternatives(
   const rendered = alternatives.map((alternative) => renderSecurityAlternative(alternative));
   return `[${(rendered.length === 0 ? ['{}'] : rendered).join(', ')}]`;
 }
+
+/**
+ * The `security=` argument of a method's call: its alternatives (`renderSecurityAlternatives`) when
+ * the client selects credentials per endpoint (F11 contract 5), else none.
+ *
+ * @param alternatives - the method's effective alternatives.
+ * @param isPerEndpointSecurity - whether the client selects credentials per endpoint.
+ * @returns the argument's value, or `null` to send every scheme.
+ */
+export function renderSecurityArgument(
+  alternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>,
+  isPerEndpointSecurity: boolean,
+): string | null {
+  return isPerEndpointSecurity ? renderSecurityAlternatives(alternatives) : null;
+}
