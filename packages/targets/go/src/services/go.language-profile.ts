@@ -43,7 +43,7 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
  * README or `api.md` line never names a member the SDK lacks.
  *
  * @remarks
- * What the skeleton refuses (pagination, webhooks, WebSockets, streaming, models outside a written
+ * What the skeleton refuses (pagination, webhooks, WebSockets, v1 streaming, models outside a written
  * top-level resource) it never writes, so the profile lists none of them; a member that names one
  * throws `UnwritableSdkModelException`, which only a missed refusal could reach.
  */
@@ -161,9 +161,15 @@ export class GoLanguageProfile implements ILanguageProfile {
     return typeof value === 'string' ? JSON.stringify(value) : String(value);
   }
 
-  /** {@inheritDoc ILanguageProfile.findWrittenStreaming} */
-  findWrittenStreaming(): IMethodStreamingModel | null {
-    return null;
+  /**
+   * {@inheritDoc ILanguageProfile.findWrittenStreaming}
+   *
+   * @remarks
+   * Go: the method's stream, which the writer writes on v2 (task 456); a stream it refuses, on v1
+   * or by shape, keeps the SDK from being written at all.
+   */
+  findWrittenStreaming(method: IMethodModel): IMethodStreamingModel | null {
+    return method.streaming;
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenResources} */

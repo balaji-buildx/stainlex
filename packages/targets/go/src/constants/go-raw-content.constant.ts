@@ -71,6 +71,8 @@ export const toRawResponseResult = (method: IMethodModel): IGoMethodResult => {
       ? method.responseMediaType
       : goBinaryAcceptType;
   return {
+    methodNameSuffix: '',
+    declarationLines: [],
     signature: '(res *http.Response, err error)',
     errorReturn: 'return nil, err',
     destination: '&res',

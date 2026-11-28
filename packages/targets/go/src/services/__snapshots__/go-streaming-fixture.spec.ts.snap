@@ -1,0 +1,244 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the shared streaming fixtures with a Go target (M5 task 456) > writes a stream no param switches on as <Method>Streaming with an Accept header, and ships no jsonl package without a JSON Lines method > event.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package conformance
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"conformance.invalid/acme-go/internal/apijson"
+	"conformance.invalid/acme-go/internal/requestconfig"
+	"conformance.invalid/acme-go/option"
+	"conformance.invalid/acme-go/packages/respjson"
+	"conformance.invalid/acme-go/packages/ssestream"
+)
+
+// EventService contains methods and other services that help with interacting with
+// the conformance API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewEventService] method instead.
+type EventService struct {
+	Options []option.RequestOption
+}
+
+// NewEventService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewEventService(opts ...option.RequestOption) (r EventService) {
+	r = EventService{}
+	r.Options = opts
+	return
+}
+
+func (r *EventService) StreamStreaming(ctx context.Context, opts ...option.RequestOption) (stream *ssestream.Stream[Event]) {
+	var (
+		raw *http.Response
+		err error
+	)
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "text/event-stream")}, opts...)
+	path := "events"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &raw, opts...)
+	return ssestream.NewStream[Event](ssestream.NewDecoder(raw), err)
+}
+
+type Event struct {
+	N int64 \`json:"n"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		N           respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Event) RawJSON() string { return r.JSON.raw }
+func (r *Event) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`the shared streaming fixtures with a Go target (M5 task 456) > writes the dual-mode create as New and NewStreaming, the params without the stream switch, as snapshotted > batch.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package conformance
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"conformance.invalid/acme-go/internal/apijson"
+	"conformance.invalid/acme-go/internal/requestconfig"
+	"conformance.invalid/acme-go/option"
+	"conformance.invalid/acme-go/packages/jsonl"
+	"conformance.invalid/acme-go/packages/respjson"
+)
+
+// BatchService contains methods and other services that help with interacting with
+// the conformance API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewBatchService] method instead.
+type BatchService struct {
+	Options []option.RequestOption
+}
+
+// NewBatchService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewBatchService(opts ...option.RequestOption) (r BatchService) {
+	r = BatchService{}
+	r.Options = opts
+	return
+}
+
+func (r *BatchService) ResultsStreaming(ctx context.Context, batchID string, opts ...option.RequestOption) (stream *jsonl.Stream[BatchResult]) {
+	var (
+		raw *http.Response
+		err error
+	)
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "application/x-jsonl")}, opts...)
+	if batchID == "" {
+		err = errors.New("missing required batch_id parameter")
+		return jsonl.NewStream[BatchResult](nil, err)
+	}
+	path := fmt.Sprintf("batches/%s/results", batchID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &raw, opts...)
+	return jsonl.NewStream[BatchResult](raw, err)
+}
+
+type BatchResult struct {
+	ID int64 \`json:"id"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r BatchResult) RawJSON() string { return r.JSON.raw }
+func (r *BatchResult) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`the shared streaming fixtures with a Go target (M5 task 456) > writes the dual-mode create as New and NewStreaming, the params without the stream switch, as snapshotted > message.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package conformance
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"conformance.invalid/acme-go/internal/apijson"
+	"conformance.invalid/acme-go/internal/requestconfig"
+	"conformance.invalid/acme-go/option"
+	"conformance.invalid/acme-go/packages/param"
+	"conformance.invalid/acme-go/packages/respjson"
+	"conformance.invalid/acme-go/packages/ssestream"
+)
+
+// MessageService contains methods and other services that help with interacting
+// with the conformance API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewMessageService] method instead.
+type MessageService struct {
+	Options []option.RequestOption
+}
+
+// NewMessageService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewMessageService(opts ...option.RequestOption) (r MessageService) {
+	r = MessageService{}
+	r.Options = opts
+	return
+}
+
+func (r *MessageService) New(ctx context.Context, body MessageNewParams, opts ...option.RequestOption) (res *Message, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "messages"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *MessageService) NewStreaming(ctx context.Context, body MessageNewParams, opts ...option.RequestOption) (stream *ssestream.Stream[MessageEvent]) {
+	var (
+		raw *http.Response
+		err error
+	)
+	opts = slices.Concat(r.Options, opts)
+	opts = append(opts, option.WithJSONSet("stream", true))
+	path := "messages"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &raw, opts...)
+	return ssestream.NewStream[MessageEvent](ssestream.NewDecoder(raw), err)
+}
+
+type Message struct {
+	ID   string \`json:"id" api:"required"\`
+	Text string \`json:"text"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Text        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Message) RawJSON() string { return r.JSON.raw }
+func (r *Message) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type MessageEvent struct {
+	N int64 \`json:"n"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		N           respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageEvent) RawJSON() string { return r.JSON.raw }
+func (r *MessageEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type MessageNewParams struct {
+	Model string \`json:"model" api:"required"\`
+	paramObj
+}
+
+func (r MessageNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow MessageNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *MessageNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;

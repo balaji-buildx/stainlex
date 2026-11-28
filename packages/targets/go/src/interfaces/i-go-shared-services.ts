@@ -6,6 +6,7 @@ import type { UnionService } from '../services/union.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoSourceRenderer } from '../services/go-source-renderer.service.js';
 import type { GoSourceService } from '../services/go-source.service.js';
+import type { GoStreamingMethodService } from '../services/go-streaming-method.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
@@ -40,6 +41,8 @@ export interface IGoSharedServices {
   unionService: UnionService;
   /** Decides which schemes and paged methods are written. */
   paginationSchemeService: PaginationSchemeService;
+  /** Writes and refuses the streaming methods. */
+  goStreamingMethodService: GoStreamingMethodService;
   /** Writes `packages/pagination/pagination.go`. */
   paginationFileService: PaginationFileService;
   /** Writes the v2 response structs and enums. */

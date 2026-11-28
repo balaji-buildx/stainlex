@@ -52,9 +52,10 @@ const lineBreakPattern = /\r\n?/g;
  *   `GOWORK=off`), and on the `GOTOOLCHAIN` the module is given, `local` by default (task 402's `env`).
  * - It runs the `await`, `withResponse`, `concurrent` and `abortAfterMs` modes; `pages` and
  *   `iterateAll` on a paginated method (task 452); `downloadToFile` on a raw response (task 457),
- *   writing `download.bin` in the run's folder. `consumeStream` needs a streaming method, which the
- *   Go writer does not write yet (refused as a shape), so it is a fault naming the mode. Any
- *   unknown input key, argument or option is a fault too, never silently ignored.
+ *   writing `download.bin` in the run's folder; `consumeStream` on a streaming method, read with
+ *   `Next` and `Current` and closed, after `breakAfter` items when given (task 456). Each mode on
+ *   another method is a fault naming it. Any unknown input key, argument or option is a fault too,
+ *   never silently ignored.
  */
 export class GoConformanceDriver implements IConformanceDriver {
   readonly target = goTarget;

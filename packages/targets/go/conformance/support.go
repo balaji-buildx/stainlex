@@ -149,6 +149,29 @@ func valueResult[T any](res *T, err error) callOutcome {
 	return callOutcome{Result: text}
 }
 
+// itemStream is a stream of the SDK: ssestream.Stream and jsonl.Stream both have this method set.
+type itemStream[T any] interface {
+	Next() bool
+	Current() T
+	Err() error
+	Close() error
+}
+
+// streamResult reports a stream's items by the JSON the API sent for each, read with Next and
+// Current until the stream ends or breakAfter items are read, when it is not zero; the stream is
+// then closed, which releases a connection left unread.
+func streamResult[T interface{ RawJSON() string }](stream itemStream[T], breakAfter int) callOutcome {
+	defer stream.Close()
+	items := []string{}
+	for (breakAfter == 0 || len(items) < breakAfter) && stream.Next() {
+		items = append(items, stream.Current().RawJSON())
+	}
+	if err := stream.Err(); err != nil {
+		return errorOutcome(err)
+	}
+	return rawListResult(items)
+}
+
 // emptyResult reports a method with no response.
 func emptyResult(err error) callOutcome {
 	if err != nil {

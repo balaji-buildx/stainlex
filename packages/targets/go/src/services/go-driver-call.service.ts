@@ -8,6 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toDriverStreamLines } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { findRawBody, isRawResponse } from '../constants/go-raw-content.constant.js';
 import {
@@ -82,7 +83,11 @@ export class GoDriverCallService {
     const rawBody = findRawBody(method, namingContext.surface);
     const positionalArguments = rawBody === null ? pathArguments : [...pathArguments, rawBody];
     const fields = this.listFields(method, context);
-    const wireNames = [...positionalArguments, ...fields].map(({ wireName }) => `, "${wireName}"`);
+    const streamSwitch = method.streaming?.paramDiscriminator ?? null;
+    const wireNames = [
+      ...[...positionalArguments, ...fields].map(({ wireName }) => wireName),
+      ...(streamSwitch === null ? [] : [streamSwitch]),
+    ].map((wireName) => `, "${wireName}"`);
     const callArguments = [
       'ctx',
       ...positionalArguments.map((_parameter, index) => `arg${index}`),
@@ -90,12 +95,6 @@ export class GoDriverCallService {
       'opts...',
     ];
     const resourceName = this.parts.goNamingService.toExportedName(resource.name, namingContext);
-    const methodName = this.parts.goNamingService.toMethodName(method.name, namingContext);
-    const call = `client.${resourceName}.${methodName}(${callArguments.join(', ')})`;
-    const autoPagingName =
-      method.pagination === null
-        ? null
-        : this.parts.paginationSchemeService.toAutoPagingMethodName(method, context);
     return [
       `\tcase "${resource.name}.${method.name}":`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
@@ -108,15 +107,47 @@ export class GoDriverCallService {
         ...argumentFaultLines,
       ]),
       ...this.buildBodyLines(resource, method, fields, context),
-      ...(autoPagingName === null
-        ? this.buildUnpagedLines(method, call, context)
-        : this.buildPagedLines(
-            method,
-            call,
-            `client.${resourceName}.${autoPagingName}(${callArguments.join(', ')})`,
-            context,
-          )),
+      ...this.buildReturnLines(method, `client.${resourceName}`, callArguments.join(', '), context),
     ];
+  }
+
+  /**
+   * The case's return: a streaming method's `consumeStream`, after its awaited twin when a param
+   * switches it, a paginated method's prepared call, or the plain `await`.
+   */
+  private buildReturnLines(
+    method: IMethodModel,
+    service: string,
+    callArguments: string,
+    context: IGoTypeContext,
+  ): string[] {
+    const call = `${service}.${this.parts.goNamingService.toMethodName(method.name, context.namingContext)}(${callArguments})`;
+    if (method.streaming !== null) {
+      const streamingName = this.parts.goStreamingMethodService.toMethodName(
+        method,
+        context.namingContext,
+      );
+      const streamSwitch = method.streaming.paramDiscriminator;
+      return toDriverStreamLines(
+        streamSwitch,
+        this.parts.goStreamingMethodService.toEventTypeName(method, context),
+        `${service}.${streamingName}(${callArguments})`,
+        streamSwitch === null ? [] : this.buildUnpagedLines(method, call, context),
+      );
+    }
+    if (method.pagination === null) {
+      return this.buildUnpagedLines(method, call, context);
+    }
+    const autoPagingName = this.parts.paginationSchemeService.toAutoPagingMethodName(
+      method,
+      context,
+    );
+    return this.buildPagedLines(
+      method,
+      call,
+      `${service}.${autoPagingName}(${callArguments})`,
+      context,
+    );
   }
 
   /**

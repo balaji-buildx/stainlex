@@ -4,6 +4,8 @@ import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
+import type { GoStreamHandlerRenderer } from '../services/go-stream-handler-renderer.service.js';
+import type { GoStreamingMethodService } from '../services/go-streaming-method.service.js';
 import type { GoUnwritableShapeFinder } from '../services/go-unwritable-shape-finder.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ModulePathService } from '../services/module-path.service.js';
@@ -35,6 +37,10 @@ export interface IGoWriterParts {
   paginationFileService: PaginationFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
+  /** Writes the `on_event` handlers into the stream runtime's loops. */
+  goStreamHandlerRenderer: GoStreamHandlerRenderer;
+  /** Lists the stream runtime files the SDK needs. */
+  goStreamingMethodService: GoStreamingMethodService;
   /** The target's language profile. */
   goLanguageProfile: ILanguageProfile;
 }

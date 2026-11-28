@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -91,11 +92,13 @@ func (s *eventStreamDecoder) Close() error { return s.rc.Close() }
 
 func (s *eventStreamDecoder) Err() error { return s.err }
 
-// Stream decodes each event's data of a streamed response into a T.
+// Stream decodes the events of a streamed response into a T, as the SDK's
+// event handlers say.
 type Stream[T any] struct {
 	decoder Decoder
 	cur     T
 	err     error
+	done    bool
 }
 
 // NewStream wraps a decoder, or the error that stopped the request.
@@ -114,18 +117,76 @@ func NewStream[T any](decoder Decoder, err error) *Stream[T] {
 //		// ...
 //	}
 func (s *Stream[T]) Next() bool {
-	if s.err != nil {
+	if s.err != nil || s.done {
 		return false
 	}
-	if !s.decoder.Next() {
-		s.err = s.decoder.Err()
-		return false
+	for s.decoder.Next() {
+		// An event with no data is not dispatched.
+		if len(s.decoder.Event().Data) == 0 {
+			continue
+		}
+		// stainlex:slot sse-event-handlers
 	}
-	var next T
-	if s.err = json.Unmarshal(s.decoder.Event().Data, &next); s.err != nil {
-		return false
+	s.err = s.decoder.Err()
+	return false
+}
+
+// drain reads the rest of the stream and drops it, so the connection is read
+// to its end.
+func (s *Stream[T]) drain() bool {
+	for s.decoder.Next() {
 	}
-	s.cur = next
+	s.done = true
+	s.err = s.decoder.Err()
+	return false
+}
+
+// stop ends the stream and closes the connection without reading the rest.
+func (s *Stream[T]) stop() bool {
+	s.done = true
+	s.err = s.decoder.Close()
+	return false
+}
+
+// eventError is the error an event stands for: its data, or the value of
+// errorProperty in it when the data has that property.
+func eventError(data []byte, errorProperty string) error {
+	var fields map[string]json.RawMessage
+	if errorProperty != "" && json.Unmarshal(data, &fields) == nil {
+		if value, ok := fields[errorProperty]; ok {
+			data = value
+		}
+	}
+	return fmt.Errorf("received error while streaming: %s", string(data))
+}
+
+// propertyError is the error an event's data carries in errorProperty when
+// that property is present and truthy, else nil.
+func propertyError(data []byte, errorProperty string) error {
+	var fields map[string]any
+	if json.Unmarshal(data, &fields) != nil || !isTruthy(fields[errorProperty]) {
+		return nil
+	}
+	return eventError(data, errorProperty)
+}
+
+// isTruthy reports whether a JSON value is true, a number other than zero, or
+// a string, array or object that is not empty.
+func isTruthy(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return false
+	case bool:
+		return typed
+	case float64:
+		return typed != 0
+	case string:
+		return typed != ""
+	case []any:
+		return len(typed) > 0
+	case map[string]any:
+		return len(typed) > 0
+	}
 	return true
 }
 

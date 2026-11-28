@@ -27,7 +27,9 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  *   with `shared/constant/constants.go` after them, task 448), and
  *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
  *   the SDK. On v1 each resource file holds its service, its methods, then its types and params,
- *   and `shared/union.go` follows them when a union has a primitive variant.
+ *   and `shared/union.go` follows them when a union has a primitive variant. The stream runtime's
+ *   loops take the SDK's `on_event` handlers (task 456), and `packages/jsonl` ships only beside a
+ *   JSON Lines method.
  * - Its source is gofmt-canonical as written: no formatter runs (the gofmt check in the specs
  *   proves it, task 322).
  * - `inspect` is `GoUnwritableShapeFinder`'s (task 460): it refuses every shape the writer does not
@@ -89,6 +91,7 @@ export class GoWriter implements ITargetWriter {
       sdk.namingContext.surface === GoSurface.v1
         ? this.parts.v1ResourceFileService.listFiles(sdk)
         : this.listV2TypeFiles(sdk);
+    const streamSlots = this.parts.goStreamHandlerRenderer.buildSlots(model.streamingHandlers);
     return Promise.resolve([
       goClientFileService.buildGoModFile(sdk),
       goClientFileService.buildVersionFile(sdk),
@@ -98,10 +101,16 @@ export class GoWriter implements ITargetWriter {
       ...(paginationFile === null ? [] : [paginationFile]),
       ...goRuntimeFilesService.listOptionalFiles(
         sdk,
-        goClientFileService.listOptionalFilePaths(sdk),
-        goClientFileService.buildOptionalSlots(sdk),
+        [
+          ...goClientFileService.listOptionalFilePaths(sdk),
+          ...this.parts.goStreamingMethodService.listOptionalFilePaths(model),
+        ],
+        new Map([...goClientFileService.buildOptionalSlots(sdk), ...streamSlots]),
       ),
-      ...goRuntimeFilesService.listFiles(sdk, goClientFileService.buildSlots(sdk)),
+      ...goRuntimeFilesService.listFiles(
+        sdk,
+        new Map([...goClientFileService.buildSlots(sdk), ...streamSlots]),
+      ),
     ]);
   }
 

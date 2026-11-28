@@ -20,6 +20,8 @@ import { GoModelShapeFinder } from './services/go-model-shape-finder.service.js'
 import { GoUnwritableShapeFinder } from './services/go-unwritable-shape-finder.service.js';
 import { GoSourceRenderer } from './services/go-source-renderer.service.js';
 import { GoSourceService } from './services/go-source.service.js';
+import { GoStreamHandlerRenderer } from './services/go-stream-handler-renderer.service.js';
+import { GoStreamingMethodService } from './services/go-streaming-method.service.js';
 import { ModulePathService } from './services/module-path.service.js';
 import { SurfaceSelectionService } from './services/surface-selection.service.js';
 import { GoTypeService } from './services/go-type.service.js';
@@ -80,6 +82,7 @@ export function createGoModule(
     ...shared,
     ...resourceFileServices,
     sharedFileService,
+    goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     goLanguageProfile: new GoLanguageProfile(shared.goNamingService, surfaceSelectionService),
   });
   return {
@@ -115,6 +118,7 @@ function createUnwritableShapeFinder(
     responseTypeService,
     paramTypeService,
     paginationSchemeService: shared.paginationSchemeService,
+    goStreamingMethodService: shared.goStreamingMethodService,
     goNamingService,
     goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
     goModelShapeFinder: new GoModelShapeFinder({
@@ -169,7 +173,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     goTypeService,
     goSourceService,
   });
-  const writers = {
+  return {
     unionService,
     responseStructService,
     paramStructService,
@@ -180,8 +184,6 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
       goSourceRenderer,
       responseTypeService,
     }),
-  };
-  return {
     goNamingService,
     goTypeService,
     goSourceService,
@@ -191,7 +193,11 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     paramTypeService,
     paginationSchemeService,
     paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
-    ...writers,
+    goStreamingMethodService: new GoStreamingMethodService(
+      goNamingService,
+      goTypeService,
+      responseTypeService,
+    ),
   };
 }
 
@@ -277,6 +283,7 @@ function createResourceFileServices(
     unionService,
     responseStructService,
     paginationSchemeService,
+    goStreamingMethodService,
   } = shared;
   const goServiceRenderer = new GoServiceRenderer({
     goNamingService,
@@ -284,6 +291,7 @@ function createResourceFileServices(
     v1TypeService,
     goSourceService,
     paginationSchemeService,
+    goStreamingMethodService,
   });
   const v1UnionService = new V1UnionService(goSourceService);
   return {

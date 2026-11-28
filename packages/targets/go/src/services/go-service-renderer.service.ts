@@ -2,6 +2,12 @@ import type { IMethodModel, IResourceModel } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
+import {
+  noResponseResult,
+  toDecodedResult,
+  toPagedResult,
+} from '../constants/go-method-result.constant.js';
+import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
   findRawBody,
@@ -62,6 +68,8 @@ const pathParameterPattern = /\{[^}]+\}/g;
  *   header loops, the options merged, then `option.WithResponseInto(&raw)` prepended; the request is
  *   built with `NewRequestConfig`, run with `Execute`, and the page handed its config and `raw`
  *   through `SetPageConfig`. `<Method>AutoPaging` follows it and wraps it in the scheme auto-pager.
+ * - **Streaming method** (v2, task 456): `<Method>Streaming`, after the method when a param switches
+ *   it, alone when the method always streams; its result is `GoStreamingMethodService`'s.
  * - **Raw content** (v2, task 457): a binary or text response is returned as the
  *   `*http.Response`, with an `Accept` header prepended (A:betafile.go:90-101@80df704); a binary or
  *   text body is a positional `body io.Reader` sent through `option.WithRequestBody`
@@ -88,7 +96,19 @@ export class GoServiceRenderer {
     return [
       this.renderServiceType(resource, context),
       ...listWrittenMethods(resource.methods).flatMap((method) => [
-        this.renderMethod(resource, method, context),
+        ...(isStreamOnly(method)
+          ? []
+          : [this.renderMethod(resource, method, context, this.toMethodResult(method, context))]),
+        ...(method.streaming === null
+          ? []
+          : [
+              this.renderMethod(
+                resource,
+                method,
+                context,
+                this.parts.goStreamingMethodService.toResult(method, context),
+              ),
+            ]),
         ...(method.pagination === null
           ? []
           : [this.renderAutoPagingMethod(resource, method, context)]),
@@ -122,6 +142,7 @@ export class GoServiceRenderer {
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
       ...listRawBodyImports(methods, context.namingContext.surface),
       ...(hasHeaderFields ? ['fmt'] : []),
+      ...this.parts.goStreamingMethodService.listImports(methods, modulePath),
       `${modulePath}/option`,
     ];
   }
@@ -156,11 +177,15 @@ export class GoServiceRenderer {
     ].join('\n');
   }
 
-  /** One method (H:image.go:42-80@8dd4897; O:agency.go:38-47@f279718). */
+  /**
+   * One method (H:image.go:42-80@8dd4897; O:agency.go:38-47@f279718), or a streaming method
+   * (A:message.go:81-91@80df704; H:build.go:83-97@8dd4897), by how it reads its result.
+   */
   private renderMethod(
     resource: IResourceModel,
     method: IMethodModel,
     context: IGoSdkContext,
+    result: IGoMethodResult,
   ): string {
     const { namingContext } = context;
     const serviceName = this.parts.goNamingService.toServiceName(resource.name, namingContext);
@@ -171,11 +196,10 @@ export class GoServiceRenderer {
     const paramsArgument = this.toParamsArgument(method, namingContext.surface);
     const { declarations } = this.toMethodArguments(resource, method, context);
     const parameters = [...declarations, 'opts ...option.RequestOption'];
-    const result = this.toMethodResult(method, context);
-    const methodName = this.parts.goNamingService.toMethodName(method.name, namingContext);
+    const methodName = `${this.parts.goNamingService.toMethodName(method.name, namingContext)}${result.methodNameSuffix}`;
     return [
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
-      ...(result.isPaged ? ['\tvar raw *http.Response'] : []),
+      ...result.declarationLines,
       ...this.renderHeaderLoops(method, paramsArgument, context),
       `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
       ...toRawBodyOptionLines(method, namingContext.surface),
@@ -357,16 +381,9 @@ export class GoServiceRenderer {
    */
   private toMethodResult(method: IMethodModel, context: IGoSdkContext): IGoMethodResult {
     if (method.pagination !== null) {
-      return {
-        signature: `(res *${this.parts.paginationSchemeService.toPagedTypes(method, context).pageType}, err error)`,
-        errorReturn: 'return nil, err',
-        destination: '&res',
-        finalReturn: '\treturn res, nil',
-        preludeLines: [
-          '\topts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)',
-        ],
-        isPaged: true,
-      };
+      return toPagedResult(
+        this.parts.paginationSchemeService.toPagedTypes(method, context).pageType,
+      );
     }
     if (isRawResponse(method, context.namingContext.surface)) {
       return toRawResponseResult(method);
@@ -378,26 +395,7 @@ export class GoServiceRenderer {
     if (resultType === undefined) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its response');
     }
-    if (resultType === null) {
-      return {
-        signature: '(err error)',
-        errorReturn: 'return err',
-        destination: 'nil',
-        finalReturn: '\treturn err',
-        preludeLines: [
-          '\topts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)',
-        ],
-        isPaged: false,
-      };
-    }
-    return {
-      signature: `(res *${resultType}, err error)`,
-      errorReturn: 'return nil, err',
-      destination: '&res',
-      finalReturn: '\treturn res, err',
-      preludeLines: [],
-      isPaged: false,
-    };
+    return resultType === null ? noResponseResult : toDecodedResult(resultType);
   }
 
   /**

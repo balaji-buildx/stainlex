@@ -17,6 +17,7 @@ import {
 import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
 import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
+import { goStreamingMethodSuffix, isStreamOnly } from '../constants/go-streaming.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
 import type { IGoClientFunctionCollision } from '../interfaces/i-go-client-function-collision.js';
@@ -215,7 +216,8 @@ export class GoNamingService {
 
   /**
    * Groups the methods whose Go names collide, as `retrieve` and `get` both name `Get`
-   * (`goMethodNameOverrides`).
+   * (`goMethodNameOverrides`). A streaming method declares `<Method>Streaming`, and its plain name
+   * only when a param switches it (`isStreamOnly`).
    *
    * @param methods - a resource's written methods.
    * @param namingContext - the SDK model's casing and the Go surface.
@@ -229,9 +231,15 @@ export class GoNamingService {
     const declare = (goName: string, name: string): void => {
       namesByGoName.set(goName, [...(namesByGoName.get(goName) ?? []), name]);
     };
-    for (const { name, pagination } of methods) {
+    for (const method of methods) {
+      const { name, pagination, streaming } = method;
       const goName = this.toMethodName(name, namingContext);
-      declare(goName, name);
+      if (!isStreamOnly(method)) {
+        declare(goName, name);
+      }
+      if (streaming !== null) {
+        declare(`${goName}${goStreamingMethodSuffix}`, `${name} (streaming)`);
+      }
       if (pagination !== null) {
         declare(`${goName}${goAutoPagingSuffix}`, `${name} (auto-paging)`);
       }

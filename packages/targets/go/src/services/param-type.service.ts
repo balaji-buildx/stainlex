@@ -12,6 +12,7 @@ import {
 
 import { goTarget } from '../constants/go-target.constant.js';
 import {
+  isStreamSwitch,
   listEncodedFields,
   listRequestProperties,
   listV2BodyFields,
@@ -195,7 +196,8 @@ export class ParamTypeService {
 
   /**
    * Describes each parameter of a method v2 does not write, for the shape finder. A constant the
-   * SDK fills in is a params field like any other: written in a JSON body, refused elsewhere.
+   * SDK fills in is a params field like any other: written in a JSON body, refused elsewhere. A
+   * dual-mode stream's switch is no field (`isStreamSwitch`), so it is not described.
    *
    * @param method - a written method.
    * @param typeName - its params type's name.
@@ -211,6 +213,7 @@ export class ParamTypeService {
     return [
       ...method.parameters
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+        .filter((parameter) => !isStreamSwitch(method, parameter))
         .filter((parameter) => !this.isWrittenMethodParameter(parameter, method, scope, context))
         .map((parameter) => this.describeUnwrittenParam(parameter, scope, context)),
       ...this.paramHeaderService.listUnpinnedHeaders(method, scope.encoding, context),
