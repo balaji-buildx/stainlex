@@ -18,10 +18,9 @@ name: Release the action
 # UNCONFIRMED, no pinned read of GitHub's docs: `workflow_dispatch` inputs, `contents: write` letting
 # `GITHUB_TOKEN` push a branch and a tag, `actions/checkout` keeping that token for `git push` (and
 # `persist-credentials: false` keeping it out), artefacts keeping every file of `dist/` byte for byte,
-# the `github-actions[bot]` identity, and `actions/download-artifact@v7`, named by tag because no
-# pinned commit of it was available offline: pin it before the first run. The e2e
-# `test/e2e/m6-f40-action.e2e.spec.ts` checks the same shape offline: `dist/` committed as a ref's
-# root and cloned at depth 1 runs every mode.
+# and the `github-actions[bot]` identity. The actions are pinned to the commits `ci.yml` already uses.
+# The e2e `test/e2e/m6-f40-action.e2e.spec.ts` checks the same shape offline: `dist/` committed as a
+# ref's root and cloned at depth 1 runs every mode.
 on:
   workflow_dispatch:
     inputs:
@@ -79,7 +78,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: action-dist
           path: ${{ runner.temp }}/action-dist

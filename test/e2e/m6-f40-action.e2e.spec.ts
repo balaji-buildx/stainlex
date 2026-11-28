@@ -240,11 +240,16 @@ describe('F40 acceptance through the released action (M6 task 596)', () => {
         ...variables,
         ...stainlessPreviewInputs,
       });
-      expect(preview.exitCode, preview.stderr).toBe(0);
+      expect(preview.exitCode, `${preview.stdout}\n${preview.stderr}`).toBe(0);
       expect(api.listRecordedRequests().slice(before)).toEqual([]);
-      expect(readDiagnostics(preview).map(({ code }) => code)).toContain(
+      // The reporter's order: by severity, then by code.
+      expect(readDiagnostics(preview).map(({ code }) => code)).toEqual([
         'Action/ForkPreviewReadOnly',
-      );
+        'Action/InputNotUsed',
+        'Migration/HostedServiceKey',
+        'Migration/HostedServiceKey',
+        'Migration/HostedServiceKey',
+      ]);
       const pull = await openPull(api, 'fork');
       const comment = await runComment(workspace, api, 'fork', variables.INPUT_OUTPUT_DIR ?? '');
       expect(comment.exitCode, comment.stderr).toBe(0);

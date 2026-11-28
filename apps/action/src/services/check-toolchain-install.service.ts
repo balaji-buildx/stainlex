@@ -146,6 +146,9 @@ export class CheckToolchainInstallService {
       await rm(partial, { recursive: true, force: true });
       throw new CheckToolchainInstallFailedException(directory, failure);
     }
+    // The old lockfile goes first, so a run killed while the old tree is being removed leaves a
+    // directory that is never reused: without its lockfile it reads as "not installed".
+    await rm(join(directory, checkToolchainLockfileName), { force: true });
     await rm(directory, { recursive: true, force: true });
     await rename(partial, directory);
   }
