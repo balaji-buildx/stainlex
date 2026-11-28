@@ -152,4 +152,5 @@ export type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
 export type { IParityResult } from './interfaces/i-parity-result.js';
 export type { IParityRunnerParts } from './interfaces/i-parity-runner-parts.js';
 export type { IParitySuite } from './interfaces/i-parity-suite.js';
+export type { IParityWriterCheck } from './interfaces/i-parity-writer-check.js';
 export { ParityRunnerService } from './services/parity-runner.service.js';

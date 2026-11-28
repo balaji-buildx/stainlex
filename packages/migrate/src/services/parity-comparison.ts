@@ -129,3 +129,47 @@ export function toUnpinnedHeadComparison(failure: string): Omit<IParityCompariso
     failingOnBaseline: [],
   };
 }
+
+/**
+ * Builds checks 1 and 3 once check 1's compile step failed: check 1 failed with what it found, and
+ * check 3 not run, since the baseline's tests cannot build against the new SDK (output parity §7
+ * note, task 631).
+ *
+ * @param differences - the compile step's differences, at least one.
+ * @returns the two checks' outcomes and the differences.
+ */
+export function toCompileFailedComparison(
+  differences: IParityDifference[],
+): Omit<IParityComparison, 'checkedFiles'> {
+  return {
+    checks: [
+      toCheckOutcome(ParityCheckKind.compiledTests, differences),
+      toNotRunOutcome(
+        ParityCheckKind.wire,
+        "check 1's compile step failed, so the baseline's tests cannot run",
+      ),
+    ],
+    differences,
+    failingOnBaseline: [],
+  };
+}
+
+/**
+ * Builds checks 1 and 3 for a target with no suite whose compile step passed: neither counts as a
+ * pass, because the baseline's tests never ran on the mock, so neither run nor recording exists.
+ * A stainlex rule (output parity §7 note, task 633).
+ *
+ * @param target - the target, which has no suite.
+ * @returns both checks not run, with the reason, and no difference.
+ */
+export function toCompiledOnlyComparison(target: string): Omit<IParityComparison, 'checkedFiles'> {
+  const reason = `check 1's compile step passed, but stainlex has no suite that runs a ${target} baseline's tests on the mock`;
+  return {
+    checks: [
+      toNotRunOutcome(ParityCheckKind.compiledTests, reason),
+      toNotRunOutcome(ParityCheckKind.wire, reason),
+    ],
+    differences: [],
+    failingOnBaseline: [],
+  };
+}

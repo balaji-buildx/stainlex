@@ -1,5 +1,7 @@
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
+import type { IParityWriterCheck } from './i-parity-writer-check.js';
+
 /**
  * One fixture's parity run: its SDK repository's baseline against a new SDK of one target.
  */
@@ -22,6 +24,11 @@ export interface IParityFixtureRequest {
   specPath: string;
   /** The config's idempotency header, lower case, or `null` when it names none. */
   idempotencyHeader: string | null;
+  /**
+   * The new SDK's target-writer type-check for a target with no suite (TypeScript), or `null`
+   * (`IParityCheckRequest.writerCheck`).
+   */
+  writerCheck: IParityWriterCheck | null;
   /** Where `parity-result.json` is written: never inside either SDK tree. */
   resultPath: string;
   /** Receives `Parity/PublicSurfaceChanged` per difference and `Parity/BaselineMissing`. */

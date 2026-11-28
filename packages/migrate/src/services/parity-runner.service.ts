@@ -6,10 +6,12 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { RevisionNotFoundException } from '@stainlex/repo';
 import {
   describeSurfaceChange,
+  type IScratchConfigBuilder,
   type IScratchFile,
   type ISurfaceReader,
   readBaselineTestFiles,
 } from '@stainlex/surface';
+import type { IToolCommand } from '@stainlex/writer-kit';
 
 import { parityCheckNumbers } from '../constants/adoption-drift.constant.js';
 import {
@@ -26,11 +28,14 @@ import type { IParityFixtureRequest } from '../interfaces/i-parity-fixture-reque
 import type { IParityResult } from '../interfaces/i-parity-result.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import type { IParityWriterCheck } from '../interfaces/i-parity-writer-check.js';
 import type { IParityCheck } from '../ports/parity-check.port.js';
 import {
   hasParity,
   joinComparisons,
   toCheckOutcome,
+  toCompiledOnlyComparison,
+  toCompileFailedComparison,
   toNotRunDifferences,
   toNotRunOutcome,
   toUnpinnedHeadComparison,
@@ -75,7 +80,11 @@ const allChecks: readonly ParityCheckKind[] = [
  *   that does not build), so a broken baseline is never compared as an empty recording. A run that
  *   exits `0` having sent nothing (every test skipped) is compared, and the comparison reports the
  *   empty baseline.
- * - Python and Go have suites (`paritySuites`). For another target checks 1 and 3 do not run.
+ * - Python and Go have suites (`paritySuites`). A target with none (TypeScript) gets check 1's
+ *   compile step only, through the new SDK's writer check the caller passes (`writerCheck`, M6's
+ *   lint step and check-only configs). Its failures are check 1's; when it passes, checks 1 and 3
+ *   are still not run, since the baseline's tests never ran on the mock. With no writer check, or
+ *   for any other target, checks 1 and 3 do not run.
  */
 export class ParityRunnerService implements IParityCheck {
   /**
@@ -267,6 +276,10 @@ export class ParityRunnerService implements IParityCheck {
   ): Promise<IParityComparison> {
     const checkedFiles = files.map(({ path }) => path);
     const suite = this.parts.suites.find(({ target }) => target === request.target);
+    const { writerCheck } = request;
+    if (suite === undefined && writerCheck !== null && files.length > 0) {
+      return { ...(await this.compileOnly(request, reader, writerCheck)), checkedFiles };
+    }
     if (suite === undefined || files.length === 0) {
       const reason =
         suite === undefined
@@ -277,22 +290,37 @@ export class ParityRunnerService implements IParityCheck {
         checkedFiles,
       };
     }
-    const compileDifferences = await this.compileTests(request, reader, suite);
+    const compileDifferences = await this.compileTests(request, reader, suite.checkCommands, null);
     if (compileDifferences.length > 0) {
-      return {
-        checks: [
-          toCheckOutcome(ParityCheckKind.compiledTests, compileDifferences),
-          toNotRunOutcome(
-            ParityCheckKind.wire,
-            "check 1's compile step failed, so the baseline's tests cannot run",
-          ),
-        ],
-        differences: compileDifferences,
-        checkedFiles,
-        failingOnBaseline: [],
-      };
+      return { ...toCompileFailedComparison(compileDifferences), checkedFiles };
     }
     return { ...(await this.runTests(request, reader, suite, files)), checkedFiles };
+  }
+
+  /**
+   * Check 1's compile step alone, for a target with no suite (TypeScript): the baseline's tests
+   * type-checked against the new SDK with its writer's lint step and check-only configs (M6).
+   *
+   * @param request - the target and both trees.
+   * @param reader - the target's reader.
+   * @param writerCheck - the new SDK's writer's lint step and check-only configs.
+   * @returns check 1 failed with its differences, or not run once its compile step passed; check 3
+   *   not run either way.
+   */
+  private async compileOnly(
+    request: IParityCheckRequest,
+    reader: ISurfaceReader,
+    writerCheck: IParityWriterCheck,
+  ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
+    const differences = await this.compileTests(
+      request,
+      reader,
+      writerCheck.checkCommands,
+      writerCheck.buildConfigFiles,
+    );
+    return differences.length > 0
+      ? toCompileFailedComparison(differences)
+      : toCompiledOnlyComparison(request.target);
   }
 
   /**
@@ -300,21 +328,23 @@ export class ParityRunnerService implements IParityCheck {
    *
    * @param request - the target and both trees.
    * @param reader - the target's reader.
-   * @param suite - the target's compile commands.
+   * @param checkCommands - the target's compile commands: its suite's, or its writer's lint step.
+   * @param buildConfigFiles - the writer's check-only configs for a target with no suite, else `null`.
    * @returns one difference per failing test, or per failed command naming none.
    */
   private async compileTests(
     request: IParityCheckRequest,
     reader: ISurfaceReader,
-    suite: IParitySuite,
+    checkCommands: readonly IToolCommand[],
+    buildConfigFiles: IScratchConfigBuilder | null,
   ): Promise<IParityDifference[]> {
     const outcome = await this.parts.baselineCompileCheckService.checkDirectory(
       {
         target: request.target,
         reader,
         newOutputDirectory: request.headDirectory,
-        buildConfigFiles: null,
-        checkCommands: suite.checkCommands,
+        buildConfigFiles,
+        checkCommands,
       },
       request.baselineDirectory,
       this.parts.createCollector(),

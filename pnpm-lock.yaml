@@ -29,15 +29,24 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:packages/openapi
       '@stainlex/repo':
         specifier: workspace:*
         version: link:packages/repo
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:packages/sdk-model
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:packages/source-positions
       '@stainlex/surface':
         specifier: workspace:*
         version: link:packages/surface
+      '@stainlex/target-typescript':
+        specifier: workspace:*
+        version: link:packages/targets/typescript
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:packages/writer-kit

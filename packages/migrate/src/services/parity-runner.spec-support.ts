@@ -241,3 +241,13 @@ export class BareNameToolchain implements IToolchain {
     return kind;
   }
 }
+
+/**
+ * Resolves every toolchain to the Node running the spec, so a `nodePackage` command (stainlex's
+ * installed `typescript/bin/tsc`) runs on it.
+ */
+export class RunningNodeToolchain implements IToolchain {
+  resolve(): string {
+    return process.execPath;
+  }
+}
