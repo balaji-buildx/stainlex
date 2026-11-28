@@ -1,3 +1,5 @@
+import type { IConfigBranchNames } from '@stainlex/repo';
+
 /**
  * One target of an `--integrate` build: the clone it commits onto and the scratch directory it is
  * built in.
@@ -15,4 +17,9 @@ export interface IIntegrationClone {
   readonly keepFiles: readonly string[];
   /** The clone's integrated branch: `next`, or the release branch before a first release (F37). */
   readonly integratedBranch: string;
+  /**
+   * The config branch's three branches under `build --config-branch` (569-W), whose parent is the
+   * integrated branch; `null` when the build integrates onto the integrated branch itself.
+   */
+  readonly configBranch: IConfigBranchNames | null;
 }

@@ -1,9 +1,15 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigBranchConflictException } from '../exceptions/config-branch-conflict.exception.js';
 import { ConfigBranchRefusedException } from '../exceptions/config-branch-refused.exception.js';
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
 import type { IConfigBranchRequest } from '../interfaces/i-config-branch-request.js';
+import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
+import type { IIntegratedTreeCheckRequest } from '../interfaces/i-integrated-tree-check-request.js';
+import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
 import { ConfigBranchService } from './config-branch.service.js';
 import { ConflictResolutionService } from './conflict-resolution.service.js';
 import { ConflictReviewService } from './conflict-review.service.js';
@@ -19,6 +25,7 @@ import {
   commitOn,
   customFile,
   listCodes,
+  PassingTreeCheck,
   printed,
   repositoryPath,
   resetCollector,
@@ -28,6 +35,38 @@ import {
 } from './integration-chain-fixture.spec-support.js';
 import { LocalGitHost } from './local.git-host.js';
 import { MergeChainService } from './merge-chain.service.js';
+
+/** The type check most builds pass, so post-merge vetting lands every merged pick. */
+const passingCheck = new PassingTreeCheck();
+
+/**
+ * A type check that flags the inherited custom file once the generated API's last line is
+ * `renamed`, as a renamed export a custom file imports would; fails every tree when asked, as a
+ * machine without the SDK's dependencies would; and throws on `throws`, as a check that cannot run.
+ */
+class ScriptedTreeCheck implements IIntegratedTreeCheck {
+  /**
+   * @param isEveryTreeFailing - whether every tree fails, flagging the custom file where it exists.
+   */
+  constructor(private readonly isEveryTreeFailing = false) {}
+
+  /** {@inheritDoc IIntegratedTreeCheck.check} */
+  check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
+    const api = readFileSync(join(request.treeDirectory, 'src/api.ts'), 'utf8');
+    if (api.includes("f = 'throws'")) {
+      return Promise.reject(new Error('the check timed out'));
+    }
+    const isFailing = this.isEveryTreeFailing || api.includes("f = 'renamed'");
+    const flaggedPaths =
+      isFailing && existsSync(join(request.treeDirectory, customFile[0])) ? [customFile[0]] : [];
+    return Promise.resolve({
+      isPassed: !isFailing,
+      command: 'tsc --noEmit -p tsconfig.json',
+      outputExcerpt: isFailing ? `${customFile[0]}(1,1): error TS2724` : '',
+      flaggedPaths,
+    });
+  }
+}
 
 /** A custom file that only the config branch holds. */
 const featureFile: [string, string] = ['src/lib/feature.ts', 'export const feature = 1;\n'];
@@ -126,7 +165,7 @@ async function buildFeatureY(): Promise<void> {
   const request = { ...featureRequest(), configBranch: 'feature-y' };
   const names = await service.prepare(request);
   const commit = commitOn(names.codegenBranch, [['src/ygen.ts', 'export const ygen = 1;\n']], 'y');
-  await service.integrate(request, commit, collector);
+  await service.integrate(request, commit, passingCheck, collector);
   commitOn('feature-y', [['src/lib/ybranch.ts', 'export const y = 3;\n']], 'y code');
 }
 
@@ -167,7 +206,7 @@ function featureRequest(): IConfigBranchRequest {
 async function buildFeature(files: ReadonlyArray<[string, string]>): Promise<string> {
   const names = await service.prepare(featureRequest());
   const commit = commitOn(names.codegenBranch, files, 'feature build');
-  await service.integrate(featureRequest(), commit, collector);
+  await service.integrate(featureRequest(), commit, passingCheck, collector);
   return commit;
 }
 
@@ -577,7 +616,7 @@ describe('ConfigBranchService', () => {
     const checkSpy = vi.spyOn(invariant, 'check');
     resetCollector();
 
-    await service.integrate(featureRequest(), conflicting, collector);
+    await service.integrate(featureRequest(), conflicting, passingCheck, collector);
 
     expect(git(repositoryPath, ['show', 'integrated/feature-x:src/client.ts'])).toBe(
       clientFile('\n\n  list(): void {}\n\n  custom(): void {}')[1].trim(),
@@ -601,7 +640,7 @@ describe('ConfigBranchService', () => {
     const integratedBefore = tipOf('integrated/feature-x');
     resetCollector();
 
-    const integrate = service.integrate(featureRequest(), conflicting, collector);
+    const integrate = service.integrate(featureRequest(), conflicting, passingCheck, collector);
 
     await expect(integrate).rejects.toBeInstanceOf(ConfigBranchConflictException);
     expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
@@ -623,7 +662,7 @@ describe('ConfigBranchService', () => {
     );
 
     const message = await service
-      .integrate(featureRequest(), conflicting, collector)
+      .integrate(featureRequest(), conflicting, passingCheck, collector)
       .catch((error: unknown) => String(error));
 
     expect(message).toContain(`Picking generated commit ${conflicting}`);
@@ -777,5 +816,87 @@ describe('ConfigBranchService copy records', () => {
       'a config branch merges once',
     );
     expect(tipOf('next')).toBe(nextBefore);
+  });
+});
+
+describe('ConfigBranchService post-merge vetting (569-W)', () => {
+  /**
+   * Commits generated output on `codegen/feature-x` after a first build, and integrates it with a
+   * check.
+   *
+   * @param builds - each later build's generated files, committed in order.
+   * @param check - the type check every pick passes before it lands.
+   * @returns the integration, and the last commit queued.
+   */
+  async function integrateChecked(
+    builds: ReadonlyArray<ReadonlyArray<[string, string]>>,
+    check: IIntegratedTreeCheck,
+  ): Promise<{ integration: Promise<boolean>; queued: string }> {
+    const names = await service.prepare(featureRequest());
+    const queued = builds.map((files, index) => commitOn(names.codegenBranch, files, `b${index}`));
+    resetCollector();
+    const integration = service.integrate(
+      featureRequest(),
+      queued.at(-1) ?? null,
+      check,
+      collector,
+    );
+    return { integration, queued: queued.at(-1) ?? '' };
+  }
+
+  it('a clean pick that breaks the custom code does not land: configBranchConflict names the flagged file', async () => {
+    await buildFeature([apiFile('v0', 'feature')]);
+    const integratedBefore = tipOf('integrated/feature-x');
+    const configBefore = tipOf('feature-x');
+
+    const { integration, queued } = await integrateChecked(
+      [[apiFile('v0', 'renamed')]],
+      new ScriptedTreeCheck(),
+    );
+    const message = await integration.catch((error: unknown) => error);
+
+    expect(message).toBeInstanceOf(ConfigBranchConflictException);
+    expect(String(message)).toContain(`Picking generated commit ${queued}`);
+    expect(String(message)).toContain(
+      `merges cleanly but fails the type check in ${customFile[0]}`,
+    );
+    expect(String(message)).toContain('fix the flagged files, custom code included');
+    expect(listCodes()).toEqual(['Repo/MergeVetFailed']);
+    const [vetFailure] = collector.list();
+    expect(vetFailure?.message).toContain(
+      'the commit does not land and the queue stops there (ON-61: a config branch opens no review)',
+    );
+    expect(vetFailure?.message).not.toContain('conflict review instead of landing');
+    expect(vetFailure?.fix).toContain('configBranchConflict');
+    expect(vetFailure?.fix).toContain(`onto 'integrated/feature-x'`);
+    expect(vetFailure?.fix).not.toContain('integrated--merge-conflict');
+    expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
+    expect(tipOf('feature-x')).toBe(configBefore);
+  });
+
+  it('lands a pick on a tree that already fails, with one Warning for the run', async () => {
+    await buildFeature([apiFile('v0', 'feature')]);
+
+    const { integration } = await integrateChecked(
+      [[apiFile('v0', 'second')], [apiFile('v0', 'third')]],
+      new ScriptedTreeCheck(true),
+    );
+
+    expect(await integration).toBe(true);
+    expect(listCodes()).toEqual(['Repo/MergeVetAlreadyFailing']);
+    expect(git(repositoryPath, ['show', 'integrated/feature-x:src/api.ts'])).toContain("'third'");
+  });
+
+  it('sets integrated/feature-x back when the check cannot run mid-queue, and rethrows', async () => {
+    await buildFeature([apiFile('v0', 'feature')]);
+    const integratedBefore = tipOf('integrated/feature-x');
+
+    const { integration } = await integrateChecked(
+      [[['src/extra.ts', 'export const x = 1;\n']], [apiFile('v0', 'throws')]],
+      new ScriptedTreeCheck(),
+    );
+
+    await expect(integration).rejects.toThrow('the check timed out');
+    expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
   });
 });

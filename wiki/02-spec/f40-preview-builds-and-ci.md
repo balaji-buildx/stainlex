@@ -12,7 +12,10 @@ open_in_later_phase:
     reason: task 585 builds from the existing config and raises `Action/GuessConfigWithoutAssist`; the bootstrap fallback is wired when `init` leaves its later-phase stubs
   - criterion: Config branches in the action
     owner: 569-W
-    reason: `ConfigBranchService` is constructed by no action mode
+    reason: `build --integrate --config-branch` reaches `ConfigBranchService` since 569-W, but no action mode passes a config branch
+  - criterion: A config branch's merge into its parent
+    owner: 569-W
+    reason: `ConfigBranchService.mergeIntoParent` copies with no post-merge vetting, and no command or action mode calls it
   - criterion: Acceptance 1 to 5 on Python and Go
     owner: M5 close (task 520)
     reason: the e2e runs TypeScript; both writers are `releaseState` preview, so `build` and `preview` ship only TypeScript

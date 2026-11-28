@@ -9,7 +9,8 @@ import { ConfigBranchStep } from '../enums/config-branch-step.enum.js';
 import type { IConfigBranchConflict } from '../interfaces/i-config-branch-conflict.js';
 
 /**
- * Says what moved before a `codegen/<B>` pick conflicted, and how to go on by hand.
+ * Says what moved before a `codegen/<B>` pick conflicted or failed post-merge vetting, and how to
+ * go on by hand.
  *
  * @param conflict - the conflict.
  * @returns the sentences after the conflict itself.
@@ -25,9 +26,12 @@ function describePickConflict(conflict: IConfigBranchConflict): string {
       ? 'Nothing moved.'
       : `The ${landedCommits.length} commit(s) before it landed on '${destination}' (up to ` +
         `${lastLanded}) and passed the custom-code invariant${advanced}.`;
+  const fix = conflict.isMergeVetFailure
+    ? 'fix the flagged files, custom code included'
+    : 'resolve';
   return (
     `${moved} Phase 2 opens no conflict review for a config branch (ON-61). To go on by hand, ` +
-    `cherry-pick ${conflictingCommit} onto '${destination}' in a separate worktree, resolve, ` +
+    `cherry-pick ${conflictingCommit} onto '${destination}' in a separate worktree, ${fix}, ` +
     `commit with --trailer '${generatedCommitTrailerKey}: ${conflictingCommit}', move ` +
     `'${destination}' to that commit, remove that worktree (git worktree remove) or detach it, ` +
     'and build again; the custom-code invariant does not check that resolution.'
@@ -55,7 +59,9 @@ function describeCopyConflict(conflict: IConfigBranchConflict): string {
 
 /**
  * Raised when carrying a config branch's commits conflicts (F37 branch table; ON-61): a
- * `codegen/<B>` commit onto `integrated/<B>`, or `<B>`'s own custom code onto its parent.
+ * `codegen/<B>` commit onto `integrated/<B>`, or `<B>`'s own custom code onto its parent. A pick
+ * that merges cleanly but fails post-merge vetting (`Repo/MergeVetFailed`, 569-W) is refused the
+ * same way, naming the files the type check flagged.
  *
  * @remarks
  * Stainlex-own, UNCONFIRMED against Stainless. In phase 2 a config branch opens no conflict review
@@ -71,7 +77,7 @@ export class ConfigBranchConflictException extends DomainException {
 
   readonly exitCode = 1;
 
-  /** The repo-relative paths git left unmerged. */
+  /** The repo-relative paths git left unmerged, or the files the type check flagged. */
   readonly conflictingPaths: readonly string[];
 
   /**
@@ -88,8 +94,11 @@ export class ConfigBranchConflictException extends DomainException {
         `'${codegenBranchPrefix}${conflict.configBranch}'`
       : `Copying the custom code of '${conflict.configBranch}' (${conflict.conflictingCommit})`;
     const remedy = isPick ? describePickConflict(conflict) : describeCopyConflict(conflict);
+    const failure = conflict.isMergeVetFailure
+      ? 'merges cleanly but fails the type check in'
+      : 'conflicts in';
     super(
-      `${what} onto '${conflict.destination}' in ${repositoryPath} conflicts in ` +
+      `${what} onto '${conflict.destination}' in ${repositoryPath} ${failure} ` +
         `${conflict.conflictingPaths.join(', ')}; that commit did not land. ${remedy}`,
       [repositoryPath],
     );

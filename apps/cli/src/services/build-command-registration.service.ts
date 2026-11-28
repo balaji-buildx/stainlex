@@ -12,7 +12,7 @@ import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
  */
 export class BuildCommandRegistrationService {
   /**
-   * Adds `build [--skip-tests] [--integrate [--push] [--resume]]`.
+   * Adds `build [--skip-tests] [--integrate [--push] [--resume] [--config-branch <name>]]`.
    *
    * @param program - the program the command joins.
    * @param commandRun - the run whose pipeline the command calls.
@@ -43,6 +43,10 @@ export class BuildCommandRegistrationService {
         'with --integrate, resume after the conflict review merges, and fail while it is still open (the next build resumes too)',
         false,
       )
+      .option(
+        '--config-branch <name>',
+        "with --integrate, build config branch <name>: commit onto 'codegen/<name>' and integrate onto 'integrated/<name>', leaving 'generated' and the integrated branch alone",
+      )
       .action((options: IBuildCommandOptions, command: Command) => {
         this.assertIntegrateFlags(command, options);
         return runPipeline(command, (request) =>
@@ -52,6 +56,7 @@ export class BuildCommandRegistrationService {
             isIntegrating: options.integrate,
             isPushing: options.push,
             isResuming: options.resume,
+            configBranch: options.configBranch,
           }),
         );
       });
@@ -59,16 +64,28 @@ export class BuildCommandRegistrationService {
 
   /**
    * Refuses `build` flags that make no sense together, before anything runs (stainlex's own rules,
-   * UNCONFIRMED): `--push` and `--resume` belong to `--integrate`.
+   * UNCONFIRMED): `--push`, `--resume` and `--config-branch` belong to `--integrate`, and a config
+   * branch build neither pushes nor resumes (569-W: F37 specifies neither for a config branch, and a
+   * config branch opens no review to resume, ON-61).
    *
    * @throws CommanderError, a usage error (exit `2`).
    */
   private assertIntegrateFlags(command: Command, options: IBuildCommandOptions): void {
-    if (!options.integrate && (options.push || options.resume)) {
-      command.error('error: --push and --resume need --integrate.', {
+    const isConfigBranch = options.configBranch !== undefined;
+    if (!options.integrate && (options.push || options.resume || isConfigBranch)) {
+      command.error('error: --push, --resume and --config-branch need --integrate.', {
         exitCode: ExitCode.usage,
         code: 'stainlex.integrateFlag',
       });
+    }
+    if (isConfigBranch && (options.push || options.resume)) {
+      command.error(
+        'error: --config-branch builds locally; it takes neither --push nor --resume.',
+        {
+          exitCode: ExitCode.usage,
+          code: 'stainlex.integrateFlag',
+        },
+      );
     }
   }
 }

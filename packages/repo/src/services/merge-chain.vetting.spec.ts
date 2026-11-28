@@ -114,6 +114,7 @@ function pickVetted(): Promise<IQueuePickOutcome> {
       target: 'typescript',
       collector,
       log: { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' },
+      isOpeningReview: true,
     },
   });
 }
@@ -237,6 +238,7 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
         target: 'typescript',
         collector,
         log: { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' },
+        isOpeningReview: true,
       },
     });
 

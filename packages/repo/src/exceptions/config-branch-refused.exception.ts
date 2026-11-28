@@ -68,6 +68,23 @@ export class ConfigBranchRefusedException extends DomainException {
   }
 
   /**
+   * A config branch build was asked to push or resume (569-W): F37 specifies no push for a config
+   * branch, and a config branch opens no review to resume (ON-61). Stainlex-own, UNCONFIRMED.
+   *
+   * @param request - the clone and the config branch.
+   * @returns the refusal.
+   */
+  static pushOrResume(request: IConfigBranchRequest): ConfigBranchRefusedException {
+    return new ConfigBranchRefusedException(
+      request.repositoryPath,
+      request.configBranch,
+      'a config branch build neither pushes nor resumes (F37 specifies no push for a config ' +
+        'branch, and a config branch opens no review to resume, ON-61); build it without --push ' +
+        'and --resume',
+    );
+  }
+
+  /**
    * The config branch name is not one git accepts as a branch name (`git check-ref-format
    * --branch`).
    *

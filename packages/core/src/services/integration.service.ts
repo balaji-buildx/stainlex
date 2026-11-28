@@ -9,7 +9,10 @@ import {
 } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import {
+  ConfigBranchRefusedException,
   generatedBranch,
+  type IConfigBranchNames,
+  type IConfigBranchRequest,
   type IntegrationChainService,
   type IProductionCloneRequest,
 } from '@stainlex/repo';
@@ -41,6 +44,10 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *   reported beside it, as in a plain build. A commit that fails stops the rest, and the targets
  *   not committed are reported as not written.
  * - The scratch root is removed on every path.
+ * - Under `--config-branch <B>` (569-W) each target commits onto `codegen/<B>` and
+ *   `ConfigBranchService` carries it onto `integrated/<B>` with the same resolver, post-merge
+ *   vetting and invariant; `generated` and the integrated branch do not move, and nothing is
+ *   pushed. Stainlex-own, UNCONFIRMED against Stainless.
  */
 export class IntegrationService {
   /**
@@ -55,7 +62,8 @@ export class IntegrationService {
    * @param flags - `--push`: push the branches that moved to `origin` after each target,
    *   fast-forward only; `--resume`: a conflict review still open fails the run; `reviewHost`: the
    *   forge that holds the conflict review, else the local host; and what supplies the text each
-   *   target's generated commit carries, asked once the targets are built.
+   *   target's generated commit carries, asked once the targets are built; `configBranch`: the
+   *   config branch to build onto instead of the integrated branch (569-W).
    * @param collector - receives the build's findings, one `Repo/KeepFileKept` note per kept path,
    *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
@@ -66,7 +74,10 @@ export class IntegrationService {
    */
   async integrate(
     inputs: ITargetBuildInputs,
-    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming' | 'reviewHost' | 'commitMessageSource'>,
+    flags: Pick<
+      IBuildRequest,
+      'isPushing' | 'isResuming' | 'reviewHost' | 'commitMessageSource' | 'configBranch'
+    >,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-integrate-'));
@@ -76,6 +87,7 @@ export class IntegrationService {
         inputs,
         scratchRoot.replaceAll('\\', '/'),
         integrationChainService,
+        flags,
       );
       const built = await this.parts.targetBuildService.buildTargets(
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
@@ -105,20 +117,26 @@ export class IntegrationService {
   }
 
   /**
-   * Checks each clone that will be built, in the workspace's order, and finds its integrated branch.
+   * Checks each clone that will be built, in the workspace's order, and finds its integrated branch
+   * and, under `--config-branch`, prepares the config branch's own.
    *
    * @param inputs - the stage's inputs.
    * @param scratchRoot - the run's scratch root, POSIX.
    * @param integrationChainService - the run's merge chain.
-   * @returns each one's clone, scratch path, `production_repo`, `keep_files` and integrated branch.
-   *   A target without an output path is left out: the build stage reports it as a missing output
-   *   path.
+   * @param flags - the config branch to build onto (absent for the integrated branch), and
+   *   `--push` and `--resume`, which a config branch build refuses.
+   * @returns each one's clone, scratch path, `production_repo`, `keep_files`, integrated branch and
+   *   config branch. A target without an output path is left out: the build stage reports it as a
+   *   missing output path.
    * @throws IntegrateRepoInvalidException when a clone or its integrated branch is unusable.
+   * @throws ConfigBranchRefusedException when the config branch's name is refused, or a config
+   *   branch build was asked to push or resume.
    */
   private async prepareClones(
     inputs: ITargetBuildInputs,
     scratchRoot: string,
     integrationChainService: IntegrationChainService,
+    flags: Pick<IBuildRequest, 'configBranch' | 'isPushing' | 'isResuming'>,
   ): Promise<IIntegrationClone[]> {
     const clones: IIntegrationClone[] = [];
     for (const { target, outputPath } of this.listTargets(inputs)) {
@@ -129,17 +147,50 @@ export class IntegrationService {
         productionRepo: targetBlock?.production_repo ?? null,
       };
       await this.parts.productionCloneService.assertClone(cloneRequest);
+      const integratedBranch = await integrationChainService.prepareIntegratedBranch(
+        cloneRequest,
+        resolveReleaseBranch(inputs.config.targets, target),
+      );
       clones.push({
         ...cloneRequest,
         scratchPath: `${scratchRoot}/${target}`,
         keepFiles: targetBlock?.keep_files ?? [],
-        integratedBranch: await integrationChainService.prepareIntegratedBranch(
-          cloneRequest,
-          resolveReleaseBranch(inputs.config.targets, target),
-        ),
+        integratedBranch,
+        configBranch:
+          flags.configBranch === undefined
+            ? null
+            : await this.prepareConfigBranch(
+                {
+                  repositoryPath: outputPath,
+                  target,
+                  configBranch: flags.configBranch,
+                  parentBranch: integratedBranch,
+                },
+                flags,
+              ),
       });
     }
     return clones;
+  }
+
+  /**
+   * Prepares a config branch's `codegen/<B>` and `integrated/<B>` before anything is built, refusing
+   * a build that asks it to push or resume (569-W): `ConfigBranchService` pushes nothing, and a
+   * config branch opens no review to resume (ON-61).
+   *
+   * @param request - the clone, the config branch and its parent, the integrated branch.
+   * @param flags - `--push` and `--resume`.
+   * @returns the config branch's three branches.
+   * @throws ConfigBranchRefusedException when either flag is set, or the name is refused.
+   */
+  private prepareConfigBranch(
+    request: IConfigBranchRequest,
+    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming'>,
+  ): Promise<IConfigBranchNames> {
+    if (flags.isPushing || flags.isResuming) {
+      throw ConfigBranchRefusedException.pushOrResume(request);
+    }
+    return this.parts.configBranchService.prepare(request);
   }
 
   /**
@@ -231,7 +282,11 @@ export class IntegrationService {
         };
       }
       if (isHeld) {
-        writtenTargets.push({ ...written, outputPath: clone.outputPath });
+        writtenTargets.push({
+          ...written,
+          outputPath: clone.outputPath,
+          committedBranch: clone.configBranch?.codegenBranch ?? generatedBranch,
+        });
       } else {
         resetTargets.push(written.target);
       }
@@ -281,8 +336,8 @@ export class IntegrationService {
   }
 
   /**
-   * Commits one built target onto `generated`, then runs the merge chain onto its integrated
-   * branch, which also pushes under `--push`.
+   * Commits one built target onto `generated` (or `codegen/<B>`), then runs the merge chain onto
+   * its integrated branch (or `integrated/<B>`), which also pushes under `--push`.
    *
    * @param clone - the target, its clone, its scratch directory and its integrated branch.
    * @param run - the model's hashes, `--push`, `--resume` and the collector.
@@ -293,7 +348,7 @@ export class IntegrationService {
     const committedGenerated = await this.parts.generatedCommitService.commit(
       {
         repositoryPath: clone.outputPath,
-        branch: generatedBranch,
+        branch: clone.configBranch?.codegenBranch ?? generatedBranch,
         treeDirectory: clone.scratchPath,
         target: clone.target,
         keepFiles: clone.keepFiles,
@@ -304,6 +359,9 @@ export class IntegrationService {
       },
       run.collector,
     );
+    if (clone.configBranch !== null) {
+      return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
+    }
     return run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
@@ -314,6 +372,36 @@ export class IntegrationService {
         isResuming: run.isResuming,
         treeCheck: this.parts.integratedTreeCheckService.bindModel(run.inputs.model),
       },
+      run.collector,
+    );
+  }
+
+  /**
+   * Carries what one build committed on `codegen/<B>` onto `integrated/<B>` (569-W), vetted with
+   * the target's type check as the integrated branch is.
+   *
+   * @param clone - the target, its clone and its integrated branch, the config branch's parent.
+   * @param names - the config branch's three branches.
+   * @param committedCodegen - what this build committed on `codegen/<B>`, or `null` for nothing.
+   * @param run - the SDK model the check is bound to, and the collector.
+   * @returns whether the custom code held on `integrated/<B>`.
+   * @throws ConfigBranchConflictException when a pick conflicts or fails post-merge vetting.
+   */
+  private integrateConfigBranch(
+    clone: IIntegrationClone,
+    names: IConfigBranchNames,
+    committedCodegen: string | null,
+    run: IIntegrationRun,
+  ): Promise<boolean> {
+    return this.parts.configBranchService.integrate(
+      {
+        repositoryPath: clone.outputPath,
+        target: clone.target,
+        configBranch: names.configBranch,
+        parentBranch: clone.integratedBranch,
+      },
+      committedCodegen,
+      this.parts.integratedTreeCheckService.bindModel(run.inputs.model),
       run.collector,
     );
   }

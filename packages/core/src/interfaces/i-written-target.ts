@@ -17,4 +17,9 @@ export interface IWrittenTarget {
    * lint or test step ran, so nothing passed.
    */
   hasCheckCommands: boolean;
+  /**
+   * Under `--integrate`, the branch its build was committed onto: `generated`, or `codegen/<B>`
+   * under `--config-branch` (569-W). Absent for a target written to its output path.
+   */
+  committedBranch?: string;
 }

@@ -207,6 +207,7 @@ export class ConfigBranchCopyService {
         landedCommits: [],
         isConfigBranchAdvanced: false,
         copyBase: integratedTip,
+        isMergeVetFailure: false,
       });
     }
     return outcome.commit;

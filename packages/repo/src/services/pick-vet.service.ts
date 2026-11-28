@@ -124,15 +124,22 @@ export class PickVetService {
 
   /**
    * Makes a run's post-merge vetting (570-V): the request's type check, its target, the collector,
-   * and an empty log of the picks that land unvetted.
+   * an empty log of the picks that land unvetted, and whether a failing pick opens a review.
    *
-   * @param request - the clone's target and type check.
+   * @param request - the clone's target and type check: the integrated branch's run, or a config
+   *   branch's (569-W).
    * @param collector - receives vetting's Warnings.
+   * @param isOpeningReview - `true` on the integrated branch; `false` on a config branch, which
+   *   opens no review in phase 2 (ON-61).
    * @returns the vetting every pick and a resolution of the run share.
    */
-  createRun(request: IIntegrationChainRequest, collector: DiagnosticCollector): IQueuePickVetting {
+  createRun(
+    request: Pick<IIntegrationChainRequest, 'target' | 'treeCheck'>,
+    collector: DiagnosticCollector,
+    isOpeningReview: boolean,
+  ): IQueuePickVetting {
     const log = { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' };
-    return { check: request.treeCheck, target: request.target, collector, log };
+    return { check: request.treeCheck, target: request.target, collector, log, isOpeningReview };
   }
 
   /**
@@ -249,9 +256,11 @@ export class PickVetService {
   }
 
   /**
-   * Builds `Repo/MergeVetFailed` for a merge that broke the build.
+   * Builds `Repo/MergeVetFailed` for a merge that broke the build. On a config branch, whose run
+   * opens no review (ON-61), it says the pick stops the queue and points at the hand route that
+   * `configBranchConflict` gives.
    *
-   * @param vetting - the target.
+   * @param vetting - the target, and whether a failing pick opens a review.
    * @param scope - the integrated branch and the generated commit.
    * @param merged - the merged tree's check, whose command, files and output the message quotes.
    * @param isResolution - whether the merged tree is a review's resolution rather than a pick.
@@ -269,16 +278,28 @@ export class PickVetService {
       ? `The merged review of generated commit ${generatedCommit} still fails`
       : `Generated commit ${generatedCommit} merges cleanly onto '${integratedBranch}', but the ` +
         'merged code fails';
-    const outcome = isResolution
-      ? `, so '${integratedBranch}' does not move and the review stays open.`
-      : ', which the code before it and the generated code alone pass, so custom code no ' +
-        'longer compiles against it and the commit goes to a conflict review instead of landing.';
+    const reason =
+      ', which the code before it and the generated code alone pass, so custom code no longer ' +
+      'compiles against it';
+    let outcome = `${reason} and the commit goes to a conflict review instead of landing.`;
+    if (isResolution) {
+      outcome = `, so '${integratedBranch}' does not move and the review stays open.`;
+    } else if (!vetting.isOpeningReview) {
+      outcome =
+        `${reason}; the commit does not land and the queue stops there (ON-61: a config branch ` +
+        'opens no review).';
+    }
+    const fix = vetting.isOpeningReview
+      ? `Fix the flagged files on '${integratedConflictBranch}' (custom code may change there), ` +
+        'then merge the review.'
+      : `Follow the hand route the configBranchConflict error gives: cherry-pick ${generatedCommit} ` +
+        `onto '${integratedBranch}' in a separate worktree, fix the flagged files there (custom ` +
+        'code included), and build again.';
     return this.toWarning(
       vetting,
       'Repo/MergeVetFailed',
       `${subject} the ${vetting.target} type check (${merged.command})${files}${outcome}\n${merged.outputExcerpt}`,
-      `Fix the flagged files on '${integratedConflictBranch}' (custom code may change there), ` +
-        'then merge the review.',
+      fix,
     );
   }
 

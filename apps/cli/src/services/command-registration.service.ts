@@ -6,7 +6,6 @@ import { laterPhaseCommands } from '../constants/later-phase-commands.constant.j
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
-import type { IBuildCommandOptions } from '../interfaces/i-build-command-options.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
@@ -337,12 +336,7 @@ export class CommandRegistrationService {
     const options = command.optsWithGlobals<ICliOptions>();
     const outcome = await runCommand(this.toBuildRequest(options, commandRun.startDirectory));
     commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-    this.diagnosticsReporterService.reportOutcome(
-      outcome,
-      options.format,
-      commandRun.exitCode,
-      command.opts<Partial<IBuildCommandOptions>>().integrate === true,
-    );
+    this.diagnosticsReporterService.reportOutcome(outcome, options.format, commandRun.exitCode);
   }
 
   /**

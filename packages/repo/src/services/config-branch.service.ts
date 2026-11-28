@@ -21,6 +21,8 @@ import type { IConfigBranchTips } from '../interfaces/i-config-branch-tips.js';
 import type { ICustomCodeInvariantRequest } from '../interfaces/i-custom-code-invariant-request.js';
 import type { IIntegrationChainParts } from '../interfaces/i-integration-chain-parts.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
+import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
+import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
 import { ConfigBranchCopyService } from './config-branch-copy.service.js';
 import type { ConflictResolutionService } from './conflict-resolution.service.js';
 
@@ -35,6 +37,8 @@ import type { ConflictResolutionService } from './conflict-resolution.service.js
  *   generated commits. Both are created only where neither the clone nor `origin` has them.
  * - Generated commits reach `integrated/<B>` through the merge chain's cherry-pick, where the AST
  *   merge settles a conflict it can (M6b), and the custom-code invariant then runs on `integrated/<B>` exactly as on `next` (P5).
+ *   Each merged pick passes post-merge vetting first, with the integrated branch's verdict order
+ *   (570-V, 569-W); a pick it refuses stops the queue like a conflict.
  * - `<B>` belongs to humans: it is created at `integrated/<B>`'s tip, fast-forwarded only while it
  *   holds no commit of its own and is not checked out, and otherwise never moved.
  * - Merging `<B>` copies its own custom code onto the parent, once per branch in phase 2 (ON-64):
@@ -98,17 +102,23 @@ export class ConfigBranchService {
    *
    * @param request - the clone, the config branch and its parent.
    * @param committedCodegen - what this build committed on `codegen/<B>`, or `null` for nothing.
-   * @param collector - receives `Repo/CustomCodeChanged`, and `Repo/SemanticMergeApplied` for each
-   *   file the AST merge settled, once its pick has landed.
+   * @param treeCheck - the target's type check, which every pick passes before it lands, exactly
+   *   as on the integrated branch (570-V, 569-W).
+   * @param collector - receives `Repo/CustomCodeChanged`, `Repo/SemanticMergeApplied` for each
+   *   file the AST merge settled once its pick has landed, and post-merge vetting's
+   *   `Repo/MergeVetFailed`, `Repo/MergeVetAlreadyFailing` and `Repo/MergeVetInconclusive`.
    * @returns `false` when the invariant failed (both branches reset, `<B>` not moved), else `true`.
-   * @throws ConfigBranchConflictException when a pick conflicts. The picks before it have landed
-   *   and passed the invariant, `<B>` may have been fast-forwarded with them, and the message says
-   *   which (ON-61).
+   * @throws ConfigBranchConflictException when a pick conflicts or fails post-merge vetting. The
+   *   picks before it have landed and passed the invariant, `<B>` may have been fast-forwarded with
+   *   them, and the message says which (ON-61).
+   * @throws DomainException when the type check cannot run at all; `integrated/<B>` is set back to
+   *   its tip before the run first, so no pick escapes the invariant (570-V ruling I4).
    * @throws GitCommandFailedException when git cannot run, or a branch is checked out or moved.
    */
   async integrate(
     request: IConfigBranchRequest,
     committedCodegen: string | null,
+    treeCheck: IIntegratedTreeCheck,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const names = await this.resolveNames(request);
@@ -120,19 +130,12 @@ export class ConfigBranchService {
       names,
       committedCodegen,
     );
-    const picked = await this.parts.mergeChain.pickQueue(
-      repositoryPath,
-      names.integratedBranch,
-      names.codegenBranch,
-      {
-        onPicked: null,
-        resolution: {
-          resolver: this.conflictResolution.createResolver(request.target, collector),
-          collector,
-        },
-        vetting: null,
-      },
+    const vetting = this.parts.mergeChain.vetting.createRun(
+      { target: request.target, treeCheck },
+      collector,
+      false,
     );
+    const picked = await this.pickCodegenQueue(request, names, previousIntegrated, vetting);
     const invariantRequest: ICustomCodeInvariantRequest = {
       repositoryPath,
       generatedBranch: names.codegenBranch,
@@ -180,6 +183,46 @@ export class ConfigBranchService {
     const names = await this.resolveNames(request);
     const tips = await this.requireMergeable(request, names, collector);
     return this.copying.copy(request, tips, collector);
+  }
+
+  /**
+   * Cherry-picks `codegen/<B>`'s queue onto `integrated/<B>` as the integrated branch's run does:
+   * the AST merge settles what it can, and each merged pick passes the type check before it lands.
+   *
+   * @param request - the clone and its target.
+   * @param names - the three branches.
+   * @param previousIntegrated - `integrated/<B>`'s tip before the run, set back to on a throw.
+   * @param vetting - the run's vetting, whose collector also receives `Repo/SemanticMergeApplied`
+   *   for each file the AST merge settled, once its pick has landed.
+   * @returns how the queue ended.
+   * @throws DomainException when the type check cannot run, after `integrated/<B>` is set back.
+   */
+  private pickCodegenQueue(
+    request: IConfigBranchRequest,
+    names: IConfigBranchNames,
+    previousIntegrated: string,
+    vetting: IQueuePickVetting,
+  ): Promise<IQueuePickOutcome> {
+    const { repositoryPath } = request;
+    const { mergeChain } = this.parts;
+    const { collector } = vetting;
+    const picking = mergeChain.pickQueue(
+      repositoryPath,
+      names.integratedBranch,
+      names.codegenBranch,
+      {
+        onPicked: null,
+        resolution: {
+          resolver: this.conflictResolution.createResolver(request.target, collector),
+          collector,
+        },
+        vetting,
+      },
+    );
+    return picking.catch(async (error: unknown) => {
+      await mergeChain.restoreTip(repositoryPath, names.integratedBranch, previousIntegrated);
+      throw error;
+    });
   }
 
   /**
@@ -232,6 +275,7 @@ export class ConfigBranchService {
       landedCommits: picked.landed,
       isConfigBranchAdvanced,
       copyBase: null,
+      isMergeVetFailure: picked.conflict.isMergeVetFailure,
     });
   }
 

@@ -14,5 +14,9 @@
  *
  * Version 4 (M5 task 401): a conformance result's `isPassed` is renamed and retyped to `outcome`, one
  * of five (F20), and the conformance document gains `exceptedRows`.
+ *
+ * Version 5 (M6 follow-up 569-W): each written target carries `committedBranch`, the branch
+ * `build --integrate` committed it onto (`generated`, or `codegen/<B>` under `--config-branch`), or
+ * `null`, which the closed v4 written-target schema refuses.
  */
-export const cliResultSchemaVersion = 4;
+export const cliResultSchemaVersion = 5;
