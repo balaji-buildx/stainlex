@@ -326,8 +326,20 @@ targets:
     options:
       use_uv: true # pyproject.toml:52-53@40155da ([tool.uv] managed = true)
       python_version_range: '>= 3.9' # pyproject.toml:22@40155da (requires-python = ">= 3.9")
+    publish:
+      pypi:
+        # bin/publish-pypi:7@40155da (uv publish --token=$PYPI_TOKEN)
+        auth_method: api-token
+        # .github/workflows/publish-pypi.yml:11@40155da (environment: production-release)
+        release_environment: production-release
   go:
     package_name: anthropic # client.go:3@80df704 (package anthropic)
     module_path: github.com/anthropics/anthropic-sdk-go # go.mod:1@80df704
     options:
       go_language_version: '1.23.0' # go.mod:3@80df704 (go 1.23.0)
+      client_name: Client # client.go:21@80df704 (type Client struct), client.go:50@80df704 (NewClient)
+      # derived: packages/param/option.go:29@80df704 (type Opt[T comparable] struct), the v2 shape;
+      # the real kernel-hypeman pair sets enable_v2: true and its hypeman-go has the same packages/param
+      enable_v2: true
+      # internal/requestconfig/requestconfig.go:147@80df704 (enc.SetEscapeHTML(true))
+      escape_html_in_json: true

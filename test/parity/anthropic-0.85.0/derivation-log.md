@@ -451,3 +451,46 @@ The TS builds (adapted, refusal and compile) keep only the `typescript` target (
 with none. So the TS output and `surface-differences.json` are unchanged; `parity.spec.ts` pins the file's SHA-256.
 Loaded with all three targets enabled, the config raises no `Config/UndocumentedKey` and no
 `Config/NotYetHonoured`.
+
+### Re-audit against the Go and Python writers (task 629, 2026-11-28)
+
+The Go writer has gained `client_name` (task 460), `enable_v2` (task 444) and `escape_html_in_json` (task 457) since
+the list above was made, so the left-out keys were checked again. Four keys are added to `compile.stainless.yml`.
+They supersede the matching bullets above:
+
+| Key | Value | Cited line |
+|---|---|---|
+| `targets.python.publish.pypi.auth_method` | `api-token` | `bin/publish-pypi:7@40155da` (`uv publish --token=$PYPI_TOKEN`) |
+| `targets.python.publish.pypi.release_environment` | `production-release` | `.github/workflows/publish-pypi.yml:11@40155da` |
+| `targets.go.options.client_name` | `Client` | `client.go:21@80df704`, `client.go:50@80df704` (restored: now honoured) |
+| `targets.go.options.enable_v2` | `true` | derived: `packages/param/option.go:29@80df704` |
+| `targets.go.options.escape_html_in_json` | `true` | `internal/requestconfig/requestconfig.go:147@80df704` |
+
+- `publish.pypi`: the pinned workflow and script were read from a cache that has them, and their bytes match the
+  SHA-256 that `test/reference/anthropic-sdk-python-0.90.0/reference.json` pins. The publish uses a PyPI token, which
+  is what `api-token` means. That is also the default, which raises `Python/PublishingWithoutOIDC` (a Warning) when
+  the Python output is written.
+- `enable_v2` is **derived**, because no line of A names the flag. A has the v2 shape: `param.Opt[T]` in
+  `packages/param`, beside `packages/respjson` and `packages/ssestream` (F23, "v1 and v2 are told apart by shape
+  only"). Without the flag, stainlex selects v1 (`SurfaceSelectionService`), which A is not. The real pair links the
+  flag to the shape: `test/fixtures/config/real/kernel-hypeman-ebac6953/stainless.yml:26` sets `enable_v2: true`, and
+  hypeman-go 0.21.0, on the same spec, has the same `packages/param/option.go:29@8dd4897`.
+- `escape_html_in_json: true` is the line the Go writer fills from this key, and also its default. So it changes
+  no output, but it records what A states.
+- Still left out:
+  - Go `option_package_name: option` (`option/requestoption.go:3@80df704`): it still raises `Config/NotYetHonoured`
+    (`honoured-keys.constant.ts`, follow-up 460-K), so the Go parity build would refuse.
+  - Go `code_style`, `union_property_getters`, `subtle_union_naming`, `remove_params_suffix`, `path_param_encoding`,
+    `nullable_map_items`, `back_compat_options_field_name`: no line states them, and the effect of each is
+    UNCONFIRMED or not yet written.
+
+The models task 481 declares are not absorbed. The Python surface fixture adds three models to the derived config
+it builds, each labelled derived (task 481): `messages.models.message_tokens_count`, `beta.models.anthropic_beta` and
+`beta.files.models.file_metadata`. They stay in that fixture's overlay, for three reasons:
+- They are resource-level `models:` entries, and `targets.python` has no key that declares a model.
+- Both derived files feed TS. The trimmed `stainless.yml` drives the TS parity cases and holds the anchors the
+  overlay inserts after. This file drives the TS compile case.
+- `toTypeScriptOnlyConfig` drops only targets. So a model declared in either file would be written by TS too, and
+  the TS parity output would move.
+
+Loaded with all three targets enabled, the config still raises only the `Config/DefaultApplied` note for `readme`.
