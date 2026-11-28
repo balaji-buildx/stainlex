@@ -18,6 +18,13 @@ export interface IAdoptionDriftRequest {
    * or `null` for a target formatted out of process, whose files are compared as they are.
    */
   formatter: IFormatter | null;
+  /** The pinned spec T1 was built from, which the parity checks' mock server serves. */
+  specPath: string;
+  /**
+   * The header carrying a generated idempotency key, lower case, as the config's
+   * `client_settings.idempotency.header` names it; `null` when it names none.
+   */
+  idempotencyHeader: string | null;
   /** Receives `Adoption/PublicSurfaceDrift`. */
   collector: DiagnosticCollector;
 }

@@ -184,6 +184,20 @@ Parity failures raise `Parity/PublicSurfaceChanged` (Error) for each item, givin
 the new symbol, and the key or extension responsible. If a baseline cannot be built at all (the old tests
 or the release tag are missing), stainlex raises `Parity/BaselineMissing` (Error).
 
+**Note, 2026-11-28 (M7, task 631).** `ParityRunnerService` in `@stainlex/migrate` runs checks 1–3 for a
+fixture against a full baseline ref (R0's tag, or G0's branch). It raises `Parity/PublicSurfaceChanged`
+once per difference, from any check, and writes `parity-result.json`. It also implements `adopt`'s
+`IParityCheck`, which raises nothing itself. Four stainlex rules, none of them Stainless's:
+
+- **A failed compile stops checks 1 and 3.** When a baseline test no longer compiles, its run on the
+  mock and check 3 are recorded as not run. Otherwise they would only repeat the compile failure.
+- **One suite run serves both checks.** The run on the mock in check 1 is also the new SDK's
+  recording for check 3.
+- **A broken baseline suite stops the run.** It is never compared as an empty recording. That covers
+  pytest exit codes 2–5, and a Go package reported `[build failed]` or `[setup failed]`.
+- **A check that did not run proves nothing.** For `adopt`, each one becomes a difference. Today
+  that means every check 1 and 3 for TypeScript, which has no product suite.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

@@ -54,16 +54,24 @@ export class InheritingProcessRunner implements IProcessRunner {
         windowsHide: true,
       });
       let output = '';
-      child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
-      child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+        output += chunk.toString('utf8');
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+        output += chunk.toString('utf8');
+      });
       const settle = (exitCode: number | null, spawnError: string | null): void =>
         resolve({
           exitCode,
           signal: null,
           timedOut: false,
           spawnError,
-          stdout: output,
-          stderr: '',
+          stdout,
+          stderr,
           output,
           outputHead: output,
           outputChars: output.length,

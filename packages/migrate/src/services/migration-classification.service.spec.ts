@@ -9,6 +9,7 @@ import { MigrationKeyStatus } from '../enums/migration-key-status.enum.js';
 import type { IMigrationClassification } from '../interfaces/i-migration-classification.js';
 import { createMigrateModule } from '../migrate.module.js';
 import { exportCheckParts } from './export-check-parts.spec-support.js';
+import { createParityModuleParts } from './parity-runner.spec-support.js';
 
 const petStoreConfig = fileURLToPath(
   new URL(
@@ -19,9 +20,12 @@ const petStoreConfig = fileURLToPath(
 const configModule: IConfigModule = createConfigModule(
   createSourcePositionsModule().yamlSourceService,
 );
-const { migrationClassificationService } = createMigrateModule(configModule, exportCheckParts, {
-  now: (): Date => new Date(0),
-});
+const { migrationClassificationService } = createMigrateModule(
+  configModule,
+  exportCheckParts,
+  { now: (): Date => new Date(0) },
+  createParityModuleParts(),
+);
 
 /** Classifies a config file's keys and the given extensions, through the real config pipeline. */
 function classifyFile(path: string, extensionNames: readonly string[]): IMigrationClassification {

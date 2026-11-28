@@ -16,6 +16,7 @@ import { createBootstrapModule } from '@stainlex/bootstrap';
 import { SpecPointerService } from '@stainlex/openapi';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { createMigrateModule } from '@stainlex/migrate';
+import { createMockServerModule } from '@stainlex/mock-server';
 import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
 import { NodeFileSystem } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -23,6 +24,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createStainlexCore } from './core.module.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 import { createConfigModule, SpecFileNotFoundException } from '@stainlex/config';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
@@ -600,6 +602,13 @@ describe('the package modules', () => {
             ),
           },
           { now: () => new Date(0) },
+          {
+            processRunner: new ChildProcessService(new EnvService(), 0),
+            toolchain: new ToolchainService(new EnvService()),
+            mockServer: createMockServerModule(new ChildProcessService(new EnvService(), 0))
+              .mockServer,
+            limits: { timeoutMs: 1_000, outputLimitChars: 1_000 },
+          },
         ),
       ),
     ).toEqual([
@@ -614,6 +623,7 @@ describe('the package modules', () => {
       'migrationClassificationService',
       'migrationReportService',
       'migrationRewriteService',
+      'parityRunnerService',
     ]);
   });
 });

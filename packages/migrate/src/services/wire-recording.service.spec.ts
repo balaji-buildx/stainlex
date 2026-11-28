@@ -60,13 +60,14 @@ async function recordTwice(
   directory: string,
   parts: Pick<IWireRecordingRequest, 'commands' | 'environment'>,
 ): Promise<IRecordedRequest[][]> {
-  return service.record({
+  const recordings = await service.record({
     specPath: 'scripted.yml',
     mockPort: await findFreePort(),
     proxyPort: await findFreePort(),
     suiteDirectories: [directory, directory],
     ...parts,
   });
+  return recordings.map(({ requests }) => requests);
 }
 
 /**

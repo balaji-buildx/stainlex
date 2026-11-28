@@ -1,0 +1,76 @@
+import { mockServerPort } from '@stainlex/sdk-model';
+import { goBaselineCheckCommands, pythonBaselineCheckCommands } from '@stainlex/surface';
+
+import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
+import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import { goWireCommands, pythonWireCommands } from './wire-recording.constant.js';
+
+/** The code raised for each difference a parity check finds (F4, output parity §7). */
+export const publicSurfaceChangedCode = 'Parity/PublicSurfaceChanged';
+
+/** The code raised when a parity baseline cannot be found (F4, output parity §7). */
+export const baselineMissingCode = 'Parity/BaselineMissing';
+
+/** The port the parity runner's mock server listens on: a generated SDK's default (F35). */
+export const parityMockPort = mockServerPort;
+
+/** The port the parity runner's recording proxy listens on: the one after the mock's (a stainlex choice). */
+export const parityProxyPort = mockServerPort + 1;
+
+/**
+ * The targets whose baseline tests checks 1 and 3 can run: M6's compile commands and task 630's
+ * suite commands. TypeScript is not here: its compile step needs the writer's check-only configs,
+ * which need an SDK model a baseline has none of, and its wire run lives in `test/parity`.
+ */
+export const paritySuites: readonly IParitySuite[] = [
+  {
+    target: 'python',
+    testRunner: ParityTestRunner.pytest,
+    checkCommands: pythonBaselineCheckCommands,
+    wireCommands: pythonWireCommands,
+    environment: {},
+  },
+  {
+    target: 'go',
+    testRunner: ParityTestRunner.goTest,
+    checkCommands: goBaselineCheckCommands,
+    wireCommands: goWireCommands,
+    environment: {},
+  },
+];
+
+/** How much of a suite command's output a difference or an exception quotes, from the end. */
+export const suiteOutputTailChars = 2_000;
+
+/**
+ * pytest's exit codes for a run that never got to its tests, with their meaning: pytest 9.0.2's
+ * `ExitCode` (`_pytest/config/__init__.py`): `INTERRUPTED`, `INTERNAL_ERROR`, `USAGE_ERROR` (such as
+ * `-n 0` without pytest-xdist installed) and `NO_TESTS_COLLECTED`. `1` (`TESTS_FAILED`) means the
+ * tests ran.
+ */
+export const pytestStartUpExitCodes: Readonly<Record<number, string>> = {
+  2: 'interrupted',
+  3: 'internal error',
+  4: 'usage error',
+  5: 'no tests collected',
+};
+
+/**
+ * What `go test` prints after a package it could not build or set up, observed on Go 1.27.3 with
+ * a scripted module: `FAIL\t<package> [build failed]` for a test file that does not compile and
+ * `FAIL\t<package> [setup failed]` for a missing module, each with exit code `1`, the same code as
+ * a failing test.
+ */
+export const goStartUpFailureMarkers: readonly string[] = ['[build failed]', '[setup failed]'];
+
+/**
+ * A failing test in pytest's short test summary, which pytest 9.0.2 prints by default (`-r fE`):
+ * `FAILED <node id>` or `ERROR <node id>`, optionally followed by ` - <message>`.
+ */
+export const pytestFailurePattern = /^(?:FAILED|ERROR) (\S+)/gm;
+
+/**
+ * A failing top-level test in `go test` output: `--- FAIL: TestName (0.00s)`, observed on Go 1.27.3.
+ * A failing subtest is indented below its parent, which fails too, so it is not matched.
+ */
+export const goFailurePattern = /^--- FAIL: (\S+)/gm;

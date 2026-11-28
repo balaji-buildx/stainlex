@@ -135,3 +135,20 @@ export type { IWireRecordingRequest } from './interfaces/i-wire-recording-reques
 export { RecordingProxy } from './services/recording-proxy.js';
 export { WireComparisonService } from './services/wire-comparison.service.js';
 export { WireRecordingService } from './services/wire-recording.service.js';
+export type { IWireRecording } from './interfaces/i-wire-recording.js';
+export {
+  baselineMissingCode,
+  paritySuites,
+  publicSurfaceChangedCode,
+} from './constants/parity-runner.constant.js';
+export { ParityCheckStatus } from './enums/parity-check-status.enum.js';
+export { ParityTestRunner } from './enums/parity-test-runner.enum.js';
+export { ParityTargetUnsupportedException } from './exceptions/parity-target-unsupported.exception.js';
+export type { IParityCheckOutcome } from './interfaces/i-parity-check-outcome.js';
+export type { IParityComparison } from './interfaces/i-parity-comparison.js';
+export type { IParityFixtureRequest } from './interfaces/i-parity-fixture-request.js';
+export type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
+export type { IParityResult } from './interfaces/i-parity-result.js';
+export type { IParityRunnerParts } from './interfaces/i-parity-runner-parts.js';
+export type { IParitySuite } from './interfaces/i-parity-suite.js';
+export { ParityRunnerService } from './services/parity-runner.service.js';

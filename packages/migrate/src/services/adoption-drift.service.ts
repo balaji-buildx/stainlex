@@ -106,6 +106,8 @@ export class AdoptionDriftService {
             target: request.target,
             baselineDirectory: comparison.baselineDirectory,
             headDirectory: comparison.regeneratedDirectory,
+            specPath: request.specPath,
+            idempotencyHeader: request.idempotencyHeader,
           });
     this.raiseParityDifferences(request, parityDifferences, internalPaths);
     return {

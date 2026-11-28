@@ -1,0 +1,202 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+import { diagnosticCatalogue, DiagnosticCollector } from '@stainlex/diagnostics';
+import { GitRepositoryService } from '@stainlex/repo';
+import {
+  BaselineCompileCheckService,
+  goBaselineCheckCommands,
+  type IBaselineCheckLimits,
+  type IBaselineTestFailure,
+  type IPublicSurface,
+  type ISurfaceReader,
+  parsePyrightCheckFailures,
+  pythonBaselineTests,
+  SurfaceDiffService,
+} from '@stainlex/surface';
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IProcessRunner,
+  IToolchain,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
+
+import { goWireCommands } from '../constants/wire-recording.constant.js';
+import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
+import type { IParityModuleParts } from '../interfaces/i-parity-module-parts.js';
+import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
+import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
+import { WireComparisonService } from './wire-comparison.service.js';
+import { WireRecordingService } from './wire-recording.service.js';
+import {
+  InheritingProcessRunner,
+  InstalledWireToolchain,
+  ScriptedMockServer,
+} from './wire-recording.spec-support.js';
+
+/** How long one suite or check command may run: a cold `go test` build took 16–19 s alone. */
+export const parityCommandTimeoutMs = 120_000;
+
+/** How long one parity test may run: a compile check and two suite runs, each a cold Go build. */
+export const parityTestTimeoutMs = 300_000;
+
+/** The bounds of every command a parity spec runs. */
+const parityLimits: IBaselineCheckLimits = {
+  timeoutMs: parityCommandTimeoutMs,
+  outputLimitChars: 20_000,
+};
+
+/** Go's settings for a stdlib-only module with no network: no proxy, no toolchain download. */
+const offlineGoEnvironment: Readonly<Record<string, string>> = {
+  GOPROXY: 'off',
+  GOTOOLCHAIN: 'local',
+  GOFLAGS: '-mod=mod',
+};
+
+/** Go's suite, as `paritySuites` declares it, run offline. */
+export const offlineGoSuite: IParitySuite = {
+  target: 'go',
+  testRunner: ParityTestRunner.goTest,
+  checkCommands: goBaselineCheckCommands,
+  wireCommands: goWireCommands,
+  environment: offlineGoEnvironment,
+};
+
+/**
+ * The parity module parts on the developer's toolchains and the scripted mock server.
+ *
+ * @returns the parts.
+ */
+export function createParityModuleParts(): IParityModuleParts {
+  return {
+    processRunner: new InheritingProcessRunner(),
+    toolchain: new InstalledWireToolchain(null),
+    mockServer: new ScriptedMockServer(),
+    limits: parityLimits,
+  };
+}
+
+/** What a parity spec varies: the runner, the toolchain, the readers and the suites. */
+export interface IParitySpecParts {
+  processRunner: IProcessRunner;
+  toolchain: IToolchain;
+  readers: readonly ISurfaceReader[];
+  suites: readonly IParitySuite[];
+  mockPort: number;
+  proxyPort: number;
+}
+
+/**
+ * Builds the runner's parts as the module does, on the given runner, toolchain, readers and suites,
+ * with the scripted mock server.
+ *
+ * @param parts - what the spec varies.
+ * @returns the runner's parts.
+ */
+export function createParityRunnerParts(parts: IParitySpecParts): IParityRunnerParts {
+  const { processRunner, toolchain } = parts;
+  const gitRepositoryService = new GitRepositoryService(new SpawnProcessRunner(), gitExecutable);
+  return {
+    gitRepositoryService,
+    baselineCompileCheckService: new BaselineCompileCheckService(
+      gitRepositoryService,
+      processRunner,
+      toolchain,
+      parityLimits,
+    ),
+    readers: parts.readers,
+    surfaceDiffService: new SurfaceDiffService(),
+    wireRecordingService: new WireRecordingService(
+      processRunner,
+      toolchain,
+      new ScriptedMockServer(),
+      parityLimits,
+    ),
+    wireComparisonService: new WireComparisonService(),
+    suites: parts.suites,
+    mockPort: parts.mockPort,
+    proxyPort: parts.proxyPort,
+    createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
+  };
+}
+
+/**
+ * Writes files below a directory, creating the directories between.
+ *
+ * @param directory - the root.
+ * @param files - each file's text, by its path relative to the root.
+ */
+export function writeFiles(directory: string, files: Readonly<Record<string, string>>): void {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), text);
+  }
+}
+
+/**
+ * Commits a directory's files on `main` in a fresh repository, optionally tagging the commit.
+ *
+ * @param directory - the directory, which becomes the repository.
+ * @param tag - the tag to create, or `null` for none.
+ */
+export function commitRepository(directory: string, tag: string | null): void {
+  const git = (...args: string[]): void => {
+    execFileSync(gitExecutable, args, { cwd: directory, stdio: 'ignore' });
+  };
+  git('init', '--quiet', '--initial-branch=main');
+  git('add', '--all');
+  git('-c', 'user.name=bot', '-c', 'user.email=b@x.invalid', 'commit', '-qm', 'R0');
+  if (tag !== null) {
+    git('tag', tag);
+  }
+}
+
+/** A Python surface reader that reads every tree as empty, so a stubbed run needs no Python. */
+export class EmptyPythonSurfaceReader implements ISurfaceReader {
+  readonly target = 'python';
+
+  readonly baselineTests = pythonBaselineTests;
+
+  read(): Promise<IPublicSurface> {
+    return Promise.resolve({ target: 'python', symbols: [] });
+  }
+
+  parseCheckFailures(output: string): IBaselineTestFailure[] {
+    return parsePyrightCheckFailures(output);
+  }
+}
+
+/**
+ * Answers pyright with a clean report and pytest with a usage error, as pytest 9.0.2 does for
+ * `-n 0` when pytest-xdist is not installed, so a Python run fails at start-up with no venv.
+ */
+export class MissingXdistProcessRunner implements IProcessRunner {
+  run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    const isPytest = request.args.includes('pytest');
+    const output = isPytest
+      ? 'ERROR: usage: python -m pytest [options] [file_or_dir] [file_or_dir] [...]\npython -m pytest: error: unrecognized arguments: -n\n'
+      : '{"generalDiagnostics":[],"summary":{"errorCount":0}}';
+    return Promise.resolve({
+      exitCode: isPytest ? 4 : 0,
+      signal: null,
+      timedOut: false,
+      spawnError: null,
+      stdout: output,
+      stderr: '',
+      output,
+      outputHead: output,
+      outputChars: output.length,
+      isOutputCut: false,
+    });
+  }
+}
+
+/** Resolves every toolchain to its bare name, for a stubbed runner that never spawns anything. */
+export class BareNameToolchain implements IToolchain {
+  resolve(kind: ToolchainKind): string {
+    return kind;
+  }
+}
