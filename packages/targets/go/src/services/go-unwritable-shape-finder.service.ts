@@ -23,6 +23,7 @@ import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
+import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
   listWrittenMethods,
   listWrittenResources,
@@ -241,15 +242,16 @@ export class GoUnwritableShapeFinder {
           what: `methods ${methodNames.join(' and ')}, both written as ${goName}`,
         })),
       { isPresent: resource.subresources.length > 0, what: 'sub-resources' },
-      { isPresent: resource.webSocketMethod !== null, what: 'a WebSocket method' },
-      { isPresent: resource.webhookUnwrapMethods.length > 0, what: 'webhook-unwrap methods' },
       { isPresent: resource.isCustom, what: 'a custom resource' },
     ];
-    return parts
-      .filter(({ isPresent }) => isPresent)
-      .map(({ what }) =>
-        toGoNotYetWrittenShape(`resource ${resource.name}: ${what}`, null, configKeyPath),
-      );
+    return [
+      ...parts
+        .filter(({ isPresent }) => isPresent)
+        .map(({ what }) =>
+          toGoNotYetWrittenShape(`resource ${resource.name}: ${what}`, null, configKeyPath),
+        ),
+      ...listWebhookRefusals(resource),
+    ];
   }
 
   /** One method's verb, streaming, pagination, response and parameters; a paged method's response is its page's. */
