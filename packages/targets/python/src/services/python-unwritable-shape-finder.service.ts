@@ -12,7 +12,10 @@ import {
 } from '@stainlex/writer-kit';
 
 import { toSchemeSentOption } from '../constants/auth-scheme-shapes.constant.js';
-import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import {
+  isWritablePythonName,
+  listPackageNameErrors,
+} from '../constants/python-identifier.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
@@ -58,8 +61,10 @@ import type { IClientSettingRefusalCheck } from '../interfaces/i-client-setting-
  * - `Python/NameNotAllowed` (Note) for a model named `False`, `None` or `True`, refused beside it
  *   because its renaming rule is UNCONFIRMED; `Python/RequestParamShadowsDefault` (Error) for a
  *   parameter named after a request option, refused beside it by `ResourceMethodPartsService`
- *   because the renaming rule is UNCONFIRMED. The other `Python/*` codes have no documented trigger
- *   and stay unraised.
+ *   because the renaming rule is UNCONFIRMED; `Python/PackageNameNotAllowed` (Error) for a package
+ *   name that is no snake_case identifier, refused beside it (task 432-C); `Python/DuplicateDeclaration`
+ *   (Warning) for two models of one Python name, refused beside it by `PythonModelShapeFinder`
+ *   (task 432-C). The other `Python/*` codes have no documented trigger and stay unraised.
  */
 export class PythonUnwritableShapeFinder {
   /**
@@ -73,15 +78,16 @@ export class PythonUnwritableShapeFinder {
    * @param model - the SDK model.
    * @returns the refused shapes, the package first (alone, when it has none), then the client, the
    *   resources and their methods in config order, then the models; and the findings: the
-   *   `Python/NameNotAllowed` Notes in model order, then the `Python/RequestParamShadowsDefault`
-   *   Errors in method order. A package shape comes with no finding, as nothing is located without
-   *   the package. No `Unsupported/BehaviourNotWritten` Warning is raised: the last behaviour the
+   *   `Python/NameNotAllowed` Notes in model order, then the `Python/DuplicateDeclaration` Warnings in
+   *   model order, then the `Python/RequestParamShadowsDefault` Errors in method order. A package
+   *   shape comes with the `Python/PackageNameNotAllowed` Error alone, when the name is set but not
+   *   one Python imports; nothing else is inspected without the package. No `Unsupported/BehaviourNotWritten` Warning is raised: the last behaviour the
    *   writer left out, the model and params docstrings, is written since task 432.
    */
   inspect(model: ISdkModel): ITargetInspection {
     const packageShapes = this.findPackageShapes(model);
     if (packageShapes.length > 0) {
-      return { shapes: packageShapes, warnings: [] };
+      return { shapes: packageShapes, warnings: listPackageNameErrors(model.pythonTarget) };
     }
     return {
       shapes: [
@@ -92,6 +98,7 @@ export class PythonUnwritableShapeFinder {
       ],
       warnings: [
         ...this.parts.pythonModelShapeFinder.listNameNotes(model),
+        ...this.parts.pythonModelShapeFinder.listDuplicateDeclarationWarnings(model),
         ...this.listShadowingParameterErrors(model),
       ],
     };

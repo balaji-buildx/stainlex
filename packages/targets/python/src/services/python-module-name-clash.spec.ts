@@ -34,7 +34,24 @@ describe('two model names a run of initialisms splits into one module (task 481)
     ]);
   });
 
+  it('raises Python/DuplicateDeclaration (Warning) beside the refusal, at the second model (task 432-C)', () => {
+    const { warnings } = pythonWriter.inspect(withModels(['IDNumber', 'IdNumber']));
+    const [card] = model.models;
+
+    expect(warnings).toEqual([
+      {
+        code: 'Python/DuplicateDeclaration',
+        specPointer: card?.specPointer,
+        description:
+          'model IdNumber: model IDNumber has the same Python name, so the model is not written',
+      },
+    ]);
+  });
+
   it('writes two names whose modules differ', () => {
-    expect(pythonWriter.inspect(withModels(['IDNumber', 'IDCard'])).shapes).toEqual([]);
+    const { shapes, warnings } = pythonWriter.inspect(withModels(['IDNumber', 'IDCard']));
+
+    expect(shapes).toEqual([]);
+    expect(warnings).toEqual([]);
   });
 });

@@ -68,11 +68,7 @@ export class PythonModelShapeFinder {
         specPointer: definition.specPointer,
         configKeyPath: null,
       };
-      const firstIndex = models.findIndex(
-        ({ name }) =>
-          this.typesFileParts.pythonNamingService.toModuleName(name, model.casing) ===
-          this.typesFileParts.pythonNamingService.toModuleName(definition.name, model.casing),
-      );
+      const firstIndex = this.findFirstOfModule(models, definition, model.casing);
       const reasons = this.findUnwritableReasons(definition, modelsByName, model.casing);
       const nameNote = this.typesFileParts.pythonNamingService.findNameNote(definition.name, null);
       return [
@@ -302,6 +298,45 @@ export class PythonModelShapeFinder {
       }
     });
     return [...new Set(reasons)];
+  }
+
+  /**
+   * Lists the `Python/DuplicateDeclaration` Warnings (diagnostics catalogue: "Two Python types have
+   * the same name") of the written models: one for each model whose module an earlier model already
+   * has, beside its refusal `a module name another model has` (task 432-C). Core reports a Warning
+   * only for a target with no refused shape (`TargetBuildService.reportUnwritableShapes`), so while
+   * the refusal stands it is never shown.
+   *
+   * @param model - the SDK model.
+   * @returns the Warnings, in model order.
+   */
+  listDuplicateDeclarationWarnings(model: ISdkModel): ITargetWarning[] {
+    const models = this.typesFileParts.pythonLayoutService.listWrittenModels(model);
+    return models.flatMap((definition) => {
+      const first = models[this.findFirstOfModule(models, definition, model.casing)];
+      return first === undefined || first === definition
+        ? []
+        : [
+            {
+              code: 'Python/DuplicateDeclaration',
+              specPointer: definition.specPointer,
+              description: `model ${definition.name}: model ${first.name} has the same Python name, so the model is not written`,
+            },
+          ];
+    });
+  }
+
+  /** The index of the first written model whose module is a model's (its own when it is the first). */
+  private findFirstOfModule(
+    models: readonly IModelDefinition[],
+    definition: IModelDefinition,
+    casing: ICasingModel,
+  ): number {
+    const { pythonNamingService } = this.typesFileParts;
+    const moduleName = pythonNamingService.toModuleName(definition.name, casing);
+    return models.findIndex(
+      ({ name }) => pythonNamingService.toModuleName(name, casing) === moduleName,
+    );
   }
 
   /**
