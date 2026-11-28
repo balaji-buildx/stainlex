@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/hosted-stainless-identifiers.constant.ts';
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { commentOutputDirectoryDescription } from '../src/constants/comment-mode.constant.ts';
+import { readCheckToolchainSpecifiers } from './check-toolchain.mjs';
 import { renderGitlabTemplate } from './render-gitlab-template.mjs';
 import { renderReleaseWorkflows } from './render-release-workflow.mjs';
 import { renderWorkflows } from './render-workflows.mjs';
@@ -99,6 +100,9 @@ function renderMetadata(name, main, descriptions = new Map()) {
  * @returns {Map<string, string>} the files' text
  */
 function renderFiles() {
+  const toolchainSpecifiers = readCheckToolchainSpecifiers(
+    fileURLToPath(new URL('../../..', import.meta.url)),
+  );
   const files = new Map([['action.yml', renderMetadata('stainlex', 'build/index.mjs')]]);
   for (const mode of subActionModes) {
     files.set(
@@ -107,10 +111,16 @@ function renderFiles() {
     );
     files.set(`${mode}/index.mjs`, "import '../main.mjs';\n");
   }
-  for (const [path, text] of [...renderWorkflows(header), ...renderReleaseWorkflows(header)]) {
+  for (const [path, text] of [
+    ...renderWorkflows(header, toolchainSpecifiers),
+    ...renderReleaseWorkflows(header),
+  ]) {
     files.set(path, text);
   }
-  files.set('gitlab/stainlex.gitlab-ci.yml', renderGitlabTemplate(honouredActionInputs));
+  files.set(
+    'gitlab/stainlex.gitlab-ci.yml',
+    renderGitlabTemplate(honouredActionInputs, toolchainSpecifiers),
+  );
   return files;
 }
 

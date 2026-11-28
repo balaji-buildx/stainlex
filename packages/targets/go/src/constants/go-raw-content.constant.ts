@@ -18,6 +18,12 @@ import { listPathArguments } from './go-written-scope.constant.js';
  */
 export const goBinaryAcceptType = 'application/binary';
 
+/**
+ * The name of a raw body's argument: `body`, as H names it whatever the spec calls the body
+ * (H:volume.go:76@8dd4897, whose spec body has no name, hypeman-ebac6953-openapi.yml:3656-3662).
+ */
+export const goRawBodyArgumentName = 'body';
+
 /** The response kinds v2 hands the caller as the raw `*http.Response`. */
 const rawResponseKinds: ReadonlySet<ResponseKind> = new Set([
   ResponseKind.binary,
@@ -146,3 +152,30 @@ export const withoutRawBody = (method: IMethodModel, surface: GoSurface): IMetho
     ? method
     : { ...method, parameters: method.parameters.filter((parameter) => parameter !== rawBody) };
 };
+
+/**
+ * The line that sends a method's written raw body with its media type, prepended to the merged
+ * options (H:volume.go:77-78@8dd4897); none for a method without one.
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns the line, or none.
+ */
+export const toRawBodyOptionLines = (method: IMethodModel, surface: GoSurface): string[] =>
+  findRawBody(method, surface) === null
+    ? []
+    : [
+        `\topts = append([]option.RequestOption{option.WithRequestBody("${method.requestMediaType ?? ''}", ${goRawBodyArgumentName})}, opts...)`,
+      ];
+
+/**
+ * The package a resource's raw bodies need: `io`, for `io.Reader`, when any method has one.
+ *
+ * @param methods - the resource's written methods.
+ * @param surface - the SDK's surface.
+ * @returns `['io']`, or none.
+ */
+export const listRawBodyImports = (
+  methods: readonly IMethodModel[],
+  surface: GoSurface,
+): string[] => (methods.some((method) => findRawBody(method, surface) !== null) ? ['io'] : []);

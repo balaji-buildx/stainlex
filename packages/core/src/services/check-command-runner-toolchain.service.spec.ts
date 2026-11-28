@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -83,6 +83,29 @@ describe('CheckCommandRunnerService toolchains', () => {
 
       await expect(pythonRunner.run(pythonRequest(), collector)).resolves.toBe(true);
       expect(collector.list()).toEqual([]);
+    });
+
+    it('finds a Node package in the toolchain modules directory before its own installation (M6 task 596)', () => {
+      const modulesDirectory = join(temporaryRoot, 'toolchain', 'node_modules');
+      mkdirSync(join(modulesDirectory, 'typescript', 'bin'), { recursive: true });
+      writeFileSync(join(modulesDirectory, 'typescript', 'bin', 'tsc'), '');
+      const toolchain: IToolchain = {
+        resolve: () => process.execPath,
+        resolveModulesDirectory: () => modulesDirectory,
+      };
+      const runner = new CheckCommandRunnerService(
+        new TargetWriterRegistryService([pythonWriter]),
+        childProcessService,
+        toolchain,
+        commandTimeoutMs,
+      );
+
+      expect(runner.resolveInstalledPath('typescript', 'typescript/bin/tsc')).toBe(
+        join(modulesDirectory, 'typescript', 'bin', 'tsc'),
+      );
+      expect(() => runner.resolveInstalledPath('typescript', 'no-such-package/bin/x')).toThrow(
+        `no-such-package/bin/x is not installed with stainlex nor in ${modulesDirectory}`,
+      );
     });
 
     it('reports a missing toolchain as Toolchain/NotFound, never a raw ENOENT', async () => {

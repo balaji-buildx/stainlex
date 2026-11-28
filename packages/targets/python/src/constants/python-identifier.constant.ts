@@ -36,6 +36,55 @@ export function toSnakeCase(name: string): string {
 }
 
 /**
+ * Splits the leading run of initialisms off one word of a PascalCase name, longest initialism first,
+ * where a capital starts what follows: `URLPDFSource` is `URL`, `PDF`, `Source`.
+ *
+ * @param word - one word of a PascalCase name, split at its lower-to-upper boundaries.
+ * @param initialisms - the casing's initialisms, upper-case.
+ * @returns the word's parts; the word itself when it starts with no initialism so followed.
+ */
+function splitInitialismRun(word: string, initialisms: readonly string[]): string[] {
+  const leading = initialisms
+    .filter(
+      (initialism) => word.startsWith(initialism) && /^[A-Z]/.test(word.slice(initialism.length)),
+    )
+    .reduce(
+      (longest, initialism) => (initialism.length > longest.length ? initialism : longest),
+      '',
+    );
+  return leading === ''
+    ? [word]
+    : [leading, ...splitInitialismRun(word.slice(leading.length), initialisms)];
+}
+
+/**
+ * Splits a PascalCase type name into snake_case words, as a module name: at each lower-to-upper
+ * boundary, then each run of the casing's initialisms into its initialisms. I writes `IDNumber` in
+ * `id_number.py` and `QACreateParams` in `qa_create_params.py`
+ * (`I types/ilgs/v1/id_number.py:11`, `types/extractions/qa/qa_create_params.py:13@12b6674`); A
+ * writes `URLPDFSourceParam` in `url_pdf_source_param.py` (`A types/url_pdf_source_param.py:10@40155da`).
+ *
+ * @remarks
+ * A plural initialism stays one word, as O writes `StopIDsForAgencyListResponse` in
+ * `stop_ids_for_agency_list_response.py` (`O types/stop_ids_for_agency_list_response.py:22@b90fe1f`).
+ * A capital run that is no run of initialisms stays one word (`ABCThing` is `abcthing`): no pinned
+ * SDK shows one (UNCONFIRMED).
+ *
+ * @param typeName - a PascalCase type name, such as `URLPDFSource`.
+ * @param initialisms - the casing's initialisms, lower-case (`ICasingModel.initialisms`).
+ * @returns the snake_case name, such as `url_pdf_source`.
+ */
+export function toSnakeCaseByInitialisms(typeName: string, initialisms: readonly string[]): string {
+  const upperInitialisms = initialisms.map((initialism) => initialism.toUpperCase());
+  return typeName
+    .replace(wordBoundaryPattern, '$1_$2')
+    .split('_')
+    .flatMap((word) => splitInitialismRun(word, upperInitialisms))
+    .join('_')
+    .toLowerCase();
+}
+
+/**
  * Cases a config or wire name as Python writes it: snake_case, each dot or hyphen as `_`. O writes a
  * camelCase path parameter as `agency_id` (`O resources/agency.py:45,69@b90fe1f`), a camelCase query
  * parameter as `lat_span` (`O resources/stops_for_location.py:48,94@b90fe1f`) and the `trip-details`

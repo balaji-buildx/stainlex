@@ -3,9 +3,16 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
 import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
-import { goOptionsMemberName, newSdkVersion } from '../constants/go-target.constant.js';
+import {
+  goOptionsMemberName,
+  newSdkVersion,
+  resolveGoClientName,
+} from '../constants/go-target.constant.js';
 import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
-import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import {
+  hasSecuritySelection,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoClientOptionsService } from './go-client-options.service.js';
@@ -24,11 +31,8 @@ const fixedCloneFields: ReadonlyArray<readonly string[]> = [
   ['Middlewares:', 'cfg.Middlewares,'],
 ];
 
-/**
- * The names the client section of `client.go` declares (`buildClientSlot`), for the name-clash
- * check (H:client.go:16-73@8dd4897).
- */
-const clientDeclaredNames: readonly string[] = ['Client', 'DefaultClientOptions', 'NewClient'];
+/** The client section's function that reads the defaults from the environment (H:client.go:34@8dd4897). */
+const defaultClientOptionsName = 'DefaultClientOptions';
 
 /**
  * Writes the client's files and the client parts of the runtime templates: `go.mod`,
@@ -127,12 +131,16 @@ export class GoClientFileService {
    * for the name-clash check.
    *
    * @param surface - the SDK's surface.
-   * @returns the names; the aliases of the `shared` types are listed with their models.
+   * @param clientName - the client struct's name (`resolveGoClientName`).
+   * @returns the names; the aliases of the `shared` types are listed with their models, and the
+   *   client section's are the struct, `DefaultClientOptions` and `New<Name>` (`buildClientSlot`).
    */
-  listRootDeclaredNames(surface: GoSurface): string[] {
+  listRootDeclaredNames(surface: GoSurface, clientName: string): string[] {
     return [
       ...this.goSourceService.listTopLevelNames(this.listAliasDeclarations(surface, []).join('\n')),
-      ...clientDeclaredNames,
+      clientName,
+      defaultClientOptionsName,
+      `New${clientName}`,
     ];
   }
 
@@ -155,11 +163,13 @@ export class GoClientFileService {
    *
    * @param context - the SDK.
    * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
-   *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults` and
-   *   `escape-html`: `escape_html_in_json` (default true, config-reference-targets.md:129) as the
-   *   fallback JSON encoder's `SetEscapeHTML` (O:internal/requestconfig/requestconfig.go:144@f279718,
-   *   the default). Only params with no encoding of their own reach that encoder; whether `false`
-   *   also changes what `apijson` and `param` encode is UNCONFIRMED (no pin sets it).
+   *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults`,
+   *   `retry-decision`, `retry-imports` and `escape-html`: `escape_html_in_json` (default true,
+   *   config-reference-targets.md:129) as the fallback JSON encoder's `SetEscapeHTML`
+   *   (O:internal/requestconfig/requestconfig.go:144@f279718, the default). Only params with no
+   *   encoding of their own reach that encoder; whether `false` also changes what `apijson` and
+   *   `param` encode is UNCONFIRMED (no pin sets it). Under per-endpoint security `RequestConfig`
+   *   also holds the alternative `WithSecurity` selected, which `Clone` keeps for the next page.
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const {
@@ -170,6 +180,7 @@ export class GoClientFileService {
       this.goNamingService.toExportedName(option.name, namingContext),
     );
     const optionFieldTypes = this.goClientOptionsService.listConfigFieldTypes(client);
+    const isSecuritySelected = hasSecuritySelection(client);
     return new Map([
       ...goSurfaceTemplateSlots[namingContext.surface],
       ['client', this.buildClientSlot(context)],
@@ -180,6 +191,7 @@ export class GoClientFileService {
             [
               ...requestConfigSlotFields.map(({ name, type }) => [name, type]),
               ...optionFieldNames.map((name, index) => [name, optionFieldTypes[index] ?? 'string']),
+              ...(isSecuritySelected ? [['selectedSecurity', 'SecurityAlternative']] : []),
             ],
             '\t',
           ),
@@ -189,13 +201,19 @@ export class GoClientFileService {
         'clone-fields',
         this.joinLines(
           this.goSourceService.alignColumns(
-            [...fixedCloneFields, ...optionFieldNames.map((name) => [`${name}:`, `cfg.${name},`])],
+            [
+              ...fixedCloneFields,
+              ...optionFieldNames.map((name) => [`${name}:`, `cfg.${name},`]),
+              ...(isSecuritySelected ? [['selectedSecurity:', 'cfg.selectedSecurity,']] : []),
+            ],
             '\t\t',
           ),
         ),
       ],
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
       ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
+      ['retry-decision', this.goClientOptionsService.buildRetryDecision(context)],
+      ['retry-imports', this.goClientOptionsService.buildRetryImports(context)],
       [
         'escape-html',
         `\t\tencoder.SetEscapeHTML(${String(context.model.goTarget?.escapeHtmlInJson ?? true)})`,
@@ -226,12 +244,15 @@ export class GoClientFileService {
   /**
    * The `Client` struct, `DefaultClientOptions` and `NewClient` (H:client.go:16-73@8dd4897). On v1
    * the services are pointers and `NewClient` returns `*Client` (O:client.go:19-108@f279718,
-   * K:client.go:17-64@4b86a0d); the rest is the same text.
+   * K:client.go:17-64@4b86a0d); the rest is the same text. `options.client_name` renames the struct
+   * and the constructor, `New<Name>` (task 460); the docs then name them, as each opens with its
+   * subject's name (no pin shows a renamed client, so their wording is UNCONFIRMED).
    */
   private buildClientSlot(context: IGoSdkContext): string {
     const { namingContext } = context;
     const pointer = this.toPointerPrefix(context);
     const { client } = context.model;
+    const clientName = resolveGoClientName(context.model.goTarget);
     const prefix = client.environmentVariablePrefix;
     const resources = listWrittenResources(context.model.resources);
     const environmentVariables = [
@@ -242,10 +263,10 @@ export class GoClientFileService {
     ];
     return this.joinLines([
       ...this.goSourceService.wrapComment(
-        `Client creates a struct with services and top level methods that help with interacting with the ${context.packageName} API. You should not instantiate this client directly, and instead use the [NewClient] method instead.`,
+        `${clientName} creates a struct with services and top level methods that help with interacting with the ${context.packageName} API. You should not instantiate this client directly, and instead use the [New${clientName}] method instead.`,
         '',
       ),
-      'type Client struct {',
+      `type ${clientName} struct {`,
       ...this.goSourceService.alignColumns(
         [
           [goOptionsMemberName, '[]option.RequestOption'],
@@ -266,13 +287,13 @@ export class GoClientFileService {
       '}',
       '',
       ...this.goSourceService.wrapComment(
-        `NewClient generates a new client with the default option read from the environment (${environmentVariables.join(', ')}). The option passed in as arguments are applied after these default arguments, and all option will be passed down to the services and requests that this client makes.`,
+        `New${clientName} generates a new client with the default option read from the environment (${environmentVariables.join(', ')}). The option passed in as arguments are applied after these default arguments, and all option will be passed down to the services and requests that this client makes.`,
         '',
       ),
-      `func NewClient(opts ...option.RequestOption) (r ${pointer}Client) {`,
+      `func New${clientName}(opts ...option.RequestOption) (r ${pointer}${clientName}) {`,
       '\topts = append(DefaultClientOptions(), opts...)',
       '',
-      `\tr = ${pointer === '' ? '' : '&'}Client{${goOptionsMemberName}: opts}`,
+      `\tr = ${pointer === '' ? '' : '&'}${clientName}{${goOptionsMemberName}: opts}`,
       '',
       ...resources.map(
         (resource) =>

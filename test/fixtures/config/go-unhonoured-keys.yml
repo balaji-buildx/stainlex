@@ -1,0 +1,10 @@
+organization:
+  name: acme
+targets:
+  go:
+    package_name: acme
+    options:
+      union_property_getters: false
+      subtle_union_naming: false
+      remove_params_suffix: true
+      path_param_encoding: false

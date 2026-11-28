@@ -63,7 +63,11 @@ async function writeTypesPackage(
   }));
   const modules = [
     ...modelFileService.buildModelModules(model),
-    ...paramsFileService.buildParamsModules(resources, modelFileService.mapModelsByName(model)),
+    ...paramsFileService.buildParamsModules(
+      resources,
+      modelFileService.mapModelsByName(model),
+      model.casing,
+    ),
   ];
   const typeFiles = await Promise.all(
     modules.map(async (module) => ({
@@ -97,7 +101,7 @@ const checkScript = [
   'sys.path.insert(0, "src")',
   'import serialisation.types, pagination.types, streaming.types',
   'from serialisation.types import Item, AliasedItem, ItemListParams, ItemTraceParams',
-  'from serialisation.types import Drawing, Shape, Status, StatusParam',
+  'from serialisation.types import Drawing, Shape, Status',
   'from streaming.types import MessageCreateParams',
   'validate = getattr(Item, "model_validate", None) or Item.parse_obj',
   'item = validate({"id": "i", "name": "n", "status": "active"})',
@@ -109,7 +113,7 @@ const checkScript = [
   'assert len(MessageCreateParams.__args__) == 2',
   'drawing = (getattr(Drawing, "model_validate", None) or Drawing.parse_obj)({"shape": {"kind": "square"}, "status": "open"})',
   'assert type(drawing.shape).__name__ == "Square" and drawing.status == "open", drawing',
-  'assert Status.__args__ == ("open", "closed") and StatusParam == Status',
+  'assert Status.__args__ == ("open", "closed") and not hasattr(serialisation.types, "StatusParam")',
   'print("types ok")',
 ].join('\n');
 

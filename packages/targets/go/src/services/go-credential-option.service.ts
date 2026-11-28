@@ -16,6 +16,13 @@ const defaultBearerKeyword = 'Bearer';
 /** The scheme word of basic credentials when `x-stainless-auth` names none. */
 const defaultBasicKeyword = 'Basic';
 
+/** What an option body's basic credentials encode to: the header its `basic` request holds. */
+const bodyBasicHeader = (): string => 'basic.Header.Get("Authorization")';
+
+/** What a `securitySchemes` row's basic credentials encode to, through `security.go`'s helper. */
+const tableBasicHeader = (username: string, password: string): string =>
+  `basicAuthorization(*r.${username}, *r.${password})`;
+
 /**
  * Writes what each client option that supplies a credential does with its value: how its scheme
  * sends it with every request (F11).
@@ -94,16 +101,16 @@ export class GoCredentialOptionService {
     }
     switch (scheme.kind) {
       case SecuritySchemeKind.apiKey:
-        return this.buildApiKeyBody(scheme, field);
+        return this.buildApiKeyBody(scheme, field, context);
       case SecuritySchemeKind.basic:
         return this.buildBasicBody(scheme, option, context);
       case SecuritySchemeKind.oauth2:
         return scheme.tokenUrl === null
-          ? this.buildBearerBody(scheme, field)
+          ? this.buildBearerBody(scheme, field, context)
           : this.buildOAuthBody(scheme, option, context);
       case SecuritySchemeKind.bearer:
       case SecuritySchemeKind.digest:
-        return this.buildBearerBody(scheme, field);
+        return this.buildBearerBody(scheme, field, context);
     }
   }
 
@@ -118,6 +125,58 @@ export class GoCredentialOptionService {
   buildOptionPrelude(option: IClientOptionModel, client: IClientModel): string | null {
     const scheme = this.findScheme(option, client);
     return this.isClientSecret(option, scheme) ? '\ttokens := newTokenManager()' : null;
+  }
+
+  /**
+   * One row of `securitySchemes` in `internal/requestconfig/security.go`, under per-endpoint
+   * security: the scheme's name, the option functions that supply it (for the error that no
+   * alternative is set), whether they are all set, the header or query parameter it is sent in,
+   * and the value its option sent there (`toSentValue`, the formula of the option's own body).
+   * When the scheme is not selected, `WithSecurity` removes only that value, so a declared
+   * parameter or a caller's header of the same name is still sent, as TypeScript and Python send
+   * it. An option is set when its `string` is not empty or its `*string` is not nil. An OAuth2
+   * client-credentials scheme names no placement:
+   * its middleware sends the token only when the scheme is selected. No pinned Go SDK selects per
+   * endpoint (UNCONFIRMED, F11 contract 5).
+   *
+   * @param scheme - a written security scheme.
+   * @param context - the SDK.
+   * @returns the row, tab-indented, or `null` when no option supplies the scheme.
+   */
+  buildSecuritySchemeRow(scheme: ISecuritySchemeModel, context: IGoSdkContext): string | null {
+    const { client } = context.model;
+    const suppliers = client.options.filter(
+      ({ securitySchemeName }) => securitySchemeName === scheme.name,
+    );
+    if (suppliers.length === 0) {
+      return null;
+    }
+    const options = suppliers.map(
+      (option) =>
+        `option.${this.goNamingService.toOptionFunctionName(option, context.namingContext)}`,
+    );
+    const checks = suppliers.map((option) => {
+      const unset = this.toConfigFieldType(option, client) === '*string' ? 'nil' : '""';
+      return `r.${this.toField(option, context)} != ${unset}`;
+    });
+    const placement = this.toSecurityPlacement(scheme);
+    const sent =
+      placement === ''
+        ? ''
+        : `, sent: func(r *RequestConfig) string { return ${this.toSentValue(scheme, context, tableBasicHeader)} }`;
+    return `\t{name: ${JSON.stringify(scheme.name)}, options: ${JSON.stringify(options.join(' and '))}, isSet: func(r *RequestConfig) bool { return ${checks.join(' && ')} }${placement}${sent}},`;
+  }
+
+  /** The `header` or `query` field of a scheme's `securitySchemes` row, or none. */
+  private toSecurityPlacement(scheme: ISecuritySchemeModel): string {
+    if (scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null) {
+      return '';
+    }
+    if (scheme.kind !== SecuritySchemeKind.apiKey) {
+      return ', header: "Authorization"';
+    }
+    const name = JSON.stringify(scheme.apiKeyName ?? '');
+    return this.isQueryKey(scheme) ? `, query: ${name}` : `, header: ${name}`;
   }
 
   /** The scheme an option supplies, or `undefined` when it names none. */
@@ -154,19 +213,27 @@ export class GoCredentialOptionService {
   }
 
   /** A bearer token (H, A): stored, then sent as `authorization`. */
-  private buildBearerBody(scheme: ISecuritySchemeModel, field: string): string[] {
-    const keyword = scheme.authKeyword ?? defaultBearerKeyword;
+  private buildBearerBody(
+    scheme: ISecuritySchemeModel,
+    field: string,
+    context: IGoSdkContext,
+  ): string[] {
     return [
       `\t\tr.${field} = value`,
-      `\t\treturn r.Apply(WithHeader("authorization", fmt.Sprintf("${keyword} %s", r.${field})))`,
+      `\t\treturn r.Apply(WithHeader("authorization", ${this.toSentValue(scheme, context, bodyBasicHeader)}))`,
     ];
   }
 
   /** An API key in the query (O) or in a header (L, A). */
-  private buildApiKeyBody(scheme: ISecuritySchemeModel, field: string): string[] {
+  private buildApiKeyBody(
+    scheme: ISecuritySchemeModel,
+    field: string,
+    context: IGoSdkContext,
+  ): string[] {
     const name = JSON.stringify(scheme.apiKeyName ?? '');
+    const sent = this.toSentValue(scheme, context, bodyBasicHeader);
     if (!this.isQueryKey(scheme)) {
-      return [`\t\tr.${field} = value`, `\t\treturn r.Apply(WithHeader(${name}, r.${field}))`];
+      return [`\t\tr.${field} = value`, `\t\treturn r.Apply(WithHeader(${name}, ${sent}))`];
     }
     return [
       '\t\tif value == "" {',
@@ -176,7 +243,7 @@ export class GoCredentialOptionService {
       '\t\tif r.Request == nil {',
       '\t\t\treturn nil',
       '\t\t}',
-      `\t\treturn r.Apply(WithQuery(${name}, *r.${field}))`,
+      `\t\treturn r.Apply(WithQuery(${name}, ${sent}))`,
     ];
   }
 
@@ -200,7 +267,7 @@ export class GoCredentialOptionService {
       `\t\tif r.${other} == nil {`,
       '\t\t\treturn nil',
       '\t\t}',
-      ...this.buildBasicSend(scheme, keyword, username, password),
+      ...this.buildBasicSend(scheme, keyword, context),
     ];
   }
 
@@ -208,13 +275,13 @@ export class GoCredentialOptionService {
   private buildBasicSend(
     scheme: ISecuritySchemeModel,
     keyword: string,
-    username: string,
-    password: string,
+    context: IGoSdkContext,
   ): string[] {
+    const username = this.toRoleField(CredentialRole.username, scheme, context);
+    const password = this.toRoleField(CredentialRole.password, scheme, context);
+    const sent = `\t\treturn r.Apply(WithHeader("authorization", ${this.toSentValue(scheme, context, bodyBasicHeader)}))`;
     if (scheme.isBase64Disabled) {
-      return [
-        `\t\treturn r.Apply(WithHeader("authorization", fmt.Sprintf("${keyword} %s:%s", *r.${username}, *r.${password})))`,
-      ];
+      return [sent];
     }
     if (keyword === defaultBasicKeyword) {
       return [`\t\tr.Request.SetBasicAuth(*r.${username}, *r.${password})`, '\t\treturn nil'];
@@ -222,15 +289,51 @@ export class GoCredentialOptionService {
     return [
       '\t\tbasic := &http.Request{Header: http.Header{}}',
       `\t\tbasic.SetBasicAuth(*r.${username}, *r.${password})`,
-      `\t\treturn r.Apply(WithHeader("authorization", strings.Replace(basic.Header.Get("Authorization"), "${defaultBasicKeyword}", "${keyword}", 1)))`,
+      sent,
     ];
   }
 
   /**
+   * The Go expression of the value a scheme's option sends, read from the `RequestConfig` `r`: the
+   * one formula both the option's body and its `securitySchemes` row write, so what `WithSecurity`
+   * removes is exactly what the option set. An OAuth2 client-credentials scheme sends its token
+   * from its middleware and has none.
+   *
+   * @param scheme - a written scheme.
+   * @param context - the SDK.
+   * @param encodeBasic - the expression of `Basic base64(username:password)` from the two fields:
+   *   the option body's `basic` request, or the table's `basicAuthorization` call.
+   */
+  private toSentValue(
+    scheme: ISecuritySchemeModel,
+    context: IGoSdkContext,
+    encodeBasic: (username: string, password: string) => string,
+  ): string {
+    if (scheme.kind === SecuritySchemeKind.basic) {
+      const username = this.toRoleField(CredentialRole.username, scheme, context);
+      const password = this.toRoleField(CredentialRole.password, scheme, context);
+      const keyword = scheme.authKeyword ?? defaultBasicKeyword;
+      if (scheme.isBase64Disabled) {
+        return `fmt.Sprintf("${keyword} %s:%s", *r.${username}, *r.${password})`;
+      }
+      const encoded = encodeBasic(username, password);
+      return keyword === defaultBasicKeyword
+        ? encoded
+        : `strings.Replace(${encoded}, "${defaultBasicKeyword}", "${keyword}", 1)`;
+    }
+    const field = this.toRoleField(CredentialRole.value, scheme, context);
+    if (scheme.kind === SecuritySchemeKind.apiKey) {
+      return this.isQueryKey(scheme) ? `*r.${field}` : `r.${field}`;
+    }
+    return `fmt.Sprintf("${scheme.authKeyword ?? defaultBearerKeyword} %s", r.${field})`;
+  }
+
+  /**
    * OAuth2 client credentials: the id's option stores it; the secret's option stores the secret and
-   * adds the token middleware, reading both fields when a request is sent. The scopes are the root
-   * security list's, sorted and de-duplicated, because the writer sends every credential on every
-   * request (F11 contract 6).
+   * adds the token middleware, reading both fields when a request is sent. The scopes given are the
+   * root security list's, sorted and de-duplicated (F11 contract 6): a request without
+   * per-endpoint security, or one that selected no alternative, asks for them; under per-endpoint
+   * security a request asks for its selected alternative's (`oauth-scopes` slot).
    */
   private buildOAuthBody(
     scheme: ISecuritySchemeModel,

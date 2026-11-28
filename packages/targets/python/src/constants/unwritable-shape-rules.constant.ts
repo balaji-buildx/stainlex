@@ -211,6 +211,7 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
 export const resourceClassNameScope: IPythonNameScope = {
   owner: 'resource class',
   memberNames: resourceMemberNames,
+  importedNames: [],
   isPrivateNameTaken: true,
   isParameter: false,
   paramsModuleName: null,
@@ -237,6 +238,7 @@ export function toParameterNameScope(paramsModuleName: string | null): IPythonNa
   return {
     owner: 'method',
     memberNames: [],
+    importedNames: [],
     isPrivateNameTaken: false,
     isParameter: true,
     paramsModuleName,
@@ -255,6 +257,7 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
   return {
     owner: 'client',
     memberNames: [...clientMemberNames, ...optionNames],
+    importedNames: [],
     isPrivateNameTaken: true,
     isParameter: true,
     paramsModuleName: null,
@@ -264,11 +267,13 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
 /**
  * The writer's one Python identifier-clash check, run on every name it emits at every resource
  * level: each resource's property name (top-level or sub-resource, HTTP or webhooks), each method's
- * name and each parameter's name. A name clashes when the class it lands on already has a member of
+ * name and each parameter's name, and the `…Typed` class name of an object with properties and a map
+ * against its module's other classes (task 480). A name clashes when the class it lands on already has a member of
  * that name, which one definition would silently replace (P1), or when it is `self`, which a
  * parameter cannot take beside the method's own (`def __init__(self, self: ...)` does not parse). No
  * pinned Python SDK shows either renamed, so both are refused (tasks 475 and 476 fix round 3). A
- * name of any scope also clashes when it is one the generated module binds (`bodyBoundNames`), and a
+ * name of any scope also clashes when it is one the holder's module imports (`importedNames`) or one
+ * the generated module binds (`bodyBoundNames`), and a
  * parameter when it is its method's params module (`IPythonNameScope.paramsModuleName`), which the
  * name would shadow or be shadowed by (task 476-S).
  *
@@ -285,6 +290,10 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
     {
       isRefused: scope.memberNames.includes(name),
       reason: `the name of the ${scope.owner} member ${name}`,
+    },
+    {
+      isRefused: scope.importedNames.includes(name),
+      reason: `the name ${name}, which the generated modules import`,
     },
     {
       isRefused: scope.isPrivateNameTaken && name.startsWith('_'),

@@ -1,11 +1,21 @@
 ---
 id: F37
 title: Repo model and custom-code preservation
-status: specified
+status: in-progress
 area: workflow
 phase: 2
 depends_on: [F4, F34, F42]
 stainless_keys: ["targets.*.production_repo", "targets.*.keep_files", organization.github_org]
+open_in_later_phase:
+  - criterion: Acceptance 4, a resolution on a config branch is not reopened on `next`
+    owner: F37, phase 3
+    reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
+  - criterion: Config branches reachable from a command
+    owner: 569-W
+    reason: `ConfigBranchService` (task 569) is exported and tested, but no command or action mode constructs it
+  - criterion: Acceptance 1 to 5 on the Python and Go targets
+    owner: M5 close (task 520)
+    reason: the scenarios run on TypeScript; both writers are still `releaseState` preview
 ---
 
 # F37 — Repo model and custom-code preservation
@@ -325,3 +335,8 @@ No status change.
 - **Colour is stripped (R4).** Terminal colour escapes are removed from the check's output before flagged files are read.
 No status change.
 
+**2026-11-28 (M6 task 598): status after M6b.** The front matter moves from `specified` to `in-progress`, as F41's did after M6a (task 549); the open items are in `open_in_later_phase`. `test/e2e/m6-f37-custom-code.e2e.spec.ts` (task 570, merged `724c94d5`, `3291e03a`, `16351b14`) passes acceptance 1, 2, 3 and 5 on the TypeScript target; acceptance 4 is an `it.todo` owned by phase 3 (ON-59; task 565's hardening landed up to `0862883d`).
+- **Built, by task.** Git writes and the push retry (555), the generated commit and `keep_files` (556), `build --integrate` (557), the cherry-pick queue (558), the custom-code invariant (559), the AST-merge core (560) with the TypeScript, Python and Go grammars (561, 562, 563; 561-Go merged `5528a385`..`5563d9ea`), the conflict PR, pause and resume (564), rerere hardening without replay (565), the forge ports and the GitHub adapter (566 to 568), config branches (569, 569-R), post-merge vetting (570-V, merged `4e4f4bf9`).
+- **Corrects the 570 note on forge hosts.** That note says no command opens a conflict pull request on a forge. Since task 586-F (merged `f7e586a7`) the action's `build` mode opens its conflict review on the forge the job runs in: GitHub, or GitLab under GitLab CI. `stainlex build --integrate` on a laptop still wires `LocalGitHost` (`packages/core/src/integration.wiring.ts`), so the CLI opens no forge request.
+- **569-W (new).** Nothing outside `packages/repo` constructs `ConfigBranchService`, so a config branch is reachable from no command and no action mode. Wiring it into `build --integrate` and the action's `build` mode has no task yet; it also carries the vetting 570-V did not give config branches. Owner: 569-W.
+- **Python and Go.** The AST merge for both languages is built and unit-tested, and `m6-f37-merge-costs` holds Python controls, but acceptance 1 to 5 are not run on them: `stainlex build` runs shipped writers only and both are preview until task 520.

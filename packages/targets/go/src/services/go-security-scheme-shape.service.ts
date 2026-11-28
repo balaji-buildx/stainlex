@@ -6,22 +6,24 @@ import {
   ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 
 import {
-  goShapeOwner,
   listWrittenMethods,
   listWrittenResources,
+  toGoNotYetWrittenShape,
 } from '../constants/go-written-scope.constant.js';
 import type { IGoOperationSecurity } from '../interfaces/i-go-operation-security.js';
 
 /**
  * Lists the security schemes the Go writer cannot send a credential for (F11, M5c task 458), for
- * `GoShapeFinderService`.
+ * `GoUnwritableShapeFinder`.
  *
  * @remarks
- * The writer sends every supplied credential on every request, so two schemes that write one
- * header or query parameter would lose a credential silently. What the writer sends is the schemes
+ * Without per-endpoint security the writer sends every supplied credential on every request, so
+ * two schemes that write one header or query parameter would lose a credential silently. Under it,
+ * `WithSecurity` deletes an unselected scheme's header or query parameter, which would delete the
+ * selected scheme's too, so the refusal stays under every edition (task 458-P). What the writer sends is the schemes
  * of `GoCredentialOptionService`: a bearer token, an API key in a header or the query, basic
  * credentials and OAuth2 client credentials. A digest scheme and an API key in a cookie are
  * refused: no pinned Go SDK shows one (UNCONFIRMED). So are a scheme that two options of one role
@@ -202,12 +204,6 @@ export class GoSecuritySchemeShapeService {
     description: string,
     configKeyPath: string | null = null,
   ): IUnwritableShape {
-    return {
-      kind: UnwritableShapeKind.outsideSkeleton,
-      specPointer,
-      configKeyPath,
-      owner: goShapeOwner,
-      description,
-    };
+    return toGoNotYetWrittenShape(description, specPointer, configKeyPath);
   }
 }

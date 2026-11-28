@@ -18,11 +18,12 @@ const importedTypeNames: readonly string[] = Object.values(pythonImports)
 /**
  * Where a renamed model's name lands: a class in its own module under `types/`, re-exported by the
  * `types` package's `__init__`. A sibling module that imports the renamed model also imports the
- * library names above, so a model renamed to one would bind a name twice.
+ * library names above (`importedTypeNames`), so a model renamed to one would bind a name twice.
  */
 const typeNameScope: IPythonNameScope = {
   owner: 'types package',
-  memberNames: importedTypeNames,
+  memberNames: [],
+  importedNames: importedTypeNames,
   isPrivateNameTaken: true,
   isParameter: false,
   paramsModuleName: null,
@@ -33,7 +34,8 @@ const typeNameScope: IPythonNameScope = {
  * honoured: it renames the class, its module and its export (`A types/raw_content_block_start_event.py:42`,
  * `A types/__init__.py:143@40155da`). Any other `python` category is refused, since no pinned SDK
  * shows what it changes; another language's entries change nothing here (D31). A model renamed by a
- * `type_name` takes the writer's one identifier-clash check (`toNameClashRefusal`) on its new name.
+ * `type_name` takes the writer's one identifier-clash check (`toNameClashRefusal`) on its new name,
+ * which refuses a name the generated modules import.
  *
  * @param definition - the model, as renamed by `PythonNamingOverrideService`.
  * @returns the checks: none when the model has no `python` override.

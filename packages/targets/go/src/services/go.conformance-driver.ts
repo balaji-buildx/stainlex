@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IConformanceDriver,
+  type IConformanceOverlayDefault,
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
@@ -18,6 +19,7 @@ import {
   goDriverBinaryName,
   goDriverModulePath,
   goEnvironmentFilePath,
+  goFixtureModulePathPrefix,
   goSdkDirectoryName,
 } from '../constants/go-conformance-driver.constant.js';
 import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
@@ -75,6 +77,19 @@ export class GoConformanceDriver implements IConformanceDriver {
     private readonly parts: IGoConformanceDriverParts,
     private readonly goToolchain: string = defaultGoToolchain,
   ) {}
+
+  /**
+   * {@inheritDoc IConformanceDriver.fixtureOverlayDefault}
+   *
+   * @remarks
+   * `go_module_path_override`, `<prefix><fixture>`, for a fixture with none of the three keys
+   * `ModulePathService` reads, so a fixture with no `targets.go` section builds for Go.
+   */
+  readonly fixtureOverlayDefault = (fixture: string): IConformanceOverlayDefault => ({
+    keyPath: ['options', 'go_module_path_override'],
+    value: `${goFixtureModulePathPrefix}${fixture}`,
+    unlessSet: [['module_path'], ['production_repo'], ['options', 'go_module_path_override']],
+  });
 
   /**
    * {@inheritDoc IConformanceDriver.prepareCommands}

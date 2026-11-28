@@ -1,4 +1,9 @@
-import { type ISdkModel, PaginationKind, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type ICasingModel,
+  type ISdkModel,
+  PaginationKind,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
@@ -82,7 +87,7 @@ export class PaginationFileService {
       modulePath: paginationModulePath,
       exportedName: 'pagination',
       publicNames: schemes.flatMap(({ className }) => [`Sync${className}`, `Async${className}`]),
-      blocks: [typeVar, ...schemes.flatMap((scheme) => this.renderScheme(scheme))],
+      blocks: [typeVar, ...schemes.flatMap((scheme) => this.renderScheme(scheme, model.casing))],
       hasFutureAnnotations: false,
     });
     return {
@@ -92,22 +97,27 @@ export class PaginationFileService {
   }
 
   /** One scheme: the item `Protocol` a `cursor_id` page needs, then the sync and async classes. */
-  private renderScheme(scheme: IPythonPageScheme): IPythonCodeBlock[] {
+  private renderScheme(scheme: IPythonPageScheme, casing: ICasingModel): IPythonCodeBlock[] {
     const protocol =
       scheme.itemCursorField === null
         ? []
-        : [this.renderItemProtocol(scheme, scheme.itemCursorField)];
-    return [...protocol, this.renderPage(scheme, false), this.renderPage(scheme, true)];
+        : [this.renderItemProtocol(scheme, scheme.itemCursorField, casing)];
+    return [
+      ...protocol,
+      this.renderPage(scheme, false, casing),
+      this.renderPage(scheme, true, casing),
+    ];
   }
 
   /** The `Protocol` naming the field a `cursor_id` page reads from its items. */
   private renderItemProtocol(
     scheme: IPythonPageScheme,
     itemCursorField: IPythonField,
+    casing: ICasingModel,
   ): IPythonCodeBlock {
     const annotation = this.parts.pythonAnnotationService.toAnnotation(
       itemCursorField.type,
-      this.toScope(scheme),
+      this.toScope(scheme, casing),
     );
     const optional = itemCursorField.type.isNullable
       ? annotation
@@ -126,8 +136,12 @@ export class PaginationFileService {
   }
 
   /** One page class, sync or async. */
-  private renderPage(scheme: IPythonPageScheme, isAsync: boolean): IPythonCodeBlock {
-    const scope = this.toScope(scheme);
+  private renderPage(
+    scheme: IPythonPageScheme,
+    isAsync: boolean,
+    casing: ICasingModel,
+  ): IPythonCodeBlock {
+    const scope = this.toScope(scheme, casing);
     const fields = scheme.fields.map((field) =>
       this.parts.pythonClassService.renderField(field, scope),
     );
@@ -314,10 +328,11 @@ export class PaginationFileService {
   }
 
   /** The scope a page's types are written in. */
-  private toScope(scheme: IPythonPageScheme): IPythonTypeScope {
+  private toScope(scheme: IPythonPageScheme, casing: ICasingModel): IPythonTypeScope {
     return {
       side: PythonTypeSide.model,
       modelsByName: new Map(),
+      casing,
       subject: `pagination scheme ${scheme.className}`,
       nestedClassModule: null,
     };

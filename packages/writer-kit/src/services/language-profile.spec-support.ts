@@ -30,6 +30,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     listWrittenResources: () => [],
     listWrittenMethods: (methods) => [...methods],
     listWrittenWebhookMethods: ({ webhookUnwrapMethods }) => [...webhookUnwrapMethods],
+    applyNamingOverrides: (model) => model,
     listWrittenModels: () => [],
     listModelOnlyResourcePaths: () => [],
     toModelOnlyFilePath: (resourcePath) => resourcePath.join('/'),
@@ -37,6 +38,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     findResponseBodyTypeName: () => null,
     codeFenceLanguage: 'text',
     hasApiMdTitle: true,
+    listsModelOnlyGroupsInResourceOrder: false,
     nullLiteral: 'null',
     renderArrayLiteral: (itemSources) => `[${itemSources.join(', ')}]`,
     renderObjectLiteral: (fields) =>

@@ -567,7 +567,7 @@ Source for transforms: https://www.stainless.com/docs/openapi/transforms/referen
 |---|---|---|---|---|
 | `codeflow.release_environment` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | GitHub environment name used by the publish workflows. It must match the npm and PyPI trusted-publisher entries ([publishing handover](publishing-handover.md)). |
 | `codeflow.publish_packages` | honoured (local) | [F39](../02-spec/f39-publishing.md) | 2 | In Stainless the hosted app acted on it. In stainlex it controls whether the generated release workflow publishes when a release PR merges. Raises `Migration/HostedServiceKey`. |
-| `codeflow.reviewers` | honoured (local) | [F38](../02-spec/f38-versioning-and-release.md) | 2 | Reviewers requested on release PRs and conflict PRs, by the user's own CI identity rather than `stainless-app[bot]`. Raises `Migration/HostedServiceKey`. |
+| `codeflow.reviewers` | honoured (local) | [F38](../02-spec/f38-versioning-and-release.md) | 2 | Reviewers requested on the release PR, by the user's own CI identity rather than `stainless-app[bot]` ([config reference](../03-stainless-reference/config-reference.md): "default reviewers assigned to the release PR"). No source names conflict PRs, so stainlex requests none there. Raises `Migration/HostedServiceKey`. |
 | `codeflow.code_owners` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | **UNCONFIRMED:** exact output. Stainlex writes it to a `CODEOWNERS` file. |
 | `codeflow.detect_breaking_changes` | honoured | [F41](../02-spec/f41-breaking-change-detection.md) | 2 | Free here, where Stainless reserved it for Enterprise. |
 
@@ -928,7 +928,7 @@ target. It never silently produces no output.
 | `targets.*.publish.github.release_assets` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | |
 | `targets.*.publish.github.release_assets[].name` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | Object form only. |
 | `targets.*.publish.github.release_assets[].path` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | Relative to the repo root. |
-| `targets.*.publish.release.branch` | honoured | [F38](../02-spec/f38-versioning-and-release.md) | 2 | |
+| `targets.*.publish.release.branch` | honoured | [F38](../02-spec/f38-versioning-and-release.md) | 2 | Else `production_repo`'s `#branch`, else `main` (F38's order, UNCONFIRMED against Stainless). One resolver serves `build --integrate`, the `diff --sdk-repo` baseline and the release mode; `preview` reads the key alone (M6-H). |
 | `targets.*.publish.release.prerelease` | honoured | [F38](../02-spec/f38-versioning-and-release.md) | 2 | |
 
 ---

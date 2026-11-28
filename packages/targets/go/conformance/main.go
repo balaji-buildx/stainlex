@@ -20,7 +20,6 @@ import (
 	"sync"
 	"time"
 
-	sdk "stainlex.invalid/runtime"
 	"stainlex.invalid/runtime/option"
 )
 
@@ -182,7 +181,7 @@ func run(inputPath string) (*driverReport, error) {
 	return report, nil
 }
 
-func runCall(ctx context.Context, client *sdk.Client, rawCall json.RawMessage) callOutcome {
+func runCall(ctx context.Context, client *sdkClient, rawCall json.RawMessage) callOutcome {
 	var call driverCall
 	if err := json.Unmarshal(rawCall, &call); err != nil {
 		return callOutcome{fault: err.Error()}
@@ -207,7 +206,7 @@ func runCall(ctx context.Context, client *sdk.Client, rawCall json.RawMessage) c
 
 // resolveCall prepares the SDK method a call's target names, or else an undocumented call through
 // the client helper its verb names; nil when it names neither.
-func resolveCall(client *sdk.Client, call driverCall) (*preparedCall, error) {
+func resolveCall(client *sdkClient, call driverCall) (*preparedCall, error) {
 	prepared, err := prepareCall(client, call)
 	method, isVerb := verbMethods[call.Target]
 	if err != nil || prepared != nil || !isVerb {
@@ -218,7 +217,7 @@ func resolveCall(client *sdk.Client, call driverCall) (*preparedCall, error) {
 
 // verbCall reads an undocumented call's args, path, body and query, for client.Execute, which the
 // client's verb helpers call: the body is sent as its JSON, and the response read as its JSON.
-func verbCall(client *sdk.Client, method string, call driverCall) (*preparedCall, error) {
+func verbCall(client *sdkClient, method string, call driverCall) (*preparedCall, error) {
 	if err := checkArgs(call.Args, "path", "body", "query"); err != nil {
 		return nil, err
 	}

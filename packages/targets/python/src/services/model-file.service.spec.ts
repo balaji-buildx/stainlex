@@ -14,6 +14,7 @@ import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   buildAliasModels,
   createTestTypesServices,
+  defaultCasing,
   formatTypeModule,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
@@ -86,6 +87,7 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       modelFileService.buildModelModule(
         aliased,
         new Map([['Item', aliased]]),
+        defaultCasing,
         PythonTypeSide.model,
       ),
     );
@@ -112,6 +114,7 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       modelFileService.buildModelModule(
         nullable,
         new Map([['Item', nullable]]),
+        defaultCasing,
         PythonTypeSide.model,
       ),
     );
@@ -142,7 +145,12 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
 
     for (const definition of [node, left]) {
       expect(() =>
-        modelFileService.buildModelModule(definition, modelsByName, PythonTypeSide.model),
+        modelFileService.buildModelModule(
+          definition,
+          modelsByName,
+          defaultCasing,
+          PythonTypeSide.model,
+        ),
       ).toThrow(/a recursive model/);
     }
   });
@@ -212,19 +220,34 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       ['src/conformance_pagination/types/shared/__init__.py', 'from .card import Card as Card\n'],
     ]);
   });
-  it('writes a model that is not an object as a TypeAlias, its twin too (A types/model.py:8, model_param.py:10@40155da)', async () => {
+  it('writes a model that is not an object as a TypeAlias, and a closed enum both sides use with no twin (A types/model.py:8; web_search_tool_result_error_code.py:7@40155da, task 481)', async () => {
     const aliasModels = buildAliasModels(requireDefinition(serialisation, 'Item'));
     const modules = modelFileService.buildModelModules({ ...serialisation, models: aliasModels });
     const status = await formatTypeModule(requireModule(modules, 'types/status'));
-    const statusParam = await formatTypeModule(requireModule(modules, 'types/status_param'));
 
     expect(status).toContain('from typing_extensions import Literal, TypeAlias\n');
     expect(status).toContain(
       '__all__ = ["Status"]\n\nStatus: TypeAlias = Literal["open", "closed"]\n',
     );
-    expect(statusParam).toContain('from __future__ import annotations\n');
-    expect(statusParam).toContain('StatusParam: TypeAlias = Literal["open", "closed"]\n');
+    expect(modules.map(({ modulePath }) => modulePath.join('/'))).not.toContain(
+      'types/status_param',
+    );
     expect(status).toMatchSnapshot('types/status.py');
+  });
+
+  it('keeps the params twin of a closed enum only requests use, which no pinned SDK shows (UNCONFIRMED, task 481)', () => {
+    const aliasModels = buildAliasModels(requireDefinition(serialisation, 'Item')).map(
+      (definition) =>
+        definition.name === 'Status'
+          ? { ...definition, wireUse: ModelWireUse.request }
+          : definition,
+    );
+    const modulePaths = modelFileService
+      .buildModelModules({ ...serialisation, models: aliasModels })
+      .map(({ modulePath }) => modulePath.join('/'));
+
+    expect(modulePaths).toContain('types/status_param');
+    expect(modulePaths).not.toContain('types/status');
   });
 
   it('writes a discriminated union model as Annotated[Union[...], PropertyInfo(discriminator=...)] (A types/content_block.py:22-37@40155da)', async () => {
@@ -249,7 +272,12 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     };
 
     expect(() =>
-      modelFileService.buildModelModule(shared, new Map([['Card', shared]]), PythonTypeSide.params),
+      modelFileService.buildModelModule(
+        shared,
+        new Map([['Card', shared]]),
+        defaultCasing,
+        PythonTypeSide.params,
+      ),
     ).toThrow(/the params twin of a \$shared model/);
   });
 
@@ -257,7 +285,7 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     const auth = withPythonPackage(await buildConformanceFixtureModel('auth'), 'acme');
     const resources = pythonLayoutService.listWrittenResources(auth);
     const modelsByName = modelFileService.mapModelsByName(auth);
-    const modules = modelFileService.buildResponseModules(resources, modelsByName);
+    const modules = modelFileService.buildResponseModules(resources, modelsByName, auth.casing);
 
     expect(modules.map(({ modulePath }) => modulePath.join('/'))).toEqual([
       'types/record_list_response',
@@ -293,16 +321,20 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       },
       ['types'],
       modelsByName,
+      defaultCasing,
     );
     expect(map === null ? '' : await formatTypeModule(map)).toContain(
       'RecordSearchResponse: TypeAlias = Dict[str, object]\n',
     );
-    expect(modelFileService.buildResponseModule(retrieve, ['types'], modelsByName)).toBeNull();
+    expect(
+      modelFileService.buildResponseModule(retrieve, ['types'], modelsByName, defaultCasing),
+    ).toBeNull();
     expect(
       modelFileService.buildResponseModule(
         { ...search, responseType: unknownType, responseTypeName: 'X' },
         ['types'],
         modelsByName,
+        defaultCasing,
       ),
     ).toBeNull();
   });

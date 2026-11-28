@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
@@ -56,11 +57,13 @@ export class ParamsFileService {
    *
    * @param resources - the written resources.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the modules.
    * @returns the modules, unformatted and without headers.
    */
   buildParamsModules(
     resources: readonly IPythonResourceLocation[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule[] {
     return resources.flatMap(({ resource, typesDirectory }) =>
       this.parts.pythonLayoutService
@@ -70,7 +73,7 @@ export class ParamsFileService {
             this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null &&
             method.aliasOf === null,
         )
-        .map((method) => this.buildParamsModule(method, typesDirectory, modelsByName)),
+        .map((method) => this.buildParamsModule(method, typesDirectory, modelsByName, casing)),
     );
   }
 
@@ -80,6 +83,7 @@ export class ParamsFileService {
    * @param method - a method with a params type.
    * @param typesDirectory - the `types/` package of the method's resource.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the module and those it imports.
    * @returns the module.
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
@@ -87,10 +91,12 @@ export class ParamsFileService {
     method: IMethodModel,
     typesDirectory: readonly string[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.params,
       modelsByName,
+      casing,
       subject: `method ${method.name}`,
       nestedClassModule: null,
     };
@@ -105,7 +111,11 @@ export class ParamsFileService {
         : this.toStreamingBody(typeName, discriminator, fields, scope);
     return this.parts.typesModuleService.assembleModule({
       ...body,
-      modulePath: this.parts.pythonLayoutService.toMethodParamsModulePath(typesDirectory, typeName),
+      modulePath: this.parts.pythonLayoutService.toMethodParamsModulePath(
+        typesDirectory,
+        typeName,
+        casing,
+      ),
       hasFutureAnnotations: true,
     });
   }

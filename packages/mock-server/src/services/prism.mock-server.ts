@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { mockServerHost } from '@stainlex/sdk-model';
@@ -66,8 +67,14 @@ const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
 export class PrismMockServer implements IMockServer {
   /**
    * @param processLauncher - starts Prism's process and stops it with its process tree.
+   * @param resolveModulesDirectory - names a `node_modules` directory searched for Prism before
+   *   stainlex's own installation (the action on a CI runner, M6 task 596), or `null` for none. Asked
+   *   at each start, so a directory named after this server was made is still found.
    */
-  constructor(private readonly processLauncher: IProcessLauncher) {}
+  constructor(
+    private readonly processLauncher: IProcessLauncher,
+    private readonly resolveModulesDirectory: () => string | null = () => null,
+  ) {}
 
   /**
    * Starts Prism for a spec and waits until it answers.
@@ -142,15 +149,23 @@ export class PrismMockServer implements IMockServer {
   }
 
   /**
-   * Resolves Prism's entry point from stainlex's own installation.
+   * Resolves Prism's entry point from the toolchain directory when it holds Prism, else from
+   * stainlex's own installation.
    */
   private resolvePrismBin(port: number): string {
+    const modulesDirectory = this.resolveModulesDirectory();
+    const toolchainPrism =
+      modulesDirectory === null ? null : join(modulesDirectory, prismBinSpecifier);
+    if (toolchainPrism !== null && existsSync(toolchainPrism)) {
+      return toolchainPrism;
+    }
     try {
       return createRequire(import.meta.url).resolve(prismBinSpecifier);
     } catch {
+      const toolchainDirectoryNote = modulesDirectory === null ? '' : ` nor in ${modulesDirectory}`;
       throw new MockServerStartException(
         port,
-        `Prism (${prismBinSpecifier}) is not installed with stainlex`,
+        `Prism (${prismBinSpecifier}) is not installed with stainlex${toolchainDirectoryNote}`,
       );
     }
   }

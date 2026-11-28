@@ -18,11 +18,11 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import type { IPythonLanguageProfileParts } from '../interfaces/i-python-language-profile-parts.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
-import type { PythonApiMdLineService } from './python-api-md-line.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -69,6 +69,12 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.hasApiMdTitle} Python: none, `api.md` starts at its first group (`O api.md:1@b90fe1f`). */
   readonly hasApiMdTitle = false;
 
+  /**
+   * {@inheritDoc ILanguageProfile.listsModelOnlyGroupsInResourceOrder} Python: I lists `# ILGS`,
+   * `## v1` after `# Enrichments`, as its config orders them (`I api.md:65-72@12b6674`, task 481).
+   */
+  readonly listsModelOnlyGroupsInResourceOrder = true;
+
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'None';
 
@@ -85,13 +91,13 @@ export class PythonLanguageProfile implements ILanguageProfile {
    * @param modelNamingService - cases title words.
    * @param pythonNamingService - names members and types.
    * @param pythonLayoutService - lists what the writer writes.
-   * @param pythonApiMdLineService - writes the `api.md` entries.
+   * @param parts - the `api.md` line and naming override services, the writer's own.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly pythonNamingService: PythonNamingService,
     private readonly pythonLayoutService: PythonLayoutService,
-    private readonly pythonApiMdLineService: PythonApiMdLineService,
+    private readonly parts: IPythonLanguageProfileParts,
   ) {}
 
   /** A resource property or method: its snake_case name, a keyword escaped. */
@@ -184,21 +190,31 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return [];
   }
 
-  /** The written models one resource declares. */
+  /** The `python` `type_name` renames, as the writer applies them. */
+  applyNamingOverrides(model: ISdkModel): ISdkModel {
+    return this.parts.pythonNamingOverrideService.applyTypeNameOverrides(model);
+  }
+
+  /**
+   * The written models one resource declares, by name, as `api.md` lists them: I lists `Document`
+   * third, where its config declares `document` last (`I api.md:73-86@12b6674`; O's two `$shared`
+   * models, `O api.md:4@b90fe1f`, agree). The order of names alike but for case is UNCONFIRMED.
+   */
   listWrittenModels(resourcePath: readonly string[], model: ISdkModel): IModelDefinition[] {
     return this.pythonLayoutService
       .listWrittenModels(model)
-      .filter((definition) => definition.resourcePath.join('.') === resourcePath.join('.'));
+      .filter((definition) => definition.resourcePath.join('.') === resourcePath.join('.'))
+      .sort((first, second) => (first.name < second.name ? -1 : Number(first.name > second.name)));
   }
 
-  /** The skeleton writes every model into `types/`, beside no models-only resource. */
-  listModelOnlyResourcePaths(): Array<readonly string[]> {
-    return [];
+  /** {@inheritDoc PythonApiMdLineService.listModelOnlyResourcePaths} */
+  listModelOnlyResourcePaths(model: ISdkModel): Array<readonly string[]> {
+    return this.parts.pythonApiMdLineService.listModelOnlyResourcePaths(model);
   }
 
-  /** `types/<name>.py`, relative to the package. */
+  /** {@inheritDoc PythonApiMdLineService.toModelOnlyFilePath} */
   toModelOnlyFilePath(resourcePath: readonly string[]): string {
-    return `types/${resourcePath.join('_')}.py`;
+    return this.parts.pythonApiMdLineService.toModelOnlyFilePath(resourcePath);
   }
 
   /** The skeleton writes only JSON responses. */
@@ -262,11 +278,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc PythonApiMdLineService.renderTypes} */
   renderApiMdTypes(filePath: string, typeNames: readonly string[], model: ISdkModel): string[] {
-    return this.pythonApiMdLineService.renderTypes(filePath, typeNames, model);
+    return this.parts.pythonApiMdLineService.renderTypes(filePath, typeNames, model);
   }
 
   /** {@inheritDoc PythonApiMdLineService.renderMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    return this.pythonApiMdLineService.renderMethodLine(method, owner, model);
+    return this.parts.pythonApiMdLineService.renderMethodLine(method, owner, model);
   }
 }

@@ -5,10 +5,12 @@ import {
   type IParameterModel,
   isParameterFilledBySdk,
   isParamsField,
+  ModelWireUse,
   ParameterLocation,
   type IResourceModel,
   type ISdkModel,
   sharedResourceName,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
@@ -297,10 +299,11 @@ export class PythonLayoutService {
    * it (`toTypesDirectory`).
    *
    * @param definition - the model.
+   * @param casing - the SDK model's casing, which names the module (`PythonNamingService.toModuleName`).
    * @returns the module's dotted path from the package root, as segments.
    */
-  toModelModulePath(definition: IModelDefinition): string[] {
-    const moduleName = this.pythonNamingService.toModuleName(definition.name);
+  toModelModulePath(definition: IModelDefinition, casing: ICasingModel): string[] {
+    const moduleName = this.pythonNamingService.toModuleName(definition.name, casing);
     const { resourcePath, isStandaloneApi } = definition;
     return resourcePath[0] === sharedResourceName
       ? ['types', 'shared', moduleName]
@@ -308,15 +311,38 @@ export class PythonLayoutService {
   }
 
   /**
+   * Says whether a declared model is written with a params twin: a model requests use, except a
+   * closed enum responses use too. A writes such an enum once, as a `Literal` alias with no `_param`
+   * module, and a params module imports the alias itself
+   * (`A types/web_search_tool_result_error_code.py:7`,
+   * `types/web_search_tool_request_error_param.py:7,13@40155da`), while an open enum keeps its twin
+   * (`A types/model_param.py:10@40155da`).
+   *
+   * @remarks
+   * A closed enum only requests use keeps its twin: no pinned SDK shows one (UNCONFIRMED).
+   *
+   * @param definition - the model.
+   * @returns `true` when its params twin is written.
+   */
+  hasParamTwin(definition: IModelDefinition): boolean {
+    const isClosedEnum = definition.nonObjectType?.kind === TypeReferenceKind.enum;
+    return (
+      definition.wireUse === ModelWireUse.request ||
+      (definition.wireUse === ModelWireUse.both && !isClosedEnum)
+    );
+  }
+
+  /**
    * Names the module a declared model's params twin is written in: the model's module and `_param`
    * (`A types/text_block_param.py@40155da`, beside `types/text_block.py`).
    *
    * @param definition - the model.
+   * @param casing - the SDK model's casing, which names the module.
    * @returns the module's dotted path from the package root, as segments.
    * @throws UnwritableSdkModelException for a `$shared` model: none of A, I or O has a shared
    *   request model, so where its twin goes is UNCONFIRMED (task 409 review I2).
    */
-  toParamTwinModulePath(definition: IModelDefinition): string[] {
+  toParamTwinModulePath(definition: IModelDefinition, casing: ICasingModel): string[] {
     if (definition.resourcePath[0] === sharedResourceName) {
       throw new UnwritableSdkModelException(
         pythonTarget,
@@ -324,7 +350,7 @@ export class PythonLayoutService {
         'the params twin of a $shared model',
       );
     }
-    const modulePath = this.toModelModulePath(definition);
+    const modulePath = this.toModelModulePath(definition, casing);
     return [...modulePath.slice(0, -1), `${modulePath.at(-1) ?? ''}_param`];
   }
 
@@ -335,10 +361,15 @@ export class PythonLayoutService {
    *
    * @param typesDirectory - the `types/` package of the method's resource.
    * @param paramsTypeName - the method's params type name, such as `CardListParams`.
+   * @param casing - the SDK model's casing, which names the module.
    * @returns the module's dotted path from the package root, as segments.
    */
-  toMethodParamsModulePath(typesDirectory: readonly string[], paramsTypeName: string): string[] {
-    return [...typesDirectory, this.pythonNamingService.toModuleName(paramsTypeName)];
+  toMethodParamsModulePath(
+    typesDirectory: readonly string[],
+    paramsTypeName: string,
+    casing: ICasingModel,
+  ): string[] {
+    return [...typesDirectory, this.pythonNamingService.toModuleName(paramsTypeName, casing)];
   }
 
   /**
@@ -347,13 +378,15 @@ export class PythonLayoutService {
    *
    * @param typesDirectory - the `types/` package of the method's resource.
    * @param responseTypeName - the method's inferred response type name, such as `CardListResponse`.
+   * @param casing - the SDK model's casing, which names the module.
    * @returns the module's dotted path from the package root, as segments.
    */
   toMethodResponseModulePath(
     typesDirectory: readonly string[],
     responseTypeName: string,
+    casing: ICasingModel,
   ): string[] {
-    return [...typesDirectory, this.pythonNamingService.toModuleName(responseTypeName)];
+    return [...typesDirectory, this.pythonNamingService.toModuleName(responseTypeName, casing)];
   }
 
   /**

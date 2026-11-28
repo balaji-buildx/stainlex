@@ -153,6 +153,14 @@ export interface ILanguageProfile {
    */
   listWrittenWebhookMethods(resource: IResourceModel): IWebhookUnwrapMethodModel[];
   /**
+   * Applies the target's naming overrides to the SDK model (`type_name`), as its writer does before
+   * it writes, so a file that names the SDK's types names them as the SDK exports them.
+   *
+   * @param model - the SDK model.
+   * @returns the model the writer writes: the same model when the target renames nothing.
+   */
+  applyNamingOverrides(model: ISdkModel): ISdkModel;
+  /**
    * Lists the models a resource declares that the target writes.
    *
    * @param resourcePath - the declaring resource's snake_case names from the top.
@@ -207,6 +215,12 @@ export interface ILanguageProfile {
   toBaseClassName?(className: string): string;
   /** Whether `api.md` starts with a `# <Client>` title line; a target whose `api.md` starts at its first group has none (F34). */
   readonly hasApiMdTitle: boolean;
+  /**
+   * Whether `api.md` lists a models-only resource that is not `$shared` where the resource stands
+   * in the config, under a heading for each ancestor with none of its own, rather than before the
+   * resources with `$shared` (F34).
+   */
+  readonly listsModelOnlyGroupsInResourceOrder: boolean;
   /** The literal for `null` in an example's value: `null` or `None`. */
   readonly nullLiteral: string;
   /**

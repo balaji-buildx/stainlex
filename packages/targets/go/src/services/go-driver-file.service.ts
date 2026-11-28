@@ -1,5 +1,6 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import { resolveGoClientName } from '../constants/go-target.constant.js';
 import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
@@ -70,7 +71,7 @@ export class GoDriverFileService {
       `\t"${modulePath}/option"`,
       ')',
       '',
-      ...this.buildClientConstructor(context.namingContext.surface),
+      ...this.buildClientConstructor(context),
       '',
       '// clientOption maps one neutral client option the SDK declares to its option function; any',
       '// other is a built-in option.',
@@ -87,7 +88,7 @@ export class GoDriverFileService {
       '',
       "// prepareCall reads a call's arguments for the method its neutral target names, and returns",
       '// the prepared call; it returns nil when the SDK has no such method.',
-      'func prepareCall(client *sdk.Client, call driverCall) (*preparedCall, error) {',
+      'func prepareCall(client *sdkClient, call driverCall) (*preparedCall, error) {',
       '\tswitch call.Target {',
       ...callCases,
       '\tdefault:',
@@ -124,14 +125,22 @@ export class GoDriverFileService {
     ];
   }
 
-  /** `newClient`: v1's pointer as it is, v2's value by address. */
-  private buildClientConstructor(surface: GoSurface): string[] {
+  /**
+   * `sdkClient`, the SDK's client struct under the one name `main.go` uses whatever
+   * `options.client_name` calls it (task 460), and `newClient`: v1's pointer as it is, v2's value
+   * by address.
+   */
+  private buildClientConstructor(context: IGoTypeContext): string[] {
+    const clientName = resolveGoClientName(context.model.goTarget);
     return [
+      "// sdkClient is the SDK's client struct.",
+      `type sdkClient = sdk.${clientName}`,
+      '',
       "// newClient builds the SDK's client.",
-      'func newClient(opts ...option.RequestOption) *sdk.Client {',
-      ...(surface === GoSurface.v1
-        ? ['\treturn sdk.NewClient(opts...)']
-        : ['\tclient := sdk.NewClient(opts...)', '\treturn &client']),
+      'func newClient(opts ...option.RequestOption) *sdkClient {',
+      ...(context.namingContext.surface === GoSurface.v1
+        ? [`\treturn sdk.New${clientName}(opts...)`]
+        : [`\tclient := sdk.New${clientName}(opts...)`, '\treturn &client']),
       '}',
     ];
   }

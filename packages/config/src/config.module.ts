@@ -5,6 +5,7 @@ import { diagnosticCatalogue } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 
 import { ambiguousKeyPlacements } from './constants/ambiguous-key-placements.constant.js';
+import { documentedDefaultKeys } from './constants/documented-default-keys.constant.js';
 import {
   editionRegistry,
   editionSwitchDefinitions,
@@ -77,8 +78,7 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,
-      honouredKeys,
-      undocumentedEffectKeys,
+      { honouredKeys, undocumentedEffectKeys, documentedDefaultKeys },
     ),
   };
 }

@@ -90,7 +90,7 @@ describe('PythonLayoutService: sub-resources (M5a task 475)', () => {
       .map(({ names, typesDirectory }) => [names.join('.'), typesDirectory.join('/')]);
     const modulePaths = model.models.map((definition) => [
       definition.name,
-      pythonLayoutService.toModelModulePath(definition).join('/'),
+      pythonLayoutService.toModelModulePath(definition, model.casing).join('/'),
     ]);
 
     expect(typesDirectories).toEqual([

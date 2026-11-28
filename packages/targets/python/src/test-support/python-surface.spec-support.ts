@@ -138,11 +138,35 @@ export function dropResources(config: string, names: readonly string[]): string 
 }
 
 /**
- * Writes the config a fixture builds: the committed one, with the Python target added when the
- * fixture names an overlay and the recorded reduction applied when asked.
+ * Adds a fixture's config insertions, each after its anchor line.
+ *
+ * @param config - the committed config's text.
+ * @param fixture - the checklist SDK.
+ * @returns the config with the lines added.
+ * @throws Error when an anchor does not occur exactly once.
+ */
+function insertConfigLines(config: string, fixture: ISurfaceFixture): string {
+  return fixture.configInsertions.reduce((text, { anchor, lines }) => {
+    const configLines = text.split('\n');
+    const index = configLines.indexOf(anchor);
+    if (index === -1 || configLines.lastIndexOf(anchor) !== index) {
+      throw new Error(`${fixture.configPath} does not have the line "${anchor}" exactly once`);
+    }
+    return [...configLines.slice(0, index + 1), ...lines, ...configLines.slice(index + 1)].join(
+      '\n',
+    );
+  }, config);
+}
+
+/**
+ * Writes the config a fixture builds: the committed one, with its config insertions, the Python
+ * target added when the fixture names an overlay, and the recorded reduction applied when asked.
  */
 function buildConfigText(fixture: ISurfaceFixture, isReduced: boolean): string {
-  const committed = readFileSync(join(repositoryRoot, fixture.configPath), 'utf8');
+  const committed = insertConfigLines(
+    readFileSync(join(repositoryRoot, fixture.configPath), 'utf8'),
+    fixture,
+  );
   const overlaid =
     fixture.pythonTargetOverlay === null
       ? committed

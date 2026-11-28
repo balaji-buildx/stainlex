@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IMethodModel,
   type IModelDefinition,
   type IObjectTypeReference,
@@ -37,9 +38,13 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   before it in the same module, and `__all__` listing the model, then its inline objects
  *   (`O types/vehicles_for_agency_list_response.py:11-60@b90fe1f`);
  * - a model whose schema is not an object (an enum, a union, a scalar) is a `TypeAlias`
- *   (`A types/model.py:8@40155da`; `A types/content_block.py:22@40155da` for a discriminated union);
+ *   (`A types/model.py:8@40155da`; `A types/content_block.py:22@40155da` for a discriminated union),
+ *   after the classes of the inline objects it holds (`toAliasBody`, task 480);
  * - its params twin, `<name>_param.py`, is the same model as a `TypedDict` named `<Name>Param`
  *   (`A types/text_block_param.py:14@40155da`) or a `TypeAlias` (`A types/model_param.py:10@40155da`),
+ *   its inline objects' statements before it, as A's twins holding one have them (their own order
+ *   below the twin is UNCONFIRMED, `PythonClassService.renderNestedTypes`)
+ *   (`A types/tool_param.py:15-33@40155da`, task 480; a method's params module keeps its class first),
  *   written when a request sends the model (`wireUse`): a model only requests use has the twin alone
  *   (`A types/metadata_param.py@40155da`, with no `metadata.py`);
  * - a method's list or map response is a `TypeAlias` of its inferred name in its own module, with no
@@ -48,7 +53,8 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   the model it composes, its inline objects' classes before it, as a model's are
  *   (`O types/current_time_retrieve_response.py:3-27@b90fe1f`), task 477.
  *
- * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
+ * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a method response alias holding an inline
+ * object, which no pinned response alias shows, a recursive model, an alias model, a model composing others
  * through `allOf`, a model with a map of additional properties, a model whose `python`
  * `x-stainless-naming` override is not a writable `type_name` (`toNamingOverrideRefusals`, task 479),
  * and a model holding a `date` string, on both its sides (task 477). A `type_name` is applied before
@@ -84,11 +90,13 @@ export class ModelFileService {
     return [
       ...definitions
         .filter(({ wireUse }) => wireUse !== ModelWireUse.request)
-        .map((definition) => this.buildModelModule(definition, modelsByName, PythonTypeSide.model)),
-      ...definitions
-        .filter(({ wireUse }) => wireUse !== ModelWireUse.response)
         .map((definition) =>
-          this.buildModelModule(definition, modelsByName, PythonTypeSide.params),
+          this.buildModelModule(definition, modelsByName, model.casing, PythonTypeSide.model),
+        ),
+      ...definitions
+        .filter((definition) => this.parts.pythonLayoutService.hasParamTwin(definition))
+        .map((definition) =>
+          this.buildModelModule(definition, modelsByName, model.casing, PythonTypeSide.params),
         ),
     ];
   }
@@ -100,17 +108,21 @@ export class ModelFileService {
    *
    * @param resources - the written resources.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the modules.
    * @returns the modules, unformatted and without headers.
    */
   buildResponseModules(
     resources: readonly IPythonResourceLocation[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule[] {
     return resources.flatMap(({ resource, typesDirectory }) =>
       this.parts.pythonLayoutService
         .listWrittenMethods(resource.methods)
         .filter(({ aliasOf }) => aliasOf === null)
-        .flatMap((method) => this.buildResponseModule(method, typesDirectory, modelsByName) ?? []),
+        .flatMap(
+          (method) => this.buildResponseModule(method, typesDirectory, modelsByName, casing) ?? [],
+        ),
     );
   }
 
@@ -121,6 +133,7 @@ export class ModelFileService {
    * @param method - the method.
    * @param typesDirectory - the `types/` package of the method's resource.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the module.
    * @returns the module, or `null` when the response is neither an alias nor such a class.
    * @throws UnwritableSdkModelException for an alias of inline objects, a class composing a model
    *   that is no written object model, or a type the annotation service refuses.
@@ -129,10 +142,12 @@ export class ModelFileService {
     method: IMethodModel,
     typesDirectory: readonly string[],
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
   ): IPythonTypeModule | null {
     const body = this.toResponseBody(method, {
       side: PythonTypeSide.model,
       modelsByName,
+      casing,
       subject: `method ${method.name}`,
       nestedClassModule: null,
     });
@@ -143,6 +158,7 @@ export class ModelFileService {
           modulePath: this.parts.pythonLayoutService.toMethodResponseModulePath(
             typesDirectory,
             body.exportedName,
+            casing,
           ),
           hasFutureAnnotations: false,
         });
@@ -153,6 +169,13 @@ export class ModelFileService {
     const { responseType } = method;
     const aliasName = findResponseAliasName(method);
     if (aliasName !== null && responseType !== null) {
+      if (this.parts.pythonAnnotationService.listNestedObjects(responseType, false).length > 0) {
+        throw new UnwritableSdkModelException(
+          pythonTarget,
+          scope.subject,
+          'a method response alias of inline objects',
+        );
+      }
       return this.toAliasBody(responseType, aliasName, scope);
     }
     const className = findResponseClassName(method);
@@ -195,6 +218,7 @@ export class ModelFileService {
    *
    * @param definition - the model.
    * @param modelsByName - the written models.
+   * @param casing - the SDK model's casing, which names the module and those it imports.
    * @param side - the response form or the params twin.
    * @returns the module.
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
@@ -202,11 +226,13 @@ export class ModelFileService {
   buildModelModule(
     definition: IModelDefinition,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
+    casing: ICasingModel,
     side: PythonTypeSide,
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = {
       side,
       modelsByName,
+      casing,
       subject: `model ${definition.name}`,
       nestedClassModule: null,
     };
@@ -216,8 +242,8 @@ export class ModelFileService {
     }
     const isModelSide = side === PythonTypeSide.model;
     const modulePath = isModelSide
-      ? this.parts.pythonLayoutService.toModelModulePath(definition)
-      : this.parts.pythonLayoutService.toParamTwinModulePath(definition);
+      ? this.parts.pythonLayoutService.toModelModulePath(definition, casing)
+      : this.parts.pythonLayoutService.toParamTwinModulePath(definition, casing);
     const name = isModelSide
       ? definition.name
       : this.parts.pythonNamingService.toParamTypeName(definition.name);
@@ -237,7 +263,10 @@ export class ModelFileService {
     });
   }
 
-  /** An object model or response: its inline objects' classes and its own, extending `base`. */
+  /**
+   * An object model or response, or a model's params twin: its inline objects' classes, then its
+   * own, extending `base` (see the class remarks for the twin's order).
+   */
   private toClassBody(
     properties: readonly IPropertyModel[],
     name: string,
@@ -247,33 +276,34 @@ export class ModelFileService {
     const fields = this.parts.pythonClassService.toFields(properties, scope.side);
     const nested = this.parts.pythonClassService.renderNestedClasses(fields, scope);
     const root = this.parts.pythonClassService.renderClass(name, base, fields, scope);
-    const isModelSide = scope.side === PythonTypeSide.model;
     return {
       exportedName: name,
       publicNames: [name, ...nested.names],
-      blocks: isModelSide ? [...nested.blocks, root] : [root, ...nested.blocks],
+      blocks: [...nested.blocks, root],
     };
   }
 
-  /** A model that is not an object: `<Name>: TypeAlias = <annotation>`. */
+  /**
+   * A model that is not an object: `<Name>: TypeAlias = <annotation>`, after the classes of the
+   * inline objects it holds, which `__all__` lists after it (task 480). A `TypeAlias` is evaluated
+   * at import, so its classes come first on both sides
+   * (`P types/realtime/realtime_audio_formats.py:9-36@5e36cd3`, `…_param.py:8-35@5e36cd3`; A aliases
+   * declared models only, `A types/content_block.py:20-38@40155da`). With no inline object it is the
+   * alias alone. How a class nested deeper than a variant is ordered is UNCONFIRMED: the order of an
+   * object model's or a params type's classes is kept.
+   */
   private toAliasBody(
     nonObjectType: TypeReference,
     name: string,
     scope: IPythonTypeScope,
   ): IPythonModuleBody {
-    const { pythonAnnotationService } = this.parts;
-    if (pythonAnnotationService.listNestedObjects(nonObjectType, false).length > 0) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        scope.subject,
-        'an alias of inline objects',
-      );
-    }
-    const annotation = pythonAnnotationService.toAnnotation(nonObjectType, scope);
+    const annotation = this.parts.pythonAnnotationService.toAnnotation(nonObjectType, scope);
+    const nested = this.parts.pythonClassService.renderNestedTypes([nonObjectType], scope);
     return {
       exportedName: name,
-      publicNames: [name],
+      publicNames: [name, ...nested.names],
       blocks: [
+        ...nested.blocks,
         {
           lines: [`${name}: TypeAlias = ${annotation.text}`],
           imports: [pythonImports.typeAlias, ...annotation.imports],

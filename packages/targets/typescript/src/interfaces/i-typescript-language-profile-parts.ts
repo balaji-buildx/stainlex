@@ -1,0 +1,16 @@
+import type { LiteralTypeService } from '../services/literal-type.service.js';
+import type { NamingOverrideService } from '../services/naming-override.service.js';
+import type { TypeScriptApiMdLineService } from '../services/typescript-api-md-line.service.js';
+
+/**
+ * The writer services `TypeScriptLanguageProfile` answers through besides its naming and layout
+ * services, which are the writer's own instances.
+ */
+export interface ITypeScriptLanguageProfileParts {
+  /** Writes literals escaped as the writer's own are. */
+  literalTypeService: LiteralTypeService;
+  /** Writes the method entries of `api.md`. */
+  typeScriptApiMdLineService: TypeScriptApiMdLineService;
+  /** Renames the models a `typescript` `type_name` renames, as the writer does. */
+  namingOverrideService: NamingOverrideService;
+}

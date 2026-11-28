@@ -75,12 +75,22 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: 'option/oauth.go',
-    citation: `H internal/requestconfig/requestconfig.go:85${hypeman} (the PreRequestOptionFunc and RequestOptionFunc types the token manager's options are built on), H option/requestoption.go:113${hypeman} (WithHeader). Written to the F11 contract (OAuth2 client credentials, F11 contract 6), which none of H, A, L, O and K has, so every identifier is unexported and the file is never a public shape (M5 design 3.0.1, decision 1)`,
+    citation: `H internal/requestconfig/requestconfig.go:84${hypeman} (the RequestOptionFunc type the token request's option is built on), H option/requestoption.go:113${hypeman} (WithHeader). Written to the F11 contract (OAuth2 client credentials, F11 contract 6), which none of H, A, L, O and K has, so every identifier is unexported and the file is never a public shape (M5 design 3.0.1, decision 1)`,
     clause: RuntimeAdmissionClause.contract,
   },
   {
     path: 'internal/requestconfig/idempotency.go',
     citation: `H internal/requestconfig/requestconfig.go:71${hypeman} (X-Stainless-Lang is go, the language token of the key stainless-go-retry-<uuid4>). Written to the F12 contract (idempotency key, F12 contract 7), which none of H, A, L, O and K has (L's Idempotency-Key is a header parameter of two methods, L card.go:54-55${lithic}), so the generator is private and never a public shape (M5 design 3.0.1, decision 1)`,
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/requestconfig/finalerror.go',
+    citation: `H internal/requestconfig/requestconfig.go:84${hypeman} (the RequestOptionFunc type of the package the error joins). Written to the F11 contract (a failed token request raises the normal error once its own retries are exhausted, F11 contract 6), which none of H, A, L, O and K has. FinalError is exported only inside internal/, so it is never a public shape (M5 design 3.0.1, decision 1)`,
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/requestconfig/security.go',
+    citation: `H internal/requestconfig/requestconfig.go:84${hypeman} (the RequestOptionFunc type WithSecurity is built on), H option/requestoption.go:113${hypeman} (WithHeader, whose header WithSecurity deletes for an unselected scheme). Written to the F11 contract (per-endpoint security, F11 contract 5), which none of H, A, L, O and K has. Its exported names live inside internal/, so they are never a public shape (M5 design 3.0.1, decision 1)`,
     clause: RuntimeAdmissionClause.contract,
   },
 ];

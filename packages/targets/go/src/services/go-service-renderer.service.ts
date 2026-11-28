@@ -5,10 +5,14 @@ import { goPaginationPackageName } from '../constants/go-pagination.constant.js'
 import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
   findRawBody,
+  goRawBodyArgumentName,
   isRawResponse,
+  listRawBodyImports,
+  toRawBodyOptionLines,
   toRawResponseResult,
 } from '../constants/go-raw-content.constant.js';
 import {
+  hasSecuritySelection,
   isParamsArgumentSent,
   listBodyFields,
   listV1ParamsFields,
@@ -116,9 +120,7 @@ export class GoServiceRenderer {
         ? [`${modulePath}/packages/${goPaginationPackageName}`]
         : []),
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
-      ...(methods.some((method) => findRawBody(method, context.namingContext.surface) !== null)
-        ? ['io']
-        : []),
+      ...listRawBodyImports(methods, context.namingContext.surface),
       ...(hasHeaderFields ? ['fmt'] : []),
       `${modulePath}/option`,
     ];
@@ -176,7 +178,8 @@ export class GoServiceRenderer {
       ...(result.isPaged ? ['\tvar raw *http.Response'] : []),
       ...this.renderHeaderLoops(method, paramsArgument, context),
       `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
-      ...this.renderRawBodyLines(method, context),
+      ...toRawBodyOptionLines(method, namingContext.surface),
+      ...this.renderSecurityLines(method, context),
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter, index) => [
         `\tif ${argumentNames[index] ?? ''} == "" {`,
@@ -188,6 +191,32 @@ export class GoServiceRenderer {
       ...this.renderRequest(method, paramsArgument, result),
       '}',
     ].join('\n');
+  }
+
+  /**
+   * Under per-endpoint security, the line that gives the request its operation's security
+   * alternatives (F11 contract 5). It is the last option, so every credential option, the client's
+   * and the call's, is applied before `requestconfig.WithSecurity` picks the first alternative
+   * whose credentials are set. An operation with no effective security sends `{}`, nothing. Scopes
+   * are sorted and de-duplicated, as the token cache keys them. No pinned Go SDK selects per
+   * endpoint, so the line departs from H's method body (UNCONFIRMED); `requestconfig` is internal,
+   * so it adds no public shape.
+   */
+  private renderSecurityLines(method: IMethodModel, context: IGoSdkContext): string[] {
+    if (!hasSecuritySelection(context.model.client)) {
+      return [];
+    }
+    const alternatives =
+      method.securityAlternatives.length === 0 ? [[]] : method.securityAlternatives;
+    const literals = alternatives.map((alternative) => {
+      const entries = alternative.map(({ schemeName, scopes }) => {
+        const sorted = [...new Set(scopes)].sort().map((scope) => JSON.stringify(scope));
+        const value = sorted.length === 0 ? 'nil' : `{${sorted.join(', ')}}`;
+        return `${JSON.stringify(schemeName)}: ${value}`;
+      });
+      return `requestconfig.SecurityAlternative{${entries.join(', ')}}`;
+    });
+    return [`\topts = append(opts, requestconfig.WithSecurity(${literals.join(', ')}))`];
   }
 
   /**
@@ -259,7 +288,8 @@ export class GoServiceRenderer {
       method.name,
       namingContext,
     );
-    const rawBodyName = this.toRawBodyName(method, context);
+    const rawBodyName =
+      findRawBody(method, namingContext.surface) === null ? null : goRawBodyArgumentName;
     return {
       declarations: [
         'ctx context.Context',
@@ -274,27 +304,6 @@ export class GoServiceRenderer {
         ...(paramsArgument === null ? [] : [paramsArgument]),
       ],
     };
-  }
-
-  /** A written raw body's argument name (`findRawBody`), or `null` when the method has none. */
-  private toRawBodyName(method: IMethodModel, context: IGoSdkContext): string | null {
-    const rawBody = findRawBody(method, context.namingContext.surface);
-    return rawBody === null
-      ? null
-      : this.parts.goNamingService.toLocalName(rawBody.name, context.namingContext);
-  }
-
-  /**
-   * The line that sends a written raw body with its media type, prepended to the merged options
-   * (H:volume.go:77-78@8dd4897); none for any other method.
-   */
-  private renderRawBodyLines(method: IMethodModel, context: IGoSdkContext): string[] {
-    const rawBodyName = this.toRawBodyName(method, context);
-    return rawBodyName === null
-      ? []
-      : [
-          `\topts = append([]option.RequestOption{option.WithRequestBody("${method.requestMediaType ?? ''}", ${rawBodyName})}, opts...)`,
-        ];
   }
 
   /**

@@ -7,6 +7,8 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import {
   goTestFileSuffix,
   referenceBannerLine,
+  defaultGoClientName,
+  resolveGoClientName,
   runtimeClientName,
   runtimeLayerNames,
   runtimeModulePath,
@@ -43,8 +45,9 @@ const optionalDirectoryName = 'optional';
  * - The placeholder module path becomes the SDK's, and each import group is sorted again, since the
  *   SDK's path can sort differently against the standard library paths that share a group.
  * - A slot line becomes its slot's text first, so a slot's text may name the placeholders too.
- *   Then a root-package template's package name, the `API Client` wording and the `User-Agent`
- *   client name become the SDK's.
+ *   Then a root-package template's package name, the `API Client` wording, the `User-Agent`
+ *   client name and `client.go`'s `(r *Client)` receivers (`options.client_name`, task 460) become
+ *   the SDK's.
  * - A template that opens with the reference banner gets the stainlex header in its place; a fixed
  *   runtime file has no banner and none is added.
  * - Files are listed by path and normalised to LF, so the output is the same bytes everywhere (P3).
@@ -187,6 +190,10 @@ export class GoRuntimeFilesService {
       .fillSlots(content, slots)
       .replaceAll(runtimeModulePath, context.modulePath)
       .replaceAll(`${runtimeClientName}/Go`, `${context.model.client.className}/Go`)
+      .replaceAll(
+        `(r *${defaultGoClientName})`,
+        `(r *${resolveGoClientName(context.model.goTarget)})`,
+      )
       .replaceAll(`${runtimePackageName} API`, `${context.packageName} API`)
       .replace(
         new RegExp(`^package ${runtimePackageName}$`, 'm'),

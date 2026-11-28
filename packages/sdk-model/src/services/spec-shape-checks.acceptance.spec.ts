@@ -482,6 +482,25 @@ describe('parameter shapes (fix round 1, m4 and m5)', () => {
     expect(diagnostics.map(({ code }) => code)).not.toContain('Parameter/MissingSchema');
   });
 
+  it('a parameter with no schema is Parameter/MissingSchema, naming it with a space (M6 task 596)', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      itemsSpec(
+        [
+          '      parameters:',
+          '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+          '        - { name: filter, in: query }',
+          okResponse,
+        ].join('\n'),
+        createOk,
+      ),
+      itemsConfig,
+    );
+
+    expect(diagnostics.find(({ code }) => code === 'Parameter/MissingSchema')?.message).toBe(
+      'Parameter filter has no schema, so it is typed string.',
+    );
+  });
+
   it('a parameter with content but no schema there is Parameter/MissingSchema, saying so', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       itemsSpec(

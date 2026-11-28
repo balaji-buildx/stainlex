@@ -76,6 +76,24 @@ describe('the GitLab CI template', () => {
     });
   });
 
+  // M6 task 596, carry 1: the runner has no node_modules beside the action.
+  it('installs the pinned check toolchain and names it before each job runs its entry file', () => {
+    const toolchainDirectory = ['$', '{TMPDIR:-/tmp}/stainlex-toolchain'].join('');
+    jobs.forEach(([, job]) => {
+      const [install, name] = job.script.slice(0, 2);
+
+      expect(
+        install?.startsWith(
+          `npm install --ignore-scripts --no-audit --no-fund --prefix "${toolchainDirectory}" typescript@`,
+        ),
+      ).toBe(true);
+      expect(install).toContain(' @stoplight/prism-cli@5.16.0');
+      expect(name).toBe(
+        `export STAINLEX_TOOLCHAIN_NODE_MODULES="${toolchainDirectory}/node_modules"`,
+      );
+    });
+  });
+
   it('declares no merge or release job, and says where they go', () => {
     expect(text).not.toMatch(/\/(merge|release|sync)\/index\.mjs/);
     expect(text).toMatch(/merge job \(task 590\)/);

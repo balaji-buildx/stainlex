@@ -1,11 +1,18 @@
 ---
 id: F39
 title: Publishing to registries
-status: specified
+status: in-progress
 area: workflow
 phase: 2
 depends_on: [F21, F22, F23, F34, F38]
 stainless_keys: [targets.typescript.publish.npm, targets.typescript.publish.npm.auth_method, targets.typescript.publish.npm.release_environment, targets.typescript.publish.jsr, targets.typescript.publish.jsr.package_name, targets.typescript.publish.jsr.use_access_token, targets.typescript.publish.jsr.release_environment, targets.python.publish.pypi, targets.python.publish.pypi.auth_method, targets.python.publish.pypi.package_name, targets.python.publish.pypi.release_environment, targets.java.publish.maven, targets.java.publish.maven.group_id, targets.java.publish.maven.artifact_id, targets.java.publish.maven.sonatype_platform, targets.java.publish.maven.sonatype_host, targets.kotlin.publish.maven, targets.kotlin.publish.maven.group_id, targets.kotlin.publish.maven.artifact_id, targets.kotlin.publish.maven.sonatype_platform, targets.kotlin.publish.maven.sonatype_host, targets.ruby.publish.rubygems, targets.php.publish.packagist, targets.csharp.publish.nuget, targets.terraform.publish.hashicorp_registry, targets.cli.publish.homebrew, targets.cli.publish.homebrew.tap_repo, targets.cli.publish.homebrew.homepage, targets.cli.publish.homebrew.description, targets.cli.publish.macos, targets.cli.publish.release_environment, targets.sql.publish.pgxn, targets.typescript.options.mcp_server.publish.docker, "targets.*.publish.github.release_assets", codeflow.publish_packages, codeflow.release_environment, "targets.*.publish.github.release_assets[].name", "targets.*.publish.github.release_assets[].path", targets.node.publish.npm, targets.typescript.options.mcp_server.publish.docker.image_name, targets.typescript.options.mcp_server.publish.docker.registry, targets.typescript.options.mcp_server.publish.docker.release_environment]
+open_in_later_phase:
+  - criterion: Acceptance 2 and 5 against a real Python build
+    owner: M5 close (task 520)
+    reason: acceptance 2 runs on the PyPI reference configuration and the doctor script, not on a Python SDK that `stainlex build` writes; Python and Go are `releaseState` preview
+  - criterion: Publishing to a registry with no writer yet
+    owner: F24, F25, F26, F27, F28, F29, F30, F31, F33
+    reason: jsr, maven, rubygems, packagist, nuget, the HashiCorp registry, homebrew, macos, pgxn and the MCP docker image raise `Config/NotYetHonoured` until their targets exist
 ---
 
 # F39 — Publishing to registries
@@ -159,3 +166,12 @@ Source: [Go modules reference](https://go.dev/ref/mod) ("Mapping versions to com
 ## Update, 2026-11-16: `release_assets` stops raising `Config/NotYetHonoured` (M6-H)
 
 `targets.*.publish.github.release_assets`, with each entry's `name` and `path`, is honoured: the action's `release` mode (task 591) reads each file from the checkout and attaches it to the forge release under its `name`, a bare path under its file name (task 576, [F38](f38-versioning-and-release.md)). The registry keys of targets with no writer (`jsr`, `maven`, `rubygems`, `packagist`, `nuget`, `hashicorp_registry`, `homebrew`, `macos`, `pgxn`, the MCP `docker` image) and `publish.pypi.package_name` still raise it.
+
+## Update, 2026-11-28: status after M6b (M6 task 598)
+
+The front matter moves from `specified` to `in-progress`; what stays open is in `open_in_later_phase`. The text above is left as written.
+
+- **Acceptance 1 to 5 pass.** `test/e2e/m6-f39-publishing.e2e.spec.ts` (task 584, merged `9919be29`) runs `f39-acceptance-1` to `-5`: the OIDC workflow shape (1), the doctor naming `PYPI_TOKEN` on the PyPI reference configuration (2), `bin/publish-npm` against the fake registry for the `beta` and `latest` dist-tags (3), `publish_packages: false` giving a forge release and no publish job (4), and `check-no-hosted-stainless --sdk-output` on every fixture SDK (5).
+- **Built, by task.** The npm and PyPI publishers (579, `a55c869c` `bad9b4be`; 580, `128d5981`), Go by tag (581, `ccafae83`) and the release doctor (582). The registry fakes are task 583 (`test/support/fake-npm-registry.mts`, `fake-pypi-index.mts`, `go-proxy-from-tag.mts`): in-process, no new dependency ([stack decisions v4](../07-implementation/stack-decisions-v4.md) S14).
+- **Success criterion 7.** `test/e2e/m6-success-criterion-7.e2e.spec.ts` (task 597, merged `449298b4`) takes a spec change through `preview`, `merge`, the release PR, its merge and `bin/publish-npm` from the released tree to a version on the fake npm registry. The Python and Go cases are `it.skipIf` on the writer's `releaseState` and lift by themselves when task 520 promotes the writers.
+- **Python and Go.** The PyPI publisher and the Go tag are written and unit-tested, but a Python or Go SDK that `stainlex build` produces is not published end to end until task 520 (the 584 review's carry: F39 acceptance 2 and 5 are re-run against a real Python build then).

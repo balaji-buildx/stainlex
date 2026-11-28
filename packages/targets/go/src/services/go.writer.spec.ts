@@ -244,7 +244,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
       [
         'a module path: set module_path, go_module_path_override or production_repo',
         'resource widgets: sub-resources',
-      ].map((description) => ({ kind: UnwritableShapeKind.outsideSkeleton, description })),
+      ].map((description) => ({ kind: UnwritableShapeKind.notYetWritten, description })),
     );
   });
 

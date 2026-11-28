@@ -65,7 +65,9 @@ export class EditionService {
   ): IResolvedEditions {
     const topLevel = this.resolveScope(topLevelEditionScope, config, collector, positions);
     const byTarget = this.listTargetScopes()
-      .filter((scope) => this.readValue(config, [targetsSection, scope]) !== undefined)
+      .filter(
+        (scope) => this.keyPathService.readValue(config, [targetsSection, scope]) !== undefined,
+      )
       .map((scope) => ({
         target: scope,
         edition: this.resolveScope(scope, config, collector, positions),
@@ -166,10 +168,14 @@ export class EditionService {
     collector: DiagnosticCollector,
   ): void {
     for (const { keyPath, alternativeKeyPath } of this.ambiguousKeyPlacements) {
-      if (this.readValue(config, this.keyPathService.parse(alternativeKeyPath)) === undefined) {
+      if (
+        this.keyPathService.readValue(config, this.keyPathService.parse(alternativeKeyPath)) ===
+        undefined
+      ) {
         continue;
       }
-      const isOverridden = this.readValue(config, this.keyPathService.parse(keyPath)) !== undefined;
+      const isOverridden =
+        this.keyPathService.readValue(config, this.keyPathService.parse(keyPath)) !== undefined;
       collector.add({
         code: 'Migration/AmbiguousPlacement',
         severity: DiagnosticSeverity.note,
@@ -277,7 +283,7 @@ export class EditionService {
     const { optOutKeyPath } = definition;
     if (
       optOutKeyPath !== null &&
-      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) !== undefined
+      this.keyPathService.readValue(config, this.keyPathService.parse(optOutKeyPath)) !== undefined
     ) {
       return optOutKeyPath;
     }
@@ -292,7 +298,7 @@ export class EditionService {
   ): string {
     const knownEditions = this.listEditions(scope);
     const keyTokens = this.toEditionKeyTokens(scope);
-    const written = this.readValue(config, keyTokens);
+    const written = this.keyPathService.readValue(config, keyTokens);
     const oldest = knownEditions[0] ?? '';
     if (typeof written !== 'string') {
       return oldest;
@@ -371,10 +377,10 @@ export class EditionService {
       (placement) => placement.keyPath === optOutKeyPath,
     )?.alternativeKeyPath;
     const value =
-      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) ??
+      this.keyPathService.readValue(config, this.keyPathService.parse(optOutKeyPath)) ??
       (alternativeKeyPath === undefined
         ? undefined
-        : this.readValue(config, this.keyPathService.parse(alternativeKeyPath)));
+        : this.keyPathService.readValue(config, this.keyPathService.parse(alternativeKeyPath)));
     return definition.optOutValues.some((optOutValue) => optOutValue === value);
   }
 
@@ -408,23 +414,5 @@ export class EditionService {
 
   private toEditionKeyTokens(scope: string): readonly string[] {
     return scope === topLevelEditionScope ? [editionKey] : [targetsSection, scope, editionKey];
-  }
-
-  /**
-   * Reads the value at a key path of the config.
-   *
-   * @remarks
-   * Walks the data rather than the interface because the registry names keys as data, and a key
-   * the config interface does not model (`targets.python.options.use_uv`) is still readable.
-   */
-  private readValue(config: IStainlessConfig, tokens: readonly string[]): unknown {
-    let current: unknown = config;
-    for (const token of tokens) {
-      if (typeof current !== 'object' || current === null) {
-        return undefined;
-      }
-      current = Reflect.get(current, token);
-    }
-    return current;
   }
 }

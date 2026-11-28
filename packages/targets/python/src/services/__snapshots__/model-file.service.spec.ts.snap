@@ -14,7 +14,7 @@ Shape: TypeAlias = Annotated[Union[Circle, Square], PropertyInfo(discriminator="
 "
 `;
 
-exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a model that is not an object as a TypeAlias, its twin too (A types/model.py:8, model_param.py:10@40155da) > types/status.py 1`] = `
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a model that is not an object as a TypeAlias, and a closed enum both sides use with no twin (A types/model.py:8; web_search_tool_result_error_code.py:7@40155da, task 481) > types/status.py 1`] = `
 "from typing_extensions import Literal, TypeAlias
 
 __all__ = ["Status"]

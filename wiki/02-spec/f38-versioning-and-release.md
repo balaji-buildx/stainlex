@@ -1,11 +1,21 @@
 ---
 id: F38
 title: Versioning, changelog and release PRs
-status: specified
+status: in-progress
 area: workflow
 phase: 2
 depends_on: [F4, F37, F41, F42]
 stainless_keys: [codeflow, codeflow.reviewers, "targets.*.publish.release.branch", "targets.*.publish.release.prerelease"]
+open_in_later_phase:
+  - criterion: A Python release, the version in `pyproject.toml`
+    owner: 597-P
+    reason: the release PR bumps the manifest, `package.json` and the other JSON extra files, but not a TOML extra file, so a Python SDK's `pyproject.toml` keeps the old version
+  - criterion: Acceptance 1 to 5 on Python and Go histories
+    owner: M5 close (task 520)
+    reason: the e2e runs TypeScript histories; both writers are still `releaseState` preview
+  - criterion: `release status` reading detected breaks
+    owner: 577-B
+    reason: the command reads commits and lint findings only, so its next version can differ from the release PR's when F41 reports a break
 ---
 
 # F38 — Versioning, changelog and release PRs
@@ -204,3 +214,14 @@ The action's `release` mode (task 591) is the caller the 2026-11-15 note names: 
 ## Update, 2026-11-16: `publish.release.branch` is honoured (M6-H, round 2)
 
 This supersedes the second paragraph of the note above. `resolveReleaseBranch` (`@stainlex/config`) is the one release-branch resolver, in this page's order: `targets.<target>.publish.release.branch`, then `production_repo`'s `#branch` (an empty one counts as none), then `main`. The order is this page's Must-do; that Stainless applies it is UNCONFIRMED. `build --integrate` ([F37](f37-custom-code-preservation.md)) and the `diff --sdk-repo` baseline ([F41](f41-breaking-change-detection.md)) call it, and the release mode (task 591) adopts it when it merges; its own resolution already follows the same order. `stainlex preview` reads the key alone, for `typescript`, `python` and then `go`, falling back to `origin/HEAD`: it runs in the config's repository, where `#branch` and `main` name the SDK repository's branches. So `targets.*.publish.release.branch` no longer raises `Config/NotYetHonoured`.
+
+## Update, 2026-11-28: status after M6b (M6 task 598)
+
+The front matter moves from `specified` to `in-progress`; what stays open is in `open_in_later_phase`. The text above is left as written.
+
+- **Acceptance 1 to 5 pass on TypeScript.** `test/e2e/m6-f38-release.e2e.spec.ts` (task 578, merged `32d687bf`) runs `f38-acceptance-1` to `-5` on real fixture histories and the scripted GitHub API, with `f41-acceptance-3` and `-5`. The changelog row (4) also matches the pinned oracle of task 573.
+- **Built, by task.** Conventional Commits and the version rules (571, `3d308bda`), the release-please files and `extra-files` (572, `270b28a8`), the changelog writer (573, `c8a78643`), commit messages from the SDK-model diff (574, `05654683` `f38e84d4`), the release PR and the title override (575, `66ab54db` to `57e0e4a0`), the tag and forge release on merge (576, `35942019`), `release status` (577, `82759b37` `364cf714`), the detected-break bump (578), and the action's `release` mode (591, `ba9755e0`). The release-branch order is `resolveReleaseBranch` (M6-H, `08a78320`).
+- **No release-please dependency.** The files and rules are stainlex's own, read from the sources pinned at `ea20bc26` ([stack decisions v4](../07-implementation/stack-decisions-v4.md) S5, ON-36, ON-43). The changelog oracle is the pinned release histories only; the cost is that there is no second, live oracle.
+- **597-P (new).** Task 597's dry run found that the release PR does not bump the version in a Python SDK's `pyproject.toml`: it is a TOML extra file, and the updaters cover JSON and the generic marker form. This blocks a real Python release as soon as the Python writer ships. Owner: 597-P.
+- **577-B.** `release status` ignores detected breaks (task 578's carry), so on a break it can print a smaller next version than the release PR opens.
+- **Python and Go.** `ReleasePullRequestService` and `ReleasePublicationService` are language-neutral, and the action's release workflow installs the toolchains an enabled Python or Go target needs (591), but no Python or Go history is run end to end until task 520 promotes both writers.

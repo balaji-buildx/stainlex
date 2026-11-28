@@ -129,22 +129,21 @@ type tokenSource struct {
 	id       *string
 	secret   *string
 	tokenURL string
-	scopes   []string
 }
 
-func (s *tokenSource) key() string {
-	return strings.Join([]string{*s.id, *s.secret, s.tokenURL, strings.Join(s.scopes, " ")}, "\\x00")
+func (s *tokenSource) key(scopes []string) string {
+	return strings.Join([]string{*s.id, *s.secret, s.tokenURL, strings.Join(scopes, " ")}, "\\x00")
 }
 
-// token returns a fresh token. The first caller fetches it, and callers that
-// arrive meanwhile wait for that fetch. A caller whose own context is alive
-// fetches again when the fetch it waited for was cancelled.
-func (s *tokenSource) token(ctx context.Context) (string, error) {
-	key := s.key()
+// token returns a fresh token for the scopes. The first caller fetches it, and
+// callers that arrive meanwhile wait for that fetch. A caller whose own context
+// is alive fetches again when the fetch it waited for was cancelled.
+func (s *tokenSource) token(ctx context.Context, scopes []string) (string, error) {
+	key := s.key(scopes)
 	for {
 		flight, isLeader := s.manager.join(key, time.Now())
 		if isLeader {
-			flight.token, flight.err = s.fetch(ctx)
+			flight.token, flight.err = s.fetch(ctx, scopes)
 			close(flight.done)
 		} else {
 			select {
@@ -167,10 +166,10 @@ func (s *tokenSource) token(ctx context.Context) (string, error) {
 // through the request pipeline of the request that needs it, so the HTTP client,
 // the retry policy and the timeout are the request's. It carries none of the
 // client's other credentials.
-func (s *tokenSource) fetch(ctx context.Context) (clientCredentialsToken, error) {
+func (s *tokenSource) fetch(ctx context.Context, scopes []string) (clientCredentialsToken, error) {
 	form := url.Values{"grant_type": {"client_credentials"}}
-	if len(s.scopes) > 0 {
-		form.Set("scope", strings.Join(s.scopes, " "))
+	if len(scopes) > 0 {
+		form.Set("scope", strings.Join(scopes, " "))
 	}
 	var body []byte
 	err := requestconfig.ExecuteNewRequest(ctx, http.MethodPost, s.tokenURL, []byte(form.Encode()), &body,
@@ -221,22 +220,24 @@ func parseClientCredentialsToken(body []byte, now time.Time) (clientCredentialsT
 type clientCredentialsApplied struct{}
 
 // clientCredentialsMiddleware sends each request with the client credentials'
-// token, once the id and the secret are both set. A failed token request ends
-// the call: it has had the retries of its own, so the call is not retried too. A
+// token, once the id and the secret are both set, asking for rootScopes unless
+// the request selected its own. A failed token request ends the call as a
+// [requestconfig.FinalError]: it has had the retries of its own, so the call is
+// not retried too. A
 // 401 to a call that sent a token discards that token and sends the call again,
 // once, with a fresh one; if no fresh token can be had, the 401 is the result.
-func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.RequestConfig, id *string, secret *string, tokenURL string, scopes []string, keyword string) Middleware {
-	source := &tokenSource{manager: manager, config: config, id: id, secret: secret, tokenURL: tokenURL, scopes: scopes}
+func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.RequestConfig, id *string, secret *string, tokenURL string, rootScopes []string, keyword string) Middleware {
+	source := &tokenSource{manager: manager, config: config, id: id, secret: secret, tokenURL: tokenURL}
 	return func(req *http.Request, next MiddlewareNext) (*http.Response, error) {
 		if req.Context().Value(clientCredentialsApplied{}) != nil || *id == "" || *secret == "" {
 			return next(req)
 		}
+		scopes := rootScopes
 		req = req.WithContext(context.WithValue(req.Context(), clientCredentialsApplied{}, true))
-		key := source.key()
-		token, err := source.token(req.Context())
+		key := source.key(scopes)
+		token, err := source.token(req.Context(), scopes)
 		if err != nil {
-			config.MaxRetries = 0
-			return nil, err
+			return nil, &requestconfig.FinalError{Err: err}
 		}
 		req.Header.Set("Authorization", keyword+" "+token)
 		res, err := next(req)
@@ -244,7 +245,7 @@ func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.Re
 			return res, err
 		}
 		manager.discard(key, token)
-		fresh, err := source.token(req.Context())
+		fresh, err := source.token(req.Context(), scopes)
 		if err != nil {
 			return res, nil
 		}
@@ -258,6 +259,142 @@ func clientCredentialsMiddleware(manager *tokenManager, config *requestconfig.Re
 		replay.Header.Set("Authorization", keyword+" "+fresh)
 		return next(replay)
 	}
+}
+"
+`;
+
+exports[`Go authentication, OAuth and idempotency (M5c task 458) > sends each operation only the credentials of its first set alternative, else fails before sending (auth, per-endpoint security, M5c task 458-P) > internal/requestconfig/security.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package requestconfig
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// SecurityAlternative is one set of security schemes an operation accepts
+// together, each with the scopes it asks of its scheme.
+type SecurityAlternative map[string][]string
+
+// securityScheme is one of the client's security schemes: the options that
+// supply it, whether they are all set, the header or query parameter its
+// credential is sent in, and the value its option sent there. An OAuth2
+// client-credentials scheme names none: its middleware sends the token only
+// when the scheme is selected.
+type securityScheme struct {
+	name    string
+	options string
+	isSet   func(*RequestConfig) bool
+	header  string
+	query   string
+	sent    func(*RequestConfig) string
+}
+
+// securitySchemes are the client's security schemes that an option supplies,
+// in the order it declares them.
+var securitySchemes = []securityScheme{
+	{name: "ApiKeyAuth", options: "option.WithAPIKey", isSet: func(r *RequestConfig) bool { return r.APIKey != "" }, header: "X-Api-Key", sent: func(r *RequestConfig) string { return r.APIKey }},
+	{name: "BearerAuth", options: "option.WithBearerToken", isSet: func(r *RequestConfig) bool { return r.BearerToken != "" }, header: "Authorization", sent: func(r *RequestConfig) string { return fmt.Sprintf("Bearer %s", r.BearerToken) }},
+	{name: "QueryKey", options: "option.WithQueryKey", isSet: func(r *RequestConfig) bool { return r.QueryKey != nil }, query: "api_key", sent: func(r *RequestConfig) string { return *r.QueryKey }},
+}
+
+// WithSecurity sends only the credentials of an operation's first alternative
+// whose credentials are all set, and leaves every other scheme's out of the
+// request. With no such alternative, the request fails before it is sent. A
+// method gives it last, after every option that sets a credential.
+func WithSecurity(alternatives ...SecurityAlternative) RequestOption {
+	return RequestOptionFunc(func(r *RequestConfig) error {
+		choices := []string{}
+		for _, alternative := range alternatives {
+			schemes := pickSecuritySchemes(alternative)
+			if len(schemes) < len(alternative) {
+				continue
+			}
+			isSet := true
+			options := []string{}
+			for _, scheme := range schemes {
+				isSet = isSet && scheme.isSet(r)
+				options = append(options, scheme.options)
+			}
+			if isSet {
+				r.selectedSecurity = alternative
+				omitUnselectedSchemes(r, alternative)
+				return nil
+			}
+			choices = append(choices, strings.Join(options, " and "))
+		}
+		return fmt.Errorf("no credentials for this request: set %s", strings.Join(choices, ", or "))
+	})
+}
+
+// SchemeScopes reports whether a request sends a scheme's credential, and the
+// scopes to ask for: those of the alternative [WithSecurity] picked, or
+// rootScopes for a request that gave no alternatives.
+func SchemeScopes(r *RequestConfig, scheme string, rootScopes []string) ([]string, bool) {
+	if r.selectedSecurity == nil {
+		return rootScopes, true
+	}
+	scopes, ok := r.selectedSecurity[scheme]
+	return scopes, ok
+}
+
+// pickSecuritySchemes returns the client's schemes an alternative names, in the
+// order the client declares them. A name the client has no scheme for is left
+// out, so the alternative can never be satisfied.
+func pickSecuritySchemes(alternative SecurityAlternative) []securityScheme {
+	picked := []securityScheme{}
+	for _, scheme := range securitySchemes {
+		if _, ok := alternative[scheme.name]; ok {
+			picked = append(picked, scheme)
+		}
+	}
+	return picked
+}
+
+// omitUnselectedSchemes leaves the credential of every scheme the alternative
+// does not name out of the request. Only the value the scheme's option sent is
+// removed, so a parameter or a caller's header of the same name is still sent.
+func omitUnselectedSchemes(r *RequestConfig, alternative SecurityAlternative) {
+	for _, scheme := range securitySchemes {
+		if _, ok := alternative[scheme.name]; ok || scheme.sent == nil || !scheme.isSet(r) {
+			continue
+		}
+		sent := scheme.sent(r)
+		if scheme.header != "" {
+			values := r.Request.Header.Values(scheme.header)
+			r.Request.Header.Del(scheme.header)
+			for _, value := range removeValue(values, sent) {
+				r.Request.Header.Add(scheme.header, value)
+			}
+		}
+		if query := r.Request.URL.Query(); scheme.query != "" && query.Has(scheme.query) {
+			query[scheme.query] = removeValue(query[scheme.query], sent)
+			if len(query[scheme.query]) == 0 {
+				query.Del(scheme.query)
+			}
+			r.Request.URL.RawQuery = query.Encode()
+		}
+	}
+}
+
+// removeValue returns the values without the first one equal to sent.
+func removeValue(values []string, sent string) []string {
+	for i, value := range values {
+		if value == sent {
+			return append(values[:i:i], values[i+1:]...)
+		}
+	}
+	return values
+}
+
+// basicAuthorization is the Authorization header of basic credentials, as the
+// standard library writes it.
+func basicAuthorization(username string, password string) string {
+	basic := &http.Request{Header: http.Header{}}
+	basic.SetBasicAuth(username, password)
+	return basic.Header.Get("Authorization")
 }
 "
 `;

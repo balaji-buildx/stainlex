@@ -8,12 +8,14 @@ import {
 
 import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
 import { goPagedMethodScopeNames } from '../constants/go-pagination.constant.js';
-import { findRawBody } from '../constants/go-raw-content.constant.js';
+import { findRawBody, goRawBodyArgumentName } from '../constants/go-raw-content.constant.js';
 import {
+  defaultGoClientName,
   goOptionsMemberName,
   goRootPackageScope,
   goSharedPackageScope,
   goTarget,
+  resolveGoClientName,
 } from '../constants/go-target.constant.js';
 import {
   listParamsFields,
@@ -26,9 +28,6 @@ import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
-
-/** The client's type name (H:client.go:19@8dd4897). */
-const clientTypeName = 'Client';
 
 /**
  * Finds the names a v2 SDK would declare twice in one scope, so the shape finder refuses each
@@ -82,7 +81,7 @@ export class NameCollisionService {
         .listRootDeclaredNames(surface)
         .map((name) => ({ scope: goRootPackageScope, name, source: 'the runtime' })),
       ...this.parts.goClientFileService
-        .listRootDeclaredNames(surface)
+        .listRootDeclaredNames(surface, resolveGoClientName(context.model.goTarget))
         .map((name) => ({ scope: goRootPackageScope, name, source: 'the client' })),
       ...this.listClientMemberNames(resources, context),
       ...this.parts.constantFileService.listDeclaredNames(context),
@@ -115,11 +114,11 @@ export class NameCollisionService {
   ): IGoDeclaredName[] {
     const { goClientFileService, goRuntimeFilesService } = this.parts;
     const { namingContext } = context;
-    const scope = `type ${clientTypeName}`;
+    const scope = `type ${resolveGoClientName(context.model.goTarget)}`;
     return [
       { scope, name: goOptionsMemberName, source: 'the client' },
       ...goRuntimeFilesService
-        .listRootMethodNames(namingContext.surface, clientTypeName)
+        .listRootMethodNames(namingContext.surface, defaultGoClientName)
         .map((name) => ({ scope, name, source: 'the runtime' })),
       ...resources.map((resource) => ({
         scope,
@@ -215,7 +214,7 @@ export class NameCollisionService {
         : [
             {
               scope,
-              name: goNamingService.toLocalName(rawBody.name, context.namingContext),
+              name: goRawBodyArgumentName,
               source: `raw body ${rawBody.wireName}`,
             },
           ]),

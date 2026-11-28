@@ -186,7 +186,7 @@ export class EndpointShapeReportService {
       return;
     }
     const whereMissing =
-      parameter.content === undefined ? 'has no schema' : "'s content has no schema";
+      parameter.content === undefined ? ' has no schema' : "'s content has no schema";
     this.schemaDiagnosticService.report(context, {
       code: 'Parameter/MissingSchema',
       severity: DiagnosticSeverity.warning,
