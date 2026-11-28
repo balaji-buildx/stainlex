@@ -3,22 +3,9 @@ import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 
 import { createReleaseModeParts } from '../action.module.js';
-import type { IReleaseTarget } from '../interfaces/i-release-target.js';
 import { ActionInputService } from './action-input.service.js';
 
 const finder = createReleaseModeParts(new ActionInputService(), tmpdir()).releaseBreakFinder;
-
-/** A release target named `name`, with nothing else set. */
-function targetNamed(name: string): IReleaseTarget {
-  return {
-    name,
-    releaseBranch: 'main',
-    prerelease: false,
-    assets: [],
-    reviewers: [],
-    suppressionRules: [],
-  };
-}
 
 describe('ReleaseBreakFinderService', () => {
   it.each(['java', 'kotlin', 'ruby'])(
@@ -28,7 +15,8 @@ describe('ReleaseBreakFinderService', () => {
         repositoryPath: tmpdir(),
         baseRevision: 'v1.2.3',
         headRevision: 'f'.repeat(40),
-        target: targetNamed(name),
+        targetName: name,
+        suppressionRules: [],
       });
 
       expect(breaks).toBeNull();
@@ -42,7 +30,8 @@ describe('ReleaseBreakFinderService', () => {
         repositoryPath: tmpdir(),
         baseRevision: null,
         headRevision: 'f'.repeat(40),
-        target: targetNamed(name),
+        targetName: name,
+        suppressionRules: [],
       });
 
       expect(breaks).toEqual([]);

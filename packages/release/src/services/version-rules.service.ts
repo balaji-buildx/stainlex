@@ -2,6 +2,7 @@ import { featureCommitTypes, firstVersion } from '../constants/release-commits.c
 import { VersionBump } from '../enums/version-bump.enum.js';
 import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
 import { VersionInvalidException } from '../exceptions/version-invalid.exception.js';
+import type { IBreakingChangeAcknowledgement } from '../interfaces/i-breaking-change-acknowledgement.js';
 import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js';
 import type { ISemanticVersion } from '../interfaces/i-semantic-version.js';
 import type { IVersionRules } from '../interfaces/i-version-rules.js';
@@ -81,6 +82,25 @@ export class VersionRulesService {
         ? this.bumpPrerelease(current, level, rules)
         : this.bumpNumbers(current, level);
     return this.formatVersion(bumped, rules);
+  }
+
+  /**
+   * Lists the commits a version is computed from: a break F41 detected marks the release breaking even
+   * when no commit message says so (F38 "Version rules", acceptance 5). The one place the release PR
+   * and `release status` apply a detected break, so their next versions agree.
+   *
+   * @param commits - the commits since the last release, as written.
+   * @param breaks - the breaks F41 detected between the last release and the head.
+   * @returns the commits as written when no break is detected, else each marked breaking. Only the bump
+   *   reads this list; the changelog is written from the commits as written.
+   */
+  applyDetectedBreaks<TCommit extends IConventionalCommit>(
+    commits: readonly TCommit[],
+    breaks: readonly IBreakingChangeAcknowledgement[],
+  ): readonly TCommit[] {
+    return breaks.length === 0
+      ? commits
+      : commits.map((commit) => ({ ...commit, isBreaking: true }));
   }
 
   /**

@@ -5,6 +5,7 @@ import {
   type IConfigModule,
   type IReleaseAssetConfig,
   type ISkippableTargetConfig,
+  findTargetsNamingRepository,
   type IStainlessConfig,
   resolveReleaseBranch,
 } from '@stainlex/config';
@@ -169,30 +170,16 @@ export class ReleaseTargetService {
     config: IStainlessConfig,
     repository: string,
   ): [string, ISkippableTargetConfig] {
-    const targets: Readonly<Record<string, ISkippableTargetConfig | undefined>> = {
-      ...config.targets,
-    };
-    const matches = Object.keys(targets)
-      .flatMap((name): Array<[string, ISkippableTargetConfig]> => {
-        const target = targets[name];
-        return target !== undefined && this.namesRepository(target.production_repo, repository)
-          ? [[name, target]]
-          : [];
-      })
-      .sort(([left], [right]) => (left < right ? -1 : Number(left > right)));
-    const [match] = matches;
-    if (match === undefined || matches.length > 1) {
-      const found = matches.length === 0 ? 'none' : matches.map(([name]) => name).join(', ');
+    const names = findTargetsNamingRepository(config.targets, repository);
+    const [name] = names;
+    const target = name === undefined ? undefined : { ...config.targets }[name];
+    if (name === undefined || target === undefined || names.length > 1) {
+      const found = names.length === 0 ? 'none' : names.join(', ');
       throw new ReleaseModeRefusedException(
         `exactly one target's production_repo must name ${repository}, and ${found} does`,
       );
     }
-    return match;
-  }
-
-  private namesRepository(productionRepo: string | null | undefined, repository: string): boolean {
-    const [slug = ''] = (productionRepo ?? '').split('#');
-    return slug !== '' && slug.toLowerCase() === repository.toLowerCase();
+    return [name, target];
   }
 
   /**

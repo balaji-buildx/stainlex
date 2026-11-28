@@ -7,7 +7,7 @@ import type { IReleaseBreakScope } from './i-release-break-scope.js';
  * `source.breaks` through (M6 task 591; the detection is task 578's).
  *
  * @remarks
- * `createReleaseModeParts` binds `ReleaseBreakFinderService`, over task 578's
+ * `createReleaseBreakFinder` binds `ReleaseBreakFinderService`, over task 578's
  * `ReleaseBreakDetectionService`, with the TypeScript, Python and Go surface readers.
  */
 export interface IReleaseBreakFinder {

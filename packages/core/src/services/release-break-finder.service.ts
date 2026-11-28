@@ -9,7 +9,8 @@ import type { IReleaseBreakFinder } from '../interfaces/i-release-break-finder.j
 import type { IReleaseBreakScope } from '../interfaces/i-release-break-scope.js';
 
 /**
- * Finds the release PR's breaks with task 578's `ReleaseBreakDetectionService`: the surface at the
+ * Finds a release's breaks, for the release PR and `release status`, with task 578's
+ * `ReleaseBreakDetectionService`: the surface at the
  * manifest version's tag against `next`, read by the target's surface reader (F41, F38).
  *
  * @remarks
@@ -31,8 +32,8 @@ export class ReleaseBreakFinderService implements IReleaseBreakFinder {
   async findBreaks(
     scope: IReleaseBreakScope,
   ): Promise<readonly IBreakingChangeAcknowledgement[] | null> {
-    const { repositoryPath, baseRevision, headRevision, target } = scope;
-    const readerTarget = nodeTargetSynonyms[target.name] ?? target.name;
+    const { repositoryPath, baseRevision, headRevision, targetName, suppressionRules } = scope;
+    const readerTarget = nodeTargetSynonyms[targetName] ?? targetName;
     const reader = this.readers.find((candidate) => candidate.target === readerTarget);
     if (reader === undefined) {
       return null;
@@ -42,7 +43,7 @@ export class ReleaseBreakFinderService implements IReleaseBreakFinder {
       baseRevision,
       headRevision,
       reader,
-      suppressionRules: target.suppressionRules,
+      suppressionRules,
     });
   }
 }

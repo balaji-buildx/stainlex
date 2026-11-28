@@ -188,8 +188,11 @@ describe('stainlex release status', () => {
       nextVersion: '0.1.0-alpha.2',
     });
     expect(report.changelogPreview).toContain('## 0.1.0-alpha.2 (1970-01-01)');
+    const ladderFindings = report.diagnostics.filter(
+      (diagnostic) => diagnostic.code !== 'Breaking/DetectionNotRun',
+    );
     const countOf = (...severities: readonly string[]): number =>
-      report.diagnostics.filter((diagnostic) => severities.includes(diagnostic.severity)).length;
+      ladderFindings.filter((diagnostic) => severities.includes(diagnostic.severity)).length;
     expect(report.maturity).toEqual({
       rung: report.maturity.rung,
       errorCount: countOf('error', 'fatal'),
@@ -197,6 +200,19 @@ describe('stainlex release status', () => {
       noteCount: countOf('note'),
     });
     expect(Object.values(MaturityRung)).toContain(report.maturity.rung);
+  });
+
+  it('says detection did not run when no target names the origin repository, and keeps it off the ladder (577-B)', async () => {
+    const directory = prepareRepository(releasable);
+    const run = await runCli(directory, ['release', 'status', '--format', 'json']);
+
+    const report = JSON.parse(run.stdout) as IReleaseStatusJsonReport;
+    const notRun = report.diagnostics.filter(
+      (diagnostic) => diagnostic.code === 'Breaking/DetectionNotRun',
+    );
+    expect(notRun).toHaveLength(1);
+    expect(notRun[0]?.message).toContain('exactly one target');
+    expect(notRun[0]?.message).toContain('acme/sdk');
   });
 
   it('reads an https origin the same way and says nothing is to release when no commit changes the changelog', async () => {

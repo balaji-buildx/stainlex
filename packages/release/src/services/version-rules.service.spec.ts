@@ -24,6 +24,18 @@ function commit(type: string, isBreaking = false): IConventionalCommit {
 describe('VersionRulesService', () => {
   const service = new VersionRulesService();
 
+  it('marks every commit breaking when a break was detected, and leaves them alone when none was (577-B)', () => {
+    const commits = [commit('fix'), commit('docs')];
+
+    expect(service.applyDetectedBreaks(commits, [])).toBe(commits);
+    const marked = service.applyDetectedBreaks(commits, [
+      { symbol: 'typescript:A.b', reason: null },
+    ]);
+    expect(marked.map(({ isBreaking }) => isBreaking)).toEqual([true, true]);
+    expect(service.resolveNextVersion('1.2.3', marked, stainlessRules)).toBe('2.0.0');
+    expect(commits.map(({ isBreaking }) => isBreaking)).toEqual([false, false]);
+  });
+
   it.each([
     ['1.2.3', [commit('feat')], '1.3.0'],
     ['1.2.3', [commit('fix')], '1.2.4'],

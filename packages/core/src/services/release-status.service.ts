@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import { findTargetsNamingRepository } from '@stainlex/config';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
+  type IBreakingChangeAcknowledgement,
   type IReleaseConfig,
   type IVersionRules,
   releaseConfigFileName,
@@ -14,6 +16,8 @@ import {
 
 import { ReleaseRepositoryUrlException } from '../exceptions/release-repository-url.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
+import type { IReleaseBreakRange } from '../interfaces/i-release-break-range.js';
 import type { IReleaseStatusOutcome } from '../interfaces/i-release-status-outcome.js';
 import type { IReleaseStatusParts } from '../interfaces/i-release-status-parts.js';
 
@@ -41,6 +45,13 @@ const schemeUrlPattern =
  * - The commits are those from the tag of the manifest's version (`v` per `include-v-in-tag`) to
  *   `HEAD`. `HEAD` rather than `next` is a choice (UNCONFIRMED): the command reports on what is
  *   checked out, and the release PR's own branch is `next` (F38).
+ * - **Detected breaks (577-B).** The same breaks release mode bumps for: the surface at the manifest
+ *   version's tag against `HEAD`, read by the surface reader of the target whose `production_repo`
+ *   names the `origin` repository, with the config's ignore rules, through `IReleaseBreakFinder`. A
+ *   break marks the bump breaking (`VersionRulesService.applyDetectedBreaks`). When no target names the
+ *   repository, or the target has no surface reader, `Breaking/DetectionNotRun` (Warning) is raised
+ *   instead of a silent empty list; it is listed with the findings but is not an input of the maturity
+ *   position, which reads the lint pass and the release config alone.
  * - The root package only (`.`); a manifest naming other packages is read for `.` alone.
  * - The compare link's address is the `origin` remote's, as a web address; ports are dropped, which
  *   is UNCONFIRMED for a self-hosted forge on a non-default port.
@@ -64,7 +75,8 @@ export class ReleaseStatusService {
    *   (`releaseRepositoryUrl`).
    */
   async releaseStatus(request: IBuildRequest): Promise<IReleaseStatusOutcome> {
-    const lintOutcome = await this.parts.buildService.lint(request);
+    const lintRun = await this.parts.buildService.lintWithRunState(request);
+    const lintOutcome = lintRun.outcome;
     if (lintOutcome.error !== null) {
       throw lintOutcome.error;
     }
@@ -82,9 +94,17 @@ export class ReleaseStatusService {
             releaseTip,
             `${config.includeVInTag ? releaseTagPrefix : ''}${currentVersion}`,
           );
+    const maturityFindings = [...lintOutcome.diagnostics, ...collector.list()];
+    const breaks = await this.detectBreaks(lintRun, collector, {
+      repositoryPath,
+      baseRevision:
+        currentVersion === null
+          ? null
+          : `${config.includeVInTag ? releaseTagPrefix : ''}${currentVersion}`,
+    });
     const nextVersion = this.parts.versionRulesService.resolveNextVersion(
       currentVersion,
-      commits,
+      this.parts.versionRulesService.applyDetectedBreaks(commits, breaks),
       this.toVersionRules(config),
     );
     const diagnostics = [...lintOutcome.diagnostics, ...collector.list()];
@@ -103,10 +123,89 @@ export class ReleaseStatusService {
               sections: config.changelogSections,
               commits,
             }),
-      maturity: this.parts.maturityLadderService.placeOnLadder(diagnostics),
+      maturity: this.parts.maturityLadderService.placeOnLadder(maturityFindings),
       diagnostics,
       isFailing: failOnPolicyService.isFailing(diagnostics, request.failOn),
     };
+  }
+
+  /**
+   * Finds the breaks since the last release, as release mode does.
+   *
+   * @param lintRun - the lint pass's end state: the config's targets and ignore rules.
+   * @param collector - receives `Breaking/DetectionNotRun` (Warning) when detection could not run.
+   * @param range - the repository and the last release's tag, `null` before a first release.
+   * @returns the breaks; empty when detection did not run, with the finding raised.
+   * @throws RevisionNotFoundException, SurfaceExtractionException or GitCommandFailedException from
+   *   the finder, surfaced unchanged.
+   */
+  private async detectBreaks(
+    lintRun: IBuildWithRunState,
+    collector: DiagnosticCollector,
+    range: IReleaseBreakRange,
+  ): Promise<readonly IBreakingChangeAcknowledgement[]> {
+    const { repositoryPath, baseRevision } = range;
+    const repository = await this.readOriginRepository(repositoryPath);
+    const names =
+      repository === null ? [] : findTargetsNamingRepository(lintRun.targets, repository);
+    const [targetName] = names;
+    if (targetName === undefined || names.length > 1) {
+      const why =
+        repository === null
+          ? `the '${originRemote}' remote has no usable address`
+          : `exactly one target's production_repo must name ${repository}, and ${names.length === 0 ? 'none' : names.join(', ')} does`;
+      this.raiseDetectionNotRun(collector, null, `no target could be chosen: ${why}`);
+      return [];
+    }
+    const breaks = await this.parts.releaseBreakFinder.findBreaks({
+      repositoryPath,
+      baseRevision,
+      headRevision: releaseTip,
+      targetName,
+      suppressionRules: lintRun.suppressionRules,
+    });
+    if (breaks === null) {
+      this.raiseDetectionNotRun(collector, targetName, 'it has no surface reader');
+    }
+    return breaks ?? [];
+  }
+
+  /**
+   * Raises `Breaking/DetectionNotRun` (Warning): an undetected break is never reported as none (F41).
+   *
+   * @param collector - the run's collector.
+   * @param targetName - the target, or `null` when none could be chosen.
+   * @param reason - why detection could not run.
+   */
+  private raiseDetectionNotRun(
+    collector: DiagnosticCollector,
+    targetName: string | null,
+    reason: string,
+  ): void {
+    const subject = targetName === null ? '' : ` for the ${targetName} target`;
+    collector.add({
+      code: 'Breaking/DetectionNotRun',
+      severity: DiagnosticSeverity.warning,
+      message: `Breaking-change detection did not run${subject}: ${reason}, so the next version is not bumped for any break.`,
+      location: { spec: null, config: null, surface: null },
+      target: targetName,
+      fix: "Check the SDK's public API changes since the last release by hand, and release with a major version if one breaks.",
+    });
+  }
+
+  /**
+   * Reads `owner/repo` from the `origin` remote.
+   *
+   * @param repositoryPath - the repository's root.
+   * @returns the path of the remote's address, or `null` when there is no `origin` or its URL has no
+   *   usable form.
+   */
+  private async readOriginRepository(repositoryPath: string): Promise<string | null> {
+    const remoteUrl = await this.parts.gitRepositoryService.readRemoteUrl(
+      repositoryPath,
+      originRemote,
+    );
+    return remoteUrl === null ? null : (this.matchRemoteUrl(remoteUrl)?.[2] ?? null);
   }
 
   /**
@@ -173,14 +272,21 @@ export class ReleaseStatusService {
       repositoryPath,
       originRemote,
     );
-    const match =
-      remoteUrl === null
-        ? null
-        : (scpLikeUrlPattern.exec(remoteUrl) ?? schemeUrlPattern.exec(remoteUrl));
+    const match = remoteUrl === null ? null : this.matchRemoteUrl(remoteUrl);
     if (remoteUrl === null || match === null) {
       throw new ReleaseRepositoryUrlException(remoteUrl);
     }
     return `https://${match[1] ?? ''}/${match[2] ?? ''}`;
+  }
+
+  /**
+   * Matches a remote URL against the two forms git writes.
+   *
+   * @param remoteUrl - the remote's URL.
+   * @returns the match, whose groups 1 and 2 are the host and `owner/repo`, or `null`.
+   */
+  private matchRemoteUrl(remoteUrl: string): RegExpExecArray | null {
+    return scpLikeUrlPattern.exec(remoteUrl) ?? schemeUrlPattern.exec(remoteUrl);
   }
 
   /**

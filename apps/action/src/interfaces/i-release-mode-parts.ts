@@ -1,3 +1,4 @@
+import type { IReleaseBreakFinder } from '@stainlex/core';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type {
   ConventionalCommitService,
@@ -14,7 +15,6 @@ import type {
 
 import type { ActionInputService } from '../services/action-input.service.js';
 import type { ReleaseTargetService } from '../services/release-target.service.js';
-import type { IReleaseBreakFinder } from './i-release-break-finder.js';
 import type { IReleaseForgeHost } from './i-release-forge-host.js';
 
 /** What release mode runs: the action's inputs, the config, git, the forge and the release rules. */

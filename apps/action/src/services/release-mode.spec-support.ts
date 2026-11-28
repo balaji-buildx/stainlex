@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { IReleaseBreakScope } from '@stainlex/core';
 import type { IBreakingChangeAcknowledgement } from '@stainlex/release';
 import { GithubGitHost } from '@stainlex/repo';
 
@@ -15,7 +16,6 @@ import { createReleaseModeParts } from '../action.module.js';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { apiUrlVariable, repositoryVariable } from '../constants/sync-mode.constant.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
-import type { IReleaseBreakScope } from '../interfaces/i-release-break-scope.js';
 import type { IReleaseEvent } from '../interfaces/i-release-event.js';
 import { ActionInputService } from './action-input.service.js';
 import { ReleaseModeService } from './release-mode.service.js';
