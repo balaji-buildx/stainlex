@@ -9,8 +9,13 @@ import {
 } from '../constants/parity-runner.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
+import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IParityDifference } from '../interfaces/i-parity-difference.js';
+import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import type { IWireRecording } from '../interfaces/i-wire-recording.js';
+import { toCheckOutcome } from './parity-comparison.js';
+import type { WireComparisonService } from './wire-comparison.service.js';
 
 /**
  * Keeps the end of a command's output, on one line.
@@ -111,24 +116,58 @@ export function listRunDifferences(
       return [];
     }
     const failingTests = listFailingTests(suite.testRunner, outcome.output);
-    if (failingTests.length > 0) {
-      return failingTests
-        .filter((test) => !failingOnBaseline.includes(test))
-        .map((test) => ({
-          check: ParityCheckKind.compiledTests,
-          subject: test,
-          detail: 'the baseline test fails against the new SDK on the mock',
-        }));
+    const regressions = failingTests
+      .filter((test) => !failingOnBaseline.includes(test))
+      .map((test) => ({
+        check: ParityCheckKind.compiledTests,
+        subject: test,
+        detail: 'the baseline test fails against the new SDK on the mock',
+      }));
+    const hasBrokenPackage = goStartUpFailureMarkers.some((marker) =>
+      outcome.output.includes(marker),
+    );
+    if (failingTests.length > 0 && !hasBrokenPackage) {
+      return regressions;
     }
     const command = suite.wireCommands[index]?.command ?? 'a suite command';
+    const naming =
+      failingTests.length === 0 ? 'naming no failing test' : 'beside its failing tests';
     return [
+      ...regressions,
       {
         check: ParityCheckKind.compiledTests,
         subject: 'the baseline tests',
-        detail: `${command} exited ${String(outcome.exitCode)} against the new SDK with no failing test named: ${toOutputTail(outcome.output)}`,
+        detail: `${command} ${summariseRunFailure(suite.testRunner, outcome)} against the new SDK, ${naming}`,
       },
     ];
   });
+}
+
+/**
+ * Summarises how a suite command failed, in words that are the same on every run and machine: the
+ * exit code with pytest's meaning or Go's package marker, never the output itself, which carries
+ * timings and scratch paths (P3).
+ *
+ * @param testRunner - the runner the command ran.
+ * @param outcome - how it ended, not with exit code `0`.
+ * @returns for example `exited 1 with a package [build failed]` or `exited 2 (interrupted)`.
+ */
+export function summariseRunFailure(
+  testRunner: ParityTestRunner,
+  outcome: IChildProcessOutcome,
+): string {
+  if (outcome.exitCode === null) {
+    return `was ended by ${outcome.signal ?? 'a signal'}`;
+  }
+  const exited = `exited ${String(outcome.exitCode)}`;
+  if (testRunner === ParityTestRunner.pytest) {
+    const meaning = pytestStartUpExitCodes[outcome.exitCode];
+    return meaning === undefined ? exited : `${exited} (${meaning})`;
+  }
+  const markers = goStartUpFailureMarkers.filter((marker) => outcome.output.includes(marker));
+  return markers.length === 0
+    ? exited
+    : `${exited} with a package ${markers.join(' and a package ')}`;
 }
 
 /**
@@ -149,4 +188,63 @@ export function listFailingOnBoth(
     outcomes.flatMap(({ output }) => listFailingTests(suite.testRunner, output));
   const baselineFailing = new Set(listAll(baselineOutcomes));
   return [...new Set(listAll(headOutcomes))].filter((test) => baselineFailing.has(test));
+}
+
+/**
+ * Refuses a baseline suite run that never reached its tests (task 630's follow-up 2).
+ *
+ * @param suite - the target's suite.
+ * @param recording - the baseline SDK's run.
+ * @throws WireRecordingUnavailableException with the runner's real reason.
+ */
+function assertSuiteStarted(suite: IParitySuite, recording: IWireRecording): void {
+  recording.outcomes.forEach((outcome, index) => {
+    const reason = describeStartUpFailure(suite.testRunner, outcome);
+    if (reason !== null) {
+      const command = suite.wireCommands[index]?.command ?? 'a suite command';
+      throw new WireRecordingUnavailableException(`${command} on the baseline SDK`, reason);
+    }
+  });
+}
+
+/**
+ * Reads the two recordings into check 1's run differences and check 3's wire differences.
+ *
+ * @param wireComparisonService - check 3's comparison.
+ * @param idempotencyHeader - the config's idempotency header, or `null`.
+ * @param suite - the target's suite, whose output the runs printed.
+ * @param recordings - the baseline SDK's run, then the new SDK's.
+ * @returns the two checks' outcomes and differences, and the tests failing on both SDKs.
+ * @throws WireRecordingUnavailableException when the baseline's suite did not reach its tests, or
+ *   the recorder did not return one recording per tree.
+ */
+export function compareSuiteRecordings(
+  wireComparisonService: WireComparisonService,
+  idempotencyHeader: string | null,
+  suite: IParitySuite,
+  recordings: readonly IWireRecording[],
+): Omit<IParityComparison, 'checkedFiles'> {
+  const [baseline, head] = recordings;
+  if (baseline === undefined || head === undefined) {
+    throw new WireRecordingUnavailableException(
+      'the wire recorder',
+      `it returned ${String(recordings.length)} recordings for 2 trees`,
+    );
+  }
+  assertSuiteStarted(suite, baseline);
+  const failingOnBaseline = listFailingOnBoth(suite, baseline.outcomes, head.outcomes);
+  const runDifferences = listRunDifferences(suite, head.outcomes, failingOnBaseline);
+  const wireDifferences = wireComparisonService.compare({
+    baseline: baseline.requests,
+    head: head.requests,
+    idempotencyHeader,
+  });
+  return {
+    checks: [
+      toCheckOutcome(ParityCheckKind.compiledTests, runDifferences),
+      toCheckOutcome(ParityCheckKind.wire, wireDifferences),
+    ],
+    differences: [...runDifferences, ...wireDifferences],
+    failingOnBaseline,
+  };
 }

@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { parityCheckNumbers } from '../constants/adoption-drift.constant.js';
-import type { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
+import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityCheckStatus } from '../enums/parity-check-status.enum.js';
 import type { IParityCheckOutcome } from '../interfaces/i-parity-check-outcome.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
@@ -102,4 +102,30 @@ export function hasParity(comparison: IParityComparison): boolean {
 export async function writeParityResult(path: string, result: IParityResult): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+}
+
+/**
+ * Builds checks 1 and 3 for a new SDK whose package cannot be pinned to its suite run (its import
+ * guard failed): check 1's finding, since the baseline's tests cannot run against it, and check 3
+ * not run. A head failure is never raised (output parity §7 note).
+ *
+ * @param failure - why, in words with no path or timing.
+ * @returns the two checks' outcomes and one difference.
+ */
+export function toUnpinnedHeadComparison(failure: string): Omit<IParityComparison, 'checkedFiles'> {
+  const differences: IParityDifference[] = [
+    {
+      check: ParityCheckKind.compiledTests,
+      subject: "the new SDK's package",
+      detail: `the baseline's tests cannot run against it: ${failure}`,
+    },
+  ];
+  return {
+    checks: [
+      toCheckOutcome(ParityCheckKind.compiledTests, differences),
+      toNotRunOutcome(ParityCheckKind.wire, "the new SDK's package cannot be pinned to its run"),
+    ],
+    differences,
+    failingOnBaseline: [],
+  };
 }

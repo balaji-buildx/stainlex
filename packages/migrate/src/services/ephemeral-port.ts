@@ -10,8 +10,10 @@ import { WireRecordingUnavailableException } from '../exceptions/wire-recording-
  * @throws WireRecordingUnavailableException when the system gives no TCP address.
  * @remarks
  * The port is free when this returns, and another process could take it before the mock binds it.
- * The mock server's adapter refuses a port already in use and retries once, so that race fails
- * loudly, never by recording another server.
+ * The mock server's adapter refuses a port that already accepts connections before it starts Prism
+ * (`MockServerStartException`), and accepts a start only once Prism itself answers, so that race
+ * fails loudly, never by recording another server. Its one retry is for a failed start, not for a
+ * port in use.
  */
 export async function reserveEphemeralPort(): Promise<number> {
   const server = createServer();

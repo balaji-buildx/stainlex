@@ -1,4 +1,4 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join, relative } from 'node:path';
 
 import { ToolchainKind } from '@stainlex/writer-kit';
@@ -13,6 +13,7 @@ import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import type { IParityTreeEnvironment } from '../interfaces/i-parity-tree-environment.js';
 import type { IPythonImportRoot } from '../interfaces/i-python-import-root.js';
 
 /** The parts the tree isolation runs its import guard with. */
@@ -56,10 +57,9 @@ async function listPythonPackages(directory: string): Promise<string[]> {
  * pinned baseline), else the tree itself (a flat layout).
  *
  * @param directory - the tree.
- * @returns the import root and its packages.
- * @throws WireRecordingUnavailableException when the tree holds no package to import.
+ * @returns the import root and its packages, or `null` when the tree holds no package to import.
  */
-export async function findPythonImportRoot(directory: string): Promise<IPythonImportRoot> {
+export async function findPythonImportRoot(directory: string): Promise<IPythonImportRoot | null> {
   const sourceDirectory = join(directory, pythonSourceDirectory);
   const sourcePackages = (await isDirectory(sourceDirectory))
     ? await listPythonPackages(sourceDirectory)
@@ -68,43 +68,57 @@ export async function findPythonImportRoot(directory: string): Promise<IPythonIm
     return { importRoot: sourceDirectory, packages: sourcePackages };
   }
   const packages = await listPythonPackages(directory);
-  if (packages.length === 0) {
-    throw new WireRecordingUnavailableException(
-      'python',
-      `no Python package was found under ${pythonSourceDirectory}/ or at the root of ${directory}, so its suite cannot be pinned to it`,
-    );
-  }
-  return { importRoot: directory, packages };
+  return packages.length === 0 ? null : { importRoot: directory, packages };
 }
 
 /**
- * Says whether a path lies inside a directory.
+ * Says whether a file lies inside a directory, both read through `realpath`, so a short (8.3) name
+ * on one side and a long one on the other never decide it.
  *
- * @param directory - the directory.
- * @param path - the path.
+ * @param directory - the directory, which exists.
+ * @param file - the file, which may not exist; then it is compared as printed.
  * @returns `true` when it is the directory or below it.
  */
-function isInside(directory: string, path: string): boolean {
-  const fromDirectory = relative(directory, path);
+async function isInside(directory: string, file: string): Promise<boolean> {
+  const [realDirectory, realFile] = await Promise.all([
+    realpath(directory),
+    realpath(file).catch(() => file),
+  ]);
+  const fromDirectory = relative(realDirectory, realFile);
   return !fromDirectory.startsWith('..') && !isAbsolute(fromDirectory);
 }
 
 /**
- * Runs the import guard in a tree and refuses a package that resolves anywhere else.
+ * Reads the guard's `<package>=<file>` lines into the file of each package.
+ *
+ * @param stdout - what the guard printed.
+ * @param packages - the packages it imported.
+ * @returns each package's file, or `''` for one it printed no line for.
+ */
+function readGuardFiles(stdout: string, packages: readonly string[]): string[] {
+  const lines = stdout.split('\n').map((line) => line.trim());
+  return packages.map((name) => {
+    const prefix = `${name}=`;
+    return lines.find((line) => line.startsWith(prefix))?.slice(prefix.length) ?? '';
+  });
+}
+
+/**
+ * Runs the import guard in a tree and checks every package resolves inside it.
  *
  * @param parts - the runner, the toolchain and the limits.
  * @param directory - the tree.
  * @param root - its import root and packages.
  * @param environment - the variables the suite will run with.
- * @throws WireRecordingUnavailableException when the guard cannot run, a package cannot be
- *   imported, or one is imported from outside the tree.
+ * @returns the guard's verdict: no failure, or why and what it saw.
+ * @throws WireRecordingUnavailableException when the guard cannot start or runs past its limit.
  */
 async function guardPythonImports(
   parts: IsolationParts,
   directory: string,
   root: IPythonImportRoot,
   environment: Readonly<Record<string, string>>,
-): Promise<void> {
+): Promise<IParityTreeEnvironment> {
   const outcome = await parts.processRunner.run({
     command: parts.toolchain.resolve(ToolchainKind.python),
     args: ['-c', pythonImportGuardScript, ...root.packages],
@@ -114,20 +128,28 @@ async function guardPythonImports(
     outputLimitChars: parts.limits.outputLimitChars,
     isEnvironmentIsolated: false,
   });
-  if (outcome.spawnError !== null || outcome.timedOut || outcome.exitCode !== 0) {
-    const reason = outcome.spawnError ?? `its import guard failed: ${outcome.output.trim()}`;
-    throw new WireRecordingUnavailableException('python', reason);
+  if (outcome.spawnError !== null || outcome.timedOut) {
+    throw new WireRecordingUnavailableException(
+      'python',
+      outcome.spawnError ?? 'its import guard ran past its time limit',
+    );
   }
-  const files = outcome.stdout.split('\n').map((line) => line.trim());
-  root.packages.forEach((name, index) => {
-    const file = files[index] ?? '';
-    if (!isInside(directory, file)) {
-      throw new WireRecordingUnavailableException(
-        'python',
-        `the suite would import ${name} from ${file}, outside the SDK tree ${directory}`,
-      );
-    }
-  });
+  if (outcome.exitCode !== 0) {
+    const failure = `its import guard exited ${String(outcome.exitCode)}`;
+    return { environment, failure, evidence: outcome.output.trim() };
+  }
+  const files = readGuardFiles(outcome.stdout, root.packages);
+  const insides = await Promise.all(files.map((file) => isInside(directory, file)));
+  const outside = insides.indexOf(false);
+  if (outside === -1) {
+    return { environment, failure: null, evidence: '' };
+  }
+  const name = root.packages[outside] ?? '';
+  return {
+    environment,
+    failure: `the suite would import ${name} from outside the SDK tree`,
+    evidence: `${name} resolves to ${files[outside] ?? ''}, outside ${directory}`,
+  };
 }
 
 /**
@@ -138,23 +160,34 @@ async function guardPythonImports(
  * @param parts - the runner, the toolchain, the limits and the caller's own `PYTHONPATH`.
  * @param suite - the target's suite, whose runner and variables the guard runs with.
  * @param directory - the tree.
- * @returns the variables only this tree's run gets.
- * @throws WireRecordingUnavailableException when a Python tree's package cannot be pinned to it: a
- *   start-up failure, never a pass.
+ * @returns the variables only this tree's run gets, or why its SDK cannot be pinned to the run. The
+ *   caller decides: a baseline that cannot be pinned is a start-up failure, a head one check 1's
+ *   finding.
+ * @throws WireRecordingUnavailableException when the guard cannot start or runs past its limit.
  */
 export async function resolveTreeEnvironment(
   parts: IsolationParts,
   suite: IParitySuite,
   directory: string,
-): Promise<Readonly<Record<string, string>>> {
+): Promise<IParityTreeEnvironment> {
   if (suite.testRunner === ParityTestRunner.goTest) {
-    return {};
+    return { environment: {}, failure: null, evidence: '' };
   }
   const root = await findPythonImportRoot(directory);
+  if (root === null) {
+    return {
+      environment: {},
+      failure: `no Python package was found under ${pythonSourceDirectory}/ or at the tree's root`,
+      evidence: directory,
+    };
+  }
   const inherited = parts.inheritedPythonPath ?? '';
   const pythonPath =
     inherited === '' ? root.importRoot : `${root.importRoot}${delimiter}${inherited}`;
   const environment = { [pythonPathVariable]: pythonPath };
-  await guardPythonImports(parts, directory, root, { ...suite.environment, ...environment });
-  return environment;
+  const verdict = await guardPythonImports(parts, directory, root, {
+    ...suite.environment,
+    ...environment,
+  });
+  return { ...verdict, environment };
 }

@@ -83,8 +83,9 @@ export const pythonNonSdkPackages: readonly string[] = ['tests'];
 
 /**
  * The import guard run before each Python suite run: imports each named package under the run's own
- * variables and prints the file it came from, one per line, so a package imported from outside the
+ * variables and prints `<package>=<file>` per package, so a line a package prints on import never
+ * shifts the mapping, and a package imported from outside the
  * tree (an installed copy) is caught before it can make two trees look alike.
  */
 export const pythonImportGuardScript =
-  'import importlib, sys; [print(importlib.import_module(name).__file__) for name in sys.argv[1:]]';
+  "import importlib, sys; [print(name + '=' + importlib.import_module(name).__file__) for name in sys.argv[1:]]";

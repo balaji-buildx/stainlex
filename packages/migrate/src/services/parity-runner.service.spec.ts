@@ -71,6 +71,55 @@ const goClient = `${goClientHead}
 func (c *Client) Delete() error { return c.send("DELETE", "/v1/records/1") }
 `;
 
+/**
+ * A new SDK with the baseline's surface that behaves differently: `Create` sends `[]` where the
+ * baseline sends `{}` (the same length, so `content-length` agrees), and `Delete` sends the same
+ * request but then fails.
+ */
+const goClientChanged = `package sdk
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+)
+
+// Client sends requests to BaseURL.
+type Client struct{ BaseURL string }
+
+func (c *Client) send(method string, path string, body string) error {
+	req, err := http.NewRequest(method, c.BaseURL+path, strings.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	return res.Body.Close()
+}
+
+// Create creates a record.
+func (c *Client) Create() error { return c.send("POST", "/v1/records", "[]") }
+
+// Delete deletes a record.
+func (c *Client) Delete() error {
+	if err := c.send("DELETE", "/v1/records/1", "{}"); err != nil {
+		return err
+	}
+	return errors.New("the new SDK rejects deletes")
+}
+`;
+
+/** A new SDK whose `Create` ends the test process, so its run fails naming no failing test. */
+const goClientExiting = goClient
+  .replace('"net/http"', '"net/http"\n\t"os"')
+  .replace(
+    'func (c *Client) Create() error { return c.send("POST", "/v1/records") }',
+    'func (c *Client) Create() error {\n\tif c != nil {\n\t\tos.Exit(3)\n\t}\n\treturn c.send("POST", "/v1/records")\n}',
+  );
+
 /** A test file's opening: the client pointed at the mock's origin. */
 const goTestHead = `package sdk
 
@@ -410,7 +459,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     parityTestTimeoutMs,
   );
 
-  it('raises a Python suite whose package resolves outside its tree', async () => {
+  it('raises a baseline whose Python package resolves outside its tree', async () => {
     const installed = join(root, 'site-packages');
     const request = createPythonRequest('installed');
 
@@ -420,9 +469,89 @@ describe('ParityRunnerService (M7 task 631)', () => {
 
     expect(failure).toBeInstanceOf(WireRecordingUnavailableException);
     expect(String(failure)).toContain(
-      `The wire recording could not run python: the suite would import acme from ${join(installed, 'acme', '__init__.py')}, outside the SDK tree `,
+      `The wire recording could not run python on the baseline SDK: the suite would import acme from outside the SDK tree: acme resolves to ${join(installed, 'acme', '__init__.py')}, outside `,
     );
   });
+
+  it("reports a head whose Python package resolves outside its tree as check 1's finding", async () => {
+    const request = createPythonRequest('installed-head');
+    const runner = new ScriptedPythonProcessRunner(
+      join(root, 'site-packages'),
+      request.baselineDirectory,
+    );
+
+    expect(await createPythonService(runner).check(request)).toEqual([
+      {
+        check: ParityCheckKind.compiledTests,
+        subject: "the new SDK's package",
+        detail:
+          "the baseline's tests cannot run against it: the suite would import acme from outside the SDK tree",
+      },
+    ]);
+    expect(runner.requests.some(({ args }) => args.includes('pytest'))).toBe(false);
+  });
+
+  it(
+    'reports exactly one wire difference for a head that sends another body behind the same surface',
+    async () => {
+      const repositoryPath = writeTree('changed-repository', goBaseline);
+      commitRepository(repositoryPath, 'v1.0.0');
+      const headDirectory = writeTree('changed-head', {
+        ...goBaseline,
+        'client.go': goClientChanged,
+      });
+      const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
+      const request = createFixtureRequest('changed', repositoryPath, headDirectory);
+
+      const result = await service.run(request);
+
+      expect(result.checks).toEqual([
+        { check: ParityCheckKind.compiledTests, status: ParityCheckStatus.failed, reason: null },
+        { check: ParityCheckKind.surface, status: ParityCheckStatus.passed, reason: null },
+        { check: ParityCheckKind.wire, status: ParityCheckStatus.failed, reason: null },
+      ]);
+      expect(result.differences).toEqual([
+        {
+          check: ParityCheckKind.compiledTests,
+          subject: 'TestDelete',
+          detail: 'the baseline test fails against the new SDK on the mock',
+        },
+        {
+          check: ParityCheckKind.wire,
+          subject: 'POST /v1/records',
+          detail: 'the body is {} from the baseline SDK and [] from the new SDK',
+        },
+      ]);
+      expect(result.failingOnBaseline).toEqual([]);
+    },
+    parityTestTimeoutMs,
+  );
+
+  it(
+    'writes byte-identical parity-result.json for two runs of a head that fails naming no test',
+    async () => {
+      const repositoryPath = writeTree('exiting-repository', goBaseline);
+      commitRepository(repositoryPath, 'v1.0.0');
+      const headDirectory = writeTree('exiting-head', {
+        ...goBaseline,
+        'client.go': goClientExiting,
+      });
+      const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
+      const first = createFixtureRequest('exiting', repositoryPath, headDirectory);
+      const second = { ...first, resultPath: join(root, 'exiting-again', 'parity-result.json') };
+
+      const result = await service.run(first);
+      await service.run(second);
+
+      expect(result.differences[0]).toEqual({
+        check: ParityCheckKind.compiledTests,
+        subject: 'the baseline tests',
+        detail: 'go exited 1 against the new SDK, naming no failing test',
+      });
+      expect(readFileSync(second.resultPath, 'utf8')).toBe(readFileSync(first.resultPath, 'utf8'));
+    },
+    parityTestTimeoutMs,
+  );
 
   it(
     'lists a test failing on both SDKs as failingOnBaseline, not a difference',

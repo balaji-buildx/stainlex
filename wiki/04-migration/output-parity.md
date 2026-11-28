@@ -208,6 +208,19 @@ once per difference, from any check, and writes `parity-result.json`. It also im
 - **No fixed ports.** The mock and the proxy each take a free ephemeral port, so two runs never
   collide. The tests learn the proxy's real origin from `TEST_API_BASE_URL`.
 
+**Fix round 2 (review, same date).**
+
+- **An import guard failure on the new SDK's tree is check 1's finding.** It is not raised. A
+  baseline guard failure still stops the run, and its message names the baseline tree.
+- **A run that fails naming no test is summarised, never quoted.** The summary gives the exit code
+  with pytest's meaning, or Go's `[build failed]` or `[setup failed]` marker. Output carries timings
+  and scratch paths, so the same run always writes the same `parity-result.json`.
+- **Deferred: naming the responsible key or extension in each diagnostic.** This section asks for
+  it, but the runner has no SDK model, so it cannot trace a symbol back to the key or extension that
+  produced it. Each `Parity/PublicSurfaceChanged` therefore names the check, the subject and the
+  difference only. The attribution is owned by the M7 fix rounds, tasks 636–639, which resolve each
+  failing row against its config.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

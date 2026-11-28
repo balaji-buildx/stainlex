@@ -190,8 +190,12 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
   /**
    * @param importRoot - where the guard says every package was imported from, or `null` for the
    *   run's own tree's `src`, as a correctly pinned run reports.
+   * @param pinnedTree - a tree whose guard always reports its own `src`, or `null` for none.
    */
-  constructor(private readonly importRoot: string | null) {}
+  constructor(
+    private readonly importRoot: string | null,
+    private readonly pinnedTree: string | null = null,
+  ) {}
 
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
     this.requests.push(request);
@@ -222,10 +226,11 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
     if (guardIndex === -1) {
       return cleanPyrightReport;
     }
-    const root = this.importRoot ?? join(request.cwd, 'src');
+    const ownRoot = join(request.cwd, 'src');
+    const root = request.cwd === this.pinnedTree ? ownRoot : (this.importRoot ?? ownRoot);
     return request.args
       .slice(guardIndex + 2)
-      .map((name) => join(root, name, '__init__.py'))
+      .map((name) => `${name}=${join(root, name, '__init__.py')}`)
       .join('\n');
   }
 }

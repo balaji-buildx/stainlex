@@ -26,7 +26,6 @@ import type { IParityFixtureRequest } from '../interfaces/i-parity-fixture-reque
 import type { IParityResult } from '../interfaces/i-parity-result.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
-import type { IWireRecording } from '../interfaces/i-wire-recording.js';
 import type { IParityCheck } from '../ports/parity-check.port.js';
 import {
   hasParity,
@@ -34,18 +33,12 @@ import {
   toCheckOutcome,
   toNotRunDifferences,
   toNotRunOutcome,
+  toUnpinnedHeadComparison,
   writeParityResult,
 } from './parity-comparison.js';
-import {
-  describeStartUpFailure,
-  listFailingOnBoth,
-  listRunDifferences,
-} from './parity-suite-outcome.js';
+import { compareSuiteRecordings } from './parity-suite-outcome.js';
 import { runInSuiteTree } from './parity-suite-tree.js';
 import { resolveTreeEnvironment } from './parity-tree-environment.js';
-
-/** What stands in for a recording the recorder did not return, which never happens for two trees. */
-const missingRecording: IWireRecording = { requests: [], outcomes: [] };
 
 /** The three checks, in order. */
 const allChecks: readonly ParityCheckKind[] = [
@@ -353,57 +346,55 @@ export class ParityRunnerService implements IParityCheck {
     suite: IParitySuite,
     files: readonly IScratchFile[],
   ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
-    const recordings = await runInSuiteTree(
-      request.headDirectory,
-      reader.baselineTests,
-      files,
-      async (tree) =>
-        this.parts.wireRecordingService.record({
-          specPath: request.specPath,
-          trees: await Promise.all(
-            [request.baselineDirectory, tree].map(async (directory) => ({
-              directory,
-              environment: await resolveTreeEnvironment(this.parts, suite, directory),
-            })),
-          ),
-          commands: suite.wireCommands,
-          environment: suite.environment,
-        }),
+    return runInSuiteTree(request.headDirectory, reader.baselineTests, files, (tree) =>
+      this.runInTrees(request, suite, tree),
     );
-    const [baseline = missingRecording, head = missingRecording] = recordings;
-    this.assertSuiteStarted(suite, baseline);
-    const failingOnBaseline = listFailingOnBoth(suite, baseline.outcomes, head.outcomes);
-    const runDifferences = listRunDifferences(suite, head.outcomes, failingOnBaseline);
-    const wireDifferences = this.parts.wireComparisonService.compare({
-      baseline: baseline.requests,
-      head: head.requests,
-      idempotencyHeader: request.idempotencyHeader,
-    });
-    return {
-      checks: [
-        toCheckOutcome(ParityCheckKind.compiledTests, runDifferences),
-        toCheckOutcome(ParityCheckKind.wire, wireDifferences),
-      ],
-      differences: [...runDifferences, ...wireDifferences],
-      failingOnBaseline,
-    };
   }
 
   /**
-   * Refuses a baseline suite run that never reached its tests (task 630's follow-up 2).
+   * Pins each tree's SDK to its own run, records the suite in both and compares the recordings.
    *
-   * @param suite - the target's suite.
-   * @param recording - the baseline SDK's run.
-   * @throws WireRecordingUnavailableException with the runner's real reason.
+   * @param request - the baseline tree, the spec and the idempotency header.
+   * @param suite - the target's suite commands.
+   * @param headTree - the scratch copy of the new SDK with the baseline's tests laid over it.
+   * @returns the two checks' outcomes and differences; when the new SDK's package cannot be pinned
+   *   to its run, that as check 1's finding and check 3 not run.
+   * @throws WireRecordingUnavailableException when the baseline's SDK cannot be pinned to its run,
+   *   or its suite does not reach its tests.
    */
-  private assertSuiteStarted(suite: IParitySuite, recording: IWireRecording): void {
-    recording.outcomes.forEach((outcome, index) => {
-      const reason = describeStartUpFailure(suite.testRunner, outcome);
-      if (reason !== null) {
-        const command = suite.wireCommands[index]?.command ?? 'a suite command';
-        throw new WireRecordingUnavailableException(`${command} on the baseline SDK`, reason);
-      }
+  private async runInTrees(
+    request: IParityCheckRequest,
+    suite: IParitySuite,
+    headTree: string,
+  ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
+    const [baselineEnvironment, headEnvironment] = await Promise.all([
+      resolveTreeEnvironment(this.parts, suite, request.baselineDirectory),
+      resolveTreeEnvironment(this.parts, suite, headTree),
+    ]);
+    if (baselineEnvironment.failure !== null) {
+      throw new WireRecordingUnavailableException(
+        'python on the baseline SDK',
+        `${baselineEnvironment.failure}: ${baselineEnvironment.evidence}`,
+      );
+    }
+    if (headEnvironment.failure !== null) {
+      return toUnpinnedHeadComparison(headEnvironment.failure);
+    }
+    const recordings = await this.parts.wireRecordingService.record({
+      specPath: request.specPath,
+      trees: [
+        { directory: request.baselineDirectory, environment: baselineEnvironment.environment },
+        { directory: headTree, environment: headEnvironment.environment },
+      ],
+      commands: suite.wireCommands,
+      environment: suite.environment,
     });
+    return compareSuiteRecordings(
+      this.parts.wireComparisonService,
+      request.idempotencyHeader,
+      suite,
+      recordings,
+    );
   }
 
   /**
