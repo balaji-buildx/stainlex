@@ -187,9 +187,25 @@ describe('AdoptionReportService', () => {
     expect(row?.detail).toContain('publish-pypi.yml');
   });
 
+  it('keeps H5 verified when a workflow is added after adoption', () => {
+    const request = withPublishWorkflows(
+      ['publish-npm.yml'],
+      ['publish-npm.yml', 'publish-docs.yml'],
+    );
+    expect(service.build(request).hostedServices[4]?.status).toBe(HostedServiceStatus.verified);
+  });
+
+  it('lists several missing publish workflows in sorted order', () => {
+    const request = withPublishWorkflows(['publish-pypi.yml', 'publish-npm.yml'], ['ci.yml']);
+    const row = service.build(request).hostedServices[4];
+    expect(row?.status).toBe(HostedServiceStatus.failed);
+    expect(row?.detail).toContain('publish-npm.yml, publish-pypi.yml');
+  });
+
   it('leaves H5 manual when nothing was compared', () => {
     const unread = service.build(withPublishWorkflows(['publish-npm.yml'], undefined));
     expect(unread.hostedServices[4]?.status).toBe(HostedServiceStatus.manual);
+    expect(unread.hostedServices[4]?.detail).toContain('UNCONFIRMED');
     const none = service.build(withPublishWorkflows([], ['ci.yml']));
     expect(none.hostedServices[4]?.status).toBe(HostedServiceStatus.manual);
     expect(none.hostedServices[4]?.detail).toContain('UNCONFIRMED');

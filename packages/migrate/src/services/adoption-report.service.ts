@@ -239,7 +239,7 @@ export class AdoptionReportService {
     if (after === undefined) {
       return {
         ...row,
-        detail: `${row.detail} The workflow names after adoption were not read, so nothing was compared.`,
+        detail: `${row.detail} UNCONFIRMED: the workflow names after adoption were not read, so nothing was compared.`,
       };
     }
     if (before.length === 0) {
