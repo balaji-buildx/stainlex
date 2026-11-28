@@ -1,0 +1,13 @@
+{
+  "isaacus": [
+    "resources/embeddings.py embeddingsresource.create#1 pinned only: dimensions: A whole number greater than or equal to 1.",
+    "resources/embeddings.py embeddingsresource.create#1 written only: dimensions: The number of dimensions the embeddings should have, not exceeding the maximum",
+    "resources/embeddings.py asyncembeddingsresource.create#1 pinned only: dimensions: A whole number greater than or equal to 1.",
+    "resources/embeddings.py asyncembeddingsresource.create#1 written only: dimensions: The number of dimensions the embeddings should have, not exceeding the maximum",
+    "resources/rerankings.py rerankingsresource.create#1 pinned only: top_n: A whole number greater than or equal to 1.",
+    "resources/rerankings.py rerankingsresource.create#1 written only: top_n: The number of highest scoring results to return.",
+    "resources/rerankings.py asyncrerankingsresource.create#1 pinned only: top_n: A whole number greater than or equal to 1.",
+    "resources/rerankings.py asyncrerankingsresource.create#1 written only: top_n: The number of highest scoring results to return."
+  ],
+  "onebusaway": []
+}

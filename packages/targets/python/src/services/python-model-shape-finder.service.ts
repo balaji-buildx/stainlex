@@ -14,10 +14,14 @@ import {
 import { findResponseModuleTypeName } from '../constants/method-responses.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IModuleClashContext } from '../interfaces/i-module-clash-context.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import type { ITypesModuleOwner } from '../interfaces/i-types-module-owner.js';
 import type { ModelFileService } from './model-file.service.js';
+
+/** The catalogued code of two Python types of one name (`diagnostics-catalogue.md`, Warning). */
+const duplicateDeclarationCode = 'Python/DuplicateDeclaration';
 
 /**
  * Finds the declared models the Python writer does not write, and raises `Python/NameNotAllowed` for
@@ -59,20 +63,14 @@ export class PythonModelShapeFinder {
    */
   findShapes(model: ISdkModel): IUnwritableShape[] {
     const modelsByName = this.modelFileService.mapModelsByName(model);
-    const models = this.typesFileParts.pythonLayoutService.listWrittenModels(model);
-    const responseModuleNames = this.listResponseModuleNames(model);
-    const paramsModulePaths = this.listParamsModulePaths(model);
+    const context = this.toModuleClashContext(model);
+    const { models } = context;
     const modelShapes = models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
         description: `model ${definition.name}`,
         specPointer: definition.specPointer,
         configKeyPath: null,
       };
-      const firstIndex = models.findIndex(
-        ({ name }) =>
-          this.typesFileParts.pythonNamingService.toModuleName(name, model.casing) ===
-          this.typesFileParts.pythonNamingService.toModuleName(definition.name, model.casing),
-      );
       const reasons = this.findUnwritableReasons(definition, modelsByName, model.casing);
       const nameNote = this.typesFileParts.pythonNamingService.findNameNote(definition.name, null);
       return [
@@ -82,15 +80,9 @@ export class PythonModelShapeFinder {
           : [
               toNotYetWrittenShape(subject, 'a Python keyword, whose renaming rule is UNCONFIRMED'),
             ]),
-        ...(firstIndex === index
-          ? []
-          : [toNotYetWrittenShape(subject, 'a module name another model has')]),
-        ...(this.isTakenByResponse(definition, responseModuleNames, model.casing)
-          ? [toNotYetWrittenShape(subject, 'a module name a method response has')]
-          : []),
-        ...(this.isTakenByMethodParams(definition, paramsModulePaths, model.casing)
-          ? [toNotYetWrittenShape(subject, "a module name a method's params has")]
-          : []),
+        ...this.findModuleClashes(definition, index, context).map((clash) =>
+          toNotYetWrittenShape(subject, `${clash} (${duplicateDeclarationCode})`),
+        ),
       ];
     });
     return [...modelShapes, ...this.findTypesPackageShapes(model, models)];
@@ -302,6 +294,73 @@ export class PythonModelShapeFinder {
       }
     });
     return [...new Set(reasons)];
+  }
+
+  /**
+   * Lists the `Python/DuplicateDeclaration` Warnings (diagnostics catalogue: "Two Python types have
+   * the same name") of the written models: one beside each module-clash refusal
+   * (`findModuleClashes`, task 432-C), whose reason names the code too. Core reports a Warning only
+   * for a target with no refused shape (`TargetBuildService.reportUnwritableShapes`), so the refusal's
+   * reason is what a user sees.
+   *
+   * @param model - the SDK model.
+   * @returns the Warnings, in model order.
+   */
+  listDuplicateDeclarationWarnings(model: ISdkModel): ITargetWarning[] {
+    const context = this.toModuleClashContext(model);
+    return context.models.flatMap((definition, index) =>
+      this.findModuleClashes(definition, index, context).map((clash) => ({
+        code: duplicateDeclarationCode,
+        specPointer: definition.specPointer,
+        description: `model ${definition.name}: ${clash}, so the model is not written`,
+      })),
+    );
+  }
+
+  /** What a model's module is checked against for a clash. */
+  private toModuleClashContext(model: ISdkModel): IModuleClashContext {
+    return {
+      models: this.typesFileParts.pythonLayoutService.listWrittenModels(model),
+      responseModuleNames: this.listResponseModuleNames(model),
+      paramsModulePaths: this.listParamsModulePaths(model),
+      casing: model.casing,
+    };
+  }
+
+  /**
+   * The clashes of a model's module, each a type of the same Python name: an earlier model's
+   * (tasks 479, 481), a method response's alias or class (tasks 436, 477), or a method's params
+   * (task 478). Each is a refusal beside `Python/DuplicateDeclaration`.
+   */
+  private findModuleClashes(
+    definition: IModelDefinition,
+    index: number,
+    { models, responseModuleNames, paramsModulePaths, casing }: IModuleClashContext,
+  ): string[] {
+    return [
+      ...(this.findFirstOfModule(models, definition, casing) === index
+        ? []
+        : ['a module name another model has']),
+      ...(this.isTakenByResponse(definition, responseModuleNames, casing)
+        ? ['a module name a method response has']
+        : []),
+      ...(this.isTakenByMethodParams(definition, paramsModulePaths, casing)
+        ? ["a module name a method's params has"]
+        : []),
+    ];
+  }
+
+  /** The index of the first written model whose module is a model's (its own when it is the first). */
+  private findFirstOfModule(
+    models: readonly IModelDefinition[],
+    definition: IModelDefinition,
+    casing: ICasingModel,
+  ): number {
+    const { pythonNamingService } = this.typesFileParts;
+    const moduleName = pythonNamingService.toModuleName(definition.name, casing);
+    return models.findIndex(
+      ({ name }) => pythonNamingService.toModuleName(name, casing) === moduleName,
+    );
   }
 
   /**

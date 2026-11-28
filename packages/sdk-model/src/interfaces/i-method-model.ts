@@ -183,6 +183,16 @@ export interface IMethodModel {
   excludedTargets: readonly string[];
   /** Its deprecation, from `deprecated`, or `null` when it is not deprecated. */
   deprecation: IDeprecationModel | null;
+  /**
+   * Its operation's `summary`, or `null` when it has none. The config's own method `summary` is not
+   * honoured (`MethodConfigReadService`), so it never replaces this.
+   */
+  summary: string | null;
+  /**
+   * Its operation's `description`, or `null` when it has none. The config's own method `description`
+   * is not honoured (`MethodConfigReadService`), so it never replaces this.
+   */
+  description: string | null;
   /** `false` for `document: false`: the method is left out of snippet documentation (F34). */
   isDocumented: boolean;
   /**

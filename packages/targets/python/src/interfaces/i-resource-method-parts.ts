@@ -15,6 +15,11 @@ import type { IUploadBodyParts } from './i-upload-body-parts.js';
 export interface IResourceMethodParts {
   /** The method's Python name. */
   name: string;
+  /**
+   * What the method's docstring says first: its operation's `description`, else its `summary`
+   * (`O resources/agency.py:54-55`, `O resources/block.py:54-55@b90fe1f`); `null` when it has neither.
+   */
+  description: string | null;
   /** Whether it is the async twin's. */
   isAsync: boolean;
   /** The base-class verb it sends through: `_get`, `_post`, `_put`, `_patch` or `_delete`. */

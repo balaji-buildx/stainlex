@@ -1,3 +1,6 @@
+import type { IPythonTargetModel } from '@stainlex/sdk-model';
+import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
+
 import { pythonKeywords } from './python-keywords.constant.js';
 
 /** A snake_case Python identifier: what a config or wire name is written as. */
@@ -23,6 +26,31 @@ const nameSeparatorPattern = /[.-]/g;
  */
 export function isWritablePythonName(name: string): boolean {
   return snakeCaseIdentifierPattern.test(name) && !pythonKeywords.includes(name);
+}
+
+/**
+ * Lists the `Python/PackageNameNotAllowed` Error (diagnostics catalogue: "The Python package name is
+ * invalid") of a package name that is set and not writable (`isWritablePythonName`), which
+ * `PythonUnwritableShapeFinder` refuses beside it (task 432-C). stainlex reads "invalid" as no
+ * snake_case identifier Python imports as it is (UNCONFIRMED). It has no spec node, so core locates it
+ * at `targets.python`.
+ *
+ * @param pythonTarget - the Python target, or `null` when it is absent.
+ * @returns the Error, or none for an unset or writable name.
+ */
+export function listPackageNameErrors(pythonTarget: IPythonTargetModel | null): ITargetWarning[] {
+  const packageName = pythonTarget?.packageName;
+  if (packageName === undefined || isWritablePythonName(packageName)) {
+    return [];
+  }
+  return [
+    {
+      code: 'Python/PackageNameNotAllowed',
+      severity: DiagnosticSeverity.error,
+      specPointer: null,
+      description: `package ${packageName}: targets.python.package_name is no snake_case Python identifier, so the package is not written`,
+    },
+  ];
 }
 
 /**

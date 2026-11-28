@@ -7,7 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
+import { renderSecurityArgument } from '../constants/auth-scheme-shapes.constant.js';
 import {
   findResponseModuleTypeName,
   findScalarResponseText,
@@ -129,6 +129,7 @@ export class ResourceMethodPartsService {
     const verb = this.requireVerb(method, scope);
     return {
       name: method.name,
+      description: method.description ?? method.summary,
       isAsync: context.isAsync,
       verb,
       pathArgumentNames,
@@ -142,7 +143,10 @@ export class ResourceMethodPartsService {
           : this.pythonLayoutService.toModuleImport(paramsModulePath),
       paramsTypeName,
       ...bodyParts,
-      securityArgument: this.toSecurityArgument(method, context),
+      securityArgument: renderSecurityArgument(
+        method.securityAlternatives,
+        context.isPerEndpointSecurity,
+      ),
       hasIdempotencyKey: this.takesIdempotencyKey(verb, context),
       stream,
       page,
@@ -271,10 +275,11 @@ export class ResourceMethodPartsService {
       .filter(
         ({ isPositional, location }) => !isPositional && location !== ParameterLocation.header,
       )
-      .map(({ name, type, isRequired }) => ({
+      .map(({ name, type, isRequired, description }) => ({
         name,
         annotation: this.pythonAnnotationService.toAnnotation(type, scope),
         isRequired,
+        description,
       }));
     return [
       ...keywordArguments.filter(({ isRequired }) => isRequired),
@@ -296,11 +301,12 @@ export class ResourceMethodPartsService {
     if (headers.length > 1) {
       this.refuse(scope, 'two header parameters, which no pinned SDK shows');
     }
-    return headers.map(({ name, wireName, type }) => ({
+    return headers.map(({ name, wireName, type, description }) => ({
       name,
       wireName,
       annotation: this.pythonAnnotationService.toAnnotation(type, scope),
       isRequired: false,
+      description,
     }));
   }
 
@@ -375,13 +381,6 @@ export class ResourceMethodPartsService {
       text: `path_template(${JSON.stringify(template)}, ${fills})`,
       imports: [pythonImports.pathTemplate],
     };
-  }
-
-  /** The `security=` argument of the call: the method's alternatives under per-endpoint security. */
-  private toSecurityArgument(method: IMethodModel, context: IResourceMethodContext): string | null {
-    return context.isPerEndpointSecurity
-      ? renderSecurityAlternatives(method.securityAlternatives)
-      : null;
   }
 
   /**

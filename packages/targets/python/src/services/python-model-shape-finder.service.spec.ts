@@ -28,7 +28,17 @@ describe('PythonModelShapeFinder', () => {
       createTestPythonModule()
         .pythonWriter.inspect(colliding)
         .shapes.map(({ description }) => description),
-    ).toEqual(['model RecordListResponse: a module name a method response has']);
+    ).toEqual([
+      'model RecordListResponse: a module name a method response has (Python/DuplicateDeclaration)',
+    ]);
+    expect(createTestPythonModule().pythonWriter.inspect(colliding).warnings).toEqual([
+      {
+        code: 'Python/DuplicateDeclaration',
+        specPointer: record.specPointer,
+        description:
+          'model RecordListResponse: a module name a method response has, so the model is not written',
+      },
+    ]);
   });
 });
 

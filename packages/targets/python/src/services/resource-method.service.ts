@@ -2,6 +2,8 @@ import { type IHeaderEntryModel, type IMethodModel, ParameterLocation } from '@s
 
 import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
+import { renderMethodDocstring } from '../constants/python-method-docstring.constant.js';
+import { orderStreamArguments } from '../constants/stream-arguments.constant.js';
 import {
   idempotencyKeyLines,
   requestOptionArguments,
@@ -48,9 +50,10 @@ import type { UploadBodyService } from './upload-body.service.js';
  * - a paginated method: `return self._get_api_list(path, page=..., [body=...,] options=..., model=Item[,
  *   method="post"])`, its async twin unawaited (`ResourcePagePartsService`, task 434).
  *
- * Not written yet: the method docstrings, owned by follow-up 432-M (F22, task 432 notes), so an
- * overload's body is `...` alone, which the formatter puts on the signature's last line (A's
- * overloads, which have docstrings, show no such case).
+ * Each method's docstring follows its signature (`renderMethodDocstring`, task 432-M): on the plain
+ * method, and on each streaming overload before its `...`, the `@required_args` implementation having
+ * none (`A resources/completions.py:69-152,367-386@40155da`). An overload of a method with no
+ * docstring has `...` alone as its body, which the formatter puts on the signature's last line.
  */
 export class ResourceMethodService {
   /**
@@ -144,6 +147,7 @@ export class ResourceMethodService {
           this.renderKeywordArguments(parts.keywordArguments),
           parts.response.text,
         ),
+        ...renderMethodDocstring(parts, parts.keywordArguments),
         ...this.renderGuards(parts),
         ...this.uploadBodyService.renderPrelude(parts, defaults.lines),
         `        return ${call}`,
@@ -208,6 +212,10 @@ export class ResourceMethodService {
             ['    @overload'],
             this.renderStreamArguments(parts, stream, annotation, isAfterRequired),
             returnText,
+          ),
+          ...renderMethodDocstring(
+            parts,
+            orderStreamArguments(parts.keywordArguments, stream, isAfterRequired),
           ),
           '        ...',
           '',
@@ -306,21 +314,11 @@ export class ResourceMethodService {
     annotation: string,
     isAfterRequired: boolean,
   ): string[] {
-    const discriminatorLine = `        ${stream.discriminator}: ${annotation},`;
-    const others = parts.keywordArguments.filter(({ name }) => name !== stream.discriminator);
-    if (isAfterRequired) {
-      const required = others.filter(({ isRequired }) => isRequired);
-      const optional = others.filter(({ isRequired }) => !isRequired);
-      return [
-        ...this.renderKeywordArguments(required),
-        discriminatorLine,
-        ...this.renderKeywordArguments(optional),
-      ];
-    }
-    return parts.keywordArguments.flatMap((argument) =>
-      argument.name === stream.discriminator
-        ? [discriminatorLine]
-        : this.renderKeywordArguments([argument]),
+    return orderStreamArguments(parts.keywordArguments, stream, isAfterRequired).flatMap(
+      (argument) =>
+        argument.name === stream.discriminator
+          ? [`        ${stream.discriminator}: ${annotation},`]
+          : this.renderKeywordArguments([argument]),
     );
   }
 

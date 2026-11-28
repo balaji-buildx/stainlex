@@ -1,4 +1,9 @@
 import { pythonImports } from '../constants/python-imports.constant.js';
+import {
+  rawResponsePropertyDocstring,
+  renderWrapperPropertyDocstring,
+  streamingResponsePropertyDocstring,
+} from '../constants/python-method-docstring.constant.js';
 import { wrapperKinds } from '../constants/wrapper-kinds.constant.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
@@ -31,8 +36,9 @@ import type { IWrapperProperty } from '../interfaces/i-wrapper-property.js';
  * sub-resource, after the method assignments (`I resources/classifications/classifications.py:73-75`,
  * `A resources/messages/messages.py:2975-2984@40155da`).
  *
- * The properties' docstrings, which point at README anchors, are not written yet: task 432 wrote
- * the model and params docstrings only; follow-up 432-M owns these (F22, task 432 notes).
+ * The two wrapper properties carry the fixed docstrings that point at README anchors
+ * (`renderWrapperPropertyDocstring`, task 432-M); the sub-resource properties and the wrapper
+ * classes' members have none (`I resources/classifications/classifications.py:20-22,73-75@12b6674`).
  */
 export class ResourceWrapperService {
   /**
@@ -40,24 +46,32 @@ export class ResourceWrapperService {
    *
    * @param classNames - the resource's six class names.
    * @param isAsync - whether the properties are the async twin's.
+   * @param productionRepo - `targets.python.production_repo`, which the docstrings link to.
    * @returns the properties, indented as class members, and their imports.
    */
-  renderWrapperProperties(classNames: IResourceClassNames, isAsync: boolean): IPythonCodeBlock {
+  renderWrapperProperties(
+    classNames: IResourceClassNames,
+    isAsync: boolean,
+    productionRepo: string | null | undefined,
+  ): IPythonCodeBlock {
     const properties: readonly IWrapperProperty[] = [
       {
         propertyName: 'with_raw_response',
         wrapperName: isAsync ? classNames.asyncRawResponse : classNames.rawResponse,
+        docstring: rawResponsePropertyDocstring,
       },
       {
         propertyName: 'with_streaming_response',
         wrapperName: isAsync ? classNames.asyncStreamingResponse : classNames.streamingResponse,
+        docstring: streamingResponsePropertyDocstring,
       },
     ];
     return {
-      lines: properties.flatMap(({ propertyName, wrapperName }, index) => [
+      lines: properties.flatMap(({ propertyName, wrapperName, docstring }, index) => [
         ...(index === 0 ? [] : ['']),
         '    @cached_property',
         `    def ${propertyName}(self) -> ${wrapperName}:`,
+        ...renderWrapperPropertyDocstring(docstring, productionRepo),
         `        return ${wrapperName}(self)`,
       ]),
       imports: [pythonImports.cachedProperty],

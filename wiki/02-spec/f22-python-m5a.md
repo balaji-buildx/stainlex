@@ -75,12 +75,11 @@ Acceptance 5 names pyright and mypy, so both gate the generated package. The opt
 | `Python/NameNotAllowed` | Yes, Note | A model named like a Python keyword, beside its refusal (task 417) |
 | `Python/PublishingWithoutOIDC` | Yes, Warning | The SDK model's PyPI publishing findings (task 580, F39) |
 | `Python/PyPiPackageNameDeprecated` | Yes, by `stainlex migrate` | The rename of `publish.pypi.package_name` to `project_name` |
-| `Python/PackageNameNotAllowed` | No | A package name that is no snake_case identifier is refused as `Unsupported/NotYetWritten` |
-| `Python/DuplicateDeclaration` | No | Two Python names that clash are refused by the one clash check (`toNameClashRefusal`, tasks 476, 479) |
+| `Python/PackageNameNotAllowed` | Yes, Error (432-C, 2026-11-28) | A package name that is no snake_case identifier, beside its `Unsupported/NotYetWritten` refusal |
+| `Python/DuplicateDeclaration` | Yes, Warning (432-C, 2026-11-28), named in its refusal's reason, see below | A model whose module another model, a method response or a method's params takes, beside that refusal (tasks 436, 477-479, 481) |
 
-The catalogue documents a trigger for the two unraised codes
-([diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)). Raising the documented code beside the
-refusal is owned by follow-up 432-C.
+The catalogue documents a trigger for both ([diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)).
+Follow-up 432-C raises each beside its refusal (see [432-C](#432-c-the-two-codes-raised-2026-11-28) below).
 
 ### The model and params docstrings
 
@@ -129,9 +128,75 @@ Design §5's Python items, and what the M5a tasks left refused or unwritten, eac
 | Server variables and option default values | Refused (task 435), so `client-core` is written from its reduction | Phase 3, re-check on new evidence |
 | The five reasons of task 480 and the date shapes of task 477 | Refused; no checklist config meets them | Phase 3 ([surface](f22-python-surface.md)) |
 | Acronym type names, the `$shared` group of `api.md`, TS `# ILGS` placement | Open | Follow-ups 481-T, 481-S, 481-U |
-| The method docstrings and the wrappers' property docstrings | Not written, with no Warning | Follow-up 432-M |
+| The method docstrings and the wrappers' property docstrings | Written since 2026-11-28 ([432-M](#432-m-the-method-and-wrapper-property-docstrings-2026-11-28)) | Done (follow-up 432-M) |
 | `README.md` beside: organisation files, `MIGRATION.md`, `scripts/mock-spec.json` | Core raises `Unsupported/BehaviourNotWritten` for each, owner "phase 3, re-check on new evidence" (re-owned by task 433: A, I and O pin no content for them) | Phase 3 ([M5a proof](../07-implementation/phase-2/m5a-proof-v1.md)) |
 | A nullable field documented by its variant | Writes the field's own description | Follow-up 432-D |
+
+### 432-M: the method and wrapper-property docstrings (2026-11-28)
+
+Built. Read from the pinned caches only (A, I, O; P = openai-python v2.53.0 `@5e36cd3`), laid out by
+`renderMethodDocstring` and `renderWrapperPropertyDocstring` (`python-method-docstring.constant.ts`), with the field
+docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
+- **Text.** The operation's `description`, else its `summary` (`O resources/agency.py:54-55`, where both are set and
+  the description is written; `O resources/block.py:54-55`, summary only). The SDK model now carries both
+  (`IMethodModel.summary`, `.description`); the TypeScript writer does not read them.
+- **One line.** A method with no argument besides the request options and a text of one line is `"""config"""`
+  (`O resources/config.py:52`). The limit is the field docstring's 79 characters (UNCONFIRMED for a method).
+- **Opening.** The opening `"""` stands alone (`O resources/agencies_with_coverage.py:52-55`, `O resources/agency.py:54`),
+  unless a line of the first paragraph, wrapped at 80, holds a sentence end that more text follows on the same line:
+  the paragraph is cut there, the part before going on the opening line and the rest keeping its wrapped lines after a
+  blank one (`A resources/messages/batches.py:100-108,143-149`; P `@5e36cd3` `resources/files.py:73-77` and
+  `resources/images.py:66-68`). A sentence that ends at the end of a wrapped line is not cut
+  (`P resources/images.py:619-621`, repeated at `:745`, `:871`, `:1624`, `:1750`, `:1876`, where "Creates an image given
+  a prompt." ends line one and its link fills line two). Narrowed in fix round 1 (2026-11-28): this one rule fits every
+  pinned case, but A's spec cannot be tied to its SHA and P's is not pinned, and no I or O method has such a paragraph,
+  so it is UNCONFIRMED.
+- **`Args:`.** Written when the signature has any argument besides the request options, even with none documented
+  (`O resources/agency.py:57-64`), never otherwise (`O resources/agencies_with_coverage.py:52-55`). An entry per
+  documented argument, in the signature's order, so each stream overload in its own (`A resources/completions.py:111,209`),
+  a header argument after the keyword ones (`A resources/models.py:62-65`), an undocumented one left out
+  (`O resources/routes_for_location.py:60-75`). An entry's description wraps at 80 columns not counting `name: `, its
+  later lines and paragraphs 4 deeper (`I resources/embeddings.py:65-91`), with no summary split
+  (`O resources/arrivals_and_departures_for_location.py:80-81` against the field's
+  `O types/arrivals_and_departures_for_location_list_params.py:29-32`). The four request-option entries close it, fixed
+  (`O resources/agency.py:58-64`, `I resources/embeddings.py:93-99`).
+- **Overloads.** Each stream overload carries the docstring before its `...`; the `@required_args` implementation has
+  none (`A resources/completions.py:69-152,367-386`).
+- **Wrapper properties.** `with_raw_response` and `with_streaming_response` carry the fixed text and
+  `For more information, see https://www.github.com/<production_repo>#<anchor>`, the repository without its
+  `#branch` (`I resources/embeddings.py:30-35,40-44` and I's `isaacus-dev/isaacus-python`; `O resources/agency.py:26-31,36-40`
+  and O's `OneBusAway/python-sdk`). The client's properties and the sub-resource accessors have none
+  (`I _client.py:128-134`, `I resources/classifications/classifications.py:20-22,73-75`). `production_repo` is now on
+  the SDK model (`IPythonTargetModel.productionRepo`).
+- **UNCONFIRMED, not written.** A path argument's entry: A writes one (`A resources/models.py:63`, its spec giving the
+  description on the parameter and its schema), O writes none (`O resources/agency.py:57-64`, its spec on the parameter
+  only), and neither spec can be tied to its SHA. An `idempotency_key` entry: no pinned method takes one. A
+  deprecation line: A's deprecated `count_tokens` has none in its docstring. The docstring of a method with neither
+  description nor summary (none pinned), and the wrapper docstrings without `production_repo`. A's and P's
+  other opening-line forms (`A resources/beta/files.py:80`, `P resources/files.py:205`), which no rule here explains.
+- **The check.** `python-docstrings.acceptance.spec.ts` builds I and O whole and compares every method and
+  wrapper-property docstring of each written `resources/` module with the pinned one: I's 38 and O's 176, async twins
+  included, member by member (class lower-cased, as follow-up 481-T leaves acronym casing apart). The text is compared
+  as written, the spacing of the entries exactly, and the `Args:` entries as a set, each entry's whole text, since
+  stainlex's keyword order is not O's in nine methods (the ordering gap task 634 owns). All match but for a ledger
+  (`test/fixtures/target-python/surface/method-docstring-differences.json`) of I's `dimensions` and `top_n` entries
+  (follow-up 432-D, the field documented by its variant), one row per differing entry (fix round 1, 2026-11-28).
+
+### 432-C: the two codes raised (2026-11-28)
+
+- **`Python/PackageNameNotAllowed` (Error).** Raised by the finder beside the refusal of a package name that is set and
+  no snake_case identifier Python imports as it is (`listPackageNameErrors`); stainlex's reading of the catalogue's
+  "invalid" (UNCONFIRMED). It has no spec node, so core locates it at `targets.python`, not `targets.python.package_name`.
+  An unset package name raises nothing.
+- **`Python/DuplicateDeclaration` (Warning).** Raised at the model beside each refusal of a model whose module another
+  type of the same Python name takes (`PythonModelShapeFinder.findModuleClashes`): an earlier model (`a module name
+  another model has`; by a `python` `type_name` or by initialisms), a method response's alias or class (`a module name a
+  method response has`), or a method's params (`a module name a method's params has`), each two types of one name
+  (fix round 1 added the last two). A clash with `self`, a member or an import is not two types, and a `…Typed` class
+  clash is a writer refusal with no model to place it on, so neither raises it.
+- **Named in the refusal (fix round 1, 2026-11-28).** Core reports a Warning only for a target with no refused shape
+  (`TargetBuildService.reportUnwritableShapes`, `packages/core/src/services/target-build.service.ts:108-111`, ruled to
+  stay), so each of those refusals' reasons ends `(Python/DuplicateDeclaration)`, which a user does see.
 
 ### The floor
 
@@ -144,5 +209,5 @@ the gate checks.
 
 ### F4
 
-Task 432 adds no diagnostic code, so F4 gains no row. The Python writer no longer raises
-`Unsupported/BehaviourNotWritten` from its inspection. Core still raises it for the three artefacts above.
+Task 432 adds no diagnostic code, so F4 gains no row. Follow-up 432-C raises two catalogued codes and adds none.
+The Python writer no longer raises `Unsupported/BehaviourNotWritten` from its inspection. Core still raises it for the three artefacts above.

@@ -323,4 +323,4 @@ from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an uns
 **Task 420 notes** (scripts, the CI file and their open items, in their own page): [F22 scripts notes](f22-python-scripts.md).
 **Task 435 notes** (client options, default headers and request defaults, in their own page): [F22 client-core notes](f22-python-client-core.md).
 **Task 428 notes** (the structural checklist, F22 acceptance 2, and the refusals the pinned configs meet, in their own page): [F22 surface notes](f22-python-surface.md), and task 481's in [part 2](f22-python-surface-2.md).
-**Task 432 notes** (F22 after the M5a build: the defaults, the query default, the `Resource` suffix, Steady, mypy, the `Python/*` codes, the model and params docstrings, the re-owned items and the floor, in their own page): [F22 after M5a](f22-python-m5a.md).
+**Task 432 notes** (F22 after the M5a build: the defaults, the query default, the `Resource` suffix, Steady, mypy, the `Python/*` codes, the model and params docstrings, the re-owned items and the floor, then follow-ups 432-M and 432-C, in their own page): [F22 after M5a](f22-python-m5a.md).

@@ -134,7 +134,12 @@ export class UploadBodyService {
     return {
       encoding,
       mediaType,
-      positionalArgument: { name: bodyParameter.name, annotation, isRequired: true },
+      positionalArgument: {
+        name: bodyParameter.name,
+        annotation,
+        isRequired: true,
+        description: bodyParameter.description,
+      },
       filePaths: [],
       nonDefaultArrayFormat: null,
     };

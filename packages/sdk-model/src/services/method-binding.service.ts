@@ -7,6 +7,7 @@ import {
   toResponseKind,
 } from '../constants/media-type-encoding.constant.js';
 import { configAttributeDefaults } from '../constants/method-config-defaults.constant.js';
+import { readOperationText } from '../constants/operation-text.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
@@ -72,7 +73,6 @@ export class MethodBindingService {
   ): IMethodModel | null {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
-    const { methodTokens } = source;
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const encodings = this.readEncodings(source, endpoint);
     if (!this.checkBodies(source, endpoint, encodings.requestEncoding, context)) {
@@ -87,7 +87,7 @@ export class MethodBindingService {
     const parameters = this.nameParameters(source, methodParameters, paramsTypeName, context);
     const streaming = this.buildStreaming(source, endpoint, paramsTypeName, context);
     return {
-      name: methodTokens.at(-1) ?? '',
+      name: source.methodTokens.at(-1) ?? '',
       specPointer: endpoint.specPointer,
       configKeyPath: null,
       aliasOf: null,
@@ -119,6 +119,7 @@ export class MethodBindingService {
         endpoint.specPointer,
         context,
       ),
+      ...readOperationText(endpoint.operation),
       pagination: null,
       requestDefaults: this.buildRequestDefaults(source, context),
       ...configAttributeDefaults,
