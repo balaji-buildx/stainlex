@@ -26,6 +26,7 @@ import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import { listUnwrittenContentParts, withoutRawBody } from '../constants/go-raw-content.constant.js';
+import { listClientBehaviourRefusals } from '../constants/go-client-behaviour-refusal.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
   listWrittenMethods,
@@ -229,6 +230,7 @@ export class GoUnwritableShapeFinder {
           toGoNotYetWrittenShape(description, null, configKeyPath),
         ),
       ...this.parts.goSecuritySchemeShapeService.listSchemeShapes(model),
+      ...listClientBehaviourRefusals(client),
       ...(firstEnvironment === undefined || firstEnvironment.baseUrl.includes('{')
         ? [
             toGoNotYetWrittenShape(

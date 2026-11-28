@@ -128,6 +128,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
       scenarioPatterns: null,
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
   }, testTimeoutMs);
 
@@ -214,6 +215,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
         scenarioPatterns: scenarioIds,
         runtime: null,
         isIsolated: false,
+        buildVariant: null,
       });
       expect(rerun.results.flatMap((result) => result.failures)).toEqual([]);
       expect(rerun.isFailing).toBe(false);

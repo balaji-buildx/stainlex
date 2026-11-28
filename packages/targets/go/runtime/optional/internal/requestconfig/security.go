@@ -86,9 +86,11 @@ func pickSecuritySchemes(alternative SecurityAlternative) []securityScheme {
 // omitUnselectedSchemes leaves the credential of every scheme the alternative
 // does not name out of the request. Only the value the scheme's option sent is
 // removed, so a parameter or a caller's header of the same name is still sent.
+// A header credential is removed even when it is empty, as an option given ""
+// still wrote it; a query key is read only once it is set.
 func omitUnselectedSchemes(r *RequestConfig, alternative SecurityAlternative) {
 	for _, scheme := range securitySchemes {
-		if _, ok := alternative[scheme.name]; ok || scheme.sent == nil || !scheme.isSet(r) {
+		if _, ok := alternative[scheme.name]; ok || scheme.sent == nil || (scheme.query != "" && !scheme.isSet(r)) {
 			continue
 		}
 		sent := scheme.sent(r)

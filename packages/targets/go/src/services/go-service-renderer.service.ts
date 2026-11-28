@@ -4,7 +4,9 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
 import {
   noResponseResult,
+  prependResourceHeaders,
   toDecodedResult,
+  toOptionsMergeLine,
   toPagedResult,
 } from '../constants/go-method-result.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
@@ -50,7 +52,8 @@ const pathParameterPattern = /\{[^}]+\}/g;
  *   and a constructor that sets `r.Options = opts`; it returns `(r …Service)` from `r = …Service{}`
  *   on v2 and `(r *…Service)` from `r = &…Service{}` on v1.
  * - **Method** (H:image.go:42-80@8dd4897; O:agency.go:38-47@f279718; L:card.go:64-73@008aeaf):
- *   the options merged with `opts = slices.Concat(r.Options, opts)`; each path argument refused
+ *   the options merged with `opts = slices.Concat(r.Options, opts)`, a method's own request
+ *   defaults between the two (`toOptionsMergeLine`); each path argument refused
  *   when empty, naming its wire name; the path relative to the base URL through `fmt.Sprintf` with
  *   no escaping; then `requestconfig.ExecuteNewRequest` and `return res, err`. A method with no
  *   response prepends an `Accept` header of any type and returns only `err`
@@ -142,6 +145,9 @@ export class GoServiceRenderer {
       ...(hasPathArguments ? ['errors', 'fmt'] : []),
       ...listRawBodyImports(methods, context.namingContext.surface),
       ...(hasHeaderFields ? ['fmt'] : []),
+      ...(methods.some(({ requestDefaults }) => (requestDefaults?.timeoutMs ?? null) !== null)
+        ? ['time']
+        : []),
       ...this.parts.goStreamingMethodService.listImports(methods, modulePath),
       `${modulePath}/option`,
     ];
@@ -201,10 +207,10 @@ export class GoServiceRenderer {
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
       ...result.declarationLines,
       ...this.renderHeaderLoops(method, paramsArgument, context),
-      `\topts = slices.Concat(r.${goOptionsMemberName}, opts)`,
+      toOptionsMergeLine(method),
       ...toRawBodyOptionLines(method, namingContext.surface),
       ...this.renderSecurityLines(method, context),
-      ...result.preludeLines,
+      ...prependResourceHeaders(result.preludeLines, resource.defaultHeaders),
       ...pathArguments.flatMap((parameter, index) => [
         `\tif ${argumentNames[index] ?? ''} == "" {`,
         `\t\terr = errors.New("missing required ${parameter.wireName} parameter")`,

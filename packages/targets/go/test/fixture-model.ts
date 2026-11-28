@@ -123,3 +123,14 @@ export async function buildClientCoreSdkContext(
   const model = await buildClientCoreModel(repositoryRoot, surface);
   return createGoModule(modelNamingService).goWriter.buildSdkContext(model, '0.0.0-test');
 }
+
+/**
+ * The config keys of the `client-core` shapes the Go writer refuses on both surfaces: the client
+ * behaviours no pinned Stainless Go SDK shows, owned by phase 3 (M5 task 463, D105). Everything
+ * else in the fixture is written.
+ */
+export const clientCoreRefusedKeys: readonly string[] = [
+  'client_settings.opts.acme_version.default',
+  'client_settings.opts.region.default',
+  'client_settings.opts.region.server_variable',
+];

@@ -6,4 +6,15 @@ calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
 expect:
   requests: []
   outcomes: [{ error: { kind: client, message: { pattern: ACME_API_KEY } } }]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's NewClient validates nothing: it reads ACME_API_KEY only when set, and a request goes out with
+    # no credentials (H client.go:34-61@8dd4897).
+    routes:
+      - method: GET
+        path: /cards/c1
+        responses: [{ action: respond, status: 200, body: { id: c1 } }]
+    expect:
+      requests: [{ method: GET, path: /cards/c1, headers: { authorization: { absent: true } } }]
+      outcomes: [{ result: { id: c1 } }]

@@ -13,3 +13,9 @@ expect:
   outcomes: [{ result: { id: i1, name: n1, status: active } }]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'query list, query object and query date-time: PARTIALLY PINNED, v1 only (K, L, O); no v2 Stainless Go SDK shows them (task 463 evidence survey; openai-go is not Stainless-generated, D103)'

@@ -170,6 +170,7 @@ describe.skipIf(prereleaseReason !== null)('M5a gate 425: Python conformance gre
       scenarioPatterns: null,
       runtime: null,
       isIsolated: true,
+      buildVariant: null,
     });
   }, conformanceTimeoutMs);
 

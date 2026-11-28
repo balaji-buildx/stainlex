@@ -17,3 +17,9 @@ expect:
       body: { json: { status: paid, cursor: c2 } }
   outcomes: [{ result: [{ id: ch_1 }, { id: ch_2 }] }]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it, nor a body-located cursor (NOT PINNED) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'

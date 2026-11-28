@@ -72,6 +72,7 @@ export const unfilteredRequest: IConformanceRequest = {
   scenarioPatterns: null,
   runtime: null,
   isIsolated: false,
+  buildVariant: null,
 };
 
 /**

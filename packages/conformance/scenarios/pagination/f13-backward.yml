@@ -26,3 +26,9 @@ expect:
       query: { ending_before: { equals: card_5 }, starting_after: { absent: true } }
   outcomes: [{ result: [{ id: card_5 }, { id: card_6 }, { id: card_3 }, { id: card_4 }] }]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it, nor a body-located cursor (NOT PINNED) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'

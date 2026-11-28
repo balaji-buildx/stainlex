@@ -141,6 +141,7 @@ describe('the TypeScript conformance driver compile', () => {
       scenarioPatterns: [scenario.id],
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     expect(report.isFailing).toBe(false);

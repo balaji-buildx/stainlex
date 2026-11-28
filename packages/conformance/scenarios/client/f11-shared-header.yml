@@ -25,3 +25,7 @@ targetExceptions:
     kind: notWritten
     owner: F22 (M5)
     reason: 'security scheme SecondAuth writes the authorization header another scheme writes, which no pinned Python SDK shows (ON-65)'
+  - target: go
+    kind: notWritten
+    owner: F23 (M5)
+    reason: 'security scheme SecondAuth writes the authorization header another scheme writes; re-setting the selected scheme and ordering an alternative that names both have no pinned Go source (task 458-P, concern 3)'

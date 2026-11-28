@@ -13,3 +13,9 @@ expect:
   outcomes: [{ result: { id: i1, status: active } }]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: "notWritten because fixture serialisation-plain is refused for items.list (query list, query object and query date-time: PARTIALLY PINNED, v1 only, K, L, O) (task 463 evidence survey; openai-go is not Stainless-generated, D103); this scenario's own method items.retrieve uses no refused shape; re-check when the fixture builds"

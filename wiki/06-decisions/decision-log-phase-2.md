@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 7
+count: 8
 date: 2026-11-10
 ---
 
@@ -13,6 +13,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D97–D100** are the user's answers to the four questions asked while planning phase 2 (2026-11-10).
 - **D101** approves the [phase 2 plan](../07-implementation/phase-2-plan-v1.md).
 - **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
+- **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
 
 ---
 
@@ -90,3 +91,47 @@ Approved by the user on 2026-11-10, with every proposed decision as written ([M4
    `test/reference/`.
 10. **Toolchains are required.** `pnpm check` and the pre-push hook need uv, Python and Go, and fail with
     `Toolchain/NotFound` and an install hint.
+
+### D105 — The Go v2 conformance floor is the evidence ceiling
+
+Decided by the user on 2026-11-28, on the M5 gate 463 ([M5 Go plan](../07-implementation/phase-2/m5-go-plan-tasks-2-v1.md)).
+Items 1, 2 and 4 are the user's ruling. Item 3 is the controller's ruling under it.
+1. **The floor.** The Go v2 `f23-acceptance-1` floor is the evidence ceiling, not the planned `pass + divergence` ≥ 101.
+   At gate 463 it is **58**: 44 pass and 14 divergence.
+   - The ceiling is measured **per fixture**, because a refused shape refuses its whole fixture build (M5 design
+     §3.0.4, "fixture isolation"). The task 463 evidence survey judged each fixture, and a fixture builds only when
+     every shape in it is pinned on v2 or written as private behaviour (M5 design decision 1).
+2. **The 40 scenarios.** The pagination (14), serialisation (13) and uploads (13) scenarios on the nine fixtures the
+   writer refuses on v2 are re-owned to "phase 3, re-check on new evidence", as Go `notWritten` with `buildVariant: v2`.
+   - The survey found that every one of the nine fixtures holds at least one shape that no pinned Stainless Go SDK shows
+     on v2. openai-go is Castiron-generated, so it does not count (D103 item 2).
+   - **26 of the 40 call a method that is itself refused.** Their reasons quote that method's shapes.
+   - **14 are notWritten as fixture casualties.** Their own method uses no refused shape, and their reason names the
+     sibling method the fixture is refused for:
+     - `accounts.list`: f13-acceptance-2, -4-a;
+     - `items.update`, `items.count` and `items.retrieve`: f19-acceptance-2-a, -2-b, -3-a, -4, -5,
+       f19-unknown-fields-kept;
+     - `items.issue`: f19-const-filled, whose own `x-stainless-const` body field is UNCONFIRMED as a top-level field;
+     - `files.download`, `put_raw`, `put_note` and `summary`: f15-acceptance-5, f15-download-complete,
+       f15-binary-body, f15-text-body, f15-text-response.
+
+     They are re-checked when their fixture builds. Splitting those fixtures, or refusing per method, would let them
+     be measured; that is a phase 3 option, and no task owns it yet.
+3. **Three client behaviours (controller ruling).** A client option's `default` (any transport), its `server_variable`,
+   and `client_settings.omit_stainless_headers` have no v2 pin either: per the survey, the header default is PARTIAL with
+   no option, and the other two are NOT PINNED.
+   - The Go writer now refuses them as `Unsupported/NotYetWritten`, owned by phase 3, as for any unpinned shape. They
+     were `Unsupported/BehaviourNotWritten` Warnings before.
+   - Their three scenarios (`f10-acceptance-5`, `f10-server-variable`, `f18-acceptance-5-b`) are `notWritten` on both
+     surfaces.
+   - **Cost:** the real config `test/fixtures/config/real/open-mrp-api` (`omit_stainless_headers: true`, with a Go
+     target) now refuses its Go build. Before, it built with a Warning.
+4. **The never-invent rule holds.** No shape is written without a pin. A new pin re-opens the re-owned scenarios.
+
+**Dated note, 2026-11-28 (task 463), against D67.**
+- Go writes a resource's `default_request_options.headers` in A's pinned form. The service options are merged with
+  `opts = slices.Concat(r.Options, opts)`, and then the headers are prepended (A betafile.go:53-54@80df704).
+- So in Go, a header set by the client's options beats a resource default header. D67 places resource headers after
+  the client defaults, so this is the reverse order. That A's header comes from a resource config key is UNCONFIRMED.
+- No scenario shows the difference yet, because Go does not write client default headers (still a Warning).
+- Whoever writes client default headers for Go has to settle the order against D67.

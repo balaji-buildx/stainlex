@@ -190,7 +190,7 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   })),
   {
     path: 'packages/ssestream/ssestream.go',
-    citation: `H packages/ssestream/ssestream.go:1-181${hypeman} (every event's data decoded, :152-158, the default handler's body); A packages/ssestream/ssestream.go:1-198${anthropic} (A's event switch :153-175 is single-source, go-output-observed-v1-3, so task 456 writes the on_event handlers fresh to F14 in its slot, with the error text of :173, and skips an event with no data, F14 contract 1)`,
+    citation: `H packages/ssestream/ssestream.go:1-181${hypeman} (every event's data decoded, :152-158, the default handler's body); A packages/ssestream/ssestream.go:1-198${anthropic} (A's event switch :153-175 is single-source, go-output-observed-v1-3, so task 456 writes the on_event handlers fresh to F14 in its slot, with the error text of :173, and skips an event with no data, F14 contract 1, and writes the unexported drain, stop, eventError, propertyError and isTruthy, and the done field, fresh to F14 contracts 3 and 1)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

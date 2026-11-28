@@ -119,3 +119,12 @@ Both now read the build variants each target's driver builds.
     builds `v1` and `v2`.
 - **Divergences.** A divergence is refused only when a `notApplicable` exception answers for its target under every
   build variant. A `notApplicable` exception for `v1` alone leaves the divergence applying under `v2`.
+
+## Update, 2026-11-28: one build variant per run (M5 task 463)
+
+- **`stainlex conformance --build-variant <name>`** builds and runs only the named build variant of the target's driver,
+  such as Go's `v2`. Without the flag, every build variant runs, in the driver's order, as before.
+- Result ids keep their `@<buildVariant>/<runVariant>` suffix whenever the driver has more than one build variant, so
+  a selected run's ids match a full run's.
+- A name the driver lacks exits `2` (`conformanceBuildVariantUnknown`), and nothing is built.
+- The Go gates run one surface each: 463 runs `v2` and 464 runs `v1`.

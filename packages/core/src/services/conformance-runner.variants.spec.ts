@@ -17,6 +17,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ConformanceBuildVariantUnknownException } from '../exceptions/conformance-build-variant-unknown.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
@@ -211,6 +212,49 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
       '# basic\n\ntargets:\n  fake:\n    package_name: acme\n    options:\n      enable_v2: true\n',
     ]);
     expect(report.results.map(({ id }) => id)).toEqual(['smoke@v1/default', 'smoke@v2/default']);
+  });
+
+  it('--build-variant v2 builds and runs only v2, and the ids still name it (M5 task 463)', async () => {
+    const driver: IConformanceDriver = {
+      ...fakeDriver,
+      buildVariants: [
+        { name: 'v1', targetOptions: {} },
+        { name: 'v2', targetOptions: { enable_v2: true } },
+      ],
+    };
+    const { parts, recorded } = createParts(driver, [createLoadedScenario('smoke', 'basic')]);
+
+    const report = await new ConformanceRunnerService(parts).run({
+      ...unfilteredRequest,
+      buildVariant: 'v2',
+    });
+
+    expect(recorded.builds.map(({ startDirectory }) => startDirectory)).toEqual([
+      join(parts.builtFixturesDirectory, 'fake-v2', 'basic', 'source'),
+    ]);
+    expect(report.results.map(({ id }) => id)).toEqual(['smoke@v2/default']);
+  });
+
+  it('a --build-variant the driver lacks throws ConformanceBuildVariantUnknownException before any build', async () => {
+    const driver: IConformanceDriver = {
+      ...fakeDriver,
+      buildVariants: [
+        { name: 'v1', targetOptions: {} },
+        { name: 'v2', targetOptions: { enable_v2: true } },
+      ],
+    };
+    const { parts, recorded } = createParts(driver, [createLoadedScenario('smoke', 'basic')]);
+
+    const run = new ConformanceRunnerService(parts).run({
+      ...unfilteredRequest,
+      buildVariant: 'v3',
+    });
+
+    await expect(run).rejects.toBeInstanceOf(ConformanceBuildVariantUnknownException);
+    await expect(run).rejects.toThrow(
+      "The fake conformance driver has no build variant 'v3'. Its build variants: v1, v2.",
+    );
+    expect(recorded.builds).toEqual([]);
   });
 
   it('a build variant exception applies under that variant only', async () => {

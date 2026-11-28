@@ -43,6 +43,7 @@ describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 tas
         scenarioPatterns: ['client/f10-acceptance-1*'],
         runtime: null,
         isIsolated: true,
+        buildVariant: null,
       });
 
       expect(

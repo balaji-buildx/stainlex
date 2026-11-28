@@ -15,3 +15,9 @@ expect:
   outcomes: [{ result: { id: file_1 } }]
   origins: [https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'multipart optional single file and inline object: NOT PINNED; a multipart string list: PARTIALLY PINNED (v2 shows only a file list, A betaskill.go:298); multipart_settings.array_format repeat: NOT PINNED (task 463 evidence survey; openai-go is not Stainless-generated, D103)'

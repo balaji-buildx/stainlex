@@ -95,3 +95,16 @@ func TestHalfOfAPairFailsBeforeSending(t *testing.T) {
 		t.Fatalf("%d requests were sent", len(*requests))
 	}
 }
+
+// An empty WithAPIKey("") and WithBearerToken("") still write their headers, and an operation that
+// selects the query key leaves both out.
+func TestEmptyHeaderCredentialsAreLeftOutOfAnUnselectedScheme(t *testing.T) {
+	client, requests := newKeysClient(t, option.WithAPIKey(""), option.WithBearerToken(""), option.WithQueryKey("q1"))
+	if _, err := client.Things.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	request := (*requests)[0]
+	if len(request.Header.Values("X-Api-Key")) != 0 || len(request.Header.Values("Authorization")) != 0 || request.URL.Query().Get("api_key") != "q1" {
+		t.Fatalf("sent %v ?%s", request.Header, request.URL.RawQuery)
+	}
+}

@@ -98,3 +98,64 @@ Go writes streaming on v2 and refuses it on v1.
   - **`f14-acceptance-2`:** a client error with no class, whose message is A's text. Go's one exported error type is for
     a status.
   - **`f14-acceptance-4`:** `New` sends the body without `stream`.
+
+## Update, 2026-11-28: the gate 463 preparation
+
+- **Per-method request defaults are written.** A method's `default_request_options` timeout and retries go between the
+  service's options and the call's: `option.WithRequestTimeout(<ms> * time.Millisecond)` and
+  `option.WithMaxRetries(<n>)`. A call's own option beats them (ruling M2-Q45). H's requestconfig sends
+  `X-Stainless-Timeout` from the timeout (H internal/requestconfig/requestconfig.go:164, 188-194@8dd4897).
+  - No pinned Go SDK writes a configured method default, so where the line goes is UNCONFIRMED.
+  - The `request defaults` `Unsupported/BehaviourNotWritten` Warning is no longer raised.
+  - `timeouts/f12-acceptance-6` passes on both surfaces.
+- **One Go divergence, under all four editions.** In `f18-acceptance-5-a`, `x-stainless-lang` is `go`
+  (H internal/requestconfig/requestconfig.go:71@8dd4897).
+- **One more `notWritten`, on both surfaces.** `client/f11-shared-header` has two schemes on one header. Re-setting
+  the selected scheme, and ordering an alternative that names both, have no pinned source (task 458-P, concern 3).
+- **Per-endpoint security.** An empty header credential (`WithAPIKey("")` or `WithBearerToken("")`) is left off an
+  operation that does not select its scheme. A query key is read only once it is set.
+
+## Update, 2026-11-28: acceptance 1 on v2, the evidence ceiling (M5 task 463, D105)
+
+- **Acceptance 1, v2 surface, on Go 1.27.3: met at the evidence ceiling.** The gate is
+  `test/e2e/m5-go-conformance.e2e.spec.ts`, test `f23-acceptance-1 (v2, 1.27.3)`, run with `--build-variant v2`. Of
+  121 scenarios:
+
+  | Outcome | Count |
+  |---|---|
+  | pass | 44 |
+  | divergence | 14 |
+  | notApplicable | 4 |
+  | notWritten | 59 |
+  | fail | 0 |
+
+  - The floor is the evidence ceiling, `pass + divergence` = 58, not the planned 101 ([D105](../06-decisions/decision-log-phase-2.md)).
+  - v1 and Go 1.22 are tasks 464 and 468.
+- **The `notWritten` scenarios:**
+  - the 11 webhook and 4 WebSocket scenarios (phase 3);
+  - `f11-shared-header`;
+  - the 40 pagination, serialisation and uploads scenarios on the nine fixtures refused on v2, re-owned to phase 3
+    (D105). The task 463 evidence survey judged each fixture: every one holds a shape that no pinned Stainless Go SDK
+    shows on v2.
+    - The pins are v1 only: cursor_id (L), and the query list, object and date-time (K, L, O).
+    - Offset, page_number, cursor_url, the form body and the multipart inline object have no pin at all.
+    - 14 of the 40 are fixture casualties: their own method uses no refused shape. Each reason names the sibling
+      method instead.
+  - `f10-acceptance-5`, `f10-server-variable` and `f18-acceptance-5-b`, on both surfaces.
+- **The writer now refuses three client behaviours, owned by phase 3.** Each is `Unsupported/NotYetWritten`, where
+  before it was an `Unsupported/BehaviourNotWritten` Warning:
+  - a client option's `default`;
+  - a client option's `server_variable`;
+  - `client_settings.omit_stainless_headers`.
+
+  An option sent in a header with no default, and a non-first environment with a `{variable}`, stay Warnings.
+- **A resource's `default_request_options.headers` are written.** Each is prepended as `option.WithHeader(<name>,
+  <value>)` before the client's and the call's options, in the method's own prepended-options line when it has one
+  (A betafile.go:54, 79, 95@80df704). A header a call sets wins. `f10-resource-headers` passes on both surfaces.
+  - That A's header comes from a resource config key is UNCONFIRMED.
+  - Prepended before `r.Options`, a header the client's options set would beat it, unlike D67's order. The client's
+    default headers are not written yet.
+- **Six more Go divergences**, pinned to H:
+  - `f10-acceptance-2` and `f10-acceptance-4`: `NewClient` validates nothing (H client.go:34-61).
+  - `f16-acceptance-1`, `f16-last-attempt`, `f16-acceptance-2` and `f16-message-forms`: one `apierror.Error` type and
+    its message format (H apierror.go:17-37).

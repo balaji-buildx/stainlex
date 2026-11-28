@@ -89,6 +89,8 @@ Decided by the user on 2026-11-06.
 - The order is: idempotency, then platform headers, then auth, then `defaultHeaders`, then body headers, then
   per-request headers.
 - Resource default headers go after the client defaults. That placement is UNCONFIRMED.
+  - **Dated 2026-11-28.** In Go, a client options header beats a resource default header (A betafile.go:53-54), the
+    reverse of this order. See the dated note under [D105](decision-log-phase-2.md).
 - Anthropic's own `anthropic-version` and browser-access headers are not copied.
 - F10 contract 7 is amended to match.
 

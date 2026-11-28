@@ -140,7 +140,20 @@ targets:
   go: { package_name: scopeco, options: { go_module_path_override: example.invalid/scopeco-go, enable_v2: true } }
 `;
 
-describe('Go per-endpoint security (M5c task 458-P fix round 1: B1 and I1)', () => {
+/**
+ * A Go test as the SDK's surface calls it: v1's `NewClient` returns `*Client` (O client.go:77), v2's a
+ * `Client` (H client.go:57@8dd4897), so on v1 the test's client helper returns the pointer.
+ *
+ * @param test - the Go test file, written for v2.
+ * @param config - the SDK's `stainless.yml`.
+ * @returns the test for the SDK's surface.
+ */
+const toSurfaceTest = (test: string, config: string): string =>
+  config.includes('enable_v2: true')
+    ? test
+    : test.replace(') (scopeco.Client, ', ') (*scopeco.Client, ');
+
+describe('Go per-endpoint security (M5c task 458-P fix round 1: B1 and I1; task 463: R1 and the v1 build, M2)', () => {
   const { yamlSourceService } = createSourcePositionsModule();
   const { modelNamingService } = createSdkModelModule(
     createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
@@ -160,6 +173,12 @@ describe('Go per-endpoint security (M5c task 458-P fix round 1: B1 and I1)', () 
   it.each([
     ['keys', keysSpec, keysConfig, 'per_endpoint_keys_test.go'],
     ['scopes', scopesSpec, scopesConfig, 'per_endpoint_scopes_test.go'],
+    [
+      'scopes v1',
+      scopesSpec,
+      scopesConfig.replace(', enable_v2: true', ''),
+      'per_endpoint_scopes_test.go',
+    ],
   ])(
     'builds the %s SDK and passes its Go tests',
     { timeout: goColdBuildTimeoutMs },
@@ -177,7 +196,7 @@ describe('Go per-endpoint security (M5c task 458-P fix round 1: B1 and I1)', () 
       }
       writeFileSync(
         join(sdkDirectory, testFile),
-        readFileSync(join(goTestsDirectory, testFile), 'utf8'),
+        toSurfaceTest(readFileSync(join(goTestsDirectory, testFile), 'utf8'), config),
       );
 
       expect(listUnformattedGoFiles(toolchain, sdkDirectory)).toEqual([]);

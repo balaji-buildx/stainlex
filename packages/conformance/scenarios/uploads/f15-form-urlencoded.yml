@@ -21,3 +21,8 @@ targetExceptions:
     kind: notWritten
     owner: F22 (M5)
     reason: 'method forms.submit: a formUrlEncoded request body, which no pinned Python SDK shows (ON-65)'
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'multipart optional single file and inline object: NOT PINNED; a multipart string list: PARTIALLY PINNED (v2 shows only a file list, A betaskill.go:298); an x-www-form-urlencoded body: NOT PINNED (task 463 evidence survey; openai-go is not Stainless-generated, D103)'

@@ -12,3 +12,9 @@ expect:
     - { method: GET, path: /accounts, rawQuery: '' }
   outcomes: [{ result: [] }]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: "notWritten because fixture pagination-cursor is refused for cards.list (cursor_id page: PARTIALLY PINNED, v1 only, L packages/pagination/pagination.go:14-69) and charges.search (a body-located cursor: NOT PINNED) (task 463 evidence survey; openai-go is not Stainless-generated, D103); this scenario's own method accounts.list uses no refused shape; re-check when the fixture builds"

@@ -37,10 +37,10 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
  * still built; and the `Go/NameNotAllowed` findings (`listNameNotes`).
  *
  * @remarks
- * Each is a behaviour of a request the SDK sends, not part of its API: an option's transport,
- * default and server variable, an environment URL with a server variable, default
- * headers, request defaults, a non-default timeout or retry policy, omitted Stainless headers, and
- * deprecations. How a Go SDK writes each is F23's M5 work. The Go runtime's own defaults already match
+ * Each is a behaviour of a request the SDK sends, not part of its API: an option's transport, an
+ * environment URL with a server variable, default client headers, a non-default timeout or retry
+ * policy, and deprecations. An option's default and server variable and the omitted Stainless headers
+ * are refused instead (`listClientBehaviourRefusals`, task 463). How a Go SDK writes each is F23's M5 work. The Go runtime's own defaults already match
  * F12's retry policy (H:internal/requestconfig/requestconfig.go@8dd4897) and Go sets no timeout
  * (F23, settled 2026-11-10), so only a configured value warns.
  */
@@ -152,20 +152,17 @@ export class GoBehaviourWarningService {
         .filter(({ baseUrl }) => baseUrl.includes('{'))
         .map(({ name }) => `environment ${name} server variable`),
       ...client.defaultHeaders.map(({ name }) => `default header ${name}`),
-      ...(client.isStainlessHeadersOmitted ? ['omitted Stainless headers'] : []),
       ...(client.timeoutMs === timeoutDefaultMs ? [] : ['the configured timeout']),
       ...(this.isDefaultRetryPolicy(client) ? [] : ['the configured retry policy']),
     ];
     return descriptions.map((description) => this.toWarning(`client: ${description}`, null));
   }
 
-  /** What an option does beyond holding a value: where it is sent, its default, its server variable. */
+  /** Where an option is sent; its default and server variable are refused (`listClientBehaviourRefusals`). */
   private describeOptionBehaviours(option: IClientOptionModel): string[] {
     const subject = `option ${option.name}`;
     return [
       ...(option.transport === null ? [] : [`${subject} sent in the ${option.transport.location}`]),
-      ...(option.defaultValue === null ? [] : [`${subject} default`]),
-      ...(option.serverVariable === null ? [] : [`${subject} server variable`]),
     ];
   }
 
@@ -179,21 +176,17 @@ export class GoBehaviourWarningService {
     );
   }
 
-  /** A resource's default headers and deprecation, and its methods' request defaults and deprecations. */
+  /** A resource's deprecation, and its methods' deprecations. */
   private listResourceWarnings(resource: IResourceModel): ITargetWarning[] {
     return [
-      ...resource.defaultHeaders.map(({ name }) =>
-        this.toWarning(`resource ${resource.name}: default header ${name}`, null),
-      ),
       ...(resource.deprecation === null
         ? []
         : [this.toWarning(`resource ${resource.name}: deprecation`, null)]),
       ...listWrittenMethods(resource.methods).flatMap((method) => {
         const subject = `method ${resource.name}.${method.name}`;
-        return [
-          ...(method.requestDefaults === null ? [] : [`${subject}: request defaults`]),
-          ...(method.deprecation === null ? [] : [`${subject}: deprecation`]),
-        ].map((description) => this.toWarning(description, method.specPointer));
+        return [...(method.deprecation === null ? [] : [`${subject}: deprecation`])].map(
+          (description) => this.toWarning(description, method.specPointer),
+        );
       }),
     ];
   }

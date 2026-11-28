@@ -24,6 +24,9 @@ export const goStreamAcceptMediaTypes: Readonly<Record<StreamFormat, string>> = 
   [StreamFormat.jsonl]: 'application/x-jsonl',
 };
 
+/** What a conformance driver call case returns when an argument cannot be read. */
+export const argumentFaultLines: readonly string[] = ['\t\t\treturn nil, err', '\t\t}'];
+
 /** The JSON Lines runtime file, in `runtime/optional/`, which an SDK ships only with a JSON Lines method. */
 export const goJsonLinesRuntimePath = 'packages/jsonl/jsonl.go';
 
@@ -74,8 +77,7 @@ export const toDriverStreamLines = (
   return [
     '\t\tvar isStreamed bool',
     `\t\tif _, err := decodeArg(call.Args, ${JSON.stringify(streamSwitch)}, false, &isStreamed); err != nil {`,
-    '\t\t\treturn nil, err',
-    '\t\t}',
+    ...argumentFaultLines,
     '\t\tif isStreamed {',
     ...streamLines.map((line) => `\t${line}`),
     '\t\t}',

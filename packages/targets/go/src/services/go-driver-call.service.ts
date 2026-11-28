@@ -8,7 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { toDriverStreamLines } from '../constants/go-streaming.constant.js';
+import { argumentFaultLines, toDriverStreamLines } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { findRawBody, isRawResponse } from '../constants/go-raw-content.constant.js';
 import {
@@ -24,9 +24,6 @@ import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 
 /** The head of an invocation's function literal, whose body follows on the next lines. */
 const invocationHead = 'func(ctx context.Context, opts []option.RequestOption) callOutcome {';
-
-/** What a call case returns when an argument cannot be read. */
-const argumentFaultLines = ['\t\t\treturn nil, err', '\t\t}'];
 
 /** How a model's raw JSON is read on each surface: from the model on v2, its metadata on v1. */
 const rawJsonAccessors: Readonly<Record<GoSurface, string>> = {

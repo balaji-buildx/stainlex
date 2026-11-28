@@ -122,3 +122,9 @@ divergences:
                 bytes: { byteCycleSize: 65536 }
       outcomes: [{ result: { id: file_1 } }, { result: { id: file_2 } }]
       origins: [https://api.conformance.invalid]
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'multipart optional single file and inline object: NOT PINNED; a multipart string list: PARTIALLY PINNED (v2 shows only a file list, A betaskill.go:298) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'

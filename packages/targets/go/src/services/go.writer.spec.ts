@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,24 +146,62 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('finds no unwritable shape, and warns of each client behaviour it leaves out', () => {
+  it('refuses the option defaults and the server variable no pin shows, and warns of each other client behaviour it leaves out (task 463)', () => {
     const { shapes, warnings } = goWriter.inspect(model);
 
-    expect(shapes).toEqual([]);
+    expect(
+      shapes.map(({ description, configKeyPath, owner }) => ({
+        description,
+        configKeyPath,
+        owner,
+      })),
+    ).toEqual(
+      [
+        [
+          'client option acme_version: a default value',
+          'client_settings.opts.acme_version.default',
+        ],
+        ['client option region: a default value', 'client_settings.opts.region.default'],
+        ['client option region: a server variable', 'client_settings.opts.region.server_variable'],
+      ].map(([description, configKeyPath]) => ({
+        description: `${description ?? ''}, which no pinned Stainless Go SDK shows`,
+        configKeyPath,
+        owner: 'phase 3, re-check on new evidence',
+      })),
+    );
     expect(warnings.map(({ code, description }) => ({ code, description }))).toEqual(
       [
         'client: option acme_version sent in the header',
-        'client: option acme_version default',
-        'client: option region default',
-        'client: option region server variable',
         'client: environment regional server variable',
-        'resource cards: default header X-Cards',
-        'method cards.export: request defaults',
       ].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
         description: `${behaviour} is not written yet (F23 (M5))`,
       })),
     );
+  });
+
+  it('refuses omit_stainless_headers, which no pin shows (client-quiet-static, task 463)', async () => {
+    const source = join(repositoryRoot, 'packages/conformance/fixtures/client-quiet-static');
+    const directory = mkdtempSync(join(root, 'client-quiet-static-'));
+    writeFileSync(join(directory, 'openapi.yml'), readFileSync(join(source, 'openapi.yml')));
+    writeFileSync(
+      join(directory, 'stainless.yml'),
+      readFileSync(join(source, 'stainless.yml'), 'utf8').replace(
+        /typescript: \{[^}]*\}/u,
+        'go: { package_name: acme, options: { go_module_path_override: conformance.invalid/acme-go } }',
+      ),
+    );
+
+    const { shapes } = goWriter.inspect(await buildFixtureModel(directory, ['go']));
+
+    expect(
+      shapes.map(({ description, configKeyPath }) => ({ description, configKeyPath })),
+    ).toEqual([
+      {
+        description: 'omitted Stainless headers, which no pinned Stainless Go SDK shows',
+        configKeyPath: 'client_settings.omit_stainless_headers',
+      },
+    ]);
   });
 
   it('writes the same bytes twice (P3)', async () => {

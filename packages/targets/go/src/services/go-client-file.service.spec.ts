@@ -14,7 +14,11 @@ import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
-import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
+import {
+  buildClientCoreModel,
+  buildFixtureModel,
+  clientCoreRefusedKeys,
+} from '../../test/fixture-model.js';
 import { runGoOffline } from '../../test/go-process.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
@@ -140,7 +144,9 @@ describe('the v2 client (M5b task 451)', () => {
         readFileSync(join(goTestsDirectory, 'f10_acceptance_1_a_v2_test.go'), 'utf8'),
       );
 
-      expect(goWriter.inspect(model).shapes).toEqual([]);
+      expect(goWriter.inspect(model).shapes.map(({ configKeyPath }) => configKeyPath)).toEqual(
+        clientCoreRefusedKeys,
+      );
       for (const path of ['client.go', 'option/requestoption.go']) {
         expect(files.find((file) => file.path === path)?.content).toMatchSnapshot(path);
       }

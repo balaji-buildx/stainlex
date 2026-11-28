@@ -26,6 +26,57 @@ expect:
     - { error: { kind: status, status: 404, message: { equals: 404 status code (no body) } } }
     - { error: { kind: status, status: 404, message: { equals: 404 oops } } }
 divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's status error is `<METHOD> "<url>": <status> <status text> <raw JSON body>`, empty when the body
+    # is absent or not JSON (H internal/apierror/apierror.go:34-37@8dd4897).
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+      outcomes:
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found {"message":{"code":1}}',
+                },
+            }
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found {"detail":"x"}',
+                },
+            }
+        - {
+            error:
+              {
+                kind: status,
+                status: 404,
+                message:
+                  {
+                    equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found ',
+                  },
+              },
+          }
+        - {
+            error:
+              {
+                kind: status,
+                status: 404,
+                message:
+                  {
+                    equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found ',
+                  },
+              },
+          }
   - target: python
     editions: [python.2025-10-08, python.2025-11-20]
     # Python's status message is `Error code: <status> - <body>` for a JSON body, the body as Python

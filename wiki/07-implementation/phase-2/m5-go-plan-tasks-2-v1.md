@@ -113,6 +113,15 @@ output. Commit: `feat(target-go): the unwritable-shape finder, Go codes and opti
   `test(conformance): the Go divergences (Retry-After, no logger)`.
 
 ### Task 463: gate, v2 green (M)
+- **Dated 2026-11-28 ([D105](../../06-decisions/decision-log-phase-2.md), the user's decision).** The numbers below are
+  amended:
+  - The floor is the evidence ceiling, not 101: `pass + divergence` = 58 (44 pass, 14 divergence).
+  - `divergence` = 14, each pinned in its scenario file.
+  - `notWritten` = 59: 11 webhook, 4 WebSocket, `f11-shared-header` (458-P), the 40 pagination, serialisation and
+    uploads scenarios re-owned to phase 3 on v2, and the 3 client behaviours no pin shows.
+  - `notApplicable` = 4, unchanged. 0 fail.
+  - The run uses `--build-variant v2`.
+  - The original text is kept below.
 *Depends on:* 446–452, 456–462.
 `test/e2e/m5-go-conformance.e2e.spec.ts`, test **`f23-acceptance-1 (v2, 1.27.3)`**: `stainlex conformance --target go`,
 build variant `v2`, offline. **0 fail**; `pass + divergence` ≥ **101**; `divergence` = 4 (`f12-acceptance-3` and the

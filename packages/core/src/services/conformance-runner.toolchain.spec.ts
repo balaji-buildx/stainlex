@@ -249,6 +249,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       scenarioPatterns: ['smoke'],
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     const fixtureRoot = join(parts.builtFixturesDirectory, 'python-default', 'basic');
@@ -274,6 +275,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       scenarioPatterns: null,
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     await expect(running).rejects.toThrow(ToolchainNotFoundException);
@@ -294,6 +296,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       scenarioPatterns: null,
       runtime: join(temporaryRoot, 'bun.exe'),
       isIsolated: false,
+      buildVariant: null,
     });
 
     await expect(running).rejects.toThrow(ConformanceRuntimeInvalidException);
@@ -311,6 +314,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       scenarioPatterns: ['smoke'],
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     const fixtureRoot = join(parts.builtFixturesDirectory, 'go-default', 'basic');
@@ -336,6 +340,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       scenarioPatterns: null,
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     await expect(running).rejects.toThrow(ToolchainNotFoundException);
@@ -356,6 +361,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       scenarioPatterns: null,
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     await expect(running).rejects.toThrow(UncompiledBinaryDriverException);

@@ -35,6 +35,8 @@ interface IStreamScript {
   chunks: string[];
   /** Whether the response is held open after the last chunk, so only a client that closes ends it. */
   isHeldOpen?: boolean;
+  /** How long the server waits before each chunk after the first, so a client that closes early is seen. */
+  chunkDelayMs?: number;
 }
 
 /** One request the scripted server received, and how its response ended. */
@@ -81,12 +83,7 @@ describe('Go streaming on v2: the on_event handlers, the dual-mode switch and JS
         });
         const script = scripts.shift() ?? { contentType: 'text/plain', chunks: ['no script'] };
         response.setHeader('content-type', script.contentType);
-        for (const chunk of script.chunks) {
-          response.write(chunk);
-        }
-        if (script.isHeldOpen !== true) {
-          response.end();
-        }
+        void writeScript(response, script);
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -167,7 +164,7 @@ describe('Go streaming on v2: the on_event handlers, the dual-mode switch and JS
   }
 
   it(
-    'runs each handler kind of streaming-handlers: continue, unmatched, a null event type, done, error, error_property and break',
+    'runs each SSE handler kind of streaming-handlers: continue, unmatched, a null event type, done (drains), error, error_property and break (closes)',
     { timeout: goColdBuildTimeoutMs },
     async () => {
       requireGoModuleCache(repositoryRoot);
@@ -186,6 +183,7 @@ describe('Go streaming on v2: the on_event handlers, the dual-mode switch and JS
             'data: [DONE]\n\n',
             'event: message\ndata: {"n":3}\n\n',
           ],
+          chunkDelayMs: 30,
         },
         { contentType: sse, chunks: ['event: error\ndata: {"message":"overloaded"}\n\n'] },
         {
@@ -197,8 +195,12 @@ describe('Go streaming on v2: the on_event handlers, the dual-mode switch and JS
         },
         {
           contentType: sse,
-          chunks: ['event: message\ndata: {"n":1}\n\n', 'event: stop\ndata: {}\n\n'],
-          isHeldOpen: true,
+          chunks: [
+            'event: message\ndata: {"n":1}\n\n',
+            'event: stop\ndata: {}\n\n',
+            'event: message\ndata: {"n":2}\n\n',
+          ],
+          chunkDelayMs: 30,
         },
       );
 
@@ -318,6 +320,28 @@ describe('Go streaming on v2: the on_event handlers, the dual-mode switch and JS
     },
   );
 });
+
+/**
+ * Sends a script's chunks, waiting `chunkDelayMs` before each after the first, and ends the response
+ * unless it is held open or the client has closed it.
+ *
+ * @param response - the response.
+ * @param script - the script.
+ */
+async function writeScript(response: ServerResponse, script: IStreamScript): Promise<void> {
+  for (const [index, chunk] of script.chunks.entries()) {
+    if (index > 0 && script.chunkDelayMs !== undefined) {
+      await new Promise((resolve) => setTimeout(resolve, script.chunkDelayMs));
+    }
+    if (response.destroyed) {
+      return;
+    }
+    response.write(chunk);
+  }
+  if (script.isHeldOpen !== true) {
+    response.end();
+  }
+}
 
 /**
  * Writes files under a directory.

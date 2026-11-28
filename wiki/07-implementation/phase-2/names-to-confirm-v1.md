@@ -349,4 +349,8 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `toGoNotYetWrittenShape`, `goPhase3Owner` | constants | 460 | none | the one builder of every Go refusal, and the owner design §5 re-owns to |
 | `documentedDefaultKeys` | constant | 460 | none | unhonoured keys reported only off their documented default |
 | `resolveGoClientName`, `defaultGoClientName`, `goClientNamePattern`, `sdkClient` (driver) | constants, Go alias | 460 | none | `client_name`: the struct's name, its default, the names written, and the driver's alias for it |
+| `toOptionsMergeLine` | constant | 463 | none | the Go method line merging the service's options, a method's `default_request_options` and the call's |
+| `--build-variant`, `IConformanceRequest.buildVariant`, `selectBuildVariants`, `ConformanceCommandService` | CLI flag, field, method, service | 463 | none | run one driver build variant, such as Go's `v2`; the `conformance` command moved out of `CommandRegistrationService` |
+| `conformanceBuildVariantUnknown` (exit 2), `ConformanceBuildVariantUnknownException` | exception code, class | 463 | none | `--build-variant` names a variant the driver lacks |
+| `listClientBehaviourRefusals`, `prependResourceHeaders`, `clientCoreRefusedKeys` (test) | constants | 463 | none | the client behaviours Go refuses (D105); a resource's default headers prepended per method; the client-core keys the specs expect refused |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |

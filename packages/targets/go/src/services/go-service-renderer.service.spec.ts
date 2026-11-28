@@ -15,7 +15,11 @@ import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
 import { runGoOffline } from '../../test/go-process.js';
-import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
+import {
+  buildClientCoreModel,
+  buildFixtureModel,
+  clientCoreRefusedKeys,
+} from '../../test/fixture-model.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
 
@@ -197,7 +201,7 @@ describe('the v1 services and client (M5b task 455)', () => {
       writeFileSync(join(directory, 'f10_acceptance_1_a_test.go'), f10Acceptance1aGoTest);
       const { shapes, warnings } = goWriter.inspect(model);
 
-      expect(shapes).toEqual([]);
+      expect(shapes.map(({ configKeyPath }) => configKeyPath)).toEqual(clientCoreRefusedKeys);
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([]);
       expect(files.find(({ path }) => path === 'client.go')?.content).toMatchSnapshot('client.go');
       expect(await goWriter.write(model, context)).toEqual(files);

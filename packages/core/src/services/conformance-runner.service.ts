@@ -7,10 +7,15 @@ import {
   type IScenarioResult,
   ScenarioOutcomeKind,
 } from '@stainlex/conformance';
-import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  type IConformanceBuildVariant,
+  type IConformanceDriver,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { compileOutputLimitChars } from '../constants/conformance-output-limit.constant.js';
+import { ConformanceBuildVariantUnknownException } from '../exceptions/conformance-build-variant-unknown.exception.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
@@ -48,7 +53,8 @@ const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
  *    against `<row>/<id>` and `<id>`, `*` matching any run of characters except `/`. A pattern that
  *    matches nothing throws `ScenarioPatternUnmatchedException` before anything is built; this
  *    supersedes the M2a `unknownScenarioIds` list (OD-15).
- * 3. For each of the driver's build variants in turn (M5 task 402), each fixture the selected
+ * 3. For each of the driver's build variants in turn (M5 task 402), or only the one
+ *    `--build-variant` names (task 463, `ConformanceBuildVariantUnknownException` for one it lacks), each fixture the selected
  *    scenarios name is prepared once, serially, in their path order, into
  *    `<built fixtures>/<target>-<buildVariant>/<fixture>/`, unless every selected scenario on it is
  *    `notApplicable` for the target under that variant (M5 task 401): staged with the overlay and
@@ -99,6 +105,7 @@ export class ConformanceRunnerService {
    * @returns one result per scenario, the uncovered and the excepted rows of an unfiltered run, and
    *   whether any result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
+   * @throws ConformanceBuildVariantUnknownException when the driver has no such build variant (exit `2`).
    * @throws ToolchainNotFoundException when the driver's toolchain is not installed (exit `1`).
    * @throws ConformanceRuntimeInvalidException when `--runtime` is missing, has no version, or is
    *   given for a driver that does not run on Node (exit `2`).
@@ -110,9 +117,11 @@ export class ConformanceRunnerService {
   async run(request: IConformanceRequest): Promise<IConformanceReport> {
     const { target, scenarioPatterns } = request;
     const driver = this.requireDriver(target);
+    const buildVariants = this.selectBuildVariants(driver, request.buildVariant);
     // Resolved once: a relative command is looked up against the child's cwd, not stainlex's.
     const runtimePath = request.runtime === null ? null : resolve(request.runtime);
     const executable = this.resolveRunExecutable(driver, runtimePath);
+    const variantRuns = buildVariants.map((buildVariant) => ({ driver, buildVariant, executable }));
     const runtime = runtimePath === null ? null : await this.describeRuntime(runtimePath);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
@@ -120,8 +129,8 @@ export class ConformanceRunnerService {
         ? scenarios
         : this.scenarioSelectionService.selectScenarios(scenarios, scenarioPatterns);
     const results = request.isIsolated
-      ? await this.runIsolated(driver, selectedScenarios, executable)
-      : await this.runBuildVariants(driver, selectedScenarios, executable, this.parts);
+      ? await this.runIsolated(variantRuns, selectedScenarios)
+      : await this.runBuildVariants(variantRuns, selectedScenarios, this.parts);
     const isAudited = scenarioPatterns === null;
     const uncoveredRows = isAudited ? this.scenarioSelectionService.listUncoveredRows(results) : [];
     const exceptedRows = isAudited ? this.scenarioSelectionService.listExceptedRows(results) : [];
@@ -176,23 +185,21 @@ export class ConformanceRunnerService {
   }
 
   /**
-   * Prepares and runs the scenarios once per build variant of the driver, in the driver's order.
+   * Prepares and runs the scenarios once per selected build variant, in the driver's order.
    *
-   * @param driver - the target's driver.
+   * @param variantRuns - the driver, the executable and each selected build variant
+   *   (`selectBuildVariants`).
    * @param selectedScenarios - the scenarios to run, in path order.
-   * @param executable - the runtime that runs the drivers, or `null` for a built binary.
    * @param directories - where the fixtures are read from and built into.
    * @returns the results, by build variant, each in the scenarios' order.
    */
   private async runBuildVariants(
-    driver: IConformanceDriver,
+    variantRuns: readonly IBuildVariantRun[],
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string | null,
     directories: IFixtureDirectories,
   ): Promise<IScenarioResult[]> {
     const results: IScenarioResult[] = [];
-    for (const buildVariant of driver.buildVariants) {
-      const variantRun: IBuildVariantRun = { driver, buildVariant, executable };
+    for (const variantRun of variantRuns) {
       results.push(...(await this.prepareAndRun(variantRun, selectedScenarios, directories)));
     }
     return results;
@@ -264,9 +271,8 @@ export class ConformanceRunnerService {
    * Builds and runs the scenarios in a fresh run directory under the built fixtures directory, and
    * removes that directory when the run ends, however it ends (OD-68(b)).
    *
-   * @param driver - the target's driver.
+   * @param variantRuns - the driver, the executable and each selected build variant.
    * @param selectedScenarios - the scenarios to run, in path order.
-   * @param executable - the runtime that runs the drivers, or `null` for a built binary.
    * @returns the results in the scenarios' order.
    * @remarks
    * The directory is under the built fixtures directory, never the system temp directory, so the
@@ -274,9 +280,8 @@ export class ConformanceRunnerService {
    * name is random, which no output sees: it is never written into an SDK or a driver.
    */
   private async runIsolated(
-    driver: IConformanceDriver,
+    variantRuns: readonly IBuildVariantRun[],
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string | null,
   ): Promise<IScenarioResult[]> {
     const { fixturesDirectory, builtFixturesDirectory } = this.parts;
     await mkdir(builtFixturesDirectory, { recursive: true });
@@ -286,7 +291,7 @@ export class ConformanceRunnerService {
       builtFixturesDirectory: runDirectory,
     };
     try {
-      return await this.runBuildVariants(driver, selectedScenarios, executable, directories);
+      return await this.runBuildVariants(variantRuns, selectedScenarios, directories);
     } finally {
       // Retried: on Windows an indexer or antivirus can briefly hold a file (EBUSY/EPERM), and a throw
       // here would replace the run's own result.
@@ -337,6 +342,34 @@ export class ConformanceRunnerService {
       );
     }
     return `${basename(executable, extname(executable))} ${version}`;
+  }
+
+  /**
+   * The build variants to run (M5 task 463): the one `--build-variant` names, or all of the driver's,
+   * in its order, when none is named. Result ids still name the variant whenever the driver has more
+   * than one (`listScenarioRuns`), so a selected run's ids match a full run's.
+   *
+   * @param driver - the target's driver.
+   * @param buildVariant - the build variant named, or `null` for all.
+   * @returns the build variants.
+   * @throws ConformanceBuildVariantUnknownException when the driver has no such build variant.
+   */
+  private selectBuildVariants(
+    driver: IConformanceDriver,
+    buildVariant: string | null,
+  ): readonly IConformanceBuildVariant[] {
+    if (buildVariant === null) {
+      return driver.buildVariants;
+    }
+    const selected = driver.buildVariants.filter(({ name }) => name === buildVariant);
+    if (selected.length === 0) {
+      throw new ConformanceBuildVariantUnknownException(
+        driver.target,
+        buildVariant,
+        driver.buildVariants.map(({ name }) => name),
+      );
+    }
+    return selected;
   }
 
   /**

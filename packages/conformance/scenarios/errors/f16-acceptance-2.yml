@@ -19,6 +19,22 @@ expect:
         requestID: req_9
         message: { equals: 404 no such card }
 divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's status error is `<METHOD> "<url>": <status> <status text> <raw body>`, and H's Error type has no
+    # request ID (H internal/apierror/apierror.go:17-37@8dd4897). A adds a RequestID read from `request-id`
+    # (A internal/apierror/apierror.go:26, 39-41@80df704); whether that is A's customisation or a later
+    # vintage is UNCONFIRMED.
+    expect:
+      requests: [{ method: GET, path: /cards/c1 }]
+      outcomes:
+        - error:
+            kind: status
+            status: 404
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found {"message":"no such card"}',
+              }
   - target: python
     editions: [python.2025-10-08, python.2025-11-20]
     # Only the message diverges: Python's status message is `Error code: <status> - <body>`, the parsed

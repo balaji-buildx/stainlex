@@ -1,0 +1,213 @@
+import {
+  createStainlexCore,
+  CryptoRandom,
+  type IConformanceReport,
+  type IStainlexCore,
+  ScenarioOutcomeKind,
+  SystemClock,
+} from '@stainlex/core';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
+import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
+import { repositoryRoot } from './e2e-support.js';
+
+/**
+ * M5b gate 463, end to end (`f23-acceptance-1`, v2): `stainlex conformance --target go
+ * --build-variant v2` over every shipped scenario, offline from the seeded module proxy, on the `go`
+ * on `PATH` (1.27.3), or the `GOTOOLCHAIN` a `pnpm check:matrix` cell names in `STAINLEX_MATRIX_GO`.
+ *
+ * @remarks
+ * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
+ * - **The floor is the evidence ceiling (D105), not the planned 101.** Every scenario has a result.
+ *   There are 0 `fail`, and `pass + divergence` is the 58 scenarios whose shape a pinned Stainless Go
+ *   SDK shows on v2, or that the contract writes as private behaviour.
+ * - **`notWritten` (59), each in its scenario file with its owner:**
+ *   - the 11 webhook and 4 WebSocket scenarios (phase 3, task 459);
+ *   - `f11-shared-header` (458-P concern 3);
+ *   - the 40 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105);
+ *   - the 3 client behaviours no pin shows (D105).
+ * - **`divergence` (14):** each is pinned in its scenario file.
+ * - **`notApplicable` (4):** the browser-only scenarios.
+ * - `retries/f20-acceptance-2` has failed once under full-run load (a backoff gap outside its band),
+ *   and passed alone and on re-runs. Nothing is widened for it (ruling 6 on task 463).
+ */
+
+/** How long the conformance run may take: about thirty Go fixtures each build an SDK and a driver. */
+const conformanceTimeoutMs = 1_800_000;
+
+/** The shipped scenarios, each with one result on v2. */
+const scenarioCount = 121;
+
+/** How many scenarios pass on v2 (D105). */
+const passCount = 44;
+
+/** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
+const phase3ScenarioIds: readonly string[] = [
+  'f14-acceptance-5',
+  'f14-websocket-exchange',
+  'f14-websocket-header-key',
+  'f14-websocket-no-reconnect-1000',
+  'f17-acceptance-1',
+  'f17-acceptance-2',
+  'f17-acceptance-3',
+  'f17-acceptance-4',
+  'f17-acceptance-5',
+  'f17-missing-header',
+  'f17-no-headers',
+  'f17-no-key',
+  'f17-unknown-event',
+  'f17-utf8-key',
+  'f17-wrong-key',
+];
+
+/**
+ * The scenarios whose shape no pinned Stainless Go SDK shows on v2, re-owned to phase 3 (D105, the
+ * task 463 evidence survey), and `f11-shared-header` (458-P concern 3).
+ */
+const reownedScenarioIds: readonly string[] = [
+  // auth-shared-header: two schemes on one header (458-P concern 3)
+  'f11-shared-header',
+  // client-core and client-quiet-static: an option default, a server variable, omit_stainless_headers
+  'f10-acceptance-5',
+  'f10-server-variable',
+  'f18-acceptance-5-b',
+  // pagination, pagination-cursor and pagination-single
+  'f13-acceptance-1',
+  'f13-acceptance-2',
+  'f13-acceptance-3',
+  'f13-acceptance-4-a',
+  'f13-acceptance-4-b',
+  'f13-acceptance-5',
+  'f13-auto-equals-manual',
+  'f13-backward',
+  'f13-body-location',
+  'f13-cursor-url-query-authoritative',
+  'f13-fake-page',
+  'f13-offset',
+  'f13-page-error-retried',
+  'f13-page-number',
+  // uploads, uploads-files and uploads-files-repeat
+  'f15-acceptance-1',
+  'f15-acceptance-2',
+  'f15-acceptance-3',
+  'f15-acceptance-4',
+  'f15-acceptance-5',
+  'f15-binary-body',
+  'f15-download-complete',
+  'f15-form-space',
+  'f15-form-urlencoded',
+  'f15-nested-object',
+  'f15-null-in-form',
+  'f15-text-body',
+  'f15-text-response',
+  // serialisation, serialisation-plain and serialisation-plain-repeat-dots
+  'f19-acceptance-1-a',
+  'f19-acceptance-1-b',
+  'f19-acceptance-2-a',
+  'f19-acceptance-2-b',
+  'f19-acceptance-3-a',
+  'f19-acceptance-3-b',
+  'f19-acceptance-4',
+  'f19-acceptance-5',
+  'f19-const-filled',
+  'f19-header-parameter',
+  'f19-query-boolean-date',
+  'f19-query-null-omitted',
+  'f19-unknown-fields-kept',
+];
+
+/** The pinned Go divergences, each in its scenario file. */
+const divergenceScenarioIds: readonly string[] = [
+  'f10-acceptance-2',
+  'f10-acceptance-4',
+  'f12-acceptance-3',
+  'f12-acceptance-5',
+  'f14-acceptance-2',
+  'f14-acceptance-4',
+  'f16-acceptance-1',
+  'f16-acceptance-2',
+  'f16-last-attempt',
+  'f16-message-forms',
+  'f18-acceptance-4',
+  'f18-acceptance-5-a',
+  'f18-log-oauth-token-request',
+  'f18-log-query-api-key',
+];
+
+/** The browser-only scenarios, which do not apply to Go. */
+const notApplicableScenarioIds: readonly string[] = [
+  'f14-websocket-browser-exchange',
+  'f14-websocket-browser-reconnect',
+  'f21-acceptance-6',
+  'f21-browser-dangerous-allow',
+];
+
+/** The suffix of every v2 result id. */
+const resultIdSuffix = '@v2/default';
+
+/**
+ * Lists the scenario ids of the v2 results with one outcome.
+ *
+ * @param report - the conformance report.
+ * @param outcome - the outcome to select.
+ * @returns the scenario ids, without their variant suffix, sorted.
+ */
+function listScenarioIds(report: IConformanceReport, outcome: ScenarioOutcomeKind): string[] {
+  return report.results
+    .filter((result) => result.id.endsWith(resultIdSuffix) && result.outcome === outcome)
+    .map(({ id }) => id.slice(0, -resultIdSuffix.length))
+    .sort();
+}
+
+describe('M5b gate 463: Go v2 conformance green', () => {
+  let core: IStainlexCore;
+  let report: IConformanceReport;
+
+  beforeAll(async () => {
+    requireGoModuleCache(repositoryRoot);
+    // The driver compile inherits stainlex's environment, so the offline module proxy is set there.
+    for (const [name, value] of Object.entries(planGoSeed(repositoryRoot).offlineEnv)) {
+      vi.stubEnv(name, value);
+    }
+    const matrixGoVersion = readEnvironmentVariable('STAINLEX_MATRIX_GO');
+    if (matrixGoVersion !== '') {
+      vi.stubEnv('GOTOOLCHAIN', `go${matrixGoVersion}`);
+    }
+    core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
+    report = await core.runConformance({
+      target: 'go',
+      scenarioPatterns: null,
+      runtime: null,
+      isIsolated: true,
+      buildVariant: 'v2',
+    });
+  }, conformanceTimeoutMs);
+
+  afterAll(async () => {
+    await core.stop();
+    vi.unstubAllEnvs();
+  });
+
+  it('f23-acceptance-1 (v2, 1.27.3)', () => {
+    const failing = report.results.filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail);
+
+    expect(failing).toEqual([]);
+    expect(report.results).toHaveLength(scenarioCount);
+    expect(report.results.every(({ id }) => id.endsWith(resultIdSuffix))).toBe(true);
+    expect(listScenarioIds(report, ScenarioOutcomeKind.notWritten)).toEqual(
+      [...phase3ScenarioIds, ...reownedScenarioIds].sort(),
+    );
+    expect(listScenarioIds(report, ScenarioOutcomeKind.divergence)).toEqual(divergenceScenarioIds);
+    expect(listScenarioIds(report, ScenarioOutcomeKind.notApplicable)).toEqual(
+      notApplicableScenarioIds,
+    );
+    expect(listScenarioIds(report, ScenarioOutcomeKind.pass)).toHaveLength(passCount);
+  });
+
+  it('the run passes, with every contract row covered or excepted', () => {
+    expect(report.isFailing).toBe(false);
+    expect(report.uncoveredRows).toEqual([]);
+    expect(report.exceptedRows).toEqual(['pagination', 'uploads', 'webhooks', 'serialisation']);
+  });
+});

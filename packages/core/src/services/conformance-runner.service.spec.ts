@@ -49,7 +49,10 @@ import {
 } from './conformance-runner.spec-support.js';
 
 /** The same run, isolated in its own run directory (OD-68(b)). */
-const isolatedRequest: IConformanceRequest = { ...unfilteredRequest, isIsolated: true };
+const isolatedRequest: IConformanceRequest = {
+  ...unfilteredRequest,
+  isIsolated: true,
+};
 
 /** Everything each fake recorded. */
 interface IRecorded {
@@ -99,6 +102,7 @@ function runOnRuntime(
     scenarioPatterns: null,
     runtime,
     isIsolated: false,
+    buildVariant: null,
   });
 }
 
@@ -162,10 +166,8 @@ describe('ConformanceRunnerService', () => {
     ]);
 
     const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
+      ...unfilteredRequest,
       scenarioPatterns: ['*'],
-      runtime: null,
-      isIsolated: false,
     });
 
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
@@ -281,6 +283,7 @@ describe('ConformanceRunnerService', () => {
         scenarioPatterns: null,
         runtime: null,
         isIsolated: false,
+        buildVariant: null,
       }),
     ).rejects.toThrow(ConformanceDriverMissingException);
     expect(recorded.builds).toEqual([]);
@@ -357,10 +360,8 @@ describe('ConformanceRunnerService', () => {
     ]);
 
     const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
+      ...unfilteredRequest,
       scenarioPatterns: ['retries/*'],
-      runtime: null,
-      isIsolated: false,
     });
 
     expect(report.results.map((result) => `${result.row}/${result.id}`)).toEqual([
@@ -381,28 +382,16 @@ describe('ConformanceRunnerService', () => {
     const runner = new ConformanceRunnerService(parts);
 
     const report = await runner.run({
-      target: 'fake',
+      ...unfilteredRequest,
       scenarioPatterns: ['retry-*', 'timeouts/slow', 'slow'],
-      runtime: null,
-      isIsolated: false,
     });
 
     expect(report.results.map((result) => result.id)).toEqual(['retry-count', 'slow']);
     await expect(
-      runner.run({
-        target: 'fake',
-        scenarioPatterns: ['*backoff'],
-        runtime: null,
-        isIsolated: false,
-      }),
+      runner.run({ ...unfilteredRequest, scenarioPatterns: ['*backoff'] }),
     ).resolves.toMatchObject({ results: [{ id: 'backoff' }] });
     await expect(
-      runner.run({
-        target: 'fake',
-        scenarioPatterns: ['retries*'],
-        runtime: null,
-        isIsolated: false,
-      }),
+      runner.run({ ...unfilteredRequest, scenarioPatterns: ['retries*'] }),
     ).rejects.toThrow(ScenarioPatternUnmatchedException);
   });
 
@@ -413,10 +402,8 @@ describe('ConformanceRunnerService', () => {
     ]);
 
     const running = new ConformanceRunnerService(parts).run({
-      target: 'fake',
+      ...unfilteredRequest,
       scenarioPatterns: ['missing', 'second', 'gone/*', 'missing'],
-      runtime: null,
-      isIsolated: false,
     });
 
     await expect(running).rejects.toThrow(ScenarioPatternUnmatchedException);
@@ -460,12 +447,7 @@ describe('ConformanceRunnerService', () => {
     const runner = new ConformanceRunnerService(parts);
 
     const unfiltered = await runner.run(unfilteredRequest);
-    const filtered = await runner.run({
-      target: 'fake',
-      scenarioPatterns: ['client/*'],
-      runtime: null,
-      isIsolated: false,
-    });
+    const filtered = await runner.run({ ...unfilteredRequest, scenarioPatterns: ['client/*'] });
 
     expect(auditedContractRows).toHaveLength(12);
     expect(auditedContractRows).not.toContain(ContractRow.harness);
@@ -492,6 +474,7 @@ describe('ConformanceRunnerService', () => {
       scenarioPatterns: ['*'],
       runtime: executable,
       isIsolated: false,
+      buildVariant: null,
     });
 
     expect(report.runtime).toBe('bun 1.2.19');
@@ -535,7 +518,13 @@ describe('ConformanceRunnerService', () => {
     });
 
     const report = await new ConformanceRunnerService(parts)
-      .run({ target: 'fake', scenarioPatterns: ['*'], runtime: relativePath, isIsolated: false })
+      .run({
+        target: 'fake',
+        scenarioPatterns: ['*'],
+        runtime: relativePath,
+        isIsolated: false,
+        buildVariant: null,
+      })
       .finally(() => workingDirectory.mockRestore());
 
     expect(isAbsolute(relativePath)).toBe(false);
@@ -626,6 +615,7 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
       scenarioPatterns: ['*'],
       runtime: null,
       isIsolated: true,
+      buildVariant: null,
     });
 
     const runDirectory = relative(builtFixturesDirectory, recorded.builds[0]?.startDirectory ?? '')

@@ -1,0 +1,71 @@
+import { type Command, Option } from 'commander';
+
+import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
+import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import type { ExitCodeService } from './exit-code.service.js';
+
+/**
+ * Adds `stainlex conformance` to the program (F42, MB-14), calling the conformance runner and
+ * recording its exit code on the run.
+ */
+export class ConformanceCommandService {
+  /**
+   * @param diagnosticsReporterService - the only writer to stdout and stderr.
+   * @param exitCodeService - maps the report to an exit code.
+   */
+  constructor(
+    private readonly diagnosticsReporterService: DiagnosticsReporterService,
+    private readonly exitCodeService: ExitCodeService,
+  ) {}
+
+  /**
+   * Adds `conformance --target <t> [--scenario <pattern>]... [--build-variant <name>]` (F42, MB-14,
+   * M5 task 463): runs the scenarios that match, or every scenario with the row audit when no
+   * `--scenario` is given, under every build variant of the driver or the one named, prints the
+   * report and records its exit code.
+   *
+   * @param program - the program with its global flags.
+   * @param commandRun - the run the command calls the runner for and records its exit code on.
+   */
+  register(program: Command, commandRun: ICommandRun): void {
+    program
+      .command('conformance')
+      .description('Run the conformance scenarios against a target.')
+      .requiredOption('--target <target>', 'the target whose conformance driver runs')
+      .addOption(
+        new Option(
+          '--scenario <pattern>',
+          'run only the scenarios matching <row>/<id> or <id>; * matches any run of characters except /; repeatable',
+        )
+          .argParser((pattern: string, patterns: string[]) => [...patterns, pattern])
+          .default([], 'every scenario, with the row audit'),
+      )
+      .option(
+        '--runtime <executable>',
+        "path to the JS runtime executable file that runs the drivers, not a command name (default: stainlex's own Node)",
+      )
+      .option(
+        '--isolated',
+        'build the fixtures in a fresh directory removed after the run, so runs in one checkout never share them',
+        false,
+      )
+      .option(
+        '--build-variant <name>',
+        "run only the driver's build variant <name>, such as v2 for go (default: every build variant)",
+      )
+      .action(async (options: IConformanceCommandOptions, command: Command) => {
+        const { format } = command.optsWithGlobals<ICliOptions>();
+        const report = await commandRun.stainlexCore.runConformance({
+          target: options.target,
+          scenarioPatterns: options.scenario.length === 0 ? null : options.scenario,
+          runtime: options.runtime ?? null,
+          isIsolated: options.isolated,
+          buildVariant: options.buildVariant ?? null,
+        });
+        commandRun.exitCode = this.exitCodeService.resolveConformanceExitCode(report);
+        this.diagnosticsReporterService.reportConformance(report, format, commandRun.exitCode);
+      });
+  }
+}

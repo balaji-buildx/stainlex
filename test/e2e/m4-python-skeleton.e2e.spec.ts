@@ -107,6 +107,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       scenarioPatterns: ['client/f10-acceptance-1-*'],
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
   }, testTimeoutMs);
 

@@ -216,7 +216,13 @@ describe('the reserved type names a conformance run passes to the SDK model', ()
       },
     });
     await expect(
-      core.runConformance({ target, scenarioPatterns: null, runtime: null, isIsolated: false }),
+      core.runConformance({
+        target,
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: null,
+      }),
     ).rejects.toBe(sourceSeen);
     return seenNames[0] ?? [];
   }

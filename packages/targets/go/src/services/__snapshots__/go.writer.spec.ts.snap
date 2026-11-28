@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"conformance.invalid/acme-go/internal/apijson"
 	"conformance.invalid/acme-go/internal/requestconfig"
@@ -60,6 +61,7 @@ func NewCardService(opts ...option.RequestOption) (r CardService) {
 
 func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Card, err error) {
 	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
 	path := "cards"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
 	return res, err
@@ -67,6 +69,7 @@ func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (r
 
 func (r *CardService) Get(ctx context.Context, cardID string, opts ...option.RequestOption) (res *Card, err error) {
 	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
 	if cardID == "" {
 		err = errors.New("missing required card_id parameter")
 		return nil, err
@@ -78,13 +81,15 @@ func (r *CardService) Get(ctx context.Context, cardID string, opts ...option.Req
 
 func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
 	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
 	path := "cards"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
 	return res, err
 }
 
 func (r *CardService) Export(ctx context.Context, opts ...option.RequestOption) (res *Card, err error) {
-	opts = slices.Concat(r.Options, opts)
+	opts = slices.Concat(r.Options, []option.RequestOption{option.WithRequestTimeout(2000 * time.Millisecond)}, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
 	path := "cards/export"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
 	return res, err

@@ -15,7 +15,11 @@ import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
 import { runGoOffline } from '../../test/go-process.js';
-import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
+import {
+  buildClientCoreModel,
+  buildFixtureModel,
+  clientCoreRefusedKeys,
+} from '../../test/fixture-model.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
 
@@ -265,7 +269,10 @@ describe('the v1 types and params (M5b task 454)', () => {
       const directory = join(root, 'client-core-v1');
       writeTree(directory, files);
 
-      expect(goWriter.inspect(model).shapes).toEqual([]);
+      // Only the client behaviours no pin shows are refused (task 463); the v1 types are all written.
+      expect(goWriter.inspect(model).shapes.map(({ configKeyPath }) => configKeyPath)).toEqual(
+        clientCoreRefusedKeys,
+      );
       expect(files.some(({ path }) => path === 'shared/union.go')).toBe(false);
       expect(files.find(({ path }) => path === 'card.go')?.content).toMatchSnapshot('card.go');
       expect(await goWriter.write(model, context)).toEqual(files);

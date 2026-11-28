@@ -1,5 +1,6 @@
 import {
   auditedContractRows,
+  ConformanceBuildVariantUnknownException,
   ConformanceDriverMissingException,
   ConformanceRuntimeInvalidException,
   ContractRow,
@@ -130,7 +131,13 @@ describe('stainlex conformance', () => {
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('conformance');
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([
-      { target: 'typescript', scenarioPatterns: null, runtime: null, isIsolated: false },
+      {
+        target: 'typescript',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: null,
+      },
     ]);
     expect(stdout).toBe(
       [
@@ -164,6 +171,7 @@ describe('stainlex conformance', () => {
         scenarioPatterns: ['retries/*', 'slow'],
         runtime: null,
         isIsolated: false,
+        buildVariant: null,
       },
     ]);
     expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
@@ -229,6 +237,7 @@ describe('stainlex conformance', () => {
         scenarioPatterns: null,
         runtime: '/tools/bun.exe',
         isIsolated: false,
+        buildVariant: null,
       },
     ]);
     expect(pretty.stdout.split('\n')[0]).toBe('runtime bun 1.2.19');
@@ -245,8 +254,45 @@ describe('stainlex conformance', () => {
 
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([
-      { target: 'typescript', scenarioPatterns: null, runtime: null, isIsolated: true },
+      {
+        target: 'typescript',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: true,
+        buildVariant: null,
+      },
     ]);
+  });
+
+  it('--build-variant reaches the pipeline (M5 task 463)', async () => {
+    const { exitCode, requests } = await runCli([
+      'conformance',
+      '--target',
+      'go',
+      '--build-variant',
+      'v2',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      {
+        target: 'go',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: 'v2',
+      },
+    ]);
+  });
+
+  it('a --build-variant the driver lacks exits 2', async () => {
+    const { exitCode, stderr } = await runCli(
+      ['conformance', '--target', 'go', '--build-variant', 'v3'],
+      new ConformanceBuildVariantUnknownException('go', 'v3', ['v1', 'v2']),
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toContain("error: The go conformance driver has no build variant 'v3'");
   });
 
   it('--runtime with a missing file exits 2', async () => {
