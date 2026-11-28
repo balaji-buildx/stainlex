@@ -66,7 +66,9 @@ export interface IBuildRequest {
    * Under `--integrate`, the config branch `<B>` to build (`build --config-branch`, 569-W): each
    * target commits onto `codegen/<B>` and integrates onto `integrated/<B>` (F37 branch table),
    * vetted as the integrated branch is, and `generated` and the integrated branch do not move. Such
-   * a run neither pushes nor resumes. Absent, the build integrates onto the integrated branch.
+   * a run neither pushes nor resumes: with `isPushing` or `isResuming` it is refused with
+   * `configBranchRefused` before anything is built. Absent, the build integrates onto the
+   * integrated branch.
    */
   configBranch?: string;
 }

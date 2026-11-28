@@ -20,4 +20,10 @@ export interface IQueuePickVetting {
   readonly collector: DiagnosticCollector;
   /** The picks this run landed unvetted, raised as one Warning per kind when the queue run ends. */
   readonly log: IPickVetLog;
+  /**
+   * Whether a pick that fails the check opens a conflict review: `true` on the integrated branch,
+   * `false` on a config branch's `integrated/<B>`, where it stops the queue as
+   * `configBranchConflict` instead (ON-61, 569-W). `Repo/MergeVetFailed` is worded for each.
+   */
+  readonly isOpeningReview: boolean;
 }

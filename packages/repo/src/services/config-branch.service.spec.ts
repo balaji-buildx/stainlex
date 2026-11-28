@@ -862,6 +862,14 @@ describe('ConfigBranchService post-merge vetting (569-W)', () => {
     );
     expect(String(message)).toContain('fix the flagged files, custom code included');
     expect(listCodes()).toEqual(['Repo/MergeVetFailed']);
+    const [vetFailure] = collector.list();
+    expect(vetFailure?.message).toContain(
+      'the commit does not land and the queue stops there (ON-61: a config branch opens no review)',
+    );
+    expect(vetFailure?.message).not.toContain('conflict review instead of landing');
+    expect(vetFailure?.fix).toContain('configBranchConflict');
+    expect(vetFailure?.fix).toContain(`onto 'integrated/feature-x'`);
+    expect(vetFailure?.fix).not.toContain('integrated--merge-conflict');
     expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
     expect(tipOf('feature-x')).toBe(configBefore);
   });

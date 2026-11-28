@@ -9,8 +9,10 @@ import {
 } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import {
+  ConfigBranchRefusedException,
   generatedBranch,
   type IConfigBranchNames,
+  type IConfigBranchRequest,
   type IntegrationChainService,
   type IProductionCloneRequest,
 } from '@stainlex/repo';
@@ -85,7 +87,7 @@ export class IntegrationService {
         inputs,
         scratchRoot.replaceAll('\\', '/'),
         integrationChainService,
-        flags.configBranch,
+        flags,
       );
       const built = await this.parts.targetBuildService.buildTargets(
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
@@ -121,18 +123,20 @@ export class IntegrationService {
    * @param inputs - the stage's inputs.
    * @param scratchRoot - the run's scratch root, POSIX.
    * @param integrationChainService - the run's merge chain.
-   * @param configBranch - the config branch to build onto, or `undefined` for the integrated branch.
+   * @param flags - the config branch to build onto (absent for the integrated branch), and
+   *   `--push` and `--resume`, which a config branch build refuses.
    * @returns each one's clone, scratch path, `production_repo`, `keep_files`, integrated branch and
    *   config branch. A target without an output path is left out: the build stage reports it as a
    *   missing output path.
    * @throws IntegrateRepoInvalidException when a clone or its integrated branch is unusable.
-   * @throws ConfigBranchRefusedException when the config branch's name is refused.
+   * @throws ConfigBranchRefusedException when the config branch's name is refused, or a config
+   *   branch build was asked to push or resume.
    */
   private async prepareClones(
     inputs: ITargetBuildInputs,
     scratchRoot: string,
     integrationChainService: IntegrationChainService,
-    configBranch: string | undefined,
+    flags: Pick<IBuildRequest, 'configBranch' | 'isPushing' | 'isResuming'>,
   ): Promise<IIntegrationClone[]> {
     const clones: IIntegrationClone[] = [];
     for (const { target, outputPath } of this.listTargets(inputs)) {
@@ -153,17 +157,40 @@ export class IntegrationService {
         keepFiles: targetBlock?.keep_files ?? [],
         integratedBranch,
         configBranch:
-          configBranch === undefined
+          flags.configBranch === undefined
             ? null
-            : await this.parts.configBranchService.prepare({
-                repositoryPath: outputPath,
-                target,
-                configBranch,
-                parentBranch: integratedBranch,
-              }),
+            : await this.prepareConfigBranch(
+                {
+                  repositoryPath: outputPath,
+                  target,
+                  configBranch: flags.configBranch,
+                  parentBranch: integratedBranch,
+                },
+                flags,
+              ),
       });
     }
     return clones;
+  }
+
+  /**
+   * Prepares a config branch's `codegen/<B>` and `integrated/<B>` before anything is built, refusing
+   * a build that asks it to push or resume (569-W): `ConfigBranchService` pushes nothing, and a
+   * config branch opens no review to resume (ON-61).
+   *
+   * @param request - the clone, the config branch and its parent, the integrated branch.
+   * @param flags - `--push` and `--resume`.
+   * @returns the config branch's three branches.
+   * @throws ConfigBranchRefusedException when either flag is set, or the name is refused.
+   */
+  private prepareConfigBranch(
+    request: IConfigBranchRequest,
+    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming'>,
+  ): Promise<IConfigBranchNames> {
+    if (flags.isPushing || flags.isResuming) {
+      throw ConfigBranchRefusedException.pushOrResume(request);
+    }
+    return this.parts.configBranchService.prepare(request);
   }
 
   /**

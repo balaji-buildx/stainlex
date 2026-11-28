@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore, EnvService } from '@stainlex/core';
+import { FailOnThreshold } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
@@ -155,7 +156,11 @@ describe('stainlex build --integrate', () => {
 
     const run = await runCli(['build', '--integrate', '--skip-tests']);
 
-    expect(JSON.parse(run.stdout)).toMatchObject({ isFailing: false, error: null });
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      isFailing: false,
+      error: null,
+      writtenTargets: [{ target: 'typescript', committedBranch: 'generated' }],
+    });
     expect(run.exitCode).toBe(ExitCode.success);
     const generatedAfter = git(clone, ['rev-parse', 'generated']);
     expect(generatedAfter).not.toBe(generatedBefore);
@@ -372,6 +377,37 @@ describe('stainlex build --integrate', () => {
       git(clone, ['rev-parse', 'integrated/feature-x']),
     );
   });
+
+  it.each([
+    ['isPushing', true, false],
+    ['isResuming', false, true],
+  ])(
+    'core refuses a config branch build with %s, before anything is built (569-W)',
+    async (_flag, isPushing, isResuming) => {
+      const core = createStainlexCore({
+        clock: { now: () => new Date(0) },
+        random: { nextFloat: () => 0.5 },
+      });
+
+      const outcome = await core.build({
+        startDirectory: workspace,
+        configOverride: null,
+        specOverrides: [],
+        isVerbose: false,
+        allowRemoteRefs: false,
+        failOn: FailOnThreshold.error,
+        isTestStepSkipped: true,
+        isIntegrating: true,
+        isPushing,
+        isResuming,
+        configBranch: 'feature-x',
+      });
+
+      expect(outcome.error?.code).toBe('configBranchRefused');
+      expect(outcome.error?.message).toContain('neither pushes nor resumes');
+      expect(git(clone, ['branch', '--list', 'codegen/*'])).toBe('');
+    },
+  );
 
   it('refuses --config-branch without --integrate, or with --push or --resume, as usage errors (569-W)', async () => {
     const runs = await Promise.all([

@@ -133,6 +133,7 @@ export class ConfigBranchService {
     const vetting = this.parts.mergeChain.vetting.createRun(
       { target: request.target, treeCheck },
       collector,
+      false,
     );
     const picked = await this.pickCodegenQueue(request, names, previousIntegrated, vetting);
     const invariantRequest: ICustomCodeInvariantRequest = {

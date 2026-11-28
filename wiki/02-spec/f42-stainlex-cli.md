@@ -186,7 +186,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | `schemaVersion` | `1`, the result schema's version |
 | `isFailing` | `true` exactly when the run's own exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error`. A signal that interrupts the run after the result is printed exits `130` or `143` and does not change the printed value |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
-| `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
+| `writtenTargets` | one `{ target, outputPath, fileCount, committedBranch }` per target written; `committedBranch` is the branch `build --integrate` committed it onto (`generated`, or `codegen/<B>` under `--config-branch`), else `null` (schema v5) |
 | `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
@@ -364,3 +364,5 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
 - **`build --integrate`** gained `--push` and `--resume` during M6b. On a laptop it uses the local review host; only the action opens a conflict pull request on a forge ([F37](f37-custom-code-preservation.md), note of 2026-11-28).
 
 Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 503, ON-15) says no default output path is invented, and a target without an `output_path` is refused with `missingOutputPath` and exit `2`. M6 design decision 11 (the section 4 row "F42-1 against D36", settled "keep D36") is met by that amendment, and M6 adds no second one. F42 stays `built`.
+
+**Note, 2026-11-28 (M6 follow-up 569-W): result schema v5.** Each written target gains `committedBranch`: the branch `build --integrate` committed it onto, `generated` or `codegen/<B>` under `--config-branch`, and `null` for a target written to its output path. The closed v4 written-target schema refuses the new key, so under the rule of the v2 to v4 notes `cliResultSchemaVersion` is now `5` and every result prints `schemaVersion: 5`. The pretty report names the same branch. The `--config-branch` row above is stainlex-own and UNCONFIRMED (names-to-confirm-v1).

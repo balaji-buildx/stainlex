@@ -118,7 +118,7 @@ export class IntegrationChainService {
       return true;
     }
     const review = await this.readReview(request);
-    const run = this.parts.mergeChain.vetting.createRun(request, collector);
+    const run = this.parts.mergeChain.vetting.createRun(request, collector, true);
     const isChecked = await this.parts.conflictReview.closing.isResolutionChecked(request, review);
     if (
       review !== null &&

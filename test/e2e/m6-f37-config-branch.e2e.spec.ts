@@ -100,6 +100,9 @@ describe('F37 config branches through build --integrate (569-W)', () => {
       const resolvable = await runIntegrate('02', ['--config-branch', 'feature-x']);
 
       expect(resolvable.result.error).toBeNull();
+      expect(resolvable.result.writtenTargets).toMatchObject([
+        { target: 'typescript', committedBranch: 'codegen/feature-x' },
+      ]);
       const resolvableCodes = resolvable.result.diagnostics.map(({ code }) => code);
       expect(resolvableCodes).toContain('Repo/SemanticMergeApplied');
       expect(resolvableCodes.filter((code) => code.startsWith('Repo/MergeVet'))).toEqual([]);
@@ -119,7 +122,14 @@ describe('F37 config branches through build --integrate (569-W)', () => {
       expect(breaking.result.error?.message).toContain(
         `merges cleanly but fails the type check in ${shapePath}`,
       );
-      expect(breaking.result.diagnostics.map(({ code }) => code)).toContain('Repo/MergeVetFailed');
+      const vetFailure = breaking.result.diagnostics.find(
+        ({ code }) => code === 'Repo/MergeVetFailed',
+      );
+      expect(vetFailure?.message).toContain(
+        'the commit does not land and the queue stops there (ON-61: a config branch opens no review)',
+      );
+      expect(vetFailure?.fix).toContain('configBranchConflict');
+      expect(vetFailure?.fix).not.toContain('integrated--merge-conflict');
       expect(tipOf('integrated/feature-x')).toBe(integratedBefore);
       expect(tipOf('feature-x')).toBe(integratedBefore);
       expect(tipOf('generated')).toBe(generatedBefore);

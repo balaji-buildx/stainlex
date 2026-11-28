@@ -362,6 +362,7 @@ export class DiagnosticsReporterService {
         target: writtenTarget.target,
         outputPath: writtenTarget.outputPath,
         fileCount: writtenTarget.fileCount,
+        committedBranch: writtenTarget.committedBranch ?? null,
       })),
       failedTargets: outcome.failedTargets,
       error:

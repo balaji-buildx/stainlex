@@ -42,11 +42,12 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['target', 'outputPath', 'fileCount'],
+        required: ['target', 'outputPath', 'fileCount', 'committedBranch'],
         properties: {
           target: { type: 'string' },
           outputPath: { type: 'string' },
           fileCount: { type: 'integer', minimum: 0 },
+          committedBranch: { anyOf: [nullValueSchema, { type: 'string' }] },
         },
       },
     },
