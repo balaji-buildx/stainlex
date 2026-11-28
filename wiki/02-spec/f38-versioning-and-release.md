@@ -7,15 +7,9 @@ phase: 2
 depends_on: [F4, F37, F41, F42]
 stainless_keys: [codeflow, codeflow.reviewers, "targets.*.publish.release.branch", "targets.*.publish.release.prerelease"]
 open_in_later_phase:
-  - criterion: A Python release, the version in `pyproject.toml`
-    owner: 597-P
-    reason: the release PR bumps the manifest, `package.json` and the other JSON extra files, but not a TOML extra file, so a Python SDK's `pyproject.toml` keeps the old version
   - criterion: Acceptance 1 to 5 on Python and Go histories
     owner: M5 close (task 520)
     reason: the e2e runs TypeScript histories; both writers are still `releaseState` preview
-  - criterion: `release status` reading detected breaks
-    owner: 577-B
-    reason: the command reads commits and lint findings only, so its next version can differ from the release PR's when F41 reports a break
 ---
 
 # F38 — Versioning, changelog and release PRs
@@ -225,3 +219,8 @@ The front matter moves from `specified` to `in-progress`; what stays open is in 
 - **597-P (new).** Task 597's dry run found that the release PR does not bump the version in a Python SDK's `pyproject.toml`: it is a TOML extra file, and the updaters cover JSON and the generic marker form. This blocks a real Python release as soon as the Python writer ships. Owner: 597-P.
 - **577-B.** `release status` ignores detected breaks (task 578's carry), so on a break it can print a smaller next version than the release PR opens.
 - **Python and Go.** `ReleasePullRequestService` and `ReleasePublicationService` are language-neutral, and the action's release workflow installs the toolchains an enabled Python or Go target needs (591), but no Python or Go history is run end to end until task 520 promotes both writers.
+
+## Update, 2026-11-28: 597-P and 577-B closed
+
+- **597-P: `pyproject.toml` in the release PR.** `extra-files` accepts a second object form, `{type: toml, path, jsonpath: $.project.version}`. release-please accepts the `toml` type with a `jsonpath` (`strategies/base.ts:448-454@ea20bc26`, and a bare `.toml` path goes to `GenericToml('$.version')` first, `:495-503`), but its `GenericToml` updater is not among the pinned sources and no observed SDK lists a TOML file, so the behaviour below is stainlex's own and UNCONFIRMED against it. It is minimal: the first version number in the first `version = "..."` line of the `[project]` table is replaced and every other byte, line ends included, is kept (so it does not split on CRLF as `Generic` does). A file with no `[project]` table, no such line (a `dynamic` version) or no version number in the value comes back unchanged with `Release/ExtraFileNotUpdated` (Warning). Any other `jsonpath` for `toml`, and a bare `.toml` string, are still `Release/UnsupportedOption`. Stainless's own Python configs list `_version.py` only (release workflow observed, §2), so how `pyproject.toml` is bumped for `release-type: python` there is not observed; the Python writer, when it ships, should list this entry. The success criterion 7 Python case lists it, and its version check reads the released `pyproject.toml`; the case still skips while the writer's `releaseState` is `preview`.
+- **577-B: `release status` counts detected breaks.** It finds them with the finder release mode uses (`IReleaseBreakFinder`, now in `@stainlex/core`, over task 578's `ReleaseBreakDetectionService`): the surface at the manifest version's tag against `HEAD`, with the config's ignore rules, for the target whose `production_repo` names the `origin` repository (`findTargetsNamingRepository`, shared with release mode). A break marks the bump breaking through `VersionRulesService.applyDetectedBreaks`, the one rule the release PR also uses, so the two print the same next version. When no target, or more than one, names the repository, or the target has no surface reader, `Breaking/DetectionNotRun` (Warning) is raised; it is listed with the findings and counts for `--fail-on`, but not for the maturity position. UNCONFIRMED stainlex choices: `HEAD` as the head revision (as for the commits), and keeping the finding off the ladder. The JSON report and its schema are unchanged: the detected symbols are not listed, only their effect on `nextVersion`.
