@@ -8,6 +8,7 @@ import type { ParamStructService } from '../services/param-struct.service.js';
 import type { ResponseStructService } from '../services/response-struct.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { UnionService } from '../services/union.service.js';
+import type { V1TypeService } from '../services/v1-type.service.js';
 
 /**
  * The services `NameCollisionService` asks for the names each declaration takes: each lists the
@@ -34,4 +35,6 @@ export interface IGoNameCollisionParts {
   sharedFileService: SharedFileService;
   /** Lists the names the pagination package and paged methods declare. */
   paginationSchemeService: PaginationSchemeService;
+  /** Says what v1 writes each declared model as, and names its params and union forms (task 464). */
+  v1TypeService: V1TypeService;
 }

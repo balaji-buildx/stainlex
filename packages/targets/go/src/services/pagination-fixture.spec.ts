@@ -13,7 +13,7 @@ import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const fixtureDirectory = join(repositoryRoot, 'packages/conformance/fixtures/pagination');
+const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
 const context = { generatorVersion: '0.0.0-test' };
 
 /**
@@ -53,10 +53,10 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
   const { goWriter } = createGoModule(modelNamingService);
   let root: string;
 
-  /** Copies the fixture and swaps its TypeScript target for a Go one; the fixture itself is untouched. */
-  async function buildModel(options: string): Promise<ISdkModel> {
+  /** Copies a fixture, `pagination` by default, and swaps its TypeScript target for a Go one. */
+  async function buildModel(options: string, fixture = 'pagination'): Promise<ISdkModel> {
     const directory = mkdtempSync(join(root, 'fixture-'));
-    cpSync(fixtureDirectory, directory, { recursive: true });
+    cpSync(join(fixturesDirectory, fixture), directory, { recursive: true });
     const config = readFileSync(join(directory, 'stainless.yml'), 'utf8').replace(
       /targets:[\s\S]*$/,
       `targets:\n  go: { package_name: pagfixture, options: { go_module_path_override: example.invalid/pagination-go${options} } }\n`,
@@ -91,17 +91,31 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     expect(files.find(({ path }) => path === 'account.go')?.content).toMatchSnapshot('account.go');
   });
 
-  it('refuses every paged method on v1, by the one named reason', async () => {
+  it('refuses every paged method on v1 as an evidence gap owned by phase 3 (task 464)', async () => {
     const model = await buildModel('');
     const paged = goWriter
       .inspect(model)
-      .shapes.map(({ description }) => description)
-      .filter((description) => description.includes('pagination'));
+      .shapes.filter(({ description }) => description.includes('pagination'));
 
     expect(paged).toHaveLength(8);
-    expect(paged.every((description) => description.includes('pagination on v1'))).toBe(true);
+    expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
+    expect(paged.map(({ description }) => description)).toContain(
+      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (only L's forward cursor_id page is pinned, L:pagination.go:14-120@008aeaf)",
+    );
     expect(await goWriter.write(model, context)).not.toContainEqual(
       expect.objectContaining({ path: 'packages/pagination/pagination.go' }),
     );
+  });
+
+  it("refuses L's forward cursor_id page on v1 as a writer gap owned by 464-P (task 464)", async () => {
+    const { shapes } = goWriter.inspect(await buildModel('', 'pagination-single'));
+
+    expect(shapes.filter(({ description }) => description.includes('pagination'))).toEqual([
+      expect.objectContaining({
+        owner: 'F23 (M5)',
+        description:
+          'method cards.list_cards: pagination scheme cursor_id_page on v1, a forward cursor_id page, whose page types and auto-pager v1 does not write yet (follow-up 464-P)',
+      }),
+    ]);
   });
 });

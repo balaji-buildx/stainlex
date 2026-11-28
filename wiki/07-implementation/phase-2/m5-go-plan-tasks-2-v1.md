@@ -129,6 +129,16 @@ three captureLogs scenarios); `notApplicable` = 4; `notWritten` ≤ 15, each lis
 Commit: `test(e2e): Go v2 conformance green`.
 
 ### Task 464: gate, v1 green (M)
+- **Dated 2026-11-28 ([D105](../../06-decisions/decision-log-phase-2.md), its task 464 amendment).** The numbers below are
+  amended. The original text is kept below.
+  - The floor is the v1 evidence ceiling, not 87, 92 or 101: `pass + divergence` = 41 (30 pass, 11 divergence).
+  - `divergence` = 11: v2's 14, less the two streaming ones and `f18-acceptance-4`.
+  - `notWritten` = 76: v2's 59, the 14 streaming scenarios (456's v1 refusal stands, since no L, K or O stream), and
+    the 3 `basic` casualties of `accounts.list`. Each of the 43 v1-specific entries quotes the v1 survey.
+  - `f13-acceptance-5` is a writer gap (L's `cursor_id` page is pinned), owned by follow-up 464-P (M5, F23). It
+    leaves `notWritten` when 464-P lands.
+  - `notApplicable` = 4, 0 fail. The run uses `--build-variant v1`.
+  - The v1 `client_name` and member clashes below are refused (`listV1Collisions`).
 - **Dated 2026-11-28 (controller, from the 460 review).** A v1 `client_name` that equals a written model's name (or whose `New<Name>` does) writes Go that does not compile, because `NameCollisionService` runs on v2 only. 464 refuses it with the v1 `Client`/service clashes it already carries (450's note).
 *Depends on:* 453–461.
 Same file, test **`f23-acceptance-1 (v1, 1.27.3)`**, build variant `v1`: **0 fail**; `pass + divergence` ≥ **87**

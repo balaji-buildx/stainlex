@@ -127,8 +127,9 @@ export class V1TypeService {
    * pin shows either), and its type is one O or L sends in a query, a primitive (`time.Time` for a
    * `date-time`, O:arrivalanddeparture.go:779@f279718), an enum (L:accountactivity.go:1572@008aeaf;
    * `EventStream`, L:authrulev2.go:10516@008aeaf), or a list of primitives (`[]string`,
-   * L:externalbankaccount.go:1623@008aeaf), through `toParamsFieldType`. A nested object or a model
-   * has no v1 pin in a query. A list of enums is pinned (`[]EventListParamsEventType`,
+   * L:externalbankaccount.go:1623@008aeaf), through `toParamsFieldType`. A nested object is pinned in
+   * a query (K:message.go:1380,1434-1452@4b86a0d) but not written yet: no conformance fixture builds
+   * on v1 by it alone (task 464); a model has no v1 pin in a query. A list of enums is pinned (`[]EventListParamsEventType`,
    * L:event.go:776@008aeaf) but `toParamsFieldType` refuses it, as in a JSON body; it stays refused.
    *
    * @param method - the written method.
@@ -525,8 +526,16 @@ export class V1TypeService {
     return this.toSideName(name, kind, isParams);
   }
 
-  /** A union or object model's name on one side: `…Union`/`…UnionParam`, or the name/`…Param`. */
-  private toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
+  /**
+   * Names a union or object model on one side of the wire: `…Union`/`…UnionParam`, or the
+   * name/`…Param`; an enum's name on either side.
+   *
+   * @param name - the declared model's name.
+   * @param kind - what v1 writes it as (`resolveModelKind`).
+   * @param isParams - whether the side is the params side.
+   * @returns the Go type name.
+   */
+  toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
     if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }

@@ -159,3 +159,37 @@ Go writes streaming on v2 and refuses it on v1.
   - `f10-acceptance-2` and `f10-acceptance-4`: `NewClient` validates nothing (H client.go:34-61).
   - `f16-acceptance-1`, `f16-last-attempt`, `f16-acceptance-2` and `f16-message-forms`: one `apierror.Error` type and
     its message format (H apierror.go:17-37).
+
+## Update, 2026-11-28: acceptance 1 on v1, the evidence ceiling (M5 task 464, D105 amendment)
+
+- **Acceptance 1, v1 surface, on Go 1.27.3: met at the v1 evidence ceiling.** Same file, test
+  `f23-acceptance-1 (v1, 1.27.3)`, run with `--build-variant v1`. Of 121 scenarios:
+
+  | Outcome | Count |
+  |---|---|
+  | pass | 30 |
+  | divergence | 11 |
+  | notApplicable | 4 |
+  | notWritten | 76 |
+  | fail | 0 |
+
+  - The floor is `pass + divergence` = 41, the v1 evidence ceiling in L, K and O ([D105](../06-decisions/decision-log-phase-2.md),
+    its task 464 amendment).
+- **The `notWritten` scenarios beyond v2's 59:**
+  - the 14 streaming scenarios: no pinned v1 Go SDK streams (task 440);
+  - `f18-acceptance-1`, `f18-acceptance-4` and `harness-smoke-1`: fixture casualties of `basic`'s `accounts.list`,
+    whose `cursor_page` (a next-cursor field with `has_more`) no v1 pin shows whole.
+- **The 40 pagination, serialisation and uploads scenarios** each carry a `buildVariant: v1` reason from the v1 survey.
+  - On v1 the casualties are the 4 `serialisation-plain` scenarios on `items.count` and `items.retrieve`, and
+    `f19-const-filled`. Each uploads scenario's own method is refused.
+  - `f13-acceptance-5` is pinned on v1 (L `CursorPage`) and is refused only because v1 writes no page types or
+    auto-pager yet. That is a writer gap, owned by follow-up 464-P (M5, F23). When 464-P lands, the v1 counts change.
+- **The divergences** are v2's, less the three whose scenarios are notWritten on v1. Each scenario file now cites O as
+  well as H.
+- **The v1 refusal for paged methods names the real blocker, per scheme.** The old text named the query params
+  struct, which v1 now writes.
+  - L's forward `cursor_id` form: "…, a forward cursor_id page, whose page types and auto-pager v1 does not write yet
+    (follow-up 464-P)", owned by F23 (M5).
+  - Every other scheme: "…, a <kind> page in a form no pinned v1 Go SDK shows whole", owned by phase 3.
+- **v1 name clashes are refused.** A v1 `client_name`, or its `New<Name>`, that clashes with a written root name is
+  refused. So are the `Client` and service member clashes 450 refuses on v2 (`NameCollisionService.listV1Collisions`).

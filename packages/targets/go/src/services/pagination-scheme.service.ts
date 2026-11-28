@@ -3,10 +3,12 @@ import {
   type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
+  type IResourceModel,
   PaginationKind,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 
 import {
   goAutoPagingSuffix,
@@ -15,6 +17,7 @@ import {
   goPaginationPackageName,
   goPaginationPackageScope,
 } from '../constants/go-pagination.constant.js';
+import { goPhase3Owner, toGoNotYetWrittenShape } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -42,8 +45,8 @@ const cursorFieldPurposes: readonly string[] = ['next_cursor_field', 'previous_c
  * `PageCursor`: A:packages/pagination/pagination.go:21-350@80df704), and no pin shows another form
  * on v2. Refused, each by name: every other page kind (L's `cursor_id` and `fake_page` are v1,
  * L:pagination.go:14-225@008aeaf), a body parameter, `continue_on_empty_items`, and any nested,
- * per-item, header or top-level-array field. v1 is refused as a whole: every pinned v1 paged method
- * takes a `query` params struct (L:card.go:92@008aeaf), which v1 does not write. The type's name is
+ * per-item, header or top-level-array field. Every v1 paged method is refused, split by scheme
+ * (`listV1Shapes`, task 464). The type's name is
  * the scheme's name in PascalCase; the rule is UNCONFIRMED (go-observed item 10).
  */
 export class PaginationSchemeService {
@@ -116,15 +119,13 @@ export class PaginationSchemeService {
    *
    * @param method - a written method.
    * @param context - the SDK model and its naming.
-   * @returns the reasons; empty for a method that is not paginated or that is written.
+   * @returns the reasons; empty for a method that is not paginated, that is written, or that is on
+   *   v1 (`listV1Shapes` refuses those).
    */
   listUnwrittenMethodParts(method: IMethodModel, context: IGoTypeContext): string[] {
     const { pagination } = method;
-    if (pagination === null) {
+    if (pagination === null || context.namingContext.surface === GoSurface.v1) {
       return [];
-    }
-    if (context.namingContext.surface === GoSurface.v1) {
-      return ['pagination on v1, whose paged methods take a query params struct v1 does not write'];
     }
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
@@ -142,6 +143,58 @@ export class PaginationSchemeService {
           )),
       ...(isWrittenItem ? [] : ['pagination of an item that is not a declared object model']),
       ...(method.httpMethod === HttpMethod.get ? [] : ['pagination on a verb other than GET']),
+    ];
+  }
+
+  /**
+   * Refuses a paged method on v1, which writes no page types or auto-pager yet (task 464).
+   *
+   * @remarks
+   * v1 query params structs are written (task 457), so they no longer block paging. What remains
+   * splits by scheme (task 464 review, finding 2):
+   * - **L's form is a writer gap**, owned by follow-up 464-P (M5, F23). That form is a forward
+   *   `cursor_id` page sent in the query: `starting_after` from the last item's id, the items and
+   *   `has_more`, and nothing else (L:pagination.go:14-120@008aeaf).
+   * - **Every other scheme is an evidence gap**, owned by phase 3. That includes a next-cursor field
+   *   with `has_more`, which K shows without `has_more` (K:pagination.go:255-354@4b86a0d) and L only
+   *   with `cursor_id`.
+   *
+   * @param resource - the method's resource.
+   * @param method - a written method.
+   * @param context - the SDK model and its naming.
+   * @returns the one refusal of a paged method on v1; none for any other method.
+   */
+  listV1Shapes(
+    resource: IResourceModel,
+    method: IMethodModel,
+    context: IGoTypeContext,
+  ): IUnwritableShape[] {
+    const { pagination } = method;
+    if (pagination === null || context.namingContext.surface !== GoSurface.v1) {
+      return [];
+    }
+    const subject = `method ${resource.name}.${method.name}: pagination scheme ${pagination.schemeName} on v1`;
+    const scheme = context.model.paginationSchemes.find(
+      ({ name }) => name === pagination.schemeName,
+    );
+    if (scheme === undefined) {
+      return [
+        toGoNotYetWrittenShape(`${subject}, which is not configured`, method.specPointer, null),
+      ];
+    }
+    return [
+      this.isPinnedV1Scheme(scheme)
+        ? toGoNotYetWrittenShape(
+            `${subject}, a forward cursor_id page, whose page types and auto-pager v1 does not write yet (follow-up 464-P)`,
+            method.specPointer,
+            null,
+          )
+        : toGoNotYetWrittenShape(
+            `${subject}, a ${scheme.kind} page in a form no pinned v1 Go SDK shows whole (only L's forward cursor_id page is pinned, L:pagination.go:14-120@008aeaf)`,
+            method.specPointer,
+            null,
+            goPhase3Owner,
+          ),
     ];
   }
 
@@ -275,6 +328,32 @@ export class PaginationSchemeService {
       (purpose === 'items' && property.type.kind === TypeReferenceKind.array) ||
       (purpose === 'has_next_page' && goType === 'bool') ||
       (cursorFieldPurposes.includes(purpose) && goType === 'string')
+    );
+  }
+
+  /**
+   * Whether a scheme is L's v1 page exactly: `cursor_id` in the query, without
+   * `continue_on_empty_items`, whose request is only `next_cursor_id_param` and whose response is
+   * only the items, `has_next_page` and the per-item `cursor_item_id`, none nested, from a header or
+   * a top-level array (L:pagination.go:14-120@008aeaf).
+   */
+  private isPinnedV1Scheme(scheme: IPaginationSchemeModel): boolean {
+    const toPurposes = (properties: readonly IPaginationPropertyModel[]): string =>
+      properties
+        .map(({ paginationPurpose }) => paginationPurpose ?? '')
+        .sort()
+        .join(',');
+    const hasPlainFields = [...scheme.requestProperties, ...scheme.responseProperties].every(
+      ({ path, fromHeader, isTopLevelArray }) =>
+        path.length === 1 && fromHeader === null && !isTopLevelArray,
+    );
+    return (
+      scheme.kind === PaginationKind.cursorId &&
+      scheme.paramLocation === ParameterLocation.query &&
+      !scheme.continuesOnEmptyItems &&
+      hasPlainFields &&
+      toPurposes(scheme.requestProperties) === 'next_cursor_id_param' &&
+      toPurposes(scheme.responseProperties) === 'cursor_item_id,has_next_page,items'
     );
   }
 

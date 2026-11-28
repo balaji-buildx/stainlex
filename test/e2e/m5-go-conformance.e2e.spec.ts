@@ -13,9 +13,10 @@ import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
 import { repositoryRoot } from './e2e-support.js';
 
 /**
- * M5b gate 463, end to end (`f23-acceptance-1`, v2): `stainlex conformance --target go
- * --build-variant v2` over every shipped scenario, offline from the seeded module proxy, on the `go`
- * on `PATH` (1.27.3), or the `GOTOOLCHAIN` a `pnpm check:matrix` cell names in `STAINLEX_MATRIX_GO`.
+ * M5b gates 463 and 464, end to end (`f23-acceptance-1`, v2 then v1): `stainlex conformance
+ * --target go --build-variant <v2|v1>` over every shipped scenario, offline from the seeded module
+ * proxy, on the `go` on `PATH` (1.27.3), or the `GOTOOLCHAIN` a `pnpm check:matrix` cell names in
+ * `STAINLEX_MATRIX_GO`. These remarks are v2's; v1's are on its `describe`.
  *
  * @remarks
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
@@ -146,18 +147,95 @@ const notApplicableScenarioIds: readonly string[] = [
 /** The suffix of every v2 result id. */
 const resultIdSuffix = '@v2/default';
 
+/** How many scenarios pass on v1 (D105, amended by task 464). */
+const v1PassCount = 30;
+
+/** The suffix of every v1 result id. */
+const v1ResultIdSuffix = '@v1/default';
+
+/** The streaming scenarios, notWritten on v1: no pinned v1 Go SDK streams (tasks 440 and 456). */
+const v1StreamingScenarioIds: readonly string[] = [
+  'f14-acceptance-1',
+  'f14-acceptance-2',
+  'f14-acceptance-3',
+  'f14-acceptance-4',
+  'f14-default-fallthrough',
+  'f14-error-before-stream',
+  'f14-error-property',
+  'f14-handler-continue',
+  'f14-jsonl',
+  'f14-jsonl-unconfigured',
+  'f14-retry-before-stream',
+  'f14-sse-fields',
+  'f14-unmatched-skipped',
+  'f14-user-break',
+];
+
 /**
- * Lists the scenario ids of the v2 results with one outcome.
+ * The `basic` scenarios, notWritten on v1 as casualties of `accounts.list`, whose `cursor_page`
+ * (a next-cursor field with `has_more`) no pinned v1 Go SDK shows (task 464).
+ */
+const v1BasicScenarioIds: readonly string[] = [
+  'f18-acceptance-1',
+  'f18-acceptance-4',
+  'harness-smoke-1',
+];
+
+/** The v2 divergences whose scenarios are notWritten on v1: two streams and `basic`'s log. */
+const v2OnlyDivergenceIds: readonly string[] = [
+  'f14-acceptance-2',
+  'f14-acceptance-4',
+  'f18-acceptance-4',
+];
+
+/**
+ * Lists the scenario ids of one build variant's results with one outcome.
  *
  * @param report - the conformance report.
  * @param outcome - the outcome to select.
+ * @param suffix - the variant suffix of the results to select, v2's by default.
  * @returns the scenario ids, without their variant suffix, sorted.
  */
-function listScenarioIds(report: IConformanceReport, outcome: ScenarioOutcomeKind): string[] {
+function listScenarioIds(
+  report: IConformanceReport,
+  outcome: ScenarioOutcomeKind,
+  suffix: string = resultIdSuffix,
+): string[] {
   return report.results
-    .filter((result) => result.id.endsWith(resultIdSuffix) && result.outcome === outcome)
-    .map(({ id }) => id.slice(0, -resultIdSuffix.length))
+    .filter((result) => result.id.endsWith(suffix) && result.outcome === outcome)
+    .map(({ id }) => id.slice(0, -suffix.length))
     .sort();
+}
+
+/**
+ * Runs `stainlex conformance --target go --build-variant <buildVariant> --isolated` over every
+ * shipped scenario, offline from the seeded module proxy, on the `go` on `PATH` or the
+ * `GOTOOLCHAIN` a matrix cell names.
+ *
+ * @param core - the core to run on.
+ * @param buildVariant - the build variant, `v1` or `v2`.
+ * @returns the report.
+ */
+async function runGoConformance(
+  core: IStainlexCore,
+  buildVariant: string,
+): Promise<IConformanceReport> {
+  requireGoModuleCache(repositoryRoot);
+  // The driver compile inherits stainlex's environment, so the offline module proxy is set there.
+  for (const [name, value] of Object.entries(planGoSeed(repositoryRoot).offlineEnv)) {
+    vi.stubEnv(name, value);
+  }
+  const matrixGoVersion = readEnvironmentVariable('STAINLEX_MATRIX_GO');
+  if (matrixGoVersion !== '') {
+    vi.stubEnv('GOTOOLCHAIN', `go${matrixGoVersion}`);
+  }
+  return core.runConformance({
+    target: 'go',
+    scenarioPatterns: null,
+    runtime: null,
+    isIsolated: true,
+    buildVariant,
+  });
 }
 
 describe('M5b gate 463: Go v2 conformance green', () => {
@@ -165,23 +243,8 @@ describe('M5b gate 463: Go v2 conformance green', () => {
   let report: IConformanceReport;
 
   beforeAll(async () => {
-    requireGoModuleCache(repositoryRoot);
-    // The driver compile inherits stainlex's environment, so the offline module proxy is set there.
-    for (const [name, value] of Object.entries(planGoSeed(repositoryRoot).offlineEnv)) {
-      vi.stubEnv(name, value);
-    }
-    const matrixGoVersion = readEnvironmentVariable('STAINLEX_MATRIX_GO');
-    if (matrixGoVersion !== '') {
-      vi.stubEnv('GOTOOLCHAIN', `go${matrixGoVersion}`);
-    }
     core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
-    report = await core.runConformance({
-      target: 'go',
-      scenarioPatterns: null,
-      runtime: null,
-      isIsolated: true,
-      buildVariant: 'v2',
-    });
+    report = await runGoConformance(core, 'v2');
   }, conformanceTimeoutMs);
 
   afterAll(async () => {
@@ -209,5 +272,72 @@ describe('M5b gate 463: Go v2 conformance green', () => {
     expect(report.isFailing).toBe(false);
     expect(report.uncoveredRows).toEqual([]);
     expect(report.exceptedRows).toEqual(['pagination', 'uploads', 'webhooks', 'serialisation']);
+  });
+});
+
+/**
+ * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
+ * evidence ceiling (D105, amended by task 464): 30 pass and 11 divergence, 0 fail.
+ *
+ * @remarks
+ * - **`notWritten` (76):** v2's 59, the 14 streaming scenarios (no v1 pin streams) and the 3
+ *   `basic` casualties of `accounts.list`. On v1 the 40 pagination, serialisation and uploads
+ *   scenarios carry their own `buildVariant: v1` reasons from the task 464 v1 survey of K, L and O.
+ *   `f13-acceptance-5` is the one pinned shape among them (L's `cursor_id` page), refused because v1
+ *   writes no page types yet: a writer gap owned by follow-up 464-P (M5, F23), which updates these
+ *   counts when it lands.
+ * - **`divergence` (11):** v2's 14 less the three whose scenarios are notWritten on v1. Each scenario
+ *   file cites O for v1 too.
+ */
+describe('M5b gate 464: Go v1 conformance green', () => {
+  let core: IStainlexCore;
+  let report: IConformanceReport;
+
+  beforeAll(async () => {
+    core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
+    report = await runGoConformance(core, 'v1');
+  }, conformanceTimeoutMs);
+
+  afterAll(async () => {
+    await core.stop();
+    vi.unstubAllEnvs();
+  });
+
+  it('f23-acceptance-1 (v1, 1.27.3)', () => {
+    const failing = report.results.filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail);
+    const notWritten = [
+      ...phase3ScenarioIds,
+      ...reownedScenarioIds,
+      ...v1StreamingScenarioIds,
+      ...v1BasicScenarioIds,
+    ];
+
+    expect(failing).toEqual([]);
+    expect(report.results).toHaveLength(scenarioCount);
+    expect(report.results.every(({ id }) => id.endsWith(v1ResultIdSuffix))).toBe(true);
+    expect(listScenarioIds(report, ScenarioOutcomeKind.notWritten, v1ResultIdSuffix)).toEqual(
+      notWritten.sort(),
+    );
+    expect(listScenarioIds(report, ScenarioOutcomeKind.divergence, v1ResultIdSuffix)).toEqual(
+      divergenceScenarioIds.filter((id) => !v2OnlyDivergenceIds.includes(id)),
+    );
+    expect(listScenarioIds(report, ScenarioOutcomeKind.notApplicable, v1ResultIdSuffix)).toEqual(
+      notApplicableScenarioIds,
+    );
+    expect(listScenarioIds(report, ScenarioOutcomeKind.pass, v1ResultIdSuffix)).toHaveLength(
+      v1PassCount,
+    );
+  });
+
+  it('the v1 run passes, with every contract row covered or excepted', () => {
+    expect(report.isFailing).toBe(false);
+    expect(report.uncoveredRows).toEqual([]);
+    expect(report.exceptedRows).toEqual([
+      'pagination',
+      'streaming',
+      'uploads',
+      'webhooks',
+      'serialisation',
+    ]);
   });
 });
