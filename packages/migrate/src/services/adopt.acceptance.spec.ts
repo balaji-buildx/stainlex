@@ -329,6 +329,8 @@ describe('adopt on a scripted Go repository', () => {
       expect(plan?.version).toBe('1.4.1');
       expect(plan?.draft.title).toBe('release: 1.4.1');
       expect(plan?.draft.body).toContain('correct the note');
+      // The observed sections show `chore`, so the adoption commit is listed too, under Chores.
+      expect(plan?.draft.body).toContain('adopt stainlex generator');
       expect(collector.list()).toEqual([]);
     },
     parityTestTimeoutMs,
@@ -362,10 +364,17 @@ describe('adopt on a scripted Go repository', () => {
   it(
     'writes the report from the run, with H5 verified from the adopted tree, and pushes once to the fake',
     async () => {
-      const adopted = await adopt('report-and-push');
-      const { services, workspace, repository } = adopted;
-      const integration = requireIntegration(adopted.integration);
+      const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
+      const { repository, scenario } = prepareAdoption(services, 'report-and-push');
+      // P5: the user's clone is read, never written, from the first step to the push.
       const sourceBefore = snapshotRepository(repository.workingPath);
+      const adopted: IAdoptedRun = {
+        ...(await runAdoption(services, scenario, host)),
+        services,
+        repository,
+      };
+      const { workspace } = adopted;
+      const integration = requireIntegration(adopted.integration);
       const workflowNamesAfter = await services.gitRepositoryService.history.listDirectoryEntries(
         workspace.clonePath,
         requireLayout(adopted.run).integratedRef,
@@ -412,7 +421,6 @@ describe('adopt on a scripted Go repository', () => {
       );
       expect(git(repository.mirrorPath, 'rev-parse', 'next')).toBe(integration.baseIntegrated);
       expect(services.gitRunner.calls.flatMap((call) => listForcedPushArguments(call))).toEqual([]);
-      // P5: the user's clone is read, never written; only its remote moved.
       expect(snapshotRepository(repository.workingPath)).toBe(sourceBefore);
     },
     parityTestTimeoutMs,
@@ -429,7 +437,8 @@ describe('the nine Adoption codes, each raised once at its severity', () => {
     ]);
   });
 
-  it('raises Adoption/ForeignGenerator once, refusing a castiron repository with no network read', async () => {
+  // The castiron refusal, with no network read.
+  it('raises Adoption/ForeignGenerator once', async () => {
     const fetchStub = vi.fn();
     vi.stubGlobal('fetch', fetchStub);
     try {
@@ -506,7 +515,8 @@ describe('the nine Adoption codes, each raised once at its severity', () => {
   });
 
   it(
-    'raises Adoption/PublicSurfaceDrift once, for a wire change the real parity check finds',
+    // A wire change the real parity check finds, behind an unchanged surface.
+    'raises Adoption/PublicSurfaceDrift once',
     async () => {
       const adopted = await adopt(
         'public-drift',
@@ -532,7 +542,8 @@ describe('the nine Adoption codes, each raised once at its severity', () => {
   );
 
   it(
-    'raises Adoption/CustomCodeChanged once, for one custom line changed in N1',
+    // One custom line changed in N1.
+    'raises Adoption/CustomCodeChanged once',
     async () => {
       const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
       const prepared = prepareAdoption(services, 'custom-changed');
@@ -569,7 +580,8 @@ describe('the nine Adoption codes, each raised once at its severity', () => {
   );
 
   it(
-    'raises Adoption/StaleReleasePr once for a release PR 61 days old, and not at 59',
+    // A release PR 61 days old warns; at 59 days it does not.
+    'raises Adoption/StaleReleasePr once',
     async () => {
       await host.openReviewRequest({
         head: releaseBranch,
