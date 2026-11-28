@@ -130,7 +130,7 @@ Design §5's Python items, and what the M5a tasks left refused or unwritten, eac
 | The five reasons of task 480 and the date shapes of task 477 | Refused; no checklist config meets them | Phase 3 ([surface](f22-python-surface.md)) |
 | Acronym type names, the `$shared` group of `api.md`, TS `# ILGS` placement | Open | Follow-ups 481-T, 481-S, 481-U |
 | The method docstrings and the wrappers' property docstrings | Not written, with no Warning | Follow-up 432-M |
-| `README.md` beside: organisation files, `MIGRATION.md`, `scripts/mock-spec.json` | Core raises `Unsupported/BehaviourNotWritten` for each, owner `F22 (M5)` | Task 433, which owns or re-owns them (the M5 gate counts them) |
+| `README.md` beside: organisation files, `MIGRATION.md`, `scripts/mock-spec.json` | Core raises `Unsupported/BehaviourNotWritten` for each, owner "phase 3, re-check on new evidence" (re-owned by task 433: A, I and O pin no content for them) | Phase 3 ([M5a proof](../07-implementation/phase-2/m5a-proof-v1.md)) |
 | A nullable field documented by its variant | Writes the field's own description | Follow-up 432-D |
 
 ### The floor

@@ -147,6 +147,10 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `IClassifiedError`, `IClientSettingRefusalCheck`, `IFlowOptionNames`, `IModuleImportNames`, `IRefusalCheck`, `IResourceExportedNames`, `ISdkVariant`, `IStatusErrorClass`, `IStreamOverload`, `IWrapperProperty` | interfaces | type sweep | none | Named-field interfaces for the refusal tables and tuple types in the Python target |
 | `IOutputFile.isExecutable`, `IFileSystem.makeExecutable`, `executableMode` | field, method, constant | executable flag | none | An output file can be executable (mode `0o755`), as the Python `scripts/*` are |
 | `f20-target-contract-notes.md`, `f22-python-notes.md` | wiki files | wiki split | none | The F20 and F22 spec pages split under the line budget |
+| `client-core-static`, `client-quiet-static`, `pagination-cursor`, `serialisation-plain`, `serialisation-plain-repeat-dots`, `streaming-jsonl`, `uploads-files`, `uploads-files-repeat` | conformance fixtures | 425 | none | Siblings of eight fixtures without the shapes Python refuses; the suffixes `-static`, `-cursor`, `-plain`, `-jsonl` and `-files` are the ones the ledger asks to confirm |
+| `pnpm seed:pyright`, `STAINLEX_TOOLCHAIN_PYRIGHT`, `ToolchainKind.pyright` | script, env var, enum member | 427 | none | The pyright 1.1.399 toolchain, seeded offline from npm |
+| `renderFieldDocstring`, `renderClassDocstring`, `IPythonClassHeader`, `IObjectTypeReference.description` | functions, interface, field | 432 | none | Python model and params docstrings; an inline object's own description |
+| `f22-python-m5a.md`, `m5a-proof-v1.md` | wiki files | 432, 433 | none | The F22 corrections after the M5a build; the M5a proof |
 
 ## M5 Go (plan tasks 440–472)
 
