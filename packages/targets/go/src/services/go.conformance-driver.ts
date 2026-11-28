@@ -50,10 +50,12 @@ const lineBreakPattern = /\r\n?/g;
  *   The compile is offline, with the variables of `tools/seeds/go-environment.json` (the
  *   repo-local `GOMODCACHE`, its `file://` `GOPROXY`, `GOSUMDB=off`, `GOFLAGS=-mod=mod` and
  *   `GOWORK=off`), and on the `GOTOOLCHAIN` the module is given, `local` by default (task 402's `env`).
- * - It runs the `await`, `withResponse`, `concurrent` and `abortAfterMs` modes. `pages`,
- *   `iterateAll`, `consumeStream` and `downloadToFile` need a paginated, streaming or binary method,
- *   which the Go writer does not write yet (each refused as a shape), so they are a fault naming the
- *   mode. Any unknown input key, argument or option is a fault too, never silently ignored.
+ * - It runs the `await`, `withResponse`, `concurrent` and `abortAfterMs` modes. `pages` and
+ *   `iterateAll` need a paginated method (task 452) and `consumeStream` a streaming one, read with
+ *   `Next` and `Current` and closed, after `breakAfter` items when given (task 456); either mode on
+ *   another method is a fault naming it. `downloadToFile` needs a binary method, which the Go writer
+ *   does not write yet, so it is a fault naming the mode. Any unknown input key, argument or option
+ *   is a fault too, never silently ignored.
  */
 export class GoConformanceDriver implements IConformanceDriver {
   readonly target = goTarget;

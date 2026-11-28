@@ -393,7 +393,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
   );
 
   it(
-    'faults an unknown client option and an unwritten mode, naming each, and drops log_level',
+    'faults an unknown client option and consumeStream on a method that does not stream, naming each, and drops log_level',
     { timeout: goColdBuildTimeoutMs },
     async () => {
       requireGoModuleCache(repositoryRoot);
@@ -414,7 +414,7 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
         faults: [
           'unknown client option proxy_url',
           'call 0: unknown argument limit',
-          'call 1: the Go driver does not run the consumeStream mode',
+          'call 1: the Go driver does not run the consumeStream mode on gadgets.list, whose call does not stream',
           'call 2: unknown request option idempotency_key',
         ],
         logs: [],

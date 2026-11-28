@@ -22,6 +22,7 @@ import type { IGoUnwritableShapeFinderParts } from '../interfaces/i-go-unwritabl
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
+import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
@@ -101,9 +102,10 @@ export class GoUnwritableShapeFinder {
       ...this.listClientShapes(model, surface),
       ...resources.flatMap((resource) => [
         ...this.listResourceShapes(resource, typeContext.namingContext),
-        ...listWrittenMethods(resource.methods).flatMap((method) =>
-          this.listMethodShapes(resource, method, typeContext),
-        ),
+        ...listWrittenMethods(resource.methods).flatMap((method) => [
+          ...this.listMethodShapes(resource, method, typeContext),
+          ...this.parts.goStreamingMethodService.listShapes(resource, method, typeContext),
+        ]),
       ]),
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
@@ -254,7 +256,11 @@ export class GoUnwritableShapeFinder {
     ];
   }
 
-  /** One method's verb, streaming, pagination, response and parameters; a paged method's response is its page's. */
+  /**
+   * One method's verb, pagination, response and parameters; a paged method's response is its
+   * page's, and a stream no param switches on has no response of its own, only its events
+   * (`GoStreamingMethodService`, which refuses its stream's shapes).
+   */
   private listMethodShapes(
     resource: IResourceModel,
     method: IMethodModel,
@@ -262,10 +268,11 @@ export class GoUnwritableShapeFinder {
   ): IUnwritableShape[] {
     const subject = `method ${resource.name}.${method.name}`;
     const isResponseRefused =
-      method.pagination === null && this.toMethodResultType(method, typeContext) === undefined;
+      method.pagination === null &&
+      !isStreamOnly(method) &&
+      this.toMethodResultType(method, typeContext) === undefined;
     const problems = [
       ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
-      ...(method.streaming === null ? [] : ['streaming']),
       ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
       ...(isResponseRefused ? ['its response'] : []),
       ...(method.bodyParameterName === null ? [] : ['a named whole body']),

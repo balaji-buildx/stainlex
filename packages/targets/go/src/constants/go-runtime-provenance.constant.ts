@@ -89,6 +89,11 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.contract,
   },
   {
+    path: 'packages/jsonl/jsonl.go',
+    citation: `A betamessagebatch.go:176-193${anthropic} (a bannered file that calls jsonl.NewStream and returns *jsonl.Stream), A packages/jsonl/jsonl.go:13-62${anthropic} (Stream, NewStream, Next, Current, Err and Close, the names and signatures taken). The bodies are written fresh to F14 (contract 6: each line that is not blank one value, the on_event data and fallthrough handlers in its slot), and Close is safe on a stream made with an error (M5 design 3.0.2, clause c, task 456)`,
+    clause: RuntimeAdmissionClause.c,
+  },
+  {
     path: 'internal/requestconfig/security.go',
     citation: `H internal/requestconfig/requestconfig.go:84${hypeman} (the RequestOptionFunc type WithSecurity is built on), H option/requestoption.go:113${hypeman} (WithHeader, whose header WithSecurity deletes for an unselected scheme). Written to the F11 contract (per-endpoint security, F11 contract 5), which none of H, A, L, O and K has. Its exported names live inside internal/, so they are never a public shape (M5 design 3.0.1, decision 1)`,
     clause: RuntimeAdmissionClause.contract,
@@ -185,7 +190,7 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   })),
   {
     path: 'packages/ssestream/ssestream.go',
-    citation: `H packages/ssestream/ssestream.go:1-181${hypeman} (every event's data decoded, :152-158); A packages/ssestream/ssestream.go:1-198${anthropic} (A's event switch :153-175 is single-source, go-output-observed-v1-3, and task 456 writes it to F14)`,
+    citation: `H packages/ssestream/ssestream.go:1-181${hypeman} (every event's data decoded, :152-158, the default handler's body); A packages/ssestream/ssestream.go:1-198${anthropic} (A's event switch :153-175 is single-source, go-output-observed-v1-3, so task 456 writes the on_event handlers fresh to F14 in its slot, with the error text of :173, and skips an event with no data, F14 contract 1)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

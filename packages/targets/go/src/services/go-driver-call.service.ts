@@ -77,7 +77,11 @@ export class GoDriverCallService {
   ): string[] {
     const pathArguments = listPathArguments(method);
     const fields = this.listFields(method, context);
-    const wireNames = [...pathArguments, ...fields].map(({ wireName }) => `, "${wireName}"`);
+    const streamSwitch = method.streaming?.paramDiscriminator ?? null;
+    const wireNames = [
+      ...[...pathArguments, ...fields].map(({ wireName }) => wireName),
+      ...(streamSwitch === null ? [] : [streamSwitch]),
+    ].map((wireName) => `, "${wireName}"`);
     const { namingContext } = context;
     const callArguments = [
       'ctx',
@@ -86,12 +90,6 @@ export class GoDriverCallService {
       'opts...',
     ];
     const resourceName = this.parts.goNamingService.toExportedName(resource.name, namingContext);
-    const methodName = this.parts.goNamingService.toMethodName(method.name, namingContext);
-    const call = `client.${resourceName}.${methodName}(${callArguments.join(', ')})`;
-    const autoPagingName =
-      method.pagination === null
-        ? null
-        : this.parts.paginationSchemeService.toAutoPagingMethodName(method, context);
     return [
       `\tcase "${resource.name}.${method.name}":`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
@@ -102,18 +100,87 @@ export class GoDriverCallService {
         ...argumentFaultLines,
       ]),
       ...this.buildBodyLines(resource, method, fields, context),
-      ...(autoPagingName === null
-        ? [
-            `\t\treturn &preparedCall{await: ${invocationHead}`,
-            ...this.buildResultLines(method, call, context),
-            '\t\t}}, nil',
-          ]
-        : this.buildPagedLines(
-            method,
-            call,
-            `client.${resourceName}.${autoPagingName}(${callArguments.join(', ')})`,
-            context,
-          )),
+      ...this.buildReturnLines(method, `client.${resourceName}`, callArguments.join(', '), context),
+    ];
+  }
+
+  /**
+   * The case's return: a streaming method's `consumeStream`, after its awaited twin when a param
+   * switches it, a paginated method's prepared call, or the plain `await`.
+   */
+  private buildReturnLines(
+    method: IMethodModel,
+    service: string,
+    callArguments: string,
+    context: IGoTypeContext,
+  ): string[] {
+    const call = `${service}.${this.parts.goNamingService.toMethodName(method.name, context.namingContext)}(${callArguments})`;
+    if (method.streaming !== null) {
+      const streamingName = this.parts.goStreamingMethodService.toMethodName(
+        method,
+        context.namingContext,
+      );
+      return this.buildStreamLines(
+        method,
+        call,
+        `${service}.${streamingName}(${callArguments})`,
+        context,
+      );
+    }
+    if (method.pagination === null) {
+      return this.buildAwaitLines(method, call, context);
+    }
+    const autoPagingName = this.parts.paginationSchemeService.toAutoPagingMethodName(
+      method,
+      context,
+    );
+    return this.buildPagedLines(
+      method,
+      call,
+      `${service}.${autoPagingName}(${callArguments})`,
+      context,
+    );
+  }
+
+  /**
+   * A streaming method's prepared call (v2; v1 refuses streaming): `consumeStream` reads each item
+   * of its `<Method>Streaming` stream by the JSON the API sent (`streamResult`). When a param
+   * switches it, the call's switch argument picks the method: `true` the stream, else the awaited
+   * method, which the SDK sends without the switch (`isStreamSwitch`).
+   */
+  private buildStreamLines(
+    method: IMethodModel,
+    call: string,
+    streamCall: string,
+    context: IGoTypeContext,
+  ): string[] {
+    const eventTypeName = this.parts.goStreamingMethodService.toEventTypeName(method, context);
+    const streamLines = [
+      `\t\treturn &preparedCall{consumeStream: func(ctx context.Context, opts []option.RequestOption, breakAfter int) callOutcome {`,
+      `\t\t\treturn streamResult[sdk.${eventTypeName}](${streamCall}, breakAfter)`,
+      '\t\t}}, nil',
+    ];
+    const streamSwitch = method.streaming?.paramDiscriminator ?? null;
+    if (streamSwitch === null) {
+      return streamLines;
+    }
+    return [
+      '\t\tvar isStreamed bool',
+      `\t\tif _, err := decodeArg(call.Args, "${streamSwitch}", false, &isStreamed); err != nil {`,
+      ...argumentFaultLines,
+      '\t\tif isStreamed {',
+      ...streamLines.map((line) => `\t${line}`),
+      '\t\t}',
+      ...this.buildAwaitLines(method, call, context),
+    ];
+  }
+
+  /** The plain prepared call: `await` runs the method and reports its result. */
+  private buildAwaitLines(method: IMethodModel, call: string, context: IGoTypeContext): string[] {
+    return [
+      `\t\treturn &preparedCall{await: ${invocationHead}`,
+      ...this.buildResultLines(method, call, context),
+      '\t\t}}, nil',
     ];
   }
 

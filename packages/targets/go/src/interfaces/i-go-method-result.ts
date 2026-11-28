@@ -1,8 +1,16 @@
 /**
- * How a Go method's body reads for its result: a pointer to a decoded response, a page, or only an
- * error.
+ * How a Go method's body reads for its result: a pointer to a decoded response, a page, a stream, or
+ * only an error.
  */
 export interface IGoMethodResult {
+  /** What the method's Go name adds to its method's: `Streaming` for a stream, else nothing. */
+  methodNameSuffix: string;
+  /**
+   * The lines that declare the raw response first: `var raw *http.Response` for a page
+   * (A:messagebatch.go:84@80df704), a `var` block of `raw` and `err` for a stream
+   * (A:message.go:82-85@80df704); none otherwise.
+   */
+  declarationLines: readonly string[];
   /** The named results, for example `(res *Card, err error)` or `(err error)`. */
   signature: string;
   /** What returns an argument error before the request, for example `return nil, err`. */

@@ -142,6 +142,22 @@ export const listPathArguments = (method: IMethodModel): IParameterModel[] =>
     );
 
 /**
+ * Whether a parameter is the body field a dual-mode streaming method's `param_discriminator` names
+ * (F14). A Go params struct has no such field: the non-streaming method leaves it out and its
+ * `<Method>Streaming` twin sets it through `option.WithJSONSet(<name>, true)`, so one params type
+ * serves both (A:message.go:55-91@80df704; `MessageNewParams` has no `stream` field, :9089). Every
+ * field list below drops it, so the struct, the driver's arguments and the name checks agree.
+ *
+ * @param method - a written method.
+ * @param parameter - one of its parameters.
+ * @returns whether it is the stream switch.
+ */
+export const isStreamSwitch = (method: IMethodModel, parameter: IParameterModel): boolean =>
+  parameter.location === ParameterLocation.body &&
+  method.streaming !== null &&
+  parameter.wireName === method.streaming.paramDiscriminator;
+
+/**
  * A method's JSON body fields: its body parameters the SDK does not fill itself and Go does not
  * exclude (`x-stainless-skip`).
  *
@@ -153,7 +169,8 @@ export const listBodyFields = (method: IMethodModel): IParameterModel[] =>
     (parameter) =>
       parameter.location === ParameterLocation.body &&
       !isParameterFilledBySdk(parameter) &&
-      !parameter.excludedTargets.includes(goTarget),
+      !parameter.excludedTargets.includes(goTarget) &&
+      !isStreamSwitch(method, parameter),
   );
 
 /**
@@ -184,7 +201,8 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   method.parameters.filter(
     (parameter) =>
       parameter.location === ParameterLocation.body &&
-      !parameter.excludedTargets.includes(goTarget),
+      !parameter.excludedTargets.includes(goTarget) &&
+      !isStreamSwitch(method, parameter),
   );
 
 /**

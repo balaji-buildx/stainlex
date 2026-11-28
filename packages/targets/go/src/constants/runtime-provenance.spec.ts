@@ -25,6 +25,11 @@ import { GoSourceService } from '../services/go-source.service.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
 import { goRuntimeProvenance } from './go-runtime-provenance.constant.js';
+import {
+  goJsonLinesHandlersSlot,
+  goJsonLinesRuntimePath,
+  goSseHandlersSlot,
+} from './go-streaming.constant.js';
 import { goSurfaceTemplateSlots } from './go-surface-template-slots.constant.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -42,6 +47,8 @@ const emptySlots = new Map(
     'idempotency-header',
     'security-schemes',
     'oauth-scopes',
+    goSseHandlersSlot,
+    goJsonLinesHandlersSlot,
     ...goSurfaceTemplateSlots[GoSurface.v2].keys(),
   ].map((name) => [name, '']),
 );
@@ -153,7 +160,9 @@ describe('the optional runtime files (M5c task 458-P, review N2)', () => {
       const written = new Set(files.map(({ path }) => path));
 
       expect(optionalPaths.length).toBeGreaterThan(0);
-      expect(optionalPaths.filter((path) => !written.has(path))).toEqual([]);
+      expect(
+        optionalPaths.filter((path) => path !== goJsonLinesRuntimePath && !written.has(path)),
+      ).toEqual([]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

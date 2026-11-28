@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 structural checklist](f22-python-surface.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F23](f23-go-status.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 structural checklist](f22-python-surface.md) [F22 structural checklist, part 2](f22-python-surface-2.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -3918,6 +3918,11 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
 
 **Status note, 2026-11-10 (M3 task 240, round 3): `stream_event_model` settled, index status `built`.** The parity event type (`Stream<Message>` where the reference has `Stream<RawMessageStreamEvent>`) is a config input: the derived parity config sets no `stream_event_model`, so the documented default (the response schema) applies, and the reference's `RawMessageStreamEvent` is no component of the spec (task 223b; parity row `messages-create-overloads`). Owner: the real Stainless config (phase 2, `stainlex adopt`). No M3 task builds more here. Supersedes "Still open for M3" in the previous note. The three owed items are now all phase 2 (OM-1, OM-6); the page is `built` under ruling M74.
 
+**Status note, 2026-11-28 (M5 task 456): Go streaming.** Go writes SSE and JSON Lines streams on v2, with the
+`on_event` handlers written into its stream runtime to contracts 2 to 6. v1 is refused, owned by phase 3: task 440
+found no v1 stream. The 14 streaming scenarios carry a `notWritten` exception for Go with `buildVariant: v1`.
+`f14-acceptance-2` and `f14-acceptance-4` diverge for Go. Details are in the [Go status notes](f23-go-status.md).
+
 <!-- source: 02-spec/f14-streaming-and-websockets.md -->
 
 ## F14 — Streaming (SSE / JSONL) and WebSockets
@@ -6604,6 +6609,111 @@ A = anthropic-sdk-python v0.90.0 `@40155da`.
 - Specs: `resource-stream-parts.service.spec.ts`, `python-json-lines.process.spec.ts`, `test_json_lines.py`,
   `test_json_lines_unconfigured.py`, and `refusalsByFixture` in the finder spec.
 
+<!-- source: 02-spec/f22-python-surface-2.md -->
+
+## Python target: the structural checklist on all three SDKs (M5 task 481)
+
+Dated notes of task 481, kept out of the [structural checklist](f22-python-surface.md) page, which is at its 400-line
+budget. Evidence letters as there: A = anthropic-sdk-python v0.90.0 `@40155da`, I = isaacus-python v0.16.0 `@12b6674`,
+O = OneBusAway python-sdk v1.31.0 `@b90fe1f`. The spec is
+`packages/targets/python/src/services/python-surface.acceptance.spec.ts`.
+
+### Result (2026-11-28)
+
+Every checklist item passes on each SDK, and each comparison names what it sets aside.
+
+| Item | A (derived config, trimmed) | I (whole) | O (whole) |
+|---|---|---|---|
+| `src/<pkg>/` module names | pass: every module stainlex writes is one A has; one naming gap listed (below) | pass: equal to I's, plus `_utils/_path.py` (topic 1); no naming gap since this task | pass: equal to O's, less four stale modules (below) |
+| Exception class names (topic 9) | pass: A's 18 less its four customer classes `RequestTooLargeError`, `ServiceUnavailableError`, `OverloadedError`, `DeadlineExceededError` (`A _exceptions.py:115-135`; [observed part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 9) | pass: the same 14 classes | pass: the same 14 classes |
+| Auto-paging | pass on `models.list` (task 480) | not exercised (topic 8) | not exercised: every method `paginated: false` |
+| The other five items | pass (task 480) | pass | pass |
+
+A's config is trimmed to some of A's resources, so A's module check is one way: each written module must be one of
+A's (`isTrimmedConfig`). I's and O's configs are their SDKs' whole configs, so theirs is equality.
+
+**The refusal ledger** (`test/fixtures/target-python/surface/refusals.json`) has no row for A, I or O. The refusals
+that remain in the writer are each re-owned with its reason and no pinned instance (UNCONFIRMED): the five task 480
+lists in [its section](f22-python-surface.md#inline-object-aliases-union-list-params-and-map-objects-task-480-2026-11-22),
+the date shapes of task 477, and the per-task guards above them on that page. None is met by a checklist config.
+
+### Module names of a run of initialisms
+
+A type's module is its name in snake_case, with a run of capitals split into the casing's initialisms, longest first,
+where a capital starts what follows (`toSnakeCaseByInitialisms`, through `PythonNamingService.toModuleName`, which now
+takes the SDK model's casing):
+
+- `IDNumber` in `id_number.py` (`I types/ilgs/v1/id_number.py:11`), `QACreateParams` in `qa_create_params.py`
+  (`I types/extractions/qa/qa_create_params.py:13`; I's config adds `qa` and `ilgs` as initialisms);
+- `Base64PDFSource` in `base64_pdf_source.py`, `URLPDFSourceParam` in `url_pdf_source_param.py`,
+  `URLImageSourceParam` in `url_image_source_param.py`, `JSONOutputFormatParam` in `json_output_format_param.py`
+  (`A types/base64_pdf_source.py:10`, `url_pdf_source_param.py:10`, `url_image_source_param.py:10`,
+  `json_output_format_param.py:11`; the derived config adds `pdf` and `json`).
+
+A plural initialism stays one word: O writes `StopIDsForAgencyListResponse` in `stop_ids_for_agency_list_response.py`
+(`O types/stop_ids_for_agency_list_response.py:22`). A capital run that is no run of initialisms stays one word
+(`ABCThing` is `abcthing`): no pinned SDK shows one (UNCONFIRMED). Member names (`toPythonName`) are unchanged. Every
+module clash check reads the same `toModuleName`, so a renamed module meets the existing refusals.
+
+### A closed enum both sides use has no params twin
+
+A writes a closed enum that responses and requests both use once, as a `Literal` alias with no `_param` module, and a
+params module imports the alias itself (`A types/web_search_tool_result_error_code.py:7`,
+`types/web_search_tool_request_error_param.py:7,13`; A's six `…_error_code.py` modules have no twin). An open enum
+keeps its twin (`A types/model_param.py:10`). `PythonLayoutService.hasParamTwin` is the one place this is decided:
+the model writer, the annotation writer and the shape finder read it. A closed enum only requests use keeps its twin:
+no pinned SDK shows one (UNCONFIRMED).
+
+### I's ILGS group in `api.md`
+
+I lists a models-only sub-resource where its resource stands in the config, after `# Enrichments`, with a heading
+alone for its parent, which has no group of its own: `# ILGS`, then `## v1` with its types
+(`I api.md:65-88`). The models are listed by name: I lists `Document` third, where its config declares `document`
+last (`I api.md:73-86`); O's two `$shared` models agree (`O api.md:4`). The order of names alike but for case is
+UNCONFIRMED. The written `api.md` of I is now byte-identical to I's (`python-api-md-model-only.spec.ts`).
+
+The ordering is gated by a new port member, `ILanguageProfile.listsModelOnlyGroupsInResourceOrder`, true for Python
+only, so the TypeScript and Go `api.md` stay byte-identical. TS I places `# ILGS` the same way
+(`isaacus-typescript api.md:55-57@3c85fd30`), so the TypeScript side is a gap, owned by follow-up 481-U.
+Python still lists no `$shared` group: O titles it `# Shared Types` with no `Types:` label (`O api.md:1-5`), a shape
+not written yet (follow-up 481-S).
+
+### The `anthropic_beta` ruling (controller, owed since task 478)
+
+The derived parity config may declare `anthropic_beta`, and similar models, as declared models, where A's generated
+SDK writes a standalone module for them, labelled derived and not taken from a public config. The surface fixture
+declares three, each line carrying its evidence as a YAML comment (`configInsertions`):
+
+| Model | Declared under | A's module and listing |
+|---|---|---|
+| `anthropic_beta: AnthropicBeta` | `beta` | `A types/anthropic_beta_param.py`, `api.md:253` |
+| `message_tokens_count: CountMessageTokensResponse` | `messages` | `A types/message_tokens_count.py`, `api.md:86` |
+| `file_metadata: FileMetadataSchema` | `beta.files` | `A types/beta/file_metadata.py`, `api.md:534` |
+
+With them, `betas` is `Annotated[List[AnthropicBetaParam], PropertyInfo(alias="anthropic-beta")]`, as
+`A types/model_list_params.py:33` writes it, and no written module lacks a counterpart in A.
+
+**Where the declaration lives, a departure from the ruling's wording.** The three lines are inserted by the Python
+surface fixture into the derived config as it builds it, not committed to
+`test/parity/anthropic-0.85.0/stainless.yml`. That file is the TypeScript parity suite's derived config
+(`derivation-log.md`, `surface-classification`), and committing them would move the TypeScript parity output. The
+controller can overrule this and move them into the file.
+
+### Gaps the comparisons list
+
+- **A's `ThinkingConfigParam`.** The derived config names the model `thinking_config_param`, so its twin is
+  `thinking_config_param_param.py`, where A writes `ThinkingConfigParam` in `thinking_config_param.py` and has no
+  `thinking_config.py`. It is a derivation artefact of the parity config, listed as a naming gap
+  (`moduleNameGaps`). The ruling covers declaring models, not renaming one, so it is left for the controller.
+- **O's stale modules.** O carries `types/search_for_route_retrieve_params.py`, `…_retrieve_response.py` and the
+  two `search_for_stop` twins, which nothing in O imports or lists: its `api.md` and resources show only `list`
+  (`O api.md:306,318`, `resources/search_for_route.py:44`). They are left from a config whose method was `retrieve`,
+  and are listed as `staleModules`.
+- **Acronym type names (follow-up 481-T).** O writes `StopIDsForAgencyListResponse`, `RouteIDs…` and `…NearbyStopID`, and the
+  `# StopIDsForAgency` heading; stainlex writes `StopIds…`, `RouteIds…`, `…NearbyStopId` (task 477 report). The module
+  names agree. The names come from the SDK model's shared `toPascalCase`, which has no plural initialism; changing it
+  there moves the TypeScript output, so it needs a ruling on where a plural initialism is cased.
+
 <!-- source: 02-spec/f22-python-surface.md -->
 
 ## Python target: the structural checklist (M5 task 428)
@@ -6640,22 +6750,21 @@ dropped; the fixture keeps the field, empty.
 
 | Item | A (whole, task 480) | I (whole, task 475) | O (whole, task 478) |
 |---|---|---|---|
-| `src/<pkg>/` module names | not compared yet (task 481): the derived config is trimmed and leaves most of A's models inline, so A's module set cannot match | pass: I's `.py` modules, the two naming gaps below under stainlex's names, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1) | not compared yet (task 481) |
+| `src/<pkg>/` module names | pass since task 481: each written module is one of A's (the config is trimmed), one naming gap listed ([task 481](f22-python-surface-2.md)) | pass: I's `.py` modules, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1); no naming gap since task 481 | pass since task 481: O's modules, less four stale ones ([task 481](f22-python-surface-2.md)) |
 | `Client`, `AsyncClient` and the named client | pass (`A _client.py:53,293,657,659`) | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
 | `<PREFIX>_API_KEY` | pass (`A _client.py:93,333`) | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
-| Exception class names (topic 9) | not compared yet (task 481) | pass: the same 14 classes as `I _exceptions.py` | not compared yet (task 481) |
+| Exception class names (topic 9) | pass since task 481: A's less its four customer classes (`A _exceptions.py:115-135`) | pass: the same 14 classes as `I _exceptions.py` | pass since task 481: the same 14 classes as `O _exceptions.py` |
 | Auto-paging iteration | pass: `models.list` returns `SyncPage[ModelInfo]` (`A resources/models.py:102`), over `SyncPage` (`A pagination.py:13`) and the page base (`A _base_client.py:235,259`) | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
 | `.with_raw_response` / `.with_streaming_response` | pass, on the client (`A _client.py:143,147,383,387`) | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
 | `with_options` | pass (`A _client.py:251,491`) | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
 | `extra_headers`, `extra_query`, `extra_body` and `timeout` | pass (`A resources/models.py:98-101`) | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
 
 Since task 480, every cited line of A, as of I and O, is checked in the pinned SDK and then found in the written one
-(`python-surface.acceptance.spec.ts`, `anthropic, written whole`).
+(`python-surface.acceptance.spec.ts`). Task 481's comparisons and rulings: [F22 surface, part 2](f22-python-surface-2.md).
 
 ### The refusals and their reasons
 
-Each refusal is a writer gap that pinned evidence covers. None of them is re-owned, so each one needs a writer task of
-its own, the same treatment ON-65 gave to the gaps task 417 found.
+Each refusal is a writer gap that pinned evidence covers; those still refused are re-owned in the task sections below.
 
 | Reason the writer gives | Met in | F22 reason and pinned evidence |
 |---|---|---|
@@ -6664,9 +6773,7 @@ its own, the same treatment ON-65 gave to the gaps task 417 found.
 | `a list param of union items` | A (`ContentBlockSource`, `messages.create`, `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`) | Lifted by task 480 for a union whose variants are all objects or all scalars and literals; a mixed union keeps the reason |
 | `an object with no properties, or with properties and a map` | A (`Tool`) | Lifted by task 480 in a params type; split into `an object with no properties and no map` and `an object with properties and a map, outside a params type`, both still refused |
 
-Since task 480 no full config meets a refusal, so the ledger is empty for A, I and O.
-
-**Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
+Since task 480 no full config meets a refusal, so the ledger is empty for A, I and O. **Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
 `I types/embedding_response.py:10,21`). stainlex concatenates the path (`EmbeddingResponseEmbedding`), following the newer
 O vintage that the observed output records (topic 5, file naming). This is a vintage difference, and output parity (M7a)
 owns it.
@@ -7385,7 +7492,100 @@ from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an uns
 **Task 415 notes** (headers, idempotency, logging and JSON Lines `on_event`, in their own page): [F22 status notes](f22-python-status.md).
 **Task 420 notes** (scripts, the CI file and their open items, in their own page): [F22 scripts notes](f22-python-scripts.md).
 **Task 435 notes** (client options, default headers and request defaults, in their own page): [F22 client-core notes](f22-python-client-core.md).
-**Task 428 notes** (the structural checklist, F22 acceptance 2, and the refusals the pinned configs meet, in their own page): [F22 surface notes](f22-python-surface.md).
+**Task 428 notes** (the structural checklist, F22 acceptance 2, and the refusals the pinned configs meet, in their own page): [F22 surface notes](f22-python-surface.md), and task 481's in [part 2](f22-python-surface-2.md).
+
+<!-- source: 02-spec/f23-go-status.md -->
+
+## Go target status notes
+
+Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
+`stainless_keys` stay on the main page.
+
+### Update, 2026-11-22: the unwritable-shape finder, the Go codes and option honouring (M5 task 460)
+
+`GoUnwritableShapeFinder` replaces the walking skeleton's scope check of M4 task 326. It is the one source of Go
+refusals and findings, and `GoWriter.inspect` is its `inspect`. Every Go refusal is now an `Unsupported/NotYetWritten`
+shape of kind `notYetWritten`, as Python's have been since task 417, and the skeleton kind `outsideSkeleton` is gone.
+The declared-model half sits in `GoModelShapeFinder`.
+
+- **`Go/NameNotAllowed` reaches the collector as a Note**, on both surfaces. This corrects the task 455 line on the main page,
+  which said it did not: writer-kit's `ITargetWarning` has carried a severity since the Python task 455 follow-up, and
+  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. The value's one
+  refusal, by the property, model or parameter its type is, is owned by phase 3 as plan correction 5 says.
+- **`Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised.** In one build, a params type gains
+  `Param` only when `remove_params_suffix` is set and a model shared by params and responses keeps the suffix
+  ([Go target](../03-stainless-reference/targets/go.md)). That key is still refused, and the writer names every
+  params form `<Model>Param`, so the Warning comes with honouring `remove_params_suffix`. The catalogue names no
+  variant type that Stainless's Go refuses. Raising either code now would invent its trigger.
+- **The six `Config/NotYetHonoured` options of M5 design §3.2.** The four config keys are reported by the config's
+  unhonoured-key report:
+  - `union_property_getters` and `path_param_encoding` only once set off their documented default, `true`;
+  - `subtle_union_naming` and `remove_params_suffix` have no documented default, so they report whenever set.
+
+  The two spec extensions are carried in the SDK model (D31). The Go writer raises each use of one set to `true` as
+  an Error beside one refusal owned by phase 3. `x-stainless-nominal`, on a model, a property or a parameter, is
+  refused by the type it is. `x-stainless-go-rename-response-model`, on a model, gets a shape of its own, because
+  nothing else refuses it. A refusal is owned by phase 3 only when it names its subject alone
+  and that subject's type holds a nominal type or an unnamed value. Naming the subject alone means exactly
+  `property <name>`, the model's own type, or exactly `<location> parameter <name>`. A refusal that names an M5
+  cause stays F23 (M5): the params form, a query parameter beside a body, or a list of enums.
+- **Known fragility.** The owner is found by matching the refusal's description against those forms, because the
+  type services return descriptions, not structured problems. A changed description silently moves its refusal
+  back to F23 (M5). The exact-list specs catch that for the forms they cover.
+- **`client_name` is honoured.** It names the client struct, its `New<Name>` constructor and `client.go`'s receivers.
+  The conformance driver reaches the client through a `sdkClient` alias. A name that is not an exported Go identifier
+  is refused. The doc wording of a renamed client is UNCONFIRMED, as no pin shows one.
+- **Still reported.** Design §3.2 lists other options as honoured, but nothing writes them yet, so they stay
+  `Config/NotYetHonoured`:
+  - `code_style`: its meaning is UNCONFIRMED;
+  - `option_package_name`: the rename reaches every runtime import;
+  - `back_compat_options_field_name`: the private field's spelling is not stated;
+  - `nullable_map_items`: nullable items are refused on both surfaces;
+  - `escape_html_in_json`: task 457 owns it.
+
+### Update, 2026-11-28: streaming (M5 task 456)
+
+Go writes streaming on v2 and refuses it on v1.
+- **What is written.** Three method shapes are written, each from a bannered pin:
+  - **A stream a param switches on.** The method is written without the switch. A `<Method>Streaming` twin sets the
+    switch with `option.WithJSONSet(<switch>, true)` and returns `*ssestream.Stream[<Event>]`. The params type has no
+    switch field (A message.go:55-91, 9089@80df704).
+  - **A server-sent event stream that always streams.** Only `<Method>Streaming` is written. It prepends
+    `Accept: text/event-stream` (H build.go:83-97@8dd4897).
+  - **A JSON Lines stream.** Only `<Method>Streaming` is written. It prepends `Accept: application/x-jsonl` and returns
+    `*jsonl.Stream[<Event>]` (A messagebatch.go:158-171@80df704).
+- **The runtime.**
+  - **`packages/ssestream/ssestream.go` is now a template.** The `on_event` handlers are written into its event loop,
+    fresh to F14, and A's single-source switch is not mirrored (go-output-observed-v1-3). The default handler, one
+    fallthrough `yield`, writes H's loop body line for line. An event with no data is skipped (F14 contract 1); H's
+    decoder would hand it on.
+  - **`packages/jsonl/jsonl.go` ships only beside a JSON Lines method** (clause (c): A betamessagebatch.go:176@80df704).
+    Its bodies are written fresh: each line that is not blank is one value (F14 contract 6), its line loop takes the
+    `data_starts_with` and fallthrough handlers, and `Close` is safe on a stream made with an error.
+- **Handler actions.**
+  - `done` reads to the end.
+  - `break` closes the body unread.
+  - `error` returns A's plain error, `received error while streaming: <data>`. With `error_property`, the error carries
+    the property instead of the data.
+  - `yield` with a truthy `error_property` returns the same error.
+  - Both errors and the truthiness rule are UNCONFIRMED.
+- **The conformance driver** runs `consumeStream`: `Next` and `Current`, then `Close`, after `breakAfter` items when it
+  is given. For a dual-mode method, the call's switch argument picks `New` or `NewStreaming`.
+- **Refused on v2** (F23 (M5), UNCONFIRMED, as no pin shows them):
+  - a stream skipped for Go;
+  - a paged stream;
+  - events that are not a declared object model;
+  - a JSON Lines stream a param switches on;
+  - a switch that is not a boolean body field;
+  - a JSON Lines response with no `streaming` block, beside `on_event` rules that change how a line is read.
+- **Refused on v1, owned by phase 3.** Task 440 found no v1 SSE or JSON Lines in K, O or L. The 14 scenarios of the
+  `streaming`, `streaming-default`, `streaming-jsonl` and `streaming-handlers` fixtures carry a `notWritten` exception
+  with `buildVariant: v1`. The Go plan's "9 `streaming`/`streaming-default`" are the 7 + 1 of those two fixtures plus
+  `f14-jsonl-unconfigured` on `streaming-jsonl`. The Go v1 floor of 87 still needs the controller (Go plan, correction 3).
+- **Two Go divergences, under all four editions:**
+  - **`f14-acceptance-2`:** a client error with no class, whose message is A's text. Go's one exported error type is for
+    a status.
+  - **`f14-acceptance-4`:** `New` sends the body without `stream`.
 
 <!-- source: 02-spec/f23-go.md -->
 
@@ -7656,10 +7856,8 @@ object model, a list of them or a string; any other is refused. The evidence is 
 - **`retrieve` is `Get`** on both surfaces (O agency.go:37-38, H device.go:50, L card.go:64), as `create` is `New`.
 - **Excluded, read-only and write-only properties.** On both surfaces, a response struct drops write-only
   properties, a params form drops read-only ones, and a property or body field Go skips is dropped everywhere.
-- **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape. It
-  does not reach the collector yet. `ITargetWarning` has no severity, so core would raise it at Warning, which the
-  catalogue forbids for this code. Core also raises no warning for a target with any refused shape, and this
-  finding always comes with one.
+- **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape.
+  *Corrected 2026-11-22 (task 460):* it reaches the collector as a Note, on both surfaces ([status notes](f23-go-status.md)).
 - **Conformance.** `client/f10-acceptance-1-a` is replayed as a Go test against the v1 SDK. The conformance driver
   builds v2 only until task 461 gives it a v1 build variant.
 

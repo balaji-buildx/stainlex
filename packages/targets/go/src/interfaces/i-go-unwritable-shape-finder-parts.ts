@@ -1,6 +1,7 @@
 import type { GoBehaviourWarningService } from '../services/go-behaviour-warning.service.js';
 import type { GoModelShapeFinder } from '../services/go-model-shape-finder.service.js';
 import type { GoSecuritySchemeShapeService } from '../services/go-security-scheme-shape.service.js';
+import type { GoStreamingMethodService } from '../services/go-streaming-method.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
 import type { NameCollisionService } from '../services/name-collision.service.js';
@@ -27,6 +28,8 @@ export interface IGoUnwritableShapeFinderParts {
   goModelShapeFinder: GoModelShapeFinder;
   /** Warns of the behaviours the writer leaves out, and finds the `Go/NameNotAllowed` Notes. */
   goBehaviourWarningService: GoBehaviourWarningService;
+  /** Refuses the streams the writer does not write. */
+  goStreamingMethodService: GoStreamingMethodService;
   /** Says which paginated methods are written. */
   paginationSchemeService: PaginationSchemeService;
   /** Finds the names the SDK would declare twice in one scope. */

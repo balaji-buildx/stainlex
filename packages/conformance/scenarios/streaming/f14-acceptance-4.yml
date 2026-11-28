@@ -29,4 +29,27 @@ expect:
       responseEnd: finished
   outcomes: [{ result: { id: msg_1, text: hello } }, { result: [{ n: 1 }, { n: 2 }] }]
   origins: [https://api.conformance.invalid]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's params type has no stream field: New sends the body without it, and NewStreaming sets it to true
+    # (A message.go:55-91@80df704; MessageNewParams has no stream field, A message.go:9089@80df704).
+    expect:
+      requests:
+        - method: POST
+          path: /messages
+          rawQuery: ''
+          body: { json: { model: m1 } }
+        - method: POST
+          path: /messages
+          rawQuery: ''
+          body: { json: { model: m1, stream: true } }
+          responseEnd: finished
+      outcomes: [{ result: { id: msg_1, text: hello } }, { result: [{ n: 1 }, { n: 2 }] }]
+      origins: [https://api.conformance.invalid]
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'streaming is not written for go v1: no pinned v1 Go SDK shows it (task 440, M5 task 456)'
