@@ -72,13 +72,15 @@ export class ReleaseStatusService {
    * @throws DomainException when the lint pass fails deliberately (a missing config or spec), the
    *   release config is missing or invalid (`releaseFileInvalid`), the manifest is invalid, a tag the
    *   manifest names is not in the repository, or `origin` has no usable address
-   *   (`releaseRepositoryUrl`).
+   *   (`releaseRepositoryUrl`). Also, when commits are to be released: the finder's
+   *   `SurfaceExtractionException` (a tag's tree has no SDK entry or its surface cannot be read) and
+   *   `ToolchainNotFoundException` (a Python or Go target's reader needs a toolchain that is not on
+   *   the machine), surfaced unchanged.
    */
   async releaseStatus(request: IBuildRequest): Promise<IReleaseStatusOutcome> {
     const lintRun = await this.parts.buildService.lintWithRunState(request);
-    const lintOutcome = lintRun.outcome;
-    if (lintOutcome.error !== null) {
-      throw lintOutcome.error;
+    if (lintRun.outcome.error !== null) {
+      throw lintRun.outcome.error;
     }
     const repositoryPath = await this.parts.gitRepositoryService.resolveTopLevel(
       request.startDirectory,
@@ -86,29 +88,29 @@ export class ReleaseStatusService {
     const collector = this.parts.diagnosticsModule.createCollector();
     const config = await this.readConfig(repositoryPath, collector);
     const currentVersion = await this.readCurrentVersion(repositoryPath);
-    const commits =
+    const releaseTag =
       currentVersion === null
+        ? null
+        : `${config.includeVInTag ? releaseTagPrefix : ''}${currentVersion}`;
+    const commits =
+      releaseTag === null
         ? []
         : await this.parts.conventionalCommitService.listCommitsSince(
             repositoryPath,
             releaseTip,
-            `${config.includeVInTag ? releaseTagPrefix : ''}${currentVersion}`,
+            releaseTag,
           );
-    const maturityFindings = [...lintOutcome.diagnostics, ...collector.list()];
-    const breaks = await this.detectBreaks(lintRun, collector, {
-      repositoryPath,
-      baseRevision:
-        currentVersion === null
-          ? null
-          : `${config.includeVInTag ? releaseTagPrefix : ''}${currentVersion}`,
-    });
+    const maturityFindings = [...lintRun.outcome.diagnostics, ...collector.list()];
+    const breaks =
+      commits.length === 0
+        ? []
+        : await this.detectBreaks(lintRun, collector, { repositoryPath, baseRevision: releaseTag });
     const nextVersion = this.parts.versionRulesService.resolveNextVersion(
       currentVersion,
       this.parts.versionRulesService.applyDetectedBreaks(commits, breaks),
       this.toVersionRules(config),
     );
-    const diagnostics = [...lintOutcome.diagnostics, ...collector.list()];
-    const { failOnPolicyService } = this.parts.diagnosticsModule;
+    const diagnostics = [...lintRun.outcome.diagnostics, ...collector.list()];
     return {
       currentVersion,
       nextVersion,
@@ -125,7 +127,10 @@ export class ReleaseStatusService {
             }),
       maturity: this.parts.maturityLadderService.placeOnLadder(maturityFindings),
       diagnostics,
-      isFailing: failOnPolicyService.isFailing(diagnostics, request.failOn),
+      isFailing: this.parts.diagnosticsModule.failOnPolicyService.isFailing(
+        diagnostics,
+        request.failOn,
+      ),
     };
   }
 
@@ -136,8 +141,8 @@ export class ReleaseStatusService {
    * @param collector - receives `Breaking/DetectionNotRun` (Warning) when detection could not run.
    * @param range - the repository and the last release's tag, `null` before a first release.
    * @returns the breaks; empty when detection did not run, with the finding raised.
-   * @throws RevisionNotFoundException, SurfaceExtractionException or GitCommandFailedException from
-   *   the finder, surfaced unchanged.
+   * @throws RevisionNotFoundException, SurfaceExtractionException, ToolchainNotFoundException or
+   *   GitCommandFailedException from the finder, surfaced unchanged.
    */
   private async detectBreaks(
     lintRun: IBuildWithRunState,
@@ -150,11 +155,7 @@ export class ReleaseStatusService {
       repository === null ? [] : findTargetsNamingRepository(lintRun.targets, repository);
     const [targetName] = names;
     if (targetName === undefined || names.length > 1) {
-      const why =
-        repository === null
-          ? `the '${originRemote}' remote has no usable address`
-          : `exactly one target's production_repo must name ${repository}, and ${names.length === 0 ? 'none' : names.join(', ')} does`;
-      this.raiseDetectionNotRun(collector, null, `no target could be chosen: ${why}`);
+      this.raiseNoTargetFinding(collector, repository, names);
       return [];
     }
     const breaks = await this.parts.releaseBreakFinder.findBreaks({
@@ -165,9 +166,44 @@ export class ReleaseStatusService {
       suppressionRules: lintRun.suppressionRules,
     });
     if (breaks === null) {
-      this.raiseDetectionNotRun(collector, targetName, 'it has no surface reader');
+      this.raiseDetectionNotRun(
+        collector,
+        targetName,
+        'it has no surface reader',
+        "Check the SDK's public API changes since the last release by hand, and release with a major version if one breaks.",
+      );
     }
     return breaks ?? [];
+  }
+
+  /**
+   * Raises `Breaking/DetectionNotRun` (Warning) because no single target could be chosen.
+   *
+   * @param collector - the run's collector.
+   * @param repository - `owner/repo` of `origin`, or `null` when it has no usable address.
+   * @param names - the targets whose `production_repo` names it.
+   */
+  private raiseNoTargetFinding(
+    collector: DiagnosticCollector,
+    repository: string | null,
+    names: readonly string[],
+  ): void {
+    if (repository === null) {
+      this.raiseDetectionNotRun(
+        collector,
+        null,
+        `no target could be chosen: the '${originRemote}' remote has no usable address`,
+        `Add an '${originRemote}' remote with the SDK repository's address, and set production_repo on exactly one target to it.`,
+      );
+      return;
+    }
+    const found = names.length === 0 ? 'none' : names.join(', ');
+    this.raiseDetectionNotRun(
+      collector,
+      null,
+      `no target could be chosen: exactly one target's production_repo must name ${repository}, and ${found} does`,
+      `Set production_repo on exactly one target to ${repository} (origin's address) so breaks can be detected.`,
+    );
   }
 
   /**
@@ -176,11 +212,13 @@ export class ReleaseStatusService {
    * @param collector - the run's collector.
    * @param targetName - the target, or `null` when none could be chosen.
    * @param reason - why detection could not run.
+   * @param fix - what the person can do about it.
    */
   private raiseDetectionNotRun(
     collector: DiagnosticCollector,
     targetName: string | null,
     reason: string,
+    fix: string,
   ): void {
     const subject = targetName === null ? '' : ` for the ${targetName} target`;
     collector.add({
@@ -189,7 +227,7 @@ export class ReleaseStatusService {
       message: `Breaking-change detection did not run${subject}: ${reason}, so the next version is not bumped for any break.`,
       location: { spec: null, config: null, surface: null },
       target: targetName,
-      fix: "Check the SDK's public API changes since the last release by hand, and release with a major version if one breaks.",
+      fix,
     });
   }
 

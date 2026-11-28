@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { ITargetsConfig } from '@stainlex/config';
-import { createDiagnosticsModule, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
+import {
+  createDiagnosticsModule,
+  FailOnThreshold,
+  type IDiagnostic,
+  type ISuppressionRule,
+  SuppressionKind,
+} from '@stainlex/diagnostics';
 import {
   ChangelogWriterService,
   type IBreakingChangeAcknowledgement,
@@ -65,6 +71,16 @@ const request: IBuildRequest = {
   isResuming: false,
 };
 
+/** An ignore rule the lint pass ends with: it must reach the finder. */
+const ignoredBreak: ISuppressionRule = {
+  code: 'Breaking/SurfaceChanged',
+  kind: SuppressionKind.location,
+  value: 'typescript:Client.old',
+  target: null,
+  reason: 'accepted',
+  ruleLocation: null,
+};
+
 /** What a status run is given: the config's targets, the `origin` URL and the finder's answer. */
 interface IScenario {
   readonly targets: ITargetsConfig;
@@ -105,7 +121,7 @@ describe('ReleaseStatusService: detected breaks (577-B)', () => {
         error: null,
       },
       model: null,
-      suppressionRules: [],
+      suppressionRules: [ignoredBreak],
       pathScope: { rootDirectory: repositoryPath, knownPaths: [] },
       targets: scenario.targets,
     };
@@ -152,7 +168,7 @@ describe('ReleaseStatusService: detected breaks (577-B)', () => {
         baseRevision: 'v1.2.3',
         headRevision: 'HEAD',
         targetName: 'typescript',
-        suppressionRules: [],
+        suppressionRules: [ignoredBreak],
       },
     ]);
   });
@@ -202,8 +218,22 @@ describe('ReleaseStatusService: detected breaks (577-B)', () => {
       expect(run.notRun).toHaveLength(1);
       expect(run.notRun[0]).toMatchObject({ severity: 'warning', target: null });
       expect(run.notRun[0]?.message).toContain(text);
+      expect(run.notRun[0]?.fix).toContain('production_repo on exactly one target');
     },
   );
+
+  it('does not run detection when there are no commits since the tag', async () => {
+    const run = await runStatus({
+      targets: matching,
+      originUrl: sdkOrigin,
+      breaks: null,
+      commits: [],
+    });
+
+    expect(scopes).toEqual([]);
+    expect(run.notRun).toEqual([]);
+    expect(run.outcome.nextVersion).toBeNull();
+  });
 
   it('raises Breaking/DetectionNotRun when origin has no usable address and nothing is to release', async () => {
     const run = await runStatus({

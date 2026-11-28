@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env } from 'node:process';
@@ -56,6 +56,8 @@ interface IRepositoryShape {
   originUrl: string | null;
   /** The messages of the commits after the tag, oldest first. */
   laterCommits: readonly string[];
+  /** `src/index.ts` at the tag, and `production_repo` on the typescript target: what break detection reads. */
+  sdk?: { entry: string; productionRepo: string };
 }
 
 /** One CLI run: its exit code and what it printed. */
@@ -113,6 +115,18 @@ describe('stainlex release status', () => {
       writeFileSync(
         join(directory, '.release-please-manifest.json'),
         JSON.stringify({ '.': shape.manifestVersion }, null, 2),
+      );
+    }
+    if (shape.sdk !== undefined) {
+      mkdirSync(join(directory, 'src'));
+      writeFileSync(join(directory, 'src', 'index.ts'), shape.sdk.entry);
+      const configPath = join(directory, 'stainless.yml');
+      writeFileSync(
+        configPath,
+        readFileSync(configPath, 'utf8').replace(
+          'package_name: acme }',
+          `package_name: acme, production_repo: ${shape.sdk.productionRepo} }`,
+        ),
       );
     }
     git(directory, ['init', '-b', 'next']);
@@ -200,6 +214,29 @@ describe('stainlex release status', () => {
       noteCount: countOf('note'),
     });
     expect(Object.values(MaturityRung)).toContain(report.maturity.rung);
+  });
+
+  it('bumps to 2.0.0 for a break the real TypeScript reader finds between the tag and HEAD, though the commit says fix (577-B)', async () => {
+    const directory = prepareRepository({
+      manifestVersion: '1.2.3',
+      originUrl: 'git@github.com:acme/sdk.git',
+      laterCommits: [],
+      sdk: {
+        entry: 'export function create(name: string): string {\n  return name;\n}\n',
+        productionRepo: 'acme/sdk',
+      },
+    });
+    writeFileSync(join(directory, 'src', 'index.ts'), 'export const created = true;\n');
+    git(directory, ['add', '-A']);
+    git(directory, ['commit', '-m', 'fix: tidy the entry point']);
+
+    const run = await runCli(directory, ['release', 'status', '--format', 'json']);
+
+    const report = JSON.parse(run.stdout) as IReleaseStatusJsonReport;
+    expect(report.nextVersion).toBe('2.0.0');
+    expect(report.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Breaking/DetectionNotRun',
+    );
   });
 
   it('says detection did not run when no target names the origin repository, and keeps it off the ladder (577-B)', async () => {
