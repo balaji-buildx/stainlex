@@ -2,6 +2,7 @@ import { createConfigModule } from '@stainlex/config';
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  createReleaseBreakFinder,
   DiagnosticsDeltaService,
   DiffReportService,
   EnvService,
@@ -9,11 +10,7 @@ import {
   SystemClock,
   ToolchainService,
 } from '@stainlex/core';
-import {
-  createDiagnosticsModule,
-  DiagnosticSuppressionService,
-  diagnosticCatalogue,
-} from '@stainlex/diagnostics';
+import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import {
   ChangelogWriterService,
   CommitMessageService,
@@ -21,7 +18,6 @@ import {
   ExtraFilesUpdaterService,
   ReleaseConfigService,
   ReleaseJsonService,
-  ReleaseBreakDetectionService,
   ReleaseManifestService,
   ReleaseTitleService,
   VersionRulesService,
@@ -36,16 +32,6 @@ import {
   GitTagService,
 } from '@stainlex/repo';
 import { YamlSourceService } from '@stainlex/source-positions';
-import {
-  BreakingClassifierService,
-  GoCompatibilityRules,
-  GoSurfaceReader,
-  PythonCompatibilityRules,
-  PythonSurfaceReader,
-  SurfaceDiffService,
-  TypeScriptCompatibilityRules,
-  TypeScriptSurfaceReader,
-} from '@stainlex/surface';
 
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import type { IMergeModeParts } from './interfaces/i-merge-mode-parts.js';
@@ -58,7 +44,6 @@ import { MergeModeService } from './services/merge-mode.service.js';
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
 import { PreviewCommentService } from './services/preview-comment.service.js';
 import { PreviewModeService } from './services/preview-mode.service.js';
-import { ReleaseBreakFinderService } from './services/release-break-finder.service.js';
 import { ReleaseTargetService } from './services/release-target.service.js';
 
 /** The git the action runs: `git` from `PATH`, as the pipeline's own git services do. */
@@ -99,36 +84,6 @@ export function createPreviewModeRunner(
       generatedBranchService: new GeneratedBranchService(childProcessService, gitExecutable),
     }),
   });
-}
-
-/**
- * Wires the release PR's break detection (F41, F38; task 578's `ReleaseBreakDetectionService`): the
- * surface readers and compatibility rules `stainlex diff --breaking` uses, for TypeScript, Python
- * and Go. Any other target has no reader, so release mode raises `Breaking/DetectionNotRun` for it.
- *
- * @param childProcessService - runs the Python and Go readers' tools.
- * @param gitRepositoryService - writes each revision's tree out.
- * @returns the finder.
- */
-function createReleaseBreakFinder(
-  childProcessService: ChildProcessService,
-  gitRepositoryService: GitRepositoryService,
-): ReleaseBreakFinderService {
-  const toolchain = new ToolchainService(new EnvService());
-  const detection = new ReleaseBreakDetectionService(
-    gitRepositoryService,
-    new BreakingClassifierService(new SurfaceDiffService(), [
-      new TypeScriptCompatibilityRules(),
-      new PythonCompatibilityRules(),
-      new GoCompatibilityRules(),
-    ]),
-    new DiagnosticSuppressionService(diagnosticCatalogue),
-  );
-  return new ReleaseBreakFinderService(detection, [
-    new TypeScriptSurfaceReader(),
-    new PythonSurfaceReader(toolchain, childProcessService),
-    new GoSurfaceReader(toolchain, childProcessService),
-  ]);
 }
 
 /**

@@ -90,8 +90,33 @@ export class BuildService {
    * @returns the outcome, the model the write-targets stage was given, or `null` when the run
    *   stopped before that stage, and the ignore rules and path scope the run ended with.
    */
-  async buildWithModel(request: IBuildRequest): Promise<IBuildWithRunState> {
-    const run = this.createRun(request, BuildStage.writeTargets);
+  buildWithModel(request: IBuildRequest): Promise<IBuildWithRunState> {
+    return this.runWithState(request, BuildStage.writeTargets);
+  }
+
+  /**
+   * Runs `lint` and also returns what the run ended with, as `buildWithModel` does: the config's
+   * targets and the ignore rules, which `release status` needs to detect breaks (F38, 577-B).
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the outcome, the model, the ignore rules, the path scope and the config's targets.
+   */
+  lintWithRunState(request: IBuildRequest): Promise<IBuildWithRunState> {
+    return this.runWithState(request, BuildStage.buildSdkModel);
+  }
+
+  /**
+   * Runs the stages up to `lastStage` and returns the outcome with the state the run ended with.
+   *
+   * @param request - the run's inputs and threshold.
+   * @param lastStage - the last stage to run.
+   * @returns the outcome, the model, the ignore rules, the path scope and the config's targets.
+   */
+  private async runWithState(
+    request: IBuildRequest,
+    lastStage: BuildStage,
+  ): Promise<IBuildWithRunState> {
+    const run = this.createRun(request, lastStage);
     const outcome = await this.run(request, run);
     return {
       outcome,

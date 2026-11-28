@@ -10,7 +10,7 @@ import { YamlSourceService } from '@stainlex/source-positions';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
-import type { IJsonExtraFile } from '../interfaces/i-release-extra-file.js';
+import type { IJsonExtraFile, ITomlExtraFile } from '../interfaces/i-release-extra-file.js';
 import { ExtraFilesUpdaterService } from './extra-files-updater.service.js';
 import { ReleaseJsonService } from './release-json.service.js';
 
@@ -24,6 +24,12 @@ const packageEntry: IJsonExtraFile = {
   type: 'json',
   path: 'packages/mcp-server/package.json',
   jsonpath: '$.version',
+};
+
+const pyprojectEntry: ITomlExtraFile = {
+  type: 'toml',
+  path: 'pyproject.toml',
+  jsonpath: '$.project.version',
 };
 
 describe('ExtraFilesUpdaterService', () => {
@@ -140,6 +146,30 @@ describe('ExtraFilesUpdaterService', () => {
     expect(() => service.update(packageEntry, '[1]', '1.0.0', collector)).toThrow(
       ReleaseFileInvalidException,
     );
+  });
+
+  it("rewrites only the project table's version in a toml entry, leaving every other byte", () => {
+    const content =
+      '[build-system]\nversion = "9.9.9"\n\n[project]\r\nname = "x"\r\nversion = "0.4.0" # keep\r\n\n[tool.x]\nversion = "9.9.9"\n';
+
+    expect(service.update(pyprojectEntry, content, '0.5.0', collector)).toBe(
+      content.replace('version = "0.4.0"', 'version = "0.5.0"'),
+    );
+    expect(collector.list()).toEqual([]);
+  });
+
+  it.each([
+    ['no [project] table', '[tool.x]\nversion = "1.0.0"\n'],
+    ['no version key in [project]', '[project]\nname = "x"\n[tool.x]\nversion = "1.0.0"\n'],
+    ['a dynamic version', '[project]\ndynamic = ["version"]\n'],
+    ['a version with no number', '[project]\nversion = "dev"\n'],
+  ])('leaves a toml entry unchanged and warns for %s', (_name, content) => {
+    expect(service.update(pyprojectEntry, content, '1.1.0', collector)).toBe(content);
+    expect(collector.list()[0]).toMatchObject({
+      code: 'Release/ExtraFileNotUpdated',
+      severity: DiagnosticSeverity.warning,
+    });
+    expect(collector.list()[0]?.message).toContain("'pyproject.toml'");
   });
 
   it.skipIf(!hasKnockGo)('bumps the real knock-go version.go and README.md', () => {

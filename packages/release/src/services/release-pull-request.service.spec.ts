@@ -393,6 +393,28 @@ describe('ReleasePullRequestService', () => {
     expect(api.listRecordedRequests()).toEqual([]);
   });
 
+  it("bumps a Python SDK's pyproject.toml project version in the release PR's files (597-P)", async () => {
+    const pyprojectConfig: IReleaseConfig = {
+      ...config,
+      releaseType: 'python',
+      extraFiles: [{ type: 'toml', path: 'pyproject.toml', jsonpath: '$.project.version' }],
+    };
+    const content = '[project]\nname = "acme"\nversion = "1.2.3"\n';
+
+    const plan = await service.planPullRequest(
+      sourceAt('1.2.3', {
+        config: pyprojectConfig,
+        extraFiles: [{ path: 'pyproject.toml', content }],
+      }),
+      collector,
+    );
+
+    const pyproject = plan?.files.find((file) => file.path === 'pyproject.toml');
+    expect(pyproject?.content).toBe(content.replace('"1.2.3"', `"${plan?.version ?? ''}"`));
+    expect(plan?.version).not.toBe('1.2.3');
+    expect(collector.list()).toEqual([]);
+  });
+
   it('raises Release/ExtraFileNotListed (Note) for a supplied file extra-files does not list', async () => {
     const extraFiles = [
       ...sourceAt('1.2.3').extraFiles,

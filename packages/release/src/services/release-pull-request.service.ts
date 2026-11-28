@@ -18,7 +18,6 @@ import {
   releaseBranchPrefix,
   releaseSourceBranch,
 } from '../constants/release-pull-request.constant.js';
-import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js';
 import type { IReleasePullRequestParts } from '../interfaces/i-release-pull-request-parts.js';
 import type { IReleasePullRequestPlan } from '../interfaces/i-release-pull-request-plan.js';
 import type { IReleasePullRequestSource } from '../interfaces/i-release-pull-request-source.js';
@@ -83,7 +82,7 @@ export class ReleasePullRequestService {
     const currentVersion = this.findCurrentVersion(source);
     const computedVersion = this.parts.versions.resolveNextVersion(
       currentVersion,
-      this.listVersionCommits(source),
+      this.parts.versions.applyDetectedBreaks(source.commits, source.breaks),
       this.toVersionRules(source),
     );
     if (computedVersion === null || this.reportMissingExtraFiles(source, collector) > 0) {
@@ -212,21 +211,6 @@ export class ReleasePullRequestService {
         fix: `List '${file.path}' in extra-files if its version should follow the release.`,
       });
     }
-  }
-
-  /**
-   * Lists the commits the version is computed from: a break F41 detected marks the release
-   * breaking even when no commit message says so (F38 "Version rules", acceptance 5).
-   *
-   * @param source - the release source.
-   * @returns the commits as written when no break is detected, else each marked breaking. Only the
-   *   bump reads this list; the changelog is written from the commits as written, so a detected
-   *   break adds no note to it.
-   */
-  private listVersionCommits(source: IReleasePullRequestSource): readonly IConventionalCommit[] {
-    return source.breaks.length === 0
-      ? source.commits
-      : source.commits.map((commit) => ({ ...commit, isBreaking: true }));
   }
 
   /**

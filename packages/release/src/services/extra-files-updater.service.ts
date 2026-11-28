@@ -6,12 +6,18 @@ import {
   blockEndMarker,
   blockStartPattern,
   inlineMarkerPattern,
+  projectTablePattern,
+  tomlVersionLinePattern,
   versionPattern,
   versionScope,
 } from '../constants/release-files.constant.js';
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
 import type { IMarkedLinesRewrite } from '../interfaces/i-marked-lines-rewrite.js';
-import type { IJsonExtraFile, ReleaseExtraFile } from '../interfaces/i-release-extra-file.js';
+import type {
+  IJsonExtraFile,
+  ITomlExtraFile,
+  ReleaseExtraFile,
+} from '../interfaces/i-release-extra-file.js';
 import type { ReleaseJsonService } from './release-json.service.js';
 
 /**
@@ -41,6 +47,13 @@ import type { ReleaseJsonService } from './release-json.service.js';
  *   (`generic-json.ts:44-51`); stainlex raises `Release/ExtraFileNotUpdated` (Warning) and still
  *   writes the file as release-please does. The indent comes from `detect-indent`, whose source is
  *   not pinned (UNCONFIRMED for a file that is not uniformly indented).
+ *
+ * - **`{type: toml, path, jsonpath: $.project.version}` (task 597-P, a Python SDK's `pyproject.toml`).**
+ *   release-please accepts the `toml` type (`strategies/base.ts:448-454@ea20bc26`) but its TOML updater is
+ *   not pinned, so this is stainlex's own, UNCONFIRMED against it, and minimal: the first version number
+ *   in the first `version = "..."` line of the `[project]` table is replaced, and every other byte,
+ *   line ends included, is kept. A file with no such line (no table, no key, a `dynamic` version, a
+ *   value with no version number) is returned unchanged with `Release/ExtraFileNotUpdated` (Warning).
  *
  * Any other form is refused when the config is read (`ReleaseConfigService`), so none reaches here.
  */
@@ -75,7 +88,45 @@ export class ExtraFilesUpdaterService {
     if (typeof extraFile === 'string') {
       return this.updateMarkedLines(extraFile, content, version, collector);
     }
+    if (extraFile.type === 'toml') {
+      return this.updateTomlVersion(extraFile, content, version, collector);
+    }
     return this.updateJsonVersion(extraFile, content, version, collector);
+  }
+
+  private updateTomlVersion(
+    extraFile: ITomlExtraFile,
+    content: string,
+    version: string,
+    collector: DiagnosticCollector,
+  ): string {
+    const lines = content.split('\n');
+    const tableStart = lines.findIndex((line) => projectTablePattern.test(line));
+    const tableEnd = lines.findIndex(
+      (line, index) => index > tableStart && line.trimStart().startsWith('['),
+    );
+    const versionLine = lines.findIndex(
+      (line, index) =>
+        tableStart !== -1 &&
+        index > tableStart &&
+        (tableEnd === -1 || index < tableEnd) &&
+        tomlVersionLinePattern.test(line),
+    );
+    const value = tomlVersionLinePattern.exec(lines[versionLine] ?? '')?.groups?.value ?? '';
+    if (versionLine === -1 || !versionPattern.test(value)) {
+      this.warnNotUpdated(
+        collector,
+        extraFile.path,
+        `has no version number at '${extraFile.jsonpath}'`,
+      );
+      return content;
+    }
+    lines[versionLine] = (lines[versionLine] ?? '').replace(
+      tomlVersionLinePattern,
+      (_match, before: string, current: string) =>
+        `${before}${current.replace(versionPattern, version)}"`,
+    );
+    return lines.join('\n');
   }
 
   private updateMarkedLines(

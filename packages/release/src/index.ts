@@ -30,7 +30,11 @@ export type { IChangelogRelease } from './interfaces/i-changelog-release.js';
 export type { IChangelogSection } from './interfaces/i-changelog-section.js';
 export type { IConventionalCommit } from './interfaces/i-conventional-commit.js';
 export type { IDoctorCheck } from './interfaces/i-doctor-check.js';
-export type { IJsonExtraFile, ReleaseExtraFile } from './interfaces/i-release-extra-file.js';
+export type {
+  IJsonExtraFile,
+  ITomlExtraFile,
+  ReleaseExtraFile,
+} from './interfaces/i-release-extra-file.js';
 export type { IReleaseBreakRequest } from './interfaces/i-release-break-request.js';
 export type { IReleaseConfig } from './interfaces/i-release-config.js';
 export type { IReleaseFileFormat } from './interfaces/i-release-file-format.js';

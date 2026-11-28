@@ -249,7 +249,8 @@ export class ReleasePullRequestUpdateService {
       repositoryPath,
       baseRevision: releaseTag,
       headRevision: sourceCommit,
-      target,
+      targetName: target.name,
+      suppressionRules: target.suppressionRules,
     });
     if (breaks !== null) {
       return breaks;

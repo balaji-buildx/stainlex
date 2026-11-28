@@ -91,7 +91,8 @@ describe('the action release mode', () => {
       repositoryPath: fixture.workspace,
       baseRevision: 'v1.2.3',
       headRevision: fixture.readRemoteTip('next'),
-      target: { name: 'go', suppressionRules: [] },
+      targetName: 'go',
+      suppressionRules: [],
     });
     expect(fixture.api.listPulls('o', 'r')[0]?.body).toContain(
       '* `go:Client.Old`: renamed to Client.New',

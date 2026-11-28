@@ -15,6 +15,8 @@ import {
   structuredExtraFileExtensions,
   supportedReleaseTypes,
   supportedVersioning,
+  tomlExtraFileType,
+  tomlVersionPath,
   versionJsonPath,
 } from '../constants/release-files.constant.js';
 import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
@@ -37,7 +39,7 @@ const drivePrefixPattern = /^[A-Za-z]:/;
  * the values accepted are the observed ones: the config is read with no diagnostic when it is one of
  * those files. A value or shape that is not observed is refused, never guessed: more than one
  * package, a `release-type` other than `python`, `node` or `go`, `versioning` other than
- * `prerelease`, an `extra-files` object that is not `{type: json, path, jsonpath: $.version}`, and a
+ * `prerelease`, an `extra-files` object that is not `{type: json, path, jsonpath: $.version}` or `{type: toml, path, jsonpath: $.project.version}` (task 597-P), and a
  * string entry that names a structured file. `bump-patch-for-minor-pre-major` is accepted as `true`
  * or `false` (F38 lists it, release workflow observed §2 records both, and `VersionRulesService`
  * implements both). An unsupported field or entry is left out of the result, so a write never carries
@@ -286,21 +288,39 @@ export class ReleaseConfigService {
       );
     }
     const hasUnknownKeys = this.refuseUnknownKeys(entry, jsonExtraFileKeys, path, target);
-    const isJson = entry.type === jsonExtraFileType;
-    const isVersionPath = entry.jsonpath === versionJsonPath;
-    if (!isJson) {
-      this.refuse(target, [...path, 'type'], `only '${jsonExtraFileType}' is observed`);
-    } else if (!isVersionPath) {
-      this.refuse(target, [...path, 'jsonpath'], `only '${versionJsonPath}' is observed`);
-    }
-    if (hasUnknownKeys || !isJson || !isVersionPath) {
+    const isToml = entry.type === tomlExtraFileType;
+    const isSupported = this.checkObjectEntry(entry, isToml, path, target);
+    if (hasUnknownKeys || !isSupported) {
       return null;
     }
-    return {
-      type: jsonExtraFileType,
-      path: this.requireString(entry, 'path', target.file, path),
-      jsonpath: versionJsonPath,
-    };
+    const filePath = this.requireString(entry, 'path', target.file, path);
+    return isToml
+      ? { type: tomlExtraFileType, path: filePath, jsonpath: tomlVersionPath }
+      : { type: jsonExtraFileType, path: filePath, jsonpath: versionJsonPath };
+  }
+
+  /**
+   * Refuses an object entry whose `type` is neither `json` nor `toml`, or whose `jsonpath` is not the
+   * one supported for its type.
+   *
+   * @returns whether the entry's `type` and `jsonpath` are supported.
+   */
+  private checkObjectEntry(
+    entry: IJsonObject,
+    isToml: boolean,
+    path: readonly string[],
+    target: IFindingTarget,
+  ): boolean {
+    if (!isToml && entry.type !== jsonExtraFileType) {
+      this.refuse(target, [...path, 'type'], "only 'json' and 'toml' are supported");
+      return false;
+    }
+    const versionPath = isToml ? tomlVersionPath : versionJsonPath;
+    if (entry.jsonpath !== versionPath) {
+      this.refuse(target, [...path, 'jsonpath'], `only '${versionPath}' is supported here`);
+      return false;
+    }
+    return true;
   }
 
   /** Refuses each key of `entry` not in `allowed`; reports whether there was one. */
