@@ -14,6 +14,8 @@ divergences:
     # Go's NewClient validates nothing (H client.go:34-61@8dd4897). ACME_BASE_URL becomes WithBaseURL, which
     # sets BaseURL, while an environment sets only DefaultBaseURL, used when BaseURL is unset
     # (H option/requestoption.go:28-40, 265-266; internal/requestconfig/requestconfig.go:215-217, 382-383).
+    # v1 is the same (O client.go:54-58, option/requestoption.go:28-40, 265-267, requestconfig.go:218-221,
+    # 385-388@f279718).
     routes:
       - method: GET
         path: /cards/c1
