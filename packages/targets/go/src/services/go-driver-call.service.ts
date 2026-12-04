@@ -168,10 +168,10 @@ export class GoDriverCallService {
   }
 
   /**
-   * A paginated method's prepared call (v2; v1 refuses pagination): `await` reports the first page
-   * by the JSON the API sent for it; `pages` reports each page's items, following `GetNextPage`
-   * until it returns no page; `iterateAll` reports every item of the method's `<Method>AutoPaging`
-   * pager, read with `Next` and `Current`, then `Err`.
+   * A paginated method's prepared call: `await` reports the first page by the JSON the API sent
+   * for it; `pages` reports each page's items, following `GetNextPage` until it returns no page;
+   * `iterateAll` reports every item of the method's `<Method>AutoPaging` pager, read with `Next` and
+   * `Current`, then `Err`. Each raw JSON is read as the surface reads it (`rawJsonAccessors`).
    */
   private buildPagedLines(
     method: IMethodModel,
@@ -180,10 +180,11 @@ export class GoDriverCallService {
     context: IGoTypeContext,
   ): string[] {
     const itemsField = this.requireItemsFieldName(method, context);
+    const rawJson = rawJsonAccessors[context.namingContext.surface];
     return [
       '\t\treturn &preparedCall{',
       `\t\t\tawait: ${invocationHead}`,
-      ...[...this.buildErrorLines(call), '\t\t\treturn rawResult(res.RawJSON())'].map(
+      ...[...this.buildErrorLines(call), `\t\t\treturn rawResult(res${rawJson})`].map(
         (line) => `\t${line}`,
       ),
       '\t\t\t},',
@@ -193,7 +194,7 @@ export class GoDriverCallService {
       '\t\t\t\tfor err == nil && page != nil {',
       `\t\t\t\t\titems := make([]string, 0, len(page.${itemsField}))`,
       `\t\t\t\t\tfor _, item := range page.${itemsField} {`,
-      '\t\t\t\t\t\titems = append(items, item.RawJSON())',
+      `\t\t\t\t\t\titems = append(items, item${rawJson})`,
       '\t\t\t\t\t}',
       '\t\t\t\t\tpages = append(pages, items)',
       '\t\t\t\t\tpage, err = page.GetNextPage()',
@@ -207,7 +208,7 @@ export class GoDriverCallService {
       `\t\t\t\tpager := ${autoPagingCall}`,
       '\t\t\t\titems := []string{}',
       '\t\t\t\tfor pager.Next() {',
-      '\t\t\t\t\titems = append(items, pager.Current().RawJSON())',
+      `\t\t\t\t\titems = append(items, pager.Current()${rawJson})`,
       '\t\t\t\t}',
       '\t\t\t\tif err := pager.Err(); err != nil {',
       '\t\t\t\t\treturn errorOutcome(err)',
@@ -219,7 +220,8 @@ export class GoDriverCallService {
   }
 
   /**
-   * The Go field of a paginated method's page that holds its items, from its scheme's page.
+   * The Go field of a paginated method's page that holds its items, from its scheme's page on the
+   * surface.
    *
    * @throws UnwritableSdkModelException when the scheme is not written (a missed shape).
    */
@@ -227,9 +229,12 @@ export class GoDriverCallService {
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === method.pagination?.schemeName,
     );
+    if (scheme === undefined) {
+      throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its pagination');
+    }
     const page =
-      scheme === undefined
-        ? null
+      context.namingContext.surface === GoSurface.v1
+        ? this.parts.v1PaginationSchemeService.resolveScheme(scheme, context)
         : this.parts.paginationSchemeService.resolveScheme(scheme, context).page;
     if (page === null) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its pagination');

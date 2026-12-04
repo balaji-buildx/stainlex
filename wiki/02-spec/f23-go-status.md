@@ -193,3 +193,16 @@ Go writes streaming on v2 and refuses it on v1.
   - Every other scheme: "…, a <kind> page in a form no pinned v1 Go SDK shows whole", owned by phase 3.
 - **v1 name clashes are refused.** A v1 `client_name`, or its `New<Name>`, that clashes with a written root name is
   refused. So are the `Client` and service member clashes 450 refuses on v2 (`NameCollisionService.listV1Collisions`).
+
+## Update, 2026-11-28: v1 pagination (M5 task 464-P, D105 amendment)
+
+- **v1 writes three page forms**, each pinned whole ([part 10](../03-stainless-reference/go-output-observed-v1-10.md)):
+  L's `cursor_id` page, K's top-level next-cursor page, and K's page with its cursor in `page_info`.
+  - Each comes with its auto-pager, the paged method and `<Method>AutoPaging`.
+  - The driver reads v1 raw JSON through `.JSON.RawJSON()`.
+  - A Go test walks all three forms.
+- **Acceptance 1 on v1 is now 31 pass, 11 divergence, 4 notApplicable, 75 notWritten, 0 fail.** `pass + divergence`
+  is 42. `f13-acceptance-5` passes.
+- **Every other v1 page form stays refused, owned by phase 3**, with a message naming the written forms. That
+  includes `basic`'s next cursor with `has_more`.
+- **UNCONFIRMED:** `api:"required"` taken from the pagination block's `required`, and the page and holder names.

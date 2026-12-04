@@ -1,0 +1,25 @@
+import type { ParityCheckStatus } from '@stainlex/migrate';
+
+import type { IExpectedRefusingCode } from './i-expected-refusing-code.js';
+
+/**
+ * What one fixture's M7 parity run showed when the proof recorded it (tasks 633 and 634): the verdict
+ * its `it` holds the run to, so a fix round that changes it must update it here.
+ */
+export interface IParityExpectation {
+  /** The fixture matrix row's `id`. */
+  fixtureId: string;
+  /** The codes that refused the build, sorted, with their counts; empty when it wrote an SDK. */
+  refusingCodes: readonly IExpectedRefusingCode[];
+  /** Checks 1, 2 and 3's statuses, in order; empty when the build refused. */
+  checkStatuses: readonly ParityCheckStatus[];
+  /** How many differences each check found, in check order; empty when the build refused. */
+  differenceCounts: readonly number[];
+  /**
+   * Who owns the fixture's open rows when it is not the M7 fix rounds (tasks 636–639), for example
+   * `phase 3`; `null` when the fix rounds own them.
+   */
+  owner: string | null;
+  /** Why `owner` owns them; `null` when `owner` is. */
+  ownerReason: string | null;
+}

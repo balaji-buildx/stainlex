@@ -147,8 +147,11 @@ const notApplicableScenarioIds: readonly string[] = [
 /** The suffix of every v2 result id. */
 const resultIdSuffix = '@v2/default';
 
-/** How many scenarios pass on v1 (D105, amended by task 464). */
-const v1PassCount = 30;
+/** How many scenarios pass on v1 (D105, amended by tasks 464 and 464-P). */
+const v1PassCount = 31;
+
+/** The v2 notWritten scenarios that v1 writes: L's `cursor_id` page (task 464-P). */
+const v1WrittenScenarioIds: readonly string[] = ['f13-acceptance-5'];
 
 /** The suffix of every v1 result id. */
 const v1ResultIdSuffix = '@v1/default';
@@ -277,15 +280,14 @@ describe('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by task 464): 30 pass and 11 divergence, 0 fail.
+ * evidence ceiling (D105, amended by tasks 464 and 464-P): 31 pass and 11 divergence, 0 fail.
  *
  * @remarks
- * - **`notWritten` (76):** v2's 59, the 14 streaming scenarios (no v1 pin streams) and the 3
- *   `basic` casualties of `accounts.list`. On v1 the 40 pagination, serialisation and uploads
- *   scenarios carry their own `buildVariant: v1` reasons from the task 464 v1 survey of K, L and O.
- *   `f13-acceptance-5` is the one pinned shape among them (L's `cursor_id` page), refused because v1
- *   writes no page types yet: a writer gap owned by follow-up 464-P (M5, F23), which updates these
- *   counts when it lands.
+ * - **`notWritten` (75):** v2's 59 less `f13-acceptance-5`, plus the 14 streaming scenarios (no
+ *   v1 pin streams) and the 3 `basic` casualties of `accounts.list`. On v1 the other 39 pagination,
+ *   serialisation and uploads scenarios carry their own `buildVariant: v1` reasons from the task 464
+ *   v1 survey of K, L and O.
+ * - **`f13-acceptance-5` passes:** task 464-P writes L's `cursor_id` page and K's next-cursor pages.
  * - **`divergence` (11):** v2's 14 less the three whose scenarios are notWritten on v1. Each scenario
  *   file cites O for v1 too.
  */
@@ -307,7 +309,7 @@ describe('M5b gate 464: Go v1 conformance green', () => {
     const failing = report.results.filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail);
     const notWritten = [
       ...phase3ScenarioIds,
-      ...reownedScenarioIds,
+      ...reownedScenarioIds.filter((id) => !v1WrittenScenarioIds.includes(id)),
       ...v1StreamingScenarioIds,
       ...v1BasicScenarioIds,
     ];
@@ -332,12 +334,7 @@ describe('M5b gate 464: Go v1 conformance green', () => {
   it('the v1 run passes, with every contract row covered or excepted', () => {
     expect(report.isFailing).toBe(false);
     expect(report.uncoveredRows).toEqual([]);
-    expect(report.exceptedRows).toEqual([
-      'pagination',
-      'streaming',
-      'uploads',
-      'webhooks',
-      'serialisation',
-    ]);
+    // `pagination` is covered on v1 since f13-acceptance-5 passes (task 464-P).
+    expect(report.exceptedRows).toEqual(['streaming', 'uploads', 'webhooks', 'serialisation']);
   });
 });

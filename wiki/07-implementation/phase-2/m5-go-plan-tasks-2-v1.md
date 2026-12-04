@@ -137,6 +137,9 @@ Commit: `test(e2e): Go v2 conformance green`.
     the 3 `basic` casualties of `accounts.list`. Each of the 43 v1-specific entries quotes the v1 survey.
   - `f13-acceptance-5` is a writer gap (L's `cursor_id` page is pinned), owned by follow-up 464-P (M5, F23). It
     leaves `notWritten` when 464-P lands.
+- **Dated 2026-11-28 (follow-up 464-P, landed).** v1 writes L's `cursor_id` page and K's two next-cursor pages, with
+  their auto-pagers, the paged methods and driver support. The v1 gate is now 31 pass, 11 divergence,
+  4 notApplicable, 75 notWritten, 0 fail (D105's 464-P amendment). Commit: `feat(target-go): v1 pagination (464-P)`.
   - `notApplicable` = 4, 0 fail. The run uses `--build-variant v1`.
   - The v1 `client_name` and member clashes below are refused (`listV1Collisions`).
 - **Dated 2026-11-28 (controller, from the 460 review).** A v1 `client_name` that equals a written model's name (or whose `New<Name>` does) writes Go that does not compile, because `NameCollisionService` runs on v2 only. 464 refuses it with the v1 `Client`/service clashes it already carries (450's note).
