@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { pythonBaselineCheckCommands } from '../constants/baseline-test-layouts.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import { resolveToolInvocation } from './baseline-check-invocation.js';
 
@@ -61,5 +62,28 @@ describe('resolveToolInvocation', () => {
         args: [],
       }),
     ).toThrow(`no-such-package/bin/x is not installed with stainlex nor in ${modulesDirectory}`);
+  });
+
+  it("runs Python's baseline check on the pyright toolchain's Node script, with JSON output", () => {
+    const pyrightEntry = join(modulesDirectory, '..', 'pyright', 'index.js');
+    const resolvedKinds: ToolchainKind[] = [];
+    const toolchain: IToolchain = {
+      resolve: (kind) => {
+        resolvedKinds.push(kind);
+        return kind === ToolchainKind.pyright ? pyrightEntry : process.execPath;
+      },
+    };
+
+    const invocations = pythonBaselineCheckCommands.map((command) =>
+      resolveToolInvocation(toolchain, command),
+    );
+
+    expect(pythonBaselineCheckCommands.map(({ toolchain: kind }) => kind)).toEqual([
+      ToolchainKind.pyright,
+    ]);
+    expect(resolvedKinds).toEqual([ToolchainKind.pyright, ToolchainKind.nodePackage]);
+    expect(invocations).toEqual([
+      { executable: process.execPath, args: [pyrightEntry, '--outputjson'] },
+    ]);
   });
 });

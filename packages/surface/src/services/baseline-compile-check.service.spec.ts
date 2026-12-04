@@ -323,6 +323,41 @@ describe('BaselineCompileCheckService', () => {
     expect(listScratchDirectories()).toEqual(before);
   });
 
+  it("adds the scratch tree's own arguments and variables to each command", async () => {
+    const directories = setUpCase(
+      { ...typeScriptFiles('create'), 'tests/api-resources/messages.test.ts': messagesTest },
+      typeScriptFiles('create'),
+    );
+    const { service, runner, collector } = createService('spawn ENOENT');
+    const treeDirectories: string[] = [];
+
+    await expect(
+      service.check(
+        {
+          ...directories,
+          target: 'typescript',
+          reader: new TypeScriptSurfaceReader(),
+          releaseBranch: 'main',
+          buildConfigFiles: null,
+          checkCommands: [tscCommand],
+          commandScope: (treeDirectory) => {
+            treeDirectories.push(treeDirectory);
+            return Promise.resolve({
+              extraArgs: ['--pythonpath', 'venv-python'],
+              environment: { PYTHONPATH: join(treeDirectory, 'src') },
+            });
+          },
+        },
+        collector,
+      ),
+    ).rejects.toThrow(BaselineCheckUnavailableException);
+
+    const toolRun = runner.requests.find(({ command }) => command === process.execPath);
+    expect(toolRun?.args.slice(-2)).toEqual(['--pythonpath', 'venv-python']);
+    expect(toolRun?.environment).toEqual({ PYTHONPATH: join(toolRun?.cwd ?? '', 'src') });
+    expect(treeDirectories).toEqual([toolRun?.cwd]);
+  });
+
   it('removes the scratch directory when a package bin is not installed', async () => {
     const directories = setUpCase(
       { ...typeScriptFiles('create'), 'tests/api-resources/messages.test.ts': messagesTest },

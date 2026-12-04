@@ -1,5 +1,6 @@
 import type { IToolCommand } from '@stainlex/writer-kit';
 
+import type { IBaselineCommandScopeResolver } from './i-baseline-command-scope-resolver.js';
 import type { IScratchConfigBuilder } from './i-scratch-config-builder.js';
 import type { IScratchFile } from './i-scratch-file.js';
 
@@ -18,4 +19,6 @@ export interface IScratchCheckRequest {
   readonly buildConfigFiles: IScratchConfigBuilder | null;
   /** The commands run in the scratch directory, in order; every one runs whatever the earlier ones did. */
   readonly commands: readonly IToolCommand[];
+  /** Adds the scratch tree's own arguments and variables to each command; omitted, none are added. */
+  readonly commandScope?: IBaselineCommandScopeResolver;
 }

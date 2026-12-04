@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
+import { pythonBaselineCheckCommands, resolveToolInvocation } from '@stainlex/surface';
 import { ToolchainKind } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -96,6 +97,14 @@ describe('ToolchainService', () => {
     expect(() => toolchainService.resolve(ToolchainKind.pyright)).toThrow(
       'pyright was not found. Set STAINLEX_TOOLCHAIN_PYRIGHT to its executable or put it on PATH. Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
     );
+  });
+
+  it('raises the toolchain error, not a spawn, for the Python baseline check when pyright is not seeded', () => {
+    expect(() =>
+      pythonBaselineCheckCommands.map((command) =>
+        resolveToolInvocation(toolchainService, command),
+      ),
+    ).toThrow(ToolchainNotFoundException);
   });
 
   it('resolves pyright to the Node script the variable names, as the npm package installs it', () => {
