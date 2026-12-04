@@ -8,10 +8,12 @@ import {
 } from '@stainlex/repo';
 
 import { adoptionCommitSubject } from '../constants/adoption-integration.constant.js';
+import { forgeUrlPattern } from '../constants/adoption-push.constant.js';
 import { adoptionReviewBranch } from '../constants/adoption-rollback.constant.js';
 import { AdoptionPushBranchMovedException } from '../exceptions/adoption-push-branch-moved.exception.js';
 import { AdoptionPushRefusedException } from '../exceptions/adoption-push-refused.exception.js';
 import { AdoptionPushRemoteMissingException } from '../exceptions/adoption-push-remote-missing.exception.js';
+import { AdoptionPushTargetMismatchException } from '../exceptions/adoption-push-target-mismatch.exception.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionPush } from '../interfaces/i-adoption-push.js';
 import type { IAdoptionPushParts } from '../interfaces/i-adoption-push-parts.js';
@@ -60,6 +62,8 @@ export class AdoptionPushService {
    * @returns the push target, the branches pushed, and the PR (`null` on a conflict).
    * @throws AdoptionPushRefusedException when an Error or Fatal remains; nothing ran.
    * @throws AdoptionPushRemoteMissingException when the adopted repository has no `origin`.
+   * @throws AdoptionPushTargetMismatchException when the push target names a forge repository
+   *   other than `forgeRepository`; nothing is pushed.
    * @throws AdoptionPushBranchMovedException when the clone's `generated` is not at G1, or a
    *   `stainlex/adopt` in the clone or on the remote is not at N1; nothing is pushed.
    * @throws PushRejectedException when the remote refuses the fast-forward; neither branch lands.
@@ -71,6 +75,7 @@ export class AdoptionPushService {
     const { workspace, integration } = request;
     const { clonePath } = workspace;
     const remoteUrl = await this.resolvePushTarget(workspace.sourcePath);
+    this.assertForgeRepository(remoteUrl, request.forgeRepository);
     await this.assertLocalTip(clonePath, generatedBranch, integration.adoptedGenerated);
     const { adoptedIntegrated } = integration;
     if (adoptedIntegrated !== null) {
@@ -119,6 +124,26 @@ export class AdoptionPushService {
       throw new AdoptionPushRemoteMissingException(sourcePath, productionRemote);
     }
     return target;
+  }
+
+  /**
+   * Refuses a push target that names another forge repository than the one the PR is opened on.
+   * The repository is the URL's last two path segments: `https://<host>/<owner>/<repo>[.git]`,
+   * `ssh://�/<owner>/<repo>[.git]` or `git@<host>:<owner>/<repo>[.git]`.
+   *
+   * @param pushTarget - where `git push origin` would push.
+   * @param forgeRepository - the PR's `owner/repo`, or `null` to compare nothing.
+   * @throws AdoptionPushTargetMismatchException when they differ, ignoring case.
+   */
+  private assertForgeRepository(pushTarget: string, forgeRepository: string | null): void {
+    const match = forgeUrlPattern.exec(pushTarget);
+    if (forgeRepository === null || match === null) {
+      return;
+    }
+    const pushRepository = `${match[1] ?? ''}/${match[2] ?? ''}`;
+    if (pushRepository.toLowerCase() !== forgeRepository.toLowerCase()) {
+      throw new AdoptionPushTargetMismatchException(pushTarget, pushRepository, forgeRepository);
+    }
   }
 
   /**

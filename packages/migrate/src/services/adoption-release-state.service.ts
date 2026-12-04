@@ -5,6 +5,7 @@ import {
   rootPackagePath,
   type IReleaseConfig,
 } from '@stainlex/release';
+import { type IReviewRequestHost, ReviewRequestState } from '@stainlex/repo';
 
 import {
   millisecondsPerDay,
@@ -12,6 +13,8 @@ import {
   staleReleasePrDays,
   staleReleasePrFix,
 } from '../constants/adoption-release-state.constant.js';
+import type { IAdoptionLayout } from '../interfaces/i-adoption-layout.js';
+import type { IAdoptionOpenReleasePullRequest } from '../interfaces/i-adoption-open-release-pull-request.js';
 import type { IAdoptionReleaseState } from '../interfaces/i-adoption-release-state.js';
 import type { IAdoptionReleaseStateParts } from '../interfaces/i-adoption-release-state-parts.js';
 import type { IAdoptionReleaseStateRequest } from '../interfaces/i-adoption-release-state-request.js';
@@ -70,6 +73,35 @@ export class AdoptionReleaseStateService {
       config,
       stalePullRequestIds: this.warnAboutStaleReleasePullRequests(request),
     };
+  }
+
+  /**
+   * Lists the repository's open release PRs from the forge: the open requests from each
+   * `release-please--branches--*` branch the layout found, aged by the forge's `createdAt`.
+   *
+   * @param host - the forge the PRs are read from.
+   * @param layout - the layout, which names the release branches.
+   * @returns the open release PRs, in the layout's branch order, then the forge's.
+   * @throws ForgeRequestFailedException when the forge refuses a read.
+   * @remarks
+   * A request the host records no time for (`LocalGitHost`) cannot be aged and is left out. A
+   * release PR whose head branch the repository no longer holds is not seen (stainlex's own
+   * choice, UNCONFIRMED).
+   */
+  async listOpenReleasePullRequests(
+    host: IReviewRequestHost,
+    layout: IAdoptionLayout,
+  ): Promise<IAdoptionOpenReleasePullRequest[]> {
+    const listed = await Promise.all(
+      layout.releaseBranches.map((branch) => host.listReviewRequests(branch)),
+    );
+    return listed
+      .flat()
+      .flatMap(({ id, title, state, createdAt }) =>
+        state === ReviewRequestState.open && createdAt !== null
+          ? [{ id, title, openedAt: createdAt }]
+          : [],
+      );
   }
 
   /**

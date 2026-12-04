@@ -33,3 +33,9 @@ export const scratchBaselineDirectoryName = 'baseline';
  * side the drift classification reads instead of the working tree.
  */
 export const scratchRegeneratedDirectoryName = 'regenerated';
+
+/**
+ * Under {@link scratchDataDirectory}: the adoption record, G0, G1, N0 and N1 as JSON, which
+ * `adopt --resume` and `--rollback` read (stainlex's own file, UNCONFIRMED).
+ */
+export const adoptionRecordFileName = 'adoption.json';

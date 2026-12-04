@@ -34,6 +34,7 @@ import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
+import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
@@ -97,6 +98,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     shippedWriters,
   );
   const { workspaceRelativePathService } = pipelineParts;
+  const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version,
     configSchema: stainlessConfigSchema,
@@ -124,7 +126,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
-    ...createMigrateMethod(pipelineParts, buildService, sdkModelModule, yamlSourceService),
+    ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createProcessControls(childProcessService),
   };

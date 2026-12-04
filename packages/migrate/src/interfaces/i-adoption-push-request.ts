@@ -16,4 +16,10 @@ export interface IAdoptionPushRequest {
   integration: IAdoptionIntegration;
   /** The run's diagnostics after reasoned suppressions; any Error or Fatal refuses the push. */
   diagnostics: readonly IDiagnostic[];
+  /**
+   * The repository the forge opens the PR on, as `owner/repo` (the target's `production_repo`
+   * without its `#branch`). A push target that names another forge repository is refused before
+   * anything is pushed; `null` compares nothing.
+   */
+  forgeRepository: string | null;
 }

@@ -1,13 +1,12 @@
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
-import { type ISdkModel, SdkModelDiffService } from '@stainlex/sdk-model';
+import { SdkModelDiffService } from '@stainlex/sdk-model';
 import {
   BaselineCompileCheckService,
   BreakingClassifierService,
   GoCompatibilityRules,
   GoSurfaceReader,
   type IScratchConfigBuilder,
-  type IScratchFile,
   goBaselineCheckCommands,
   PythonCompatibilityRules,
   PythonSurfaceReader,
@@ -16,13 +15,13 @@ import {
   TypeScriptCompatibilityRules,
   TypeScriptSurfaceReader,
 } from '@stainlex/surface';
-import { type IToolCommand, type ITargetWriter, TargetCheckStep } from '@stainlex/writer-kit';
+import { type IToolCommand, TargetCheckStep } from '@stainlex/writer-kit';
 
 import { baselineCheckOutputLimitChars } from './constants/baseline-check-output-limit.constant.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { BuildService } from './services/build.service.js';
-import type { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { DiffSideBuildService } from './services/diff-side-build.service.js';
 import { DiffSurfaceService } from './services/diff-surface.service.js';
@@ -30,20 +29,17 @@ import { DiffService } from './services/diff.service.js';
 import { EnvService } from './services/env.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
+import { createConfigBuilder } from './writer-check.wiring.js';
 
 /**
  * What the composition root hands the diff wiring: the services it shares with the rest of the
  * pipeline.
  */
-export interface IDiffWiring {
+export interface IDiffWiring extends IWriterCheckWiring {
   /** Builds each side of the diff. */
   buildService: BuildService;
   /** Runs git, the readers' programs and the check commands, so `stop` and `kill` reach them. */
   childProcessService: ChildProcessService;
-  /** Finds each target's installed toolchain packages, which its check-only configs name. */
-  checkCommandRunnerService: CheckCommandRunnerService;
-  /** The registered writers, whose lint step is their target's type-check. */
-  writers: readonly ITargetWriter[];
 }
 
 /**
@@ -98,33 +94,4 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
     workspaceRelativePathService: new WorkspaceRelativePathService(),
   });
   return { diff: (request) => diffService.diff(request) };
-}
-
-/**
- * Builds the check-only config files of a target's writer for one model, written where the baseline
- * check says: the writer's own configs, which name stainlex's installed toolchain by absolute path.
- *
- * @param wiring - the registered writers and the check runner that finds installed packages.
- * @param target - the target.
- * @param model - the SDK model the head build was written from.
- * @returns the builder, or `null` when the target has no writer.
- */
-function createConfigBuilder(
-  wiring: IDiffWiring,
-  target: string,
-  model: ISdkModel,
-): IScratchConfigBuilder | null {
-  const writer = wiring.writers.find((candidate) => candidate.target === target);
-  if (writer === undefined) {
-    return null;
-  }
-  return (sdkPath, configDirectory): readonly IScratchFile[] =>
-    writer
-      .buildCheckConfigFiles(model, {
-        sdkPath,
-        configDirectory,
-        resolvePackageDirectory: (packageName) =>
-          wiring.checkCommandRunnerService.resolveInstalledPath(target, packageName),
-      })
-      .map(({ path, content }) => ({ path, bytes: Buffer.from(content, 'utf8') }));
 }

@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
-import { type IGitIdentity, type IReviewRequestHost, ReviewRequestState } from '@stainlex/repo';
+import type { IGitIdentity, IReviewRequestHost } from '@stainlex/repo';
 
 import type { IStainlessRepoOptions } from '../../../../test/support/interfaces/i-stainless-repo-options.js';
 import type { IStainlessRepository } from '../../../../test/support/interfaces/i-stainless-repository.js';
@@ -288,6 +288,7 @@ export async function classifyAndIntegrate(
     formatter: null,
     specPath,
     idempotencyHeader: null,
+    writerCheck: null,
     collector,
   });
   const integration = drift.hasPublicDrift
@@ -304,29 +305,6 @@ export async function classifyAndIntegrate(
         collector,
       });
   return { drift, integration };
-}
-
-/**
- * Lists the repository's open release PRs from the forge: the open requests from each
- * `release-please--branches--*` branch the layout found, aged by the forge's `createdAt`. A
- * request the host records no time for cannot be aged and is left out.
- *
- * @param host - the forge.
- * @param layout - the layout, which names the release branches.
- * @returns the open release PRs, in the layout's branch order, then the forge's.
- */
-export async function listOpenReleasePullRequests(
-  host: IReviewRequestHost,
-  layout: IAdoptionLayout,
-): Promise<IAdoptionOpenReleasePullRequest[]> {
-  const listed = await Promise.all(layout.releaseBranches.map((b) => host.listReviewRequests(b)));
-  return listed
-    .flat()
-    .flatMap(({ id, title, state, createdAt }) =>
-      state === ReviewRequestState.open && createdAt !== null
-        ? [{ id, title, openedAt: createdAt }]
-        : [],
-    );
 }
 
 /**
@@ -378,7 +356,9 @@ export async function finishAdoption(
           collector,
         });
   const openReleasePullRequests =
-    layout === null ? [] : await listOpenReleasePullRequests(host, layout);
+    layout === null
+      ? []
+      : await module.adoptionReleaseStateService.listOpenReleasePullRequests(host, layout);
   const releaseState =
     layout === null
       ? null

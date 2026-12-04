@@ -231,6 +231,7 @@ async function classify(scenario: IScenario): Promise<IClassifiedRun> {
     formatter: scenario.formatter ?? null,
     specPath: 'openapi.yml',
     idempotencyHeader: null,
+    writerCheck: null,
     collector,
   });
   return { drift, collector, parityCheck, clonePath };

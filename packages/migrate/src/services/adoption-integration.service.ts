@@ -121,7 +121,7 @@ export class AdoptionIntegrationService {
    *   `Repo/ConflictPrOpened` again.
    */
   async requestConflictReview(
-    request: IAdoptionIntegrationRequest,
+    request: Pick<IAdoptionIntegrationRequest, 'layout' | 'target' | 'collector'>,
     integration: IAdoptionIntegration,
   ): Promise<void> {
     if (integration.conflict === null) {

@@ -1,3 +1,5 @@
+import type { IGitIdentity } from '@stainlex/repo';
+
 import type { IBuildSourceRequest } from './i-build-source-request.js';
 
 /**
@@ -19,4 +21,11 @@ export interface IAdoptRequest {
   configRepositoryPath: string | null;
   /** The exported transformed spec for rung 5 (`--transformed-spec`), absolute; `null` when none was given. */
   transformedSpecPath: string | null;
+  /**
+   * G1's author, the customer's codegen bot (`--bot-identity`). `null` when not given: the run then
+   * stops after classifying the drift, and commits nothing (stainlex's own choice, UNCONFIRMED).
+   */
+  botIdentity: IGitIdentity | null;
+  /** Whether `--push` is on: G1 and N1 are pushed and the adoption PR is opened (step 9). */
+  isPushing: boolean;
 }

@@ -1,4 +1,4 @@
-import { cp, mkdir, realpath, rm, rmdir, stat } from 'node:fs/promises';
+import { cp, mkdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { stainlexDirectoryName } from '@stainlex/config';
@@ -6,13 +6,16 @@ import { stainlexDirectoryName } from '@stainlex/config';
 import { shortHashLength } from '../constants/adoption-layout.constant.js';
 import {
   adoptionDirectoryName,
+  adoptionRecordFileName,
   configRepositoryRef,
   mirrorSuffixPattern,
   scratchDataDirectory,
   scratchInputsDirectoryName,
   scratchOutputDirectoryName,
 } from '../constants/adoption-workspace.constant.js';
+import { AdoptionRecordMissingException } from '../exceptions/adoption-record-missing.exception.js';
 import { AdoptionWorkspaceUnavailableException } from '../exceptions/adoption-workspace-unavailable.exception.js';
+import type { IAdoptionRecord } from '../interfaces/i-adoption-record.js';
 import type { IAdoptionRegeneration } from '../interfaces/i-adoption-regeneration.js';
 import type { IAdoptionTreeRequest } from '../interfaces/i-adoption-tree-request.js';
 import type { IAdoptionWorkspace } from '../interfaces/i-adoption-workspace.js';
@@ -66,18 +69,7 @@ export class AdoptionWorkspaceService {
     }
     const createdRoot = await this.createAdoptRoot(adoptRoot);
     await this.createCloneDirectory(clonePath);
-    const dataDirectory = join(clonePath, ...scratchDataDirectory);
-    const workspace: IAdoptionWorkspace = {
-      sourcePath,
-      clonePath,
-      createdRoot,
-      outputRoot: join(dataDirectory, scratchOutputDirectoryName),
-      inputsRoot: join(dataDirectory, scratchInputsDirectoryName),
-      configRevision:
-        configRepositoryPath === null
-          ? null
-          : { repositoryPath: clonePath, revision: configRepositoryRef },
-    };
+    const workspace = this.toWorkspace(sourcePath, clonePath, createdRoot, configRepositoryPath);
     try {
       await this.fillClone(workspace, configRepositoryPath);
     } catch (error) {
@@ -144,6 +136,83 @@ export class AdoptionWorkspaceService {
       // `rmdir` removes only an empty directory: another clone made meanwhile keeps it.
       await rmdir(directory).catch(() => undefined);
     }
+  }
+
+  /**
+   * Writes the adoption record into the scratch clone's `.git/stainlex/`, replacing any earlier one.
+   *
+   * @param workspace - the scratch clone.
+   * @param record - the target, the integrated branch, the forge repository and step 5's commits.
+   * @returns once it is written, as two-space JSON with a final LF.
+   */
+  async recordAdoption(workspace: IAdoptionWorkspace, record: IAdoptionRecord): Promise<void> {
+    await writeFile(this.toRecordPath(workspace.clonePath), `${JSON.stringify(record, null, 2)}\n`);
+  }
+
+  /**
+   * Reopens the scratch clone an earlier run kept, with its adoption record, for `--resume` and
+   * `--rollback`. Nothing is created or fetched.
+   *
+   * @param sourcePath - the user's repository, which names the clone.
+   * @param startDirectory - where stainlex was run.
+   * @returns the clone, as {@link createScratchClone} described it, and its record.
+   * @throws AdoptionRecordMissingException when there is no clone, or no record in it.
+   * @remarks The reopened clone never deletes `.stainlex/` itself: `createdRoot` is `null`.
+   */
+  async reopenScratchClone(
+    sourcePath: string,
+    startDirectory: string,
+  ): Promise<[IAdoptionWorkspace, IAdoptionRecord]> {
+    const adoptRoot = join(startDirectory, stainlexDirectoryName, adoptionDirectoryName);
+    const clonePath = join(adoptRoot, this.toRepositoryName(sourcePath));
+    if ((await stat(clonePath).catch(() => null)) === null) {
+      throw new AdoptionRecordMissingException(clonePath, 'there is no scratch clone');
+    }
+    const text = await readFile(this.toRecordPath(clonePath), 'utf8').catch(() => null);
+    if (text === null) {
+      throw new AdoptionRecordMissingException(clonePath, 'its run committed no G1');
+    }
+    const record = JSON.parse(text) as IAdoptionRecord;
+    return [this.toWorkspace(sourcePath, clonePath, null, null), record];
+  }
+
+  /**
+   * Describes a scratch clone and its paths.
+   *
+   * @param sourcePath - the user's repository.
+   * @param clonePath - the clone's directory.
+   * @param createdRoot - the outermost directory this run created, or `null`.
+   * @param configRepositoryPath - the config repository, or `null`.
+   * @returns the workspace.
+   */
+  private toWorkspace(
+    sourcePath: string,
+    clonePath: string,
+    createdRoot: string | null,
+    configRepositoryPath: string | null,
+  ): IAdoptionWorkspace {
+    const dataDirectory = join(clonePath, ...scratchDataDirectory);
+    return {
+      sourcePath,
+      clonePath,
+      createdRoot,
+      outputRoot: join(dataDirectory, scratchOutputDirectoryName),
+      inputsRoot: join(dataDirectory, scratchInputsDirectoryName),
+      configRevision:
+        configRepositoryPath === null
+          ? null
+          : { repositoryPath: clonePath, revision: configRepositoryRef },
+    };
+  }
+
+  /**
+   * Names the adoption record's file.
+   *
+   * @param clonePath - the scratch clone.
+   * @returns its path under `.git/stainlex/`.
+   */
+  private toRecordPath(clonePath: string): string {
+    return join(clonePath, ...scratchDataDirectory, adoptionRecordFileName);
   }
 
   /**

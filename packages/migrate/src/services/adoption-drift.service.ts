@@ -113,8 +113,7 @@ export class AdoptionDriftService {
             headDirectory: comparison.regeneratedDirectory,
             specPath: request.specPath,
             idempotencyHeader: request.idempotencyHeader,
-            // adopt carries no SDK model to build a writer's check-only configs from (task 633).
-            writerCheck: null,
+            writerCheck: request.writerCheck,
           });
     const raisedSymbols = (surfaceChanges ?? []).map(({ path }) => path);
     this.raiseParityDifferences(request, parityDifferences, internalPaths, raisedSymbols);

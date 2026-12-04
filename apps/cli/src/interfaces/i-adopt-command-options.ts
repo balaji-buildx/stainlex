@@ -8,4 +8,12 @@ export interface IAdoptCommandOptions {
   configRepo?: string;
   /** `--transformed-spec`: the exported transformed spec for the ladder's rung 5; absent when not given. */
   transformedSpec?: string;
+  /** `--bot-identity`: G1's author as `Name <email>`; absent when not given. */
+  botIdentity?: string;
+  /** `--push`: push G1 and N1 and open the adoption PR. */
+  push: boolean;
+  /** `--resume`: resume the adoption recorded in the scratch clone. */
+  resume: boolean;
+  /** `--rollback`: roll back the adoption recorded in the scratch clone. */
+  rollback: boolean;
 }

@@ -40,6 +40,7 @@ import { startScriptedGithubApi } from '../../../../test/support/scripted-github
 import { AdoptionPushBranchMovedException } from '../exceptions/adoption-push-branch-moved.exception.js';
 import { AdoptionPushRefusedException } from '../exceptions/adoption-push-refused.exception.js';
 import { AdoptionPushRemoteMissingException } from '../exceptions/adoption-push-remote-missing.exception.js';
+import { AdoptionPushTargetMismatchException } from '../exceptions/adoption-push-target-mismatch.exception.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionPushRequest } from '../interfaces/i-adoption-push-request.js';
 import type { IAdoptionWorkspace } from '../interfaces/i-adoption-workspace.js';
@@ -256,6 +257,7 @@ function createRequest(
     integratedBranch: 'next',
     integration: adoption.integration,
     diagnostics,
+    forgeRepository: 'o/r',
   };
 }
 
@@ -436,6 +438,26 @@ describe('AdoptionPushService', () => {
     expect(git(pushPath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
     expect(git(pushPath, 'rev-parse', 'stainlex/adopt')).toBe(integration.adoptedIntegrated);
     expect(snapshotRefs(remotePath)).toBe(fetchRefsBefore);
+  });
+
+  it('refuses a pushurl naming a fork the forge does not open the PR on, pushing nothing', async () => {
+    const adoption = await createIntegratedAdoption('fork-pushurl');
+    const { remotePath, workspace } = adoption;
+    const forkUrl = 'https://github.invalid/fork/R.git';
+    git(workspace.sourcePath, 'config', 'remote.origin.pushurl', forkUrl);
+    const remoteRefsBefore = snapshotRefs(remotePath);
+
+    await expect(
+      createService(new SpawnProcessRunner()).push(createRequest(adoption)),
+    ).rejects.toMatchObject({
+      constructor: AdoptionPushTargetMismatchException,
+      code: 'adoptionPushTargetMismatch',
+      exitCode: 2,
+      pushRepository: 'fork/R',
+      forgeRepository: 'o/r',
+    });
+    expect(snapshotRefs(remotePath)).toBe(remoteRefsBefore);
+    expect(api.listRecordedRequests()).toEqual([]);
   });
 
   it('pushes to a relative origin resolved against the adopted repository', async () => {
