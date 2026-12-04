@@ -31,9 +31,11 @@ import type { IVerifiedAdoption } from '../interfaces/i-verified-adoption.js';
  *   becomes N1: the integrated branch moves to it, compare-and-swapped from N0, and step 6 runs
  *   with the review's conflicting paths as the resolved paths (task 623 note). With `--push` it
  *   then pushes and opens the adoption PR, or, while the review is not yet open, opens it.
- * - **Rollback.** With nothing pushed (the remote's `generated` still at G0) it deletes the
- *   scratch clone. Otherwise it runs `revertPushed` in a fresh clone of the push target, with
- *   `origin` configured (task 626 note), then deletes both clones.
+ * - **Rollback.** With nothing pushed (the remote's `generated` still at G0, or absent, or no
+ *   `origin`) it deletes the scratch clone. Otherwise it runs `revertPushed` in a fresh clone of
+ *   the push target, with `origin` configured (task 626 note), then deletes both clones. A re-run
+ *   after the clone could not be deleted runs `revertPushed` again, which recognises its own
+ *   reverts and adds none (task 623 note, fix round 1).
  * - Neither flag reads the repository again beyond its `origin` URLs, nor builds anything.
  *   Stainlex's own flags and order, UNCONFIRMED.
  */
@@ -107,7 +109,9 @@ export class AdoptionResumeService {
         ? null
         : await gitBranchService.readRemoteTip(workspace.clonePath, pushTarget, generatedBranch);
     const rollback =
-      pushTarget === null || remoteGenerated === record.integration.baseGenerated
+      pushTarget === null ||
+      remoteGenerated === null ||
+      remoteGenerated === record.integration.baseGenerated
         ? null
         : await this.revertPushed(workspace, record, pushTarget);
     const outcome = await this.parts.adoptionStepsService.concludeRefused(

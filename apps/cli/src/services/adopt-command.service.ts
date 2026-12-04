@@ -105,6 +105,7 @@ export class AdoptCommandService {
       this.failUsage(command, 'adopt takes --resume or --rollback, not both.');
     }
     if (options.resume || options.rollback) {
+      this.assertNoFreshFlags(command, options);
       const recorded = { repositoryPath, startDirectory, isPushing: options.push };
       return options.resume
         ? stainlexCore.resumeAdoption(recorded)
@@ -131,6 +132,35 @@ export class AdoptCommandService {
       botIdentity,
       isPushing: options.push,
     });
+  }
+
+  /**
+   * Refuses, under `--resume` or `--rollback`, a flag only a fresh adoption reads, and `--push`
+   * under `--rollback`, so no flag is silently ignored (P1).
+   *
+   * @param command - the command, which reports the usage error.
+   * @param options - the command's own flags.
+   * @throws CommanderError, a usage error (exit `2`), naming the first such flag.
+   */
+  private assertNoFreshFlags(command: Command, options: IAdoptCommandOptions): void {
+    const globals = command.optsWithGlobals<ICliOptions>();
+    const mode = options.resume ? '--resume' : '--rollback';
+    const flags: ReadonlyArray<readonly [string, boolean]> = [
+      ['--frozen-at', options.frozenAt !== undefined],
+      ['--bot-identity', options.botIdentity !== undefined],
+      ['--config-repo', options.configRepo !== undefined],
+      ['--transformed-spec', options.transformedSpec !== undefined],
+      ['--spec', globals.spec.length > 0],
+      ['--config', globals.config !== undefined],
+      ['--push', options.rollback && options.push],
+    ];
+    const given = flags.find(([, isGiven]) => isGiven)?.[0];
+    if (given !== undefined) {
+      this.failUsage(
+        command,
+        `adopt ${mode} acts on the recorded adoption and does not take ${given}; drop it.`,
+      );
+    }
   }
 
   /**

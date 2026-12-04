@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,6 +14,7 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IAdoptJsonReport } from '../interfaces/i-adopt-json-report.js';
 import { adoptResultSchema } from '../schemas/adopt-result.schema.js';
 import {
+  adoptConfigText,
   buildAdoptableRepository,
   buildBaselineTree,
   gitAs,
@@ -163,10 +164,17 @@ describe('stainlex adopt end to end', { timeout: adoptTestTimeoutMs }, () => {
     const g1 = gitAs(repository.mirrorPath, 'customer', 'rev-parse', 'generated');
     expect(gitAs(repository.mirrorPath, 'customer', 'rev-parse', `${g1}^`)).toBe(g0);
 
-    const resumed = await runAdopt(repository, ['--resume', '--push']);
+    const resumed = await runAdopt(repository, ['--resume', '--push', '--format', 'json']);
 
+    const resumedDocument = JSON.parse(resumed.stdout) as IAdoptJsonReport;
     expect(resumed).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
-    expect(resumed.stdout).toContain('Push: generated, stainlex/adopt to ');
+    expect(new Ajv({ allErrors: true }).validate(adoptResultSchema, resumedDocument)).toBe(true);
+    expect(resumedDocument.push).toMatchObject({
+      remoteUrl: repository.mirrorPath,
+      pushedBranches: ['generated', 'stainlex/adopt'],
+      pullRequest: { id: '1' },
+    });
+    expect(resumedDocument.push?.pullRequest?.url).toContain('/o/r/pull');
     expect(api.listPulls('o', 'r')).toHaveLength(1);
     expect(api.listPulls('o', 'r')[0]).toMatchObject({
       state: 'open',
@@ -183,6 +191,10 @@ describe('stainlex adopt end to end', { timeout: adoptTestTimeoutMs }, () => {
       'export const note = 1;',
     );
 
+    const clonePath = join(repository.startDirectory, '.stainlex', 'adopt', 'r');
+    const keptClone = join(repository.startDirectory, 'kept-clone');
+    cpSync(clonePath, keptClone, { recursive: true });
+
     const rolledBack = await runAdopt(repository, ['--rollback']);
 
     expect(rolledBack).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
@@ -193,8 +205,19 @@ describe('stainlex adopt end to end', { timeout: adoptTestTimeoutMs }, () => {
     expect(gitAs(repository.mirrorPath, 'customer', 'rev-parse', `${reverted}^{tree}`)).toBe(
       gitAs(repository.mirrorPath, 'customer', 'rev-parse', `${g0}^{tree}`),
     );
-    expect(existsSync(join(repository.startDirectory, '.stainlex', 'adopt', 'r'))).toBe(false);
+    expect(existsSync(clonePath)).toBe(false);
     expect(snapshotRepository(repository.workingPath)).toBe(sourceBefore);
+    // A clone a failed delete left behind: the re-run adds no second revert.
+    const mirrorAfterRollback = gitAs(repository.mirrorPath, 'customer', 'for-each-ref');
+    cpSync(keptClone, clonePath, { recursive: true });
+
+    const rerun = await runAdopt(repository, ['--rollback']);
+
+    expect(rerun).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
+    expect(gitAs(repository.mirrorPath, 'customer', 'rev-parse', 'generated')).toBe(reverted);
+    expect(api.listPulls('o', 'r')).toHaveLength(1);
+    expect(existsSync(clonePath)).toBe(false);
+    expect(gitAs(repository.mirrorPath, 'customer', 'for-each-ref')).toBe(mirrorAfterRollback);
   });
 
   it('opens the conflict review after a scripted 500, then adopts the merged review', async () => {
@@ -270,6 +293,88 @@ describe('stainlex adopt end to end', { timeout: adoptTestTimeoutMs }, () => {
     expect(both.exitCode).toBe(ExitCode.usage);
     expect(both.stderr).toContain('--resume or --rollback, not both');
   });
+
+  it.each([
+    ['--resume', '--frozen-at', ['--frozen-at', '2026-01-01T00:00:00Z']],
+    ['--resume', '--bot-identity', botIdentity],
+    ['--resume', '--config-repo', ['--config-repo', '.']],
+    ['--rollback', '--transformed-spec', ['--transformed-spec', 'openapi.yml']],
+    ['--rollback', '--spec', ['--spec', 'openapi.yml']],
+    ['--resume', '--config', ['--config', 'stainless.yml']],
+    ['--rollback', '--push', ['--push']],
+  ])('refuses %s with %s, a flag it would ignore (P1)', async (mode, flag, args) => {
+    const repository = buildAdoptableRepository(scratchDirectory, baselineTree, 'scaffolding');
+
+    const run = await runAdopt(repository, [mode, ...args]);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain(
+      `adopt ${mode} acts on the recorded adoption and does not take ${flag}`,
+    );
+  });
+
+  it('exits 2 with adoptionRecordMissing for --resume and --rollback with no recorded adoption', async () => {
+    const repository = buildAdoptableRepository(scratchDirectory, baselineTree, 'scaffolding');
+
+    const resumed = await runAdopt(repository, ['--resume', '--push']);
+    const rolledBack = await runAdopt(repository, ['--rollback']);
+
+    for (const run of [resumed, rolledBack]) {
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(run.stderr).toContain('there is no scratch clone');
+    }
+  });
+
+  it('refuses a push URL naming a fork the PR is not opened on, with exit 2 and nothing pushed', async () => {
+    const repository = buildAdoptableRepository(scratchDirectory, baselineTree, 'scaffolding');
+    gitAs(
+      repository.workingPath,
+      'customer',
+      'config',
+      'remote.origin.pushurl',
+      'https://github.invalid/fork/r.git',
+    );
+    const mirrorBefore = gitAs(repository.mirrorPath, 'customer', 'for-each-ref');
+
+    const run = await runAdopt(repository, [...adoptionFlags(), '--push']);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stdout).toContain(
+      'Push: stopped (adoptionPushTargetMismatch): Cannot push the adoption',
+    );
+    expect(run.stderr).toContain('(fork/r), but the adoption PR is opened on o/r');
+    expect(gitAs(repository.mirrorPath, 'customer', 'for-each-ref')).toBe(mirrorBefore);
+    expect(api.listPulls('o', 'r')).toEqual([]);
+  });
+
+  it.each([
+    ['a reasoned entry', '[{ reason: checked against the export }]', ExitCode.success],
+    ['true', 'true', ExitCode.failed],
+  ])(
+    'tells a confirmed count-only run from an unconfirmed one by exit code: %s',
+    async (_label, entry, exitCode) => {
+      const repository = buildAdoptableRepository(scratchDirectory, baselineTree, 'countOnly');
+      const configPath = join(repository.startDirectory, 'stainless.yml');
+      writeFileSync(
+        configPath,
+        `${adoptConfigText}diagnostics:\n  ignored:\n    Adoption/InputsUnpinned: ${entry}\n`,
+      );
+
+      const run = await runAdopt(repository, [
+        '--frozen-at',
+        new Date(Date.now() + 3_600_000).toISOString(),
+        '--spec',
+        join(exportDirectory, 'openapi.yml'),
+        '--config',
+        configPath,
+      ]);
+
+      const isConfirmed = exitCode === ExitCode.success;
+      expect(run).toMatchObject({ exitCode, stderr: '' });
+      expect(run.stdout.includes('Adoption/InputsUnpinned')).toBe(!isConfirmed);
+      expect(run.stdout.includes('Regeneration: T1 is target typescript')).toBe(isConfirmed);
+    },
+  );
 });
 
 /**

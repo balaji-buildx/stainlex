@@ -16,6 +16,14 @@ import type { IAdoptJsonReport } from '../interfaces/i-adopt-json-report.js';
 /** A list of repo-relative paths. */
 const pathsSchema = { type: 'array', items: { type: 'string' } } as const;
 
+/** A pull request `--push` or `--rollback` found, opened or closed. */
+const pullRequestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['id', 'url'],
+  properties: { id: { type: 'string' }, url: nullableStringSchema },
+} as const;
+
 /** A whole number of at least zero. */
 const countSchema = { type: 'integer', minimum: 0 } as const;
 
@@ -30,6 +38,8 @@ const countSchema = { type: 'integer', minimum: 0 } as const;
  *   results `stainlex schema --result` publishes (`resultSchema`). It is a new document, not a
  *   change to an existing one, so the version is not bumped.
  * - The findings and the result are the same rows `migrate` prints.
+ * - `push` and `rollback` (schema v6, task 628-W) record what `--push` and `--rollback` changed
+ *   on the remote; `null` when they did not run.
  */
 export const adoptResultSchema: JSONSchemaType<IAdoptJsonReport> = {
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -48,6 +58,8 @@ export const adoptResultSchema: JSONSchemaType<IAdoptJsonReport> = {
     'hostedServices',
     'findings',
     'result',
+    'push',
+    'rollback',
   ],
   properties: {
     schemaVersion: { type: 'integer', const: cliResultSchemaVersion },
@@ -225,6 +237,42 @@ export const adoptResultSchema: JSONSchemaType<IAdoptJsonReport> = {
         warningCount: countSchema,
         isFailing: { type: 'boolean' },
       },
+    },
+    push: {
+      anyOf: [
+        nullValueSchema,
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['remoteUrl', 'pushedBranches', 'pullRequest'],
+          properties: {
+            remoteUrl: { type: 'string' },
+            pushedBranches: pathsSchema,
+            pullRequest: { anyOf: [nullValueSchema, pullRequestSchema] },
+          },
+        },
+      ],
+    },
+    rollback: {
+      anyOf: [
+        nullValueSchema,
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'generatedRevert',
+            'integratedRevert',
+            'closedPullRequest',
+            'revertPullRequest',
+          ],
+          properties: {
+            generatedRevert: { type: 'string' },
+            integratedRevert: nullableStringSchema,
+            closedPullRequest: { anyOf: [nullValueSchema, pullRequestSchema] },
+            revertPullRequest: { anyOf: [nullValueSchema, pullRequestSchema] },
+          },
+        },
+      ],
     },
   },
 };

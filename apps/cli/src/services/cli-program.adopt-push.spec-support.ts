@@ -198,6 +198,10 @@ function writeGeneratedBranch(
   if (drift === 'internal') {
     const sleepPath = join(workingPath, 'src', 'internal', 'utils', 'sleep.ts');
     writeFileSync(sleepPath, `${readFileSync(sleepPath, 'utf8')}\n${internalHelperLine}\n`);
+  } else if (drift === 'countOnly') {
+    const statsPath = join(workingPath, '.stats.yml');
+    const [endpointLine = ''] = readFileSync(statsPath, 'utf8').split('\n');
+    writeFileSync(statsPath, `${endpointLine}\n`);
   } else {
     const mockPath = join(workingPath, 'scripts', 'mock');
     writeFileSync(mockPath, readFileSync(mockPath, 'utf8').replace('\n', `\n${hostedMockLine}\n`));

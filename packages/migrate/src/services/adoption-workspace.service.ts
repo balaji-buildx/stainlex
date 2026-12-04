@@ -1,9 +1,10 @@
 import { cp, mkdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { stainlexDirectoryName } from '@stainlex/config';
+import { isJsonValue, stainlexDirectoryName } from '@stainlex/config';
 
 import { shortHashLength } from '../constants/adoption-layout.constant.js';
+import { isAdoptionRecord } from '../constants/adoption-record-guard.constant.js';
 import {
   adoptionDirectoryName,
   adoptionRecordFileName,
@@ -174,8 +175,30 @@ export class AdoptionWorkspaceService {
     if (text === null) {
       throw new AdoptionRecordMissingException(clonePath, 'its run committed no G1');
     }
-    const record = JSON.parse(text) as IAdoptionRecord;
+    const record = this.parseRecord(text);
+    if (record === null) {
+      throw new AdoptionRecordMissingException(
+        clonePath,
+        'its adoption record is not one stainlex wrote (truncated or edited)',
+      );
+    }
     return [this.toWorkspace(sourcePath, clonePath, null, null), record];
+  }
+
+  /**
+   * Parses an adoption record, refusing text that is not JSON or not a whole record.
+   *
+   * @param text - the file's text.
+   * @returns the record, or `null` when it is not one.
+   */
+  private parseRecord(text: string): IAdoptionRecord | null {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    return isJsonValue(parsed) && isAdoptionRecord(parsed) ? parsed : null;
   }
 
   /**

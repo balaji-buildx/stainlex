@@ -255,6 +255,15 @@ describe('AdoptionWorkspaceService', () => {
     await expect(
       service.reopenScratchClone(repository.mirrorPath, startDirectory),
     ).rejects.toBeInstanceOf(AdoptionRecordMissingException);
+    const recordPath = join(workspace.clonePath, '.git', 'stainlex', 'adoption.json');
+    mkdirSync(dirname(recordPath), { recursive: true });
+    for (const corrupt of ['{"target": "typescript", "integ', '{"target": 1}']) {
+      writeFileSync(recordPath, corrupt);
+
+      await expect(
+        service.reopenScratchClone(repository.mirrorPath, startDirectory),
+      ).rejects.toThrow('truncated or edited');
+    }
     await service.rollback(workspace);
   });
 

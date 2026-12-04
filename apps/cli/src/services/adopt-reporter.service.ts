@@ -1,7 +1,10 @@
 import { cliResultSchemaVersion, type IAdoptOutcome, shortHashLength } from '@stainlex/core';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IAdoptJsonPullRequest } from '../interfaces/i-adopt-json-pull-request.js';
+import type { IAdoptJsonPush } from '../interfaces/i-adopt-json-push.js';
 import type { IAdoptJsonReport } from '../interfaces/i-adopt-json-report.js';
+import type { IAdoptJsonRollback } from '../interfaces/i-adopt-json-rollback.js';
 import type { IAdoptionReviewRequest } from '../interfaces/i-adoption-review-request.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 
@@ -36,6 +39,8 @@ export class AdoptReporterService {
       const document: IAdoptJsonReport = {
         schemaVersion: cliResultSchemaVersion,
         ...outcome.report,
+        push: this.toJsonPush(outcome.push),
+        rollback: this.toJsonRollback(outcome.rollback),
       };
       reporter.writeOut(`${JSON.stringify(document, null, 2)}\n`);
       return;
@@ -114,7 +119,7 @@ export class AdoptReporterService {
     const { push, pushFailure, rollback } = outcome;
     if (pushFailure !== null) {
       return [
-        `Push: stopped (${pushFailure.code}); the scratch clone and its record are kept, so run ${resumeCommand} once the cause is fixed.`,
+        `Push: stopped (${pushFailure.code}): ${pushFailure.message} The scratch clone and its record are kept, so run ${resumeCommand} once the cause is fixed.`,
       ];
     }
     if (push !== null) {
@@ -141,5 +146,48 @@ export class AdoptReporterService {
    */
   private describeRequest(request: IAdoptionReviewRequest, state: string): string {
     return request === null ? 'no PR' : `PR ${request.url ?? `#${request.id}`} ${state}`;
+  }
+
+  /**
+   * Maps what `--push` sent into the JSON report.
+   *
+   * @param push - the push, or `null`.
+   * @returns its JSON form, or `null`.
+   */
+  private toJsonPush(push: IAdoptOutcome['push']): IAdoptJsonPush | null {
+    return push === null
+      ? null
+      : {
+          remoteUrl: push.remoteUrl,
+          pushedBranches: [...push.pushedBranches],
+          pullRequest: this.toJsonPullRequest(push.reviewRequest),
+        };
+  }
+
+  /**
+   * Maps what `--rollback` reverted into the JSON report.
+   *
+   * @param rollback - the rollback, or `null`.
+   * @returns its JSON form, or `null`.
+   */
+  private toJsonRollback(rollback: IAdoptOutcome['rollback']): IAdoptJsonRollback | null {
+    return rollback === null
+      ? null
+      : {
+          generatedRevert: rollback.generatedRevert,
+          integratedRevert: rollback.integratedRevert,
+          closedPullRequest: this.toJsonPullRequest(rollback.closedRequest),
+          revertPullRequest: this.toJsonPullRequest(rollback.revertRequest),
+        };
+  }
+
+  /**
+   * Names a PR in the JSON report.
+   *
+   * @param request - the PR, or `null`.
+   * @returns its identifier and web address, or `null`.
+   */
+  private toJsonPullRequest(request: IAdoptionReviewRequest): IAdoptJsonPullRequest | null {
+    return request === null ? null : { id: request.id, url: request.url };
   }
 }
