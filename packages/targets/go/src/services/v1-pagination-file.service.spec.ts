@@ -158,11 +158,12 @@ describe('v1 pagination (M5 task 464-P)', () => {
    * Builds the model of the lists spec under a config.
    *
    * @param configYaml - the config.
+   * @param specYaml - the spec, the lists spec by default.
    * @returns the model.
    */
-  async function buildModel(configYaml: string): Promise<ISdkModel> {
+  async function buildModel(configYaml: string, specYaml = listsSpec): Promise<ISdkModel> {
     const directory = mkdtempSync(join(root, 'fixture-'));
-    writeFileSync(join(directory, 'openapi.yml'), listsSpec);
+    writeFileSync(join(directory, 'openapi.yml'), specYaml);
     writeFileSync(join(directory, 'stainless.yml'), configYaml);
     return buildFixtureModel(directory, ['go']);
   }
@@ -211,7 +212,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      channels: { type: array, x-stainless-pagination-property: { purpose: items } }\n      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }\n',
         ),
       description:
-        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-120@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
     },
     {
       form: 'a backward cursor_id cursor',
@@ -221,13 +222,63 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n      ending_before: { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }\n',
         ),
       description:
-        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-120@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+    },
+    {
+      form: 'a request field with no purpose, listed before the cursor (limit)',
+      edit: (config: string): string =>
+        config.replace(
+          '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n',
+          '      limit: { type: integer }\n      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n',
+        ),
+      description:
+        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+    },
+    {
+      form: "K's nested query parameter (query_options.cursor, K:pagination.go:289@4b86a0d)",
+      edit: (config: string): string =>
+        config.replace(
+          '      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }\n',
+          '      query_options:\n        type: object\n        properties:\n          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }\n',
+        ),
+      description:
+        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+    },
+    {
+      form: 'a response field with no purpose',
+      edit: (config: string): string =>
+        config.replace(
+          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n',
+          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      has_more: { type: boolean }\n',
+        ),
+      description:
+        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
     },
   ])('refuses $form on v1 as an evidence gap owned by phase 3', async ({ edit, description }) => {
     const { shapes } = goWriter.inspect(await buildModel(edit(listsConfig)));
 
     expect(shapes.filter((shape) => shape.description.includes('pagination'))).toEqual([
       expect.objectContaining({ owner: 'phase 3, re-check on new evidence', description }),
+    ]);
+  });
+
+  it('refuses an item id nested in the item on v1 as an evidence gap owned by phase 3', async () => {
+    const nestedIdSpec = listsSpec.replace(
+      '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
+      '    Card: { type: object, properties: { meta: { type: object, properties: { id: { type: string } } } } }',
+    );
+    const config = listsConfig.replace(
+      '            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }\n',
+      '            meta:\n              type: object\n              properties:\n                id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }\n',
+    );
+    const { shapes } = goWriter.inspect(await buildModel(config, nestedIdSpec));
+
+    expect(shapes.filter((shape) => shape.description.includes('pagination'))).toEqual([
+      expect.objectContaining({
+        owner: 'phase 3, re-check on new evidence',
+        description:
+          "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+      }),
     ]);
   });
 });

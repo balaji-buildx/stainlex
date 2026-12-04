@@ -100,7 +100,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     expect(paged).toHaveLength(8);
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
     expect(paged.map(({ description }) => description)).toContain(
-      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-120@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
     );
     expect(await goWriter.write(model, context)).not.toContainEqual(
       expect.objectContaining({ path: 'packages/pagination/pagination.go' }),

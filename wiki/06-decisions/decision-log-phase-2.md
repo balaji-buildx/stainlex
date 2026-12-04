@@ -153,7 +153,7 @@ surface the same way. The pinned non-Castiron v1 Go SDKs are L (lithic-go @008ae
    464 v1 survey. The casualty split differs from v2:
    - **Pagination:** body cursor, backward `cursor_id`, cursor_url, offset, page_number, the top-level-array fake_page
      and `continue_on_empty_items` are NOT PINNED on v1.
-     - `f13-acceptance-5` (`pagination-single`) is the one pinned shape: L's `CursorPage` (pagination.go:14-120). It
+     - `f13-acceptance-5` (`pagination-single`) is the one pinned shape: L's `CursorPage` (pagination.go:14-121). It
        is refused only because v1 writes no page types or auto-pager yet. That is a writer gap, owned by follow-up
        **464-P** (M5, F23; the controller's ruling from the task 464 review), not by phase 3.
      - The engine's v1 refusal is split to match: L's forward `cursor_id` form names 464-P and is owned by F23 (M5).
@@ -190,3 +190,9 @@ support.
 2. **Every other v1 page form stays an evidence gap owned by phase 3.** That includes `basic`'s next cursor with
    `has_more`, a backward `cursor_id`, a body cursor, cursor_url, offset, page_number, a top-level-array fake_page
    and `continue_on_empty_items`. The engine's refusal names the written forms.
+   - **Fix round 1 (2026-12-04).** Also refused: a request or response field with no purpose, an item id nested in
+     the item, and a nested request parameter.
+     - K sends `query_options.cursor` as a dotted key (K pagination.go:289@4b86a0d), but there the method's own param
+       is the object `query_options` (K providerslack.go:214), which v1 does not write.
+     - The SDK model matches the leaf's name, so the dotted key would follow a first request that sent `cursor`.
+     - The cursor parameter is now found by its purpose. The counts are unchanged.

@@ -1,9 +1,10 @@
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import {
   goPaginationFilePath,
   goPaginationPackageName,
 } from '../constants/go-pagination.constant.js';
+import { goTarget } from '../constants/go-target.constant.js';
 import {
   listWrittenMethods,
   listWrittenResources,
@@ -60,6 +61,7 @@ export class V1PaginationFileService {
    *
    * @param context - the SDK, on v1.
    * @returns the file, or `null` when no written method is paginated.
+   * @throws UnwritableSdkModelException when a page has no cursor to read (a form the check missed).
    */
   buildFile(context: IGoSdkContext): IOutputFile | null {
     const isPaged = listWrittenResources(context.model.resources).some((resource) =>
@@ -81,7 +83,7 @@ export class V1PaginationFileService {
       .flatMap((page) => [
         ...(page.cursorStruct === null
           ? []
-          : [this.renderStruct(page.cursorStruct.typeName, page.cursorStruct.fields, [])]),
+          : [this.renderStruct(page.cursorStruct.typeName, page.cursorStruct.fields, false)]),
         this.renderPage(page),
         this.renderAutoPager(page),
       ])
@@ -94,14 +96,23 @@ export class V1PaginationFileService {
 
   /**
    * A struct, its metadata, `UnmarshalJSON` and `RawJSON` (K:pagination.go:13-32@4b86a0d): a page
-   * names itself `<Page>[T]` and adds its `cfg` and `res`.
+   * names itself `<Page>[T]` and adds its private `cfg` and `res` (L:pagination.go:14-20@008aeaf).
+   *
+   * @param typeName - the struct's name.
+   * @param fields - its fields, in config order.
+   * @param isPage - whether it is a page type rather than a struct a page holds.
    */
   private renderStruct(
     typeName: string,
     fields: readonly IGoV1PageField[],
-    privateFields: readonly IGoStructFieldDeclaration[],
+    isPage: boolean,
   ): string {
-    const isPage = privateFields.length > 0;
+    const privateFields = isPage
+      ? [
+          this.toDeclaration('cfg', '*requestconfig.RequestConfig', null),
+          this.toDeclaration('res', '*http.Response', null),
+        ]
+      : [];
     const name = isPage ? `${typeName}[T]` : typeName;
     const metadataName = this.v1StructService.toMetadataName(typeName);
     return [
@@ -145,12 +156,8 @@ export class V1PaginationFileService {
   /** A page type with its methods. */
   private renderPage(page: IGoV1PageScheme): string {
     const { typeName } = page;
-    const privateFields = [
-      this.toDeclaration('cfg', '*requestconfig.RequestConfig', null),
-      this.toDeclaration('res', '*http.Response', null),
-    ];
     return [
-      this.renderStruct(typeName, page.fields, privateFields),
+      this.renderStruct(typeName, page.fields, true),
       [
         ...getNextPageDoc,
         `func (r *${typeName}[T]) GetNextPage() (res *${typeName}[T], err error) {`,
@@ -191,8 +198,15 @@ export class V1PaginationFileService {
       '\t}',
     ];
     if (page.itemCursorFieldName === null || page.hasNextFieldName === null) {
+      if (page.nextCursorSelector === null) {
+        throw new UnwritableSdkModelException(
+          goTarget,
+          `pagination scheme ${page.typeName}`,
+          'its next cursor',
+        );
+      }
       return [
-        `\tnext := r.${page.nextCursorSelector ?? ''}`,
+        `\tnext := r.${page.nextCursorSelector}`,
         '\tif len(next) == 0 {',
         '\t\treturn nil, nil',
         '\t}',
