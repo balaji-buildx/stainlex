@@ -13,12 +13,9 @@ import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listParamsFields, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
-  arrayQueryFormats,
   encodingMethodNames,
-  multipartMarshalBodyLines,
-  nestedQueryFormats,
   promotedMethodNames,
-  toJsonMarshalMethodLines,
+  toParamsMethodLines,
 } from '../constants/go-params-methods.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
@@ -28,7 +25,6 @@ import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
-import { goBinaryFormat } from './param-type.service.js';
 
 /** The prefix of an optional or nullable primitive's Go type. */
 const optPrefix = 'param.Opt[';
@@ -353,7 +349,7 @@ export class ParamStructService {
     if (encoding === GoParamsEncoding.query) {
       return `\`query:"${wireName}${omitzero}"${api} json:"-"\``;
     }
-    const format = goType === 'io.Reader' ? ` format:"${goBinaryFormat}"` : '';
+    const format = this.parts.goTypeService.toFormatTag(field.type);
     return `\`json:"${wireName}${omitzero}"${api}${format}\``;
   }
 
@@ -362,38 +358,20 @@ export class ParamStructService {
     return field.type.kind === TypeReferenceKind.constant ? String(field.type.value) : '';
   }
 
-  /** A params struct's methods, by its encoding. */
+  /** A params struct's methods, by its encoding: `URLQuery` documented, as gofmt wraps it. */
   private renderMethods(
     typeName: string,
     encoding: GoParamsEncoding,
     context: IGoTypeContext,
   ): string[] {
-    if (encoding === GoParamsEncoding.query) {
-      const { arrayFormat, nestedFormat } = context.model.querySettings;
-      return [
-        ...this.parts.goSourceService.wrapComment(
-          `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
-          '',
-        ),
-        `func (r ${typeName}) URLQuery() (v url.Values, err error) {`,
-        '\treturn apiquery.MarshalWithSettings(r, apiquery.QuerySettings{',
-        `\t\tArrayFormat:  apiquery.${arrayQueryFormats[arrayFormat]},`,
-        `\t\tNestedFormat: apiquery.${nestedQueryFormats[nestedFormat]},`,
-        '\t})',
-        '}',
-      ];
-    }
-    if (encoding === GoParamsEncoding.headers) {
-      return [];
-    }
-    if (encoding === GoParamsEncoding.multipart) {
-      return [
-        `func (r ${typeName}) MarshalMultipart() (data []byte, contentType string, err error) {`,
-        ...multipartMarshalBodyLines,
-        '}',
-      ];
-    }
-    return toJsonMarshalMethodLines(typeName);
+    const comment =
+      encoding === GoParamsEncoding.query
+        ? this.parts.goSourceService.wrapComment(
+            `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
+            '',
+          )
+        : [];
+    return [...comment, ...toParamsMethodLines(typeName, encoding, context.model.querySettings)];
   }
 
   /**

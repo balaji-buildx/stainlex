@@ -1,4 +1,4 @@
-import { ArrayFormat, NestedFormat } from '@stainlex/sdk-model';
+import { ArrayFormat, type IQuerySettingsModel, NestedFormat } from '@stainlex/sdk-model';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 
@@ -68,3 +68,42 @@ export const multipartMarshalBodyLines: readonly string[] = [
   '\t}',
   '\treturn buf.Bytes(), writer.FormDataContentType(), nil',
 ];
+
+/**
+ * A v2 params struct's methods, by its encoding, below `URLQuery`'s doc comment: the query string's
+ * `URLQuery()` with the SDK's `query_settings` (H:volume.go:177-182@8dd4897), a multipart body's
+ * `MarshalMultipart()` (H:build.go:279-295@8dd4897), a JSON body's shadow methods, and none for
+ * header fields alone (moved out of `ParamStructService` in task 636 fix round 1, unchanged).
+ *
+ * @param typeName - the struct's type name.
+ * @param encoding - the struct's encoding.
+ * @param querySettings - the SDK's `query_settings`.
+ * @returns the methods' lines.
+ */
+export const toParamsMethodLines = (
+  typeName: string,
+  encoding: GoParamsEncoding,
+  querySettings: IQuerySettingsModel,
+): string[] => {
+  if (encoding === GoParamsEncoding.query) {
+    return [
+      `func (r ${typeName}) URLQuery() (v url.Values, err error) {`,
+      '	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{',
+      `		ArrayFormat:  apiquery.${arrayQueryFormats[querySettings.arrayFormat]},`,
+      `		NestedFormat: apiquery.${nestedQueryFormats[querySettings.nestedFormat]},`,
+      '	})',
+      '}',
+    ];
+  }
+  if (encoding === GoParamsEncoding.headers) {
+    return [];
+  }
+  if (encoding === GoParamsEncoding.multipart) {
+    return [
+      `func (r ${typeName}) MarshalMultipart() (data []byte, contentType string, err error) {`,
+      ...multipartMarshalBodyLines,
+      '}',
+    ];
+  }
+  return toJsonMarshalMethodLines(typeName);
+};

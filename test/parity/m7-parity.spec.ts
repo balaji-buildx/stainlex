@@ -5,6 +5,7 @@ import { FixtureLanguage } from './enums/fixture-language.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import { goParityExpectations } from './go-parity-expectations.js';
 import { goParityInputs } from './go-parity-inputs.js';
+import { goParityRefusals } from './go-parity-refusals.js';
 import { goParityTarget } from './go-parity-run.js';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
@@ -188,6 +189,9 @@ describe('M7 parity proof: Go (task 635)', () => {
         const outcome = await new PreviewParityRun(input, goParityTarget).run();
 
         expectRecordedVerdict(outcome, expectation);
+        expect(outcome.refusal?.refusingCodes.flatMap(({ messages }) => messages) ?? []).toEqual(
+          goParityRefusals.get(input.fixtureId) ?? [],
+        );
       },
       goFixtureTimeoutMs,
     );

@@ -2,7 +2,6 @@ import {
   type IEnumTypeReference,
   type IModelDefinition,
   type IPropertyModel,
-  type IUnionTypeReference,
   ModelWireUse,
   type TypeReference,
   TypeReferenceKind,
@@ -12,7 +11,6 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
-import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
@@ -21,9 +19,6 @@ import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 import type { UnionService } from './union.service.js';
-
-/** What a field typed by a `shared/constant` type starts with. */
-const constantPrefix = 'constant.';
 
 /** The fields a response struct's `JSON` metadata adds to one per field (H:ingress.go:95-104@8dd4897). */
 const metadataExtraNames: readonly string[] = ['ExtraFields', 'raw'];
@@ -249,43 +244,6 @@ export class ResponseStructService {
     ].map((name) => ({ scope: goRootPackageScope, name, source }));
   }
 
-  /**
-   * Whether a declared model's declarations use the `shared/constant` package: a constant field of
-   * its response struct, or of a union it writes, its own or inline.
-   *
-   * @param definition - a declared model v2 writes.
-   * @param context - the SDK model and its naming.
-   * @returns whether the file must import the package.
-   */
-  usesConstantPackage(definition: IModelDefinition, context: IGoTypeContext): boolean {
-    const kind = this.responseTypeService.toModelKind(definition, context);
-    const type = definition.nonObjectType;
-    if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
-      return this.hasConstantField(type, context);
-    }
-    return (
-      kind === GoModelKind.object &&
-      definition.wireUse !== ModelWireUse.request &&
-      listResponseProperties(definition.properties).some(
-        (property) =>
-          this.responseTypeService
-            .toResponseFieldType(property, definition.name, context)
-            ?.startsWith(constantPrefix) === true ||
-          (property.type.kind === TypeReferenceKind.union &&
-            this.hasConstantField(property.type, context)),
-      )
-    );
-  }
-
-  /** Whether a written union declares a constant field. */
-  private hasConstantField(type: IUnionTypeReference, context: IGoTypeContext): boolean {
-    return (
-      this.responseTypeService
-        .listUnionFields(type, context)
-        ?.some(({ goType }) => goType.startsWith(constantPrefix)) === true
-    );
-  }
-
   /** `ToParam`: the raw JSON passed through `param.Override` (H:ingress.go:139-146@8dd4897). */
   private renderToParam(name: string): string {
     const paramName = this.goTypeService.toParamFormName(name);
@@ -384,16 +342,17 @@ export class ResponseStructService {
     };
   }
 
-  /** A field's tags: a constant's `default`, else the `api` flag. */
+  /** A field's tags: a constant's `default`, else the `api` flag and a format's tag (H:build.go:115, 123, 214@8dd4897). */
   private toTag(property: IPropertyModel): string {
     const { type, wireName } = property;
     if (type.kind === TypeReferenceKind.constant) {
       return `\`json:"${wireName}" default:${JSON.stringify(String(type.value))}\``;
     }
+    const format = this.goTypeService.toFormatTag(type);
     if (property.isRequired) {
-      return `\`json:"${wireName}" api:"required"\``;
+      return `\`json:"${wireName}" api:"required"${format}\``;
     }
-    return type.isNullable ? `\`json:"${wireName}" api:"nullable"\`` : `\`json:"${wireName}"\``;
+    return `\`json:"${wireName}"${type.isNullable ? ' api:"nullable"' : ''}${format}\``;
   }
 
   /**

@@ -19,8 +19,8 @@ import {
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
-import { goV1StringFormats } from '../constants/go-v1-string-formats.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
@@ -41,7 +41,7 @@ const nameNotAllowedCode = 'Go/NameNotAllowed';
  * @remarks
  * Sources are the v1 pins O (OneBusAway `f279718`), L (lithic-go `008aeaf`) and K (knock-go
  * `4b86a0d`); go-output-observed-v1 and v1-3.
- * - **Responses.** A primitive (with a `format` only as `goV1StringFormats` lists), a declared
+ * - **Responses.** A primitive (with a `format` only as `goFormats` lists for v1), a declared
  *   model, a list of those (with no format on its items), an inline
  *   string enum (`<Owner><Property>`, O:reportproblemwithstop.go:74@f279718) and an inline union
  *   (`<Owner><Property>Union`, L:card.go:971@008aeaf).
@@ -186,25 +186,23 @@ export class V1TypeService {
   }
 
   /**
-   * Writes the `format` tag a field keeps (`goV1StringFormats`).
+   * Writes the `format` tag a field keeps (`goFormats`).
    *
    * @param type - the field's type.
-   * @returns ` format:"<format>"` for a formatted primitive, else `''`.
+   * @returns ` format:"<format>"` for a tagged format, else `''`.
    */
   toFormatTag(type: TypeReference): string {
-    return type.kind === TypeReferenceKind.primitive && type.format !== null
-      ? ` format:"${type.format}"`
-      : '';
+    return this.goTypeService.toFormatTag(type);
   }
 
   /**
    * Whether a field's Go type is `time.Time`, which its file imports `time` for.
    *
    * @param type - the field's type.
-   * @returns whether it is a `date-time` string.
+   * @returns whether it is a `date-time` or `date` string.
    */
   isTimeType(type: TypeReference): boolean {
-    return this.toPrimitiveType(type) === goV1StringFormats.get('date-time');
+    return this.toValueType(type) === 'time.Time';
   }
 
   /**
@@ -490,7 +488,11 @@ export class V1TypeService {
     context: IGoTypeContext,
   ): string | null {
     if (type.kind === TypeReferenceKind.array) {
-      const hasPlainItems = !type.items.isNullable && this.toFormatTag(type.items) === '';
+      const { items } = type;
+      const hasPlainItems =
+        !items.isNullable &&
+        !this.goTypeService.hasFormat(items) &&
+        items.kind !== TypeReferenceKind.object;
       const itemType = hasPlainItems ? this.toElementType(type.items, isParams, context) : null;
       return itemType === null || type.items.kind === TypeReferenceKind.array
         ? null
@@ -499,17 +501,15 @@ export class V1TypeService {
     if (type.kind === TypeReferenceKind.model) {
       return this.toModelType(type.name, isParams, context);
     }
-    return this.toPrimitiveType(type);
+    return this.toValueType(type);
   }
 
-  /** A primitive: the shared Go type, or a string `format` v1 writes (`goV1StringFormats`). */
-  private toPrimitiveType(type: TypeReference): string | null {
-    if (type.kind !== TypeReferenceKind.primitive || type.format === null) {
-      return this.goTypeService.toPrimitiveType(type);
-    }
-    return type.primitive === PrimitiveKind.string
-      ? (goV1StringFormats.get(type.format) ?? null)
-      : null;
+  /** A primitive (with a `format` v1 writes, `goFormats`) or a map (`GoTypeService.toMapType`). */
+  private toValueType(type: TypeReference): string | null {
+    return (
+      this.goTypeService.toFormattedType(type, GoSurface.v1) ??
+      this.goTypeService.toMapType(type, GoSurface.v1)
+    );
   }
 
   /** A declared model's Go type: its name, a union's `…Union`, or a params field's form of it. */
