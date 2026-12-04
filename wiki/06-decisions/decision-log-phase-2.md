@@ -222,6 +222,31 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
 - The TypeScript store seed waits for a user ruling: either exclude that version for the seed's scratch install
   only, or keep the refusal.
 
+**Dated amendment, 2026-12-04 (user decision, relayed by the controller): one trust exception.**
+- `undici-types@6.21.0` is exempt from `trustPolicy`, and only in the baseline-test seed's scratch install. It is the
+  `trustPolicyExclude` field of `tools/seeds/typescript-baseline-tests.json`, which is appended to the workspace's list
+  in the scratch `pnpm-workspace.yaml`. The workspace's own `pnpm-workspace.yaml` and its trust settings are unchanged.
+- **Any further package pnpm refuses is reported, not excluded.** Each further exclusion is the user's call.
+
+**Dated amendment, 2026-12-04 (user decision, relayed by the controller): ratifications and three more packages.**
+- Two items from the first dated note are ratified:
+  - the re-pin of anthropic-sdk-python's `requirements-dev.lock` and `uv.lock`;
+  - the five extra wheels.
+- Also approved: `zod`, `@modelcontextprotocol/sdk` and `deep-object-diff`, at the anthropic TS baseline's locked
+  versions, through the same seed tool.
+  - Their specifiers come from the pinned `yarn.lock`: `@modelcontextprotocol/sdk@^1.24.2` resolves to 1.24.2, and
+    `deep-object-diff@^1.1.9` to 1.1.9.
+  - `zod` is `^3.25.0 || ^4.0.0`, the yarn key that is not `@modelcontextprotocol/sdk`'s own `^3.25 || ^4.0`. It
+    resolves to 4.1.11 in the lock, and both 4.1.11 and 4.1.13 are locked.
+  - That these are the repository's own root specifiers is UNCONFIRMED. anthropic 0.85.0 pins no `package.json`.
+- Running the seed showed the published `package.json` of `@anthropic-ai/sdk` 0.85.0 (`pnpm.overrides`,
+  `overrides` and `resolutions`) sets `minimatch: ^9.0.5`. Without that override, `pnpm import` resolved `minimatch`
+  3.1.5, `brace-expansion` 1.1.22 and `concat-map` 0.0.1, which the yarn lock does not hold, and the seed refused them.
+  The anthropic manifest now carries the override, from the published file rather than an inference.
+- **The result.** anthropic, isaacus and hypeman are seeded. grid is not: pnpm refuses its pinned lockfile's
+  `tsc-multi@1.1.9` (`ERR_PNPM_MISSING_TARBALL_INTEGRITY`, a GitHub tarball with no integrity field). It is refused
+  even though the pruned manifest leaves it out. It is reported for the user's call, not worked around.
+
 ### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
 
 Decided by the user on 2026-12-04.

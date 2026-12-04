@@ -51,9 +51,11 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
 
   Linters, formatters, `publint`, `@arethetypeswrong/cli` and the `tsc-multi` GitHub tarball are not installed.
   - anthropic 0.85.0 pins no `package.json`, so the manifest gives its specifiers. Each one is a key of its pinned
-    `yarn.lock`.
-  - Its tests also import `zod`, `@modelcontextprotocol/sdk` and `deep-object-diff`. These are outside D106 and are
-    not seeded.
+    `yarn.lock`. That they are the repository's own is UNCONFIRMED.
+  - Its manifest also carries `minimatch: ^9.0.5` from the published 0.85.0 `package.json` (`pnpm.overrides`).
+  - Its tests also import `zod`, `@modelcontextprotocol/sdk` and `deep-object-diff`. These are seeded at the locked
+    versions under the D106 amendment: 1.24.2 for the MCP SDK, 1.1.9 for deep-object-diff, and 4.1.11 and 4.1.13
+    for zod.
 - **How pnpm keeps the pinned versions.**
   - A pnpm lockfile is copied as it is. pnpm keeps each version the lockfile names for a specifier that did not
     change.
@@ -67,9 +69,14 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
     `--ignore-scripts`. swc's native binding comes as optional platform packages (`@swc/core-<platform>`).
   - `supportedArchitectures` adds Linux x64 glibc to the current machine, so a Windows seed also holds the binary CI's
     Linux runner loads.
-- **Status on 2026-12-04: blocked by the trust policy.** The trust policy refuses `undici-types@6.21.0`. The D106
-  dated note gives the evidence. The Python wheels and pyright are seeded, and the TypeScript store seed waits for
-  the user's ruling.
+- **Status on 2026-12-04.**
+  - **The trust exception.** The trust policy refused `undici-types@6.21.0`, and the user exempted it for the seed's
+    scratch install only. It is the manifest's `trustPolicyExclude` (D106 amendment).
+  - **Seeded.** anthropic, isaacus and hypeman are seeded, with `@swc/core-linux-x64-gnu` 1.4.16 beside the
+    Windows binary.
+  - **Not seeded: grid.** pnpm refuses its pinned lockfile's `tsc-multi@1.1.9` entry
+    (`ERR_PNPM_MISSING_TARBALL_INTEGRITY`: a GitHub tarball with no integrity field). This happens even though the
+    pruned manifest does not install it. That needs the user's call. grid is re-owned to phase 3 (D107).
 - **How a suite installs offline.** `planBaselineTestInstall(root, baseline, scratch, true)` writes the same three
   files into an empty scratch directory outside the repository. It then runs `pnpm import --offline` (yarn baselines
   only) and `pnpm install --ignore-scripts --offline`.
