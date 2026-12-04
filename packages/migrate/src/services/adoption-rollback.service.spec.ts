@@ -208,6 +208,7 @@ class EarlierRevertHost extends GithubGitHost {
       reviewers: [],
       state: ReviewRequestState.merged,
       headCommit: 'e'.repeat(40),
+      createdAt: null,
     };
     return [earlier, ...listed];
   }
@@ -281,6 +282,7 @@ class EarlierAdoptionHost extends GithubGitHost {
       reviewers: [],
       state: ReviewRequestState.merged,
       headCommit: 'f'.repeat(40),
+      createdAt: null,
     };
     return [earlier, ...(await super.listReviewRequests(head))];
   }

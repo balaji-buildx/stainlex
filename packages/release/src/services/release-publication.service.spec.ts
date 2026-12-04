@@ -69,6 +69,7 @@ const mergedRequest: IReviewRequest = {
   reviewers: [],
   state: ReviewRequestState.merged,
   headCommit: null,
+  createdAt: null,
 };
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-release-publication-'));

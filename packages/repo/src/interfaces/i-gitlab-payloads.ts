@@ -31,6 +31,8 @@ export interface IGitlabMergeRequestPayload {
   readonly sha: string;
   /** The reviewers, as user objects. */
   readonly reviewers: readonly IGitlabUserPayload[];
+  /** When the merge request was opened, an ISO 8601 time. */
+  readonly created_at: string;
 }
 
 /** A merge request note, as list, create and modify answer. */

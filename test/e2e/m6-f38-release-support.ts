@@ -325,6 +325,7 @@ export function publishMergedRelease(
       reviewers: [],
       state: ReviewRequestState.merged,
       headCommit: null,
+      createdAt: null,
     },
     config: releaseConfig,
     repositoryPath: history.clonePath,

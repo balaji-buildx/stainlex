@@ -44,6 +44,8 @@ export interface IGithubPullPayload {
   readonly merged_at: string | null;
   /** The commit its merge made on the base branch once merged (required, nullable). */
   readonly merge_commit_sha: string | null;
+  /** When the pull request was opened, an ISO 8601 time (required in `pull-request` and `pull-request-simple`). */
+  readonly created_at: string;
 }
 
 /** An issue comment, as `issues/list-comments`, `issues/create-comment` and `issues/update-comment` answer. */

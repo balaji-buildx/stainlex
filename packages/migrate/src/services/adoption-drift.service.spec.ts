@@ -579,6 +579,45 @@ describe('AdoptionDriftService', () => {
     expect(drift.hasPublicDrift).toBe(false);
   });
 
+  it('never classes the manifest T1 takes from N0 when G0 has none, and runs no parity for it', async () => {
+    const { drift, collector, parityCheck } = await classify({
+      name: 'manifest-only',
+      generated: surface,
+      integrated: { [manifestFile]: manifestAt('1.4.0') },
+      regenerated: { ...surface, [manifestFile]: manifestAt('1.4.0') },
+    });
+
+    expect(drift.paths).toEqual([]);
+    expect(parityCheck.requests).toEqual([]);
+    expect(collector.list()).toEqual([]);
+    expect(drift.hasPublicDrift).toBe(false);
+  });
+
+  it('raises an added method once when parity check 2 finds it again', async () => {
+    const { drift, collector } = await classify({
+      name: 'added-method-twice',
+      generated: surface,
+      regenerated: { [surfaceFile]: 'Client.messages.create\nClient.messages.list\n' },
+      differences: [
+        {
+          check: ParityCheckKind.surface,
+          subject: 'Client.messages.list',
+          detail: 'Client.messages.list was added',
+        },
+        { check: ParityCheckKind.wire, subject: 'GET /v1/messages', detail: 'a new request' },
+      ],
+    });
+
+    const messages = collector.list().map(({ message }) => message);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain('Client.messages.list was added between G0 and T1');
+    expect(messages[1]).toContain('Parity check 3 (wire)');
+    expect(drift.parityDifferences.map(({ check }) => check)).toEqual([
+      ParityCheckKind.surface,
+      ParityCheckKind.wire,
+    ]);
+  });
+
   it('still counts a version literal outside the release-managed paths', async () => {
     const { drift, collector } = await classify({
       name: 'version-unmanaged',

@@ -106,6 +106,8 @@ Task 600 needs at least two more TS fixtures, one more Python and one more Go, o
 
 There is never a force-push. Release state is untouched, because both commits are `chore`.
 
+*Note (2026-12-04, M7 task 628, fix round 1).* "Release state is untouched" holds for the release files: neither commit edits the manifest, the changelog or the `extra-files`. It does not mean the next release PR ignores them. With the observed `changelog-sections`, where `chore` is visible, the adoption commit alone plans a patch release ([repo adoption §5 note of 2026-12-04](../../04-migration/repo-adoption.md)). That release-please rule is UNCONFIRMED where it is not pinned.
+
 **`--push`.**
 - `IGitHost` pushes G1 to `generated` as a fast-forward. A PR would merge G1 as a merge commit and break "child of
   G0".

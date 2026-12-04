@@ -45,6 +45,7 @@ describe('LocalGitHost review requests', () => {
     expect(printed.join('\n')).toContain(draft.head);
     expect(printed.join('\n')).toContain(draft.base);
     expect(request.url).toBeNull();
+    expect(request.createdAt).toBeNull();
     expect(await host.findReviewRequest(draft.head, draft.base)).toEqual(request);
   });
 

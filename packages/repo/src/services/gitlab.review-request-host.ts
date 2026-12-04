@@ -289,5 +289,6 @@ function toReviewRequest(request: IGitlabMergeRequestPayload): IReviewRequest {
     reviewers: request.reviewers.map((user) => user.username),
     state: toMergeRequestState(request.state),
     headCommit: request.sha,
+    createdAt: new Date(request.created_at),
   };
 }

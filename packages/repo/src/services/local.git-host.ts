@@ -50,6 +50,7 @@ export class LocalGitHost implements IGitHost {
       reviewers: [],
       state: ReviewRequestState.open,
       headCommit: null,
+      createdAt: null,
     };
     this.requests.set(request.id, request);
     this.printLine(`No forge is configured, so '${draft.title}' stays local.`);

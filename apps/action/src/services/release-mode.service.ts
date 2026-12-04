@@ -211,6 +211,7 @@ export class ReleaseModeService implements IActionModeRunner {
         reviewers: [],
         state: ReviewRequestState.merged,
         headCommit: pullRequest.head.sha,
+        createdAt: null,
       },
       config: this.parts.releaseConfigService.read(configText, releaseConfigFileName, collector),
       repositoryPath,

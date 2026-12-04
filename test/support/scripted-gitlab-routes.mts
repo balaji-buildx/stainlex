@@ -13,6 +13,9 @@ const defaultPageSize = 20;
 /** The most a list returns per page (GitLab: 100). */
 const maxPageSize = 100;
 
+/** The `created_at` of every merge request the fake opens: one fixed time, so answers never vary. */
+const fixedCreationTime = '1970-01-01T00:00:00Z';
+
 /** The fields a merge request write may carry. */
 interface IMergeRequestInput {
   source_branch?: string;
@@ -138,6 +141,7 @@ function createMergeRequest(call: IGitlabCall): IGitlabReply {
     description: input.description ?? '',
     state: 'opened',
     reviewers: toReviewers(call, input.reviewer_ids),
+    created_at: fixedCreationTime,
   };
   call.project.mergeRequests.push(created);
   return { status: 201, body: created };
