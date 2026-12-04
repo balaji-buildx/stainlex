@@ -1,6 +1,7 @@
 import { ParityCheckStatus } from '@stainlex/migrate';
 
-import type { ITypescriptParityExpectation } from './interfaces/i-typescript-parity-expectation.js';
+import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
+import { phase3Owner, phase3Reason } from './parity-run-support.js';
 
 /** Check 1 failed at its compile step, check 2 failed, check 3 not run because the compile failed. */
 const compileFailedStatuses: readonly ParityCheckStatus[] = [
@@ -15,24 +16,30 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * changes a verdict updates its entry here. The per-difference detail is in
  * `test/parity/results/typescript/<fixture>/`.
  */
-export const typescriptParityExpectations: readonly ITypescriptParityExpectation[] = [
+export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
     differenceCounts: [82, 1897, 0],
+    owner: null,
+    ownerReason: null,
   },
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
     refusingCodes: [{ code: 'Config/NotYetHonoured', count: 4 }],
     checkStatuses: [],
     differenceCounts: [],
+    owner: phase3Owner,
+    ownerReason: phase3Reason,
   },
   {
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
     differenceCounts: [19, 144, 0],
+    owner: null,
+    ownerReason: null,
   },
   {
     fixtureId: 'grid-js-sdk-f876a478',
@@ -44,5 +51,7 @@ export const typescriptParityExpectations: readonly ITypescriptParityExpectation
     ],
     checkStatuses: [],
     differenceCounts: [],
+    owner: phase3Owner,
+    ownerReason: phase3Reason,
   },
 ];
