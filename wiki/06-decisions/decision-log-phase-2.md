@@ -179,28 +179,36 @@ surface the same way. The pinned non-Castiron v1 Go SDKs are L (lithic-go @008ae
 
 ### D106 — One online seed of the baseline test toolchains
 
-Decided by the user on 2026-12-04, so the M7 parity proof can run the baseline SDKs' own test suites. It is a
-one-time exception to D97's "builds and tests read no network": the seed itself uses the network, and only through
-the project's pinned reference and seed tools (`pnpm reference:fetch`, `pnpm parity:fetch`, the seed tools in
-`tools/`, and extensions of them). Builds and tests stay offline.
-1. **TypeScript lockfiles and jest configs are pinned.** Each TS parity baseline's `reference.json` also pins its
-   lockfile and `jest.config.ts` at the **same** pinned commit; no pin moves to another commit. The re-pin added
-   only these files, and every earlier SHA-256 stayed the same:
-   - `anthropic-0.85.0` (43686025): `yarn.lock`, `jest.config.ts`;
-   - `isaacus-typescript-3c85fd30`: `yarn.lock`, `jest.config.ts`;
-   - `hypeman-ts-22f83f9d` and `grid-js-sdk-f876a478`: `pnpm-lock.yaml`, `jest.config.ts`.
-2. **The pnpm store gets the jest toolchain at the pinned lockfiles' versions** (`pnpm seed:baseline-tests`,
-   `tools/seeds/typescript-baseline-tests.json`). The approved packages are:
-   - `@swc/core`, including its Linux x64 binary, so CI's Linux runner finds it;
+Decided by the user on 2026-12-04, so the M7 parity proof can run the baseline SDKs' own test suites. It permits one
+online seed, only through the project's pinned reference and seed tools (`pnpm reference:fetch <pin>`,
+`tools/seed-sdk-store.mjs`, `tools/seed-python-wheelhouse.mjs`, and extensions of them).
+1. **TypeScript.** Each TS parity baseline's lockfile and jest config are re-pinned: they are added to that fixture's
+   `reference.json` pinned files at the **same** pinned commit, and no pin moves to another commit. These go into the
+   pnpm store:
+   - `@swc/core`, including its non-Windows platform binaries, so CI's Linux runner works;
    - `typescript` 5.8.3, `@types/node` ^20, `dockerode` ^4 and `@types/tar-stream`;
-   - whatever exact versions the pinned lockfiles resolve for the jest toolchain: `jest`, `ts-jest`, `@swc/jest` and
-     the rest of the closure.
-   No version is "latest". The seed refuses any `name@version` that the pinned lockfile does not hold.
-3. **Python wheels.** `docstring_parser` and `inline_snapshot` go into the wheelhouse, with inline_snapshot's
-   dependencies that were not already listed. Versions and hashes come from the pinned anthropic-sdk-python lock
-   (`uv.lock` at 40155da, now pinned with `requirements-dev.lock`).
-4. **pyright.** `pnpm seed:pyright` is part of the same approval, for F22 acceptance 5.
-5. **Nothing else touches the network.** No registry install happens during a build or a test.
+   - whatever exact versions the re-pinned lockfiles resolve for the jest toolchain they need (jest, ts-jest or
+     @swc/jest, and so on). The versions come from the pinned lockfiles, never "latest".
+2. **Python.** The `docstring_parser` and `inline_snapshot` wheels go into the wheelhouse, at the versions in the pinned
+   anthropic-sdk-python lock (`requirements-dev.lock` or `uv.lock` at 40155da).
+3. **pyright.** `pnpm seed:pyright` is part of the same approval, for F22 acceptance 5.
+4. **Nothing else touches the network.** No registry install happens during a build or a test.
+
+**Dated note, 2026-12-04 (seed task): what the seed read into D106, for the user to ratify.**
+- **The re-pins.** The re-pin added only these files at the pinned commits, and every earlier SHA-256 stayed the same:
+  - `anthropic-0.85.0` (43686025) and `isaacus-typescript-3c85fd30`: `yarn.lock` and `jest.config.ts`;
+  - `hypeman-ts-22f83f9d` and `grid-js-sdk-f876a478`: `pnpm-lock.yaml` and `jest.config.ts`.
+- **The Python lock was not pinned.** To read the versions from it, `requirements-dev.lock` and `uv.lock` were
+  pinned for `anthropic-sdk-python-0.90.0` at 40155da, in the same way.
+- **Five more wheels.** inline_snapshot cannot install without its dependencies, so these were added at `uv.lock`'s
+  versions and hashes: asttokens, executing, rich, markdown-it-py (4.0.0 from Python 3.10, 3.0.0 below) and mdurl.
+- **Which lock was used.** `uv.lock` was chosen over `requirements-dev.lock` because it carries the hashes.
+- **The non-Windows binaries.** These are read as Linux x64 glibc, the CI runner's platform.
+- **anthropic's runtime dependency.** anthropic pins no `package.json`, so its seed manifest also lists its runtime
+  dependency `json-schema-to-ts`.
+- **What the TypeScript seed keeps.** The seed installs only the baselines' runtime dependencies and jest toolchain.
+  Linters, formatters and the `tsc-multi` GitHub tarball are left out. It refuses any version the pinned lockfile
+  does not hold.
 
 **Dated note, 2026-12-04 (seed task): the TypeScript store seed stops at the workspace trust policy.** The seed holds
 its scratch install to the workspace's own supply-chain block (`minimumReleaseAge`, `trustPolicy: no-downgrade`,
@@ -211,8 +219,8 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
   onwards carry none, and 6.21.0 was published on 2024-11-13.
 - So this is a drop on the same line, not the backport pattern that `semver@6.3.1`'s exclusion records. The
   exclusion list was not widened.
-- The TypeScript store seed waits for a user ruling: either exclude that version (or a later one) for the seed's
-  scratch install only, or keep the refusal.
+- The TypeScript store seed waits for a user ruling: either exclude that version for the seed's scratch install
+  only, or keep the refusal.
 
 ### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
 
