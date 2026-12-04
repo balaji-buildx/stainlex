@@ -38,6 +38,8 @@ function recordedRequest(overrides: Partial<IRecordedRequest> = {}): IRecordedRe
     body: '',
     headers: {},
     receivedAtMs: 0,
+    earliestReceivedAtMs: 0,
+    respondedAtMs: 0,
     connectionIndex: 0,
     isUnmatched: false,
     responseEnd: null,
@@ -556,35 +558,120 @@ describe('RequestLogComparisonService', () => {
       ]);
     });
   });
+});
 
-  describe('gaps', () => {
-    it.each<[GapKind, number, number, boolean]>([
-      [GapKind.backoff, 500, 350, true],
-      [GapKind.backoff, 500, 750, true],
-      [GapKind.backoff, 500, 349, false],
-      [GapKind.backoff, 500, 751, false],
-      [GapKind.directed, 1000, 975, true],
-      [GapKind.directed, 1000, 1250, true],
-      [GapKind.directed, 1000, 974, false],
-      [GapKind.directed, 1000, 1251, false],
-    ])('%s %i: a gap of %i ms passes is %s', (kind, baseMs, measuredMs, isPassed) => {
-      const recorded = [
-        recordedRequest({ receivedAtMs: 1000 }),
-        recordedRequest({ receivedAtMs: 1000 + measuredMs }),
-      ];
-      const gaps = [{ from: 0, to: 1, kind, baseMs }];
+describe('RequestLogComparisonService gaps', () => {
+  /**
+   * Compares one gap from an answer at 1000 ms to an arrival `measuredMs` later, stamped up to
+   * `stampLatenessMs` late.
+   */
+  function compareGap(
+    kind: GapKind,
+    baseMs: number,
+    measuredMs: number,
+    stampLatenessMs = 0,
+  ): string[] {
+    const receivedAtMs = 1000 + measuredMs;
+    const recorded = [
+      recordedRequest({ receivedAtMs: 900, earliestReceivedAtMs: 900, respondedAtMs: 1000 }),
+      recordedRequest({ receivedAtMs, earliestReceivedAtMs: receivedAtMs - stampLatenessMs }),
+    ];
+    return requestLogComparisonService.compare(
+      expectation({
+        requests: [expectedRequest(), expectedRequest()],
+        gaps: [{ from: 0, to: 1, kind, baseMs }],
+      }),
+      recorded,
+      driverReport(),
+    );
+  }
 
-      const failures = requestLogComparisonService.compare(
-        expectation({ requests: [expectedRequest(), expectedRequest()], gaps }),
-        recorded,
-        driverReport(),
-      );
+  /** The failure for a gap outside its band. */
+  function gapFailure(
+    kind: GapKind,
+    baseMs: number,
+    measuredMs: number,
+    stampLatenessMs = 0,
+  ): string {
+    const lowerMs = (kind === GapKind.backoff ? 0.75 : 1) * baseMs - 25;
+    const upperMs = baseMs + 250;
+    return `gap 0 (request 0 to 1, ${kind} ${baseMs} ms): expected ${lowerMs} to ${upperMs} ms, got ${measuredMs} ms (arrival stamped up to ${stampLatenessMs} ms late)`;
+  }
 
-      const lowerMs = kind === GapKind.backoff ? 350 : 975;
-      const upperMs = kind === GapKind.backoff ? 750 : 1250;
-      const failure = `gap 0 (request 0 to 1, ${kind} ${baseMs} ms): expected ${lowerMs} to ${upperMs} ms, got ${measuredMs} ms`;
-      expect(failures).toEqual(isPassed ? [] : [failure]);
-    });
+  it.each<[GapKind, number, number, boolean]>([
+    [GapKind.backoff, 500, 350, true],
+    [GapKind.backoff, 500, 750, true],
+    [GapKind.backoff, 500, 349, false],
+    [GapKind.backoff, 500, 751, false],
+    [GapKind.directed, 1000, 975, true],
+    [GapKind.directed, 1000, 1250, true],
+    [GapKind.directed, 1000, 974, false],
+    [GapKind.directed, 1000, 1251, false],
+  ])('%s %i: a gap of %i ms passes is %s', (kind, baseMs, measuredMs, isPassed) => {
+    expect(compareGap(kind, baseMs, measuredMs)).toEqual(
+      isPassed ? [] : [gapFailure(kind, baseMs, measuredMs)],
+    );
+  });
+
+  it('measures from the answer to the earlier request, not from its arrival', () => {
+    const recorded = [
+      recordedRequest({ receivedAtMs: 0, earliestReceivedAtMs: 0, respondedAtMs: 600 }),
+      recordedRequest({ receivedAtMs: 1600, earliestReceivedAtMs: 1600 }),
+    ];
+
+    const failures = requestLogComparisonService.compare(
+      expectation({
+        requests: [expectedRequest(), expectedRequest()],
+        gaps: [{ from: 0, to: 1, kind: GapKind.backoff, baseMs: 1000 }],
+      }),
+      recorded,
+      driverReport(),
+    );
+
+    expect(failures).toEqual([]);
+  });
+
+  it('credits the upper edge with how late the arrival was stamped (a 1329 ms gap, stamped 632 ms late)', () => {
+    expect(compareGap(GapKind.backoff, 1000, 1329, 632)).toEqual([]);
+  });
+
+  it('never credits the lower edge: a gap too short fails however late it was stamped', () => {
+    expect(compareGap(GapKind.backoff, 1000, 700, 300)).toEqual([
+      gapFailure(GapKind.backoff, 1000, 700, 300),
+    ]);
+  });
+
+  it.each<[string, number, number, number]>([
+    ['a doubled delay at U = 0 (1000 ms for base 500)', 500, 1000, 0],
+    ['a doubled delay at U = 0 (2000 ms for base 1000)', 1000, 2000, 0],
+    ['a doubled delay stamped 400 ms late (2000 ms for base 1000)', 1000, 2000, 400],
+    ['a missing jitter floor (half the base, 250 ms for base 500)', 500, 250, 0],
+    ['a delay that never doubles (500 ms for base 1000)', 1000, 500, 0],
+    ['a delay that never doubles, at full jitter (375 ms for base 1000)', 1000, 375, 0],
+  ])('still fails a wrong backoff: %s', (_name, baseMs, measuredMs, stampLatenessMs) => {
+    expect(compareGap(GapKind.backoff, baseMs, measuredMs, stampLatenessMs)).toEqual([
+      gapFailure(GapKind.backoff, baseMs, measuredMs, stampLatenessMs),
+    ]);
+  });
+
+  it('fails a gap whose earlier request got no answer to measure from', () => {
+    const recorded = [
+      recordedRequest({ respondedAtMs: null }),
+      recordedRequest({ receivedAtMs: 500, earliestReceivedAtMs: 500 }),
+    ];
+
+    const failures = requestLogComparisonService.compare(
+      expectation({
+        requests: [expectedRequest(), expectedRequest()],
+        gaps: [{ from: 0, to: 1, kind: GapKind.backoff, baseMs: 500 }],
+      }),
+      recorded,
+      driverReport(),
+    );
+
+    expect(failures).toEqual([
+      'gap 0 (request 0 to 1, backoff 500 ms): request 0 was answered with no response to measure from',
+    ]);
   });
 });
 

@@ -1,7 +1,9 @@
 import type { GapKind } from '../enums/gap-kind.enum.js';
 
 /**
- * A measured gap between two recorded requests: `receivedAtMs[to] − receivedAtMs[from]`.
+ * A measured gap between two recorded requests: from the server's answer to `from`
+ * (`respondedAtMs[from]`) to the arrival of `to`, which lies in `[earliestReceivedAtMs[to],
+ * receivedAtMs[to]]`.
  */
 export interface IExpectedGap {
   /** The earlier request's index, 0-based in arrival order. */

@@ -47,7 +47,8 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  *    SHA-256 against the byte cycle's; `multipart` compares the part count, then each part in order
  *    (name exact, `filename` and `contentType` through the matcher, `text` exact, `bytes` as above);
  *    an expected `responseEnd` is exact, and a request that recorded none (`null`) fails it.
- * 4. **Gaps**, measured from the server's monotonic stamps against the D68 bands, never exactly.
+ * 4. **Gaps**, measured from the server's monotonic stamps of one answer and the next arrival against
+ *    the D68 bands, never exactly.
  * 5. **Outcomes**, through the {@link OutcomeComparisonService}.
  *
  * A later field adds one more step here or in the outcome half, without changing the ones above.
@@ -306,10 +307,18 @@ export class RequestLogComparisonService {
   }
 
   /**
-   * One measured gap, `receivedAtMs[to] − receivedAtMs[from]`, against its D68 band:
-   * `[backoffJitterFloor·baseMs − gapToleranceBelowMs, baseMs + gapToleranceAboveMs]` for `backoff`,
-   * `[baseMs − gapToleranceBelowMs, baseMs + gapToleranceAboveMs]` for `directed`, both inclusive.
-   * Nothing when either request is missing: the count failure already says so.
+   * One measured gap against its D68 band, `[backoffJitterFloor·baseMs − gapToleranceBelowMs,
+   * baseMs + gapToleranceAboveMs]` for `backoff` and `[baseMs − gapToleranceBelowMs, baseMs +
+   * gapToleranceAboveMs]` for `directed`, both inclusive.
+   *
+   * @remarks
+   * The gap runs from the server's answer to `from` (`respondedAtMs`), since a client cannot start
+   * waiting before it has the answer, to the arrival of `to`, which lies in
+   * `[earliestReceivedAtMs, receivedAtMs]`. The lower edge is held against the latest arrival and the
+   * upper edge against the earliest, so the band widens only by how late the server's own event loop
+   * stamped `to` on that run, never by a constant: on an idle loop that is a tick or two. Nothing
+   * when either request is missing, since the count failure already says so; a `from` request that
+   * got no `respond` or `delayHeaders` answer has nothing to measure from and fails.
    */
   private compareGap(
     gap: IExpectedGap,
@@ -321,15 +330,20 @@ export class RequestLogComparisonService {
     if (from === undefined || to === undefined) {
       return [];
     }
-    const measuredMs = to.receivedAtMs - from.receivedAtMs;
-    const floor = gap.kind === GapKind.backoff ? backoffJitterFloor : 1;
-    const lowerMs = floor * gap.baseMs - gapToleranceBelowMs;
+    const subject = `gap ${gapIndex} (request ${gap.from} to ${gap.to}, ${gap.kind} ${gap.baseMs} ms)`;
+    if (from.respondedAtMs === null) {
+      return [`${subject}: request ${gap.from} was answered with no response to measure from`];
+    }
+    const measuredMs = to.receivedAtMs - from.respondedAtMs;
+    const stampLatenessMs = to.receivedAtMs - to.earliestReceivedAtMs;
+    const lowerMs =
+      (gap.kind === GapKind.backoff ? backoffJitterFloor : 1) * gap.baseMs - gapToleranceBelowMs;
     const upperMs = gap.baseMs + gapToleranceAboveMs;
-    if (measuredMs >= lowerMs && measuredMs <= upperMs) {
+    if (measuredMs >= lowerMs && measuredMs - stampLatenessMs <= upperMs) {
       return [];
     }
-    const subject = `gap ${gapIndex} (request ${gap.from} to ${gap.to}, ${gap.kind} ${gap.baseMs} ms)`;
-    const got = Number(measuredMs.toFixed(1));
-    return [`${subject}: expected ${lowerMs} to ${upperMs} ms, got ${got} ms`];
+    return [
+      `${subject}: expected ${lowerMs} to ${upperMs} ms, got ${Number(measuredMs.toFixed(1))} ms (arrival stamped up to ${Number(stampLatenessMs.toFixed(1))} ms late)`,
+    ];
   }
 }

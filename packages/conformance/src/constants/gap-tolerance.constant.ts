@@ -4,7 +4,9 @@
  * @remarks
  * A `backoff` gap must fall in `[backoffJitterFloor·baseMs − gapToleranceBelowMs, baseMs +
  * gapToleranceAboveMs]`, and a `directed` gap in `[baseMs − gapToleranceBelowMs, baseMs +
- * gapToleranceAboveMs]`. Gaps are measured from the server's monotonic stamps, never slept against.
+ * gapToleranceAboveMs]`. Gaps are measured from the server's monotonic stamps, never slept against:
+ * from its answer to the earlier request to the later request's arrival, whose upper-edge check
+ * allows for how late the server's event loop stamped it (`IRecordedRequest.earliestReceivedAtMs`).
  */
 export const gapToleranceBelowMs = 25;
 

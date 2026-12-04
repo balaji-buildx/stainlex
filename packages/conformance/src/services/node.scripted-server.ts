@@ -9,6 +9,7 @@ import {
 } from '../constants/scripted-server.constant.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
+import type { IArrivalStamp } from '../interfaces/i-arrival-stamp.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IRequestTarget } from '../interfaces/i-request-target.js';
 import type { IScriptedResponse } from '../interfaces/i-scripted-response.js';
@@ -16,10 +17,10 @@ import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
 import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-handle.js';
 import type { IScriptedServerSession } from '../interfaces/i-scripted-server-session.js';
 import type { IWebSocketUpgrade } from '../interfaces/i-web-socket-upgrade.js';
-import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import type { RequestBodyReaderService } from './request-body-reader.service.js';
 import type { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
+import type { ScriptedServerSessionService } from './scripted-server-session.service.js';
 import type { ScriptedWebSocketService } from './scripted-web-socket.service.js';
 
 /** What a request with no scripted response left is answered with. */
@@ -47,17 +48,18 @@ const unmatchedResponse: IScriptedResponse = {
  */
 export class NodeScriptedServer implements IScriptedServer {
   /**
-   * @param monotonicClock - stamps each request's arrival.
    * @param requestBodyReaderService - reads each body into its text, size, hash and multipart parts.
    * @param scriptedResponseWriterService - writes the `respond`, `delayHeaders` and `binary` answers,
    *   and the headers of every answer.
    * @param scriptedWebSocketService - accepts `webSocket` upgrades, records them and runs their steps.
+   * @param scriptedServerSessionService - opens each start's state, stamps its arrivals and answers,
+   *   and closes it with its timers.
    */
   constructor(
-    private readonly monotonicClock: IMonotonicClock,
     private readonly requestBodyReaderService: RequestBodyReaderService,
     private readonly scriptedResponseWriterService: ScriptedResponseWriterService,
     private readonly scriptedWebSocketService: ScriptedWebSocketService,
+    private readonly scriptedServerSessionService: ScriptedServerSessionService,
   ) {}
 
   /**
@@ -67,17 +69,7 @@ export class NodeScriptedServer implements IScriptedServer {
    * @returns the running server's handle, once it is listening.
    */
   async start(routes: readonly IScriptedRoute[]): Promise<IScriptedServerHandle> {
-    const session: IScriptedServerSession = {
-      routes,
-      usedResponseCounts: routes.map(() => 0),
-      recordedRequests: [],
-      connectionCount: 0,
-      connectionIndexBySocket: new WeakMap<Socket, number>(),
-      pendingDelayTimers: new Set<NodeJS.Timeout>(),
-      pendingResponseEnds: new Set<Promise<void>>(),
-      webSocketServer: this.scriptedWebSocketService.createWebSocketServer(),
-      refusedUpgradeSockets: new Set<Duplex>(),
-    };
+    const session = this.scriptedServerSessionService.openSession(routes);
     const server = createServer((request, response) => {
       this.handleRequest(session, request, response);
     });
@@ -115,12 +107,12 @@ export class NodeScriptedServer implements IScriptedServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): void {
-    const receivedAtMs = this.monotonicClock.nowMs();
+    const arrivalStamp = this.scriptedServerSessionService.stampArrival(session);
     const takenResponse = this.takeScriptedResponse(session, request);
     const scriptedResponse =
       takenResponse?.action === ScriptedAction.webSocket ? undefined : takenResponse;
     const isUnmatched = scriptedResponse === undefined;
-    const recordedRequest = this.toRecordedRequest(session, request, receivedAtMs, isUnmatched);
+    const recordedRequest = this.toRecordedRequest(session, request, arrivalStamp, isUnmatched);
     const slot = session.recordedRequests.push(recordedRequest) - 1;
     // A client that aborts mid-body leaves nothing to answer; its request stays logged, body empty.
     // A multipart body that does not parse is not a rejection: it records `parts: null`.
@@ -141,7 +133,7 @@ export class NodeScriptedServer implements IScriptedServer {
    * @param upgrade - the `upgrade` event, whose request head has just arrived.
    */
   private handleUpgrade(session: IScriptedServerSession, upgrade: IWebSocketUpgrade): void {
-    const receivedAtMs = this.monotonicClock.nowMs();
+    const arrivalStamp = this.scriptedServerSessionService.stampArrival(session);
     const scriptedResponse = this.takeScriptedResponse(session, upgrade.request);
     const steps =
       scriptedResponse?.action === ScriptedAction.webSocket
@@ -150,7 +142,7 @@ export class NodeScriptedServer implements IScriptedServer {
     const recordedRequest = this.toRecordedRequest(
       session,
       upgrade.request,
-      receivedAtMs,
+      arrivalStamp,
       steps === undefined,
     );
     if (steps === undefined) {
@@ -195,14 +187,14 @@ export class NodeScriptedServer implements IScriptedServer {
    *
    * @param session - the server's state, for the connection index.
    * @param request - the request.
-   * @param receivedAtMs - its arrival stamp.
+   * @param arrivalStamp - when its head arrived.
    * @param isUnmatched - whether it is answered 599.
    * @returns the log entry.
    */
   private toRecordedRequest(
     session: IScriptedServerSession,
     request: IncomingMessage,
-    receivedAtMs: number,
+    arrivalStamp: IArrivalStamp,
     isUnmatched: boolean,
   ): IRecordedRequest {
     const { path, rawQuery } = this.splitRequestTarget(request);
@@ -216,7 +208,8 @@ export class NodeScriptedServer implements IScriptedServer {
       rawQuery,
       ...this.requestBodyReaderService.emptyBody,
       headers,
-      receivedAtMs,
+      ...arrivalStamp,
+      respondedAtMs: null,
       connectionIndex: session.connectionIndexBySocket.get(request.socket) ?? -1,
       isUnmatched,
       responseEnd: null,
@@ -267,7 +260,7 @@ export class NodeScriptedServer implements IScriptedServer {
       // Closes once the request has been read, with a FIN and no answer (builder's call H-3, D83).
       [ScriptedAction.refuse]: () => response.req.socket.destroy(),
       [ScriptedAction.delayHeaders]: () => {
-        this.writeResponseLater(session, response, scriptedResponse);
+        this.writeResponseLater(session, slot, response, scriptedResponse);
       },
       [ScriptedAction.chunks]: () => {
         this.writeChunks(session, slot, response, scriptedResponse);
@@ -276,6 +269,7 @@ export class NodeScriptedServer implements IScriptedServer {
         void this.scriptedResponseWriterService.writeBinary(response, scriptedResponse);
       },
       [ScriptedAction.respond]: () => {
+        this.scriptedServerSessionService.stampResponse(session, slot);
         this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
       },
       // Never reached: `handleRequest` answers a plain request that draws `webSocket` as unmatched.
@@ -288,16 +282,19 @@ export class NodeScriptedServer implements IScriptedServer {
    * Writes the response after the scripted delay, unless `stop` clears the timer first.
    *
    * @param session - the server's state, which tracks the pending timer.
+   * @param slot - the request's index in the log, where the answer's stamp goes.
    * @param response - where the answer goes.
    * @param scriptedResponse - a `delayHeaders` action.
    */
   private writeResponseLater(
     session: IScriptedServerSession,
+    slot: number,
     response: ServerResponse,
     scriptedResponse: IScriptedResponse,
   ): void {
     const timer = setTimeout(() => {
       session.pendingDelayTimers.delete(timer);
+      this.scriptedServerSessionService.stampResponse(session, slot);
       this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
     }, scriptedResponse.delayMs);
     session.pendingDelayTimers.add(timer);
@@ -400,19 +397,15 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Cancels the pending `delayHeaders` timers, ends every accepted WebSocket, drops every open
+   * Closes the session, which stops its timers and ends every accepted WebSocket, drops every open
    * connection, including a `hang` socket, then closes the server.
    *
    * @param server - the server to close.
-   * @param session - the server's state, whose pending timers are cleared.
+   * @param session - the server's state, closed through the session service.
    * @returns resolves once it has closed.
    */
   private closeServer(server: Server, session: IScriptedServerSession): Promise<void> {
-    for (const timer of session.pendingDelayTimers) {
-      clearTimeout(timer);
-    }
-    session.pendingDelayTimers.clear();
-    this.scriptedWebSocketService.terminateSessions(session);
+    this.scriptedServerSessionService.closeSession(session);
     server.closeAllConnections();
     return new Promise((resolve, reject) => {
       server.close((error) => {
