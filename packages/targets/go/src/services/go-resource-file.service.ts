@@ -1,5 +1,6 @@
 import {
   type IModelDefinition,
+  type IPropertyModel,
   type IResourceModel,
   type IUnionTypeReference,
   ModelWireUse,
@@ -134,8 +135,7 @@ export class GoResourceFileService {
     context: IGoSdkContext,
     typePrefix: string,
   ): boolean {
-    const { responseTypeService } = this.parts;
-    const kind = responseTypeService.toModelKind(definition, context);
+    const kind = this.parts.responseTypeService.toModelKind(definition, context);
     const type = definition.nonObjectType;
     if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
       return this.hasUnionFieldOfPackage(type, context, typePrefix);
@@ -143,15 +143,35 @@ export class GoResourceFileService {
     return (
       kind === GoModelKind.object &&
       definition.wireUse !== ModelWireUse.request &&
-      listResponseProperties(definition.properties).some(
-        (property) =>
-          responseTypeService
-            .toResponseFieldType(property, definition.name, context)
-            ?.startsWith(typePrefix) === true ||
-          (property.type.kind === TypeReferenceKind.union &&
-            this.hasUnionFieldOfPackage(property.type, context, typePrefix)),
-      )
+      this.hasFieldOfPackage(definition.properties, definition.name, context, typePrefix)
     );
+  }
+
+  /**
+   * Whether a struct's response fields, its inline unions' or its inline objects' (each struct named
+   * `<Owner><Field>`), use a package.
+   */
+  private hasFieldOfPackage(
+    properties: readonly IPropertyModel[],
+    ownerName: string,
+    context: IGoSdkContext,
+    typePrefix: string,
+  ): boolean {
+    const { responseTypeService } = this.parts;
+    return listResponseProperties(properties).some((property) => {
+      const { type } = property;
+      const goType = responseTypeService.toResponseFieldType(property, ownerName, context);
+      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+        return (
+          goType !== null && this.hasFieldOfPackage(type.properties, goType, context, typePrefix)
+        );
+      }
+      return (
+        goType?.startsWith(typePrefix) === true ||
+        (type.kind === TypeReferenceKind.union &&
+          this.hasUnionFieldOfPackage(type, context, typePrefix))
+      );
+    });
   }
 
   /** Whether a written union declares a field whose Go type starts with a package's prefix. */

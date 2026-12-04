@@ -2,6 +2,7 @@ import {
   type IEnumTypeReference,
   type IModelDefinition,
   type IMethodModel,
+  type IObjectTypeReference,
   type INamingOverrideModel,
   type IPropertyModel,
   type IUnionTypeReference,
@@ -161,6 +162,25 @@ export class GoTypeService {
       (definition) => definition.name === modelName && isSharedModel(definition),
     );
     return isShared && context.isSharedPackage !== true ? `${sharedPackageName}.${goName}` : goName;
+  }
+
+  /**
+   * Whether a type is a plain inline object v2 may write as its own struct: an object with
+   * properties, nothing else merged in, no additional properties (a map is `toMapType`'s) and not
+   * nullable (no pin shows a nullable one).
+   *
+   * @param type - a field's type.
+   * @returns whether it is a plain inline object.
+   */
+  isPlainInlineObject(type: TypeReference): type is IObjectTypeReference {
+    return (
+      type.kind === TypeReferenceKind.object &&
+      !type.isNullable &&
+      type.additionalProperties === null &&
+      type.composedModels.length === 0 &&
+      type.unmergedTypes.length === 0 &&
+      type.properties.length > 0
+    );
   }
 
   /**

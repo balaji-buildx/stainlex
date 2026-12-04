@@ -2,6 +2,7 @@ import {
   type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
+  type IObjectTypeReference,
   type IPropertyModel,
   type IUnionTypeReference,
   ModelWireUse,
@@ -127,7 +128,11 @@ export class ResponseTypeService {
       case TypeReferenceKind.array:
         return this.toListType(type.items, context);
       case TypeReferenceKind.object:
-        return this.goTypeService.toMapType(type, context.namingContext.surface);
+        return this.toObjectFieldType(
+          type,
+          `${ownerName}${this.toFieldName(wireName, context)}`,
+          context,
+        );
       case TypeReferenceKind.primitive:
         return this.goTypeService.toFormattedType(type, context.namingContext.surface);
     }
@@ -340,6 +345,43 @@ export class ResponseTypeService {
       : this.listUnionFields(type, context) !== null;
     const typeName = isEnum ? inlineName : `${inlineName}${responseUnionSuffix}`;
     return isWritten ? typeName : null;
+  }
+
+  /** An object field: a map (`GoTypeService.toMapType`), else an inline object's struct. */
+  private toObjectFieldType(
+    type: IObjectTypeReference,
+    inlineName: string,
+    context: IGoTypeContext,
+  ): string | null {
+    return (
+      this.goTypeService.toMapType(type, context.namingContext.surface) ??
+      this.toInlineObjectType(type, inlineName, context)
+    );
+  }
+
+  /**
+   * Writes an inline object response field as its own struct, `<Owner><Field>` (`GPU InstanceGPU`,
+   * H:instance.go:673, 787@8dd4897; `Network InstanceNetwork`, :687, 818), when it is a plain,
+   * non-nullable object whose every response field v2 writes, the struct's own fields named for it.
+   * Nested inline objects and enums follow the same rule one level down: UNCONFIRMED beyond H's
+   * one level, a composition of the pinned owner-plus-field rule.
+   *
+   * @param type - the inline object.
+   * @param inlineName - its Go type name.
+   * @param context - the SDK model and its naming.
+   * @returns the name, or `null` when v2 does not write it.
+   */
+  toInlineObjectType(
+    type: IObjectTypeReference,
+    inlineName: string,
+    context: IGoTypeContext,
+  ): string | null {
+    const isWritten =
+      this.goTypeService.isPlainInlineObject(type) &&
+      listResponseProperties(type.properties).every(
+        (property) => this.toResponseFieldType(property, inlineName, context) !== null,
+      );
+    return isWritten ? inlineName : null;
   }
 
   /**

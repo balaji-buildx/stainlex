@@ -1,6 +1,6 @@
 /**
- * The exact refusal messages of each Go fixture's build after M7 fix round 1, Go part A (task 636,
- * 2026-12-04), per fixture in its codes' order, each code's messages sorted. A round that changes a
+ * The exact refusal messages of each Go fixture's build after M7 fix round 1, Go part B (task 636,
+ * 2026-12-05), per fixture in its codes' order, each code's messages sorted. A round that changes a
  * fixture's refusals updates its list here, beside its counts in `go-parity-expectations.ts`.
  *
  * @remarks
@@ -78,7 +78,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write model BetaMessage: property content yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessage: property context_management yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessageBatch: declared outside a written top-level resource yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model BetaMessageBatch: property request_counts yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessageBatchIndividualResponse: declared outside a written top-level resource yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessageBatchIndividualResponse: property result yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessageDeltaUsage: declared outside a written top-level resource yet (F23 (M5)), so go is not built.',
@@ -141,7 +140,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write model JSONOutputFormat: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model Message: property content yet (F23 (M5)), so go is not built.',
       'The go target cannot write model MessageBatch: declared outside a written top-level resource yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model MessageBatch: property request_counts yet (F23 (M5)), so go is not built.',
       'The go target cannot write model MessageBatchIndividualResponse: declared outside a written top-level resource yet (F23 (M5)), so go is not built.',
       'The go target cannot write model MessageBatchIndividualResponse: property result yet (F23 (M5)), so go is not built.',
       'The go target cannot write model MessageDeltaEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
@@ -163,12 +161,9 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
     [
       'The go target cannot write method health.check: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method instances.create: body parameter credentials yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method instances.create: body parameter gpu yet (F23 (M5)), so go is not built.',
       'The go target cannot write method instances.create: body parameter network yet (F23 (M5)), so go is not built.',
       'The go target cannot write method volumes.create_from_archive: a named whole body yet (F23 (M5)), so go is not built.',
       'The go target cannot write method volumes.create_from_archive: body parameter body yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model Instance: property gpu yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model Instance: property network yet (F23 (M5)), so go is not built.',
       'The go target cannot write resource instances: sub-resources yet (F23 (M5)), so go is not built.',
     ],
   ],
