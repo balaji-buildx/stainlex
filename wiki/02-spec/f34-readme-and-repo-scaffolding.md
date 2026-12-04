@@ -280,3 +280,7 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 **2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
 
 - `readme.example_types`: NO SOURCE for the rendering (R5 §6). No README shows a section built from a configured model (OA-GO, CF-GO and LI-GO use canned placeholder names). The key stays `Config/NotYetHonoured`. Owner: phase 3.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1).** A `pagination` slot on an SDK with no paginated method is a
+`Config/KeyNotApplicable` Warning now, not an Error, and the README leaves the section out, as OneBusAway's README does
+under such a config ([F4](f04-diagnostics.md), dated note).

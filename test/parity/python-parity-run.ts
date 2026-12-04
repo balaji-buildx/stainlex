@@ -13,6 +13,8 @@ import {
   repositoryRoot,
 } from './parity-run-support.js';
 import { installPython } from '../../packages/targets/python/test/python-process.js';
+import { requireSeeded } from '../../tools/lib/seed-cache.mjs';
+import { planPyrightSeed, seedCommand } from '../../tools/seed-pyright.mjs';
 
 /** The scratch directory the builds, the venv and the baseline repositories are made in (git-ignored). */
 const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-python');
@@ -21,9 +23,13 @@ const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-python');
 let pythonVenv: Promise<string> | null = null;
 
 /**
- * Resolves each toolchain as production does, except Python, which is the seeded venv: the runner's
- * checks and suites need the baselines' test dependencies, which only the offline wheelhouse holds.
- * No SDK is installed into it, so each tree's own package is what the import guard finds.
+ * Resolves each toolchain as production does, except two seeded ones:
+ * - Python is the seeded venv: the runner's checks and suites need the baselines' test
+ *   dependencies, which only the offline wheelhouse holds. No SDK is installed into it, so each
+ *   tree's own package is what the import guard finds;
+ * - pyright, which check 1's compile step runs (`ToolchainKind.pyright`), is the seeded npm pyright
+ *   in `.cache/pyright/`. An unseeded cache fails the run with the seed command named, an
+ *   environment error no recorded verdict matches.
  */
 class SeededPythonToolchain implements IToolchain {
   /** Production's resolution, for every other toolchain. */
@@ -35,13 +41,27 @@ class SeededPythonToolchain implements IToolchain {
   constructor(private readonly pythonExecutable: string) {}
 
   resolve(kind: ToolchainKind): string {
-    return kind === ToolchainKind.python
-      ? this.pythonExecutable
+    if (kind === ToolchainKind.python) {
+      return this.pythonExecutable;
+    }
+    return kind === ToolchainKind.pyright
+      ? this.resolveSeededPyright()
       : this.toolchainService.resolve(kind);
   }
 
   resolveModulesDirectory(): string | null {
     return this.toolchainService.resolveModulesDirectory();
+  }
+
+  /**
+   * The seeded pyright's entry point, a Node script the compile check runs on Node.
+   *
+   * @throws Error naming `pnpm seed:pyright` when `.cache/pyright/` is not seeded for the pin list.
+   */
+  private resolveSeededPyright(): string {
+    const { cacheDirectory, cacheKey, entryPath } = planPyrightSeed(repositoryRoot);
+    requireSeeded(cacheDirectory, cacheKey, seedCommand);
+    return entryPath;
   }
 }
 

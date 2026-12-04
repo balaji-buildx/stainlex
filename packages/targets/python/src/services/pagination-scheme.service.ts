@@ -73,11 +73,15 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
  *   field has no observed page, since H reads the page from the response, never the request.
  *
+ * A request field with no purpose (A's `limit`) is a plain parameter of each paginated method: no
+ * page reads or sends it (`A pagination.py:13-47@40155da`, whose pages send only `after_id` and
+ * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
+ *
  * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, P and H show none);
  * a `page_number` scheme without its current page or total page count field;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
- * field read from a header or nested; a response that is itself the item array; and a field with a
- * purpose no observed page has.
+ * field read from a header or nested; a response that is itself the item array; a response field of
+ * no purpose; and a field with a purpose no observed page has.
  */
 export class PaginationSchemeService {
   /**
@@ -141,7 +145,11 @@ export class PaginationSchemeService {
       throw this.toRefusal(scheme, 'a description, which no observed page carries');
     }
     this.assertProperties(scheme, scheme.responseProperties, purposes.response, 'response');
-    this.assertProperties(scheme, scheme.requestProperties, purposes.request, 'request');
+    // A request field of no purpose is a plain parameter of the method, never read by the page.
+    const purposedRequest = scheme.requestProperties.filter(
+      ({ paginationPurpose }) => paginationPurpose !== null,
+    );
+    this.assertProperties(scheme, purposedRequest, purposes.request, 'request');
     return purposes;
   }
 

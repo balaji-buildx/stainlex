@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   isPositionalArgument,
   type ISdkModel,
+  ParameterLocation,
   ResponseKind,
   sharedResourceName,
   type TypeReference,
@@ -10,7 +11,11 @@ import {
 import { type IApiMdMethodOwner, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiMdImportLineLimit } from '../constants/api-md-import.constant.js';
-import { findResponseClassName } from '../constants/method-responses.constant.js';
+import type { IApiMdClassSource } from '../interfaces/i-api-md-class-source.js';
+import {
+  findPageItemClassName,
+  findResponseClassName,
+} from '../constants/method-responses.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
@@ -125,10 +130,13 @@ export class PythonApiMdLineService {
    * @returns the line.
    */
   renderMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    const positional = this.pythonLayoutService
-      .listWrittenParameters(method)
-      .filter(isPositionalArgument)
+    const parameters = this.pythonLayoutService.listWrittenParameters(method);
+    const positional = parameters.filter(isPositionalArgument).map(({ name }) => name);
+    // A keyword path parameter follows a bare `*` (`A api.md:581,583@40155da`).
+    const pathKeywords = parameters
+      .filter(({ isPositional, location }) => !isPositional && location === ParameterLocation.path)
       .map(({ name }) => name);
+    const keywordMarker = pathKeywords.length === 0 ? [] : ['\\*'];
     const paramsTypeName = this.pythonLayoutService.findParamsTypeName(
       method,
       this.pythonLayoutService.mapWrittenModels(model),
@@ -148,7 +156,7 @@ export class PythonApiMdLineService {
           ];
     const name = this.pythonNamingService.toMemberName(method.name);
     const returnType = this.renderReturnType(method, model, owner.filePath);
-    return `- <code title="${method.httpMethod} ${method.path}">${owner.clientPath}.<a href="./${owner.filePath}">${name}</a>(${[...positional, ...paramsLink].join(', ')}) -> ${returnType}</code>`;
+    return `- <code title="${method.httpMethod} ${method.path}">${owner.clientPath}.<a href="./${owner.filePath}">${name}</a>(${[...positional, ...keywordMarker, ...pathKeywords, ...paramsLink].join(', ')}) -> ${returnType}</code>`;
   }
 
   /**
@@ -191,21 +199,43 @@ export class PythonApiMdLineService {
    * @param filePath - the method's resource file, whose `types/` package holds a response class.
    * @returns the return type, as the HTML of the line.
    */
+  /**
+   * Links a class of the method's own `types/` module, an inline object's or an inline page
+   * item's: the link holds the whole return type, as A links `SyncPageCursor[SkillListResponse]` to
+   * `skill_list_response.py` (`A api.md:562@40155da`).
+   *
+   * @param className - the class.
+   * @param source - the SDK model, and the method's resource file, whose `types/` package holds it.
+   * @param text - the link's text: the class, or the page of it.
+   * @returns the link, as HTML.
+   */
+  private renderClassLink(className: string, source: IApiMdClassSource, text: string): string {
+    const { model, filePath } = source;
+    const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
+      this.requireTypesDirectory(filePath, model),
+      className,
+      model.casing,
+    );
+    const classPath = this.pythonLayoutService.toModuleFilePath(model, modulePath);
+    return `<a href="./${classPath}">${text}</a>`;
+  }
+
   private renderReturnType(method: IMethodModel, model: ISdkModel, filePath: string): string {
+    const itemClassName = findPageItemClassName(method);
     if (method.pagination !== null) {
       const { itemType, schemeName } = method.pagination;
       const pageClass = `Sync${this.pythonNamingService.toTypeName(schemeName, model.casing)}`;
-      return this.renderModelLink(itemType, model, (name) => `${pageClass}[${name}]`);
+      return itemClassName === null
+        ? this.renderModelLink(itemType, model, (name) => `${pageClass}[${name}]`)
+        : this.renderClassLink(
+            itemClassName,
+            { model, filePath },
+            `${pageClass}[${itemClassName}]`,
+          );
     }
     const className = findResponseClassName(method);
     if (className !== null) {
-      const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
-        this.requireTypesDirectory(filePath, model),
-        className,
-        model.casing,
-      );
-      const classPath = this.pythonLayoutService.toModuleFilePath(model, modulePath);
-      return `<a href="./${classPath}">${className}</a>`;
+      return this.renderClassLink(className, { model, filePath }, className);
     }
     return (
       bodyResponseNames.get(method.responseKind) ??

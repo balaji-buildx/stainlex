@@ -34,6 +34,7 @@ function toParts(description: string | null): IResourceMethodParts {
     isAsync: false,
     verb: '_get',
     pathArgumentNames: [],
+    pathTemplateNames: [],
     path: { text: '"/things"', imports: [] },
     keywordArguments: [],
     headerArguments: [],

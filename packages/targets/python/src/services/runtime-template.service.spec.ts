@@ -71,6 +71,19 @@ describe('RuntimeTemplateService', () => {
     expect(files.map(({ content }) => content).join('\n')).not.toContain('@stainlex-slot');
   });
 
+  it("lumaai-python-6360134a: types an error's body `object | None`, as every pinned SDK does (parity round 1, M7; O _exceptions.py:29,40,63@b90fe1f)", async () => {
+    const { bannered } = await new RuntimeFilesService().readTemplateFiles('acme', 'Acme');
+    const exceptions = requireContent(bannered, '_exceptions.py');
+
+    expect(exceptions).toContain('    body: object | None\n');
+    expect(exceptions).toContain(
+      'def __init__(self, message: str, request: httpx.Request, *, body: object | None) -> None:',
+    );
+    expect(exceptions).toContain(
+      'def __init__(self, message: str, *, response: httpx.Response, body: object | None) -> None:',
+    );
+  });
+
   it('keeps the JSON Lines import and branch when a JSON Lines method is written', () => {
     const response = requireContent(
       service.fillTemplates(slotted, defaultHandlers, true),

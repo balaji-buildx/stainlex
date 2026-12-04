@@ -144,13 +144,8 @@ describe('M7 parity proof: Python (task 634)', () => {
       `python: ${input.fixtureId}`,
       async () => {
         const expectation = requireExpectation(pythonParityExpectations, input.fixtureId);
-        const run = new PreviewParityRun(input, pythonParityTarget);
-        if (expectation.runBlockedBy !== null) {
-          await expect(run.run()).rejects.toThrow(expectation.runBlockedBy);
-          return;
-        }
 
-        const outcome = await run.run();
+        const outcome = await new PreviewParityRun(input, pythonParityTarget).run();
 
         expectRecordedVerdict(outcome, expectation);
       },

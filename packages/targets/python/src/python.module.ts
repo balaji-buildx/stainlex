@@ -236,6 +236,7 @@ function createResourceMethodPartsService(parts: ITypesFileParts): ResourceMetho
     resourcePagePartsService: new ResourcePagePartsService(
       pythonAnnotationService,
       pythonNamingService,
+      pythonLayoutService,
     ),
   });
 }

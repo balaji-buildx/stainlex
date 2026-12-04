@@ -28,9 +28,9 @@ class __CLIENT__Error(Exception):
 class APIError(__CLIENT__Error):
     message: str
     request: httpx.Request
-    body: object
+    body: object | None
 
-    def __init__(self, message: str, request: httpx.Request, *, body: object) -> None:
+    def __init__(self, message: str, request: httpx.Request, *, body: object | None) -> None:
         super().__init__(message)
         self.message = message
         self.request = request
@@ -52,7 +52,7 @@ class APIStatusError(APIError):
     status_code: int
     request_id: str | None
 
-    def __init__(self, message: str, *, response: httpx.Response, body: object) -> None:
+    def __init__(self, message: str, *, response: httpx.Response, body: object | None) -> None:
         super().__init__(message, response.request, body=body)
         self.response = response
         self.status_code = response.status_code

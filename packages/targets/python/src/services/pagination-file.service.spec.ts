@@ -190,6 +190,26 @@ describe('PaginationFileService', () => {
     },
   );
 
+  it('anthropic-sdk-python-0.90.0: writes a request field of no purpose, such as limit, into no page, as A does (parity round 1, M7; A pagination.py:13-47@40155da)', async () => {
+    const cursorPage = requireScheme(model, 'cursor_page');
+    const [nextParam] = cursorPage.requestProperties;
+    if (nextParam === undefined) {
+      throw new Error('cursor_page has a request field');
+    }
+    const limit = { ...nextParam, name: 'limit', wireName: 'limit', paginationPurpose: null };
+    const withLimit = {
+      ...cursorPage,
+      requestProperties: [limit, ...cursorPage.requestProperties],
+    };
+    const source = await formatPythonSource(
+      paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [withLimit] }, 'acme'),
+      ) ?? { path: '', content: '' },
+    );
+
+    expect(source).toBe(await writeSchemes('cursor_page'));
+  });
+
   it('refuses a description, which no observed page carries', () => {
     const described = { ...requireScheme(model, 'cursor_page'), description: 'Accounts.' };
 

@@ -252,7 +252,9 @@ export class PythonLayoutService {
    * params fields and every one is a header list the method merges into `extra_headers` itself
    * (`isJoinedHeaderList`). A writes no params module then (no `model_retrieve_params.py` or
    * `file_download_params.py` beside `A types/model_list_params.py@40155da`; `A api.md:244,541`
-   * link none; task 478 review I1).
+   * link none; task 478 review I1). A keyword path parameter counts with them: A writes no params
+   * module for `retrieve(version, *, skill_id, betas)` (`A types/beta/skills/@40155da` has none;
+   * `A api.md:581`; M7 parity round 1).
    *
    * @param method - a method.
    * @param modelsByName - the written models, which a header list's item is looked up in.
@@ -265,9 +267,9 @@ export class PythonLayoutService {
     const fields = method.parameters.filter(
       (parameter) => isParamsField(parameter) && !parameter.excludedTargets.includes(pythonTarget),
     );
-    const isHeadersOnly =
-      fields.length > 0 && fields.every((field) => isJoinedHeaderList(field, modelsByName));
-    return isHeadersOnly ? null : method.paramsTypeName;
+    const isUnsent = (field: IParameterModel): boolean =>
+      isJoinedHeaderList(field, modelsByName) || field.location === ParameterLocation.path;
+    return fields.length > 0 && fields.every(isUnsent) ? null : method.paramsTypeName;
   }
 
   /**

@@ -128,7 +128,7 @@ function cardsConfig(slots: readonly string[], pagination: readonly string[] = [
 }
 
 describe('README example fit: the pagination slot (F34, P1)', () => {
-  it('a pagination slot on an SDK with no paginated method is Config/KeyNotApplicable at the slot', async () => {
+  it('onebusaway-python-1.31.0: a pagination slot on an SDK with no paginated method is a Config/KeyNotApplicable Warning at the slot, as O builds it with no pagination section (parity round 1, M7; O stainless.yml:247-250 with every method `paginated: false`, O README.md@b90fe1f)', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       cardsSpec,
       cardsConfig([
@@ -138,7 +138,7 @@ describe('README example fit: the pagination slot (F34, P1)', () => {
     );
 
     expect(diagnostics.find(({ code }) => code === 'Config/KeyNotApplicable')).toMatchObject({
-      severity: DiagnosticSeverity.error,
+      severity: DiagnosticSeverity.warning,
       location: { spec: null, config: { keyPath: 'readme.example_requests.pagination' } },
     });
   });
