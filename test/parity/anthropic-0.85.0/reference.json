@@ -14,12 +14,18 @@
       "^scripts/",
       "^tsconfig[^/]*[.]json$",
       "^tsc-multi[.]json$",
-      "^[.]github/workflows/ci[.]yml$"
+      "^[.]github/workflows/ci[.]yml$",
+      "^yarn[.]lock$",
+      "^jest[.]config[.]ts$"
     ],
     "files": [
       {
         "path": ".github/workflows/ci.yml",
         "sha256": "b23044cdb8d762e865748160142798d373ac17295e459179c2941a797d303796"
+      },
+      {
+        "path": "jest.config.ts",
+        "sha256": "1c456d968a99819d29a287bb5669d8a59b937f5bf8b7d8f86fd39cfc630ff690"
       },
       {
         "path": "scripts/bootstrap",
@@ -288,6 +294,10 @@
       {
         "path": "tsconfig.json",
         "sha256": "ee3eab1b7ec2597ca37bc44f4aa11160bfc6241ceea97adcdb3319672c6b622d"
+      },
+      {
+        "path": "yarn.lock",
+        "sha256": "07780ab22b3e4676253c00bedec1d7e7ec59f79b2a428614ddd913ad7c40cb66"
       }
     ]
   }

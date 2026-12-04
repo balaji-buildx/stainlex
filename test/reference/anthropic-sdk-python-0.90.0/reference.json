@@ -21,7 +21,9 @@
       "^CHANGELOG[.]md$",
       "^noxfile[.]py$",
       "^Brewfile$",
-      "^[.]python-version$"
+      "^[.]python-version$",
+      "^requirements-dev[.]lock$",
+      "^uv[.]lock$"
     ],
     "files": [
       {
@@ -83,6 +85,10 @@
       {
         "path": "release-please-config.json",
         "sha256": "72bdaa5dca206bf67821bb88c50877d3871d1934726dfa96f03086a4f5acc62b"
+      },
+      {
+        "path": "requirements-dev.lock",
+        "sha256": "983dfa9c67f7791cbeb8d9fe0ca8fee77a73be8db6684fcbf4728113cb9b3904"
       },
       {
         "path": "scripts/bootstrap",
@@ -2655,6 +2661,10 @@
       {
         "path": "tests/utils.py",
         "sha256": "409db7e2d7f8adb1b3b593b39334e3323bc457f6e535c0dd3ba0bc8ae0748203"
+      },
+      {
+        "path": "uv.lock",
+        "sha256": "506c9d50b03d639e139c161f3961b4f091abbfdaf72a8c5d6c26f60eaade5358"
       }
     ]
   }

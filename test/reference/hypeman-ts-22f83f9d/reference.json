@@ -20,7 +20,9 @@
       "^bin/(check-release-environment|publish-[a-z]+)$",
       "^[.]release-please-manifest[.]json$",
       "^release-please-config[.]json$",
-      "^CHANGELOG[.]md$"
+      "^CHANGELOG[.]md$",
+      "^pnpm-lock[.]yaml$",
+      "^jest[.]config[.]ts$"
     ],
     "files": [
       {
@@ -60,8 +62,16 @@
         "sha256": "dd95fd13c90457641e8fe5d2627c470d1c033965196ffdd123d63137b0d042f7"
       },
       {
+        "path": "jest.config.ts",
+        "sha256": "fad6bfbc5eeac6157f1efa1569c13a16a23efc0bb60f3cfd6e69569dd9d6f6b3"
+      },
+      {
         "path": "package.json",
         "sha256": "47a7dbabdd42992bcd1d1d659cd22bca00d165f2c8e79c0aa4ba0c8d24e5d52c"
+      },
+      {
+        "path": "pnpm-lock.yaml",
+        "sha256": "2cde151efc7029a711e326332d332c5b04fcbf31ce8e6a6abf1a0a44b3ef9e96"
       },
       {
         "path": "release-please-config.json",
