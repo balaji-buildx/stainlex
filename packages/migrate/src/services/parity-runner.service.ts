@@ -6,12 +6,11 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { RevisionNotFoundException } from '@stainlex/repo';
 import {
   describeSurfaceChange,
-  type IScratchConfigBuilder,
+  type IBaselineCheckRequest,
   type IScratchFile,
   type ISurfaceReader,
   readBaselineTestFiles,
 } from '@stainlex/surface';
-import type { IToolCommand } from '@stainlex/writer-kit';
 
 import { parityCheckNumbers } from '../constants/adoption-drift.constant.js';
 import {
@@ -43,7 +42,7 @@ import {
 } from './parity-comparison.js';
 import { compareSuiteRecordings } from './parity-suite-outcome.js';
 import { runInSuiteTree } from './parity-suite-tree.js';
-import { resolveTreeEnvironment } from './parity-tree-environment.js';
+import { resolveTreeEnvironment, toCheckScopeResolver } from './parity-tree-environment.js';
 
 /** The three checks, in order. */
 const allChecks: readonly ParityCheckKind[] = [
@@ -290,7 +289,11 @@ export class ParityRunnerService implements IParityCheck {
         checkedFiles,
       };
     }
-    const compileDifferences = await this.compileTests(request, reader, suite.checkCommands, null);
+    const compileDifferences = await this.compileTests(request, reader, {
+      checkCommands: suite.checkCommands,
+      buildConfigFiles: null,
+      commandScope: toCheckScopeResolver(this.parts, suite),
+    });
     if (compileDifferences.length > 0) {
       return { ...toCompileFailedComparison(compileDifferences), checkedFiles };
     }
@@ -312,12 +315,10 @@ export class ParityRunnerService implements IParityCheck {
     reader: ISurfaceReader,
     writerCheck: IParityWriterCheck,
   ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
-    const differences = await this.compileTests(
-      request,
-      reader,
-      writerCheck.checkCommands,
-      writerCheck.buildConfigFiles,
-    );
+    const differences = await this.compileTests(request, reader, {
+      checkCommands: writerCheck.checkCommands,
+      buildConfigFiles: writerCheck.buildConfigFiles,
+    });
     return differences.length > 0
       ? toCompileFailedComparison(differences)
       : toCompiledOnlyComparison(request.target);
@@ -328,23 +329,22 @@ export class ParityRunnerService implements IParityCheck {
    *
    * @param request - the target and both trees.
    * @param reader - the target's reader.
-   * @param checkCommands - the target's compile commands: its suite's, or its writer's lint step.
-   * @param buildConfigFiles - the writer's check-only configs for a target with no suite, else `null`.
+   * @param plan - the target's compile commands (its suite's, or its writer's lint step), the
+   *   writer's check-only configs for a target with no suite (else `null`), and, for Python, what
+   *   points each tree's check at its own SDK and the venv's interpreter.
    * @returns one difference per failing test, or per failed command naming none.
    */
   private async compileTests(
     request: IParityCheckRequest,
     reader: ISurfaceReader,
-    checkCommands: readonly IToolCommand[],
-    buildConfigFiles: IScratchConfigBuilder | null,
+    plan: Pick<IBaselineCheckRequest, 'checkCommands' | 'buildConfigFiles' | 'commandScope'>,
   ): Promise<IParityDifference[]> {
     const outcome = await this.parts.baselineCompileCheckService.checkDirectory(
       {
         target: request.target,
         reader,
         newOutputDirectory: request.headDirectory,
-        buildConfigFiles,
-        checkCommands,
+        ...plan,
       },
       request.baselineDirectory,
       this.parts.createCollector(),

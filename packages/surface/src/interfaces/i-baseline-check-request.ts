@@ -1,6 +1,7 @@
 import type { IToolCommand } from '@stainlex/writer-kit';
 
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import type { IBaselineCommandScopeResolver } from './i-baseline-command-scope-resolver.js';
 import type { IScratchConfigBuilder } from './i-scratch-config-builder.js';
 
 /**
@@ -22,4 +23,10 @@ export interface IBaselineCheckRequest {
   readonly buildConfigFiles: IScratchConfigBuilder | null;
   /** The target's type-check commands (F20), run in order over the new output with the tests laid over it. */
   readonly checkCommands: readonly IToolCommand[];
+  /**
+   * Points the commands at the scratch tree's own SDK and interpreter (Python's pyright needs the
+   * tree's import root and the seeded venv's interpreter, not the `python` on `PATH`); omitted, the
+   * commands run as declared.
+   */
+  readonly commandScope?: IBaselineCommandScopeResolver;
 }

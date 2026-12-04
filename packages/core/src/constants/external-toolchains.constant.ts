@@ -51,7 +51,7 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     executableNames: ['pyright'],
     environmentVariable: 'STAINLEX_TOOLCHAIN_PYRIGHT',
     installHint:
-      'Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
+      'Install pyright 1.1.399 from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
   },
 };
 

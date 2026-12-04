@@ -15,6 +15,7 @@ import { scratchSeedExclusions } from '../constants/scratch-seed.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
 import type { IBaselineCheckRequest } from '../interfaces/i-baseline-check-request.js';
+import type { IBaselineCommandScope } from '../interfaces/i-baseline-command-scope.js';
 import type { IBaselineCompileOutcome } from '../interfaces/i-baseline-compile-outcome.js';
 import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-request.js';
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
@@ -29,6 +30,9 @@ import {
   toScratchRelativePath,
 } from './baseline-test-files.js';
 import { compareOrdinal } from './surface-type-text.js';
+
+/** What a scratch tree adds to its commands when the request names no scope. */
+const noCommandScope: IBaselineCommandScope = { extraArgs: [], environment: {} };
 
 /** How much of a failed command's output a no-test-to-blame failure keeps, from the end. */
 const outputTailChars = 2_000;
@@ -172,6 +176,7 @@ export class BaselineCompileCheckService {
       files,
       buildConfigFiles: request.buildConfigFiles,
       commands: request.checkCommands,
+      commandScope: request.commandScope,
     });
     const failures = this.listFailures(request, run, new Set(checkedFiles));
     for (const failure of failures) {
@@ -211,7 +216,8 @@ export class BaselineCompileCheckService {
       const configFiles = request.buildConfigFiles?.(scratchDirectory, configDirectory) ?? [];
       await writeScratchFiles(configDirectory, configFiles);
       const commandDirectory = configFiles.length === 0 ? scratchDirectory : configDirectory;
-      const outcomes = await this.runCommands(request.commands, commandDirectory);
+      const scope = (await request.commandScope?.(scratchDirectory)) ?? noCommandScope;
+      const outcomes = await this.runCommands(request.commands, commandDirectory, scope);
       return { scratchDirectory, commandDirectory, outcomes };
     } finally {
       await rm(scratchDirectory, { recursive: true, force: true });
@@ -224,6 +230,7 @@ export class BaselineCompileCheckService {
    *
    * @param commands - the commands.
    * @param directory - where they run.
+   * @param scope - the arguments and variables the scratch tree adds to each.
    * @returns one outcome per command.
    * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
    * @throws BaselineCheckUnavailableException when a package bin is not installed.
@@ -231,6 +238,7 @@ export class BaselineCompileCheckService {
   private async runCommands(
     commands: readonly IToolCommand[],
     directory: string,
+    scope: IBaselineCommandScope,
   ): Promise<IChildProcessOutcome[]> {
     const outcomes: IChildProcessOutcome[] = [];
     for (const command of commands) {
@@ -238,9 +246,9 @@ export class BaselineCompileCheckService {
       outcomes.push(
         await this.runner.run({
           command: invocation.executable,
-          args: invocation.args,
+          args: [...invocation.args, ...scope.extraArgs],
           cwd: directory,
-          environment: {},
+          environment: scope.environment,
           timeoutMs: this.limits.timeoutMs,
           outputLimitChars: this.limits.outputLimitChars,
           isEnvironmentIsolated: false,

@@ -1,6 +1,7 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join, relative } from 'node:path';
 
+import type { IBaselineCommandScope, IBaselineCommandScopeResolver } from '@stainlex/surface';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
 import {
@@ -153,6 +154,59 @@ async function guardPythonImports(
 }
 
 /**
+ * Puts a tree's import root ahead of the caller's own `PYTHONPATH`.
+ *
+ * @param importRoot - the tree's import root.
+ * @param inherited - the caller's `PYTHONPATH`, or `null` when it has none.
+ * @returns the `PYTHONPATH` value.
+ */
+function toPythonPath(importRoot: string, inherited: string | null): string {
+  return inherited === null || inherited === ''
+    ? importRoot
+    : `${importRoot}${delimiter}${inherited}`;
+}
+
+/**
+ * Gives a tree's own arguments and variables for the baseline compile check, so pyright reads that
+ * tree's SDK from its import root (`src` for a src layout, else the tree itself, as the suite run
+ * finds it) and the seeded venv's dependencies through its interpreter, not the `python` on `PATH`.
+ *
+ * @param parts - the toolchain, which names the venv's interpreter, and the caller's own
+ *   `PYTHONPATH`.
+ * @param directory - the tree the check runs in.
+ * @returns pyright's `--pythonpath <interpreter>` and the tree's `PYTHONPATH`.
+ */
+async function resolveCheckScope(
+  parts: Pick<IsolationParts, 'toolchain' | 'inheritedPythonPath'>,
+  directory: string,
+): Promise<IBaselineCommandScope> {
+  const root = await findPythonImportRoot(directory);
+  return {
+    extraArgs: ['--pythonpath', parts.toolchain.resolve(ToolchainKind.python)],
+    environment: {
+      [pythonPathVariable]: toPythonPath(root?.importRoot ?? directory, parts.inheritedPythonPath),
+    },
+  };
+}
+
+/**
+ * Gives a suite's compile check what points each tree's check at its own SDK: pytest's Python target
+ * needs it (see {@link resolveCheckScope}); `go vet` builds the module it is in and needs none.
+ *
+ * @param parts - the toolchain and the caller's own `PYTHONPATH`.
+ * @param suite - the target's suite.
+ * @returns the resolver, or `undefined` for a target whose check needs none.
+ */
+export function toCheckScopeResolver(
+  parts: Pick<IsolationParts, 'toolchain' | 'inheritedPythonPath'>,
+  suite: IParitySuite,
+): IBaselineCommandScopeResolver | undefined {
+  return suite.testRunner === ParityTestRunner.pytest
+    ? (tree): Promise<IBaselineCommandScope> => resolveCheckScope(parts, tree)
+    : undefined;
+}
+
+/**
  * Gives a tree's own variables for its suite run, so the suite exercises that tree's SDK and no
  * other: for pytest, `PYTHONPATH` with the tree's import root first, checked by an import guard;
  * for `go test`, none, since a Go module's tests build the module they are in.
@@ -181,10 +235,9 @@ export async function resolveTreeEnvironment(
       evidence: directory,
     };
   }
-  const inherited = parts.inheritedPythonPath ?? '';
-  const pythonPath =
-    inherited === '' ? root.importRoot : `${root.importRoot}${delimiter}${inherited}`;
-  const environment = { [pythonPathVariable]: pythonPath };
+  const environment = {
+    [pythonPathVariable]: toPythonPath(root.importRoot, parts.inheritedPythonPath),
+  };
   const verdict = await guardPythonImports(parts, directory, root, {
     ...suite.environment,
     ...environment,

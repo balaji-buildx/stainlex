@@ -35,10 +35,12 @@ export const goBaselineTests: IBaselineTestLayout = {
 
 /**
  * Python's check: pyright over the project, printing JSON that `parsePyrightCheckFailures` reads.
- * `command` is not read for a non-node toolchain; the arguments run on the `python` toolchain.
+ * It runs on the `pyright` toolchain, the pinned npm package the seed installs (`pnpm seed:pyright`),
+ * not on `python -m pyright`, so one seed covers every pyright run. `command` is not read for a
+ * non-node toolchain.
  */
 export const pythonBaselineCheckCommands: readonly IToolCommand[] = [
-  { command: 'pyright', toolchain: ToolchainKind.python, args: ['-m', 'pyright', '--outputjson'] },
+  { command: 'pyright', toolchain: ToolchainKind.pyright, args: ['--outputjson'] },
 ];
 
 /**

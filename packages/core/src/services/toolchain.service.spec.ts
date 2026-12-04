@@ -94,7 +94,7 @@ describe('ToolchainService', () => {
 
   it('names pyright, its variable and where to get it when it is missing (M5 task 427)', () => {
     expect(() => toolchainService.resolve(ToolchainKind.pyright)).toThrow(
-      'pyright was not found. Set STAINLEX_TOOLCHAIN_PYRIGHT to its executable or put it on PATH. Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
+      'pyright was not found. Set STAINLEX_TOOLCHAIN_PYRIGHT to its executable or put it on PATH. Install pyright 1.1.399 from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
     );
   });
 
