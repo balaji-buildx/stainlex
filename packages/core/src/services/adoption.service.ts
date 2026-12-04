@@ -51,7 +51,8 @@ export class AdoptionService {
    *   check; every other read and every write happens in the clone.
    * - The clone is kept only when T1 was written into it: it is the run's output, with the
    *   adoption record once step 5 committed G1 (`--resume`, `--rollback`). A run that
-   *   stops earlier, or throws, deletes it, so a rerun is never refused for a clone holding nothing.
+   *   stops earlier, or throws before the adoption is recorded, deletes it, so a rerun is never
+   *   refused for a clone holding nothing.
    * - Precondition 4's refusal (a dirty tree, an integrated branch behind or diverged from the
    *   mirror) is returned on `run.preconditions.refusal`, not thrown, so the caller reports every
    *   finding first and then throws it (exit 2). Nothing is regenerated then.
@@ -73,9 +74,19 @@ export class AdoptionService {
       }
       return outcome;
     } catch (error) {
+      // A recorded adoption may already be on the remote: its clone and record are what
+      // `--resume` and `--rollback` act on, so they are kept (task 626 note, item 5).
+      const isRecorded = await adoptionWorkspaceService
+        .reopenScratchClone(request.repositoryPath, request.startDirectory)
+        .then(
+          () => true,
+          () => false,
+        );
       // The run's own failure is what the user must see; a clone a failed delete leaves behind is
       // named, with the delete hint, by the next run's refusal.
-      await adoptionWorkspaceService.rollback(workspace).catch(() => undefined);
+      if (!isRecorded) {
+        await adoptionWorkspaceService.rollback(workspace).catch(() => undefined);
+      }
       throw error;
     }
   }
