@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -108,9 +108,10 @@ export function installBaselineToolchain(fixtureId: string, directory: string): 
 
 /**
  * The baseline's own test toolchain for the parity runner's TypeScript suite: each tree gets a new
- * scratch directory with the toolchain installed offline, then the tree's own files laid in (its
- * `package.json`, `src/`, `jest.config.ts` and tsconfigs over the pruned install manifest), so jest
- * runs the tree's SDK on the baseline's pinned packages.
+ * scratch directory with the toolchain installed offline, then the tree laid in. The runner hands it
+ * the baseline's tree and the new SDK's suite tree, which already carries the baseline's tests, its
+ * `jest.config.*` and the other files under `tests/` (`IParitySuite.baselineSuiteFiles`), so both
+ * trees run the baseline's suite on the baseline's pinned packages, each against its own SDK.
  */
 export class BaselineTestToolchain implements IParityTestToolchain {
   /**
@@ -120,11 +121,16 @@ export class BaselineTestToolchain implements IParityTestToolchain {
 
   installTree(treeDirectory: string): Promise<string> {
     const directory = mkdtempSync(join(tmpdir(), 'stainlex-parity-ts-tree-'));
-    installBaselineToolchain(this.fixtureId, directory);
-    cpSync(treeDirectory, directory, {
-      recursive: true,
-      filter: (source) => !treeCopyExclusions.includes(basename(source)),
-    });
+    try {
+      installBaselineToolchain(this.fixtureId, directory);
+      cpSync(treeDirectory, directory, {
+        recursive: true,
+        filter: (source) => !treeCopyExclusions.includes(basename(source)),
+      });
+    } catch (error) {
+      rmSync(directory, { recursive: true, force: true });
+      throw error;
+    }
     return Promise.resolve(directory);
   }
 }

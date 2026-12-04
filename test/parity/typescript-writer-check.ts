@@ -158,7 +158,7 @@ function isCheckTsconfig(value: unknown): value is ICheckTsconfig {
  * @param baselineModules - the baseline toolchain's `node_modules`.
  * @returns the configs, the check tsconfig's paths extended.
  */
-function mapBaselinePackages(
+export function mapBaselinePackages(
   files: readonly IScratchFile[],
   sdkPath: string,
   baselineModules: string,

@@ -1,3 +1,5 @@
+import type { IJestFileCount } from './i-jest-file-count.js';
+
 /**
  * What one jest run reports, read from its JSON report with every path made relative to the tree it
  * ran in, so nothing in it names a scratch directory or a timing (P3).
@@ -11,4 +13,6 @@ export interface IJestRunReport {
   readonly totalTests: number;
   /** The tests skipped or left to do (`test.skip`, `test.todo`). */
   readonly skippedTests: number;
+  /** Each test file's test and skip counts, in the report's order. */
+  readonly fileCounts: readonly IJestFileCount[];
 }

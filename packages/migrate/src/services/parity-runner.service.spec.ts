@@ -218,6 +218,7 @@ const createPythonService = (processRunner: ScriptedPythonProcessRunner): Parity
           testRunner: ParityTestRunner.pytest,
           checkCommands: pythonBaselineCheckCommands,
           wireCommands: pythonWireCommands,
+          baselineSuiteFiles: [],
           environment: {},
         },
       ],

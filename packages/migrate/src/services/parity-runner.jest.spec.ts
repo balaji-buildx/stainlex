@@ -99,6 +99,47 @@ const toTree = (
   ...overrides,
 });
 
+/**
+ * A baseline test that reads a fixture beside it, as anthropic-sdk-typescript 0.85.0's tests read
+ * `tests/lib/fixtures/*.txt`: it fails when the fixture is missing or differs.
+ */
+const fixtureTest = `declare function require(name: string): {
+  readFileSync(path: string, encoding: string): string;
+};
+declare const __dirname: string;
+declare const test: (name: string, run: () => void) => void;
+
+const { readFileSync } = require('fs');
+
+test('reads its fixture', () => {
+  if (readFileSync(__dirname + '/fixtures/body.txt', 'utf8') !== '{}') {
+    throw new Error('the fixture is missing or differs');
+  }
+});
+`;
+
+/**
+ * A baseline test that skips `remove` when the SDK says it cannot remove, so a new SDK can make
+ * it skip a test the baseline ran.
+ */
+const removableTest = `import { Client, removable } from 'sdk';
+
+declare const process: { env: Record<string, string | undefined> };
+declare const test: ((name: string, run: () => Promise<void>) => void) & {
+  skip: (name: string, run: () => Promise<void>) => void;
+};
+
+const client = new Client(process.env['TEST_API_BASE_URL'] ?? 'http://127.0.0.1:4010');
+
+test('create', async () => {
+  await client.create();
+});
+
+(removable ? test : test.skip)('remove', async () => {
+  await client.remove();
+});
+`;
+
 describe('ParityRunnerService on a TypeScript jest suite', () => {
   let root = '';
 
@@ -232,6 +273,61 @@ describe('ParityRunnerService on a TypeScript jest suite', () => {
       const run = runFixture('missing', toTree(baselineClient, missing), toTree(baselineClient));
 
       await expect(run).rejects.toThrow(/jest on the baseline SDK.*tests\/missing\.test\.ts/s);
+    },
+    parityTestTimeoutMs,
+  );
+
+  it(
+    "runs the new SDK on the baseline's jest config and test fixtures, never its own",
+    async () => {
+      const baselineFiles = toTree(baselineClient, {
+        'tests/fixture.test.ts': fixtureTest,
+        'tests/fixtures/body.txt': '{}',
+      });
+      const headFiles = toTree(baselineClient, {
+        'jest.config.js': "module.exports = { preset: 'a-head-only-preset' };\n",
+        'tests/fixtures/body.txt': 'the head fixture',
+      });
+
+      const result = await runFixture('baseline-config', baselineFiles, headFiles);
+
+      expect(result.checks).toEqual([
+        { check: ParityCheckKind.compiledTests, status: ParityCheckStatus.passed, reason: null },
+        { check: ParityCheckKind.surface, status: ParityCheckStatus.passed, reason: null },
+        { check: ParityCheckKind.wire, status: ParityCheckStatus.passed, reason: null },
+      ]);
+      expect(result.differences).toEqual([]);
+    },
+    parityTestTimeoutMs,
+  );
+
+  it(
+    'reports a baseline test the new SDK skips, though its jest run exits 0',
+    async () => {
+      const removable = (value: boolean): string =>
+        `${baselineClient}\nexport const removable: boolean = ${String(value)};\n`;
+      const tests = { 'tests/client.test.ts': removableTest };
+
+      const result = await runFixture(
+        'skipped-on-head',
+        toTree(removable(true), tests),
+        toTree(removable(false), tests),
+      );
+
+      expect(result.checks[0]).toEqual({
+        check: ParityCheckKind.compiledTests,
+        status: ParityCheckStatus.failed,
+        reason: null,
+      });
+      expect(
+        result.differences.filter(({ check }) => check === ParityCheckKind.compiledTests),
+      ).toEqual([
+        {
+          check: ParityCheckKind.compiledTests,
+          subject: 'tests/client.test.ts',
+          detail: 'the new SDK skips 1 of its tests where the baseline skips 0',
+        },
+      ]);
     },
     parityTestTimeoutMs,
   );

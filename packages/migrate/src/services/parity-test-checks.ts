@@ -1,13 +1,15 @@
-import type { IBaselineCheckRequest, IScratchFile, ISurfaceReader } from '@stainlex/surface';
+import type { IScratchFile, ISurfaceReader } from '@stainlex/surface';
 
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
+import type { IParityCompilePlan } from '../interfaces/i-parity-compile-plan.js';
 import type { IParityDifference } from '../interfaces/i-parity-difference.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
+import type { IParityTestChecks } from '../interfaces/i-parity-test-checks.js';
 import type { IParityWriterCheck } from '../interfaces/i-parity-writer-check.js';
 import type { IWireRecordingTree } from '../interfaces/i-wire-recording-tree.js';
 import {
@@ -21,22 +23,13 @@ import { compareSuiteRecordings } from './parity-suite-outcome.js';
 import { runInInstalledTrees, runInSuiteTree } from './parity-suite-tree.js';
 import { resolveTreeEnvironment, toCheckScopeResolver } from './parity-tree-environment.js';
 
-/** Checks 1 and 3's outcomes and differences, before the checked files are added. */
-type ITestChecks = Omit<IParityComparison, 'checkedFiles'>;
-
-/** Check 1's compile commands, the writer's check-only configs, and Python's per-tree scope. */
-type ICompilePlan = Pick<
-  IBaselineCheckRequest,
-  'checkCommands' | 'buildConfigFiles' | 'commandScope'
->;
-
 /**
  * Builds checks 1 and 3 when neither runs.
  *
  * @param reason - why, ending without a full stop.
  * @returns both checks not run, no difference.
  */
-function toTestChecksNotRun(reason: string): ITestChecks {
+function toTestChecksNotRun(reason: string): IParityTestChecks {
   return {
     checks: [
       toNotRunOutcome(ParityCheckKind.compiledTests, reason),
@@ -60,7 +53,7 @@ function toCompilePlan(
   parts: IParityRunnerParts,
   suite: IParitySuite,
   writerCheck: IParityWriterCheck | null,
-): ICompilePlan | null {
+): IParityCompilePlan | null {
   if (suite.checkCommands !== null) {
     return {
       checkCommands: suite.checkCommands,
@@ -112,8 +105,15 @@ export async function compareTestChecks(
   if (suite.checkCommands === null && request.testToolchain === null) {
     return { ...toCompiledOnlyComparison(request.target), checkedFiles };
   }
-  const checks = await runInSuiteTree(request.headDirectory, reader.baselineTests, files, (tree) =>
-    runInTrees(parts, request, suite, tree),
+  const checks = await runInSuiteTree(
+    {
+      headDirectory: request.headDirectory,
+      baselineDirectory: request.baselineDirectory,
+      layout: reader.baselineTests,
+      testFiles: files,
+      suiteFilePatterns: suite.baselineSuiteFiles,
+    },
+    (tree) => runInTrees(parts, request, suite, tree),
   );
   return { ...checks, checkedFiles };
 }
@@ -133,7 +133,7 @@ async function compileTests(
   parts: IParityRunnerParts,
   request: IParityCheckRequest,
   reader: ISurfaceReader,
-  plan: ICompilePlan,
+  plan: IParityCompilePlan,
 ): Promise<IParityDifference[]> {
   const outcome = await parts.baselineCompileCheckService.checkDirectory(
     { target: request.target, reader, newOutputDirectory: request.headDirectory, ...plan },
@@ -167,7 +167,7 @@ async function runInTrees(
   request: IParityCheckRequest,
   suite: IParitySuite,
   headTree: string,
-): Promise<ITestChecks> {
+): Promise<IParityTestChecks> {
   const [baselineEnvironment, headEnvironment] = await Promise.all([
     resolveTreeEnvironment(parts, suite, request.baselineDirectory),
     resolveTreeEnvironment(parts, suite, headTree),
@@ -206,7 +206,7 @@ async function recordAndCompare(
   request: IParityCheckRequest,
   suite: IParitySuite,
   trees: readonly IWireRecordingTree[],
-): Promise<ITestChecks> {
+): Promise<IParityTestChecks> {
   const recordings = await parts.wireRecordingService.record({
     specPath: request.specPath,
     trees,

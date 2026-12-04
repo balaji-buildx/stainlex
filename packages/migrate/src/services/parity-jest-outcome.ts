@@ -7,6 +7,7 @@ import { jestReportFile } from '../constants/wire-recording.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IJestComparisonRequest } from '../interfaces/i-jest-comparison-request.js';
+import type { IJestFileCount } from '../interfaces/i-jest-file-count.js';
 import type { IJestReport } from '../interfaces/i-jest-report.js';
 import type { IJestRunReport } from '../interfaces/i-jest-run-report.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
@@ -20,6 +21,12 @@ import {
 
 /** What jest calls a failed test, and a test file that failed (jest 29.7.0's JSON report). */
 const jestFailedStatus = 'failed';
+
+/**
+ * jest's statuses for a test that did not run: skipped (`test.skip`, reported `pending`), left to do
+ * (`test.todo`), and the rest of jest 29.7.0's `Status` (`@jest/test-result` `AssertionResult`).
+ */
+const jestNotRunStatuses: readonly string[] = ['pending', 'todo', 'skipped', 'disabled'];
 
 /** What separates a test's `describe` titles and its own title in its id, as jest prints them. */
 const jestTitleSeparator = ' › ';
@@ -84,11 +91,17 @@ export async function readJestReport(directory: string): Promise<IJestRunReport 
       return status === jestFailedStatus && !hasFailedTest;
     })
     .map(({ name }) => toTestFile(roots, name));
+  const fileCounts = parsed.testResults.map(({ name, assertionResults }) => ({
+    file: toTestFile(roots, name),
+    tests: assertionResults.length,
+    skipped: assertionResults.filter(({ status }) => jestNotRunStatuses.includes(status)).length,
+  }));
   return {
     failingTests,
     brokenFiles,
     totalTests: parsed.numTotalTests,
     skippedTests: parsed.numPendingTests + parsed.numTodoTests,
+    fileCounts,
   };
 }
 
@@ -196,6 +209,59 @@ function listJestRunDifferences(
 }
 
 /**
+ * Compares one baseline test file's counts with the new SDK's.
+ *
+ * @param baseline - the file's counts on the baseline SDK.
+ * @param head - its counts on the new SDK; absent when the new SDK's run has no result for it.
+ * @returns what the new SDK runs less of, ending without a full stop; `null` when it runs as many
+ *   tests and skips no more.
+ */
+function describeCountShortfall(
+  baseline: IJestFileCount,
+  head: IJestFileCount | undefined,
+): string | null {
+  if (head === undefined) {
+    return "the new SDK's jest run has no result for the baseline test file";
+  }
+  const shortfalls = [
+    head.tests < baseline.tests
+      ? `the new SDK runs ${String(head.tests)} of its ${String(baseline.tests)} tests`
+      : null,
+    head.skipped > baseline.skipped
+      ? `the new SDK skips ${String(head.skipped)} of its tests where the baseline skips ${String(baseline.skipped)}`
+      : null,
+  ].filter((shortfall) => shortfall !== null);
+  return shortfalls.length === 0 ? null : shortfalls.join('; ');
+}
+
+/**
+ * Check 1's run on the mock, past exit codes: a new SDK that collects fewer of a baseline test
+ * file's tests, or skips more of them, than the baseline does, even when its run exits `0`.
+ *
+ * @param baselineReport - the baseline SDK's report, or `null` (a start-up failure, already raised).
+ * @param headReport - the new SDK's report, or `null` when it wrote none (already a difference).
+ * @returns one difference per such file, in the baseline's order; a file that failed to run on the
+ *   new SDK is left out, since it is already one.
+ */
+function listJestCountDifferences(
+  baselineReport: IJestRunReport | null,
+  headReport: IJestRunReport | null,
+): IParityDifference[] {
+  if (baselineReport === null || headReport === null) {
+    return [];
+  }
+  return baselineReport.fileCounts
+    .filter(({ file }) => !headReport.brokenFiles.includes(file))
+    .flatMap((baseline) => {
+      const head = headReport.fileCounts.find(({ file }) => file === baseline.file);
+      const shortfall = describeCountShortfall(baseline, head);
+      return shortfall === null
+        ? []
+        : [{ check: ParityCheckKind.compiledTests, subject: baseline.file, detail: shortfall }];
+    });
+}
+
+/**
  * Lists a run's failing tests and broken files, the ids `failingOnBaseline` holds.
  *
  * @param report - the run's report, or `null`.
@@ -248,12 +314,10 @@ export function compareJestRecordings(
   }
   const baselineFailing = listFailing(baselineReport);
   const failingOnBaseline = listFailing(headReport).filter((id) => baselineFailing.includes(id));
-  const runDifferences = listJestRunDifferences(
-    command,
-    headOutcome,
-    headReport,
-    failingOnBaseline,
-  );
+  const runDifferences = [
+    ...listJestRunDifferences(command, headOutcome, headReport, failingOnBaseline),
+    ...listJestCountDifferences(baselineReport, headReport),
+  ];
   const wire = compareWireRecordings(
     request.wireComparisonService,
     request.idempotencyHeader,

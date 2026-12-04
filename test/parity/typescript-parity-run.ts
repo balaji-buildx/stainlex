@@ -61,7 +61,7 @@ const buildRoute = 'stainlex build --format json --skip-tests, with the built CL
  * users to put custom code (repo-and-release, "Guidance from [CC]"); that `src/helpers` and
  * `src/_vendor` are hand-written rather than generated is the ruling's reading, UNCONFIRMED.
  */
-const customCodeDirectories: readonly string[] = ['src/lib', 'src/helpers', 'src/_vendor'];
+export const customCodeDirectories: readonly string[] = ['src/lib', 'src/helpers', 'src/_vendor'];
 
 /**
  * Lays the baseline's custom code over the new SDK, never over a file the new SDK already has.
@@ -70,7 +70,10 @@ const customCodeDirectories: readonly string[] = ['src/lib', 'src/helpers', 'src
  * @param headDirectory - the new SDK, which gains the files.
  * @returns what was laid and what was left out.
  */
-function overlayCustomCode(baselineDirectory: string, headDirectory: string): ICustomCodeOverlay {
+export function overlayCustomCode(
+  baselineDirectory: string,
+  headDirectory: string,
+): ICustomCodeOverlay {
   const files = customCodeDirectories
     .filter((directory) => existsSync(join(baselineDirectory, directory)))
     .flatMap((directory) =>

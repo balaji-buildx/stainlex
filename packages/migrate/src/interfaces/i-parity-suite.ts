@@ -18,6 +18,13 @@ export interface IParitySuite {
   readonly checkCommands: readonly IToolCommand[] | null;
   /** Check 1's run on the mock and check 3's recording: the suite's commands (task 630). */
   readonly wireCommands: readonly IToolCommand[];
+  /**
+   * The baseline's other files the suite reads, as patterns on forward-slash paths relative to the
+   * SDK's root: laid over the new SDK's tree in place of its own, so both trees run the baseline's
+   * tests on the baseline's suite configuration (TypeScript's `jest.config.*` and the fixtures under
+   * `tests/`). Empty when the test layout's files are all the suite reads.
+   */
+  readonly baselineSuiteFiles: readonly RegExp[];
   /** Variables every wire command gets besides the proxy's origin. Empty when none. */
   readonly environment: Readonly<Record<string, string>>;
 }

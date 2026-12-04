@@ -15,6 +15,19 @@ export const publicSurfaceChangedCode = 'Parity/PublicSurfaceChanged';
 export const baselineMissingCode = 'Parity/BaselineMissing';
 
 /**
+ * The baseline files a TypeScript suite reads beside its `.ts` test files (controller rulings, TS
+ * suite route fix round 1): the baseline's jest config, which both trees run on (output parity §7,
+ * task 633's note: "that baseline's jest config"; `jest.config.ts` in every pinned TypeScript
+ * baseline), and every other file under `tests/`, such as anthropic-sdk-typescript 0.85.0's
+ * `tests/lib/fixtures/*.txt` and `tests/lib/tools/nockFixtures/ToolRunner.json`, which cannot change
+ * what compiles.
+ */
+const typescriptBaselineSuiteFiles: readonly RegExp[] = [
+  /^jest\.config\.[cm]?[jt]s$/,
+  /^tests\/.+(?<!\.ts)$/,
+];
+
+/**
  * The targets whose baseline tests checks 1 and 3 can run: M6's compile commands and task 630's
  * suite commands. TypeScript's tests are compiled by the new SDK's writer check (its check-only
  * configs need the SDK model a baseline has none of), and its jest suite runs on the baseline's own
@@ -26,6 +39,7 @@ export const paritySuites: readonly IParitySuite[] = [
     testRunner: ParityTestRunner.pytest,
     checkCommands: pythonBaselineCheckCommands,
     wireCommands: pythonWireCommands,
+    baselineSuiteFiles: [],
     environment: {},
   },
   {
@@ -33,6 +47,7 @@ export const paritySuites: readonly IParitySuite[] = [
     testRunner: ParityTestRunner.goTest,
     checkCommands: goBaselineCheckCommands,
     wireCommands: goWireCommands,
+    baselineSuiteFiles: [],
     environment: {},
   },
   {
@@ -40,6 +55,7 @@ export const paritySuites: readonly IParitySuite[] = [
     testRunner: ParityTestRunner.jest,
     checkCommands: null,
     wireCommands: typescriptWireCommands,
+    baselineSuiteFiles: typescriptBaselineSuiteFiles,
     environment: {},
   },
 ];

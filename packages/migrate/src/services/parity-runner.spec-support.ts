@@ -62,6 +62,7 @@ export const offlineGoSuite: IParitySuite = {
   testRunner: ParityTestRunner.goTest,
   checkCommands: goBaselineCheckCommands,
   wireCommands: goWireCommands,
+  baselineSuiteFiles: [],
   environment: offlineGoEnvironment,
 };
 
