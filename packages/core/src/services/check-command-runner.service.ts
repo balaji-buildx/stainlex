@@ -260,8 +260,11 @@ export class CheckCommandRunnerService {
         args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
       };
     }
-    if (checkCommand.toolchain === ToolchainKind.pyright && executable.endsWith('.js')) {
-      // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v3, S10).
+    if (
+      checkCommand.toolchain === ToolchainKind.pyright &&
+      executable.toLowerCase().endsWith('.js')
+    ) {
+      // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v4, S10, carried from v3).
       const node = this.toolchain.resolve(ToolchainKind.nodePackage);
       return { command: node, args: [executable, ...checkCommand.args] };
     }

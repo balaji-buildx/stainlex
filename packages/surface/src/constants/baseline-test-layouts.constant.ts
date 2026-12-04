@@ -35,8 +35,8 @@ export const goBaselineTests: IBaselineTestLayout = {
 
 /**
  * Python's check: pyright over the project, printing JSON that `parsePyrightCheckFailures` reads.
- * It runs on the `pyright` toolchain, the pinned npm package the seed installs (`pnpm seed:pyright`),
- * not on `python -m pyright`, so one seed covers every pyright run. `command` is not read for a
+ * It runs on the `pyright` toolchain, the pinned npm package, not on `python -m pyright`, so one
+ * install covers every pyright run. `command` is not read for a
  * non-node toolchain.
  */
 export const pythonBaselineCheckCommands: readonly IToolCommand[] = [

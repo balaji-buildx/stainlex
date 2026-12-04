@@ -62,8 +62,8 @@ export function resolveToolInvocation(
   command: IToolCommand,
 ): IToolInvocation {
   const executable = toolchain.resolve(command.toolchain);
-  if (command.toolchain === ToolchainKind.pyright && executable.endsWith('.js')) {
-    // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v3, S10).
+  if (command.toolchain === ToolchainKind.pyright && executable.toLowerCase().endsWith('.js')) {
+    // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v4, S10, carried from v3).
     return {
       executable: toolchain.resolve(ToolchainKind.nodePackage),
       args: [executable, ...command.args],

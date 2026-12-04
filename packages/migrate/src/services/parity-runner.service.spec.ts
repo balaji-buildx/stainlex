@@ -166,6 +166,13 @@ const pythonFiles: Readonly<Record<string, string>> = {
   'tests/test_wire.py': 'def test_x():\n    pass\n',
 };
 
+/** The same Python SDK in a flat layout: the package sits at the tree's root. */
+const flatPythonFiles: Readonly<Record<string, string>> = {
+  'acme/__init__.py': '',
+  'tests/__init__.py': '',
+  'tests/test_wire.py': 'def test_x():\n    pass\n',
+};
+
 /** The baseline SDK, R0. */
 const goBaseline: Readonly<Record<string, string>> = {
   'go.mod': goModule,
@@ -404,6 +411,29 @@ describe('ParityRunnerService (M7 task 631)', () => {
     },
     parityTestTimeoutMs,
   );
+
+  it('type-checks a flat-layout head with the tree root, and each run with only its own import root', async () => {
+    const pythonRunner = new ScriptedPythonProcessRunner(null);
+    const baselineDirectory = writeTree('flat-baseline', pythonFiles);
+    const headDirectory = writeTree('flat-head', flatPythonFiles);
+
+    await expect(
+      createPythonService(pythonRunner).check({
+        target: 'python',
+        baselineDirectory,
+        headDirectory,
+        specPath: 'scripted.yml',
+        idempotencyHeader: null,
+        writerCheck: null,
+      }),
+    ).rejects.toThrow(WireRecordingUnavailableException);
+
+    const pyrightRun = pythonRunner.requests.find(({ args }) => args.includes('--outputjson'));
+    const pytestRun = pythonRunner.requests.find(({ args }) => args.includes('pytest'));
+    expect(pyrightRun?.environment[pythonPathVariable]).toBe(pyrightRun?.cwd);
+    expect(pyrightRun?.cwd).not.toBe(headDirectory);
+    expect(pytestRun?.environment[pythonPathVariable]).toBe(join(baselineDirectory, 'src'));
+  });
 
   it(
     'raises a baseline suite that fails at start-up instead of comparing an empty recording',

@@ -55,6 +55,7 @@ export { PythonSurfaceReader } from './services/python.surface-reader.js';
 export { BreakingClassifierService } from './services/breaking-classifier.service.js';
 export { GoCompatibilityRules } from './services/go.compatibility-rules.js';
 export { GoSurfaceReader } from './services/go.surface-reader.js';
+export { resolveToolInvocation } from './services/baseline-check-invocation.js';
 export { BaselineCompileCheckService } from './services/baseline-compile-check.service.js';
 export { readBaselineTestFiles } from './services/baseline-test-files.js';
 export { parseGoCheckFailures } from './services/parse-go-check-failures.js';

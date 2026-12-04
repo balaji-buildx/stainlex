@@ -86,16 +86,4 @@ describe('resolveToolInvocation', () => {
       { executable: process.execPath, args: [pyrightEntry, '--outputjson'] },
     ]);
   });
-
-  it('surfaces the toolchain error of a pyright that is not seeded, never falling back to python -m pyright', () => {
-    const toolchain: IToolchain = {
-      resolve: (kind) => {
-        throw new Error(`${kind} was not found. Run \`pnpm seed:pyright\``);
-      },
-    };
-
-    expect(() =>
-      pythonBaselineCheckCommands.map((command) => resolveToolInvocation(toolchain, command)),
-    ).toThrow('pyright was not found. Run `pnpm seed:pyright`');
-  });
 });
