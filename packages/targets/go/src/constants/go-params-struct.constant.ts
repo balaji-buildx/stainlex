@@ -22,6 +22,9 @@ export function toFieldRun(field: IGoParamsField, goType: string): GoParamsField
   if (field.location === ParameterLocation.header) {
     return GoParamsFieldRun.header;
   }
+  if (field.location === ParameterLocation.path) {
+    return GoParamsFieldRun.path;
+  }
   if (goType.startsWith(constantPrefix)) {
     return GoParamsFieldRun.constant;
   }
@@ -72,4 +75,30 @@ export function toRequiredFieldsLine(requiredNames: readonly string[]): string |
  */
 export function toConstantValue(field: IGoParamsField): string {
   return field.type.kind === TypeReferenceKind.constant ? String(field.type.value) : '';
+}
+
+/** The format a multipart file field keeps in its `format` tag (H:build.go:247@8dd4897). */
+const goBinaryFormat = 'binary';
+
+/** The Go type of a multipart file field (H:build.go:247@8dd4897). */
+const fileType = 'io.Reader';
+
+/**
+ * The type of a file field: `io.Reader` for a required, non-nullable binary file in a multipart
+ * body (H:build.go:247@8dd4897); any other file is refused (`ParamTypeService`; moved here in task
+ * 636 B2, unchanged).
+ *
+ * @param field - a params field holding a file.
+ * @param encoding - its struct's encoding.
+ * @returns the Go type, or `null` when v2 does not write it.
+ */
+export function toFileFieldType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
+  const { type } = field;
+  const isWrittenFile =
+    encoding === GoParamsEncoding.multipart &&
+    field.isRequired &&
+    !type.isNullable &&
+    type.kind === TypeReferenceKind.primitive &&
+    type.format === goBinaryFormat;
+  return isWrittenFile ? fileType : null;
 }

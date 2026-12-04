@@ -3,6 +3,12 @@
  * `orderGoFields` order.
  */
 export enum GoParamsFieldRun {
+  /**
+   * A path field, first in every H and A params struct that has one (H:instancevolume.go:70,
+   * 87@8dd4897; A:betaskillversion.go:338, 369@80df704). Ahead of a required `param.Opt` field,
+   * which no pin shows beside one, it is UNCONFIRMED.
+   */
+  path = 'path',
   /** A required `param.Opt` field: a required nullable primitive (A:betamessage.go:606@80df704). */
   requiredOpt = 'requiredOpt',
   /** Any other required field but a constant. */
@@ -19,6 +25,7 @@ export enum GoParamsFieldRun {
 
 /** The runs in the order a params struct writes them. */
 export const goParamsFieldRunOrder: readonly GoParamsFieldRun[] = [
+  GoParamsFieldRun.path,
   GoParamsFieldRun.requiredOpt,
   GoParamsFieldRun.requiredOther,
   GoParamsFieldRun.optionalOpt,

@@ -313,7 +313,11 @@ describe('the v2 params (M5b task 449)', () => {
       const struct =
         method === undefined
           ? null
-          : paramStructService.buildMethodParams(items, method, sdkContext);
+          : paramStructService.buildMethodParams(
+              { ...items, resourcePath: [items.name] },
+              method,
+              sdkContext,
+            );
       if (struct === null) {
         throw new Error(`serialisation's ${methodName} has params`);
       }

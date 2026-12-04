@@ -1,7 +1,6 @@
 import {
   type IModelDefinition,
   type IPropertyModel,
-  type IResourceModel,
   type IUnionTypeReference,
   ModelWireUse,
   TypeReferenceKind,
@@ -10,12 +9,14 @@ import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-
 
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import {
+  isDeclaredInResource,
   listResponseProperties,
   listWrittenMethods,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoResourceFileParts } from '../interfaces/i-go-resource-file-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /** What a field typed by a `shared/constant` type starts with (A:message.go:5342@80df704). */
 const constantPrefix = 'constant.';
@@ -51,11 +52,11 @@ export class GoResourceFileService {
   /**
    * Writes one resource's file.
    *
-   * @param resource - a written top-level resource.
+   * @param resource - a written resource, top-level or nested.
    * @param context - the SDK.
    * @returns the file, at `<prefix>.go`.
    */
-  buildFile(resource: IResourceModel, context: IGoSdkContext): IOutputFile {
+  buildFile(resource: IGoWrittenResource, context: IGoSdkContext): IOutputFile {
     const { paramStructService } = this.parts;
     const models = this.listModels(resource, context);
     const methodParams = listWrittenMethods(resource.methods)
@@ -80,7 +81,10 @@ export class GoResourceFileService {
       ]),
     ]);
     return {
-      path: this.parts.goNamingService.toResourceFilePath(resource.name, context.namingContext),
+      path: this.parts.goNamingService.toResourceFilePath(
+        resource.resourcePath,
+        context.namingContext,
+      ),
       content: `${context.header}package ${context.packageName}\n\n${imports}${body}\n`,
     };
   }
@@ -188,12 +192,11 @@ export class GoResourceFileService {
   }
 
   /** The models declared in the resource, in model order. */
-  private listModels(resource: IResourceModel, context: IGoSdkContext): IModelDefinition[] {
+  private listModels(resource: IGoWrittenResource, context: IGoSdkContext): IModelDefinition[] {
     return context.model.models.filter(
-      ({ resourcePath, excludedTargets }) =>
-        resourcePath.length === 1 &&
-        resourcePath[0] === resource.name &&
-        !excludedTargets.includes(goTarget),
+      (definition) =>
+        isDeclaredInResource(definition, resource) &&
+        !definition.excludedTargets.includes(goTarget),
     );
   }
 

@@ -1,4 +1,5 @@
 import {
+  HttpMethod,
   type IMethodModel,
   type IModelDefinition,
   ModelWireUse,
@@ -8,7 +9,11 @@ import {
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
-import { listEncodedFields, listV2BodyFields } from './go-written-scope.constant.js';
+import {
+  listEncodedFields,
+  listHeaderFields,
+  listV2BodyFields,
+} from './go-written-scope.constant.js';
 
 /** How the v2 params forms of a struct are written, for a params form's own fields. */
 const paramFormScope: IGoParamsScope = {
@@ -65,4 +70,46 @@ export function toMethodScope(method: IMethodModel, typeName: string): IGoParams
  */
 export function isBarePrimitive(goType: string): boolean {
   return ['string', 'int64', 'float64', 'bool'].includes(goType);
+}
+
+/**
+ * Whether v2 writes a method's path fields (`listPathFields`) in its params struct's scope: beside
+ * JSON body fields (H:instancevolume.go:69-75@8dd4897) or header fields
+ * (A:betaskillversion.go:334-341@80df704), or alone on a DELETE (H:instancevolume.go:86-89@8dd4897)
+ * or a POST (UNCONFIRMED, `toParamsArgumentName`). Beside query or multipart fields, or alone on
+ * another verb, no pin shows one.
+ *
+ * @param method - a written method.
+ * @param scope - its params struct's scope.
+ * @returns whether its path fields are written.
+ */
+export function isWrittenPathFieldScope(method: IMethodModel, scope: IGoParamsScope): boolean {
+  if (scope.encoding === GoParamsEncoding.json) {
+    return true;
+  }
+  if (scope.encoding !== GoParamsEncoding.headers) {
+    return false;
+  }
+  return (
+    listHeaderFields(method).length > 0 ||
+    method.httpMethod === HttpMethod.delete ||
+    method.httpMethod === HttpMethod.post
+  );
+}
+
+/**
+ * Describes why v2 refuses a method's path field, for the shape finder: what it stands beside, or
+ * that it stands alone on its verb.
+ *
+ * @param method - a written method.
+ * @param scope - its params struct's scope.
+ * @returns the reason, for example `beside query fields`.
+ */
+export function describePathFieldScope(method: IMethodModel, scope: IGoParamsScope): string {
+  if (scope.encoding === GoParamsEncoding.query) {
+    return 'beside query fields';
+  }
+  return scope.encoding === GoParamsEncoding.multipart
+    ? 'beside a multipart body'
+    : `alone on the ${method.httpMethod} verb`;
 }

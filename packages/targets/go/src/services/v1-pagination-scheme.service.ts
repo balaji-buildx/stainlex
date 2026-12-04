@@ -3,7 +3,6 @@ import {
   type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
-  type IResourceModel,
   PaginationKind,
   ParameterLocation,
   PrimitiveKind,
@@ -22,6 +21,7 @@ import type {
   IGoV1PageScheme,
   IGoV1PageStruct,
 } from '../interfaces/i-go-v1-page-scheme.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { V1TypeService } from './v1-type.service.js';
 
@@ -136,7 +136,7 @@ export class V1PaginationSchemeService {
    * @returns the refusals; none for a method that is not paginated, not on v1, or written.
    */
   listShapes(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     context: IGoTypeContext,
   ): IUnwritableShape[] {
@@ -144,7 +144,7 @@ export class V1PaginationSchemeService {
     if (pagination === null || context.namingContext.surface !== GoSurface.v1) {
       return [];
     }
-    const subject = `method ${resource.name}.${method.name}: pagination scheme ${pagination.schemeName} on v1`;
+    const subject = `method ${resource.resourcePath.join('.')}.${method.name}: pagination scheme ${pagination.schemeName} on v1`;
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
     );

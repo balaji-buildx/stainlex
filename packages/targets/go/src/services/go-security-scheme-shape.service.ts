@@ -192,7 +192,7 @@ export class GoSecuritySchemeShapeService {
       ),
       ...listWrittenResources(model.resources).flatMap((resource) =>
         listWrittenMethods(resource.methods).map((method) =>
-          toSecurity(`${resource.name}.${method.name}`, method),
+          toSecurity(`${resource.resourcePath.join('.')}.${method.name}`, method),
         ),
       ),
     ];

@@ -1,7 +1,6 @@
 import {
   type IMethodModel,
   type IMethodStreamingModel,
-  type IResourceModel,
   type ISdkModel,
   type IStreamingHandlerModel,
   ParameterLocation,
@@ -35,6 +34,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
@@ -84,7 +84,7 @@ export class GoStreamingMethodService {
    * @returns one shape per reason; none for a method that does not stream, or a written stream.
    */
   listShapes(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     context: IGoTypeContext,
   ): IUnwritableShape[] {
@@ -92,7 +92,7 @@ export class GoStreamingMethodService {
     if (streaming === null) {
       return [];
     }
-    const subject = `method ${resource.name}.${method.name}`;
+    const subject = `method ${resource.resourcePath.join('.')}.${method.name}`;
     if (context.namingContext.surface === GoSurface.v1) {
       return [
         toGoNotYetWrittenShape(`${subject}: ${v1Refusal}`, method.specPointer, null, goPhase3Owner),

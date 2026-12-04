@@ -2,7 +2,6 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type IPropertyModel,
-  type IResourceModel,
   ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
@@ -38,6 +37,7 @@ import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /**
  * Writes the v2 params structs (tasks 448 and 449): a method's `<Resource><Method>Params`, and a
@@ -76,7 +76,7 @@ export class ParamStructService {
    * @returns the struct, or `null` when the method has no params fields.
    */
   buildMethodParams(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     context: IGoTypeContext,
   ): IGoParamsStruct | null {
@@ -85,7 +85,7 @@ export class ParamStructService {
       return null;
     }
     const typeName = this.parts.goNamingService.toParamsTypeName(
-      resource.name,
+      resource.resourcePath,
       method.name,
       context.namingContext,
     );
@@ -369,6 +369,9 @@ export class ParamStructService {
     const { wireName } = field;
     if (field.location === ParameterLocation.header) {
       return `\`header:"${wireName},omitzero" json:"-"\``;
+    }
+    if (field.location === ParameterLocation.path) {
+      return `\`path:"${wireName}" api:"required" json:"-"\``;
     }
     if (goType.startsWith(constantPrefix)) {
       return `\`json:"${wireName}" default:${JSON.stringify(toConstantValue(field))}\``;

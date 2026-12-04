@@ -1,6 +1,5 @@
 import {
   type IModelDefinition,
-  type IResourceModel,
   type ISdkModel,
   ModelWireUse,
   PrimitiveKind,
@@ -26,6 +25,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoModelShapeFinderParts } from '../interfaces/i-go-model-shape-finder-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoUnhonouredExtensionUse } from '../interfaces/i-go-unhonoured-extension-use.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /** The code an extension the Go writer does not honour yet raises (F2, P1). */
 const notYetHonouredCode = 'Config/NotYetHonoured';
@@ -77,7 +77,7 @@ export class GoModelShapeFinder {
    */
   listModelShapes(
     definition: IModelDefinition,
-    resources: readonly IResourceModel[],
+    resources: readonly IGoWrittenResource[],
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `model ${definition.name}`;

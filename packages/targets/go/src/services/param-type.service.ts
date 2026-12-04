@@ -11,7 +11,13 @@ import {
 
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
-import { toMethodScope, toParamFormScope } from '../constants/go-params-scope.constant.js';
+import {
+  describePathFieldScope,
+  isWrittenPathFieldScope,
+  toMethodScope,
+  toParamFormScope,
+} from '../constants/go-params-scope.constant.js';
+import { toFileFieldType } from '../constants/go-params-struct.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -21,12 +27,6 @@ import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ParamHeaderService } from './param-header.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
-
-/** The format a multipart file field keeps in its `format` tag (H:build.go:247@8dd4897). */
-export const goBinaryFormat = 'binary';
-
-/** The Go type of a multipart file field (H:build.go:247@8dd4897). */
-const fileType = 'io.Reader';
 
 /**
  * The v2 params field type rule (task 449), one rule for the writer and the shape finder, so a
@@ -170,18 +170,19 @@ export class ParamTypeService {
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
         .filter((parameter) => !isStreamSwitch(method, parameter))
         .filter((parameter) => !this.isWrittenMethodParameter(parameter, method, scope, context))
-        .map((parameter) => this.describeUnwrittenParam(parameter, scope, context)),
+        .map((parameter) => this.describeUnwrittenParam(parameter, method, scope, context)),
       ...this.paramHeaderService.listUnpinnedHeaders(method, scope.encoding, context),
     ];
   }
 
   /**
    * Describes a parameter v2 does not write: a list of a declared closed enum, or of an open enum
-   * in a JSON body, by its named shape and reason, a query beside a body by its own, any other by
-   * its location and wire name.
+   * in a JSON body, by its named shape and reason, a query beside a body or a path field v2 does
+   * not write by its own, any other by its location and wire name.
    */
   private describeUnwrittenParam(
-    { location, wireName, type }: IParameterModel,
+    { location, wireName, type, isPositional }: IParameterModel,
+    method: IMethodModel,
     scope: IGoParamsScope,
     context: IGoTypeContext,
   ): string {
@@ -189,14 +190,22 @@ export class ParamTypeService {
     if (listReason !== null) {
       return `${location} parameter ${wireName}, ${listReason}`;
     }
+    if (
+      location === ParameterLocation.path &&
+      !isPositional &&
+      !isWrittenPathFieldScope(method, scope)
+    ) {
+      return `path parameter ${wireName}, not positional, ${describePathFieldScope(method, scope)} (no pin shows one)`;
+    }
     return location === ParameterLocation.query && scope.encoding !== GoParamsEncoding.query
       ? `query parameter ${wireName} beside a body (no pin shows one)`
       : `${location} parameter ${wireName}`;
   }
 
   /**
-   * Whether v2 writes a method parameter: a positional string path argument, or a params field of
-   * the struct's encoding whose type it writes. A client-managed, soft-required or
+   * Whether v2 writes a method parameter: a positional string path argument, a `string` path field
+   * in a scope that takes one (`isWrittenPathFieldScope`), or a params field of the struct's
+   * encoding whose type it writes. A client-managed, soft-required or
    * default-sending (`x-stainless-useDefault`) parameter is refused: no pin shows one.
    */
   private isWrittenMethodParameter(
@@ -209,10 +218,10 @@ export class ParamTypeService {
       return false;
     }
     if (parameter.location === ParameterLocation.path) {
-      return (
-        parameter.isPositional &&
-        this.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
-      );
+      return parameter.isPositional
+        ? this.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+        : isWrittenPathFieldScope(method, scope) &&
+            this.toParamsFieldType(parameter, scope, context) === 'string';
     }
     return (
       this.isFieldOfScope(parameter, method, scope) &&
@@ -313,25 +322,13 @@ export class ParamTypeService {
       return null;
     }
     if (type.primitive === PrimitiveKind.file) {
-      return this.toFileType(field, encoding);
+      return toFileFieldType(field, encoding);
     }
     const primitiveType = this.goTypeService.toParamsPrimitiveType(type, isRequired, encoding);
     if (primitiveType === null) {
       return null;
     }
     return isRequired && !type.isNullable ? primitiveType : `param.Opt[${primitiveType}]`;
-  }
-
-  /** A required, non-nullable binary file in a multipart body. */
-  private toFileType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
-    const { type } = field;
-    const isWrittenFile =
-      encoding === GoParamsEncoding.multipart &&
-      field.isRequired &&
-      !type.isNullable &&
-      type.kind === TypeReferenceKind.primitive &&
-      type.format === goBinaryFormat;
-    return isWrittenFile ? fileType : null;
   }
 
   /** A required string constant in a JSON body. */

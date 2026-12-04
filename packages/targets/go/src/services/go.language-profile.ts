@@ -177,10 +177,12 @@ export class GoLanguageProfile implements ILanguageProfile {
     const namingContext = this.surfaceSelectionService.resolveNamingContext(model);
     return listWrittenResources(model.resources).map((resource) => ({
       resource,
-      names: [resource.name],
-      className: this.goNamingService.toServiceName(resource.name, namingContext),
-      propertyPath: [this.goNamingService.toExportedName(resource.name, namingContext)],
-      filePath: this.goNamingService.toResourceFilePath(resource.name, namingContext),
+      names: resource.resourcePath,
+      className: this.goNamingService.toServiceName(resource.resourcePath, namingContext),
+      propertyPath: resource.resourcePath.map((name) =>
+        this.goNamingService.toExportedName(name, namingContext),
+      ),
+      filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
     }));
   }
 

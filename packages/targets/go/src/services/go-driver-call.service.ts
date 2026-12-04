@@ -1,7 +1,6 @@
 import {
   type IMethodModel,
   type IParameterModel,
-  type IResourceModel,
   type ISdkModel,
   type TypeReference,
   TypeReferenceKind,
@@ -21,6 +20,7 @@ import {
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /** The head of an invocation's function literal, whose body follows on the next lines. */
 const invocationHead = 'func(ctx context.Context, opts []option.RequestOption) callOutcome {';
@@ -71,7 +71,7 @@ export class GoDriverCallService {
 
   /** One method's case: check and read its arguments, then return its invocation. */
   private buildCallCase(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     context: IGoTypeContext,
   ): string[] {
@@ -91,9 +91,11 @@ export class GoDriverCallService {
       ...(fields.length > 0 ? ['body'] : []),
       'opts...',
     ];
-    const resourceName = this.parts.goNamingService.toExportedName(resource.name, namingContext);
+    const servicePath = resource.resourcePath
+      .map((name) => this.parts.goNamingService.toExportedName(name, namingContext))
+      .join('.');
     return [
-      `\tcase "${resource.name}.${method.name}":`,
+      `\tcase "${resource.resourcePath.join('.')}.${method.name}":`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
       ...argumentFaultLines,
       ...positionalArguments.flatMap((parameter, index) => [
@@ -104,7 +106,7 @@ export class GoDriverCallService {
         ...argumentFaultLines,
       ]),
       ...this.buildBodyLines(resource, method, fields, context),
-      ...this.buildReturnLines(method, `client.${resourceName}`, callArguments.join(', '), context),
+      ...this.buildReturnLines(method, `client.${servicePath}`, callArguments.join(', '), context),
     ];
   }
 
@@ -251,7 +253,7 @@ export class GoDriverCallService {
 
   /** The params struct, each field set from its argument. */
   private buildBodyLines(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     fields: readonly IParameterModel[],
     context: IGoTypeContext,
@@ -261,7 +263,7 @@ export class GoDriverCallService {
     }
     const { namingContext } = context;
     const typeName = this.parts.goNamingService.toParamsTypeName(
-      resource.name,
+      resource.resourcePath,
       method.name,
       namingContext,
     );

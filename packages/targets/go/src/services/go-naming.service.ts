@@ -98,18 +98,20 @@ export class GoNamingService {
   }
 
   /**
-   * Names a resource's type prefix: its name singular and PascalCase (`cards` gives `Card`), as
-   * `ImageService` and `ImageNewParams` are named for `images` (H:image.go:42@8dd4897).
+   * Names a resource's type prefix: each name of its path singular and PascalCase, joined (`cards`
+   * gives `Card`, `instances.volumes` gives `InstanceVolume`), as `ImageService` and
+   * `ImageNewParams` are named for `images` (H:image.go:42@8dd4897) and `InstanceVolumeService`
+   * and `InstanceVolumeAttachParams` for `instances.volumes` (H:instancevolume.go:24, 69@8dd4897).
    *
-   * @param resourceName - the resource's snake_case config name.
+   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the prefix.
    */
-  toResourceTypePrefix(resourceName: string, namingContext: IGoNamingContext): string {
+  toResourceTypePrefix(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
     return this.modelNamingService.resolveTypePrefix(
-      [resourceName],
+      resourcePath,
       false,
-      false,
+      true,
       this.toGoCasing(namingContext),
     );
   }
@@ -117,35 +119,38 @@ export class GoNamingService {
   /**
    * Names a resource's service type, `<Prefix>Service` (H:health.go:22@8dd4897).
    *
-   * @param resourceName - the resource's snake_case config name.
+   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `CardService`.
    */
-  toServiceName(resourceName: string, namingContext: IGoNamingContext): string {
-    return `${this.toResourceTypePrefix(resourceName, namingContext)}Service`;
+  toServiceName(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
+    return `${this.toResourceTypePrefix(resourcePath, namingContext)}Service`;
   }
 
   /**
    * Names a resource's source file: its type prefix lower-cased, `.go` (`card.go`;
    * go-output-observed-v1, "Repository layout").
    *
-   * @param resourceName - the resource's snake_case config name.
+   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the file's path from the SDK's root.
    */
-  toResourceFilePath(resourceName: string, namingContext: IGoNamingContext): string {
-    return `${this.toResourceTypePrefix(resourceName, namingContext).toLowerCase()}.go`;
+  toResourceFilePath(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
+    return `${this.toResourceTypePrefix(resourcePath, namingContext).toLowerCase()}.go`;
   }
 
   /**
    * Names a resource's service constructor, `New<Prefix>Service` (H:health.go:22@8dd4897).
    *
-   * @param resourceName - the resource's snake_case config name.
+   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `NewCardService`.
    */
-  toServiceConstructorName(resourceName: string, namingContext: IGoNamingContext): string {
-    return `New${this.toServiceName(resourceName, namingContext)}`;
+  toServiceConstructorName(
+    resourcePath: readonly string[],
+    namingContext: IGoNamingContext,
+  ): string {
+    return `New${this.toServiceName(resourcePath, namingContext)}`;
   }
 
   /**
@@ -253,17 +258,17 @@ export class GoNamingService {
    * Names a method's params type, `<Prefix><Method>Params`, after the Go method name
    * (`ImageNewParams`, H:image.go:148@8dd4897).
    *
-   * @param resourceName - the resource's snake_case config name.
+   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param methodName - the method's snake_case config name.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `CardNewParams`.
    */
   toParamsTypeName(
-    resourceName: string,
+    resourcePath: readonly string[],
     methodName: string,
     namingContext: IGoNamingContext,
   ): string {
-    const prefix = this.toResourceTypePrefix(resourceName, namingContext);
+    const prefix = this.toResourceTypePrefix(resourcePath, namingContext);
     return `${prefix}${this.toMethodName(methodName, namingContext)}Params`;
   }
 

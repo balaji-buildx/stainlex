@@ -3,13 +3,11 @@ import {
   type IGoTargetModel,
   type IMethodModel,
   type IParameterModel,
-  type IResourceModel,
   type ISdkModel,
   isParameterFilledBySdk,
   ParameterLocation,
   PrimitiveKind,
   RequestEncoding,
-  type TypeReference,
 } from '@stainlex/sdk-model';
 import type { ITargetInspection, IUnwritableShape } from '@stainlex/writer-kit';
 
@@ -22,6 +20,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoUnwritableShapeFinderParts } from '../interfaces/i-go-unwritable-shape-finder-parts.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
@@ -29,6 +28,7 @@ import { listUnwrittenContentParts, withoutRawBody } from '../constants/go-raw-c
 import { listClientBehaviourRefusals } from '../constants/go-client-behaviour-refusal.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
+  listProblemParameterTypes,
   listWrittenMethods,
   listWrittenResources,
   toGoNotYetWrittenShape,
@@ -246,13 +246,15 @@ export class GoUnwritableShapeFinder {
   /**
    * A resource's parts beyond its own methods, and methods that take one Go name, such as
    * `retrieve` and `get`, both `Get`: Go cannot declare both, and how Stainless names them apart is
-   * UNCONFIRMED, so the pair is refused on both surfaces.
+   * UNCONFIRMED, so the pair is refused on both surfaces. Sub-resources are written, each a nested
+   * service (H:instance.go:31-50@8dd4897; L:card.go:34-49@008aeaf); a `standalone_api`
+   * sub-resource, whose types drop its ancestors' names, is refused, as no Go pin shows one.
    */
   private listResourceShapes(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     namingContext: IGoNamingContext,
   ): IUnwritableShape[] {
-    const configKeyPath = `resources.${resource.name}`;
+    const configKeyPath = `resources.${resource.resourcePath.join('.subresources.')}`;
     const parts = [
       ...this.parts.goNamingService
         .listMethodNameCollisions(listWrittenMethods(resource.methods), namingContext)
@@ -260,14 +262,21 @@ export class GoUnwritableShapeFinder {
           isPresent: true,
           what: `methods ${methodNames.join(' and ')}, both written as ${goName}`,
         })),
-      { isPresent: resource.subresources.length > 0, what: 'sub-resources' },
+      {
+        isPresent: resource.isStandaloneApi && resource.resourcePath.length > 1,
+        what: 'a standalone API sub-resource',
+      },
       { isPresent: resource.isCustom, what: 'a custom resource' },
     ];
     return [
       ...parts
         .filter(({ isPresent }) => isPresent)
         .map(({ what }) =>
-          toGoNotYetWrittenShape(`resource ${resource.name}: ${what}`, null, configKeyPath),
+          toGoNotYetWrittenShape(
+            `resource ${resource.resourcePath.join('.')}: ${what}`,
+            null,
+            configKeyPath,
+          ),
         ),
       ...listWebhookRefusals(resource),
     ];
@@ -279,11 +288,11 @@ export class GoUnwritableShapeFinder {
    * (`GoStreamingMethodService`, which refuses its stream's shapes).
    */
   private listMethodShapes(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
-    const subject = `method ${resource.name}.${method.name}`;
+    const subject = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const { surface } = typeContext.namingContext;
     const hasResultType =
       isStreamOnly(method) || this.toMethodResultType(method, typeContext) !== undefined;
@@ -299,22 +308,11 @@ export class GoUnwritableShapeFinder {
         method.specPointer,
         null,
         this.parts.goModelShapeFinder.resolveTypeOwner(
-          this.listProblemParameterTypes(method, problem),
+          listProblemParameterTypes(method, problem),
           typeContext,
         ),
       ),
     );
-  }
-
-  /**
-   * The type of the parameter a method's refusal names alone, exactly `<location> parameter <wire
-   * name>` as both surfaces describe one, so its owner follows its type; none for a refusal that
-   * names a further cause (`, <reason>`, `beside a body`), which stays F23's.
-   */
-  private listProblemParameterTypes(method: IMethodModel, problem: string): TypeReference[] {
-    return method.parameters
-      .filter(({ location, wireName }) => problem === `${location} parameter ${wireName}`)
-      .map(({ type }) => type);
   }
 
   /** A method's result type by the surface's rule: v1 through `V1TypeService`. */
@@ -332,12 +330,12 @@ export class GoUnwritableShapeFinder {
    * on v1 a positional string path argument or a JSON body field of a type v1 writes.
    */
   private listUnwrittenParameters(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     typeContext: IGoTypeContext,
   ): string[] {
     const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
-      resource.name,
+      resource.resourcePath,
       method.name,
       typeContext.namingContext,
     );

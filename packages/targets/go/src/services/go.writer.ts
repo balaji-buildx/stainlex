@@ -23,7 +23,7 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  * (task 455).
  *
  * @remarks
- * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per top-level resource (on v2
+ * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per written resource, sub-resources included (on v2
  *   with `shared/constant/constants.go` after them, task 448), and
  *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
  *   the SDK. On v1 each resource file holds its service, its methods, then its types and params,

@@ -1,4 +1,3 @@
-import type { IResourceModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
@@ -11,10 +10,11 @@ import {
 import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
 import {
   hasSecuritySelection,
-  listWrittenResources,
+  listWrittenChildResources,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoClientOptionsService } from './go-client-options.service.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceRenderer } from './go-source-renderer.service.js';
@@ -254,7 +254,7 @@ export class GoClientFileService {
     const { client } = context.model;
     const clientName = resolveGoClientName(context.model.goTarget);
     const prefix = client.environmentVariablePrefix;
-    const resources = listWrittenResources(context.model.resources);
+    const resources = listWrittenChildResources(context.model.resources);
     const environmentVariables = [
       ...client.options.flatMap(({ environmentVariable }) =>
         environmentVariable === null ? [] : [environmentVariable],
@@ -297,7 +297,7 @@ export class GoClientFileService {
       '',
       ...resources.map(
         (resource) =>
-          `\tr.${this.toClientFieldName(resource, context)} = ${this.goNamingService.toServiceConstructorName(resource.name, namingContext)}(opts...)`,
+          `\tr.${this.toClientFieldName(resource, context)} = ${this.goNamingService.toServiceConstructorName(resource.resourcePath, namingContext)}(opts...)`,
       ),
       ...(resources.length === 0 ? [] : ['']),
       '\treturn',
@@ -320,10 +320,10 @@ export class GoClientFileService {
   }
 
   /** One resource's field of `Client`: its name, then its service, by value on v2 and by pointer on v1. */
-  private toClientFieldRow(resource: IResourceModel, context: IGoSdkContext): string[] {
+  private toClientFieldRow(resource: IGoWrittenResource, context: IGoSdkContext): string[] {
     return [
       this.toClientFieldName(resource, context),
-      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.name, context.namingContext)}`,
+      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.resourcePath, context.namingContext)}`,
     ];
   }
 
@@ -336,7 +336,7 @@ export class GoClientFileService {
    * @returns the exported field name.
    */
   toClientFieldName(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     context: Pick<IGoSdkContext, 'namingContext'>,
   ): string {
     return this.goNamingService.toExportedName(resource.name, context.namingContext);
