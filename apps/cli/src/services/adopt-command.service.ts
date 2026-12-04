@@ -4,11 +4,12 @@ import { resolve } from 'node:path';
 import type { IAdoptOutcome, IAdoptRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
+import { botIdentityPattern } from '../constants/adopt-command.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
-import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IAdoptCommandOptions } from '../interfaces/i-adopt-command-options.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
+import { AdoptReporterService } from './adopt-reporter.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 
 /**
@@ -16,35 +17,42 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
  * recording its exit code on the run.
  */
 export class AdoptCommandService {
+  /** Prints the outcome, pretty or as the JSON report. */
+  private readonly adoptReporterService: AdoptReporterService;
+
   /**
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    */
-  constructor(private readonly diagnosticsReporterService: DiagnosticsReporterService) {}
+  constructor(diagnosticsReporterService: DiagnosticsReporterService) {
+    this.adoptReporterService = new AdoptReporterService(diagnosticsReporterService);
+  }
 
   /**
-   * Adds `adopt <repo> --frozen-at <time>`: reads the Stainless-generated repository, prints its
-   * layout variant or the refusal, then the findings of its preconditions, the steps to verify by
-   * hand and the input-pinning ladder's trace (candidate from `--spec` and `--config`, rung 4 from
-   * `--config-repo`, rung 5 from `--transformed-spec`). Exits `1` on any unsuppressed Error or
-   * Fatal, so an unpinned run fails unless a reasoned `diagnostics.ignored` entry for
-   * `Adoption/InputsUnpinned` confirms it, and `2` for a missing or invalid `--frozen-at`, only one
-   * of `--spec` and `--config`, a repository that is dirty or lost commits, or a scratch clone
-   * that exists or would lie inside the repository. It writes only its scratch clone,
-   * `.stainlex/adopt/<repo-name>/` under where stainlex was run, which holds T1 and is kept only
-   * when T1 was written; the repository itself is never written.
+   * Adds `adopt <repo> --frozen-at <time>`: adopts the Stainless-generated repository in a scratch
+   * clone, `.stainlex/adopt/<repo-name>/` under where stainlex was run (M7 design �3.3), and prints
+   * the adoption report: pretty, or under `--format json` the report with `schemaVersion`. Steps 0
+   * to 4 always run as far as the repository allows; `--bot-identity` commits G1 and integrates D
+   * (steps 5 and 6); `--push` pushes G1 and N1 and opens the adoption PR (step 9). `--resume` acts
+   * on the adoption a run recorded in that clone (a merged conflict review, a push the forge
+   * failed); `--rollback` undoes it (M7 appendix �C).
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
    * @remarks
-   * Only steps 0 to 3 (layout, preconditions 1 to 4, the regeneration of T1) exist so far. Their JSON report lands
-   * with the adoption report, so `--format json` is a usage error (exit `2`) rather than a silently
-   * different output.
+   * Exits `1` on any unsuppressed Error or Fatal, so an unpinned run fails unless a reasoned
+   * `diagnostics.ignored` entry for `Adoption/InputsUnpinned` confirms it, and with the code of the
+   * push's own failure, printed after the report. Exits `2` for a missing or invalid `--frozen-at`
+   * (not needed with `--resume` or `--rollback`), only one of `--spec` and `--config`, an invalid
+   * `--bot-identity`, `--push` without `--bot-identity`, `--resume` with `--rollback`, a repository
+   * that is dirty or lost commits, or a scratch clone that exists or would lie inside the
+   * repository. The repository itself is never written; only `--push` and `--rollback` write to its
+   * remote, never by force.
    */
   register(program: Command, commandRun: ICommandRun): void {
     program
       .command('adopt')
       .description(
-        'Check a Stainless-generated SDK repository for adoption and regenerate its baseline in a scratch clone (F46).',
+        'Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46).',
       )
       .argument('<repo>', 'the Stainless-generated repository: a clone or a git clone --mirror')
       .option('--frozen-at <time>', 'when Stainless was frozen, as an ISO 8601 time (required)')
@@ -56,75 +64,143 @@ export class AdoptCommandService {
         '--transformed-spec <path>',
         "the exported transformed spec, compared with stainlex's (location UNCONFIRMED)",
       )
+      .option(
+        '--bot-identity <identity>',
+        "the adoption commit's author, the customer's codegen bot, as 'Name <email>'",
+      )
+      .option('--push', 'push the adoption and open its pull request', false)
+      .option('--resume', 'resume the adoption recorded in the scratch clone', false)
+      .option('--rollback', 'roll back the adoption recorded in the scratch clone', false)
       .action(async (repo: string, options: IAdoptCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
-        const { format } = globals;
-        if (format !== OutputFormat.pretty) {
-          command.error(
-            'error: adopt prints --format pretty only; its JSON report is not built yet.',
-            {
-              exitCode: ExitCode.usage,
-              code: 'stainlex.adoptFormat',
-            },
-          );
-        }
-        const { startDirectory } = commandRun;
-        const outcome = await commandRun.stainlexCore.adopt({
-          repositoryPath: resolve(startDirectory, repo),
-          startDirectory,
-          frozenAt: this.parseFrozenAt(command, options.frozenAt),
-          candidateSources: this.toCandidateSources(command, globals, startDirectory),
-          configRepositoryPath: this.resolveInputPath(command, startDirectory, [
-            '--config-repo',
-            options.configRepo,
-          ]),
-          transformedSpecPath: this.resolveInputPath(command, startDirectory, [
-            '--transformed-spec',
-            options.transformedSpec,
-          ]),
-        });
+        const outcome = await this.runAdoption(commandRun, [repo, options, command]);
         commandRun.exitCode = outcome.isFailing ? ExitCode.failed : ExitCode.success;
-        this.diagnosticsReporterService.reportAdopt(outcome, this.describeSteps(outcome.run));
-        if (outcome.run.preconditions?.refusal) {
-          throw outcome.run.preconditions.refusal;
+        this.adoptReporterService.reportAdopt(
+          outcome,
+          globals.format,
+          `stainlex adopt ${repo} --resume --push`,
+        );
+        const refusal = outcome.run.preconditions?.refusal ?? outcome.pushFailure;
+        if (refusal !== null) {
+          throw refusal;
         }
       });
   }
 
   /**
-   * Words what each step found.
+   * Calls the pipeline method the flags name: `adopt`, `--resume` or `--rollback`.
    *
-   * @param run - the run's step results.
-   * @returns the layout's variant and branch, the stlc cross-check line when there is one, the
-   *   preconditions' manual steps, the input-pinning ladder's trace, one line per rung, and the
-   *   regeneration's line when it was attempted.
+   * @param commandRun - the run, which holds the pipeline and where stainlex was run.
+   * @param invocation - the repository argument, the flags and the command.
+   * @returns the outcome.
+   * @throws CommanderError, a usage error (exit `2`), for flags that do not go together.
    */
-  private describeSteps(run: IAdoptOutcome['run']): readonly string[] {
-    const { layout, preconditions } = run;
-    return [
-      layout === null
-        ? null
-        : `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
-      layout?.stlcCrossCheckLine ?? null,
-      ...(preconditions?.manualSteps ?? []),
-      ...this.describeInputs(run),
-    ].filter((line) => line !== null);
+  private runAdoption(
+    commandRun: ICommandRun,
+    [repo, options, command]: readonly [string, IAdoptCommandOptions, Command],
+  ): Promise<IAdoptOutcome> {
+    const { startDirectory, stainlexCore } = commandRun;
+    const repositoryPath = resolve(startDirectory, repo);
+    if (options.resume && options.rollback) {
+      this.failUsage(command, 'adopt takes --resume or --rollback, not both.');
+    }
+    if (options.resume || options.rollback) {
+      this.assertNoFreshFlags(command, options);
+      const recorded = { repositoryPath, startDirectory, isPushing: options.push };
+      return options.resume
+        ? stainlexCore.resumeAdoption(recorded)
+        : stainlexCore.rollBackAdoption(recorded);
+    }
+    const globals = command.optsWithGlobals<ICliOptions>();
+    const botIdentity = this.parseBotIdentity(command, options.botIdentity);
+    if (options.push && botIdentity === null) {
+      this.failUsage(command, "adopt --push needs --bot-identity, the adoption commit's author.");
+    }
+    return stainlexCore.adopt({
+      repositoryPath,
+      startDirectory,
+      frozenAt: this.parseFrozenAt(command, options.frozenAt),
+      candidateSources: this.toCandidateSources(command, globals, startDirectory),
+      configRepositoryPath: this.resolveInputPath(command, startDirectory, [
+        '--config-repo',
+        options.configRepo,
+      ]),
+      transformedSpecPath: this.resolveInputPath(command, startDirectory, [
+        '--transformed-spec',
+        options.transformedSpec,
+      ]),
+      botIdentity,
+      isPushing: options.push,
+    });
   }
 
   /**
-   * Words the input-pinning ladder's trace and the regeneration.
+   * Refuses, under `--resume` or `--rollback`, a flag only a fresh adoption reads, and `--push`
+   * under `--rollback`, so no flag is silently ignored (P1).
    *
-   * @param run - the run's step results.
-   * @returns one line per rung, then the regeneration's line when it was attempted.
+   * @param command - the command, which reports the usage error.
+   * @param options - the command's own flags.
+   * @throws CommanderError, a usage error (exit `2`), naming the first such flag.
    */
-  private describeInputs(run: IAdoptOutcome['run']): readonly string[] {
-    const { inputPinning, regeneration } = run;
-    return [
-      ...(inputPinning?.rungs ?? []).map(
-        ({ rung, outcome, detail }) => `Inputs, rung ${String(rung)}: ${outcome}. ${detail}.`,
-      ),
-      ...(regeneration === null ? [] : [`Regeneration: ${regeneration.detail}.`]),
+  private assertNoFreshFlags(command: Command, options: IAdoptCommandOptions): void {
+    const globals = command.optsWithGlobals<ICliOptions>();
+    const mode = options.resume ? '--resume' : '--rollback';
+    const flags: ReadonlyArray<readonly [string, boolean]> = [
+      ['--frozen-at', options.frozenAt !== undefined],
+      ['--bot-identity', options.botIdentity !== undefined],
+      ['--config-repo', options.configRepo !== undefined],
+      ['--transformed-spec', options.transformedSpec !== undefined],
+      ['--spec', globals.spec.length > 0],
+      ['--config', globals.config !== undefined],
+      ['--push', options.rollback && options.push],
     ];
+    const given = flags.find(([, isGiven]) => isGiven)?.[0];
+    if (given !== undefined) {
+      this.failUsage(
+        command,
+        `adopt ${mode} acts on the recorded adoption and does not take ${given}; drop it.`,
+      );
+    }
+  }
+
+  /**
+   * Reads `--bot-identity`.
+   *
+   * @param command - the command, which reports the usage error.
+   * @param identity - the flag's text, or `undefined` when it was not given.
+   * @returns the name and email, or `null` when the flag was not given.
+   * @throws CommanderError, a usage error (exit `2`), when it is not `Name <email>`.
+   */
+  private parseBotIdentity(
+    command: Command,
+    identity: string | undefined,
+  ): IAdoptRequest['botIdentity'] {
+    if (identity === undefined) {
+      return null;
+    }
+    const match = botIdentityPattern.exec(identity);
+    const [, name, email] = match ?? [];
+    if (name === undefined || email === undefined) {
+      return this.failUsage(
+        command,
+        `adopt --bot-identity takes 'Name <email>', such as 'acme-codegen[bot] <codegen@example.invalid>', not ${identity}.`,
+      );
+    }
+    return { name, email };
+  }
+
+  /**
+   * Reports a usage error.
+   *
+   * @param command - the command.
+   * @param message - what is wrong, without the `error: ` prefix.
+   * @throws CommanderError, exit `2`.
+   */
+  private failUsage(command: Command, message: string): never {
+    return command.error(`error: ${message}`, {
+      exitCode: ExitCode.usage,
+      code: 'stainlex.adoptUsage',
+    });
   }
 
   /**

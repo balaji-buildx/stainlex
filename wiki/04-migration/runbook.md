@@ -117,13 +117,22 @@ store its key as a CI secret.
 
 *Added 2026-11-28:* today the command is `stainlex adopt <repo> --frozen-at <time> --spec <spec> --config <config>`
 (`--frozen-at` is an ISO 8601 time such as `2026-11-13T09:00:00Z`; `--spec` and `--config` go together).
-It prints `--format pretty` only: `--format json` exits 2 and the adoption report is not wired into the
-command yet. UNCONFIRMED until task 628 wires the report in: the report's **Hosted services** section.
-Once it is, H5 is marked *verified* only when the publish workflow file names under `.github/workflows/`
-(`publish-npm.yml`, `publish-pypi.yml`) are the same before and after adoption, and *failed* when one is
-renamed or gone. Names for other registries are UNCONFIRMED. H12 is marked *verified* only when
-`detect-breaking-changes.yml` is already in the repository; otherwise it stays *manual* (UNCONFIRMED). H1 and
-H8 to H11 are always *manual*: adopt checks none of them.
+The report's **Hosted services** section marks H5 *verified* only when the publish workflow file names under
+`.github/workflows/` (`publish-npm.yml`, `publish-pypi.yml`) are the same before and after adoption, and
+*failed* when one is renamed or gone. Names for other registries are UNCONFIRMED. H12 is marked *verified* only
+when `detect-breaking-changes.yml` is already in the repository; otherwise it stays *manual* (UNCONFIRMED). H1
+and H8 to H11 are always *manual*: adopt checks none of them.
+
+*Note (2026-12-04, task 628-W):* the adoption report is wired into the command. `stainlex adopt` runs every
+step: it prints the report as Markdown, or with `--format json` as a document with `schemaVersion`
+(`stainlex schema --result` publishes its schema). Add `--bot-identity '<name> <email>'` (the codegen bot of
+step 14) to commit the adoption commit G1 and integrate the drift; without it the run stops after classifying
+the drift. Add `--push` to push G1 to `generated` and N1 to `stainlex/adopt`, and to open the adoption PR on
+GitHub at the target's `production_repo`, with the token in `GITHUB_TOKEN` (`GITHUB_API_URL` for another API
+host). If the forge fails after the push, or the adoption conflict review of step 16 has merged, run
+`stainlex adopt <repo> --resume --push` from the same directory. `stainlex adopt <repo> --rollback` undoes the
+adoption (M7 appendix §C). UNCONFIRMED, stainlex's own choices: the three flags' names, GitHub as the only
+forge, and reading open release PRs only under `--push`.
 
 **16. Review the adoption conflict PR, if one was opened.** Resolve it once, keeping the customer's
 intent.

@@ -87,6 +87,23 @@ export class GitCloneService {
   }
 
   /**
+   * Clones a remote with `origin` configured and its default branch checked out, as `git clone`
+   * makes it: a working repository whose remote-tracking refs a fast-forward push and fetch read.
+   *
+   * @param remoteUrl - the remote: a URL or a local path, absolute.
+   * @param directory - where the clone is made; it must not exist, or be empty.
+   * @returns once the clone is made.
+   * @throws GitCommandFailedException when git cannot run or the remote cannot be read.
+   */
+  async cloneRemote(remoteUrl: string, directory: string): Promise<void> {
+    await this.commands.runSucceeding(
+      dirname(directory),
+      ['clone', '--quiet', '--', remoteUrl, directory],
+      {},
+    );
+  }
+
+  /**
    * Finds the directories a repository's files live under, so a caller can refuse to write inside
    * one: the working tree's top level, for a path given as the working tree, a subdirectory or its
    * `.git` directory; the repository's own directory for a bare one; and every linked worktree

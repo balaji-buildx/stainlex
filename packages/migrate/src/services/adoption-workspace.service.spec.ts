@@ -26,7 +26,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { IStainlessRepository } from '../../../../test/support/interfaces/i-stainless-repository.js';
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
+import { AdoptionRecordMissingException } from '../exceptions/adoption-record-missing.exception.js';
 import { AdoptionWorkspaceUnavailableException } from '../exceptions/adoption-workspace-unavailable.exception.js';
+import type { IAdoptionRecord } from '../interfaces/i-adoption-record.js';
 import type { IAdoptionLayout } from '../interfaces/i-adoption-layout.js';
 import type { IAdoptionWorkspace } from '../interfaces/i-adoption-workspace.js';
 import { AdoptionLayoutService } from './adoption-layout.service.js';
@@ -201,6 +203,68 @@ describe('AdoptionWorkspaceService', () => {
     expect(existsSync(workspace.clonePath)).toBe(false);
     expect(existsSync(join(startDirectory, '.stainlex'))).toBe(false);
     expect(existsSync(repository.mirrorPath)).toBe(true);
+  });
+
+  it('records the adoption in the scratch clone and reopens it with the record', async () => {
+    const workspace = await service.createScratchClone({
+      sourcePath: repository.mirrorPath,
+      startDirectory,
+      configRepositoryPath: null,
+    });
+    const record: IAdoptionRecord = {
+      target: 'typescript',
+      integratedBranch: 'next',
+      forgeRepository: 'o/r',
+      integration: {
+        baseGenerated: 'a'.repeat(40),
+        adoptedGenerated: 'b'.repeat(40),
+        baseIntegrated: 'c'.repeat(40),
+        adoptedIntegrated: null,
+        conflict: {
+          previousGenerated: 'a'.repeat(40),
+          conflictingCommit: 'b'.repeat(40),
+          conflictingPaths: ['scripts/mock'],
+          isMergeVetFailure: false,
+        },
+        resolvedPaths: [],
+      },
+    };
+
+    await service.recordAdoption(workspace, record);
+    const [reopened, read] = await service.reopenScratchClone(
+      repository.mirrorPath,
+      startDirectory,
+    );
+
+    expect(read).toEqual(record);
+    expect(reopened).toEqual({ ...workspace, createdRoot: null });
+    expect(git(workspace.clonePath, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+    await service.rollback(workspace);
+  });
+
+  it('refuses to reopen a scratch clone that is missing or holds no record', async () => {
+    await expect(
+      service.reopenScratchClone(repository.mirrorPath, startDirectory),
+    ).rejects.toMatchObject({ code: 'adoptionRecordMissing', exitCode: 2 });
+    const workspace = await service.createScratchClone({
+      sourcePath: repository.mirrorPath,
+      startDirectory,
+      configRepositoryPath: null,
+    });
+
+    await expect(
+      service.reopenScratchClone(repository.mirrorPath, startDirectory),
+    ).rejects.toBeInstanceOf(AdoptionRecordMissingException);
+    const recordPath = join(workspace.clonePath, '.git', 'stainlex', 'adoption.json');
+    mkdirSync(dirname(recordPath), { recursive: true });
+    for (const corrupt of ['{"target": "typescript", "integ', '{"target": 1}']) {
+      writeFileSync(recordPath, corrupt);
+
+      await expect(
+        service.reopenScratchClone(repository.mirrorPath, startDirectory),
+      ).rejects.toThrow('truncated or edited');
+    }
+    await service.rollback(workspace);
   });
 
   it('writes T1 over G0 with the manifest version in the release-managed paths', async () => {

@@ -43,7 +43,6 @@ import {
   type IAcceptanceScenario,
   type IAdoptionSteps,
   listAdoptionCodes,
-  listOpenReleasePullRequests,
   measureCandidate,
   requireLayout,
   runAdoption,
@@ -224,6 +223,7 @@ async function pushAdoption(
     integratedBranch: 'next',
     integration: requireIntegration(adopted.integration),
     diagnostics: adopted.collector.list(),
+    forgeRepository: 'o/r',
   });
 }
 
@@ -720,7 +720,11 @@ describe(
         const freshState = await fresh.migrateModule.adoptionReleaseStateService.read({
           repositoryPath: steps.workspace.clonePath,
           layout,
-          openReleasePullRequests: await listOpenReleasePullRequests(host, layout),
+          openReleasePullRequests:
+            await fresh.migrateModule.adoptionReleaseStateService.listOpenReleasePullRequests(
+              host,
+              layout,
+            ),
           collector: freshCollector,
         });
         expect(freshState.stalePullRequestIds).toEqual([]);

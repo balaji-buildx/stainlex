@@ -2,6 +2,7 @@ import type { IWorkspaceInitRequest } from '@stainlex/config';
 import type { SchemaObject } from 'ajv';
 
 import type { IAdoptOutcome } from './i-adopt-outcome.js';
+import type { IAdoptRecordedRequest } from './i-adopt-recorded-request.js';
 import type { IAdoptRequest } from './i-adopt-request.js';
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
@@ -211,16 +212,39 @@ export interface IStainlexCore {
   migrate(request: IMigrateRequest): Promise<IMigrateOutcome>;
 
   /**
-   * Detects the layout of a Stainless-generated repository, or refuses it (F46 `stainlex adopt`,
-   * step 0), then checks its preconditions, the input-pinning ladder among them (step 1). Reads the
-   * repository through git's object and ref stores and writes nothing.
+   * Adopts a Stainless-generated repository in a scratch clone (F46 `stainlex adopt`, M7 design
+   * �3.3): the layout, the preconditions, the input-pinning ladder and T1 (steps 0 to 3), the drift
+   * (4), G1 and N1 with `--bot-identity` (5), the invariant (6), the release state (7), and with
+   * `--push` G1 and N1 pushed and the adoption PR opened (9). The user's repository is never
+   * written; only `--push` writes to its remote, never by force.
    *
-   * @param request - the repository to read, the freeze time and the ladder's flags.
-   * @returns the run's step results, its findings and whether it failed: a refusal is a Fatal, and
-   *   unpinned inputs are an Error unless a reasoned `diagnostics.ignored` entry suppresses it.
+   * @param request - the repository, the freeze time, the ladder's flags, the bot and `--push`.
+   * @returns the run's step results, its report, its findings, whether it failed, and what the
+   *   push did or the deliberate failure that stopped it.
    * @throws GitCommandFailedException when the path is not a readable git repository (exit `1`).
+   * @throws AdoptionWorkspaceUnavailableException when the scratch clone exists or is unsafe (exit `2`).
    */
   adopt(request: IAdoptRequest): Promise<IAdoptOutcome>;
+
+  /**
+   * Resumes an adoption an earlier run recorded in its scratch clone (`adopt --resume`): verifies
+   * the conflict review's merged result as N1, and with `--push` finishes a push the forge failed.
+   *
+   * @param request - the adopted repository, where stainlex was run and `--push`.
+   * @returns the outcome, as `adopt` returns it.
+   * @throws AdoptionRecordMissingException when there is no recorded adoption (exit `2`).
+   */
+  resumeAdoption(request: IAdoptRecordedRequest): Promise<IAdoptOutcome>;
+
+  /**
+   * Rolls back an adoption an earlier run recorded (`adopt --rollback`, M7 appendix �C): deletes
+   * the scratch clone, and after a push reverts `generated` and closes or reverts the PR.
+   *
+   * @param request - the adopted repository and where stainlex was run.
+   * @returns the outcome, with the rollback's commits and PRs.
+   * @throws AdoptionRecordMissingException when there is no recorded adoption (exit `2`).
+   */
+  rollBackAdoption(request: IAdoptRecordedRequest): Promise<IAdoptOutcome>;
 
   /**
    * Reports the next version, the changelog preview and the maturity-ladder position of the local

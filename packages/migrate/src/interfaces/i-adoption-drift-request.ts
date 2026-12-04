@@ -2,6 +2,7 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { IFormatter } from '@stainlex/writer-kit';
 
 import type { IAdoptionLayout } from './i-adoption-layout.js';
+import type { IParityWriterCheck } from './i-parity-writer-check.js';
 
 /**
  * What `adopt`'s drift classification (step 4) reads: the scratch clone once T1 is written over G0.
@@ -25,6 +26,12 @@ export interface IAdoptionDriftRequest {
    * `client_settings.idempotency.header` names it; `null` when it names none.
    */
   idempotencyHeader: string | null;
+  /**
+   * The new SDK's writer check, which parity check 1 compiles G0's tests against T1 with for a
+   * target with no parity suite (TypeScript, task 633): built from the SDK model T1 was written
+   * from. `null` for a target whose suite runs its own check, or with no writer.
+   */
+  writerCheck: IParityWriterCheck | null;
   /** Receives `Adoption/PublicSurfaceDrift`. */
   collector: DiagnosticCollector;
 }
