@@ -38,6 +38,9 @@ import { childOutputLimitChars } from './parity-workspace.js';
 /** The stainlex checkout. */
 export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 
+/** The cache `pnpm reference:fetch` stores the pinned specs and SDK trees in, relative to the root. */
+export const referenceCache = 'test/reference/.cache';
+
 /** The one reader of the process environment. */
 export const envService = new EnvService();
 

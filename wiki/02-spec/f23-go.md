@@ -386,6 +386,8 @@ fields are ordered with a stable sort.
 
 H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
 
+**Note, 2026-12-04 (M7 task 635).** The Go writer has no `checkCommands` yet. The parity proof's preview build refuses any `go`/`gofmt` it starts (`test/parity/preview-build-pipeline.ts`), so when this page adds them, first route them through the seeded offline Go environment (`tools/seeds/go-environment.json`, `GOENV=off`).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

@@ -1,7 +1,5 @@
 import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
-
-/** The cache `pnpm reference:fetch` stores the Go pins in. */
-const referenceCache = 'test/reference/.cache';
+import { referenceCache } from './parity-run-support.js';
 
 /**
  * The inputs of every Go row of the fixture matrix (`fixture-matrix.ts`) that a check runs on, in its

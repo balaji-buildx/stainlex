@@ -1,7 +1,5 @@
 import type { ITypescriptParityInput } from './interfaces/i-typescript-parity-input.js';
-
-/** The cache `pnpm reference:fetch` stores the tier A pins in. */
-const referenceCache = 'test/reference/.cache';
+import { referenceCache } from './parity-run-support.js';
 
 /** What the tier A pins share: a real config and the pinned SDK tree as `reference.json` lists it. */
 const pinnedTreeNote =

@@ -154,6 +154,14 @@ import "testing"
 func TestCreate(t *testing.T) { t.Skip("the mock tests are skipped") }
 `;
 
+/** A test that runs and passes but never calls the mock: a suite that genuinely sends nothing. */
+const goSilentTest = `package sdk
+
+import "testing"
+
+func TestNothing(t *testing.T) {}
+`;
+
 /** A test that fails against either SDK. */
 const goFailingTest = `
 func TestFailing(t *testing.T) { t.Fatal("this test fails against every SDK") }
@@ -457,7 +465,21 @@ describe('ParityRunnerService (M7 task 631)', () => {
           check: ParityCheckKind.wire,
           subject: 'the parity check',
           detail:
-            'it did not run, so it proves nothing: the baseline suite skipped every test that calls the mock (it exited 0 and sent no request)',
+            'it did not run, so it proves nothing: the baseline suite skipped every test (it exited 0 and sent no request)',
+        },
+      ]);
+      const silentFiles = { ...skippedFiles, 'client_test.go': goSilentTest };
+      expect(
+        await new ParityRunnerService(createParityRunnerParts(createGoParts())).check({
+          ...goRequest,
+          baselineDirectory: writeTree('silent-baseline', silentFiles),
+          headDirectory: writeTree('silent-head', silentFiles),
+        }),
+      ).toEqual([
+        {
+          check: ParityCheckKind.wire,
+          subject: 'the baseline recording',
+          detail: "the baseline's tests sent no request, so the recordings prove nothing",
         },
       ]);
     },

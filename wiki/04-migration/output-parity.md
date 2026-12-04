@@ -239,12 +239,20 @@ stainlex's, not Stainless's:
 
 **Note, 2026-12-04 (M7, task 635, controller ruling).** One more stainlex rule:
 
-- **A baseline suite that sent nothing leaves check 3 not run.** When the baseline's suite exits
-  `0` and sends no request, every test that calls the mock skipped (hypeman-go 0.21.0's all call
-  `t.Skip("Mock server tests are disabled")`, for example `build_test.go:19@8dd4897`). Check 3 is
-  recorded as not run with that reason. It is never a pass, and never the empty-recording difference
-  of §5, which still applies to a baseline that sent nothing and did not exit `0`. For `adopt` the
-  not-run check is a difference, as any other is.
+- **A baseline suite that skipped every test leaves check 3 not run.** This needs positive
+  evidence (fix round 1). The baseline's suite exits `0`, sends no request, and its runner reports
+  every collected test skipped:
+  - **Go:** `go test -v` prints a `--- SKIP:` line for every leaf test. A parent whose subtests
+    all skip prints `--- PASS`, so only leaves count.
+  - **pytest:** the summary line counts skipped tests and no passed, failed, error, xfailed or
+    xpassed tests.
+
+  Check 3 is then recorded as not run, "the baseline suite skipped every test". It is never a
+  pass. A silent suite whose tests ran keeps §5's empty-recording difference. So does one whose
+  output was cut, or one that exited non-zero. For `adopt` the not-run check is a difference, as
+  any other is.
+  - **hypeman-go 0.21.0** does not meet this. Its mock tests skip (`build_test.go:19@8dd4897`),
+    but `client_test.go` and its `internal/` tests run and pass without the mock.
 
 Work through the fixes in this order, and stop at the first that works:
 

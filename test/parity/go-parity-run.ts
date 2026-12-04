@@ -20,11 +20,17 @@ import { resolveGoEnvironment } from '../../tools/lib/go-environment.mjs';
 /**
  * The variables every Go command of the Go proof runs with: the seeded module cache and its file
  * proxy, no checksum database, `-mod=mod` and no workspace (`tools/seeds/go-environment.json`, the
- * one source the Go seed and the conformance driver read too), and no toolchain download.
+ * one source the Go seed and the conformance driver read too), no toolchain download, no user
+ * `go env -w` file (`GOENV=off`, as the Go merge check has it), and no private-module patterns that
+ * would send a module past the proxy (`GOPRIVATE`, `GONOPROXY` and `GONOSUMDB` empty).
  */
 const offlineGoEnvironment: Readonly<Record<string, string>> = {
   ...resolveGoEnvironment(repositoryRoot),
   GOTOOLCHAIN: 'local',
+  GOENV: 'off',
+  GOPRIVATE: '',
+  GONOPROXY: '',
+  GONOSUMDB: '',
 };
 
 /**
@@ -38,6 +44,13 @@ const offlineGoEnvironment: Readonly<Record<string, string>> = {
  * a baseline's unseeded modules), so it sets them here, on the one seam the module parts offer.
  */
 class OfflineGoProcessRunner implements IProcessRunner {
+  /**
+   * Runs one child process with the offline Go variables beneath its own.
+   *
+   * @param request - the executable, its arguments, directory, environment, time limit and output
+   *   cap; a variable it sets wins over the offline one.
+   * @returns how it ended, as `childProcessService` reports it.
+   */
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
     return childProcessService.run({
       ...request,
