@@ -77,6 +77,20 @@ describe('GitCloneService', () => {
     expect(git(clonePath, ['remote'])).toBe('');
   });
 
+  it('clones a remote with origin configured and its tracking refs, leaving the source unchanged', async () => {
+    const before = captureState(sourcePath);
+    const clonePath = join(scratchDirectory, 'remote-clone');
+
+    await clones.cloneRemote(sourcePath, clonePath);
+
+    expect(captureState(sourcePath)).toEqual(before);
+    expect(git(clonePath, ['remote', 'get-url', 'origin'])).toBe(sourcePath);
+    expect(git(clonePath, ['rev-parse', 'refs/remotes/origin/generated'])).toBe(
+      git(sourcePath, ['rev-parse', 'generated']),
+    );
+    expect(git(clonePath, ['symbolic-ref', '--short', 'HEAD'])).toBe('next');
+  });
+
   it('fetches another repository revision into a named ref', async () => {
     const clonePath = join(scratchDirectory, 'with-config');
     mkdirSync(clonePath);

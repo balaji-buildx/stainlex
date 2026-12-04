@@ -662,7 +662,7 @@ describe('AdoptionDriftService', () => {
     ['no surface reader serves the target', [new FileSurfaceReader('python')], surface],
     ['the surface cannot be read', [new FileSurfaceReader()], {}],
   ])('raises PublicSurfaceDrift when %s', async (_case, readers, regeneratedSurface) => {
-    const { drift, collector } = await classify({
+    const { drift, collector, parityCheck } = await classify({
       name: `unreadable-${String(readers[0]?.target)}-${String(Object.keys(regeneratedSurface).length)}`,
       generated: surface,
       regenerated: { ...regeneratedSurface, 'src/index.ts': 'export {};\n' },
@@ -674,6 +674,8 @@ describe('AdoptionDriftService', () => {
     expect(diagnostic?.code).toBe('Adoption/PublicSurfaceDrift');
     expect(diagnostic?.message).toContain('cannot be compared');
     expect(drift.hasPublicDrift).toBe(true);
+    // The added `src/index.ts` is internal, but parity would read the same unreadable surface.
+    expect(parityCheck.requests).toEqual([]);
   });
 });
 

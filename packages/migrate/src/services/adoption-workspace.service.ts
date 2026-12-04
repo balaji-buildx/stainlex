@@ -146,7 +146,9 @@ export class AdoptionWorkspaceService {
    * @returns once it is written, as two-space JSON with a final LF.
    */
   async recordAdoption(workspace: IAdoptionWorkspace, record: IAdoptionRecord): Promise<void> {
-    await writeFile(this.toRecordPath(workspace.clonePath), `${JSON.stringify(record, null, 2)}\n`);
+    const recordPath = this.toRecordPath(workspace.clonePath);
+    await mkdir(dirname(recordPath), { recursive: true });
+    await writeFile(recordPath, `${JSON.stringify(record, null, 2)}\n`);
   }
 
   /**

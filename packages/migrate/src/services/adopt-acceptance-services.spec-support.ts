@@ -1,9 +1,5 @@
 import { createConfigModule } from '@stainlex/config';
-import {
-  DiagnosticCollector,
-  diagnosticCatalogue,
-  FailOnPolicyService,
-} from '@stainlex/diagnostics';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
   ChangelogWriterService,
   ConventionalCommitService,
@@ -16,15 +12,10 @@ import {
   VersionRulesService,
 } from '@stainlex/release';
 import {
-  ConflictResolutionService,
-  ConflictReviewService,
-  CustomCodeInvariantService,
   GitBranchService,
   GitCommitReaderService,
   GitRepositoryService,
   type IReviewRequestHost,
-  MergeChainService,
-  mergeGrammarSources,
 } from '@stainlex/repo';
 import { createSourcePositionsModule, YamlSourceService } from '@stainlex/source-positions';
 import { GoSurfaceReader, SurfaceDiffService } from '@stainlex/surface';
@@ -38,14 +29,13 @@ import {
 import type { IMigrateModule } from '../interfaces/i-migrate-module.js';
 import { createMigrateModule } from '../migrate.module.js';
 import { AdoptionDriftService } from './adoption-drift.service.js';
-import { AdoptionIntegrationService } from './adoption-integration.service.js';
-import { AdoptionInvariantService } from './adoption-invariant.service.js';
-import { AdoptionPushService } from './adoption-push.service.js';
+import type { AdoptionIntegrationService } from './adoption-integration.service.js';
+import type { AdoptionInvariantService } from './adoption-invariant.service.js';
+import type { AdoptionPushService } from './adoption-push.service.js';
 import { AdoptionReleasePathService } from './adoption-release-path.service.js';
-import { AdoptionReportService } from './adoption-report.service.js';
-import { AdoptionRollbackService } from './adoption-rollback.service.js';
+import type { AdoptionReportService } from './adoption-report.service.js';
+import type { AdoptionRollbackService } from './adoption-rollback.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
-import { MigrationReportService } from './migration-report.service.js';
 import { ParityRunnerService } from './parity-runner.service.js';
 import {
   createParityModuleParts,
@@ -128,22 +118,14 @@ function createReleasePathService(
 }
 
 /**
- * Builds steps 4 to 6 over the shared git services: the drift with the real `IParityCheck` (M7 task
- * 631) on the Go reader and Go's offline suite, G1 and integration, and the invariant.
+ * Builds step 4 over the shared git service: the drift with the real `IParityCheck` (M7 task 631)
+ * on the Go reader and Go's offline suite, which the composition root's suites do not hold.
  *
  * @param gitRunner - the recording git runner.
- * @param host - the forge a conflict review would be opened on.
- * @returns the three services.
+ * @returns the drift service.
  */
-function createStepServices(
-  gitRunner: RecordingGitRunner,
-  host: IReviewRequestHost,
-): Pick<
-  IAcceptanceServices,
-  'adoptionDriftService' | 'adoptionIntegrationService' | 'adoptionInvariantService'
-> {
+function createDriftService(gitRunner: RecordingGitRunner): AdoptionDriftService {
   const gitRepositoryService = new GitRepositoryService(gitRunner, gitExecutable);
-  const gitBranchService = new GitBranchService(gitRunner, gitExecutable);
   const processRunner = new InheritingProcessRunner();
   const toolchain = new InstalledWireToolchain(null);
   const readers = [new GoSurfaceReader(toolchain, processRunner)];
@@ -153,39 +135,19 @@ function createStepServices(
     readers,
     suites: [offlineGoSuite],
   });
-  return {
-    adoptionDriftService: new AdoptionDriftService({
-      gitRepositoryService,
-      adoptionReleasePathService: createReleasePathService(gitRepositoryService),
-      readers,
-      surfaceDiffService: new SurfaceDiffService(),
-      parityCheck: new ParityRunnerService(parityParts),
-    }),
-    adoptionIntegrationService: new AdoptionIntegrationService({
-      gitRepositoryService,
-      gitBranchService,
-      mergeChainService: new MergeChainService(gitRepositoryService),
-      conflictResolutionService: new ConflictResolutionService(
-        mergeGrammarSources,
-        toolchain,
-        processRunner,
-      ),
-      conflictReviewService: new ConflictReviewService(
-        gitRepositoryService,
-        gitBranchService,
-        host,
-      ),
-    }),
-    adoptionInvariantService: new AdoptionInvariantService({
-      gitRepositoryService,
-      customCodeInvariantService: new CustomCodeInvariantService(gitRepositoryService),
-    }),
-  };
+  return new AdoptionDriftService({
+    gitRepositoryService,
+    adoptionReleasePathService: createReleasePathService(gitRepositoryService),
+    readers,
+    surfaceDiffService: new SurfaceDiffService(),
+    parityCheck: new ParityRunnerService(parityParts),
+  });
 }
 
 /**
  * Builds every service `adopt` runs, sharing one recording git runner, with the scripted GitHub API
- * as the forge and a fixed clock.
+ * as the forge and a fixed clock: steps 0 to 3 and 5 to 9 as the migrate module wires them for the
+ * command (task 628-W), step 4 on Go's offline suite.
  *
  * @param host - the forge: the scripted GitHub API.
  * @param clock - the time the release-state step and the changelog read.
@@ -207,24 +169,15 @@ export function createAcceptanceServices(
   const json = new ReleaseJsonService();
   const versions = new VersionRulesService();
   const releaseManifestService = new ReleaseManifestService(json);
+  const forgeSteps = migrateModule.createAdoptionForgeSteps(host);
   return {
     migrateModule,
-    ...createStepServices(gitRunner, host),
-    adoptionPushService: new AdoptionPushService({
-      gitRepositoryService,
-      gitBranchService,
-      reviewRequestHost: host,
-      failOnPolicyService: new FailOnPolicyService(),
-    }),
-    adoptionRollbackService: new AdoptionRollbackService({
-      adoptionWorkspaceService: migrateModule.adoptionWorkspaceService,
-      gitRepositoryService,
-      gitBranchService,
-      reviewRequestHost: host,
-    }),
-    adoptionReportService: new AdoptionReportService(
-      new MigrationReportService(new FailOnPolicyService()),
-    ),
+    adoptionDriftService: createDriftService(gitRunner),
+    adoptionIntegrationService: forgeSteps.adoptionIntegrationService,
+    adoptionInvariantService: migrateModule.adoptionInvariantService,
+    adoptionPushService: forgeSteps.adoptionPushService,
+    adoptionRollbackService: forgeSteps.adoptionRollbackService,
+    adoptionReportService: migrateModule.adoptionReportService,
     releasePullRequestService: new ReleasePullRequestService(host, {
       versions,
       changelog: new ChangelogWriterService(clock),
