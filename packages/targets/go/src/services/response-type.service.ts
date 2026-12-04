@@ -122,9 +122,9 @@ export class ResponseTypeService {
       case TypeReferenceKind.array:
         return this.toListType(type.items, context);
       case TypeReferenceKind.object:
-        return null;
+        return this.goTypeService.toMapType(type, context.namingContext.surface);
       case TypeReferenceKind.primitive:
-        return this.goTypeService.toPrimitiveType(type);
+        return this.goTypeService.toFormattedType(type, context.namingContext.surface);
     }
   }
 

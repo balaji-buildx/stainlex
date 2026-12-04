@@ -90,7 +90,7 @@ export class GoResourceFileService {
 
   /**
    * Lists the packages models' declarations use, apart from the service's: `encoding/json`,
-   * `apijson`, `respjson`, `shared/constant` and each params form's own.
+   * `apijson`, `respjson`, `shared/constant`, `time` and each params form's own.
    *
    * @param models - declared models v2 writes.
    * @param context - the SDK.
@@ -108,6 +108,9 @@ export class GoResourceFileService {
           responseStructService.usesConstantPackage(definition, context),
         )
           ? [`${context.modulePath}/shared/constant`]
+          : []),
+        ...(models.some((definition) => responseStructService.usesTimePackage(definition, context))
+          ? ['time']
           : []),
         ...paramForms.flatMap((struct) =>
           paramStructService.listImports(struct, context, context.modulePath),

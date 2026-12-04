@@ -28,7 +28,6 @@ import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
-import { goBinaryFormat } from './param-type.service.js';
 
 /** The prefix of an optional or nullable primitive's Go type. */
 const optPrefix = 'param.Opt[';
@@ -353,7 +352,7 @@ export class ParamStructService {
     if (encoding === GoParamsEncoding.query) {
       return `\`query:"${wireName}${omitzero}"${api} json:"-"\``;
     }
-    const format = goType === 'io.Reader' ? ` format:"${goBinaryFormat}"` : '';
+    const format = this.parts.goTypeService.toFormatTag(field.type);
     return `\`json:"${wireName}${omitzero}"${api}${format}\``;
   }
 

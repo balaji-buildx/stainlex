@@ -25,6 +25,9 @@ import type { UnionService } from './union.service.js';
 /** What a field typed by a `shared/constant` type starts with. */
 const constantPrefix = 'constant.';
 
+/** What a field typed by a `time` type starts with (`time.Time`, H:build.go:115@8dd4897). */
+const timePrefix = 'time.';
+
 /** The fields a response struct's `JSON` metadata adds to one per field (H:ingress.go:95-104@8dd4897). */
 const metadataExtraNames: readonly string[] = ['ExtraFields', 'raw'];
 
@@ -258,10 +261,31 @@ export class ResponseStructService {
    * @returns whether the file must import the package.
    */
   usesConstantPackage(definition: IModelDefinition, context: IGoTypeContext): boolean {
+    return this.hasFieldOfPackage(definition, context, constantPrefix);
+  }
+
+  /**
+   * Whether a declared model's declarations use the `time` package: a `time.Time` field of its
+   * response struct, or of a union it writes (task 636).
+   *
+   * @param definition - a declared model v2 writes.
+   * @param context - the SDK model and its naming.
+   * @returns whether the file must import the package.
+   */
+  usesTimePackage(definition: IModelDefinition, context: IGoTypeContext): boolean {
+    return this.hasFieldOfPackage(definition, context, timePrefix);
+  }
+
+  /** Whether a model's response struct, or a union it writes, has a field typed from a package. */
+  private hasFieldOfPackage(
+    definition: IModelDefinition,
+    context: IGoTypeContext,
+    typePrefix: string,
+  ): boolean {
     const kind = this.responseTypeService.toModelKind(definition, context);
     const type = definition.nonObjectType;
     if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
-      return this.hasConstantField(type, context);
+      return this.hasUnionFieldOfPackage(type, context, typePrefix);
     }
     return (
       kind === GoModelKind.object &&
@@ -270,19 +294,23 @@ export class ResponseStructService {
         (property) =>
           this.responseTypeService
             .toResponseFieldType(property, definition.name, context)
-            ?.startsWith(constantPrefix) === true ||
+            ?.startsWith(typePrefix) === true ||
           (property.type.kind === TypeReferenceKind.union &&
-            this.hasConstantField(property.type, context)),
+            this.hasUnionFieldOfPackage(property.type, context, typePrefix)),
       )
     );
   }
 
-  /** Whether a written union declares a constant field. */
-  private hasConstantField(type: IUnionTypeReference, context: IGoTypeContext): boolean {
+  /** Whether a written union declares a field typed from a package. */
+  private hasUnionFieldOfPackage(
+    type: IUnionTypeReference,
+    context: IGoTypeContext,
+    typePrefix: string,
+  ): boolean {
     return (
       this.responseTypeService
         .listUnionFields(type, context)
-        ?.some(({ goType }) => goType.startsWith(constantPrefix)) === true
+        ?.some(({ goType }) => goType.startsWith(typePrefix)) === true
     );
   }
 
@@ -384,16 +412,17 @@ export class ResponseStructService {
     };
   }
 
-  /** A field's tags: a constant's `default`, else the `api` flag. */
+  /** A field's tags: a constant's `default`, else the `api` flag and a format's tag (H:build.go:115, 123, 214@8dd4897). */
   private toTag(property: IPropertyModel): string {
     const { type, wireName } = property;
     if (type.kind === TypeReferenceKind.constant) {
       return `\`json:"${wireName}" default:${JSON.stringify(String(type.value))}\``;
     }
+    const format = this.goTypeService.toFormatTag(type);
     if (property.isRequired) {
-      return `\`json:"${wireName}" api:"required"\``;
+      return `\`json:"${wireName}" api:"required"${format}\``;
     }
-    return type.isNullable ? `\`json:"${wireName}" api:"nullable"\`` : `\`json:"${wireName}"\``;
+    return `\`json:"${wireName}"${type.isNullable ? ' api:"nullable"' : ''}${format}\``;
   }
 
   /**

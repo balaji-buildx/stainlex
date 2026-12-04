@@ -19,6 +19,7 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -68,8 +69,11 @@ const paramFormScope: IGoParamsScope = {
  *   api:"required"\`` (A:message.go:9171@80df704), when it is required and not nullable in a JSON
  *   body; an optional or nullable one, and one in the query string or a multipart body, has no
  *   pin and is refused.
- * - **The query string** takes primitives and enums only (H:instance.go:1746-1756, 1811,
- *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list, a map or a struct.
+ * - **The query string** takes primitives, enums and maps (`Tags map[string]string
+ *   \`query:"tags,omitzero" json:"-"\``, H:build.go:299@8dd4897; H:instance.go:1746-1756, 1811,
+ *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list or a struct.
+ * - **A map** is `GoTypeService.toMapType`'s, in a JSON body or the query string (H:device.go:195,
+ *   build.go:299@8dd4897).
  * - **A multipart body** takes primitives and a required file, `io.Reader` (H:build.go:247-273@8dd4897).
  *   An optional single file, an enum and a struct in one are unpinned, and a list of files
  *   (A:betaskill.go:298@80df704) is not written yet, so all are refused.
@@ -78,7 +82,8 @@ const paramFormScope: IGoParamsScope = {
  *   written the same way, UNCONFIRMED: A has none.
  * - Everything else is refused: a nullable model, enum or list (only a doc comment names
  *   `param.NullStruct`), a list of nullable items, unions (`Of*` request unions), inline
- *   objects, maps and formats; a list of enums in the query string or a multipart body.
+ *   objects, maps, and formats beyond `GoTypeService.toParamsPrimitiveType`'s; a list of enums in
+ *   the query string or a multipart body.
  */
 export class ParamTypeService {
   /**
@@ -300,7 +305,7 @@ export class ParamTypeService {
     return ['string', 'int64', 'float64', 'bool'].includes(goType);
   }
 
-  /** A declared model, or a JSON list. */
+  /** A declared model, a map in a JSON body or the query string, or a JSON list. */
   private toContainerFieldType(
     field: IGoParamsField,
     encoding: GoParamsEncoding,
@@ -312,6 +317,10 @@ export class ParamTypeService {
       return this.goTypeService.isOpenEnumField(type, field.isRequired, encoding, context)
         ? this.goTypeService.qualifyModelName(type.name, type.name, context)
         : this.toModelFieldType(type.name, encoding, context, seen);
+    }
+    if (type.kind === TypeReferenceKind.object) {
+      const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
+      return isMapEncoding ? this.goTypeService.toMapType(type, GoSurface.v2) : null;
     }
     return type.kind === TypeReferenceKind.array && encoding === GoParamsEncoding.json
       ? this.toListType(type.items, context, seen)
@@ -327,7 +336,7 @@ export class ParamTypeService {
     if (type.primitive === PrimitiveKind.file) {
       return this.toFileType(field, encoding);
     }
-    const primitiveType = this.goTypeService.toPrimitiveType(type);
+    const primitiveType = this.goTypeService.toParamsPrimitiveType(type, isRequired, encoding);
     if (primitiveType === null) {
       return null;
     }

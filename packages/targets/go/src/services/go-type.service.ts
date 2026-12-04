@@ -13,9 +13,12 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { goFormats } from '../constants/go-formats.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoFormat } from '../interfaces/i-go-format.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -42,10 +45,10 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * Covered: the four primitives without a `format`, declared models, and lists of those; a params
  * field of a declared model, as its `<Model>Param` form; the names of a string enum's constants
  * and of a string constant's type. Which declared models a v2 response writes, and its enums,
- * unions and constants as fields, are `ResponseTypeService`'s (task 448). A `format` (`time.Time`
- * for `date-time`, H:image.go:84@8dd4897), inline objects, maps and arrays of nullable items
- * (whether they are pointers is `nullable_map_items`, which the Go edition `go.2026-04-15` turns
- * on) are M5 work.
+ * unions and constants as fields, are `ResponseTypeService`'s (task 448). A field's `format` is
+ * written as `goFormats` lists it for the surface (task 636). Inline objects, maps and arrays of
+ * nullable items (whether they are pointers is `nullable_map_items`, which the Go edition
+ * `go.2026-04-15` turns on) are M5 work.
  */
 export class GoTypeService {
   /**
@@ -385,6 +388,111 @@ export class GoTypeService {
    */
   hasGoNamingOverride(overrides: readonly INamingOverrideModel[]): boolean {
     return overrides.some(({ target }) => target === goTarget);
+  }
+
+  /**
+   * Writes a field's primitive on a surface: without a format as `toPrimitiveType`, with one as
+   * `goFormats` lists it for the surface (task 636).
+   *
+   * @param type - the field's type.
+   * @param surface - the Go surface written.
+   * @returns the Go type, or `null` for anything else, or a format the surface does not write.
+   */
+  toFormattedType(type: TypeReference, surface: GoSurface): string | null {
+    const format = this.findFormat(type);
+    if (format === undefined) {
+      return this.toPrimitiveType(type);
+    }
+    return format?.surfaces.includes(surface) === true ? format.goType : null;
+  }
+
+  /**
+   * Writes a map, an object with only `additionalProperties`, as `map[string]T` wherever it is used,
+   * with no declaration of its own: H's `Tags` schema is `Tags map[string]string` in a response, a
+   * JSON body and the query string (H:build.go:138, device.go:195, build.go:299@8dd4897) and no
+   * `type Tags`; v1 likewise (L:transaction.go:449, transactionmonitoringcase.go:717@008aeaf). Its
+   * values are a primitive the surface writes untagged (`map[string]int64`, H:instance.go:695@8dd4897,
+   * L:authrulev2.go:4657@008aeaf). Its object constraints (`minProperties`, `maxProperties`) change
+   * no Go type, as H's `Tags` (`maxProperties: 50`) shows. Nullable values (`nullable_map_items`),
+   * tagged formats, objects and declared models as values, and properties beside the map have no
+   * pin, so they are refused.
+   *
+   * @param type - the field's type.
+   * @param surface - the Go surface written.
+   * @returns the Go type, or `null` for anything else.
+   */
+  toMapType(type: TypeReference, surface: GoSurface): string | null {
+    const values = this.findMapValues(type);
+    const valueType =
+      values === null || values.isNullable ? null : this.toFormattedType(values, surface);
+    return valueType === null || this.toFormatTag(values ?? type) !== ''
+      ? null
+      : `map[string]${valueType}`;
+  }
+
+  /** A map's value type: an object's `additionalProperties` when it has nothing else, else `null`. */
+  private findMapValues(type: TypeReference): TypeReference | null {
+    const isMap =
+      type.kind === TypeReferenceKind.object &&
+      type.properties.length === 0 &&
+      type.composedModels.length === 0 &&
+      type.unmergedTypes.length === 0;
+    return isMap ? type.additionalProperties : null;
+  }
+
+  /**
+   * Writes the `format` tag a field keeps (`goFormats`), the same on both surfaces.
+   *
+   * @param type - the field's type.
+   * @returns ` format:"<format>"` for a format whose fields keep it, else `''`.
+   */
+  toFormatTag(type: TypeReference): string {
+    const isTagged = this.findFormat(type)?.isTagged === true;
+    return isTagged && type.kind === TypeReferenceKind.primitive ? ` format:"${type.format}"` : '';
+  }
+
+  /**
+   * Writes a v2 params field's primitive: an untagged format in any form (H:resource.go:199,
+   * build.go:253@8dd4897), and a tagged one only as a required, non-nullable string in a JSON body
+   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). No v2 pin
+   * shows a `time.Time` params field, or an optional or query field with a format tag.
+   *
+   * @param type - the field's type.
+   * @param isRequired - whether the field is required.
+   * @param encoding - the params struct's encoding.
+   * @returns the Go type, or `null` when v2 does not write it.
+   */
+  toParamsPrimitiveType(
+    type: TypeReference,
+    isRequired: boolean,
+    encoding: GoParamsEncoding,
+  ): string | null {
+    const goType = this.toFormattedType(type, GoSurface.v2);
+    const isPinnedTag =
+      goType === 'string' && isRequired && !type.isNullable && encoding === GoParamsEncoding.json;
+    return this.toFormatTag(type) === '' || isPinnedTag ? goType : null;
+  }
+
+  /**
+   * Whether a type is a primitive with a `format`, which no list item may have yet (no pin shows one
+   * written; L's `[]string` of `uuid` items is unwritten).
+   *
+   * @param type - a list's item type.
+   * @returns whether it has a format.
+   */
+  hasFormat(type: TypeReference): boolean {
+    return this.findFormat(type) !== undefined;
+  }
+
+  /**
+   * The `goFormats` entry of a formatted primitive: `undefined` for a type without a format, `null`
+   * for a format no pin shows.
+   */
+  private findFormat(type: TypeReference): IGoFormat | null | undefined {
+    if (type.kind !== TypeReferenceKind.primitive || type.format === null) {
+      return undefined;
+    }
+    return goFormats.get(`${type.primitive}/${type.format}`) ?? null;
   }
 
   /**

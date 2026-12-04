@@ -315,7 +315,7 @@ describe('the v1 types and params (M5b task 454)', () => {
       .replace('enum: [2_DAY, STANDARD, EXPEDITED]', 'enum: [5m, STANDARD]')
       .replace(
         '                tags: { type: array, items: { type: string } }',
-        '                tags: { type: array, items: { type: string } }\n                born: { type: string, format: date }\n                either: { oneOf: [{ type: string }, { type: integer }] }\n                note: { type: string, nullable: true }',
+        '                tags: { type: array, items: { type: string } }\n                born: { type: string, format: uri }\n                either: { oneOf: [{ type: string }, { type: integer }] }\n                note: { type: string, nullable: true }',
       );
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 
