@@ -166,10 +166,15 @@ export interface IBaselineTestsEntry {
 
 /** `tools/seeds/typescript-baseline-tests.json`: what `tools/seed-baseline-tests.mjs` seeds. */
 export interface IBaselineTestsManifest {
-  /** The devDependencies the baselines' jest suites need; every other devDependency is left out. */
+  /** The devDependencies the baselines' test suites need (the jest toolchain and the suites' own imports); every other devDependency is left out. */
   readonly toolchain: readonly string[];
   /** Packages whose install script is denied (`allowBuilds: false`). */
   readonly deniedBuilds: readonly string[];
+  /**
+   * `name@version`s exempt from `trustPolicy` in the seed's scratch install only, appended to the workspace's
+   * `trustPolicyExclude`; each one is a user decision recorded under D106.
+   */
+  readonly trustPolicyExclude: readonly string[];
   /** The architectures whose optional binaries are seeded, so CI's Linux runner finds them too. */
   readonly supportedArchitectures: ISupportedArchitectures;
   /** The baselines, in fixture-matrix order. */
@@ -194,6 +199,6 @@ export interface IBaselineTestInstallPlan {
   readonly source: IBaselineSource;
   /** The pruned `package.json`, the pinned lockfile and the scratch `pnpm-workspace.yaml`. */
   readonly files: readonly ISeedFile[];
-  /** `pnpm import` for a `yarn.lock`, then `pnpm install --ignore-scripts`, with `--offline` offline. */
+  /** `pnpm import` for a `yarn.lock`, then `pnpm install --ignore-scripts`; offline, the install adds `--offline` and the import sets `pnpm_config_offline`. */
   readonly commands: readonly ISeedCommand[];
 }

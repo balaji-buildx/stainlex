@@ -148,7 +148,8 @@ export function listLockedPackages(lockfileName, lockfile) {
 }
 
 /**
- * Renders the scratch `pnpm-workspace.yaml`: the workspace's own supply-chain block, the baseline's
+ * Renders the scratch `pnpm-workspace.yaml`: the workspace's own supply-chain block, with the seed's own
+ * trust exclusions appended to the workspace's (the workspace file itself is never changed), the baseline's
  * overrides, the denied install scripts and the architectures whose optional binaries are fetched.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
@@ -162,6 +163,7 @@ function renderScratchWorkspace(repositoryRoot, manifest, packageManifest) {
   const settings = Object.fromEntries(supplyChainKeys.map((key) => [key, workspace[key]]));
   return stringify({
     ...settings,
+    trustPolicyExclude: [...(workspace.trustPolicyExclude ?? []), ...manifest.trustPolicyExclude],
     ...(packageManifest.pnpm?.overrides === undefined
       ? {}
       : { overrides: packageManifest.pnpm.overrides }),
@@ -186,9 +188,11 @@ export function planBaselineTestInstall(repositoryRoot, baseline, scratchDirecto
   const source = resolveBaselineSource(repositoryRoot, baseline);
   const testManifest = toBaselineTestManifest(source.packageManifest, manifest.toolchain);
   const offlineFlags = offline ? ['--offline'] : [];
+  // `pnpm import` takes no `--offline` flag, so offline it reads pnpm's `offline` setting from the environment.
+  const importEnvironment = offline ? { env: { pnpm_config_offline: 'true' } } : {};
   const importCommands =
     source.lockfileName === 'yarn.lock'
-      ? [{ command: 'pnpm', args: ['import', ...offlineFlags], cwd: scratchDirectory }]
+      ? [{ command: 'pnpm', args: ['import'], cwd: scratchDirectory, ...importEnvironment }]
       : [];
   return {
     source,
@@ -245,9 +249,10 @@ export function computeBaselineSeedKey(repositoryRoot, host = process) {
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedCommand} step - the command.
  * @throws {Error} when it does not exit 0.
  */
-function runPnpmStep({ command, args, cwd }) {
+function runPnpmStep({ command, args, cwd, env }) {
   const outcome = spawnSync(command, args, {
     cwd,
+    env: { ...process.env, ...env },
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });

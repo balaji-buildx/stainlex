@@ -114,6 +114,7 @@ describe('the committed seed manifest', () => {
       libc: ['current', 'glibc'],
     });
     expect(manifest.deniedBuilds).toContain('@swc/core');
+    expect(manifest.trustPolicyExclude).toEqual(['undici-types@6.21.0']);
   });
 });
 
@@ -138,6 +139,7 @@ describe('planBaselineTestInstall', () => {
     const manifest: IBaselineTestsManifest = {
       toolchain: ['jest'],
       deniedBuilds: ['@swc/core'],
+      trustPolicyExclude: ['undici-types@6.21.0'],
       supportedArchitectures: { os: ['current', 'linux'], cpu: ['current'], libc: ['current'] },
       baselines: [baseline],
     };
@@ -209,7 +211,7 @@ describe('planBaselineTestInstall', () => {
     expect(parse(plan.files[2]?.content ?? '')).toEqual({
       minimumReleaseAge: 10080,
       trustPolicy: 'no-downgrade',
-      trustPolicyExclude: ['semver@6.3.1'],
+      trustPolicyExclude: ['semver@6.3.1', 'undici-types@6.21.0'],
       blockExoticSubdeps: true,
       overrides: { minimatch: '^9.0.5' },
       allowBuilds: { '@swc/core': false },
@@ -217,7 +219,7 @@ describe('planBaselineTestInstall', () => {
     });
   });
 
-  it('imports a yarn lockfile first, and adds --offline to every command offline', () => {
+  it('imports a yarn lockfile first, and makes both commands offline when asked', () => {
     const plan = planBaselineTestInstall(
       root,
       writeBaseline('yarn.lock', yarnLockfile),
@@ -226,7 +228,7 @@ describe('planBaselineTestInstall', () => {
     );
 
     expect(plan.commands).toEqual([
-      { command: 'pnpm', args: ['import', '--offline'], cwd: scratch },
+      { command: 'pnpm', args: ['import'], cwd: scratch, env: { pnpm_config_offline: 'true' } },
       { command: 'pnpm', args: ['install', '--ignore-scripts', '--offline'], cwd: scratch },
     ]);
   });
