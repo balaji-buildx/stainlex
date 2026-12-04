@@ -19,6 +19,12 @@ export interface IScriptedServerSession {
   usedResponseCounts: number[];
   /** Every request so far, in arrival order. */
   recordedRequests: IRecordedRequest[];
+  /** The clock reading at the event loop's latest {@link loopTurnTimer} tick. */
+  lastLoopTurnAtMs: number;
+  /** The clock reading at the tick before {@link lastLoopTurnAtMs}: a request's earliest arrival. */
+  previousLoopTurnAtMs: number;
+  /** Notes each loop turn every `loopTurnTickMs`; unreferenced, and cleared by `stop`. */
+  loopTurnTimer: NodeJS.Timeout;
   /** How many connections the server has accepted. */
   connectionCount: number;
   /** The index each accepted connection was given. */

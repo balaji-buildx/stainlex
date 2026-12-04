@@ -15,7 +15,9 @@
       "^tsc-multi[.]json$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^pnpm-lock[.]yaml$",
+      "^jest[.]config[.]ts$"
     ],
     "files": [
       {
@@ -31,8 +33,16 @@
         "sha256": "37be7a361e656c50daab19fad3699e12b7f968fffbc8185f697ef0d608f9fac1"
       },
       {
+        "path": "jest.config.ts",
+        "sha256": "bc095ddfd4bbacb83f3286cc40f6c0c966082848412183b33a912e756161c4fa"
+      },
+      {
         "path": "package.json",
         "sha256": "dea0c3a61007a62bc451ff117fee6ec98730f203276ab66c1aff2b9c62fe876a"
+      },
+      {
+        "path": "pnpm-lock.yaml",
+        "sha256": "6f56e8e39daa29b284776e68f5b1cc3241040e6e6dee792f9ccabc1bcbf28825"
       },
       {
         "path": "scripts/bootstrap",

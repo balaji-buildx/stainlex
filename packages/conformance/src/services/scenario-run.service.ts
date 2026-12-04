@@ -11,7 +11,7 @@ import {
   runsDirectoryName,
   scenarioTimeoutMs,
 } from '../constants/conformance-run.constant.js';
-import { responseSettleTimeoutMs } from '../constants/gap-tolerance.constant.js';
+import { responseSettleTimeoutMs, stallRerunLimit } from '../constants/gap-tolerance.constant.js';
 import { ScenarioOutcomeKind } from '../enums/scenario-outcome-kind.enum.js';
 import type { IDivergence } from '../interfaces/i-divergence.js';
 import type {
@@ -24,6 +24,8 @@ import type { IDriverRunRequest } from '../interfaces/i-driver-run-request.js';
 import type { IFileArgument } from '../interfaces/i-file-argument.js';
 import type { IFileArgumentValue } from '../interfaces/i-file-argument-value.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
+import type { IScenarioAttempt } from '../interfaces/i-scenario-attempt.js';
+import type { IScenarioAttemptInput } from '../interfaces/i-scenario-attempt-input.js';
 import type { IScenarioCall } from '../interfaces/i-scenario-call.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioResult } from '../interfaces/i-scenario-result.js';
@@ -56,7 +58,10 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  * 6. A driver that timed out, exited non-zero, wrote no report or wrote one that fails
  *    `driverReportSchema` fails the scenario with one failure quoting its output excerpt; the request
  *    log is not compared, because there is no trustworthy report to compare it with.
- * 7. Otherwise, the failures are the {@link RequestLogComparisonService}'s.
+ * 7. Otherwise, the failures are the {@link RequestLogComparisonService}'s. When a gap among them
+ *    is stall-inconclusive (an event-loop stall may explain it), steps 3 to 7 run again, up to
+ *    `stallRerunLimit` times, and the last attempt is the result, with `rerunCount` set. A pass is
+ *    only ever an attempt measured inside the exact band.
  * 8. The outcome is `fail` when there is a failure, else `divergence` under a selected divergence,
  *    else `pass`. The target's `targetExceptions` are the conformance runner's, not this service's.
  */
@@ -89,36 +94,77 @@ export class ScenarioRunService {
   async run(loaded: ILoadedScenario, context: IScenarioRunContext): Promise<IScenarioResult> {
     const divergence = this.selectDivergence(loaded, context.target);
     const { scenario } = loaded;
-    const timeoutMs = divergence?.timeoutMs ?? scenarioTimeoutMs;
-    const filesDirectory = join(
-      context.fixtureDirectory,
-      runsDirectoryName,
-      this.toRunKey(loaded),
-      filesDirectoryName,
-    );
-    const calls = await this.writeFileArguments(scenario.calls, filesDirectory);
-    const handle = await this.scriptedServer.start(divergence?.routes ?? scenario.routes);
-    let failures: string[];
-    try {
-      const runRequest = { ...this.toRunRequest(loaded, context, handle, calls), timeoutMs };
-      const outcome = await this.driverRunner.run(runRequest);
-      const report = this.readReport(outcome, timeoutMs);
-      failures = await this.compareSettledLog(
-        handle,
-        divergence?.expect ?? scenario.expect,
-        report,
-      );
-    } finally {
-      await handle.stop();
+    const attemptInput = await this.toAttemptInput(loaded, context, divergence);
+    let attempt = await this.runAttempt(loaded, context, attemptInput);
+    let rerunCount = 0;
+    while (attempt.isStallInconclusive && rerunCount < stallRerunLimit) {
+      rerunCount += 1;
+      attempt = await this.runAttempt(loaded, context, attemptInput);
     }
     const { id, row } = loaded;
     return {
       id,
       fixture: scenario.fixture,
       row,
-      outcome: this.toOutcome(failures, divergence),
-      failures,
+      outcome: this.toOutcome(attempt.failures, divergence),
+      failures: attempt.failures,
+      ...(rerunCount === 0 ? {} : { rerunCount }),
     };
+  }
+
+  /**
+   * What every attempt runs: the divergence's routes, time limit and expectation where it gives them,
+   * else the scenario's, and the calls with each file argument written once.
+   *
+   * @param loaded - the scenario.
+   * @param context - the run context, whose fixture directory the files go under.
+   * @param divergence - the selected divergence, or `undefined`.
+   * @returns the attempt input.
+   */
+  private async toAttemptInput(
+    loaded: ILoadedScenario,
+    context: IScenarioRunContext,
+    divergence: IDivergence | undefined,
+  ): Promise<IScenarioAttemptInput> {
+    const { scenario } = loaded;
+    const filesDirectory = join(
+      context.fixtureDirectory,
+      runsDirectoryName,
+      this.toRunKey(loaded),
+      filesDirectoryName,
+    );
+    return {
+      routes: divergence?.routes ?? scenario.routes,
+      calls: await this.writeFileArguments(scenario.calls, filesDirectory),
+      timeoutMs: divergence?.timeoutMs ?? scenarioTimeoutMs,
+      expectation: divergence?.expect ?? scenario.expect,
+    };
+  }
+
+  /**
+   * Runs one attempt: starts the scripted server, runs the driver once, compares the settled log,
+   * and stops the server in a `finally`.
+   *
+   * @param loaded - the scenario.
+   * @param context - the target, its built fixture and its driver's run command.
+   * @param attemptInput - the routes, calls, time limit and expectation, the same on every attempt.
+   * @returns the attempt's failures, and whether an event-loop stall may explain a gap among them.
+   */
+  private async runAttempt(
+    loaded: ILoadedScenario,
+    context: IScenarioRunContext,
+    attemptInput: IScenarioAttemptInput,
+  ): Promise<IScenarioAttempt> {
+    const { routes, calls, timeoutMs, expectation } = attemptInput;
+    const handle = await this.scriptedServer.start(routes);
+    try {
+      const runRequest = { ...this.toRunRequest(loaded, context, handle, calls), timeoutMs };
+      const outcome = await this.driverRunner.run(runRequest);
+      const report = this.readReport(outcome, timeoutMs);
+      return await this.compareSettledLog(handle, expectation, report);
+    } finally {
+      await handle.stop();
+    }
   }
 
   /** `fail` when there is a failure, else `divergence` when one was selected, else `pass`. */
@@ -142,28 +188,29 @@ export class ScenarioRunService {
    * @param handle - the running server.
    * @param expectation - what the scenario expects.
    * @param report - the validated driver report, or the one failure that says why there is none.
-   * @returns one sentence per failure.
+   * @returns one sentence per failure, and whether an event-loop stall may explain a gap among them.
    */
   private async compareSettledLog(
     handle: IScriptedServerHandle,
     expectation: IScenarioExpectation,
     report: IDriverReport | string,
-  ): Promise<string[]> {
+  ): Promise<IScenarioAttempt> {
     const isSettled = await handle.settle(responseSettleTimeoutMs);
     if (typeof report === 'string') {
-      return [report];
+      return { failures: [report], isStallInconclusive: false };
     }
-    const failures = this.requestLogComparisonService.compare(
-      expectation,
-      handle.listRecordedRequests(),
-      report,
-    );
+    const recorded = handle.listRecordedRequests();
+    const failures = this.requestLogComparisonService.compare(expectation, recorded, report);
     if (!isSettled) {
       failures.push(
         `a response did not settle within ${responseSettleTimeoutMs} ms of the driver exiting`,
       );
     }
-    return failures;
+    const isStallInconclusive = this.requestLogComparisonService.isStallInconclusive(
+      expectation,
+      recorded,
+    );
+    return { failures, isStallInconclusive };
   }
 
   /**

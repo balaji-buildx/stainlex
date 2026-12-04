@@ -39,9 +39,24 @@
 // `file:///C:/...` is the Windows form of that URL; it is built with `pathToFileURL`. `GOSUMDB=off` is
 // needed because the checksum database is unreachable offline.
 //
+// The cache also holds the modules the Go parity baselines' own tests build with (D106 amendment,
+// 2026-12-04), listed in `tools/seeds/go-baselines.json`. Their versions come only from each baseline's
+// pinned `go.mod` and `go.sum`: the seed fetches the baseline's pinned tree (`pnpm reference:fetch`), copies it
+// into a scratch directory and runs `go mod download` there, which downloads the modules needed to build and
+// test its packages and checks each against the pinned `go.sum`. Those `go.mod` and `go.sum` hashes join the
+// module cache key, so a changed baseline pin re-seeds.
+//
 // Usage: node tools/seed-go-modules.mjs      (or `pnpm seed:go`)
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -62,6 +77,12 @@ export const seedCommand = 'pnpm seed:go';
 
 /** The pin list, relative to the repository root. */
 export const pinFile = 'tools/seeds/go-modules.txt';
+
+/** The Go parity baselines whose tests' modules are seeded, relative to the repository root. */
+export const baselineFile = 'tools/seeds/go-baselines.json';
+
+/** The files of a baseline's pin that decide which module versions it needs. */
+const goModuleFiles = ['go.mod', 'go.sum'];
 
 /** The marker the toolchain modules' key is recorded in, beside the module cache's own `.seed-key`. */
 const TOOLCHAIN_MARKER = '.seed-key-toolchains';
@@ -153,21 +174,51 @@ export function parseModuleGraph(graphText) {
 }
 
 /**
+ * Reads the Go parity baselines and the pinned hashes of their `go.mod` and `go.sum`.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @returns {import('./interfaces/seed-plan.interface.ts').IGoBaselineSeed[]} each baseline, its cached
+ *   pinned tree and its module-file pins as `<fixture>:<path>:<sha256>`; none when the list is absent.
+ */
+export function listGoBaselines(repositoryRoot) {
+  const listPath = join(repositoryRoot, baselineFile);
+  if (!existsSync(listPath)) {
+    return [];
+  }
+  /** @type {import('./interfaces/seed-plan.interface.ts').IBaselineTestsEntry[]} */
+  const baselines = JSON.parse(readFileSync(listPath, 'utf8'));
+  return baselines.map((baseline) => {
+    const reference = JSON.parse(
+      readFileSync(join(repositoryRoot, baseline.referencePath), 'utf8'),
+    );
+    return {
+      baseline,
+      directory: join(repositoryRoot, baseline.cacheRoot, reference.tests.cacheDirectory),
+      modulePins: reference.tests.files
+        .filter((file) => goModuleFiles.includes(file.path))
+        .map((file) => `${baseline.fixture}:${file.path}:${file.sha256}`),
+    };
+  });
+}
+
+/**
  * Plans the seed without running it.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
- * @returns {import('./interfaces/seed-plan.interface.ts').IGoSeedPlan} the module cache, its key,
- *   the scratch `go.mod`, the toolchain modules and their key, the online download, and the
+ * @returns {import('./interfaces/seed-plan.interface.ts').IGoSeedPlan} the module cache, its key (the pins
+ *   and the baselines' module-file pins), the baselines, the scratch `go.mod`, the toolchain modules and their key, the online download, and the
  *   environment every offline build adds.
  */
 export function planGoSeed(repositoryRoot, host = currentHost()) {
   const moduleCacheDirectory = join(repositoryRoot, moduleCache);
-  const { pins, cacheKey } = loadPins(join(repositoryRoot, pinFile));
+  const { pins } = loadPins(join(repositoryRoot, pinFile));
+  const baselines = listGoBaselines(repositoryRoot);
   return {
     moduleCacheDirectory,
-    cacheKey,
+    cacheKey: computeCacheKey([...pins, ...baselines.flatMap((entry) => entry.modulePins)]),
+    baselines,
     toolchainModules: listToolchainModules(host),
     toolchainCacheKey: computeGoToolchainCacheKey(host),
     scratchGoMod: renderScratchGoMod(pins),
@@ -199,7 +250,28 @@ export function requireGoToolchainCache(repositoryRoot) {
 }
 
 /**
- * Downloads every pinned module, every version in its module graph and the Go toolchain modules into the cache, online, and records the key.
+ * Downloads the modules one Go parity baseline's packages and tests build with, at its pinned `go.sum`.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @param {import('./interfaces/seed-plan.interface.ts').IGoBaselineSeed} entry - the baseline.
+ * @param {import('./interfaces/seed-plan.interface.ts').ISeedEnvironment} downloadEnv - the online
+ *   download's environment.
+ * @throws {Error} when the fetch or the download fails.
+ */
+function seedGoBaseline(repositoryRoot, entry, downloadEnv) {
+  const [command = 'pnpm', ...args] = entry.baseline.fetchCommand.split(' ');
+  runStep({ command, args, cwd: repositoryRoot, shell: process.platform === 'win32' });
+  const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-seed-go-baseline-'));
+  try {
+    cpSync(entry.directory, scratchDirectory, { recursive: true });
+    runStep({ command: 'go', args: ['mod', 'download'], cwd: scratchDirectory, env: downloadEnv });
+  } finally {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Downloads every pinned module, every version in its module graph, each Go parity baseline's modules and the Go toolchain modules into the cache, online, and records the key.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  */
@@ -217,6 +289,9 @@ export function seedGoModules(repositoryRoot) {
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }
+  plan.baselines.forEach((entry) => {
+    seedGoBaseline(repositoryRoot, entry, plan.downloadEnv);
+  });
   markSeeded(plan.moduleCacheDirectory, plan.cacheKey);
   markSeeded(plan.moduleCacheDirectory, plan.toolchainCacheKey, TOOLCHAIN_MARKER);
   console.log(

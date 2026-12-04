@@ -68,6 +68,41 @@ export const pytestFailurePattern = /^(?:FAILED|ERROR) (\S+)/gm;
  */
 export const goFailurePattern = /^--- FAIL: (\S+)/gm;
 
+/**
+ * A test's result in `go test -v` output, at any depth: `--- PASS: Name (0.00s)`, `--- FAIL: …` or
+ * `--- SKIP: …`, a subtest indented below its parent, observed on Go 1.27.3 (task 635). A parent
+ * whose subtests all skip prints `--- PASS`, so only leaves are skip evidence.
+ */
+export const goTestResultPattern = /^\s*--- (PASS|FAIL|SKIP): (\S+)/gm;
+
+/** The result `go test -v` prints for a skipped test. */
+export const goSkipResult = 'SKIP';
+
+/**
+ * pytest's final summary line, observed on pytest 9.0.2 (task 635): `===== 2 skipped in 0.01s =====`
+ * or `===== 1 passed, 2 skipped in 0.01s =====`. The first group is the counts, before the timing.
+ */
+export const pytestSummaryPattern = /^=+ (.+?) in \d[^\n]*=+$/gm;
+
+/** One count in pytest's summary line: `2 skipped`, `1 passed`. */
+export const pytestCountPattern = /(\d+) (\w+)/g;
+
+/** The pytest summary word for skipped tests. */
+export const pytestSkippedWord = 'skipped';
+
+/**
+ * The pytest summary words for a test that ran (pytest 9.0.2's terminal summary keys); a
+ * `deselected` or `warnings` count is not a test that ran.
+ */
+export const pytestRanWords: readonly string[] = [
+  'passed',
+  'failed',
+  'error',
+  'errors',
+  'xfailed',
+  'xpassed',
+];
+
 /** The variable that puts a Python SDK tree's import root ahead of every installed package. */
 export const pythonPathVariable = 'PYTHONPATH';
 

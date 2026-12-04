@@ -4,6 +4,9 @@ import { basename, join, relative } from 'node:path';
 import { DiagnosticCollector, diagnosticCatalogue, FailOnThreshold } from '@stainlex/diagnostics';
 
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
+import type { FixtureCheck } from './enums/fixture-check.enum.js';
+import { restrictToFixtureChecks } from './fixture-check-scope.js';
+import { fixtureMatrix } from './fixture-matrix.js';
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
@@ -14,15 +17,13 @@ import {
   noteParityResult,
   readIdempotencyHeader,
   readPinnedFile,
+  referenceCache,
   repositoryRoot,
   requirePinnedSpec,
   toSingleTargetConfig,
   writeResultFile,
 } from './parity-run-support.js';
 import { createPreviewBuildService } from './preview-build-pipeline.js';
-
-/** The cache `pnpm reference:fetch` stores the pins' specs in. */
-const referenceCache = 'test/reference/.cache';
 
 /** Each preview target's build service, created on first use. */
 const buildServices = new Map<string, BuildService>();
@@ -91,8 +92,27 @@ export class PreviewParityRun {
       resultPath,
       collector,
     });
-    noteParityResult(resultPath, result, this.input.baselineNote);
-    return { refusal: null, result, parityCodes: collector.list().map(({ code }) => code) };
+    const outcome = restrictToFixtureChecks(
+      result,
+      collector.list().map(({ code }) => code),
+      this.requireRowChecks(),
+    );
+    noteParityResult(resultPath, outcome.result ?? result, this.input.baselineNote);
+    return outcome;
+  }
+
+  /**
+   * Reads the checks the fixture's matrix row runs, the one source of each tier's checks.
+   *
+   * @returns the row's checks.
+   * @throws Error when the matrix has no row for the fixture.
+   */
+  private requireRowChecks(): readonly FixtureCheck[] {
+    const row = fixtureMatrix.find(({ id }) => id === this.input.fixtureId);
+    if (row === undefined) {
+      throw new Error(`the fixture matrix has no row ${this.input.fixtureId}`);
+    }
+    return row.checks;
   }
 
   /** The build's project directory. */

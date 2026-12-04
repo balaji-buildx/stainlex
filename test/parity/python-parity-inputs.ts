@@ -1,7 +1,5 @@
 import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
-
-/** The cache `pnpm reference:fetch` stores the Python pins in. */
-const referenceCache = 'test/reference/.cache';
+import { referenceCache } from './parity-run-support.js';
 
 /** What a `next`-commit baseline is. */
 const nextCommitNote =

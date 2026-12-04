@@ -177,6 +177,26 @@ describe('stainlex conformance', () => {
     expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
   });
 
+  it('a scenario re-run after an event-loop stall says so on its verdict line', async () => {
+    const report: IConformanceReport = {
+      target: 'typescript',
+      runtime: null,
+      results: [{ ...createPassedResult(ContractRow.retries, 'backoff'), rerunCount: 1 }],
+      uncoveredRows: [],
+      exceptedRows: [],
+      isFailing: false,
+    };
+
+    const { stdout } = await runCli(
+      ['conformance', '--scenario', 'retries/*', '--target', 'typescript'],
+      report,
+    );
+
+    expect(stdout).toBe(
+      'PASS retries/backoff (re-run 1 after an event-loop stall)\n1 passed, 0 failed; rows covered 1/12\n',
+    );
+  });
+
   it('a pattern matching nothing exits 2', async () => {
     const { exitCode, stdout, stderr } = await runCli(
       ['conformance', '--target', 'typescript', '--scenario', 'nope'],

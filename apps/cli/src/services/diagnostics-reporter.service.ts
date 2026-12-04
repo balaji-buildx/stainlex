@@ -170,7 +170,13 @@ export class DiagnosticsReporterService {
         schemaVersion: cliResultSchemaVersion,
         target: report.target,
         runtime: report.runtime,
-        results: report.results,
+        results: report.results.map(({ id, fixture, row, outcome, failures }) => ({
+          id,
+          fixture,
+          row,
+          outcome,
+          failures,
+        })),
         uncoveredRows: report.uncoveredRows,
         exceptedRows: report.exceptedRows,
         isFailing: exitCode === ExitCode.failed,
@@ -416,13 +422,17 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * One scenario's verdict line, such as `PASS` or `FAIL <row>/<id>` (`scenarioVerdicts`), then each
-   * failure indented below it.
+   * One scenario's verdict line, such as `PASS` or `FAIL <row>/<id>` (`scenarioVerdicts`), with
+   * `(re-run N after an event-loop stall)` when it was re-run, then each failure indented below it.
    */
   private renderScenarioResult(result: IScenarioResult): string[] {
     const verdict = scenarioVerdicts[result.outcome];
+    const rerun =
+      result.rerunCount === undefined
+        ? ''
+        : ` (re-run ${result.rerunCount} after an event-loop stall)`;
     return [
-      `${verdict} ${result.row}/${result.id}`,
+      `${verdict} ${result.row}/${result.id}${rerun}`,
       ...result.failures.map((failure) => `  ${failure.replaceAll('\n', '\n  ')}`),
     ];
   }

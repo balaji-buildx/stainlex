@@ -2,9 +2,15 @@ import type { IChildProcessOutcome } from '@stainlex/writer-kit';
 
 import {
   goFailurePattern,
+  goSkipResult,
   goStartUpFailureMarkers,
+  goTestResultPattern,
+  pytestCountPattern,
   pytestFailurePattern,
+  pytestRanWords,
+  pytestSkippedWord,
   pytestStartUpExitCodes,
+  pytestSummaryPattern,
   suiteOutputTailChars,
 } from '../constants/parity-runner.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
@@ -18,12 +24,12 @@ import { toCheckOutcome, toNotRunOutcome } from './parity-comparison.js';
 import type { WireComparisonService } from './wire-comparison.service.js';
 
 /**
- * Why check 3 did not run when the baseline suite exited `0` having sent nothing: every test that
- * calls the mock skipped, as hypeman-go 0.21.0's do (`t.Skip("Mock server tests are disabled")`,
- * `build_test.go:19@8dd4897`). A controller ruling (M7 task 635): never a pass, never a difference.
+ * Why check 3 did not run when the baseline suite exited `0`, sent nothing, and its runner reported
+ * every collected test skipped. A controller ruling (M7 task 635, fix round 1): never a pass, never
+ * a difference. A silent suite whose tests ran keeps §5's empty-recording difference.
  */
 const baselineSkippedReason =
-  'the baseline suite skipped every test that calls the mock (it exited 0 and sent no request)';
+  'the baseline suite skipped every test (it exited 0 and sent no request)';
 
 /**
  * Keeps the end of a command's output, on one line.
@@ -216,6 +222,64 @@ function assertSuiteStarted(suite: IParitySuite, recording: IWireRecording): voi
 }
 
 /**
+ * Reads `go test -v` output's leaf results: a parent whose subtests all skip prints `--- PASS`, so
+ * a name another result nests below (`TestB` of `TestB/sub`) is not read.
+ *
+ * @param output - what `go test -v` printed.
+ * @returns each leaf test's result (`PASS`, `FAIL`, `SKIP`), in the order printed.
+ */
+function listGoLeafResults(output: string): string[] {
+  const results = [...output.matchAll(goTestResultPattern)].map((match) => ({
+    result: match[1] ?? '',
+    name: match[2] ?? '',
+  }));
+  return results
+    .filter(({ name }) => !results.some((other) => other.name.startsWith(`${name}/`)))
+    .map(({ result }) => result);
+}
+
+/**
+ * Says whether pytest's summary line counts skipped tests and no test that ran.
+ *
+ * @param output - what pytest printed.
+ * @returns `true` for a summary such as `2 skipped`; `false` when a test ran or no summary was read.
+ */
+function isPytestAllSkipped(output: string): boolean {
+  const summary = [...output.matchAll(pytestSummaryPattern)].at(-1)?.[1];
+  if (summary === undefined) {
+    return false;
+  }
+  const words = [...summary.matchAll(pytestCountPattern)]
+    .filter((match) => Number(match[1]) > 0)
+    .map((match) => match[2] ?? '');
+  return words.includes(pytestSkippedWord) && !words.some((word) => pytestRanWords.includes(word));
+}
+
+/**
+ * Says whether a suite run shows positive evidence that every collected test skipped: every
+ * command exited `0` with its whole output kept, and its runner's own report names skipped tests
+ * and no test that ran (`go test -v`'s leaf `--- SKIP:` lines; pytest's summary counts). Only the
+ * verdict is kept, never the output, so no timing reaches a result (P3).
+ *
+ * @param testRunner - the runner the commands ran.
+ * @param outcomes - one per suite command.
+ * @returns `true` only on that evidence.
+ */
+function isEveryTestSkipped(
+  testRunner: ParityTestRunner,
+  outcomes: readonly IChildProcessOutcome[],
+): boolean {
+  if (outcomes.some(({ exitCode, isOutputCut }) => exitCode !== 0 || isOutputCut)) {
+    return false;
+  }
+  if (testRunner === ParityTestRunner.pytest) {
+    return outcomes.every(({ output }) => isPytestAllSkipped(output));
+  }
+  const leaves = outcomes.flatMap(({ output }) => listGoLeafResults(output));
+  return leaves.length > 0 && leaves.every((result) => result === goSkipResult);
+}
+
+/**
  * Reads the two recordings into check 1's run differences and check 3's wire differences.
  *
  * @param wireComparisonService - check 3's comparison.
@@ -223,7 +287,7 @@ function assertSuiteStarted(suite: IParitySuite, recording: IWireRecording): voi
  * @param suite - the target's suite, whose output the runs printed.
  * @param recordings - the baseline SDK's run, then the new SDK's.
  * @returns the two checks' outcomes and differences, and the tests failing on both SDKs. Check 3
- *   is not run when the baseline suite reached its tests but sent nothing (every mock test skipped).
+ *   is not run when the baseline suite sent nothing and its runner reported every test skipped.
  * @throws WireRecordingUnavailableException when the baseline's suite did not reach its tests, or
  *   the recorder did not return one recording per tree.
  */
@@ -244,7 +308,7 @@ export function compareSuiteRecordings(
   const failingOnBaseline = listFailingOnBoth(suite, baseline.outcomes, head.outcomes);
   const runDifferences = listRunDifferences(suite, head.outcomes, failingOnBaseline);
   const isBaselineSilent =
-    baseline.requests.length === 0 && baseline.outcomes.every(({ exitCode }) => exitCode === 0);
+    baseline.requests.length === 0 && isEveryTestSkipped(suite.testRunner, baseline.outcomes);
   const wireDifferences = isBaselineSilent
     ? []
     : wireComparisonService.compare({

@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { request as sendHttpRequest } from 'node:http';
 import { connect, Socket } from 'node:net';
 import { performance } from 'node:perf_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
 
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +15,7 @@ import {
   responseSettleTimeoutMs,
 } from '../constants/gap-tolerance.constant.js';
 import { createByteCycle, hashByteCycle } from '../constants/byte-cycle.constant.js';
+import { loopTurnTickMs } from '../constants/scripted-server.constant.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IRawConnectionOutcome } from '../interfaces/i-raw-connection-outcome.js';
@@ -24,6 +27,7 @@ import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import { NodeScriptedServer } from './node.scripted-server.js';
 import { RequestBodyReaderService } from './request-body-reader.service.js';
 import { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
+import { ScriptedServerSessionService } from './scripted-server-session.service.js';
 import { ScriptedWebSocketService } from './scripted-web-socket.service.js';
 
 const { scriptedServer, requestLogComparisonService } = createConformanceModule(
@@ -251,25 +255,95 @@ describe('NodeScriptedServer', () => {
     ]);
   });
 
-  it('receivedAtMs comes from the injected clock', async () => {
-    const stamps = [10, 20];
-    const fakeClock: IMonotonicClock = { nowMs: () => stamps.shift() ?? -1 };
+  it('receivedAtMs and respondedAtMs come from the injected clock', async () => {
+    let clockMs = 10;
+    const fakeClock: IMonotonicClock = { nowMs: () => clockMs };
     const handle = await startScripted(
       [getRoute('/v1/a', respondWith(200), respondWith(200))],
       new NodeScriptedServer(
-        fakeClock,
         new RequestBodyReaderService(),
         new ScriptedResponseWriterService(),
         new ScriptedWebSocketService(),
+        new ScriptedServerSessionService(fakeClock, new ScriptedWebSocketService()),
       ),
     );
 
     await (await fetch(`${handle.origin}/v1/a`)).text();
+    clockMs = 20;
     await (await fetch(`${handle.origin}/v1/a`)).text();
 
-    expect(handle.listRecordedRequests().map((recorded) => recorded.receivedAtMs)).toEqual([
-      10, 20,
+    expect(handle.listRecordedRequests()).toMatchObject([
+      { receivedAtMs: 10, respondedAtMs: 10 },
+      { receivedAtMs: 20, respondedAtMs: 20 },
     ]);
+  });
+
+  it('a head that arrives while the event loop is blocked is bounded by the turn before the block', async () => {
+    const blockAfterSendMs = 200;
+    const handle = await startScripted([getRoute('/v1/a', respondWith(200))]);
+    await delay(3 * loopTurnTickMs);
+    const sentFlag = new Int32Array(new SharedArrayBuffer(4));
+    const head = 'GET /v1/a HTTP/1.1\r\nhost: x\r\n\r\n';
+    // The client runs on its own thread, so its head reaches the socket while this loop is blocked.
+    const client = new Worker(
+      `const { workerData, parentPort } = require('node:worker_threads');
+      const socket = require('node:net').connect(Number(new URL(workerData.origin).port), '127.0.0.1', () => {
+        socket.write(workerData.head, () => Atomics.store(workerData.sentFlag, 0, 1));
+      });
+      socket.resume();
+      socket.on('close', () => parentPort.postMessage('closed'));`,
+      { eval: true, workerData: { origin: handle.origin, head, sentFlag } },
+    );
+    const closed = new Promise((resolve, reject) => {
+      client.once('message', resolve);
+      client.once('error', reject);
+    });
+    const giveUpAtMs = performance.now() + 5000;
+    while (Atomics.load(sentFlag, 0) === 0 && performance.now() < giveUpAtMs) {
+      // Blocks the loop until the client has written its head.
+    }
+    const sentAtMs = performance.now();
+    while (performance.now() - sentAtMs < blockAfterSendMs) {
+      // Blocks the loop on, with the head waiting in the socket.
+    }
+    await closed;
+    await client.terminate();
+
+    const [recorded] = handle.listRecordedRequests();
+    expect(recorded?.earliestReceivedAtMs).toBeLessThanOrEqual(sentAtMs);
+    expect(recorded?.receivedAtMs).toBeGreaterThanOrEqual(sentAtMs + blockAfterSendMs);
+    expect(recorded?.respondedAtMs).toBeGreaterThanOrEqual(recorded?.receivedAtMs ?? Infinity);
+  });
+
+  it('a block that ended before the head arrived does not widen its arrival bound', async () => {
+    const blockMs = 300;
+    const handle = await startScripted([getRoute('/v1/a', respondWith(200))]);
+    const blockedAtMs = performance.now();
+    while (performance.now() - blockedAtMs < blockMs) {
+      // Blocks the loop, then lets it turn again before the request is sent.
+    }
+    await delay(10 * loopTurnTickMs);
+
+    await (await fetch(`${handle.origin}/v1/a`)).text();
+
+    const [recorded] = handle.listRecordedRequests();
+    expect(recorded?.earliestReceivedAtMs).toBeGreaterThan(blockedAtMs + blockMs);
+  });
+
+  it('a reset answer is stamped respondedAtMs, and a hang is not', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/reset', { action: ScriptedAction.resetSocket }),
+      getRoute('/v1/hang', { action: ScriptedAction.hang }),
+    ]);
+
+    await expect(fetch(`${handle.origin}/v1/reset`)).rejects.toThrow();
+    await expect(
+      fetch(`${handle.origin}/v1/hang`, { signal: AbortSignal.timeout(200) }),
+    ).rejects.toThrow();
+
+    const [reset, hang] = handle.listRecordedRequests();
+    expect(reset?.respondedAtMs).toBeGreaterThanOrEqual(reset?.receivedAtMs ?? Infinity);
+    expect(hang?.respondedAtMs).toBeNull();
   });
 
   it('delayHeaders 300 delays the response head at least 300 ms', async () => {
