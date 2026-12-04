@@ -304,7 +304,10 @@ export class ParamStructService {
             (field.type.kind === TypeReferenceKind.enum ||
               field.type.kind === TypeReferenceKind.object) &&
             this.parts.paramTypeService.toParamsFieldType(field, struct, context) !== null &&
-            !this.requireFieldType(field, struct, context).startsWith('map['),
+            !(
+              field.type.kind === TypeReferenceKind.object &&
+              field.type.additionalProperties !== null
+            ),
         )
       : [];
   }

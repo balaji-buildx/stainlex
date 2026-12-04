@@ -23,15 +23,19 @@ Task 636 part B (M7 fix round 1) writes the v2 inline objects H shows. The rule 
 | The inline object's struct is a response struct like a model's, documented with the field's description, declared after its owner's methods, in field order with the owner's inline enums (`InstanceGPU`, then the enum `InstanceHypervisor`, then `InstanceNetwork`) | H instance.go:786-818@8dd4897 |
 | A JSON body field holding an inline object is typed `<Params><Field>`, tagged `json:"gpu,omitzero"` | H instance.go:1453, 1462@8dd4897 |
 | Its struct is a params struct (`paramObj`, shadow `MarshalJSON`, `UnmarshalJSON`), documented with the field's description and "The property X is required." as a params form is, declared after the params struct's methods in field order with its inline enums | H instance.go:1485-1640@8dd4897 |
-| A nested inline object is named one level down, depth-first after its parent: `InstanceNewParamsNetwork`, then `InstanceNewParamsNetworkEgress`, then `InstanceNewParamsNetworkEgressEnforcement` | H instance.go:1581, 1608, 1627@8dd4897 |
+| In a JSON body, a nested inline object is named one level down, depth-first after its parent: `InstanceNewParamsNetwork`, then `InstanceNewParamsNetworkEgress`, then `InstanceNewParamsNetworkEgressEnforcement`. H's response inline objects are one level deep: `InstanceNetwork` holds no object | H instance.go:818-848, 1581, 1608, 1627@8dd4897 |
 | An enum inside a body inline object is a `string` field documented `Any of …`, with an `apijson.RegisterFieldValidator` in `init()` | H instance.go:1631, 1644-1648@8dd4897 |
 | A map of inline objects names its value struct in the singular: `Credentials map[string]InstanceNewParamsCredential` | H instance.go:1444, 1485@8dd4897 |
 
 ## What is written, and its basis
-- Response and JSON-body inline objects, as the rows above show, with their nested objects depth-first.
-- **UNCONFIRMED** (a composition of pinned rules, *dated 2026-12-05*): an inline enum inside a response inline object
-  is named and declared like the owner's own (`<Owner><Field><Field>`); H shows nested response objects but no enum
-  inside one.
+- Response and JSON-body inline objects, as the rows above show, with the body's nested objects depth-first.
+- **UNCONFIRMED** (compositions of pinned rules, *dated 2026-12-05*; corrected in the B1 review, which found H pins
+  nesting for bodies only):
+  - A nested inline object inside a response inline object, named `<Owner><Field><Field>` and declared depth-first
+    after its parent: the body's nesting rule (H instance.go:1581, 1608, 1627@8dd4897) composed with the response's
+    one-level `<Owner><Field>` rule (H instance.go:673, 687@8dd4897).
+  - An inline enum inside a response inline object, named and declared like the owner's own: H shows no enum inside
+    one.
 
 ## What stays refused (F23 (M5))
 - A nullable inline object (no pin).

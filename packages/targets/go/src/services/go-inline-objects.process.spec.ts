@@ -211,7 +211,52 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
     },
   );
 
-  it('GH1: refuses the inline objects no pin shows: nullable, a map of objects, an enum in a body object', async () => {
+  it('GH1: refuses a response inline object whose members clash, as a model whose members clash is', async () => {
+    const clashingSpec = machinesSpec.replace(
+      '            enabled: { type: boolean }\n',
+      '            enabled: { type: boolean }\n            json: { type: string }\n            extra_fields: { type: string }\n',
+    );
+    const model = await buildModel(clashingSpec, machinesConfig);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'the name JSON in type MachineNetwork, declared by model Machine property network and model Machine property network',
+      'the name ExtraFields in type MachineNetwork.JSON, declared by model Machine property network and model Machine property network',
+    ]);
+  });
+
+  it('GH1: refuses the inline objects no pin shows: nullable, a map of objects, an enum in a body object, in the query string, a multipart body, a params form, and on v1', async () => {
+    const otherPaths = [
+      '  /machines/search:',
+      '    get:',
+      '      operationId: searchMachines',
+      '      parameters:',
+      '        - { name: filter, in: query, schema: { type: object, properties: { zone: { type: string } } } }',
+      "      responses: { '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/Machine' } } } } }",
+      '  /machines/files:',
+      '    post:',
+      '      operationId: uploadFile',
+      '      requestBody:',
+      '        required: true',
+      '        content:',
+      '          multipart/form-data:',
+      '            schema:',
+      '              type: object',
+      '              required: [file]',
+      '              properties:',
+      '                file: { type: string, format: binary }',
+      '                meta: { type: object, properties: { label: { type: string } } }',
+      "      responses: { '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/Machine' } } } } }",
+      '  /machines/templates:',
+      '    post:',
+      '      operationId: createTemplate',
+      '      requestBody:',
+      '        required: true',
+      "        content: { application/json: { schema: { type: object, properties: { template: { $ref: '#/components/schemas/Template' } } } } }",
+      "      responses: { '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/Machine' } } } } }",
+      '',
+    ].join('\n');
+    const template =
+      '    Template:\n      type: object\n      properties:\n        limits: { type: object, properties: { count: { type: integer } } }\n';
     const refusedSpec = machinesSpec
       .replace(
         "        gpu: { $ref: '#/components/schemas/GPUInfo' }\n",
@@ -223,14 +268,33 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
       )
       .replace(
         '                name: { type: string }\n',
-        '                name: { type: string }\n                credentials: { type: object, additionalProperties: { type: object, properties: { source: { type: string } } } }\n',
+        '                name: { type: string }\n                credentials: { type: object, additionalProperties: { type: object, properties: { source: { type: string } } } }\n                spare_gpu: { type: object, nullable: true, properties: { size: { type: integer } } }\n',
+      )
+      .replace('components:\n', `${otherPaths}components:\n`)
+      .replace('  schemas:\n', `  schemas:\n${template}`);
+    const refusedConfig = machinesConfig
+      .replace('models: { machine: Machine }', 'models: { machine: Machine, template: Template }')
+      .replace(
+        '      create: post /machines\n',
+        '      create: post /machines\n      search: get /machines/search\n      upload: post /machines/files\n      create_template: post /machines/templates\n',
       );
-    const model = await buildModel(refusedSpec, machinesConfig);
+    const model = await buildModel(refusedSpec, refusedConfig);
+    const v1Model = await buildModel(machinesSpec, machinesConfig.replace(', enable_v2: true', ''));
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method machines.create: body parameter credentials',
+      'method machines.create: body parameter spare_gpu',
       'method machines.create: body parameter gpu',
+      'method machines.search: query parameter filter',
+      'method machines.upload: body parameter meta',
+      'method machines.create_template: body parameter template',
       'model Machine: property spare',
+      'model Template: its params form',
+    ]);
+    expect(goWriter.inspect(v1Model).shapes.map(({ description }) => description)).toEqual([
+      'method machines.create: body parameter gpu',
+      'model Machine: property gpu',
+      'model Machine: property network',
     ]);
   });
 });

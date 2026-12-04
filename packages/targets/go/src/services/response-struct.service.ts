@@ -208,16 +208,33 @@ export class ResponseStructService {
   listStructNames(definition: IModelDefinition, context: IGoTypeContext): IGoDeclaredName[] {
     const { name } = definition;
     const source = `model ${name}`;
-    const properties = listResponseProperties(definition.properties);
-    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
-    const members = [
-      ...fieldNames,
-      ...structMethodNames,
-      ...(definition.wireUse === ModelWireUse.both ? ['ToParam'] : []),
+    return [
+      ...this.listResponseStructNames(name, definition.properties, source, context),
+      ...(definition.wireUse === ModelWireUse.both
+        ? [{ scope: `type ${name}`, name: 'ToParam', source }]
+        : []),
     ];
+  }
+
+  /**
+   * The names one response struct declares, a model's or an inline object's: its type, its fields
+   * and methods, its `JSON` metadata struct's fields and its inline types (`listStructNames`).
+   */
+  private listResponseStructNames(
+    name: string,
+    allProperties: readonly IPropertyModel[],
+    source: string,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const properties = listResponseProperties(allProperties);
+    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
     return [
       { scope: goRootPackageScope, name, source },
-      ...members.map((member) => ({ scope: `type ${name}`, name: member, source })),
+      ...[...fieldNames, ...structMethodNames].map((member) => ({
+        scope: `type ${name}`,
+        name: member,
+        source,
+      })),
       ...[...fieldNames, ...metadataExtraNames].map((member) => ({
         scope: `type ${name}.JSON`,
         name: member,
@@ -227,7 +244,10 @@ export class ResponseStructService {
     ];
   }
 
-  /** The names a field's written inline enum or union declares. */
+  /**
+   * The names a field's written inline enum, union or object declares; an inline object's struct
+   * declares a model's members (B1 review, finding 1).
+   */
   private listInlineTypeNames(
     property: IPropertyModel,
     ownerName: string,
@@ -242,12 +262,7 @@ export class ResponseStructService {
       return this.listEnumNames(inlineName, type, context, source);
     }
     if (isWritten && type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
-      return [
-        { scope: goRootPackageScope, name: inlineName, source },
-        ...listResponseProperties(type.properties).flatMap((nested) =>
-          this.listInlineTypeNames(nested, inlineName, context),
-        ),
-      ];
+      return this.listResponseStructNames(inlineName, type.properties, source, context);
     }
     return isWritten && type.kind === TypeReferenceKind.union
       ? this.unionService.listUnionNames(`${inlineName}Union`, type, context, source)

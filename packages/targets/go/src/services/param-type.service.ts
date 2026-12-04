@@ -68,10 +68,13 @@ import type { ResponseTypeService } from './response-type.service.js';
  * - An optional nullable primitive in the query string or a multipart body is `param.Opt[T]`
  *   (A:betaskill.go:293, 333, 340, betaskillversion.go:348@80df704); a required nullable one there is
  *   written the same way, UNCONFIRMED: A has none.
- * - Everything else is refused: a nullable model, enum or list (only a doc comment names
- *   `param.NullStruct`), a list of nullable items, unions (`Of*` request unions), inline
- *   objects, maps, and formats beyond `GoTypeService.toParamsPrimitiveType`'s; a list of enums in
- *   the query string or a multipart body.
+ * - **An inline object** in a JSON body is its own params struct, `<Params><Field>`
+ *   (`toInlineObjectFieldType`, H:instance.go:1453, 1556@8dd4897).
+ * - Everything else is refused: a nullable model, enum, list or inline object (only a doc comment
+ *   names `param.NullStruct`), a list of nullable items, unions (`Of*` request unions), an inline
+ *   object outside a method's JSON body, an enum inside one, a map of inline objects, maps beyond
+ *   `GoTypeService.toMapType`'s, and formats beyond `GoTypeService.toParamsPrimitiveType`'s; a list
+ *   of enums in the query string or a multipart body.
  */
 export class ParamTypeService {
   /**
