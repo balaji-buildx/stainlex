@@ -18,8 +18,12 @@ export interface IConformanceJsonReport {
    * for the Node that runs stainlex (UNCONFIRMED shape).
    */
   runtime: string | null;
-  /** One result per scenario run, in the scenarios' path order. */
-  results: readonly IScenarioResult[];
+  /**
+   * One result per scenario run, in the scenarios' path order, without `rerunCount`: the result
+   * schema is closed, so a new key needs a result schema version of its own (F42, ruling OM-5). A
+   * re-run is printed on the pretty verdict line only.
+   */
+  results: ReadonlyArray<Omit<IScenarioResult, 'rerunCount'>>;
   /** On an unfiltered run, the audited contract rows with no passing scenario; else empty. */
   uncoveredRows: readonly ContractRow[];
   /**

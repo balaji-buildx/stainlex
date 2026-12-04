@@ -15,4 +15,9 @@ export interface IScenarioResult {
   outcome: ScenarioOutcomeKind;
   /** One sentence per failure, in the request-log comparison's order. */
   failures: string[];
+  /**
+   * How many times the scenario was re-run because a gap was stall-inconclusive (up to
+   * `stallRerunLimit`); absent when it ran once. The outcome and failures are the last attempt's.
+   */
+  rerunCount?: number;
 }
