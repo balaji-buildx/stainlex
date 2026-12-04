@@ -9,7 +9,12 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
-import { GithubGitHost, hostedStainlessBotName, ReviewRequestState } from '@stainlex/repo';
+import {
+  GithubGitHost,
+  hostedStainlessBotName,
+  releaseManagedPaths,
+  ReviewRequestState,
+} from '@stainlex/repo';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listForcedPushArguments } from '../../../../test/support/forced-push-arguments.mjs';
@@ -29,6 +34,7 @@ import {
   type IAcceptanceServices,
 } from './adopt-acceptance-services.spec-support.js';
 import {
+  acceptanceCustomFiles,
   acceptanceSpecText,
   buildAdoptableRepository,
   classifyAndIntegrate,
@@ -45,6 +51,12 @@ import {
 } from './adopt-acceptance.spec-support.js';
 import { gitExecutable } from './git-process-runner.spec-support.js';
 import { parityTestTimeoutMs } from './parity-runner.spec-support.js';
+
+/**
+ * How long one adoption may take: up to two real Go parity runs plus the git steps. Twice the
+ * parity spec's limit, because a run measured over 300 s while other lanes loaded the machine.
+ */
+const acceptanceTestTimeoutMs = 2 * parityTestTimeoutMs;
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-adopt-acceptance-'));
 const specPath = join(scratchDirectory, 'openapi.yml');
@@ -215,7 +227,13 @@ async function pushAdoption(
   });
 }
 
-/** Narrows step 5's result to an integration that applied. */
+/**
+ * Narrows step 5's result to an integration that ran.
+ *
+ * @param integration - step 5's result.
+ * @returns the integration.
+ * @throws Error when step 5 did not run.
+ */
 function requireIntegration(integration: IAdoptionIntegration | null): IAdoptionIntegration {
   if (integration === null) {
     throw new Error('step 5 did not run');
@@ -223,12 +241,68 @@ function requireIntegration(integration: IAdoptionIntegration | null): IAdoption
   return integration;
 }
 
+/**
+ * Narrows step 5's result to N1, which a pick that applied always made.
+ *
+ * @param integration - step 5's result.
+ * @returns N1.
+ * @throws Error when step 5 did not run or D went to a conflict review.
+ */
+function requireAdoptedIntegrated(integration: IAdoptionIntegration | null): string {
+  const { adoptedIntegrated } = requireIntegration(integration);
+  if (adoptedIntegrated === null) {
+    throw new Error('step 5 opened a conflict review, so there is no N1');
+  }
+  return adoptedIntegrated;
+}
+
+/**
+ * Plans the next release PR from a clone's `next`, as F38's release mode does: the manifest and
+ * config read at `next`, and the commits since the `v1.4.0` tag.
+ *
+ * @param services - the release services.
+ * @param releaseClone - a clone whose `next` holds N1 and anything after it.
+ * @param collector - receives the release findings.
+ * @returns the plan, or `null` when there is nothing to release.
+ */
+async function planNextRelease(
+  services: IAcceptanceServices,
+  releaseClone: string,
+  collector: DiagnosticCollector,
+): ReturnType<IAcceptanceServices['releasePullRequestService']['planPullRequest']> {
+  const configText = git(releaseClone, 'show', 'next:release-please-config.json');
+  const manifestText = git(releaseClone, 'show', 'next:.release-please-manifest.json');
+  return services.releasePullRequestService.planPullRequest(
+    {
+      config: services.releaseConfigService.read(
+        configText,
+        'release-please-config.json',
+        collector,
+      ),
+      manifest: services.releaseManifestService.read(manifestText, '.release-please-manifest.json'),
+      sourceCommit: git(releaseClone, 'rev-parse', 'next'),
+      commits: await services.conventionalCommitService.listCommitsSince(
+        releaseClone,
+        'next',
+        'v1.4.0',
+      ),
+      breaks: [],
+      releaseBranch: 'main',
+      remoteBranches: [],
+      reviewers: [],
+      repositoryUrl: 'https://example.invalid/o/r',
+      changelog: null,
+      extraFiles: [],
+    },
+    collector,
+  );
+}
+
 /** The release-managed paths left out of acceptance 2's comparison (repo adoption §4). */
 const outsideReleaseManagedPaths = [
   '--',
   '.',
-  ':(exclude)CHANGELOG.md',
-  ':(exclude).release-please-manifest.json',
+  ...releaseManagedPaths.map((path) => `:(exclude)${path}`),
 ];
 
 beforeEach(startForge);
@@ -241,7 +315,7 @@ afterAll(() => {
   rmSync(scratchDirectory, { recursive: true, force: true });
 });
 
-describe('adopt on a scripted Go repository', () => {
+describe('adopt on a scripted Go repository', { timeout: acceptanceTestTimeoutMs }, () => {
   it(
     'f46-acceptance-2',
     async () => {
@@ -272,7 +346,39 @@ describe('adopt on a scripted Go repository', () => {
       expect(before).toContain('+++ b/.github/workflows/publish-release.yml');
       expect(adopted.invariant?.isHeld).toBe(true);
     },
-    parityTestTimeoutMs,
+    acceptanceTestTimeoutMs,
+  );
+
+  it(
+    'carries a custom edit in a file the drift changes too, equal up to hunk offsets',
+    async () => {
+      // The customer appends a method to client.go; T1 adds a constant near its top, so D's hunk
+      // moves the custom hunk down (repo adoption §4: the interdiff is offset-normalised).
+      const customClient = `${goSdkClient}\n// Ping is the customer's own.\nfunc (c *Client) Ping() error { return nil }\n`;
+      const adopted = await adopt(
+        'same-file',
+        { customerExtraFiles: [...acceptanceCustomFiles, ['client.go', customClient]] },
+        { regeneratedFiles: { 'client.go': internalClient } },
+      );
+      const clonePath = adopted.workspace.clonePath;
+      const { baseGenerated: g0, baseIntegrated: n0 } = requireIntegration(adopted.integration);
+      const withoutOffsets = (diff: string): string =>
+        diff
+          .split('\n')
+          .filter((line) => !line.startsWith('@@') && !line.startsWith('index '))
+          .join('\n');
+      const before = git(clonePath, 'diff', g0, n0, '--', 'client.go');
+
+      const after = git(clonePath, 'diff', 'generated', 'next', '--', 'client.go');
+
+      expect(listAdoptionCodes(adopted.collector.list())).toEqual([]);
+      expect(adopted.invariant?.isHeld).toBe(true);
+      expect(before).toContain('+func (c *Client) Ping() error { return nil }');
+      expect(after).not.toBe(before);
+      expect(withoutOffsets(after)).toBe(withoutOffsets(before));
+      expect(git(clonePath, 'show', 'next:client.go')).toContain('contentType');
+    },
+    acceptanceTestTimeoutMs,
   );
 
   it(
@@ -290,50 +396,29 @@ describe('adopt on a scripted Go repository', () => {
         adopted.workspace.clonePath,
         releaseClone,
       );
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      // The adoption commit alone: a visible `chore`, so a patch release listing only Chores
+      // (repo adoption §5, note of 2026-12-04).
+      const choreOnly = await planNextRelease(services, releaseClone, collector);
       writeFileSync(join(releaseClone, 'custom', 'notes.ts'), 'export const note = 2;\n');
       git(releaseClone, 'commit', '--quiet', '-am', 'fix: correct the note');
-      const collector = new DiagnosticCollector(diagnosticCatalogue);
-      const manifestText = git(releaseClone, 'show', 'next:.release-please-manifest.json');
-      const configText = git(releaseClone, 'show', 'next:release-please-config.json');
 
-      const plan = await services.releasePullRequestService.planPullRequest(
-        {
-          config: services.releaseConfigService.read(
-            configText,
-            'release-please-config.json',
-            collector,
-          ),
-          manifest: services.releaseManifestService.read(
-            manifestText,
-            '.release-please-manifest.json',
-          ),
-          sourceCommit: git(releaseClone, 'rev-parse', 'next'),
-          commits: await services.conventionalCommitService.listCommitsSince(
-            releaseClone,
-            'next',
-            'v1.4.0',
-          ),
-          breaks: [],
-          releaseBranch: 'main',
-          remoteBranches: [],
-          reviewers: [],
-          repositoryUrl: 'https://example.invalid/o/r',
-          changelog: null,
-          extraFiles: [],
-        },
-        collector,
-      );
+      const plan = await planNextRelease(services, releaseClone, collector);
 
       expect(adopted.run.regeneration?.manifestVersion).toBe('1.4.0');
       expect(adopted.releaseState?.version).toBe('1.4.0');
+      expect(choreOnly?.version).toBe('1.4.1');
+      expect(choreOnly?.draft.body).toContain('### Chores');
+      expect(choreOnly?.draft.body).toContain('adopt stainlex generator');
+      expect(choreOnly?.draft.body).not.toContain('### Bug Fixes');
       expect(plan?.version).toBe('1.4.1');
       expect(plan?.draft.title).toBe('release: 1.4.1');
+      expect(plan?.draft.body).toContain('### Bug Fixes');
       expect(plan?.draft.body).toContain('correct the note');
-      // The observed sections show `chore`, so the adoption commit is listed too, under Chores.
       expect(plan?.draft.body).toContain('adopt stainlex generator');
       expect(collector.list()).toEqual([]);
     },
-    parityTestTimeoutMs,
+    acceptanceTestTimeoutMs,
   );
 
   it(
@@ -341,7 +426,7 @@ describe('adopt on a scripted Go repository', () => {
     async () => {
       const adopted = await adopt('acceptance-5');
       const clonePath = adopted.workspace.clonePath;
-      const n1 = requireIntegration(adopted.integration).adoptedIntegrated ?? '';
+      const n1 = requireAdoptedIntegrated(adopted.integration);
       const treePath = join(scratchDirectory, 'acceptance-5-tree');
       await adopted.services.gitRepositoryService.archiveRevision(clonePath, n1, treePath);
 
@@ -358,7 +443,7 @@ describe('adopt on a scripted Go repository', () => {
       expect(check.status).toBe(0);
       expect(listAdoptionCodes(adopted.collector.list())).toEqual([]);
     },
-    parityTestTimeoutMs,
+    acceptanceTestTimeoutMs,
   );
 
   it(
@@ -387,7 +472,7 @@ describe('adopt on a scripted Go repository', () => {
           workspace.clonePath,
           integration.baseGenerated,
           integration.adoptedGenerated,
-          [],
+          releaseManagedPaths,
         ),
         invariant: adopted.invariant,
         releaseState: adopted.releaseState,
@@ -423,203 +508,230 @@ describe('adopt on a scripted Go repository', () => {
       expect(services.gitRunner.calls.flatMap((call) => listForcedPushArguments(call))).toEqual([]);
       expect(snapshotRepository(repository.workingPath)).toBe(sourceBefore);
     },
-    parityTestTimeoutMs,
+    acceptanceTestTimeoutMs,
   );
 });
 
-describe('the nine Adoption codes, each raised once at its severity', () => {
-  it('raises Adoption/NotStainlessLayout once', async () => {
-    const adopted = await adopt('not-stainless', { hasGeneratedBranch: false });
-
-    expect(adopted.run.layout).toBeNull();
-    expect(listAdoptionCodes(adopted.collector.list())).toEqual([
-      ['Adoption/NotStainlessLayout', DiagnosticSeverity.fatal],
-    ]);
-  });
-
-  // The castiron refusal, with no network read.
-  it('raises Adoption/ForeignGenerator once', async () => {
-    const fetchStub = vi.fn();
-    vi.stubGlobal('fetch', fetchStub);
-    try {
-      const adopted = await adopt('castiron', { layout: 'castiron' });
+describe(
+  'the nine Adoption codes, each raised once at its severity',
+  { timeout: acceptanceTestTimeoutMs },
+  () => {
+    it('raises Adoption/NotStainlessLayout once', async () => {
+      const adopted = await adopt('not-stainless', { hasGeneratedBranch: false });
 
       expect(adopted.run.layout).toBeNull();
-      expect(adopted.run.regeneration).toBeNull();
       expect(listAdoptionCodes(adopted.collector.list())).toEqual([
-        ['Adoption/ForeignGenerator', DiagnosticSeverity.fatal],
+        ['Adoption/NotStainlessLayout', DiagnosticSeverity.fatal],
       ]);
-      expect(fetchStub).toHaveBeenCalledTimes(0);
-      expect(adopted.services.gitRunner.calls.flat().filter((arg) => arg.includes('://'))).toEqual(
-        [],
-      );
-      expect(
-        adopted.services.gitRunner.calls.map((args) => args.find((arg) => !arg.startsWith('-'))),
-      ).not.toContain('ls-remote');
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+    });
 
-  it(
-    'raises Adoption/StainlessBotActive once',
-    async () => {
-      const adopted = await adopt(
-        'bot-active',
-        { botName: hostedStainlessBotName },
-        { frozenAt: new Date(Date.UTC(2000, 0, 1)) },
-      );
+    // The castiron refusal, with no network read.
+    it('raises Adoption/ForeignGenerator once', async () => {
+      const fetchStub = vi.fn();
+      vi.stubGlobal('fetch', fetchStub);
+      try {
+        const adopted = await adopt('castiron', { layout: 'castiron' });
 
-      expect(listAdoptionCodes(adopted.collector.list())).toEqual([
-        ['Adoption/StainlessBotActive', DiagnosticSeverity.error],
-      ]);
-    },
-    parityTestTimeoutMs,
-  );
+        expect(adopted.run.layout).toBeNull();
+        expect(adopted.run.regeneration).toBeNull();
+        expect(listAdoptionCodes(adopted.collector.list())).toEqual([
+          ['Adoption/ForeignGenerator', DiagnosticSeverity.fatal],
+        ]);
+        expect(fetchStub).toHaveBeenCalledTimes(0);
+        expect(
+          adopted.services.gitRunner.calls.flat().filter((arg) => arg.includes('://')),
+        ).toEqual([]);
+        expect(
+          adopted.services.gitRunner.calls.map((args) => args.find((arg) => !arg.startsWith('-'))),
+        ).not.toContain('ls-remote');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
 
-  it(
-    'raises Adoption/GeneratedNotIntegrated once',
-    async () => {
-      const adopted = await adopt('not-integrated', { unintegratedCommitCount: 1 });
+    it(
+      'raises Adoption/StainlessBotActive once',
+      async () => {
+        const adopted = await adopt(
+          'bot-active',
+          { botName: hostedStainlessBotName },
+          { frozenAt: new Date(Date.UTC(2000, 0, 1)) },
+        );
 
-      expect(listAdoptionCodes(adopted.collector.list())).toEqual([
-        ['Adoption/GeneratedNotIntegrated', DiagnosticSeverity.fatal],
-      ]);
-    },
-    parityTestTimeoutMs,
-  );
-
-  it('raises Adoption/InputsUnpinned once', async () => {
-    const adopted = await adopt('unpinned', {}, { candidate: null });
-
-    expect(adopted.run.regeneration).toBeNull();
-    expect(listAdoptionCodes(adopted.collector.list())).toEqual([
-      ['Adoption/InputsUnpinned', DiagnosticSeverity.error],
-    ]);
-  });
-
-  it('raises Adoption/InputHashMismatch once', async () => {
-    const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
-    const prepared = prepareAdoption(services, 'hash-mismatch');
-    const candidate = measureCandidate(
-      services,
-      'organization:\n  name: records\ntargets:\n  go: {} \n',
+        expect(listAdoptionCodes(adopted.collector.list())).toEqual([
+          ['Adoption/StainlessBotActive', DiagnosticSeverity.error],
+        ]);
+      },
+      acceptanceTestTimeoutMs,
     );
 
-    const steps = await runAdoption(services, { ...prepared.scenario, candidate }, host);
+    it(
+      'raises Adoption/GeneratedNotIntegrated once',
+      async () => {
+        const adopted = await adopt('not-integrated', { unintegratedCommitCount: 1 });
 
-    expect(steps.run.regeneration).toBeNull();
-    expect(listAdoptionCodes(steps.collector.list())).toEqual([
-      ['Adoption/InputHashMismatch', DiagnosticSeverity.error],
-    ]);
-  });
+        expect(listAdoptionCodes(adopted.collector.list())).toEqual([
+          ['Adoption/GeneratedNotIntegrated', DiagnosticSeverity.fatal],
+        ]);
+      },
+      acceptanceTestTimeoutMs,
+    );
 
-  it(
-    // A wire change the real parity check finds, behind an unchanged surface.
-    'raises Adoption/PublicSurfaceDrift once',
-    async () => {
-      const adopted = await adopt(
-        'public-drift',
-        {},
-        { regeneratedFiles: { 'client.go': wireChangedClient } },
-      );
+    it('raises Adoption/InputsUnpinned once', async () => {
+      const adopted = await adopt('unpinned', {}, { candidate: null });
 
+      expect(adopted.run.regeneration).toBeNull();
       expect(listAdoptionCodes(adopted.collector.list())).toEqual([
-        ['Adoption/PublicSurfaceDrift', DiagnosticSeverity.error],
+        ['Adoption/InputsUnpinned', DiagnosticSeverity.error],
       ]);
-      expect(adopted.drift?.surfaceChanges).toEqual([]);
-      expect(adopted.drift?.parityDifferences.map(({ check }) => check)).toEqual([
-        ParityCheckKind.wire,
-      ]);
-      expect(adopted.drift?.hasPublicDrift).toBe(true);
-      // Public drift blocks G1 (repo adoption §4 step 3): nothing was committed.
-      expect(adopted.integration).toBeNull();
-      expect(git(adopted.workspace.clonePath, 'rev-parse', 'generated')).toBe(
-        adopted.repository.generatedTip,
-      );
-    },
-    parityTestTimeoutMs,
-  );
+    });
 
-  it(
-    // One custom line changed in N1.
-    'raises Adoption/CustomCodeChanged once',
-    async () => {
+    it('raises Adoption/InputHashMismatch once', async () => {
       const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
-      const prepared = prepareAdoption(services, 'custom-changed');
-      const start = await startAdoption(services, prepared.scenario);
-      const { drift, integration } = await classifyAndIntegrate(services, start, specPath);
-      const clonePath = start.workspace.clonePath;
-      // The fault: N1 changes one line of the customer's README, as a broken merge would. It is
-      // amended in a side worktree, so the clone's own working tree (T1) is left alone.
-      const n1 = requireIntegration(integration).adoptedIntegrated ?? '';
-      const sideTree = join(scratchDirectory, 'custom-changed-side');
-      git(clonePath, 'worktree', 'add', '--quiet', '--detach', sideTree, n1);
-      writeFileSync(join(sideTree, 'README.md'), '# SDK\n\nInstall it from somewhere else.\n');
-      git(sideTree, 'commit', '--quiet', '--amend', '--no-edit', '-a');
-      const injected = git(sideTree, 'rev-parse', 'HEAD');
-      git(clonePath, 'update-ref', 'refs/heads/next', injected, n1);
-
-      const steps = await finishAdoption(
+      const prepared = prepareAdoption(services, 'hash-mismatch');
+      const candidate = measureCandidate(
         services,
-        {
-          ...start,
-          drift,
-          integration: { ...requireIntegration(integration), adoptedIntegrated: injected },
-        },
-        host,
+        'organization:\n  name: records\ntargets:\n  go: {} \n',
       );
 
-      expect(steps.invariant?.isHeld).toBe(false);
-      expect(steps.invariant?.customCodeChangedPaths).toEqual(['README.md']);
+      const steps = await runAdoption(services, { ...prepared.scenario, candidate }, host);
+
+      expect(steps.run.regeneration).toBeNull();
       expect(listAdoptionCodes(steps.collector.list())).toEqual([
-        ['Adoption/CustomCodeChanged', DiagnosticSeverity.fatal],
+        ['Adoption/InputHashMismatch', DiagnosticSeverity.error],
       ]);
-    },
-    parityTestTimeoutMs,
-  );
+    });
 
-  it(
-    // A release PR 61 days old warns; at 59 days it does not.
-    'raises Adoption/StaleReleasePr once',
-    async () => {
-      await host.openReviewRequest({
-        head: releaseBranch,
-        base: 'main',
-        title: 'release: 1.4.1',
-        body: '',
-      });
-      const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(61)));
-      const prepared = prepareAdoption(services, 'stale-release', {
-        extraBranches: [releaseBranch],
-      });
+    it(
+      // A wire change the real parity check finds, behind an unchanged surface.
+      'raises Adoption/PublicSurfaceDrift once',
+      async () => {
+        const adopted = await adopt(
+          'public-drift',
+          {},
+          { regeneratedFiles: { 'client.go': wireChangedClient } },
+        );
 
-      const steps = await runAdoption(services, prepared.scenario, host);
+        expect(listAdoptionCodes(adopted.collector.list())).toEqual([
+          ['Adoption/PublicSurfaceDrift', DiagnosticSeverity.error],
+        ]);
+        expect(adopted.drift?.surfaceChanges).toEqual([]);
+        expect(adopted.drift?.parityDifferences.map(({ check }) => check)).toEqual([
+          ParityCheckKind.wire,
+        ]);
+        expect(adopted.drift?.hasPublicDrift).toBe(true);
+        // Public drift blocks G1 (repo adoption §4 step 3): nothing was committed.
+        expect(adopted.integration).toBeNull();
+        expect(git(adopted.workspace.clonePath, 'rev-parse', 'generated')).toBe(
+          adopted.repository.generatedTip,
+        );
+      },
+      acceptanceTestTimeoutMs,
+    );
 
-      expect(steps.openReleasePullRequests).toEqual([
-        { id: '1', title: 'release: 1.4.1', openedAt: daysAfterFakeCreation(0) },
-      ]);
-      expect(steps.releaseState?.stalePullRequestIds).toEqual(['1']);
-      expect(listAdoptionCodes(steps.collector.list())).toEqual([
-        ['Adoption/StaleReleasePr', DiagnosticSeverity.warning],
-      ]);
-      const layout = requireLayout(steps.run);
-      const fresh = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
-      const freshCollector = new DiagnosticCollector(diagnosticCatalogue);
-      const freshState = await fresh.migrateModule.adoptionReleaseStateService.read({
-        repositoryPath: steps.workspace.clonePath,
-        layout,
-        openReleasePullRequests: await listOpenReleasePullRequests(host, layout),
-        collector: freshCollector,
-      });
-      expect(freshState.stalePullRequestIds).toEqual([]);
-      expect(listAdoptionCodes(freshCollector.list())).toEqual([]);
-    },
-    parityTestTimeoutMs,
-  );
-});
+    it(
+      // An added method: the surface step raises it, and parity check 2's repeat is not raised again.
+      'raises Adoption/PublicSurfaceDrift once for an added method',
+      async () => {
+        const added = `${goSdkClient}\n// List lists records.\nfunc (c *Client) List() error { return c.send("GET", "/v1/records", "{}") }\n`;
+        const adopted = await adopt(
+          'added-method',
+          {},
+          { regeneratedFiles: { 'client.go': added } },
+        );
 
-describe('the three rollback paths of appendix §C', () => {
+        expect(listAdoptionCodes(adopted.collector.list())).toEqual([
+          ['Adoption/PublicSurfaceDrift', DiagnosticSeverity.error],
+        ]);
+        expect(adopted.drift?.surfaceChanges.map(({ path }) => path)).toEqual(['Client#List']);
+        expect(adopted.drift?.parityDifferences.map(({ check }) => check)).toContain(
+          ParityCheckKind.surface,
+        );
+        expect(adopted.integration).toBeNull();
+      },
+      acceptanceTestTimeoutMs,
+    );
+
+    it(
+      // One custom line changed in N1.
+      'raises Adoption/CustomCodeChanged once',
+      async () => {
+        const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
+        const prepared = prepareAdoption(services, 'custom-changed');
+        const start = await startAdoption(services, prepared.scenario);
+        const { drift, integration } = await classifyAndIntegrate(services, start, specPath);
+        const clonePath = start.workspace.clonePath;
+        // The fault: N1 changes one line of the customer's README, as a broken merge would. It is
+        // amended in a side worktree, so the clone's own working tree (T1) is left alone.
+        const n1 = requireAdoptedIntegrated(integration);
+        const sideTree = join(scratchDirectory, 'custom-changed-side');
+        git(clonePath, 'worktree', 'add', '--quiet', '--detach', sideTree, n1);
+        writeFileSync(join(sideTree, 'README.md'), '# SDK\n\nInstall it from somewhere else.\n');
+        git(sideTree, 'commit', '--quiet', '--amend', '--no-edit', '-a');
+        const injected = git(sideTree, 'rev-parse', 'HEAD');
+        git(clonePath, 'update-ref', 'refs/heads/next', injected, n1);
+
+        const steps = await finishAdoption(
+          services,
+          {
+            ...start,
+            drift,
+            integration: { ...requireIntegration(integration), adoptedIntegrated: injected },
+          },
+          host,
+        );
+
+        expect(steps.invariant?.isHeld).toBe(false);
+        expect(steps.invariant?.customCodeChangedPaths).toEqual(['README.md']);
+        expect(listAdoptionCodes(steps.collector.list())).toEqual([
+          ['Adoption/CustomCodeChanged', DiagnosticSeverity.fatal],
+        ]);
+      },
+      acceptanceTestTimeoutMs,
+    );
+
+    it(
+      // A release PR 61 days old warns; at 59 days it does not.
+      'raises Adoption/StaleReleasePr once',
+      async () => {
+        await host.openReviewRequest({
+          head: releaseBranch,
+          base: 'main',
+          title: 'release: 1.4.1',
+          body: '',
+        });
+        const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(61)));
+        const prepared = prepareAdoption(services, 'stale-release', {
+          extraBranches: [releaseBranch],
+        });
+
+        const steps = await runAdoption(services, prepared.scenario, host);
+
+        expect(steps.openReleasePullRequests).toEqual([
+          { id: '1', title: 'release: 1.4.1', openedAt: daysAfterFakeCreation(0) },
+        ]);
+        expect(steps.releaseState?.stalePullRequestIds).toEqual(['1']);
+        expect(listAdoptionCodes(steps.collector.list())).toEqual([
+          ['Adoption/StaleReleasePr', DiagnosticSeverity.warning],
+        ]);
+        const layout = requireLayout(steps.run);
+        const fresh = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
+        const freshCollector = new DiagnosticCollector(diagnosticCatalogue);
+        const freshState = await fresh.migrateModule.adoptionReleaseStateService.read({
+          repositoryPath: steps.workspace.clonePath,
+          layout,
+          openReleasePullRequests: await listOpenReleasePullRequests(host, layout),
+          collector: freshCollector,
+        });
+        expect(freshState.stalePullRequestIds).toEqual([]);
+        expect(listAdoptionCodes(freshCollector.list())).toEqual([]);
+      },
+      acceptanceTestTimeoutMs,
+    );
+  },
+);
+
+describe('the three rollback paths of appendix §C', { timeout: acceptanceTestTimeoutMs }, () => {
   it('rolls back before --push by deleting the scratch clone, changing nothing else', async () => {
     const services = createAcceptanceServices(host, new FixedClock(daysAfterFakeCreation(59)));
     const { repository, scenario } = prepareAdoption(services, 'rollback-before-push');
@@ -664,7 +776,7 @@ describe('the three rollback paths of appendix §C', () => {
         adopted.services.gitRunner.calls.flatMap((call) => listForcedPushArguments(call)),
       ).toEqual([]);
     },
-    parityTestTimeoutMs,
+    acceptanceTestTimeoutMs,
   );
 
   it(
@@ -684,7 +796,7 @@ describe('the three rollback paths of appendix §C', () => {
         'push',
         '--quiet',
         'origin',
-        `${integration.adoptedIntegrated ?? ''}:refs/heads/next`,
+        `${requireAdoptedIntegrated(integration)}:refs/heads/next`,
       );
 
       const rollback = await adopted.services.adoptionRollbackService.revertPushed({
@@ -703,7 +815,7 @@ describe('the three rollback paths of appendix §C', () => {
         adopted.services.gitRunner.calls.flatMap((call) => listForcedPushArguments(call)),
       ).toEqual([]);
     },
-    parityTestTimeoutMs,
+    acceptanceTestTimeoutMs,
   );
 });
 

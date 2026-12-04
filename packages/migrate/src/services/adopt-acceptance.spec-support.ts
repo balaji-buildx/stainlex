@@ -4,13 +4,14 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
-import { type IReviewRequestHost, ReviewRequestState } from '@stainlex/repo';
+import { type IGitIdentity, type IReviewRequestHost, ReviewRequestState } from '@stainlex/repo';
 
 import type { IStainlessRepoOptions } from '../../../../test/support/interfaces/i-stainless-repo-options.js';
 import type { IStainlessRepository } from '../../../../test/support/interfaces/i-stainless-repository.js';
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
 import type { IAdoptionDrift } from '../interfaces/i-adoption-drift.js';
 import type { IAdoptionInputCandidate } from '../interfaces/i-adoption-input-candidate.js';
+import type { IAdoptionInputPinning } from '../interfaces/i-adoption-input-pinning.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionInvariant } from '../interfaces/i-adoption-invariant.js';
 import type { IAdoptionLayout } from '../interfaces/i-adoption-layout.js';
@@ -35,12 +36,18 @@ export const acceptanceConfigText = 'organization:\n  name: records\ntargets:\n 
 const acceptanceEndpointCount = 2;
 
 /** G1's author, as `--bot-identity` names the customer's codegen bot. */
-export const acceptanceBotIdentity = {
+export const acceptanceBotIdentity: IGitIdentity = {
   name: 'records-codegen[bot]',
   email: 'codegen@records.invalid',
 };
 
-/** Hex digest of text. */
+/**
+ * Hashes text as the pinning ladder hashes raw bytes.
+ *
+ * @param algorithm - `md5` or `sha256`.
+ * @param text - the text, hashed as UTF-8.
+ * @returns the lower-case hex digest.
+ */
 function digest(algorithm: string, text: string): string {
   return createHash(algorithm).update(text).digest('hex');
 }
@@ -81,17 +88,25 @@ export interface IAcceptanceScenario {
 
 /** Steps 0 to 3 of one run: the scratch clone, every finding so far, and the step results. */
 export interface IAdoptionStart {
+  /** The scratch clone every step reads and writes. */
   workspace: IAdoptionWorkspace;
+  /** Every finding of the run so far, in the order raised. */
   collector: DiagnosticCollector;
+  /** The results of steps 0 to 3. */
   run: IAdoptionRun;
 }
 
 /** Steps 4 to 7 of one run, each `null` when it did not run. */
 export interface IAdoptionSteps extends IAdoptionStart {
+  /** Step 4, the classified drift; `null` when no T1 was written. */
   drift: IAdoptionDrift | null;
+  /** Step 5, G1 and N1; `null` when no T1 was written or the drift is public. */
   integration: IAdoptionIntegration | null;
+  /** Step 6; `null` when step 5 did not run, or deferred to a conflict review. */
   invariant: IAdoptionInvariant | null;
+  /** Step 7; `null` when the layout step refused the repository. */
   releaseState: IAdoptionReleaseState | null;
+  /** The open release PRs read from the forge for step 7; empty when none, or no layout. */
   openReleasePullRequests: readonly IAdoptionOpenReleasePullRequest[];
 }
 
@@ -284,7 +299,7 @@ export async function classifyAndIntegrate(
         botIdentity: acceptanceBotIdentity,
         generatorVersion: '0.0.0-acceptance',
         candidate: measureCandidate(services),
-        inputPinning: run.inputPinning ?? { rungs: [], isPinned: false },
+        inputPinning: requireInputPinning(run),
         drift,
         collector,
       });
@@ -307,8 +322,11 @@ export async function listOpenReleasePullRequests(
   const listed = await Promise.all(layout.releaseBranches.map((b) => host.listReviewRequests(b)));
   return listed
     .flat()
-    .filter(({ state, createdAt }) => state === ReviewRequestState.open && createdAt !== null)
-    .map(({ id, title, createdAt }) => ({ id, title, openedAt: createdAt ?? new Date(0) }));
+    .flatMap(({ id, title, state, createdAt }) =>
+      state === ReviewRequestState.open && createdAt !== null
+        ? [{ id, title, openedAt: createdAt }]
+        : [],
+    );
 }
 
 /**
@@ -385,6 +403,20 @@ export function requireLayout(run: IAdoptionRun): IAdoptionLayout {
     throw new Error('the layout step refused the repository');
   }
   return run.layout;
+}
+
+/**
+ * Narrows a run to its input-pinning trace, which every run that wrote T1 has.
+ *
+ * @param run - steps 0 to 3.
+ * @returns the trace.
+ * @throws Error when the ladder did not run.
+ */
+function requireInputPinning(run: IAdoptionRun): IAdoptionInputPinning {
+  if (run.inputPinning === null) {
+    throw new Error('the input-pinning ladder did not run');
+  }
+  return run.inputPinning;
 }
 
 /**

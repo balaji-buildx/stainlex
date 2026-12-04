@@ -229,6 +229,8 @@ release-please files as its state. It neither resets them nor regenerates them.
 - **Tags and releases.** Existing tags and GitHub Releases are left untouched. The first stainlex
   release's tag continues the same sequence.
 
+*Note (2026-12-04, M7 task 628, fix round 1).* The sentence "The adoption commit is `chore`, so on its own it does not bump the version" does not hold for the observed configs. Their `changelog-sections` list `chore` (Chores) without `hidden` (release workflow observed §2, `an-py release-please-config.json:14-61@40155da`, "identical in all eight"). In release-please, a release exists when the changelog would not be empty (`strategies/base.ts:331@ea20bc26`), and any non-feature, non-breaking type bumps patch (`versioning-strategies/default.ts:70-105@ea20bc26`, [F38 note](../02-spec/f38-versioning-and-release.md)). Reading "would not be empty" as "a commit of a visible type is present" is stainlex's inference and is UNCONFIRMED, because the preset that renders the changelog is not pinned. So with such a config, stainlex's planner plans the adoption commit alone as a patch release (`1.4.0` → `1.4.1`), listed under Chores. `adopt`'s acceptance spec asserts this, beside the `fix` case. The version files are still untouched by adoption itself. Only the next release PR includes the commit. The text above is kept.
+
 ### Open PRs at adoption time
 
 | PR state | Action |

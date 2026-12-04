@@ -73,6 +73,7 @@ describe('GitlabReviewRequestHost merge requests', () => {
       title: draft.title,
       body: draft.body,
       url: `${api.origin}/${projectPath}/-/merge_requests/1`,
+      createdAt: new Date(Date.UTC(1970, 0, 1)),
     });
     expect(found).toEqual(opened);
     expect(updated).toMatchObject({ id: '1', title: 'Resolved', body: 'Done.' });

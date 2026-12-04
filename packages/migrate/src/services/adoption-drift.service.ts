@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { releaseManagedPaths } from '@stainlex/repo';
 import {
   describeSurfaceChange,
   type ISurfaceChange,
@@ -23,6 +24,7 @@ import {
   scratchRegeneratedDirectoryName,
 } from '../constants/adoption-workspace.constant.js';
 import { DriftClass } from '../enums/drift-class.enum.js';
+import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import type { IAdoptionDrift } from '../interfaces/i-adoption-drift.js';
 import type { IAdoptionDriftParts } from '../interfaces/i-adoption-drift-parts.js';
 import type { IAdoptionDriftRequest } from '../interfaces/i-adoption-drift-request.js';
@@ -76,7 +78,10 @@ const publicDriftFix =
  *   cosmetic; a stainlex-own choice (UNCONFIRMED) that only ever makes a hunk's class stricter.
  * - **Internal needs parity.** When any path is internal, parity checks 1–3 run through
  *   `IParityCheck` on G0's tree against T1's. Any difference, a wire difference included, makes
- *   every internal path public and raises `Adoption/PublicSurfaceDrift` once per difference.
+ *   every internal path public and raises `Adoption/PublicSurfaceDrift` once per difference,
+ *   except a check 2 difference at a symbol the surface step already raised: one item, one finding.
+ * - **Release state is never drift.** `CHANGELOG.md` and `.release-please-manifest.json`
+ *   (`releaseManagedPaths`) are never classed, even when G0 has no manifest and T1 carries N0's.
  * - "The key that produced it" (M7 design) is not named: emitted code carries no trace of the
  *   config key a symbol came from.
  * - Git runs in the scratch clone only (P5). Paths are visited in ordinal order (P3).
@@ -109,7 +114,8 @@ export class AdoptionDriftService {
             specPath: request.specPath,
             idempotencyHeader: request.idempotencyHeader,
           });
-    this.raiseParityDifferences(request, parityDifferences, internalPaths);
+    const raisedSymbols = (surfaceChanges ?? []).map(({ path }) => path);
+    this.raiseParityDifferences(request, parityDifferences, internalPaths, raisedSymbols);
     return {
       surfaceChanges: surfaceChanges ?? [],
       paths: paths.map((entry) =>
@@ -162,7 +168,8 @@ export class AdoptionDriftService {
 
   /**
    * Classes every path D changes, leaving out one whose two sides are alike once both carry G0's
-   * version: its only difference is release state.
+   * version, and the changelog and manifest (`releaseManagedPaths`): their only difference is
+   * release state.
    *
    * @param request - the clone and the formatter.
    * @param comparison - G0 and the two trees.
@@ -177,7 +184,9 @@ export class AdoptionDriftService {
       comparison.generatedCommit,
     );
     const paths: IClassifiedDriftPath[] = [];
-    for (const path of changedPaths) {
+    // Release state is never generator drift (repo adoption §4): T1 carries N0's manifest even
+    // when G0 has none, and keeps G0's changelog.
+    for (const path of changedPaths.filter((changed) => !releaseManagedPaths.includes(changed))) {
       const [before, after] = await Promise.all([
         readFile(join(comparison.baselineDirectory, path)).catch(() => null),
         readFile(join(comparison.regeneratedDirectory, path)).catch(() => null),
@@ -302,16 +311,23 @@ export class AdoptionDriftService {
    * @param request - the target and the collector.
    * @param differences - what the parity checks found.
    * @param internalPaths - the paths classed internal.
+   * @param raisedSymbols - the symbols {@link raiseSurfaceChanges} already raised. A check 2
+   *   difference at one of them is the same item found again, so it is kept in the result but not
+   *   raised a second time (coordinator ruling, task 628 fix round 1).
    */
   private raiseParityDifferences(
     request: IAdoptionDriftRequest,
     differences: readonly IParityDifference[],
     internalPaths: readonly IClassifiedDriftPath[],
+    raisedSymbols: readonly string[],
   ): void {
     const listed = internalPaths.slice(0, listedPathLimit).map(({ path }) => path);
     const unlisted = internalPaths.length - listed.length;
     const pathList = `${listed.join(', ')}${unlisted > 0 ? `, and ${String(unlisted)} more` : ''}`;
-    for (const { check, subject, detail } of differences) {
+    const unraised = differences.filter(
+      ({ check, subject }) => check !== ParityCheckKind.surface || !raisedSymbols.includes(subject),
+    );
+    for (const { check, subject, detail } of unraised) {
       const message = `Parity check ${String(parityCheckNumbers[check])} (${check}) finds a difference in the ${request.target} SDK at ${subject}: ${detail}. So the internal drift in ${pathList} is public.`;
       this.raise(request, message, null);
     }
