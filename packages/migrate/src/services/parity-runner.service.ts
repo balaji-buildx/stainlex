@@ -77,8 +77,8 @@ const allChecks: readonly ParityCheckKind[] = [
  *   installed copy can never make the two runs alike.
  * - **A baseline suite that never reaches its tests stops the run** (pytest exit 2–5, a Go package
  *   that does not build), so a broken baseline is never compared as an empty recording. A run that
- *   exits `0` having sent nothing (every test skipped) is compared, and the comparison reports the
- *   empty baseline.
+ *   exits `0` having sent nothing (every mock test skipped) leaves check 3 not run: never a pass,
+ *   never a difference (controller ruling, M7 task 635).
  * - Python and Go have suites (`paritySuites`). A target with none (TypeScript) gets check 1's
  *   compile step only, through the new SDK's writer check the caller passes (`writerCheck`, M6's
  *   lint step and check-only configs). Its failures are check 1's; when it passes, checks 1 and 3

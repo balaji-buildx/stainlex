@@ -237,6 +237,15 @@ stainlex's, not Stainless's:
   that baseline's jest config and devDependencies at its lockfile versions. For the pinned TS
   fixtures, none of these is pinned or available offline.
 
+**Note, 2026-12-04 (M7, task 635, controller ruling).** One more stainlex rule:
+
+- **A baseline suite that sent nothing leaves check 3 not run.** When the baseline's suite exits
+  `0` and sends no request, every test that calls the mock skipped (hypeman-go 0.21.0's all call
+  `t.Skip("Mock server tests are disabled")`, for example `build_test.go:19@8dd4897`). Check 3 is
+  recorded as not run with that reason. It is never a pass, and never the empty-recording difference
+  of §5, which still applies to a baseline that sent nothing and did not exit `0`. For `adopt` the
+  not-run check is a difference, as any other is.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

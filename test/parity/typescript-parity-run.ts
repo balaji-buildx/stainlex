@@ -40,7 +40,10 @@ const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-typescript');
 const buildRoute = 'stainlex build --format json --skip-tests, with the built CLI';
 
 /** The parity runner, wired by the migrate module as the composition root wires it. */
-const parityRunnerService = createParityRunner(new ToolchainService(envService));
+const parityRunnerService = createParityRunner(
+  new ToolchainService(envService),
+  childProcessService,
+);
 
 /**
  * One TypeScript fixture's parity run (M7 task 633): `stainlex build` on its pinned config and spec,
