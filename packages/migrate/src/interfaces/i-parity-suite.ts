@@ -6,12 +6,16 @@ import type { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
  * How one target's baseline tests are compiled and run for parity checks 1 and 3.
  */
 export interface IParitySuite {
-  /** The target, as the surface readers name it (`python`, `go`). */
+  /** The target, as the surface readers name it (`python`, `go`, `typescript`). */
   readonly target: string;
   /** The runner the wire commands run, which decides how their output is read. */
   readonly testRunner: ParityTestRunner;
-  /** Check 1's compile step: the target's baseline type-check commands (M6, F41). */
-  readonly checkCommands: readonly IToolCommand[];
+  /**
+   * Check 1's compile step: the target's baseline type-check commands (M6, F41); `null` when the
+   * new SDK's own writer check compiles the tests (TypeScript, `IParityCheckRequest.writerCheck`),
+   * whose check-only configs need the SDK model the new SDK was written from.
+   */
+  readonly checkCommands: readonly IToolCommand[] | null;
   /** Check 1's run on the mock and check 3's recording: the suite's commands (task 630). */
   readonly wireCommands: readonly IToolCommand[];
   /** Variables every wire command gets besides the proxy's origin. Empty when none. */

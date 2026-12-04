@@ -3,7 +3,9 @@ import { type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
 /**
  * The variable a Stainless-generated SDK's tests read their mock server's origin from. Every pinned
  * baseline reads it: anthropic-sdk-python 0.90.0 (`tests/api_resources/test_completions.py:14`),
- * anthropic-sdk-go 1.31.0 (`betafile_test.go:22`) and hypeman-go 0.21.0 (`build_test.go:21`).
+ * anthropic-sdk-go 1.31.0 (`betafile_test.go:22`), hypeman-go 0.21.0 (`build_test.go:21`),
+ * hypeman-ts 22f83f9d (`tests/api-resources/health.test.ts:7`) and anthropic-sdk-typescript 0.85.0
+ * (`tests/api-resources/beta/files.test.ts:7`).
  */
 export const wireBaseUrlVariable = 'TEST_API_BASE_URL';
 
@@ -36,6 +38,36 @@ export const goWireCommands: readonly IToolCommand[] = [
 ];
 
 /**
+ * Where TypeScript's wire run writes jest's JSON report, relative to the tree it runs in: a file, not
+ * standard output, so a test that prints cannot corrupt it. jest does not create its directory, so it
+ * sits at the tree's root (observed on jest 29.7.0).
+ */
+export const jestReportFile = '.stainlex-jest-report.json';
+
+/**
+ * TypeScript's wire run: the baseline's jest suite on the tree's installed jest, as its
+ * `scripts/test` runs it (`./node_modules/.bin/jest "$@"`, hypeman-ts 22f83f9d `scripts/test:9`):
+ * one test file at a time (`--runInBand`), so requests arrive in one order every run; no snapshot
+ * written (`--ci`); the JSON report in {@link jestReportFile}; and a cache inside the tree's own
+ * scratch `node_modules`, so no earlier run's timings reorder the files. `nodePackage` resolves to
+ * the Node the bin runs on.
+ */
+export const typescriptWireCommands: readonly IToolCommand[] = [
+  {
+    command: 'jest',
+    toolchain: ToolchainKind.nodePackage,
+    args: [
+      'node_modules/jest/bin/jest.js',
+      '--ci',
+      '--runInBand',
+      '--json',
+      `--outputFile=${jestReportFile}`,
+      '--cacheDirectory=node_modules/.cache/stainlex-jest',
+    ],
+  },
+];
+
+/**
  * The headers output parity §5 compares by presence only: the package version and the runtime
  * version, which both baselines send (anthropic-sdk-python 0.90.0 `_base_client.py:2202-2206`,
  * anthropic-sdk-go 1.31.0 `internal/requestconfig/requestconfig.go:72-76`).
@@ -55,12 +87,13 @@ export const uuidWireValue = '<uuid>';
 export const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /**
- * The version at the end of a Python or Go SDK's `user-agent`, compared by presence as the package
- * version is (output parity §5, amended 2026-11-28, as TS ruling N4 did for `/JS `):
+ * The version at the end of a Python, Go or TypeScript SDK's `user-agent`, compared by presence as
+ * the package version is (output parity §5, amended 2026-11-28; TS ruling N4 for `/JS `, as
+ * anthropic-sdk-typescript 0.85.0 sends `Anthropic/JS {version}`):
  * anthropic-sdk-python 0.90.0 sends `{ClientClass}/Python {version}` (`src/anthropic/_base_client.py:714@40155da`),
  * anthropic-sdk-go 1.31.0 sends `Anthropic/Go {version}` (`internal/requestconfig/requestconfig.go:29@80df704`).
  */
-export const userAgentVersionPattern = /(?<=\/(?:Python|Go) )\S+$/;
+export const userAgentVersionPattern = /(?<=\/(?:Python|Go|JS) )\S+$/;
 
 /**
  * The `boundary` parameter of a multipart `content-type`, which each SDK picks at random (output

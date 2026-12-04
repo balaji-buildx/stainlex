@@ -209,7 +209,8 @@ export function toCheckScopeResolver(
 /**
  * Gives a tree's own variables for its suite run, so the suite exercises that tree's SDK and no
  * other: for pytest, `PYTHONPATH` with the tree's import root first, checked by an import guard;
- * for `go test`, none, since a Go module's tests build the module they are in.
+ * for `go test`, none, since a Go module's tests build the module they are in; for jest, none, since
+ * the tree's own `jest.config.ts` maps the package's name to its own `src/`.
  *
  * @param parts - the runner, the toolchain, the limits and the caller's own `PYTHONPATH`.
  * @param suite - the target's suite, whose runner and variables the guard runs with.
@@ -224,7 +225,7 @@ export async function resolveTreeEnvironment(
   suite: IParitySuite,
   directory: string,
 ): Promise<IParityTreeEnvironment> {
-  if (suite.testRunner === ParityTestRunner.goTest) {
+  if (suite.testRunner !== ParityTestRunner.pytest) {
     return { environment: {}, failure: null, evidence: '' };
   }
   const root = await findPythonImportRoot(directory);

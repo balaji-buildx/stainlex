@@ -30,6 +30,7 @@ const processSpecs = [
   'packages/migrate/src/services/wire-recording.service.spec.ts',
   'packages/migrate/src/services/parity-runner.service.spec.ts',
   'packages/migrate/src/services/parity-runner.typescript.spec.ts',
+  'packages/migrate/src/services/parity-runner.jest.spec.ts',
   'packages/migrate/src/services/adopt.acceptance.spec.ts',
 ];
 

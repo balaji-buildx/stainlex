@@ -6,4 +6,9 @@ export enum ParityTestRunner {
   pytest = 'pytest',
   /** `go test`, as a Stainless-generated Go SDK's `scripts/test` runs it. */
   goTest = 'goTest',
+  /**
+   * jest, as a Stainless-generated TypeScript SDK's `scripts/test` runs it
+   * (`./node_modules/.bin/jest "$@"`, hypeman-ts 22f83f9d `scripts/test:9`).
+   */
+  jest = 'jest',
 }

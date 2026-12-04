@@ -9,6 +9,9 @@ import {
   scratchSeedExclusions,
 } from '@stainlex/surface';
 
+import type { IParityTestToolchain } from '../interfaces/i-parity-test-toolchain.js';
+import type { IWireRecordingTree } from '../interfaces/i-wire-recording-tree.js';
+
 /**
  * Runs work in a scratch copy of the new SDK with the baseline's tests laid over it: the tree check
  * 1's run and check 3's second recording execute in.
@@ -46,5 +49,38 @@ export async function runInSuiteTree<T>(
     return await use(directory);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Runs work on SDK trees, each first installed with the baseline's test toolchain when one is given:
+ * a suite that runs on installed packages (TypeScript's jest) runs in those installed copies.
+ *
+ * @param testToolchain - installs the baseline's test toolchain per tree, or `null` to use each tree
+ *   as it is (Python, Go).
+ * @param trees - the trees, in order, each with its own variables.
+ * @param use - the work, given the trees to run in, in the same order.
+ * @returns what the work returns.
+ * @remarks Each tree is installed in turn; every installed copy is removed on every path.
+ */
+export async function runInInstalledTrees<T>(
+  testToolchain: IParityTestToolchain | null,
+  trees: readonly IWireRecordingTree[],
+  use: (installedTrees: readonly IWireRecordingTree[]) => Promise<T>,
+): Promise<T> {
+  if (testToolchain === null) {
+    return use(trees);
+  }
+  const installedTrees: IWireRecordingTree[] = [];
+  try {
+    for (const tree of trees) {
+      const directory = await testToolchain.installTree(tree.directory);
+      installedTrees.push({ ...tree, directory });
+    }
+    return await use(installedTrees);
+  } finally {
+    await Promise.all(
+      installedTrees.map(({ directory }) => rm(directory, { recursive: true, force: true })),
+    );
   }
 }

@@ -59,6 +59,16 @@ export function loadBaselineManifest(repositoryRoot) {
 }
 
 /**
+ * Lists the baselines the seed installs: every one the manifest names, except one it marks `unseeded`.
+ *
+ * @param {import('./interfaces/seed-plan.interface.ts').IBaselineTestsManifest} manifest - the seed manifest.
+ * @returns {import('./interfaces/seed-plan.interface.ts').IBaselineTestsEntry[]} the seeded baselines, in order.
+ */
+export function listSeededBaselines(manifest) {
+  return manifest.baselines.filter((baseline) => baseline.unseeded === undefined);
+}
+
+/**
  * The message a baseline seed or install fails with when the pinned files or the store are missing.
  *
  * @param {import('./interfaces/seed-plan.interface.ts').IBaselineTestsEntry} baseline - the baseline.
@@ -225,7 +235,7 @@ export function planBaselineTestInstall(repositoryRoot, baseline, scratchDirecto
 }
 
 /**
- * The seed's cache key: the manifest, each baseline's pinned lockfile and `package.json` hashes, and the
+ * The seed's cache key: the manifest, each seeded baseline's pinned lockfile and `package.json` hashes, and the
  * machine, because the platform binaries fetched differ by OS and CPU.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
@@ -234,7 +244,7 @@ export function planBaselineTestInstall(repositoryRoot, baseline, scratchDirecto
  */
 export function computeBaselineSeedKey(repositoryRoot, host = process) {
   const manifestText = readFileSync(join(repositoryRoot, manifestFile), 'utf8');
-  const pins = loadBaselineManifest(repositoryRoot).baselines.flatMap((baseline) => {
+  const pins = listSeededBaselines(loadBaselineManifest(repositoryRoot)).flatMap((baseline) => {
     const reference = JSON.parse(
       readFileSync(join(repositoryRoot, baseline.referencePath), 'utf8'),
     );
@@ -293,12 +303,13 @@ export function assertPinnedVersions(baseline, source, resolvedLockfile) {
 }
 
 /**
- * Fetches each baseline's pinned files, then installs its test toolchain online into pnpm's store.
+ * Fetches each seeded baseline's pinned files, then installs its test toolchain online into pnpm's store. A
+ * baseline the manifest marks `unseeded` is skipped, so the seed exits 0 and CI keeps what it seeded.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  */
 export function seedBaselineTests(repositoryRoot) {
-  for (const baseline of loadBaselineManifest(repositoryRoot).baselines) {
+  for (const baseline of listSeededBaselines(loadBaselineManifest(repositoryRoot))) {
     const [command, ...args] = baseline.fetchCommand.split(' ');
     runPnpmStep({ command, args, cwd: repositoryRoot });
     const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-baseline-tests-'));

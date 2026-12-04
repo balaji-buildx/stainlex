@@ -254,6 +254,34 @@ stainlex's, not Stainless's:
   - **hypeman-go 0.21.0** does not meet this. Its mock tests skip (`build_test.go:19@8dd4897`),
     but `client_test.go` and its `internal/` tests run and pass without the mock.
 
+**Note, 2026-12-05 (M7, the TypeScript suite route).** TypeScript now has a suite: jest, as a
+Stainless-generated TypeScript SDK's `scripts/test` runs it. These rules are stainlex's, not
+Stainless's:
+
+- **The baseline's own test toolchain runs both trees.** The caller passes `testToolchain`, which
+  installs the baseline's jest toolchain into a scratch copy of each tree, then lays the tree's own
+  files in, including its `jest.config.ts`. The parity harness installs offline from the store
+  `pnpm seed:baseline-tests` seeded, at the baseline's pinned lockfile versions (D106). With no
+  toolchain, check 1 stops after its compile step and checks 1 and 3 are not run, as before; `adopt`
+  passes none.
+- **Check 1 is the compile step, then the run on the mock.** The compile step is still the writer's
+  type-check, and a failed compile still stops checks 1 and 3. Otherwise jest runs one file at a time
+  (`--runInBand`), its JSON report written to a file in the tree, through the recording proxy
+  (`TEST_API_BASE_URL`, read by every pinned TypeScript baseline's tests). A failing test is named
+  `<file> › <describe titles> › <title>`; a test file that fails to run is named by its file.
+- **A broken baseline jest run stops the run.** That covers no report (jest could not start, or its
+  config did not load), a test file that failed to run (a missing module), and no test found.
+- **Skip evidence is jest's own counts.** The baseline exited `0`, sent no request, and its report
+  counts tests, every one skipped or todo. hypeman-ts `22f83f9d` does not meet this: its mock tests
+  skip, but its client and runtime tests run and pass without the mock.
+- **The user agent's `/JS ` version is compared by presence**, as TS ruling N4 did in the M3
+  parity check.
+- **Two of 633's carried rulings shape the TypeScript proof's inputs, not the runner.** The
+  baseline's own test toolchain resolves first in check 1's compile step, so a devDependency only the
+  baseline's tests import is environment, not a generator difference. The baseline's `src/lib`,
+  `src/helpers` and `src/_vendor` are laid over the new SDK as custom code (P5), never over a file the
+  new SDK has.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

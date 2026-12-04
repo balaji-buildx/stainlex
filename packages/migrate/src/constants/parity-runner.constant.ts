@@ -2,7 +2,11 @@ import { goBaselineCheckCommands, pythonBaselineCheckCommands } from '@stainlex/
 
 import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
-import { goWireCommands, pythonWireCommands } from './wire-recording.constant.js';
+import {
+  goWireCommands,
+  pythonWireCommands,
+  typescriptWireCommands,
+} from './wire-recording.constant.js';
 
 /** The code raised for each difference a parity check finds (F4, output parity §7). */
 export const publicSurfaceChangedCode = 'Parity/PublicSurfaceChanged';
@@ -12,8 +16,9 @@ export const baselineMissingCode = 'Parity/BaselineMissing';
 
 /**
  * The targets whose baseline tests checks 1 and 3 can run: M6's compile commands and task 630's
- * suite commands. TypeScript is not here: its compile step needs the writer's check-only configs,
- * which need an SDK model a baseline has none of, and its wire run lives in `test/parity`.
+ * suite commands. TypeScript's tests are compiled by the new SDK's writer check (its check-only
+ * configs need the SDK model a baseline has none of), and its jest suite runs on the baseline's own
+ * test toolchain, installed per tree by the caller (`IParityCheckRequest.testToolchain`).
  */
 export const paritySuites: readonly IParitySuite[] = [
   {
@@ -28,6 +33,13 @@ export const paritySuites: readonly IParitySuite[] = [
     testRunner: ParityTestRunner.goTest,
     checkCommands: goBaselineCheckCommands,
     wireCommands: goWireCommands,
+    environment: {},
+  },
+  {
+    target: 'typescript',
+    testRunner: ParityTestRunner.jest,
+    checkCommands: null,
+    wireCommands: typescriptWireCommands,
     environment: {},
   },
 ];

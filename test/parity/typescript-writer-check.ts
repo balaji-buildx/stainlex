@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -11,6 +11,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IScratchFile } from '@stainlex/surface';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import { TargetCheckStep } from '@stainlex/writer-kit';
+
+import type { ICheckTsconfig } from './interfaces/i-check-tsconfig.js';
 
 /** The target the writer check is the type-check of. */
 const typescriptTarget = 'typescript';
@@ -26,17 +28,24 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
 );
 const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 
+/** The check-only `tsconfig.json` the TypeScript writer builds (`buildCheckConfigFiles`). */
+const checkTsconfigName = 'tsconfig.json';
+
 /**
- * Finds a package in stainlex's own installation, as the build's check runner does
- * (`CheckCommandRunnerService.resolveInstalledPath`, ruling G42): the first `node_modules` above this
- * file that holds it.
+ * Finds a package in the baseline's installed test toolchain, else in stainlex's own installation,
+ * as the build's check runner does (`CheckCommandRunnerService.resolveInstalledPath`, ruling G42):
+ * the first `node_modules` above this file that holds it.
  *
  * @param packageName - the package, for example `@types/jest`.
+ * @param baselineModules - the baseline toolchain's `node_modules`, or `null` for none.
  * @returns its directory.
  * @throws Error when it is not installed.
  */
-function resolveInstalledPackage(packageName: string): string {
-  const found = (nodeRequire.resolve.paths(packageName) ?? [])
+function resolveInstalledPackage(packageName: string, baselineModules: string | null): string {
+  const found = [
+    ...(baselineModules === null ? [] : [baselineModules]),
+    ...(nodeRequire.resolve.paths(packageName) ?? []),
+  ]
     .map((directory) => join(directory, packageName))
     .find((candidate) => existsSync(candidate));
   if (found === undefined) {
@@ -93,30 +102,124 @@ async function buildModel(configPath: string, specPath: string): Promise<ISdkMod
 }
 
 /**
+ * Reads the path mappings a check tsconfig carries, or else the SDK's own, with the SDK's relative
+ * targets made absolute, since the check tsconfig sits outside the SDK.
+ *
+ * @param checkTsconfig - the writer's check-only tsconfig.
+ * @param sdkPath - the SDK the check runs on.
+ * @returns each pattern and its targets.
+ */
+function readPathMappings(
+  checkTsconfig: ICheckTsconfig,
+  sdkPath: string,
+): Record<string, string[]> {
+  const ownPaths = checkTsconfig.compilerOptions?.paths;
+  if (ownPaths !== undefined) {
+    return ownPaths;
+  }
+  const sdkTsconfig = readTsconfig(readFileSync(join(sdkPath, checkTsconfigName), 'utf8'));
+  return Object.fromEntries(
+    Object.entries(sdkTsconfig.compilerOptions?.paths ?? {}).map(([pattern, targets]) => [
+      pattern,
+      targets.map((target) => resolve(sdkPath, target)),
+    ]),
+  );
+}
+
+/**
+ * Parses a `tsconfig.json`.
+ *
+ * @param text - its text, plain JSON as the writer and the pinned SDKs write it.
+ * @returns its compiler options' path mappings.
+ */
+function readTsconfig(text: string): ICheckTsconfig {
+  const parsed: unknown = JSON.parse(text);
+  return isCheckTsconfig(parsed) ? parsed : {};
+}
+
+/**
+ * Says whether a parsed `tsconfig.json` is an object, whose compiler options the check reads.
+ *
+ * @param value - the parsed file.
+ * @returns `true` for an object.
+ */
+function isCheckTsconfig(value: unknown): value is ICheckTsconfig {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Lets the check resolve every package the baseline's tests import from the baseline's installed
+ * test toolchain (633's carried ruling: a baseline-only devDependency is environment, never a
+ * generator difference): a `*` path mapping to its `node_modules` and its `@types`, behind every
+ * more specific mapping, which TypeScript tries first.
+ *
+ * @param files - the writer's check-only configs.
+ * @param sdkPath - the SDK the check runs on.
+ * @param baselineModules - the baseline toolchain's `node_modules`.
+ * @returns the configs, the check tsconfig's paths extended.
+ */
+function mapBaselinePackages(
+  files: readonly IScratchFile[],
+  sdkPath: string,
+  baselineModules: string,
+): IScratchFile[] {
+  return files.map((file) => {
+    if (file.path !== checkTsconfigName) {
+      return file;
+    }
+    const checkTsconfig = readTsconfig(file.bytes.toString('utf8'));
+    const paths = {
+      ...readPathMappings(checkTsconfig, sdkPath),
+      '*': [join(baselineModules, '*'), join(baselineModules, '@types', '*')],
+    };
+    const extended = {
+      ...checkTsconfig,
+      compilerOptions: { ...checkTsconfig.compilerOptions, paths },
+    };
+    return {
+      path: file.path,
+      bytes: Buffer.from(
+        `${JSON.stringify(extended, null, 2)}
+`,
+        'utf8',
+      ),
+    };
+  });
+}
+
+/**
  * Builds the TypeScript writer check the parity runner's check 1 compiles a baseline's tests with:
  * the writer's lint step and its check-only configs for the SDK model of the new SDK's inputs, as
  * `diff`'s baseline compile check gets them (M6, `createConfigBuilder` in `diff.wiring.ts`).
  *
  * @param configPath - the config the new SDK was built from.
  * @param specPath - the spec it was built from.
+ * @param baselineModules - the `node_modules` of the baseline's test toolchain, installed offline
+ *   from its pinned lockfile: each package the configs name, and each the baseline's tests import,
+ *   resolves there first; `null` to resolve from stainlex's installation alone.
  * @returns the writer check.
  */
 export async function createTypescriptWriterCheck(
   configPath: string,
   specPath: string,
+  baselineModules: string | null,
 ): Promise<IParityWriterCheck> {
   const model = await buildModel(configPath, specPath);
   return {
     checkCommands: typeScriptWriter.checkCommands.filter(
       ({ step }) => step === TargetCheckStep.lint,
     ),
-    buildConfigFiles: (sdkPath, configDirectory): readonly IScratchFile[] =>
-      typeScriptWriter
+    buildConfigFiles: (sdkPath, configDirectory): readonly IScratchFile[] => {
+      const files = typeScriptWriter
         .buildCheckConfigFiles(model, {
           sdkPath,
           configDirectory,
-          resolvePackageDirectory: resolveInstalledPackage,
+          resolvePackageDirectory: (name) => resolveInstalledPackage(name, baselineModules),
         })
-        .map(({ path, content }) => ({ path, bytes: Buffer.from(content, 'utf8') })),
+        .map(({ path, content }) => ({ path, bytes: Buffer.from(content, 'utf8') }));
+      return baselineModules === null
+        ? files
+        : mapBaselinePackages(files, sdkPath, baselineModules);
+    },
   };
 }
