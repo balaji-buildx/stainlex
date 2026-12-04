@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 8
+count: 10
 date: 2026-11-10
 ---
 
@@ -14,6 +14,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D101** approves the [phase 2 plan](../07-implementation/phase-2-plan-v1.md).
 - **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
+- **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
 
 ---
 
@@ -175,3 +176,49 @@ surface the same way. The pinned non-Castiron v1 Go SDKs are L (lithic-go @008ae
      struct or model type;
    - 450's member clashes on v1: a resource field against `Client`'s `Options` and runtime methods, and a method named
      `options` against its service's `Options`.
+
+### D106 — One online seed of the baseline test toolchains
+
+Decided by the user on 2026-12-04, so the M7 parity proof can run the baseline SDKs' own test suites. It is a
+one-time exception to D97's "builds and tests read no network": the seed itself uses the network, and only through
+the project's pinned reference and seed tools (`pnpm reference:fetch`, `pnpm parity:fetch`, the seed tools in
+`tools/`, and extensions of them). Builds and tests stay offline.
+1. **TypeScript lockfiles and jest configs are pinned.** Each TS parity baseline's `reference.json` also pins its
+   lockfile and `jest.config.ts` at the **same** pinned commit; no pin moves to another commit. The re-pin added
+   only these files, and every earlier SHA-256 stayed the same:
+   - `anthropic-0.85.0` (43686025): `yarn.lock`, `jest.config.ts`;
+   - `isaacus-typescript-3c85fd30`: `yarn.lock`, `jest.config.ts`;
+   - `hypeman-ts-22f83f9d` and `grid-js-sdk-f876a478`: `pnpm-lock.yaml`, `jest.config.ts`.
+2. **The pnpm store gets the jest toolchain at the pinned lockfiles' versions** (`pnpm seed:baseline-tests`,
+   `tools/seeds/typescript-baseline-tests.json`). The approved packages are:
+   - `@swc/core`, including its Linux x64 binary, so CI's Linux runner finds it;
+   - `typescript` 5.8.3, `@types/node` ^20, `dockerode` ^4 and `@types/tar-stream`;
+   - whatever exact versions the pinned lockfiles resolve for the jest toolchain: `jest`, `ts-jest`, `@swc/jest` and
+     the rest of the closure.
+   No version is "latest". The seed refuses any `name@version` that the pinned lockfile does not hold.
+3. **Python wheels.** `docstring_parser` and `inline_snapshot` go into the wheelhouse, with inline_snapshot's
+   dependencies that were not already listed. Versions and hashes come from the pinned anthropic-sdk-python lock
+   (`uv.lock` at 40155da, now pinned with `requirements-dev.lock`).
+4. **pyright.** `pnpm seed:pyright` is part of the same approval, for F22 acceptance 5.
+5. **Nothing else touches the network.** No registry install happens during a build or a test.
+
+**Dated note, 2026-12-04 (seed task): the TypeScript store seed stops at the workspace trust policy.** The seed holds
+its scratch install to the workspace's own supply-chain block (`minimumReleaseAge`, `trustPolicy: no-downgrade`,
+`trustPolicyExclude`, `blockExoticSubdeps`).
+- pnpm refuses `undici-types@6.21.0` with `ERR_PNPM_TRUST_DOWNGRADE`. It is a dependency of `@types/node` 20.19.11,
+  which every baseline lockfile resolves.
+- pnpm's cached registry metadata shows that 6.13.0 to 6.19.2 carry provenance attestations. 6.19.3 (2024-07-22)
+  onwards carry none, and 6.21.0 was published on 2024-11-13.
+- So this is a drop on the same line, not the backport pattern that `semver@6.3.1`'s exclusion records. The
+  exclusion list was not widened.
+- The TypeScript store seed waits for a user ruling: either exclude that version (or a later one) for the seed's
+  scratch install only, or keep the refusal.
+
+### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
+
+Decided by the user on 2026-12-04.
+1. The parity fixtures whose builds are refused by keys a later phase owns are re-owned to **phase 3**: isaacus
+   (TypeScript and Python), honcho and grid.
+2. Their refusals are kept as recorded ([P1](../01-principles/principles.md)). No key is silently dropped to make a
+   fixture build.
+3. M7's acceptance closes on the fixtures that build, where possible.

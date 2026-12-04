@@ -1,0 +1,84 @@
+---
+title: Stack decisions v5
+version: 5
+status: S16 added 2026-12-04 (D106) — adds the baseline test-suite seeds to stack decisions v4
+---
+
+# Stack decisions v5
+
+These are the technology choices for **stainlex**, the open-source SDK generator with the full functionality of
+Stainless and native `stainless.yml` migration. Version 5 records the offline seeds that let the M7 parity proof run
+the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.md)).
+
+**Changes from [v4](stack-decisions-v4.md):**
+- S1–S4 and S6–S8 are unchanged and carried by reference from [v2](stack-decisions-v2.md). S9–S12 are unchanged and
+  carried by reference from [v3](stack-decisions-v3.md). S5 and S13–S15 are unchanged and carried by reference from
+  v4. Nothing is copied here, so nothing can drift.
+- S16 is new: the baseline test-suite seeds. They are no dependency of stainlex. They are what a baseline's own test
+  command installs from, offline.
+
+| # | Layer | Choice |
+|---|---|---|
+| S1–S4, S6–S8 | As in [v2](stack-decisions-v2.md) | Unchanged |
+| S9–S12 | As in [v3](stack-decisions-v3.md) | Unchanged |
+| S5, S13–S15 | As in [v4](stack-decisions-v4.md) | Unchanged |
+| S16 | Baseline test-suite seeds | **The TypeScript baselines' jest toolchain at their pinned lockfiles' versions, in pnpm's store** (`pnpm seed:baseline-tests`). **The anthropic-sdk-python suite's `docstring-parser` 0.17.0 and `inline-snapshot` 0.32.5**, with that package's dependencies, in the wheelhouse (`pnpm seed:python`). |
+
+---
+
+## Why S16
+
+- **Where the versions come from.** Every version is one a pinned file names. No version is the newest in range.
+  - **TypeScript.** Each TS parity baseline's `reference.json` pins its lockfile and `jest.config.ts` at the
+    baseline's own commit:
+    - `yarn.lock` for anthropic 0.85.0 and isaacus;
+    - `pnpm-lock.yaml` for hypeman and grid.
+
+    The lockfiles resolve:
+    - `@swc/core` 1.4.16, `@swc/jest` 0.2.36, `jest` 29.7.0, `@types/jest` 29.5.11, `@types/node` 20.19.11 (anthropic's
+      `yarn.lock` also resolves `@types/node@*` to 20.10.5), `typescript` 5.8.3, `ts-node` 10.7.0, `tsconfig-paths`
+      4.2.0, `tslib` 2.8.1 and `iconv-lite` 0.6.3;
+    - `ts-jest` 29.4.6 (hypeman, grid) or 29.1.1 (anthropic);
+    - for hypeman, also `dockerode` 4.0.10, `tar-stream` 3.1.8, `ws` 8.18.3, `@types/dockerode` 4.0.1,
+      `@types/tar-stream` 3.1.4 and `@types/ws` 8.18.1.
+  - **Python.** The versions and hashes are anthropic-sdk-python's `uv.lock` at 40155da, which is pinned. Its
+    `requirements-dev.lock` names inline-snapshot 0.31.1 and rich 14.2.0. `uv.lock` is used because it carries the
+    hashes.
+- **What is left out.** The seed installs a pruned `package.json` in a scratch directory outside the repository:
+  - the baseline's runtime dependencies;
+  - the devDependencies the jest toolchain needs (`tools/seeds/typescript-baseline-tests.json`);
+  - the `@types` package of each runtime dependency.
+
+  Linters, formatters, `publint`, `@arethetypeswrong/cli` and the `tsc-multi` GitHub tarball are not installed.
+  - anthropic 0.85.0 pins no `package.json`, so the manifest gives its specifiers. Each one is a key of its pinned
+    `yarn.lock`.
+  - Its tests also import `zod`, `@modelcontextprotocol/sdk` and `deep-object-diff`. These are outside D106 and are
+    not seeded.
+- **How pnpm keeps the pinned versions.**
+  - A pnpm lockfile is copied as it is. pnpm keeps each version the lockfile names for a specifier that did not
+    change.
+  - A `yarn.lock` goes through `pnpm import`.
+  - Either way the seed compares every resolved `name@version` with the pinned lockfile, and refuses the seed if any
+    floated.
+- **The scratch install follows the workspace's rules.** It copies the supply-chain block of `pnpm-workspace.yaml`
+  (`minimumReleaseAge`, `trustPolicy`, `trustPolicyExclude`, `blockExoticSubdeps`).
+  - The baseline's `pnpm.overrides` move into the scratch workspace file, where pnpm 11 reads its settings. Whether pnpm 11 still reads the `package.json` field is UNCONFIRMED.
+  - The install script of `@swc/core` is denied (`allowBuilds: false`) and every install runs with
+    `--ignore-scripts`. swc's native binding comes as optional platform packages (`@swc/core-<platform>`).
+  - `supportedArchitectures` adds Linux x64 glibc to the current machine, so a Windows seed also holds the binary CI's
+    Linux runner loads.
+- **Status on 2026-12-04: blocked by the trust policy.** The trust policy refuses `undici-types@6.21.0`. The D106
+  dated note gives the evidence. The Python wheels and pyright are seeded, and the TypeScript store seed waits for
+  the user's ruling.
+- **How a suite installs offline.** `planBaselineTestInstall(root, baseline, scratch, true)` writes the same three
+  files into an empty scratch directory outside the repository. It then runs `pnpm import --offline` (yarn baselines
+  only) and `pnpm install --ignore-scripts --offline`.
+  - pnpm's store and metadata cache are the ones the environment names (`pnpm_config_store_dir`,
+    `pnpm_config_cache_dir`), as for the SDK seed.
+  - A miss names the fetch command and `pnpm seed:baseline-tests` (`baselineMissHint`).
+- **Cache keys.**
+  - The TypeScript seed's key is `computeBaselineSeedKey`. It hashes the manifest, each baseline's lockfile and
+    `package.json` pins, and the runner's OS and architecture.
+  - The wheelhouse key changes with its pin list, as before, so CI re-seeds it.
+  - The parity-sources and reference caches are keyed by the `reference.json` files that gained the new pins, so
+    they re-fetch.
