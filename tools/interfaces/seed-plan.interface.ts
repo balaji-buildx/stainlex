@@ -10,6 +10,8 @@ export interface ISeedCommand {
   readonly cwd: string;
   /** Environment variables added to the calling process's. */
   readonly env?: ISeedEnvironment;
+  /** `true` to start it through a shell, as a `.cmd` shim such as pnpm needs on Windows. */
+  readonly shell?: boolean;
 }
 
 /** What `tools/seed-sdk-store.mjs` will do, decided without running anything. */
@@ -105,12 +107,24 @@ export interface IPythonSeedPlan {
   readonly installFlags: readonly string[];
 }
 
+/** One Go parity baseline whose tests' modules the Go seed downloads. */
+export interface IGoBaselineSeed {
+  /** The baseline, as `tools/seeds/go-baselines.json` lists it. */
+  readonly baseline: IBaselineTestsEntry;
+  /** Its cached pinned tree, which the seed copies and runs `go mod download` in. */
+  readonly directory: string;
+  /** Its `go.mod` and `go.sum` pins, as `<fixture>:<path>:<sha256>`, which join the cache key. */
+  readonly modulePins: readonly string[];
+}
+
 /** What `tools/seed-go-modules.mjs` will do, decided without running anything. */
 export interface IGoSeedPlan {
   /** The repo-local `GOMODCACHE`, `.cache/gomod/`. */
   readonly moduleCacheDirectory: string;
-  /** The hash of the pin list; the cache is current when its marker holds this. */
+  /** The hash of the pin list and the baselines' module-file pins; the cache is current when its marker holds this. */
   readonly cacheKey: string;
+  /** The Go parity baselines whose tests' modules are seeded. */
+  readonly baselines: readonly IGoBaselineSeed[];
   /** The `golang.org/toolchain@v0.0.1-go<version>.<os>-<arch>` pins seeded for this machine. */
   readonly toolchainModules: readonly string[];
   /** The hash of `toolchainModules`; they are current when the toolchain marker holds this. */

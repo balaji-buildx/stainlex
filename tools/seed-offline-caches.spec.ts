@@ -182,11 +182,12 @@ describe('planGoSeed', () => {
     ]);
   });
 
-  it('keys the module cache by the pins alone, on every platform', () => {
+  it('keys the module cache by the pins and the go.mod and go.sum pins of the baselines, on every platform', () => {
     const pins = parsePins(
       readFileSync(join(repositoryRoot, 'tools/seeds/go-modules.txt'), 'utf8'),
     );
-    expect(plan.cacheKey).toBe(computeCacheKey(pins));
+    const modulePins = plan.baselines.flatMap((entry) => entry.modulePins);
+    expect(plan.cacheKey).toBe(computeCacheKey([...pins, ...modulePins]));
     expect(planGoSeed(repositoryRoot, { platform: 'linux', arch: 'arm64' }).cacheKey).toBe(
       plan.cacheKey,
     );
@@ -200,6 +201,17 @@ describe('planGoSeed', () => {
     expect(computeGoToolchainCacheKey({ platform: 'linux', arch: 'x64' })).toBe(linux);
     expect(plan.toolchainCacheKey).toBe(computeGoToolchainCacheKey());
     expect(plan.toolchainCacheKey).not.toBe(plan.cacheKey);
+  });
+
+  it('seeds the three Go parity baselines from their pinned go.mod and go.sum', () => {
+    expect(plan.baselines.map((entry) => entry.baseline.fixture)).toEqual([
+      'hypeman-go-0.21.0',
+      'onebusaway-go-1.16.0',
+      'anthropic-sdk-go-1.31.0',
+    ]);
+    for (const entry of plan.baselines) {
+      expect(entry.modulePins.map((pin) => pin.split(':')[1])).toEqual(['go.mod', 'go.sum']);
+    }
   });
 
   it('lists every module@version of the graph, and skips the main module and go', () => {

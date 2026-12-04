@@ -104,9 +104,10 @@ export function markSeeded(cacheDirectory, cacheKey, markerFile = KEY_MARKER) {
  * @returns {string} its standard output, when piped.
  * @throws {Error} when it does not exit 0.
  */
-function spawnStep({ command, args, cwd, env }, stdio) {
+function spawnStep({ command, args, cwd, env, shell = false }, stdio) {
   const outcome = spawnSync(command, args, {
     cwd,
+    shell,
     stdio,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
