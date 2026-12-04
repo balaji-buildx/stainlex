@@ -2,6 +2,7 @@ import { type IMethodModel, type IParameterModel, ParameterLocation } from '@sta
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import { pythonImports } from './python-imports.constant.js';
 import { pythonTarget } from './python-target.constant.js';
 
@@ -30,6 +31,27 @@ export function listPathTemplateParameters(
   return parameters
     .filter(({ location }) => location === ParameterLocation.path)
     .sort((left, right) => position(left) - position(right));
+}
+
+/**
+ * Reads a method's path arguments: the positional ones its signature takes before the bare `*`,
+ * and every path parameter its path template is filled with, keyword ones included, in path order.
+ *
+ * @param method - the method, whose path orders them.
+ * @param parameters - its written parameters, each named as written.
+ * @returns the two lists of names.
+ */
+export function readPathArguments(
+  method: IMethodModel,
+  parameters: readonly IParameterModel[],
+): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateNames'> {
+  const pathParameters = listPathTemplateParameters(method, parameters);
+  return {
+    pathArgumentNames: pathParameters
+      .filter(({ isPositional }) => isPositional)
+      .map(({ name }) => name),
+    pathTemplateNames: pathParameters.map(({ name }) => name),
+  };
 }
 
 /**

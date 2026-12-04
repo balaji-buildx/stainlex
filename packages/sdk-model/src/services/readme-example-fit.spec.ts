@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
+import { readmeMethodSlotRules } from '../constants/readme-method-slot-rules.constant.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 /** A cards API: a cursor-id list and a retrieve. */
@@ -212,5 +213,19 @@ describe('README example fit: read-only fields (F34, TS-2)', () => {
         .filter(({ code }) => code === 'ReadmeExample/UnknownProperty')
         .map(({ message }) => message.split(',')[0]),
     ).toEqual(['The README example passes wallet.id', 'The README example passes wallet.card.id']);
+  });
+});
+
+describe('README example fit: the slot severities (F34, M7 parity round 1)', () => {
+  it('onebusaway-python-1.31.0: only the pagination slot drops Config/KeyNotApplicable to a Warning; the streaming slot, which no pin shows, stays an Error', () => {
+    expect(
+      readmeMethodSlotRules.map(({ slot, keyNotApplicableSeverity }) => [
+        slot,
+        keyNotApplicableSeverity,
+      ]),
+    ).toEqual([
+      ['pagination', DiagnosticSeverity.warning],
+      ['streaming', DiagnosticSeverity.error],
+    ]);
   });
 });

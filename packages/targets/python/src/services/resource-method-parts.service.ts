@@ -12,7 +12,7 @@ import {
   findResponseModuleTypeName,
   findScalarResponseText,
 } from '../constants/method-responses.constant.js';
-import { listPathTemplateParameters, toPathTemplate } from '../constants/path-template.constant.js';
+import { readPathArguments, toPathTemplate } from '../constants/path-template.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
@@ -67,7 +67,7 @@ import type { PythonLayoutService } from './python-layout.service.js';
  * properties, a map or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
- * not a string path parameter, a path parameter that is neither positional nor a string, or one beside sent keyword arguments; a name Python does not take
+ * not a string path parameter, a path parameter that is neither positional nor a string; a name Python does not take
  * once cased (a keyword, or a body field that is no snake_case name), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
@@ -157,44 +157,27 @@ export class ResourceMethodPartsService {
   }
 
   /**
-   * Reads the arguments: the positional path ones, every path one the template is filled with, and
-   * the keyword ones.
+   * Reads the arguments: the path ones (`readPathArguments`) and the keyword ones. A keyword path
+   * parameter is a keyword argument beside the sent ones, as H writes `workspace_id`
+   * (`H resources/workspaces/peers/peers.py:71-76@9be4f05`), or beside a header list alone, as A
+   * writes `skill_id` (`A resources/beta/skills/versions.py:131-135@40155da`).
    *
-   * @throws UnwritableSdkModelException for keyword arguments sent with no params type to send them,
-   *   and for a keyword path parameter beside sent ones: A shows one beside a header list alone
-   *   (`A resources/beta/skills/versions.py:131-136@40155da`), and where its params field would go is
-   *   UNCONFIRMED.
+   * @throws UnwritableSdkModelException for keyword arguments sent with no params type to send them.
    */
   private readArguments(
     method: IMethodModel,
     parameters: readonly IParameterModel[],
     scope: IPythonTypeScope,
   ): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateNames' | 'keywordArguments'> {
-    const pathParameters = listPathTemplateParameters(method, parameters);
-    const pathTemplateNames = pathParameters.map(({ name }) => name);
+    const pathArguments = readPathArguments(method, parameters);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
-    const isSendingKeywords = keywordArguments.some(
-      ({ name }) => !pathTemplateNames.includes(name),
+    const isSending = keywordArguments.some(
+      ({ name }) => !pathArguments.pathTemplateNames.includes(name),
     );
-    if (isSendingKeywords && scope.nestedClassModule === null) {
+    if (isSending && scope.nestedClassModule === null) {
       this.refuse(scope, 'keyword arguments with no params type');
     }
-    if (
-      isSendingKeywords &&
-      keywordArguments.some(({ name }) => pathTemplateNames.includes(name))
-    ) {
-      this.refuse(
-        scope,
-        'a keyword path parameter beside sent parameters, which no pinned SDK shows',
-      );
-    }
-    return {
-      pathArgumentNames: pathParameters
-        .filter(({ isPositional }) => isPositional)
-        .map(({ name }) => name),
-      pathTemplateNames,
-      keywordArguments,
-    };
+    return { ...pathArguments, keywordArguments };
   }
 
   /**

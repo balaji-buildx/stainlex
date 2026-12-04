@@ -126,9 +126,10 @@ as far as a pin shows it.
 - **A keyword path parameter.** A string path parameter that is not positional is a required keyword argument, guarded
   and filled into `path_template` in path order, and never sent in the query or the body
   (`A resources/beta/skills/versions.py:131-136,166-169,180@40155da`). A method whose only params fields are such
-  parameters and joined header lists has no params module (A has none for `retrieve`/`delete`). One beside a sent
-  keyword argument is refused: no admissible pin shows where its params field goes (openai-python 2.54.0 shows one, but
-  it carries a Castiron banner, ON-66). `api.md` lists it after `\*` (`A api.md:581,583`).
+  parameters and joined header lists has no params module (A has none for `retrieve`/`delete`). Beside a sent keyword argument it is a required
+  field of the params type and is sent in no body, as H writes `workspace_id`
+  (`H resources/workspaces/peers/peers.py:71-76,102-105,108-111`, `types/workspaces/peer_update_params.py:12@9be4f05`;
+  fix round 1, controller ruling: D107 re-owns fixtures, not shapes). `api.md` lists it after `\*` (`A api.md:581,583`).
 - **An inline page item** is written as its own class, named by the SDK model's item name, in its own `types/` module,
   and paged as such (`A types/beta/skill_list_response.py`, `A resources/beta/skills/skills.py:211`, `A api.md:562@40155da`).
 - **A pagination request field of no purpose** (A's `limit`) is a plain parameter of each paginated method; no page reads

@@ -190,16 +190,6 @@ export class PythonApiMdLineService {
   }
 
   /**
-   * Writes what a method resolves to: a page of its item, the binary or text body, an inline
-   * object's class or a declared model, each class linked to its file; `None` for any other
-   * response.
-   *
-   * @param method - the method.
-   * @param model - the SDK model.
-   * @param filePath - the method's resource file, whose `types/` package holds a response class.
-   * @returns the return type, as the HTML of the line.
-   */
-  /**
    * Links a class of the method's own `types/` module, an inline object's or an inline page
    * item's: the link holds the whole return type, as A links `SyncPageCursor[SkillListResponse]` to
    * `skill_list_response.py` (`A api.md:562@40155da`).
@@ -220,6 +210,16 @@ export class PythonApiMdLineService {
     return `<a href="./${classPath}">${text}</a>`;
   }
 
+  /**
+   * Writes what a method resolves to: a page of its item, the binary or text body, an inline
+   * object's class or a declared model, each class linked to its file; `None` for any other
+   * response.
+   *
+   * @param method - the method.
+   * @param model - the SDK model.
+   * @param filePath - the method's resource file, whose `types/` package holds a response class.
+   * @returns the return type, as the HTML of the line.
+   */
   private renderReturnType(method: IMethodModel, model: ISdkModel, filePath: string): string {
     const itemClassName = findPageItemClassName(method);
     if (method.pagination !== null) {

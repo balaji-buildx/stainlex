@@ -74,12 +74,15 @@ async function writeScratchFiles(directory: string, files: readonly IScratchFile
  *
  * @param output - what a command printed.
  * @param directories - the directories the command ran in or read from.
- * @returns the output with each directory, in either separator, written as `.`.
+ * @returns the output with each directory, in either separator and in any letter case (pyright
+ *   prints `c:\…` for `C:\…`), written as `.`.
  */
 function hideScratchDirectories(output: string, directories: readonly string[]): string {
+  const toPattern = (path: string): RegExp =>
+    new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
   return directories.reduce(
     (text, directory) =>
-      text.replaceAll(directory, '.').replaceAll(toForwardSlashes(directory), '.'),
+      text.replace(toPattern(directory), '.').replace(toPattern(toForwardSlashes(directory)), '.'),
     output,
   );
 }

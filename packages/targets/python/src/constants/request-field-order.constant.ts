@@ -17,7 +17,7 @@ import type { IPythonArgument } from '../interfaces/i-python-argument.js';
  *   written `service_date, trip_id, stop_sequence, time, vehicle_id`
  *   (`O resources/arrival_and_departure.py:52-56,88-92@b90fe1f`);
  * - A writes `max_tokens, messages, model`, then its optional parameters alphabetically
- *   (`A resources/messages/messages.py`, `A types/tool_param.py:34-82@40155da`).
+ *   (`A resources/messages/messages.py:103-123`, `A types/tool_param.py:34-82@40155da`).
  *
  * I keeps spec order instead (`I resources/rerankings.py:50-56@12b6674`, hash-matched spec), and its
  * config alone sets `settings.sort_schema_properties: false`
