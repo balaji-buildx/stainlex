@@ -4,7 +4,6 @@ sources:
   - https://github.com/kernel/hypeman-go/tree/8dd4897
   - https://github.com/anthropics/anthropic-sdk-go/tree/80df704
   - https://github.com/lithic-com/lithic-go/tree/008aeaf
-  - https://github.com/openai/openai-go/tree/e75e3aaf
 retrieved: 2026-12-05
 ---
 
@@ -48,10 +47,8 @@ take positionally. The rules live in `listWrittenResources` and `listPathFields`
 | A sub-resource method with one path parameter keeps it positional | H instanceautostandby.go:45, instancesnapshot.go:39@8dd4897 |
 
 Which parameters are positional is the SDK model's rule: by default only the last path placeholder, unless the
-config's `positional_params` lists more (`MethodParameterService.listDefaultPositionalNames`). openai-go keeps both
-of a method's path parameters positional (`Get(ctx, groupID string, roleID string, …)`,
-openai-go adminorganizationgrouprole.go:55@e75e3aaf), consistent with a config that lists both; the Go writer
-follows `isPositional` and does not decide it.
+config's `positional_params` lists more (`MethodParameterService.listDefaultPositionalNames`). The Go writer follows
+`isPositional` and does not decide it.
 
 ## What is written, and its basis
 - Sub-resources on v2 and v1, nested to any depth, as the rows above show. Each is a service and a file of its own,
