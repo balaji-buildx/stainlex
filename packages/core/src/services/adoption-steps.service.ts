@@ -1,13 +1,14 @@
 import { resolve } from 'node:path';
 
 import {
-  DiagnosticSeverity,
   DomainException,
+  FailOnThreshold,
   type IDiagnostic,
   type ISuppressionRule,
 } from '@stainlex/diagnostics';
 import {
   type IAdoptionDrift,
+  type IAdoptionPush,
   type IAdoptionRecord,
   type IAdoptionReportRequest,
   workflowsDirectory,
@@ -20,7 +21,7 @@ import {
 
 import type { IAdoptOutcome } from '../interfaces/i-adopt-outcome.js';
 import type { IAdoptionConclusion } from '../interfaces/i-adoption-conclusion.js';
-import type { IAdoptionForgeOutcome } from '../interfaces/i-adoption-forge-outcome.js';
+import type { IAdoptionClosing } from '../interfaces/i-adoption-closing.js';
 import type { IAdoptionStepsContext } from '../interfaces/i-adoption-steps-context.js';
 import type { IAdoptionStepsParts } from '../interfaces/i-adoption-steps-parts.js';
 import type { IVerifiedAdoption } from '../interfaces/i-verified-adoption.js';
@@ -34,13 +35,15 @@ import type { IVerifiedAdoption } from '../interfaces/i-verified-adoption.js';
  * - **Step 4** classifies D with the parity check, given the writer check of T1's target built from
  *   the SDK model T1 was written from, so a TypeScript drift's check 1 compiles (task 633).
  * - **Step 5** runs only with `--bot-identity`, which names G1's author, when the drift is not
- *   public and the run holds no Fatal (P6): without the flag the run classifies and commits nothing
- *   (stainlex's own choice, UNCONFIRMED). Once G1 is committed the adoption is recorded in the
- *   clone, so `--resume` and `--rollback` act on these commits.
+ *   public and the run holds no unsuppressed Error or Fatal (P6): without the flag the run
+ *   classifies and commits nothing (stainlex's own choice, UNCONFIRMED). Once step 6 held, or D
+ *   waits for the conflict review, the adoption is recorded in the clone, so `--resume` and
+ *   `--rollback` act on these commits.
  * - **The forge** is reached only with `--push`, which also reads the open release PRs step 7
  *   ages; without it the run is offline and no release PR is aged (stainlex's own choice,
  *   UNCONFIRMED). It is GitHub at the target's `production_repo`, else the local host.
- * - **Step 9** pushes only when step 5 ran. Its deliberate failures are returned as
+ * - **Step 9** pushes only when the adoption was recorded, after step 7, so every finding can
+ *   refuse it. Its deliberate failures are returned as
  *   `pushFailure`, after the report is built, so the report is printed first and the clone and
  *   record stay for `--resume --push`.
  * - Nothing outside the scratch clone is written, except what `--push` sends to the remote (P5);
@@ -92,7 +95,7 @@ export class AdoptionStepsService {
       drift,
       integration: verified === null ? null : verified.record.integration,
       invariant: verified === null ? null : verified.invariant,
-      record: verified === null ? null : verified.record,
+      record: verified === null || verified.invariant?.isHeld === false ? null : verified.record,
       isPushing: context.request.isPushing,
     };
   }
@@ -132,25 +135,13 @@ export class AdoptionStepsService {
    * @throws GitCommandFailedException when git cannot read the scratch clone.
    */
   async conclude(conclusion: IAdoptionConclusion): Promise<IAdoptOutcome> {
-    const { layout, record, collector } = conclusion;
-    const forge: IAdoptionForgeOutcome =
-      conclusion.isPushing && record !== null && layout !== null
-        ? await this.reachForge(
-            conclusion,
-            this.parts.createForgeHost(record.forgeRepository),
-            record,
-          )
-        : { openReleasePullRequests: [], push: null, pushFailure: null };
-    const { openReleasePullRequests } = forge;
-    const releaseState =
-      layout === null
-        ? null
-        : await this.parts.migrateModule.adoptionReleaseStateService.read({
-            repositoryPath: conclusion.workspace.clonePath,
-            layout,
-            openReleasePullRequests,
-            collector,
-          });
+    const { record, collector } = conclusion;
+    const host =
+      conclusion.isPushing && record !== null
+        ? this.parts.createForgeHost(record.forgeRepository)
+        : null;
+    const closing = await this.close(conclusion, host);
+    const { openReleasePullRequests, releaseState } = closing;
     const diagnostics = this.suppress(collector.list(), conclusion.suppressionRules);
     const { adoptionReportService } = this.parts.migrateModule;
     const report = adoptionReportService.build({
@@ -170,9 +161,9 @@ export class AdoptionStepsService {
       report,
       markdown: adoptionReportService.renderMarkdown(report),
       integration: conclusion.integration,
-      push: forge.push,
+      push: closing.push,
       rollback: null,
-      pushFailure: forge.pushFailure,
+      pushFailure: closing.pushFailure,
     };
   }
 
@@ -229,9 +220,11 @@ export class AdoptionStepsService {
 
   /**
    * Steps 5 and 6, when they may run: with `--bot-identity`, a drift that is not public, and no
-   * Fatal so far (P6).
+   * unsuppressed Error or Fatal so far, which would refuse `--push` anyway (P6). The adoption is
+   * recorded in the clone only once step 6 held, or D waits for the conflict review, so
+   * `--resume` never acts on an adoption the run refused.
    *
-   * @param context - the clone, the layout, the flags and the candidate.
+   * @param context - the clone, the layout, the flags, the candidate and the suppressions.
    * @param target - T1's target.
    * @param drift - step 4's drift.
    * @returns the record and step 6's verdict, or `null` when step 5 may not run.
@@ -241,10 +234,11 @@ export class AdoptionStepsService {
     target: string,
     drift: IAdoptionDrift,
   ): Promise<IVerifiedAdoption | null> {
-    const hasFatal = context.collector
-      .list()
-      .some(({ severity }) => severity === DiagnosticSeverity.fatal);
-    if (drift.hasPublicDrift || context.request.botIdentity === null || hasFatal) {
+    const isFailing = this.parts.diagnosticsModule.failOnPolicyService.isFailing(
+      this.suppress(context.collector.list(), context.suppressionRules),
+      FailOnThreshold.error,
+    );
+    if (drift.hasPublicDrift || context.request.botIdentity === null || isFailing) {
       return null;
     }
     const record = await this.integrate(context, target, drift);
@@ -255,16 +249,22 @@ export class AdoptionStepsService {
       releaseManagedPaths: [],
       collector: context.collector,
     });
+    if (invariant === null || invariant.isHeld) {
+      await this.parts.migrateModule.adoptionWorkspaceService.recordAdoption(
+        context.workspace,
+        record,
+      );
+    }
     return { record, invariant };
   }
 
   /**
-   * Step 5: commits G1 and integrates D, then records the adoption in the clone.
+   * Step 5: commits G1 and integrates D.
    *
    * @param context - the clone, the layout, the flags and the candidate.
    * @param target - T1's target.
    * @param drift - step 4's drift, which is not public.
-   * @returns the record.
+   * @returns the record to keep in the clone.
    */
   private async integrate(
     context: IAdoptionStepsContext,
@@ -287,57 +287,82 @@ export class AdoptionStepsService {
       drift,
       collector: context.collector,
     });
-    const record: IAdoptionRecord = {
-      target,
-      integratedBranch: layout.integratedBranch,
-      forgeRepository,
-      integration,
-    };
-    await this.parts.migrateModule.adoptionWorkspaceService.recordAdoption(workspace, record);
-    return record;
+    return { target, integratedBranch: layout.integratedBranch, forgeRepository, integration };
   }
 
   /**
-   * Reads the open release PRs, then step 9: pushes G1 and N1, or the conflict branches and then
-   * opens the one conflict review.
+   * Steps 7 and 9: reads the open release PRs from the forge, then the release state, then pushes
+   * G1 and N1, or the conflict branches and opens the one conflict review. The push comes last, so
+   * every finding of the run, step 7's included, can refuse it.
+   *
+   * @param conclusion - the clone, the layout, the record and the run's findings.
+   * @param host - the forge under `--push`, else `null`.
+   * @returns the release PRs and state, what was pushed, or the deliberate failure that stopped it.
+   */
+  private async close(
+    conclusion: IAdoptionConclusion,
+    host: IReviewRequestHost | null,
+  ): Promise<IAdoptionClosing> {
+    const { layout, record, collector } = conclusion;
+    const { adoptionReleaseStateService } = this.parts.migrateModule;
+    const closing: IAdoptionClosing = {
+      openReleasePullRequests: [],
+      releaseState: null,
+      push: null,
+      pushFailure: null,
+    };
+    if (layout === null) {
+      return closing;
+    }
+    try {
+      closing.openReleasePullRequests =
+        host === null
+          ? []
+          : await adoptionReleaseStateService.listOpenReleasePullRequests(host, layout);
+      closing.releaseState = await adoptionReleaseStateService.read({
+        repositoryPath: conclusion.workspace.clonePath,
+        layout,
+        openReleasePullRequests: closing.openReleasePullRequests,
+        collector,
+      });
+      closing.push =
+        host === null || record === null ? null : await this.push(conclusion, host, record);
+    } catch (error) {
+      if (!(error instanceof DomainException) || host === null) {
+        throw error;
+      }
+      closing.pushFailure = error;
+    }
+    return closing;
+  }
+
+  /**
+   * Step 9: pushes G1 and N1, or the conflict branches and then opens the one conflict review.
    *
    * @param conclusion - the clone, the layout and the run's findings.
    * @param host - the forge.
    * @param record - the target, the integrated branch, the forge repository and step 5's commits.
-   * @returns the release PRs, what was pushed, or the deliberate failure that stopped it.
+   * @returns what was pushed and the PR found or opened.
    */
-  private async reachForge(
+  private async push(
     conclusion: IAdoptionConclusion,
     host: IReviewRequestHost,
     record: IAdoptionRecord,
-  ): Promise<IAdoptionForgeOutcome> {
+  ): Promise<IAdoptionPush> {
     const { collector } = conclusion;
-    const layout = this.requireValue(conclusion.layout, 'layout');
     const forgeSteps = this.parts.migrateModule.createAdoptionForgeSteps(host);
-    try {
-      const openReleasePullRequests =
-        await this.parts.migrateModule.adoptionReleaseStateService.listOpenReleasePullRequests(
-          host,
-          layout,
-        );
-      const push = await forgeSteps.adoptionPushService.push({
-        workspace: conclusion.workspace,
-        integratedBranch: record.integratedBranch,
-        integration: record.integration,
-        diagnostics: this.suppress(collector.list(), conclusion.suppressionRules),
-        forgeRepository: record.forgeRepository,
-      });
-      await forgeSteps.adoptionIntegrationService.requestConflictReview(
-        { layout, target: record.target, collector },
-        record.integration,
-      );
-      return { openReleasePullRequests, push, pushFailure: null };
-    } catch (error) {
-      if (error instanceof DomainException) {
-        return { openReleasePullRequests: [], push: null, pushFailure: error };
-      }
-      throw error;
-    }
+    const push = await forgeSteps.adoptionPushService.push({
+      workspace: conclusion.workspace,
+      integratedBranch: record.integratedBranch,
+      integration: record.integration,
+      diagnostics: this.suppress(collector.list(), conclusion.suppressionRules),
+      forgeRepository: record.forgeRepository,
+    });
+    await forgeSteps.adoptionIntegrationService.requestConflictReview(
+      { layout: this.requireValue(conclusion.layout, 'layout'), target: record.target, collector },
+      record.integration,
+    );
+    return push;
   }
 
   /**

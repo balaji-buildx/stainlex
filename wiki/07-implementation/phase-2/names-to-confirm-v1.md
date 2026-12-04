@@ -344,6 +344,12 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | the adoption PR's body (title is G1's subject) | wording | 626 | none | the PR from `stainlex/adopt` into the integrated branch |
 | `adoptionPushBranchMoved` (exit 2) | exception code | 626 | none | `--push` refusal: the clone's `generated` is not at G1, or a `stainlex/adopt` in the clone or on the remote is not at N1 |
 | `readPushTarget`, `deleteRemoteBranchAtTip` | repo methods | 626 | none | where `git push <remote>` would push (`get-url --push`, relative path resolved); a plain remote delete guarded by a live read |
+| `--bot-identity '<name> <email>'`, `--resume`, `--rollback` | CLI flags | 628-W | none | `adopt`: G1's author (without it the run stops after the drift); act on the recorded adoption; undo it |
+| `adoptionPushTargetMismatch` (exit 2), `adoptionRecordMissing` (exit 2) | exception codes | 628-W | none | the push target names another `owner/repo` than the forge's; no scratch clone or record to resume or roll back |
+| `.git/stainlex/adoption.json`, `IAdoptionRecord`, `recordAdoption`, `reopenScratchClone` | file, interface, methods | 628-W | none | the adoption record a run leaves once G1 is committed, and its reopening |
+| `refs/stainlex/reviewed-integration`, `.stainlex/adopt/<repo-name>-rollback/` | ref, directory | 628-W | none | the merged conflict review fetched by `--resume`; the fresh clone `--rollback` reverts in |
+| `AdoptionService`, `AdoptionStepsService`, `AdoptionResumeService`; `resumeAdoption`, `rollBackAdoption` | core services, core methods | 628-W | none | `adopt` steps 0–3, 4–9 and the report, `--resume` and `--rollback` |
+| `createAdoptionForgeSteps`, `IAdoptionForgeSteps`, `createWriterCheck` | factory, interface, wiring | 628-W | none | step 5, `--push` and the rollback for one forge; T1's writer check for parity check 1 |
 | `sent outside a header`, `a max_retries request default` | refusal reasons | 435 | none | Python client-core refusal texts |
 | `GoModelShapeFinder`, `IGoModelShapeFinderParts`, `IGoUnwritableShapeFinderParts`, `IGoUnhonouredExtensionUse` | service, interfaces | 460 | none | the declared-model half of `GoUnwritableShapeFinder` (the plan's name), and one unhonoured extension use |
 | `toGoNotYetWrittenShape`, `goPhase3Owner` | constants | 460 | none | the one builder of every Go refusal, and the owner design §5 re-owns to |

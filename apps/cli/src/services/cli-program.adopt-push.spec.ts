@@ -25,9 +25,10 @@ import { ExitCodeService } from './exit-code.service.js';
 
 /**
  * F46 `stainlex adopt` end to end through the CLI (task 628-W): a scripted TypeScript repository
- * whose G0 is stainlex's own build of the export, T1 built by core's real build, the drift's
- * internal hunk accepted by parity check 1 with the TypeScript writer check, G1 and N1 committed,
- * the invariant, the report printed pretty and as JSON, `--push` to a bare mirror and the scripted
+ * whose G0 is stainlex's own build of the export, T1 built by core's real build, a scaffolding
+ * drift accepted, G1 and N1 committed, the invariant, the report printed pretty and as JSON, an
+ * internal drift whose parity check 1 compiles with the TypeScript writer check (and stays public:
+ * TypeScript has no parity suite), `--push` to a bare mirror and the scripted
  * GitHub API, a resume after the forge failed, the adoption conflict review with a scripted 500,
  * its resume once merged, and the rollback after the push. No network: the forge is the localhost
  * fake (`GITHUB_API_URL`).
