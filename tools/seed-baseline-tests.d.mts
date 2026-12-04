@@ -34,6 +34,13 @@ export function toBaselineTestManifest(
 /** Lists every `name@version` a pnpm v9 or yarn v1 lockfile resolves. */
 export function listLockedPackages(lockfileName: string, lockfile: string): Set<string>;
 
+/** Refuses a resolved `pnpm-lock.yaml` holding a `name@version` the pinned lockfile does not; returns the resolved set. */
+export function assertPinnedVersions(
+  baseline: IBaselineTestsEntry,
+  source: IBaselineSource,
+  resolvedLockfile: string,
+): string[];
+
 /** Plans one baseline's test-toolchain install in a scratch directory, online or offline. */
 export function planBaselineTestInstall(
   repositoryRoot: string,

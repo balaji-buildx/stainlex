@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import type { IReferenceFixture } from '../test/reference/interfaces/i-reference-fixture.js';
+import { isReferenceFixture } from '../test/reference/reference-fetcher.ts';
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 import type {
   IBaselineTestsEntry,
   IBaselineTestsManifest,
 } from './interfaces/seed-plan.interface.ts';
 import {
+  assertPinnedVersions,
   computeBaselineSeedKey,
   listLockedPackages,
   loadBaselineManifest,
@@ -96,9 +98,10 @@ describe('the committed seed manifest', () => {
       'grid-js-sdk-f876a478',
     ]);
     for (const baseline of manifest.baselines) {
-      const reference = JSON.parse(
+      const reference: unknown = JSON.parse(
         readFileSync(join(repositoryRoot, baseline.referencePath), 'utf8'),
-      ) as IReferenceFixture;
+      );
+      ok(isReferenceFixture(reference));
       const paths = reference.tests.files.map((file) => file.path);
       expect(paths).toContain('jest.config.ts');
       expect(paths.filter((path) => ['pnpm-lock.yaml', 'yarn.lock'].includes(path))).toHaveLength(
@@ -115,6 +118,63 @@ describe('the committed seed manifest', () => {
     });
     expect(manifest.deniedBuilds).toContain('@swc/core');
     expect(manifest.trustPolicyExclude).toEqual(['undici-types@6.21.0']);
+  });
+
+  it('allows the own test imports of the anthropic suite for anthropic alone', () => {
+    const testImports = ['@modelcontextprotocol/sdk', 'deep-object-diff', 'zod'];
+    expect(manifest.baselines.map((baseline) => baseline.testImports)).toEqual([
+      testImports,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(manifest.toolchain.filter((name) => testImports.includes(name))).toEqual([]);
+  });
+});
+
+describe('assertPinnedVersions', () => {
+  const baseline: IBaselineTestsEntry = {
+    fixture: 'acme-ts',
+    referencePath: 'test/reference/acme-ts/reference.json',
+    cacheRoot: 'test/reference/.cache',
+    fetchCommand: 'pnpm reference:fetch acme-ts',
+  };
+  const source = {
+    directory: '/acme',
+    lockfileName: 'yarn.lock',
+    lockfile: yarnLockfile,
+    packageManifest: baselinePackage,
+  };
+
+  it('accepts a resolution of locked versions only, ignoring a peer suffix', () => {
+    const resolved = [
+      "lockfileVersion: '9.0'",
+      'packages:',
+      '  jest@29.7.0(@types/node@20.19.11):',
+      '    resolution: {integrity: sha512-a}',
+      "  '@types/node@20.19.11':",
+      '    resolution: {integrity: sha512-b}',
+      '',
+    ].join('\n');
+    expect(assertPinnedVersions(baseline, source, resolved)).toEqual([
+      '@types/node@20.19.11',
+      'jest@29.7.0(@types/node@20.19.11)',
+    ]);
+  });
+
+  it('refuses a resolution that floated past the pinned lockfile, naming each package', () => {
+    const resolved = [
+      "lockfileVersion: '9.0'",
+      'packages:',
+      '  jest@29.7.0:',
+      '    resolution: {integrity: sha512-a}',
+      '  minimatch@3.1.5:',
+      '    resolution: {integrity: sha512-c}',
+      '',
+    ].join('\n');
+    expect(() => assertPinnedVersions(baseline, source, resolved)).toThrow(
+      'acme-ts: resolved versions its pinned lockfile does not hold: minimatch@3.1.5',
+    );
   });
 });
 
@@ -195,9 +255,16 @@ describe('planBaselineTestInstall', () => {
     expect(JSON.parse(plan.files[0]?.content ?? '')).toEqual(
       toBaselineTestManifest(baselinePackage, ['jest']),
     );
-    expect(plan.commands).toEqual([
-      { command: 'pnpm', args: ['install', '--ignore-scripts'], cwd: scratch },
-    ]);
+    expect(plan.resolveCommand).toEqual({
+      command: 'pnpm',
+      args: ['install', '--lockfile-only', '--ignore-scripts'],
+      cwd: scratch,
+    });
+    expect(plan.installCommand).toEqual({
+      command: 'pnpm',
+      args: ['install', '--frozen-lockfile', '--ignore-scripts'],
+      cwd: scratch,
+    });
   });
 
   it('holds the scratch install to the workspace supply-chain rules and the baseline overrides', () => {
@@ -219,7 +286,7 @@ describe('planBaselineTestInstall', () => {
     });
   });
 
-  it('imports a yarn lockfile first, and makes both commands offline when asked', () => {
+  it('resolves a yarn lockfile with pnpm import, and makes both commands offline when asked', () => {
     const plan = planBaselineTestInstall(
       root,
       writeBaseline('yarn.lock', yarnLockfile),
@@ -227,10 +294,17 @@ describe('planBaselineTestInstall', () => {
       true,
     );
 
-    expect(plan.commands).toEqual([
-      { command: 'pnpm', args: ['import'], cwd: scratch, env: { pnpm_config_offline: 'true' } },
-      { command: 'pnpm', args: ['install', '--ignore-scripts', '--offline'], cwd: scratch },
-    ]);
+    expect(plan.resolveCommand).toEqual({
+      command: 'pnpm',
+      args: ['import'],
+      cwd: scratch,
+      env: { pnpm_config_offline: 'true' },
+    });
+    expect(plan.installCommand).toEqual({
+      command: 'pnpm',
+      args: ['install', '--frozen-lockfile', '--ignore-scripts', '--offline'],
+      cwd: scratch,
+    });
   });
 
   it('names the fetch and seed commands when the lockfile is not cached', () => {

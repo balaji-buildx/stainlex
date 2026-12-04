@@ -241,7 +241,7 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
   - That these are the repository's own root specifiers is UNCONFIRMED. anthropic 0.85.0 pins no `package.json`.
 - Running the seed showed the published `package.json` of `@anthropic-ai/sdk` 0.85.0 (`pnpm.overrides`,
   `overrides` and `resolutions`) sets `minimatch: ^9.0.5`. Without that override, `pnpm import` resolved `minimatch`
-  3.1.5, `brace-expansion` 1.1.22 and `concat-map` 0.0.1, which the yarn lock does not hold, and the seed refused them.
+  3.1.5, `brace-expansion` 1.1.22 and `concat-map` 0.0.1, which the yarn lock does not hold. The seed refused them, but only after that install had fetched them.
   The anthropic manifest now carries the override, from the published file rather than an inference.
 - **The result.** anthropic, isaacus and hypeman are seeded. grid is not: pnpm refuses its pinned lockfile's
   `tsc-multi@1.1.9` (`ERR_PNPM_MISSING_TARBALL_INTEGRITY`, a GitHub tarball with no integrity field). It is refused
@@ -262,12 +262,6 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
   and tests need, and checks each one against the pinned `go.sum`.
 - **The cache key.** The `go.mod` and `go.sum` hashes join the Go module cache key, so the key changes. A miss still
   names `pnpm seed:go`.
-- **Offline verification.** It used the seed's offline environment, `GOENV=off` and a dead HTTP proxy, so any
-  request would fail.
-  - `go mod download` and `go test -run '^$' ./...` pass for all three baselines.
-  - `go vet ./...` passes for hypeman-go and anthropic-sdk-go.
-  - OneBusAway's `go vet` reports its own test file's repeated `json:"-"` tags (`internal/apijson/json_test.go:116`,
-    `:121`). That is a vet finding in the baseline, not a missing module.
 
 ### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
 

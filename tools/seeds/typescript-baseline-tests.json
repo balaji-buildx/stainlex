@@ -1,19 +1,16 @@
 {
   "toolchain": [
-    "@modelcontextprotocol/sdk",
     "@swc/core",
     "@swc/jest",
     "@types/jest",
     "@types/node",
-    "deep-object-diff",
     "iconv-lite",
     "jest",
     "ts-jest",
     "ts-node",
     "tsconfig-paths",
     "tslib",
-    "typescript",
-    "zod"
+    "typescript"
   ],
   "deniedBuilds": ["@swc/core"],
   "trustPolicyExclude": ["undici-types@6.21.0"],
@@ -28,6 +25,7 @@
       "referencePath": "test/parity/anthropic-0.85.0/reference.json",
       "cacheRoot": "test/parity/.cache",
       "fetchCommand": "pnpm parity:fetch",
+      "testImports": ["@modelcontextprotocol/sdk", "deep-object-diff", "zod"],
       "packageManifest": {
         "name": "anthropic-sdk-typescript-0.85.0-tests",
         "dependencies": {

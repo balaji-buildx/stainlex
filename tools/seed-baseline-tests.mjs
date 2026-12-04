@@ -7,8 +7,9 @@
 // beside a pruned `package.json`: the baseline's runtime dependencies, plus only the devDependencies the jest
 // toolchain needs (`tools/seeds/typescript-baseline-tests.json`). Linters, formatters and the `tsc-multi`
 // tarball are left out. pnpm keeps every version the lockfile names (a `yarn.lock` goes through
-// `pnpm import`), and the seed refuses when the install resolved any `name@version` the pinned lockfile does
-// not hold, so no version floats to the newest in range.
+// `pnpm import`). The seed resolves first, writing only the lockfile, and refuses when the resolution holds any
+// `name@version` the pinned lockfile does not, before any package is fetched into the store; only then does it
+// install from that lockfile, frozen. So no version floats to the newest in range.
 //
 // THIS SCRIPT USES THE NETWORK. It is for CI and a developer's deliberate, online run, never for a test. It
 // fetches each baseline's pinned files first (`pnpm reference:fetch` / `pnpm parity:fetch`, which download
@@ -180,20 +181,27 @@ function renderScratchWorkspace(repositoryRoot, manifest, packageManifest) {
  * @param {string} scratchDirectory - an empty directory outside the repository, so pnpm does not find
  *   stainlex's own workspace above it.
  * @param {boolean} offline - `true` to install from the seeded store only.
- * @returns {import('./interfaces/seed-plan.interface.ts').IBaselineTestInstallPlan} the files to write
- *   and the pnpm commands to run there, in order.
+ * @returns {import('./interfaces/seed-plan.interface.ts').IBaselineTestInstallPlan} the files to write,
+ *   the resolve that writes only `pnpm-lock.yaml`, and the frozen install from it.
  */
 export function planBaselineTestInstall(repositoryRoot, baseline, scratchDirectory, offline) {
   const manifest = loadBaselineManifest(repositoryRoot);
   const source = resolveBaselineSource(repositoryRoot, baseline);
-  const testManifest = toBaselineTestManifest(source.packageManifest, manifest.toolchain);
+  const testManifest = toBaselineTestManifest(source.packageManifest, [
+    ...manifest.toolchain,
+    ...(baseline.testImports ?? []),
+  ]);
   const offlineFlags = offline ? ['--offline'] : [];
   // `pnpm import` takes no `--offline` flag, so offline it reads pnpm's `offline` setting from the environment.
   const importEnvironment = offline ? { env: { pnpm_config_offline: 'true' } } : {};
-  const importCommands =
+  const resolveCommand =
     source.lockfileName === 'yarn.lock'
-      ? [{ command: 'pnpm', args: ['import'], cwd: scratchDirectory, ...importEnvironment }]
-      : [];
+      ? { command: 'pnpm', args: ['import'], cwd: scratchDirectory, ...importEnvironment }
+      : {
+          command: 'pnpm',
+          args: ['install', '--lockfile-only', '--ignore-scripts', ...offlineFlags],
+          cwd: scratchDirectory,
+        };
   return {
     source,
     files: [
@@ -207,14 +215,12 @@ export function planBaselineTestInstall(repositoryRoot, baseline, scratchDirecto
         content: renderScratchWorkspace(repositoryRoot, manifest, source.packageManifest),
       },
     ],
-    commands: [
-      ...importCommands,
-      {
-        command: 'pnpm',
-        args: ['install', '--ignore-scripts', ...offlineFlags],
-        cwd: scratchDirectory,
-      },
-    ],
+    resolveCommand,
+    installCommand: {
+      command: 'pnpm',
+      args: ['install', '--frozen-lockfile', '--ignore-scripts', ...offlineFlags],
+      cwd: scratchDirectory,
+    },
   };
 }
 
@@ -262,22 +268,21 @@ function runPnpmStep({ command, args, cwd, env }) {
 }
 
 /**
- * Refuses an install that resolved a `name@version` the baseline's pinned lockfile does not hold.
+ * Refuses a resolution that holds a `name@version` the baseline's pinned lockfile does not.
+ *
+ * @remarks
+ * The seed runs it on the resolve's `pnpm-lock.yaml`, before the install fetches anything into the store.
+ * A peer suffix (`jest@29.7.0(@types/node@20.19.11)`) is ignored.
  *
  * @param {import('./interfaces/seed-plan.interface.ts').IBaselineTestsEntry} baseline - the baseline.
  * @param {import('./interfaces/seed-plan.interface.ts').IBaselineSource} source - its pinned lockfile.
- * @param {string} scratchDirectory - where pnpm wrote the resolved `pnpm-lock.yaml`.
+ * @param {string} resolvedLockfile - the `pnpm-lock.yaml` the resolve wrote.
  * @returns {string[]} every resolved `name@version`, sorted.
  * @throws {Error} naming each package that is not in the pinned lockfile.
  */
-function assertPinnedVersions(baseline, source, scratchDirectory) {
+export function assertPinnedVersions(baseline, source, resolvedLockfile) {
   const pinned = listLockedPackages(source.lockfileName, source.lockfile);
-  const resolved = [
-    ...listLockedPackages(
-      'pnpm-lock.yaml',
-      readFileSync(join(scratchDirectory, 'pnpm-lock.yaml'), 'utf8'),
-    ),
-  ].sort();
+  const resolved = [...listLockedPackages('pnpm-lock.yaml', resolvedLockfile)].sort();
   const floated = resolved.filter((entry) => !pinned.has(entry.replace(/\(.*$/, '')));
   if (floated.length > 0) {
     throw new Error(
@@ -302,8 +307,13 @@ export function seedBaselineTests(repositoryRoot) {
       for (const file of plan.files) {
         writeFileSync(file.path, file.content);
       }
-      plan.commands.forEach(runPnpmStep);
-      const resolved = assertPinnedVersions(baseline, plan.source, scratchDirectory);
+      runPnpmStep(plan.resolveCommand);
+      const resolved = assertPinnedVersions(
+        baseline,
+        plan.source,
+        readFileSync(join(scratchDirectory, 'pnpm-lock.yaml'), 'utf8'),
+      );
+      runPnpmStep(plan.installCommand);
       console.log(
         `${baseline.fixture}: seeded ${String(resolved.length)} packages from its pinned lockfile.`,
       );

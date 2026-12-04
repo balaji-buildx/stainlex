@@ -176,6 +176,8 @@ export interface IBaselineTestsEntry {
    * specifier is a key of its pinned `yarn.lock`, so the install still takes the locked versions.
    */
   readonly packageManifest?: IPackageManifest;
+  /** devDependencies this baseline's own tests import, allowed beside the shared toolchain for it alone. */
+  readonly testImports?: readonly string[];
 }
 
 /** `tools/seeds/typescript-baseline-tests.json`: what `tools/seed-baseline-tests.mjs` seeds. */
@@ -213,6 +215,12 @@ export interface IBaselineTestInstallPlan {
   readonly source: IBaselineSource;
   /** The pruned `package.json`, the pinned lockfile and the scratch `pnpm-workspace.yaml`. */
   readonly files: readonly ISeedFile[];
-  /** `pnpm import` for a `yarn.lock`, then `pnpm install --ignore-scripts`; offline, the install adds `--offline` and the import sets `pnpm_config_offline`. */
-  readonly commands: readonly ISeedCommand[];
+  /**
+   * Writes only the resolved `pnpm-lock.yaml`, fetching no package: `pnpm import` for a `yarn.lock`, or
+   * `pnpm install --lockfile-only`. Offline, the install adds `--offline` and the import sets
+   * `pnpm_config_offline`.
+   */
+  readonly resolveCommand: ISeedCommand;
+  /** `pnpm install --frozen-lockfile --ignore-scripts` from that lockfile, with `--offline` offline. */
+  readonly installCommand: ISeedCommand;
 }

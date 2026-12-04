@@ -60,8 +60,9 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
   - A pnpm lockfile is copied as it is. pnpm keeps each version the lockfile names for a specifier that did not
     change.
   - A `yarn.lock` goes through `pnpm import`.
-  - Either way the seed compares every resolved `name@version` with the pinned lockfile, and refuses the seed if any
-    floated.
+  - Either way the seed resolves first, writing only the lockfile (`pnpm install --lockfile-only`, or the import).
+    It then compares every resolved `name@version` with the pinned lockfile and refuses if any floated, before
+    anything is fetched into the store. Only after that does it install, `--frozen-lockfile`.
 - **The scratch install follows the workspace's rules.** It copies the supply-chain block of `pnpm-workspace.yaml`
   (`minimumReleaseAge`, `trustPolicy`, `trustPolicyExclude`, `blockExoticSubdeps`).
   - The baseline's `pnpm.overrides` move into the scratch workspace file, where pnpm 11 reads its settings. Whether pnpm 11 still reads the `package.json` field is UNCONFIRMED.
@@ -84,9 +85,17 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
   - The key adds those files' pinned hashes.
   - Offline, a baseline builds with the seed's own environment, `GOENV=off` and `GOTOOLCHAIN=local`. That
     environment is the file-URL `GOPROXY`, `GOSUMDB=off`, `GOFLAGS=-mod=mod` and `GOWORK=off`.
+  - Verified on 2026-12-04 with a dead HTTP proxy:
+    - `go mod download` and `go test -run '^$' ./...` pass for all three baselines;
+    - `go vet ./...` passes for hypeman-go and anthropic-sdk-go;
+    - OneBusAway's `go vet` reports its own test file's repeated `json:"-"` tags
+      (`internal/apijson/json_test.go:116`, `:121`). That is a vet finding in the baseline, not a missing module.
 - **How a suite installs offline.** `planBaselineTestInstall(root, baseline, scratch, true)` writes the same three
-  files into an empty scratch directory outside the repository. It then runs `pnpm import --offline` (yarn baselines
-  only) and `pnpm install --ignore-scripts --offline`.
+  files into an empty scratch directory outside the repository. It then resolves and installs:
+  - yarn baselines: `pnpm import` with `pnpm_config_offline=true` in its environment, because `pnpm import` takes no
+    `--offline` flag;
+  - pnpm baselines: `pnpm install --lockfile-only --ignore-scripts --offline`;
+  - every baseline: `pnpm install --frozen-lockfile --ignore-scripts --offline`.
   - pnpm's store and metadata cache are the ones the environment names (`pnpm_config_store_dir`,
     `pnpm_config_cache_dir`), as for the SDK seed.
   - A miss names the fetch command and `pnpm seed:baseline-tests` (`baselineMissHint`).
