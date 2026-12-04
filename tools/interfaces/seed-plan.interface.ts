@@ -1,3 +1,5 @@
+import type { IPackageManifest } from './package-manifest.interface.ts';
+
 /** One command of the seed: what runs, with which arguments, and where. */
 export interface ISeedCommand {
   /** The executable. */
@@ -133,4 +135,65 @@ export interface IPyrightSeedPlan {
   readonly entryPath: string;
   /** The one online `npm install` of the pinned package, run in the cache. */
   readonly installCommand: ISeedCommand;
+}
+
+/** The architectures whose optional platform binaries pnpm fetches, as pnpm's `supportedArchitectures`. */
+export interface ISupportedArchitectures {
+  /** Operating systems, such as `current` and `linux`. */
+  readonly os: readonly string[];
+  /** CPU architectures, such as `current` and `x64`. */
+  readonly cpu: readonly string[];
+  /** C libraries, such as `current` and `glibc`. */
+  readonly libc: readonly string[];
+}
+
+/** One TypeScript parity baseline whose test toolchain the store is seeded with. */
+export interface IBaselineTestsEntry {
+  /** The fixture-matrix id, such as `hypeman-ts-22f83f9d`. */
+  readonly fixture: string;
+  /** Its `reference.json`, relative to the repository root, which pins the lockfile and jest config. */
+  readonly referencePath: string;
+  /** The cache its pinned tree is fetched into, relative to the repository root. */
+  readonly cacheRoot: string;
+  /** The command that fetches the pinned tree, named in a miss. */
+  readonly fetchCommand: string;
+  /**
+   * The `package.json` to install from, only for a baseline that pins none (anthropic 0.85.0): every
+   * specifier is a key of its pinned `yarn.lock`, so the install still takes the locked versions.
+   */
+  readonly packageManifest?: IPackageManifest;
+}
+
+/** `tools/seeds/typescript-baseline-tests.json`: what `tools/seed-baseline-tests.mjs` seeds. */
+export interface IBaselineTestsManifest {
+  /** The devDependencies the baselines' jest suites need; every other devDependency is left out. */
+  readonly toolchain: readonly string[];
+  /** Packages whose install script is denied (`allowBuilds: false`). */
+  readonly deniedBuilds: readonly string[];
+  /** The architectures whose optional binaries are seeded, so CI's Linux runner finds them too. */
+  readonly supportedArchitectures: ISupportedArchitectures;
+  /** The baselines, in fixture-matrix order. */
+  readonly baselines: readonly IBaselineTestsEntry[];
+}
+
+/** A baseline's pinned tree as the seed reads it. */
+export interface IBaselineSource {
+  /** The cached pinned tree. */
+  readonly directory: string;
+  /** `pnpm-lock.yaml` or `yarn.lock`. */
+  readonly lockfileName: string;
+  /** The lockfile's text. */
+  readonly lockfile: string;
+  /** The pinned `package.json`, or the manifest's for a baseline that pins none. */
+  readonly packageManifest: IPackageManifest;
+}
+
+/** One baseline's test-toolchain install in a scratch directory, decided without running anything. */
+export interface IBaselineTestInstallPlan {
+  /** The pinned tree the plan was made from. */
+  readonly source: IBaselineSource;
+  /** The pruned `package.json`, the pinned lockfile and the scratch `pnpm-workspace.yaml`. */
+  readonly files: readonly ISeedFile[];
+  /** `pnpm import` for a `yarn.lock`, then `pnpm install --ignore-scripts`, with `--offline` offline. */
+  readonly commands: readonly ISeedCommand[];
 }
