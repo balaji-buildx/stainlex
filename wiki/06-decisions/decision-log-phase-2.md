@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 8
+count: 10
 date: 2026-11-10
 ---
 
@@ -14,6 +14,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D101** approves the [phase 2 plan](../07-implementation/phase-2-plan-v1.md).
 - **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
+- **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
 
 ---
 
@@ -196,3 +197,98 @@ support.
        is the object `query_options` (K providerslack.go:214), which v1 does not write.
      - The SDK model matches the leaf's name, so the dotted key would follow a first request that sent `cursor`.
      - The cursor parameter is now found by its purpose. The counts are unchanged.
+
+### D106 — One online seed of the baseline test toolchains
+
+Decided by the user on 2026-12-04, so the M7 parity proof can run the baseline SDKs' own test suites. It permits one
+online seed, only through the project's pinned reference and seed tools (`pnpm reference:fetch <pin>`,
+`tools/seed-sdk-store.mjs`, `tools/seed-python-wheelhouse.mjs`, and extensions of them).
+1. **TypeScript.** Each TS parity baseline's lockfile and jest config are re-pinned: they are added to that fixture's
+   `reference.json` pinned files at the **same** pinned commit, and no pin moves to another commit. These go into the
+   pnpm store:
+   - `@swc/core`, including its non-Windows platform binaries, so CI's Linux runner works;
+   - `typescript` 5.8.3, `@types/node` ^20, `dockerode` ^4 and `@types/tar-stream`;
+   - whatever exact versions the re-pinned lockfiles resolve for the jest toolchain they need (jest, ts-jest or
+     @swc/jest, and so on). The versions come from the pinned lockfiles, never "latest".
+2. **Python.** The `docstring_parser` and `inline_snapshot` wheels go into the wheelhouse, at the versions in the pinned
+   anthropic-sdk-python lock (`requirements-dev.lock` or `uv.lock` at 40155da).
+3. **pyright.** `pnpm seed:pyright` is part of the same approval, for F22 acceptance 5.
+4. **Nothing else touches the network.** No registry install happens during a build or a test.
+
+**Dated note, 2026-12-04 (seed task): what the seed read into D106, for the user to ratify.**
+- **The re-pins.** The re-pin added only these files at the pinned commits, and every earlier SHA-256 stayed the same:
+  - `anthropic-0.85.0` (43686025) and `isaacus-typescript-3c85fd30`: `yarn.lock` and `jest.config.ts`;
+  - `hypeman-ts-22f83f9d` and `grid-js-sdk-f876a478`: `pnpm-lock.yaml` and `jest.config.ts`.
+- **The Python lock was not pinned.** To read the versions from it, `requirements-dev.lock` and `uv.lock` were
+  pinned for `anthropic-sdk-python-0.90.0` at 40155da, in the same way.
+- **Five more wheels.** inline_snapshot cannot install without its dependencies, so these were added at `uv.lock`'s
+  versions and hashes: asttokens, executing, rich, markdown-it-py (4.0.0 from Python 3.10, 3.0.0 below) and mdurl.
+- **Which lock was used.** `uv.lock` was chosen over `requirements-dev.lock` because it carries the hashes.
+- **The non-Windows binaries.** These are read as Linux x64 glibc, the CI runner's platform.
+- **anthropic's runtime dependency.** anthropic pins no `package.json`, so its seed manifest also lists its runtime
+  dependency `json-schema-to-ts`.
+- **What the TypeScript seed keeps.** The seed installs only the baselines' runtime dependencies and jest toolchain.
+  Linters, formatters and the `tsc-multi` GitHub tarball are left out. It refuses any version the pinned lockfile
+  does not hold.
+
+**Dated note, 2026-12-04 (seed task): the TypeScript store seed stops at the workspace trust policy.** The seed holds
+its scratch install to the workspace's own supply-chain block (`minimumReleaseAge`, `trustPolicy: no-downgrade`,
+`trustPolicyExclude`, `blockExoticSubdeps`).
+- pnpm refuses `undici-types@6.21.0` with `ERR_PNPM_TRUST_DOWNGRADE`. It is a dependency of `@types/node` 20.19.11,
+  which every baseline lockfile resolves.
+- pnpm's cached registry metadata shows that 6.13.0 to 6.19.2 carry provenance attestations. 6.19.3 (2024-07-22)
+  onwards carry none, and 6.21.0 was published on 2024-11-13.
+- So this is a drop on the same line, not the backport pattern that `semver@6.3.1`'s exclusion records. The
+  exclusion list was not widened.
+- The TypeScript store seed waits for a user ruling: either exclude that version for the seed's scratch install
+  only, or keep the refusal.
+
+**Dated amendment, 2026-12-04 (user decision, relayed by the controller): one trust exception.**
+- `undici-types@6.21.0` is exempt from `trustPolicy`, and only in the baseline-test seed's scratch install. It is the
+  `trustPolicyExclude` field of `tools/seeds/typescript-baseline-tests.json`, which is appended to the workspace's list
+  in the scratch `pnpm-workspace.yaml`. The workspace's own `pnpm-workspace.yaml` and its trust settings are unchanged.
+- **Any further package pnpm refuses is reported, not excluded.** Each further exclusion is the user's call.
+
+**Dated amendment, 2026-12-04 (user decision, relayed by the controller): ratifications and three more packages.**
+- Two items from the first dated note are ratified:
+  - the re-pin of anthropic-sdk-python's `requirements-dev.lock` and `uv.lock`;
+  - the five extra wheels.
+- Also approved: `zod`, `@modelcontextprotocol/sdk` and `deep-object-diff`, at the anthropic TS baseline's locked
+  versions, through the same seed tool.
+  - Their specifiers come from the pinned `yarn.lock`: `@modelcontextprotocol/sdk@^1.24.2` resolves to 1.24.2, and
+    `deep-object-diff@^1.1.9` to 1.1.9.
+  - `zod` is `^3.25.0 || ^4.0.0`, the yarn key that is not `@modelcontextprotocol/sdk`'s own `^3.25 || ^4.0`. It
+    resolves to 4.1.11 in the lock, and both 4.1.11 and 4.1.13 are locked.
+  - That these are the repository's own root specifiers is UNCONFIRMED. anthropic 0.85.0 pins no `package.json`.
+- Running the seed showed the published `package.json` of `@anthropic-ai/sdk` 0.85.0 (`pnpm.overrides`,
+  `overrides` and `resolutions`) sets `minimatch: ^9.0.5`. Without that override, `pnpm import` resolved `minimatch`
+  3.1.5, `brace-expansion` 1.1.22 and `concat-map` 0.0.1, which the yarn lock does not hold. The seed refused them, but only after that install had fetched them.
+  The anthropic manifest now carries the override, from the published file rather than an inference.
+- **The result.** anthropic, isaacus and hypeman are seeded. grid is not: pnpm refuses its pinned lockfile's
+  `tsc-multi@1.1.9` (`ERR_PNPM_MISSING_TARBALL_INTEGRITY`, a GitHub tarball with no integrity field). It is refused
+  even though the pruned manifest leaves it out. It is reported for the user's call, not worked around.
+- **Resolved (controller ruling, 2026-12-04): grid stays unseeded.** It is a D107 phase 3 fixture, and its pinned
+  lockfile is not edited.
+
+**Dated amendment, 2026-12-04 (user decision, relayed by the controller): the Go parity baselines' modules.**
+- **What is allowed.** A one-time online seed of exactly the module versions in the pinned `go.mod` and `go.sum` of
+  the three Go parity baselines, only through `tools/seed-go-modules.mjs` and its seed files (task 635 concern 4,
+  rows GH2 and GO3):
+  - hypeman-go @8dd4897, including its own tree's dependencies such as go-containerregistry and gorilla/websocket;
+  - OneBusAway Go @f279718, such as gjson v1.14.4;
+  - anthropic-sdk-go @80df704, such as aws, go-vcr, jsonschema, oauth2 and the Google API modules.
+- **The pins.** All three `go.mod` and `go.sum` files were already pinned at those commits, so nothing was re-pinned.
+- **How the seed works.** `tools/seeds/go-baselines.json` lists the baselines. The seed fetches each pinned tree,
+  copies it into a scratch directory and runs `go mod download` there. Go downloads the modules that tree's packages
+  and tests need, and checks each one against the pinned `go.sum`.
+- **The cache key.** The `go.mod` and `go.sum` hashes join the Go module cache key, so the key changes. A miss still
+  names `pnpm seed:go`.
+
+### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
+
+Decided by the user on 2026-12-04.
+1. The parity fixtures whose builds are refused by keys a later phase owns are re-owned to **phase 3**: isaacus
+   (TypeScript and Python), honcho and grid.
+2. Their refusals are kept as recorded ([P1](../01-principles/principles.md)). No key is silently dropped to make a
+   fixture build.
+3. M7's acceptance closes on the fixtures that build, where possible.

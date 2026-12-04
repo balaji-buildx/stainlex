@@ -20,7 +20,9 @@
       "^bin/(check-release-environment|publish-[a-z]+)$",
       "^[.]release-please-manifest[.]json$",
       "^release-please-config[.]json$",
-      "^CHANGELOG[.]md$"
+      "^CHANGELOG[.]md$",
+      "^yarn[.]lock$",
+      "^jest[.]config[.]ts$"
     ],
     "files": [
       {
@@ -58,6 +60,10 @@
       {
         "path": "bin/publish-npm",
         "sha256": "818495bf2deefd15ad1ef19c023df53346742b33bcf2fbd5ac7c48f2b1313abe"
+      },
+      {
+        "path": "jest.config.ts",
+        "sha256": "a94a8a8b0847dbde3aa293d81019c814ba38d08e6f6566ad236ca414dbcb7fd3"
       },
       {
         "path": "package.json",
@@ -406,6 +412,10 @@
       {
         "path": "tsconfig.json",
         "sha256": "aa8bda4cf5a7d702e1cf5363384847594f345807813b4d6eebed6e5be044dd7c"
+      },
+      {
+        "path": "yarn.lock",
+        "sha256": "69933e5dfa956bce6fd9bf75aa427a9f5b518b32629ed696702e04630275c699"
       }
     ]
   }
