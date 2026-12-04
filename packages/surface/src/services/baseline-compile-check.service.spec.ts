@@ -245,6 +245,11 @@ describe('BaselineCompileCheckService', () => {
     expect(outcome.failures[0]?.testFile).toBeNull();
     expect(outcome.failures[0]?.message).toContain('exited 2 with no failing baseline test');
     expect(outcome.failures[0]?.message).toContain('src/broken.ts');
+    // lumaai-python-6360134a (parity round 1, M7): the errors the reader parsed, never the raw output,
+    // whose timings and scratch paths change from run to run.
+    expect(outcome.failures[0]?.message).toContain(
+      '1 error in files that are no baseline test: src/broken.ts: ',
+    );
     const [diagnostic] = collector.list();
     expect(diagnostic?.code).toBe('Breaking/BaselineTestFailed');
     expect(diagnostic?.message).toContain('The baseline check failed outside the baseline tests');

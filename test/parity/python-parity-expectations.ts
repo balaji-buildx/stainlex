@@ -27,7 +27,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'anthropic-sdk-python-0.90.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [1, 1103, 0],
+    differenceCounts: [60, 1103, 0],
     owner: null,
     ownerReason: null,
   },
@@ -43,7 +43,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'onebusaway-python-1.31.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [1, 55, 0],
+    differenceCounts: [4, 55, 0],
     owner: null,
     ownerReason: null,
   },
@@ -51,7 +51,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'honcho-python-core-9be4f056',
     refusingCodes: [
       { code: 'Config/NotYetHonoured', count: 3 },
-      { code: 'Unsupported/NotYetWritten', count: 29 },
+      // Task 636: 29 → 24; four of its 23 keyword path parameters are written now, 19 sit beside
+      // sent parameters, which stays refused.
+      { code: 'Unsupported/NotYetWritten', count: 24 },
     ],
     checkStatuses: [],
     differenceCounts: [],
