@@ -61,9 +61,17 @@ lines below. The rule is `goFormats` (`packages/targets/go/src/constants/go-form
 | A query field: `query:"tags,omitzero" json:"-"`, sent by the struct's nested format | H build.go:299-309@8dd4897 |
 | v1: a response map, required or nullable; a JSON body field `param.Field[map[string]string]` | L transaction.go:449, authrulev2.go:4657, 6281, transactionmonitoringcase.go:717@008aeaf |
 
+**Written, UNCONFIRMED** (each a composition of pinned rules; *dated 2026-12-05, task 636 fix round 1*):
+- map values of `bool` and `float64` (a plain or `double` number), and on v1 of `int32` and `float`: the surface's
+  pinned scalar rule (formats above) inside the pinned map rule; only `string` and `int64` values are pinned;
+- a required or nullable map on v2: v2's pinned field tags (H build.go:115, 123@8dd4897) on L's required and nullable
+  v1 maps (L transaction.go:449, authrulev2.go:6281@008aeaf); every H map field is optional;
+- object constraints change no Go type: H pins `maxProperties` only (`Tags`); `minProperties` is unpinned.
+
 **Still refused (no pin).** Nullable values (`nullable_map_items`); values with a tagged format, objects or declared
 models (H's `credentials`, a map of inline objects, is refused with inline objects); properties beside
-`additionalProperties`; a v1 map in the query string; a map in a multipart body or a header.
+`additionalProperties`; a list of maps (`[]map[string]T`: no L, O or K field, and v2 lists take no object items); a v1
+map in the query string; a map in a multipart body or a header.
 
 ## Related
 

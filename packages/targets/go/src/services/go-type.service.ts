@@ -164,6 +164,17 @@ export class GoTypeService {
   }
 
   /**
+   * Finds a declared model by its type name.
+   *
+   * @param name - the type name.
+   * @param context - the SDK model.
+   * @returns the model, or `undefined`.
+   */
+  findModel(name: string, context: IGoTypeContext): IModelDefinition | undefined {
+    return context.model.models.find((definition) => definition.name === name);
+  }
+
+  /**
    * Names a declared object model's params form.
    *
    * @param modelName - the model's type name.
@@ -411,11 +422,19 @@ export class GoTypeService {
    * with no declaration of its own: H's `Tags` schema is `Tags map[string]string` in a response, a
    * JSON body and the query string (H:build.go:138, device.go:195, build.go:299@8dd4897) and no
    * `type Tags`; v1 likewise (L:transaction.go:449, transactionmonitoringcase.go:717@008aeaf). Its
-   * values are a primitive the surface writes untagged (`map[string]int64`, H:instance.go:695@8dd4897,
-   * L:authrulev2.go:4657@008aeaf). Its object constraints (`minProperties`, `maxProperties`) change
-   * no Go type, as H's `Tags` (`maxProperties: 50`) shows. Nullable values (`nullable_map_items`),
-   * tagged formats, objects and declared models as values, and properties beside the map have no
-   * pin, so they are refused.
+   * values are a primitive the surface writes untagged: `string` and `int64` values are pinned
+   * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf). Nullable values
+   * (`nullable_map_items`), tagged formats, objects and declared models as values, properties beside
+   * the map, and (v1-type) a list of maps have no pin, so they are refused.
+   *
+   * UNCONFIRMED, each written as a composition of pinned rules (controller rule, task 636 fix round 1):
+   * - values of `bool`, `float64` (a plain or `double` number), and on v1 `int32` and `float`: the
+   *   surface's pinned scalar rule (`goFormats`, the four primitives) inside the pinned map rule;
+   * - a required or nullable map on v2 (`api:"required"`, `api:"nullable"`): v2's pinned field-tag
+   *   rule (H:build.go:115, 123@8dd4897) on L's required and nullable v1 maps (L:transaction.go:449,
+   *   authrulev2.go:6281@008aeaf); every H map field is optional;
+   * - object constraints change no Go type: H pins only `maxProperties` (`Tags`, `maxProperties: 50`,
+   *   hypeman-ebac6953-openapi.yml:102-112); `minProperties` is not pinned.
    *
    * @param type - the field's type.
    * @param surface - the Go surface written.
@@ -423,11 +442,11 @@ export class GoTypeService {
    */
   toMapType(type: TypeReference, surface: GoSurface): string | null {
     const values = this.findMapValues(type);
-    const valueType =
-      values === null || values.isNullable ? null : this.toFormattedType(values, surface);
-    return valueType === null || this.toFormatTag(values ?? type) !== ''
-      ? null
-      : `map[string]${valueType}`;
+    if (values === null || values.isNullable || this.toFormatTag(values) !== '') {
+      return null;
+    }
+    const valueType = this.toFormattedType(values, surface);
+    return valueType === null ? null : `map[string]${valueType}`;
   }
 
   /** A map's value type: an object's `additionalProperties` when it has nothing else, else `null`. */

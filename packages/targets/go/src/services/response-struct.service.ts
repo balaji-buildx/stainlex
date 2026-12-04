@@ -2,7 +2,6 @@ import {
   type IEnumTypeReference,
   type IModelDefinition,
   type IPropertyModel,
-  type IUnionTypeReference,
   ModelWireUse,
   type TypeReference,
   TypeReferenceKind,
@@ -12,7 +11,6 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
-import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
@@ -21,12 +19,6 @@ import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 import type { UnionService } from './union.service.js';
-
-/** What a field typed by a `shared/constant` type starts with. */
-const constantPrefix = 'constant.';
-
-/** What a field typed by a `time` type starts with (`time.Time`, H:build.go:115@8dd4897). */
-const timePrefix = 'time.';
 
 /** The fields a response struct's `JSON` metadata adds to one per field (H:ingress.go:95-104@8dd4897). */
 const metadataExtraNames: readonly string[] = ['ExtraFields', 'raw'];
@@ -250,68 +242,6 @@ export class ResponseStructService {
       typeName,
       ...(this.goTypeService.toEnumConstantNames(type, typeName, context) ?? []),
     ].map((name) => ({ scope: goRootPackageScope, name, source }));
-  }
-
-  /**
-   * Whether a declared model's declarations use the `shared/constant` package: a constant field of
-   * its response struct, or of a union it writes, its own or inline.
-   *
-   * @param definition - a declared model v2 writes.
-   * @param context - the SDK model and its naming.
-   * @returns whether the file must import the package.
-   */
-  usesConstantPackage(definition: IModelDefinition, context: IGoTypeContext): boolean {
-    return this.hasFieldOfPackage(definition, context, constantPrefix);
-  }
-
-  /**
-   * Whether a declared model's declarations use the `time` package: a `time.Time` field of its
-   * response struct, or of a union it writes (task 636).
-   *
-   * @param definition - a declared model v2 writes.
-   * @param context - the SDK model and its naming.
-   * @returns whether the file must import the package.
-   */
-  usesTimePackage(definition: IModelDefinition, context: IGoTypeContext): boolean {
-    return this.hasFieldOfPackage(definition, context, timePrefix);
-  }
-
-  /** Whether a model's response struct, or a union it writes, has a field typed from a package. */
-  private hasFieldOfPackage(
-    definition: IModelDefinition,
-    context: IGoTypeContext,
-    typePrefix: string,
-  ): boolean {
-    const kind = this.responseTypeService.toModelKind(definition, context);
-    const type = definition.nonObjectType;
-    if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
-      return this.hasUnionFieldOfPackage(type, context, typePrefix);
-    }
-    return (
-      kind === GoModelKind.object &&
-      definition.wireUse !== ModelWireUse.request &&
-      listResponseProperties(definition.properties).some(
-        (property) =>
-          this.responseTypeService
-            .toResponseFieldType(property, definition.name, context)
-            ?.startsWith(typePrefix) === true ||
-          (property.type.kind === TypeReferenceKind.union &&
-            this.hasUnionFieldOfPackage(property.type, context, typePrefix)),
-      )
-    );
-  }
-
-  /** Whether a written union declares a field typed from a package. */
-  private hasUnionFieldOfPackage(
-    type: IUnionTypeReference,
-    context: IGoTypeContext,
-    typePrefix: string,
-  ): boolean {
-    return (
-      this.responseTypeService
-        .listUnionFields(type, context)
-        ?.some(({ goType }) => goType.startsWith(typePrefix)) === true
-    );
   }
 
   /** `ToParam`: the raw JSON passed through `param.Override` (H:ingress.go:139-146@8dd4897). */

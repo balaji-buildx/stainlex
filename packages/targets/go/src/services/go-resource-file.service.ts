@@ -1,6 +1,7 @@
 import {
   type IModelDefinition,
   type IResourceModel,
+  type IUnionTypeReference,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -14,6 +15,12 @@ import {
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoResourceFileParts } from '../interfaces/i-go-resource-file-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+
+/** What a field typed by a `shared/constant` type starts with (A:message.go:5342@80df704). */
+const constantPrefix = 'constant.';
+
+/** What a field typed by a `time` type starts with (`time.Time`, H:build.go:115@8dd4897). */
+const timePrefix = 'time.';
 
 /**
  * A reference to the `shared` package in declarations: `shared.` before a type name, outside a
@@ -97,19 +104,17 @@ export class GoResourceFileService {
    * @returns the import paths, unsorted and without repeats.
    */
   listModelFileImports(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
-    const { paramStructService, responseStructService } = this.parts;
+    const { paramStructService } = this.parts;
     const paramForms = models
       .filter((definition) => this.isParamForm(definition, context))
       .map((definition) => paramStructService.buildParamForm(definition, context));
     return [
       ...new Set([
         ...models.flatMap((definition) => this.listModelImports(definition, context)),
-        ...(models.some((definition) =>
-          responseStructService.usesConstantPackage(definition, context),
-        )
+        ...(models.some((definition) => this.usesFieldPackage(definition, context, constantPrefix))
           ? [`${context.modulePath}/shared/constant`]
           : []),
-        ...(models.some((definition) => responseStructService.usesTimePackage(definition, context))
+        ...(models.some((definition) => this.usesFieldPackage(definition, context, timePrefix))
           ? ['time']
           : []),
         ...paramForms.flatMap((struct) =>
@@ -117,6 +122,49 @@ export class GoResourceFileService {
         ),
       ]),
     ];
+  }
+
+  /**
+   * Whether a declared model's declarations use a package: a field of its response struct, or of a
+   * union it writes, its own or inline, whose Go type starts with the package's prefix
+   * (`constant.Text`, A:message.go:5342@80df704; `time.Time`, H:build.go:115@8dd4897).
+   */
+  private usesFieldPackage(
+    definition: IModelDefinition,
+    context: IGoSdkContext,
+    typePrefix: string,
+  ): boolean {
+    const { responseTypeService } = this.parts;
+    const kind = responseTypeService.toModelKind(definition, context);
+    const type = definition.nonObjectType;
+    if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
+      return this.hasUnionFieldOfPackage(type, context, typePrefix);
+    }
+    return (
+      kind === GoModelKind.object &&
+      definition.wireUse !== ModelWireUse.request &&
+      listResponseProperties(definition.properties).some(
+        (property) =>
+          responseTypeService
+            .toResponseFieldType(property, definition.name, context)
+            ?.startsWith(typePrefix) === true ||
+          (property.type.kind === TypeReferenceKind.union &&
+            this.hasUnionFieldOfPackage(property.type, context, typePrefix)),
+      )
+    );
+  }
+
+  /** Whether a written union declares a field whose Go type starts with a package's prefix. */
+  private hasUnionFieldOfPackage(
+    type: IUnionTypeReference,
+    context: IGoSdkContext,
+    typePrefix: string,
+  ): boolean {
+    return (
+      this.parts.responseTypeService
+        .listUnionFields(type, context)
+        ?.some(({ goType }) => goType.startsWith(typePrefix)) === true
+    );
   }
 
   /** The models declared in the resource, in model order. */

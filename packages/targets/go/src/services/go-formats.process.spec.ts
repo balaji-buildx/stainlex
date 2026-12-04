@@ -125,6 +125,10 @@ func TestFormats(t *testing.T) {
 	if err != nil || string(encoded) != \`{"data":"aGk=","reclaim_bytes":5,"cpus":2}\` {
 		t.Fatalf("params %s %v", encoded, err)
 	}
+	query, err := diskco.DiskListParams{Lat: 1.5, Time: diskco.Int(9)}.URLQuery()
+	if err != nil || query.Encode() != "lat=1.5&time=9" {
+		t.Fatalf("query %s %v", query.Encode(), err)
+	}
 }
 `;
 
@@ -152,6 +156,10 @@ func TestFormats(t *testing.T) {
 	query := diskco.DiskListParams{Lat: diskco.F(1.5), Lon: diskco.F(2.25), Time: diskco.F(int64(9)), Day: diskco.F(day), Since: diskco.F(day)}
 	if encoded := query.URLQuery().Encode(); encoded != "day=2026-01-02&lat=1.5&lon=2.25&since=2026-01-02T00%3A00%3A00Z&time=9" {
 		t.Fatalf("query %s", encoded)
+	}
+	body, err := json.Marshal(diskco.DiskNewParams{ReclaimBytes: diskco.F(int64(5)), Born: diskco.F(day)})
+	if err != nil || string(body) != \`{"born":"2026-01-02","reclaim_bytes":5}\` {
+		t.Fatalf("body %s %v", body, err)
 	}
 }
 `;
@@ -348,8 +356,20 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         .replace('        headway: { type: integer, format: int32 }\n', '')
         .replace('data, headway]', 'data]');
       const model = await buildModel(
-        v2Spec.replace(/ {4}get:\n[\s\S]*?(?=components:)/, ''),
-        buildFormatsConfig('      create: post /disks\n', true),
+        v2Spec
+          .replace(
+            '        - { name: lon, in: query, schema: { type: number, format: float } }\n',
+            '',
+          )
+          .replace(
+            '        - { name: day, in: query, schema: { type: string, format: date } }\n',
+            '',
+          )
+          .replace(
+            '        - { name: since, in: query, schema: { type: string, format: date-time } }\n',
+            '',
+          ),
+        buildFormatsConfig('      create: post /disks\n      list: get /disks\n', true),
       );
 
       expect(goWriter.inspect(model).shapes).toEqual([]);
@@ -363,6 +383,8 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         /Data +string +`json:"data" api:"required" format:"byte"`/,
         /ReclaimBytes +int64 +`json:"reclaim_bytes" api:"required"`/,
         /Cpus +param\.Opt\[int64\] +`json:"cpus,omitzero"`/,
+        /Lat +float64 +`query:"lat" api:"required" json:"-"`/,
+        /Time +param\.Opt\[int64\] +`query:"time,omitzero" json:"-"`/,
       ]) {
         expect(source).toMatch(field);
       }
@@ -391,15 +413,19 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
   });
 
   it(
-    'GO2: writes int64, int32, double and float untagged and date, date-time tagged on v1, in a response and the query',
+    'GO2: writes int64, int32, double and float untagged and date, date-time tagged on v1, in a response, a JSON body and the query',
     { timeout: goColdBuildTimeoutMs },
     async () => {
       const model = await buildModel(
         formatsSpec
-          .replace(/ {4}post:\n[\s\S]*?(?= {4}get:)/, '')
+          .replace(
+            '                data: { type: string, format: byte }\n',
+            '                born: { type: string, format: date }\n',
+          )
+          .replace('required: [reclaim_bytes, data]', 'required: [reclaim_bytes, born]')
           .replace('        data: { type: string, format: byte }\n', '')
           .replace('created_at, data, headway', 'created_at, headway'),
-        buildFormatsConfig('      list: get /disks\n', false),
+        buildFormatsConfig('      create: post /disks\n      list: get /disks\n', false),
       );
 
       expect(goWriter.inspect(model).shapes).toEqual([]);
@@ -411,6 +437,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         /Lon +param\.Field\[float64\] +`query:"lon"`/,
         /Time +param\.Field\[int64\] +`query:"time"`/,
         /Day +param\.Field\[time\.Time\] +`query:"day" format:"date"`/,
+        /Born +param\.Field\[time\.Time\] +`json:"born" api:"required" format:"date"`/,
       ]) {
         expect(source).toMatch(field);
       }
@@ -460,7 +487,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
     },
   );
 
-  it('GH1: refuses the maps no pin shows: nullable, formatted or object values, properties beside them, a v1 query map', async () => {
+  it('GH1: refuses the maps no pin shows: nullable, formatted or object values, properties beside them, a list of maps, a v1 query map', async () => {
     const refusedSpec = mapsSpec.replace(
       '        labels: { type: object, nullable: true, additionalProperties: { type: string } }\n',
       [
@@ -469,6 +496,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         '        stamps: { type: object, additionalProperties: { type: string, format: date-time } }',
         '        policies: { type: object, additionalProperties: { type: object, properties: { source: { type: string } } } }',
         '        mixed: { type: object, properties: { name: { type: string } }, additionalProperties: { type: string } }',
+        '        listed: { type: array, items: { type: object, additionalProperties: { type: string } } }',
         '',
       ].join('\n'),
     );
@@ -482,6 +510,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
       'model Pool: property stamps',
       'model Pool: property policies',
       'model Pool: property mixed',
+      'model Pool: property listed',
     ]);
     expect(await describeShapes(false)).toEqual([
       'method pools.list: query parameter tags',
@@ -489,6 +518,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
       'model Pool: property stamps',
       'model Pool: property policies',
       'model Pool: property mixed',
+      'model Pool: property listed',
     ]);
   });
 });

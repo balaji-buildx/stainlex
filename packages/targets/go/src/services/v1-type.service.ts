@@ -488,7 +488,11 @@ export class V1TypeService {
     context: IGoTypeContext,
   ): string | null {
     if (type.kind === TypeReferenceKind.array) {
-      const hasPlainItems = !type.items.isNullable && !this.goTypeService.hasFormat(type.items);
+      const { items } = type;
+      const hasPlainItems =
+        !items.isNullable &&
+        !this.goTypeService.hasFormat(items) &&
+        items.kind !== TypeReferenceKind.object;
       const itemType = hasPlainItems ? this.toElementType(type.items, isParams, context) : null;
       return itemType === null || type.items.kind === TypeReferenceKind.array
         ? null
