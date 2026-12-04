@@ -13,6 +13,7 @@ import type { PaginationSchemeService } from '../services/pagination-scheme.serv
 import type { ParamStructService } from '../services/param-struct.service.js';
 import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
+import type { V1PaginationSchemeService } from '../services/v1-pagination-scheme.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
 /**
@@ -41,6 +42,8 @@ export interface IGoSharedServices {
   unionService: UnionService;
   /** Decides which schemes and paged methods are written. */
   paginationSchemeService: PaginationSchemeService;
+  /** Decides which schemes and paged methods v1 writes (task 464-P). */
+  v1PaginationSchemeService: V1PaginationSchemeService;
   /** Writes and refuses the streaming methods. */
   goStreamingMethodService: GoStreamingMethodService;
   /** Writes `packages/pagination/pagination.go`. */

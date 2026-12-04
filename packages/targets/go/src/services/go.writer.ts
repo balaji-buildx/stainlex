@@ -86,7 +86,9 @@ export class GoWriter implements ITargetWriter {
     const isV2 = sdk.namingContext.surface === GoSurface.v2;
     const sharedAliases = isV2 ? sharedFileService.listAliasDeclarations(sdk) : [];
     const sharedFile = isV2 ? sharedFileService.buildFile(sdk) : null;
-    const paginationFile = this.parts.paginationFileService.buildFile(sdk);
+    const paginationFile = isV2
+      ? this.parts.paginationFileService.buildFile(sdk)
+      : this.parts.v1PaginationFileService.buildFile(sdk);
     const typeFiles =
       sdk.namingContext.surface === GoSurface.v1
         ? this.parts.v1ResourceFileService.listFiles(sdk)

@@ -1,0 +1,442 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v1 pagination (M5 task 464-P) > writes the three v1 page forms and their paged methods as snapshotted, and each auto-pager walks its pages in Go > card.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package lisco
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/lisco-go/internal/apijson"
+	"example.invalid/lisco-go/internal/apiquery"
+	"example.invalid/lisco-go/internal/param"
+	"example.invalid/lisco-go/internal/requestconfig"
+	"example.invalid/lisco-go/option"
+	"example.invalid/lisco-go/packages/pagination"
+)
+
+// CardService contains methods and other services that help with interacting with
+// the lisco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewCardService] method instead.
+type CardService struct {
+	Options []option.RequestOption
+}
+
+// NewCardService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewCardService(opts ...option.RequestOption) (r *CardService) {
+	r = &CardService{}
+	r.Options = opts
+	return
+}
+
+func (r *CardService) List(ctx context.Context, query CardListParams, opts ...option.RequestOption) (res *pagination.CursorPage[Card], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	path := "v1/cards"
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodGet, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *CardService) ListAutoPaging(ctx context.Context, query CardListParams, opts ...option.RequestOption) *pagination.CursorPageAutoPager[Card] {
+	return pagination.NewCursorPageAutoPager(r.List(ctx, query, opts...))
+}
+
+type Card struct {
+	ID   string   \`json:"id" api:"required"\`
+	JSON cardJSON \`json:"-"\`
+}
+
+// cardJSON contains the JSON metadata for the struct [Card]
+type cardJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Card) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r cardJSON) RawJSON() string {
+	return r.raw
+}
+
+type CardListParams struct {
+	Limit         param.Field[int64]  \`query:"limit"\`
+	StartingAfter param.Field[string] \`query:"starting_after"\`
+}
+
+// URLQuery serializes [CardListParams]'s query parameters as \`url.Values\`.
+func (r CardListParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`v1 pagination (M5 task 464-P) > writes the three v1 page forms and their paged methods as snapshotted, and each auto-pager walks its pages in Go > pagination.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"net/http"
+	"reflect"
+
+	"example.invalid/lisco-go/internal/apijson"
+	"example.invalid/lisco-go/internal/requestconfig"
+	"example.invalid/lisco-go/option"
+)
+
+type CursorPage[T any] struct {
+	Data    []T            \`json:"data"\`
+	HasMore bool           \`json:"has_more" api:"required"\`
+	JSON    cursorPageJSON \`json:"-"\`
+	cfg     *requestconfig.RequestConfig
+	res     *http.Response
+}
+
+// cursorPageJSON contains the JSON metadata for the struct [CursorPage[T]]
+type cursorPageJSON struct {
+	Data        apijson.Field
+	HasMore     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *CursorPage[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r cursorPageJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *CursorPage[T]) GetNextPage() (res *CursorPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+
+	if !r.JSON.HasMore.IsMissing() && r.HasMore == false {
+		return nil, nil
+	}
+	items := r.Data
+	if items == nil || len(items) == 0 {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(r.cfg.Context)
+	value := reflect.ValueOf(items[len(items)-1])
+	field := value.FieldByName("ID")
+	err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
+	if err != nil {
+		return nil, err
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *CursorPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &CursorPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type CursorPageAutoPager[T any] struct {
+	page *CursorPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewCursorPageAutoPager[T any](page *CursorPage[T], err error) *CursorPageAutoPager[T] {
+	return &CursorPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *CursorPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *CursorPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *CursorPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *CursorPageAutoPager[T]) Index() int {
+	return r.run
+}
+
+type SlackChannelsCursor[T any] struct {
+	NextCursor string                  \`json:"next_cursor"\`
+	Channels   []T                     \`json:"channels"\`
+	JSON       slackChannelsCursorJSON \`json:"-"\`
+	cfg        *requestconfig.RequestConfig
+	res        *http.Response
+}
+
+// slackChannelsCursorJSON contains the JSON metadata for the struct
+// [SlackChannelsCursor[T]]
+type slackChannelsCursorJSON struct {
+	NextCursor  apijson.Field
+	Channels    apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *SlackChannelsCursor[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r slackChannelsCursorJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *SlackChannelsCursor[T]) GetNextPage() (res *SlackChannelsCursor[T], err error) {
+	next := r.NextCursor
+	if len(next) == 0 {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(r.cfg.Context)
+	err = cfg.Apply(option.WithQuery("cursor", next))
+	if err != nil {
+		return nil, err
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *SlackChannelsCursor[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &SlackChannelsCursor[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type SlackChannelsCursorAutoPager[T any] struct {
+	page *SlackChannelsCursor[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewSlackChannelsCursorAutoPager[T any](page *SlackChannelsCursor[T], err error) *SlackChannelsCursorAutoPager[T] {
+	return &SlackChannelsCursorAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *SlackChannelsCursorAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Channels) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Channels) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Channels) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Channels[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *SlackChannelsCursorAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *SlackChannelsCursorAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *SlackChannelsCursorAutoPager[T]) Index() int {
+	return r.run
+}
+
+type EntriesCursorPageInfo struct {
+	After string                    \`json:"after"\`
+	JSON  entriesCursorPageInfoJSON \`json:"-"\`
+}
+
+// entriesCursorPageInfoJSON contains the JSON metadata for the struct
+// [EntriesCursorPageInfo]
+type entriesCursorPageInfoJSON struct {
+	After       apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *EntriesCursorPageInfo) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r entriesCursorPageInfoJSON) RawJSON() string {
+	return r.raw
+}
+
+type EntriesCursor[T any] struct {
+	Entries  []T                   \`json:"entries"\`
+	PageInfo EntriesCursorPageInfo \`json:"page_info"\`
+	JSON     entriesCursorJSON     \`json:"-"\`
+	cfg      *requestconfig.RequestConfig
+	res      *http.Response
+}
+
+// entriesCursorJSON contains the JSON metadata for the struct [EntriesCursor[T]]
+type entriesCursorJSON struct {
+	Entries     apijson.Field
+	PageInfo    apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *EntriesCursor[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r entriesCursorJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *EntriesCursor[T]) GetNextPage() (res *EntriesCursor[T], err error) {
+	next := r.PageInfo.After
+	if len(next) == 0 {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(r.cfg.Context)
+	err = cfg.Apply(option.WithQuery("after", next))
+	if err != nil {
+		return nil, err
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *EntriesCursor[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &EntriesCursor[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type EntriesCursorAutoPager[T any] struct {
+	page *EntriesCursor[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewEntriesCursorAutoPager[T any](page *EntriesCursor[T], err error) *EntriesCursorAutoPager[T] {
+	return &EntriesCursorAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *EntriesCursorAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Entries) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Entries) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Entries) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Entries[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *EntriesCursorAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *EntriesCursorAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *EntriesCursorAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;

@@ -39,6 +39,8 @@ import { NameCollisionService } from './services/name-collision.service.js';
 import { ParamHeaderService } from './services/param-header.service.js';
 import { SharedFileService } from './services/shared-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
+import { V1PaginationFileService } from './services/v1-pagination-file.service.js';
+import { V1PaginationSchemeService } from './services/v1-pagination-scheme.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { ParamStructService } from './services/param-struct.service.js';
 import { ParamTypeService } from './services/param-type.service.js';
@@ -118,6 +120,7 @@ function createUnwritableShapeFinder(
     responseTypeService,
     paramTypeService,
     paginationSchemeService: shared.paginationSchemeService,
+    v1PaginationSchemeService: shared.v1PaginationSchemeService,
     goStreamingMethodService: shared.goStreamingMethodService,
     goNamingService,
     goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
@@ -149,6 +152,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const goSourceRenderer = new GoSourceRenderer(goSourceService);
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
+  const v1TypeService = new V1TypeService(goNamingService, goTypeService);
   const paginationSchemeService = new PaginationSchemeService(
     goNamingService,
     goTypeService,
@@ -188,7 +192,8 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     goTypeService,
     goSourceService,
     goSourceRenderer,
-    v1TypeService: new V1TypeService(goNamingService, goTypeService),
+    v1TypeService,
+    v1PaginationSchemeService: new V1PaginationSchemeService(goNamingService, v1TypeService),
     responseTypeService,
     paramTypeService,
     paginationSchemeService,
@@ -272,7 +277,10 @@ function createSharedFileServices(
  */
 function createResourceFileServices(
   shared: IGoSharedServices,
-): Pick<IGoWriterParts, 'goResourceFileService' | 'v1ResourceFileService'> {
+): Pick<
+  IGoWriterParts,
+  'goResourceFileService' | 'v1ResourceFileService' | 'v1PaginationFileService'
+> {
   const {
     goNamingService,
     goSourceService,
@@ -284,6 +292,7 @@ function createResourceFileServices(
     responseStructService,
     paginationSchemeService,
     goStreamingMethodService,
+    v1PaginationSchemeService,
   } = shared;
   const goServiceRenderer = new GoServiceRenderer({
     goNamingService,
@@ -294,6 +303,12 @@ function createResourceFileServices(
     goStreamingMethodService,
   });
   const v1UnionService = new V1UnionService(goSourceService);
+  const v1StructService = new V1StructService(
+    v1TypeService,
+    v1UnionService,
+    goSourceRenderer,
+    goSourceService,
+  );
   return {
     goResourceFileService: new GoResourceFileService({
       goNamingService,
@@ -308,15 +323,16 @@ function createResourceFileServices(
       goNamingService,
       v1TypeService,
       goServiceRenderer,
-      v1StructService: new V1StructService(
-        v1TypeService,
-        v1UnionService,
-        goSourceRenderer,
-        goSourceService,
-      ),
+      v1StructService,
       v1UnionService,
       goSourceService,
     }),
+    v1PaginationFileService: new V1PaginationFileService(
+      v1PaginationSchemeService,
+      v1StructService,
+      goSourceRenderer,
+      goSourceService,
+    ),
   };
 }
 

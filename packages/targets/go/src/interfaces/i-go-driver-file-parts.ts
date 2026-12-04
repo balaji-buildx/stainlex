@@ -3,6 +3,7 @@ import type { GoStreamingMethodService } from '../services/go-streaming-method.s
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
+import type { V1PaginationSchemeService } from '../services/v1-pagination-scheme.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
 /**
@@ -18,6 +19,8 @@ export interface IGoDriverFileParts {
   v1TypeService: V1TypeService;
   /** Names a paginated method's auto-paging twin and resolves its page. */
   paginationSchemeService: PaginationSchemeService;
+  /** Decides which schemes and paged methods v1 writes (task 464-P). */
+  v1PaginationSchemeService: V1PaginationSchemeService;
   /** Names a streaming method and its event type. */
   goStreamingMethodService: GoStreamingMethodService;
   /** Selects the surface the SDK is written on. */
