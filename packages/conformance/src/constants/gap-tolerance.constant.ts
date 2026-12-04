@@ -5,8 +5,8 @@
  * A `backoff` gap must fall in `[backoffJitterFloor·baseMs − gapToleranceBelowMs, baseMs +
  * gapToleranceAboveMs]`, and a `directed` gap in `[baseMs − gapToleranceBelowMs, baseMs +
  * gapToleranceAboveMs]`. Gaps are measured from the server's monotonic stamps, never slept against:
- * from its answer to the earlier request to the later request's arrival, whose upper-edge check
- * allows for how late the server's event loop stamped it (`IRecordedRequest.earliestReceivedAtMs`).
+ * from its answer to the earlier request to the later request's arrival stamp. A gap passes only
+ * inside this exact band.
  */
 export const gapToleranceBelowMs = 25;
 
@@ -25,3 +25,16 @@ export const responseSettleTimeoutMs = 5000;
 
 /** The lowest fraction of `baseMs` a jittered backoff may wait (D68). */
 export const backoffJitterFloor = 0.75;
+
+/**
+ * How many times a scenario is re-run when a gap fails its band in a way an event-loop stall may
+ * explain (`RequestLogComparisonService.isStallInconclusive`).
+ *
+ * @remarks
+ * The runner's loop, which hosts every scripted server, can be blocked by a driver spawn (consistent
+ * with the stalls measured beside each `uv_spawn`) or a `spawnSync('taskkill')`, so a retry that
+ * arrives meanwhile is stamped late. Such a gap is never passed: the scenario is run again, and only an
+ * attempt measured inside the exact band passes. When every attempt is stall-affected, the scenario
+ * fails as inconclusive. Stainlex's own test rule, not Stainless behaviour.
+ */
+export const stallRerunLimit = 2;

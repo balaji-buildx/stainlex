@@ -30,10 +30,11 @@ import { repositoryRoot } from './e2e-support.js';
  *   - the 3 client behaviours no pin shows (D105).
  * - **`divergence` (14):** each is pinned in its scenario file.
  * - **`notApplicable` (4):** the browser-only scenarios.
- * - `retries/f20-acceptance-2` failed under full-run load when a synchronous driver spawn blocked
- *   the runner's event loop and the scripted server stamped a retry late. Gaps now run from the
- *   server's answer and credit only that run's measured stamp lateness (F12 note of 2026-12-04);
- *   the band is not widened (ruling 6 on task 463).
+ * - `retries/f20-acceptance-2` failed under full-run load, consistent with a driver spawn blocking
+ *   the runner's event loop while a retry arrived. Gaps now run from the server's answer and pass
+ *   only inside the exact band; a gap a measured stall may explain re-runs the scenario, up to 2
+ *   times, and otherwise fails as inconclusive (F12 note of 2026-12-04). The band is not widened
+ *   (ruling 6 on task 463).
  */
 
 /** How long the conformance run may take: about thirty Go fixtures each build an SDK and a driver. */

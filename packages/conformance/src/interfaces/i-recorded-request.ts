@@ -25,13 +25,15 @@ export interface IRecordedRequest extends IRecordedBody {
    * The earliest the head can have arrived, in milliseconds on the same clock: the server's
    * event-loop turn before the one that stamped {@link receivedAtMs}. A head that arrives while the
    * loop is blocked or starved of CPU is stamped only when the loop runs again, so the arrival lies
-   * in `[earliestReceivedAtMs, receivedAtMs]`; on an idle loop the two are a tick or two apart.
+   * in `[earliestReceivedAtMs, receivedAtMs]`; on an idle loop the two are up to two ticks apart. Only
+   * a detector of a stall: a gap is never measured from it.
    */
   earliestReceivedAtMs: number;
   /**
-   * The server's monotonic stamp, in milliseconds, taken just before a `respond` or `delayHeaders`
-   * answer is written, in the same synchronous step as the write, so the client cannot have any of
-   * the answer before it. `null` for every other action, and until the answer is written.
+   * The server's monotonic stamp, in milliseconds, taken in the same synchronous step as the answer's
+   * first write or the connection's reset or end, so the client cannot have any of the answer before
+   * it: when the answer starts for `respond`, `binary`, `chunks`, `resetSocket` and `refuse`, and when
+   * the timer writes for `delayHeaders`. `null` for `hang` and `webSocket`, and until then.
    */
   respondedAtMs: number | null;
   /** Which connection carried it: 0 for the server's first connection, counting up. */

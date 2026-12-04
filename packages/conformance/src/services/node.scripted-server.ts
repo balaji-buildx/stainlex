@@ -23,6 +23,13 @@ import type { ScriptedResponseWriterService } from './scripted-response-writer.s
 import type { ScriptedServerSessionService } from './scripted-server-session.service.js';
 import type { ScriptedWebSocketService } from './scripted-web-socket.service.js';
 
+/** The actions not stamped when `answer` starts: `delayHeaders` stamps at its write, the rest never answer. */
+const unstampedAnswerActions: ReadonlySet<ScriptedAction> = new Set([
+  ScriptedAction.delayHeaders,
+  ScriptedAction.hang,
+  ScriptedAction.webSocket,
+]);
+
 /** What a request with no scripted response left is answered with. */
 const unmatchedResponse: IScriptedResponse = {
   action: ScriptedAction.respond,
@@ -80,10 +87,16 @@ export class NodeScriptedServer implements IScriptedServer {
       session.connectionIndexBySocket.set(socket, session.connectionCount);
       session.connectionCount += 1;
     });
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(0, scriptedServerHost, resolve);
-    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, scriptedServerHost, resolve);
+      });
+    } catch (error) {
+      // No handle is returned, so `stop` never runs: close the session's ticker and timers here.
+      this.scriptedServerSessionService.closeSession(session);
+      throw error;
+    }
     // A server listening on a TCP host always reports an `AddressInfo`, never a pipe name or null.
     const { port } = server.address() as AddressInfo;
     let stopping: Promise<void> | undefined;
@@ -253,6 +266,11 @@ export class NodeScriptedServer implements IScriptedServer {
     response: ServerResponse,
     scriptedResponse: IScriptedResponse,
   ): void {
+    // Every action that answers at once is stamped here, in the same synchronous step as its first
+    // write or its reset; `delayHeaders` is stamped when its timer writes, `hang` and `webSocket` never.
+    if (!unstampedAnswerActions.has(scriptedResponse.action)) {
+      this.scriptedServerSessionService.stampResponse(session, slot);
+    }
     const actions: Record<ScriptedAction, () => void> = {
       [ScriptedAction.hang]: () => undefined,
       // Sends an RST, so the client sees ECONNRESET.
@@ -269,7 +287,6 @@ export class NodeScriptedServer implements IScriptedServer {
         void this.scriptedResponseWriterService.writeBinary(response, scriptedResponse);
       },
       [ScriptedAction.respond]: () => {
-        this.scriptedServerSessionService.stampResponse(session, slot);
         this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
       },
       // Never reached: `handleRequest` answers a plain request that draws `webSocket` as unmatched.

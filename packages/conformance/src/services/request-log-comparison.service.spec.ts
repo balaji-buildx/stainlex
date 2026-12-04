@@ -1,57 +1,24 @@
-import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
-import { createConformanceModule } from '../conformance.module.js';
 import { hashByteCycle } from '../constants/byte-cycle.constant.js';
 import { ErrorKind } from '../enums/error-kind.enum.js';
-import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
 import type { IDriverCallOutcome } from '../interfaces/i-driver-call-outcome.js';
 import type { IDriverError } from '../interfaces/i-driver-error.js';
-import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IExpectedBody } from '../interfaces/i-expected-body.js';
 import type { IExpectedRequest } from '../interfaces/i-expected-request.js';
 import type { IRecordedPart } from '../interfaces/i-recorded-part.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
-import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
 import type { IValueMatcher } from '../interfaces/i-value-matcher.js';
-
-const { requestLogComparisonService } = createConformanceModule(
-  createSourcePositionsModule().yamlSourceService,
-  // This spec runs no driver; a scenario run would reject.
-  { run: () => Promise.reject(new Error('this spec runs no driver')) },
-);
-
-/**
- * Builds a recorded request: a matched `GET /a` with no query, body or headers, stamped at 0 ms.
- *
- * @param overrides - the fields that differ.
- * @returns the recorded request.
- */
-function recordedRequest(overrides: Partial<IRecordedRequest> = {}): IRecordedRequest {
-  return {
-    method: 'GET',
-    path: '/a',
-    rawQuery: '',
-    body: '',
-    headers: {},
-    receivedAtMs: 0,
-    earliestReceivedAtMs: 0,
-    respondedAtMs: 0,
-    connectionIndex: 0,
-    isUnmatched: false,
-    responseEnd: null,
-    chunksWritten: 0,
-    webSocketMessages: null,
-    closeCode: null,
-    bodySize: 0,
-    bodySha256: '',
-    parts: null,
-    ...overrides,
-  };
-}
+import {
+  driverReport,
+  expectation,
+  expectedRequest,
+  recordedRequest,
+  requestLogComparisonService,
+} from './request-log-comparison.spec-support.js';
 
 /**
  * Builds a recorded file part named `file`: 1000 bytes of the byte cycle, `report.pdf`, `application/pdf`.
@@ -67,43 +34,6 @@ function recordedPart(overrides: Partial<IRecordedPart> = {}): IRecordedPart {
     size: 1000,
     sha256: hashByteCycle(1000),
     text: null,
-    ...overrides,
-  };
-}
-
-/**
- * Builds an expected request matching {@link recordedRequest}'s defaults.
- *
- * @param overrides - the fields that differ.
- * @returns the expected request.
- */
-function expectedRequest(overrides: Partial<IExpectedRequest> = {}): IExpectedRequest {
-  return { method: 'GET', path: '/a', ...overrides };
-}
-
-/**
- * Builds an expectation with no requests and no outcomes.
- *
- * @param overrides - the fields that differ.
- * @returns the expectation.
- */
-function expectation(overrides: Partial<IScenarioExpectation> = {}): IScenarioExpectation {
-  return { requests: [], outcomes: [], ...overrides };
-}
-
-/**
- * Builds a clean driver report: no outcomes, origins, faults or log lines.
- *
- * @param overrides - the fields that differ.
- * @returns the report.
- */
-function driverReport(overrides: Partial<IDriverReport> = {}): IDriverReport {
-  return {
-    outcomes: [],
-    requestedOrigins: [],
-    refusedOrigins: [],
-    faults: [],
-    logs: [],
     ...overrides,
   };
 }
@@ -557,121 +487,6 @@ describe('RequestLogComparisonService', () => {
         'expected request 1 (GET /a) matched no recorded request one to one',
       ]);
     });
-  });
-});
-
-describe('RequestLogComparisonService gaps', () => {
-  /**
-   * Compares one gap from an answer at 1000 ms to an arrival `measuredMs` later, stamped up to
-   * `stampLatenessMs` late.
-   */
-  function compareGap(
-    kind: GapKind,
-    baseMs: number,
-    measuredMs: number,
-    stampLatenessMs = 0,
-  ): string[] {
-    const receivedAtMs = 1000 + measuredMs;
-    const recorded = [
-      recordedRequest({ receivedAtMs: 900, earliestReceivedAtMs: 900, respondedAtMs: 1000 }),
-      recordedRequest({ receivedAtMs, earliestReceivedAtMs: receivedAtMs - stampLatenessMs }),
-    ];
-    return requestLogComparisonService.compare(
-      expectation({
-        requests: [expectedRequest(), expectedRequest()],
-        gaps: [{ from: 0, to: 1, kind, baseMs }],
-      }),
-      recorded,
-      driverReport(),
-    );
-  }
-
-  /** The failure for a gap outside its band. */
-  function gapFailure(
-    kind: GapKind,
-    baseMs: number,
-    measuredMs: number,
-    stampLatenessMs = 0,
-  ): string {
-    const lowerMs = (kind === GapKind.backoff ? 0.75 : 1) * baseMs - 25;
-    const upperMs = baseMs + 250;
-    return `gap 0 (request 0 to 1, ${kind} ${baseMs} ms): expected ${lowerMs} to ${upperMs} ms, got ${measuredMs} ms (arrival stamped up to ${stampLatenessMs} ms late)`;
-  }
-
-  it.each<[GapKind, number, number, boolean]>([
-    [GapKind.backoff, 500, 350, true],
-    [GapKind.backoff, 500, 750, true],
-    [GapKind.backoff, 500, 349, false],
-    [GapKind.backoff, 500, 751, false],
-    [GapKind.directed, 1000, 975, true],
-    [GapKind.directed, 1000, 1250, true],
-    [GapKind.directed, 1000, 974, false],
-    [GapKind.directed, 1000, 1251, false],
-  ])('%s %i: a gap of %i ms passes is %s', (kind, baseMs, measuredMs, isPassed) => {
-    expect(compareGap(kind, baseMs, measuredMs)).toEqual(
-      isPassed ? [] : [gapFailure(kind, baseMs, measuredMs)],
-    );
-  });
-
-  it('measures from the answer to the earlier request, not from its arrival', () => {
-    const recorded = [
-      recordedRequest({ receivedAtMs: 0, earliestReceivedAtMs: 0, respondedAtMs: 600 }),
-      recordedRequest({ receivedAtMs: 1600, earliestReceivedAtMs: 1600 }),
-    ];
-
-    const failures = requestLogComparisonService.compare(
-      expectation({
-        requests: [expectedRequest(), expectedRequest()],
-        gaps: [{ from: 0, to: 1, kind: GapKind.backoff, baseMs: 1000 }],
-      }),
-      recorded,
-      driverReport(),
-    );
-
-    expect(failures).toEqual([]);
-  });
-
-  it('credits the upper edge with how late the arrival was stamped (a 1329 ms gap, stamped 632 ms late)', () => {
-    expect(compareGap(GapKind.backoff, 1000, 1329, 632)).toEqual([]);
-  });
-
-  it('never credits the lower edge: a gap too short fails however late it was stamped', () => {
-    expect(compareGap(GapKind.backoff, 1000, 700, 300)).toEqual([
-      gapFailure(GapKind.backoff, 1000, 700, 300),
-    ]);
-  });
-
-  it.each<[string, number, number, number]>([
-    ['a doubled delay at U = 0 (1000 ms for base 500)', 500, 1000, 0],
-    ['a doubled delay at U = 0 (2000 ms for base 1000)', 1000, 2000, 0],
-    ['a doubled delay stamped 400 ms late (2000 ms for base 1000)', 1000, 2000, 400],
-    ['a missing jitter floor (half the base, 250 ms for base 500)', 500, 250, 0],
-    ['a delay that never doubles (500 ms for base 1000)', 1000, 500, 0],
-    ['a delay that never doubles, at full jitter (375 ms for base 1000)', 1000, 375, 0],
-  ])('still fails a wrong backoff: %s', (_name, baseMs, measuredMs, stampLatenessMs) => {
-    expect(compareGap(GapKind.backoff, baseMs, measuredMs, stampLatenessMs)).toEqual([
-      gapFailure(GapKind.backoff, baseMs, measuredMs, stampLatenessMs),
-    ]);
-  });
-
-  it('fails a gap whose earlier request got no answer to measure from', () => {
-    const recorded = [
-      recordedRequest({ respondedAtMs: null }),
-      recordedRequest({ receivedAtMs: 500, earliestReceivedAtMs: 500 }),
-    ];
-
-    const failures = requestLogComparisonService.compare(
-      expectation({
-        requests: [expectedRequest(), expectedRequest()],
-        gaps: [{ from: 0, to: 1, kind: GapKind.backoff, baseMs: 500 }],
-      }),
-      recorded,
-      driverReport(),
-    );
-
-    expect(failures).toEqual([
-      'gap 0 (request 0 to 1, backoff 500 ms): request 0 was answered with no response to measure from',
-    ]);
   });
 });
 

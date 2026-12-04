@@ -16,7 +16,8 @@ import type { ScriptedWebSocketService } from './scripted-web-socket.service.js'
  * Split from `NodeScriptedServer`, which keeps the HTTP server, the routing, the log and the answers.
  * Each session runs a loop-turn ticker every `loopTurnTickMs`, so a request stamped after the event loop
  * was blocked or starved of CPU can say how early it may have arrived
- * (`IRecordedRequest.earliestReceivedAtMs`). The ticker is unreferenced, so it never keeps the process
+ * (`IRecordedRequest.earliestReceivedAtMs`). That bound only detects a stall, which makes the scenario
+ * run again; it never widens a gap's band. The ticker is unreferenced, so it never keeps the process
  * alive, and closing the session clears it. Gaps are measured from these stamps, never slept against
  * (D68). Stainlex's own measurement rule, not Stainless behaviour.
  */
@@ -72,8 +73,8 @@ export class ScriptedServerSessionService {
   }
 
   /**
-   * Stamps the log entry's `respondedAtMs`. The caller writes the whole answer in the same
-   * synchronous step, so the client cannot have any of it before the stamp. The entry is replaced,
+   * Stamps the log entry's `respondedAtMs`. The caller writes the answer, or resets or ends the
+   * connection, in the same synchronous step, so the client cannot have any of it before the stamp. The entry is replaced,
    * never changed in place.
    *
    * @param session - the server's state, which holds the log.

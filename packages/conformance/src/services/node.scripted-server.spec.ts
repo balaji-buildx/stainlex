@@ -330,6 +330,22 @@ describe('NodeScriptedServer', () => {
     expect(recorded?.earliestReceivedAtMs).toBeGreaterThan(blockedAtMs + blockMs);
   });
 
+  it('a reset answer is stamped respondedAtMs, and a hang is not', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/reset', { action: ScriptedAction.resetSocket }),
+      getRoute('/v1/hang', { action: ScriptedAction.hang }),
+    ]);
+
+    await expect(fetch(`${handle.origin}/v1/reset`)).rejects.toThrow();
+    await expect(
+      fetch(`${handle.origin}/v1/hang`, { signal: AbortSignal.timeout(200) }),
+    ).rejects.toThrow();
+
+    const [reset, hang] = handle.listRecordedRequests();
+    expect(reset?.respondedAtMs).toBeGreaterThanOrEqual(reset?.receivedAtMs ?? Infinity);
+    expect(hang?.respondedAtMs).toBeNull();
+  });
+
   it('delayHeaders 300 delays the response head at least 300 ms', async () => {
     const handle = await startScripted([
       getRoute('/v1/slow', { action: ScriptedAction.delayHeaders, status: 200, delayMs: 300 }),
