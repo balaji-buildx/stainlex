@@ -29,6 +29,7 @@ const processSpecs = [
   'apps/action/src/services/artefact-pack.service.spec.ts',
   'packages/migrate/src/services/wire-recording.service.spec.ts',
   'packages/migrate/src/services/parity-runner.service.spec.ts',
+  'packages/migrate/src/services/parity-runner.typescript.spec.ts',
 ];
 
 /**

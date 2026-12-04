@@ -378,6 +378,7 @@ describe('AdoptionDriftService', () => {
         headDirectory: join(clonePath, '.git', 'stainlex', 'regenerated'),
         specPath: 'openapi.yml',
         idempotencyHeader: null,
+        writerCheck: null,
       },
     ]);
     expect(parityCheck.baselineSurfaces).toEqual([surface[surfaceFile]]);

@@ -260,6 +260,7 @@ export class PythonParityRun {
       headDirectory: join(this.projectDirectory, 'out'),
       specPath,
       idempotencyHeader: this.readIdempotencyHeader(configText),
+      writerCheck: null,
       resultPath: join(this.resultsDirectory, 'parity-result.json'),
       collector,
     });

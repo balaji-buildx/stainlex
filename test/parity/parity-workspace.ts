@@ -34,7 +34,7 @@ export const childTimeoutMs = 240_000;
 const cliKillGraceMs = childProcessKillGraceMs * 5;
 
 /** The cap on a child's kept output: the CLI's JSON report for one build is a few hundred KB at most. */
-const childOutputLimitChars = 2_000_000;
+export const childOutputLimitChars = 2_000_000;
 
 /** The project directory of the adapted build, below the reference's scratch directory. */
 const adaptedProjectName = 'build';
@@ -126,7 +126,7 @@ function isGeneratedSdkModule(value: unknown): value is IGeneratedSdkModule {
  * @param stdout - what the CLI printed with `--format json`.
  * @returns the report, or `null` when stdout is not one.
  */
-function parseBuildReport(stdout: string): ICliBuildReport | null {
+export function parseBuildReport(stdout: string): ICliBuildReport | null {
   try {
     const parsed: unknown = JSON.parse(stdout);
     return isCliBuildReport(parsed) ? parsed : null;
