@@ -17,27 +17,27 @@ import { createConformanceBuildServices } from '../../packages/core/src/build-pi
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
 import { WorkspaceRelativePathService } from '../../packages/core/src/services/workspace-relative-path.service.js';
 import { createTargetModules } from '../../packages/core/src/target-build.wiring.js';
-import { pythonTarget } from '../../packages/targets/python/src/constants/python-target.constant.js';
 
 /**
- * Builds the build service the M7 Python parity proof (task 634) writes each new SDK with: the
- * Python build service of `createConformanceBuildServices`, the per-writer pipelines core gives
- * `conformance`, wired as `createStainlexCore` wires them.
+ * Builds the build service the M7 Python and Go parity proofs (tasks 634 and 635) write each new SDK
+ * with: the target's build service of `createConformanceBuildServices`, the per-writer pipelines
+ * core gives `conformance`, wired as `createStainlexCore` wires them.
  *
  * @remarks
- * - The Python writer is `releaseState` preview, so `stainlex build` skips it with
- *   `Config/NotYetHonoured` ("the python target has no writer yet") and writes no Python SDK (ON-22).
+ * - The Python and Go writers are `releaseState` preview, so `stainlex build` skips each with
+ *   `Config/NotYetHonoured` ("the <target> target has no writer yet") and writes no SDK (ON-22).
  *   `conformance` is the route ON-22 itself takes for a preview writer, and this is literally that
  *   route. It runs the same source stages as `build`, so the unhonoured-key report and every refusal
- *   are the product's own; only the shipped set differs (Python, not TypeScript).
+ *   are the product's own; only the shipped set differs (the one target, not TypeScript).
  * - The generator version is the one core reports, so nothing here re-reads its manifest.
- * - **Removed by task 520.** Once the Python writer ships, the Python proof builds through the CLI,
- *   as the TypeScript proof does, and this file is deleted.
+ * - **Removed when the writers ship** (task 520 for Python). Once a writer ships, its proof builds
+ *   through the CLI, as the TypeScript proof does; when neither is preview, this file is deleted.
  *
- * @returns the build service whose shipped target is Python alone.
- * @throws Error when core registers no Python writer.
+ * @param target - the preview target, as its writer names it (`python`, `go`).
+ * @returns the build service whose shipped target is that target alone.
+ * @throws Error when core registers no writer for the target.
  */
-export function createPythonBuildService(): BuildService {
+export function createPreviewBuildService(target: string): BuildService {
   const clock = new SystemClock();
   const random = new CryptoRandom();
   const { yamlSourceService } = createSourcePositionsModule();
@@ -62,9 +62,9 @@ export function createPythonBuildService(): BuildService {
     },
     writers,
   );
-  const pythonBuildService = buildServices.get(pythonTarget);
-  if (pythonBuildService === undefined) {
-    throw new Error('core registers no Python writer, so no Python build service exists');
+  const buildService = buildServices.get(target);
+  if (buildService === undefined) {
+    throw new Error(`core registers no ${target} writer, so no ${target} build service exists`);
   }
-  return pythonBuildService;
+  return buildService;
 }

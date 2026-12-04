@@ -1,0 +1,203 @@
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
+
+import { DiagnosticCollector, diagnosticCatalogue, FailOnThreshold } from '@stainlex/diagnostics';
+
+import type { BuildService } from '../../packages/core/src/services/build.service.js';
+import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
+import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
+import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
+import type { IPreviewParityTarget } from './interfaces/i-preview-parity-target.js';
+import {
+  commitBaselineRepository,
+  listRefusingCodes,
+  noteParityResult,
+  readIdempotencyHeader,
+  readPinnedFile,
+  repositoryRoot,
+  requirePinnedSpec,
+  toSingleTargetConfig,
+  writeResultFile,
+} from './parity-run-support.js';
+import { createPreviewBuildService } from './preview-build-pipeline.js';
+
+/** The cache `pnpm reference:fetch` stores the pins' specs in. */
+const referenceCache = 'test/reference/.cache';
+
+/** Each preview target's build service, created on first use. */
+const buildServices = new Map<string, BuildService>();
+
+/**
+ * One parity run of a fixture whose writer is preview (M7 tasks 634 and 635): a build on its pinned
+ * config and spec, then the task-631 parity runner on the new SDK against the fixture's baseline.
+ *
+ * @remarks
+ * - The new SDK is built through `createPreviewBuildService` with the test step skipped: the
+ *   baseline's tests, not the generated ones, are what parity checks.
+ * - A build that refuses writes no new SDK, so no check can run; the refusing codes are recorded in
+ *   `build-refusal.json`, one fix row per code.
+ * - The baseline is the pinned tree, committed with a fixed identity and date under `baselineRef`, so
+ *   the runner resolves and archives it as it would a real SDK repository.
+ * - The input's `baselineNote` is written into `build-refusal.json` or `parity-result.json`.
+ */
+export class PreviewParityRun {
+  /** The fixture's scratch directory. */
+  private readonly scratchDirectory: string;
+
+  /** The fixture's results directory. */
+  private readonly resultsDirectory: string;
+
+  /**
+   * @param input - the fixture's inputs.
+   * @param target - the target's results, scratch, baseline exclusions and parity runner.
+   */
+  constructor(
+    private readonly input: IPreviewParityInput,
+    private readonly target: IPreviewParityTarget,
+  ) {
+    this.scratchDirectory = join(target.scratchRoot, input.fixtureId);
+    this.resultsDirectory = join(target.resultsDirectory, input.fixtureId);
+  }
+
+  /**
+   * Builds the new SDK and, when it is written, runs the parity checks.
+   *
+   * @returns how the run ended; also written to the results directory.
+   */
+  async run(): Promise<IParityRunOutcome> {
+    const specPath = requirePinnedSpec(this.input.referencePath, referenceCache, this.fetchHint);
+    const configText = this.readConfig();
+    rmSync(this.scratchDirectory, { recursive: true, force: true });
+    rmSync(this.resultsDirectory, { recursive: true, force: true });
+    mkdirSync(this.resultsDirectory, { recursive: true });
+    this.writeProject(specPath, configText);
+    const refusal = await this.build();
+    if (refusal !== null) {
+      writeResultFile(join(this.resultsDirectory, 'build-refusal.json'), refusal);
+      return { refusal, result: null, parityCodes: [] };
+    }
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const resultPath = join(this.resultsDirectory, 'parity-result.json');
+    const parityRunner = await this.target.createParityRunner();
+    const result = await parityRunner.run({
+      fixture: this.input.fixtureId,
+      target: this.target.targetKey,
+      repositoryPath: this.writeBaselineRepository(),
+      baselineRef: this.input.baselineRef,
+      headDirectory: join(this.projectDirectory, 'out'),
+      specPath,
+      idempotencyHeader: readIdempotencyHeader(configText),
+      writerCheck: null,
+      resultPath,
+      collector,
+    });
+    noteParityResult(resultPath, result, this.input.baselineNote);
+    return { refusal: null, result, parityCodes: collector.list().map(({ code }) => code) };
+  }
+
+  /** The build's project directory. */
+  private get projectDirectory(): string {
+    return join(this.scratchDirectory, 'project');
+  }
+
+  /** The command that fetches the fixture's pinned files. */
+  private get fetchHint(): string {
+    return `run pnpm reference:fetch ${this.input.fixtureId}`;
+  }
+
+  /** What the refusal records as the build's route (see `createPreviewBuildService`). */
+  private get buildRoute(): string {
+    return `core's conformance build service for the preview ${this.target.targetKey} writer (ON-22's route); \`stainlex build\` skips a preview writer`;
+  }
+
+  /**
+   * Reads the config, hash-checked when it comes from a fetch cache, and cut to the target alone
+   * when it is derived.
+   *
+   * @returns the config the build reads.
+   */
+  private readConfig(): string {
+    const path = join(repositoryRoot, this.input.configPath);
+    const configText =
+      this.input.configSha256 === null
+        ? readFileSync(path, 'utf8')
+        : readPinnedFile(path, this.input.configSha256, this.fetchHint);
+    return this.input.isDerivedConfig
+      ? toSingleTargetConfig(configText, this.target.targetKey)
+      : configText;
+  }
+
+  /**
+   * Writes the build's project: the config and a workspace file naming the pinned spec and the
+   * target's output directory.
+   *
+   * @param specPath - the pinned spec.
+   * @param configText - the config.
+   */
+  private writeProject(specPath: string, configText: string): void {
+    const stainlessDirectory = join(this.projectDirectory, '.stainless');
+    mkdirSync(stainlessDirectory, { recursive: true });
+    writeFileSync(join(this.projectDirectory, 'stainless.yml'), configText);
+    const workspaceFile = {
+      openapi_spec: relative(stainlessDirectory, specPath).replaceAll('\\', '/'),
+      stainless_config: '../stainless.yml',
+      targets: { [this.target.targetKey]: { output_path: '../out' } },
+    };
+    writeFileSync(join(stainlessDirectory, 'workspace.json'), `${JSON.stringify(workspaceFile)}\n`);
+  }
+
+  /**
+   * Builds the new SDK with the test step skipped.
+   *
+   * @returns why the build wrote no SDK, or `null` when it wrote one.
+   * @throws Error when a build that did not fail wrote no SDK for the target, so a skip never reads
+   *   as a pass.
+   */
+  private async build(): Promise<IBuildRefusal | null> {
+    const { targetKey } = this.target;
+    const buildService = buildServices.get(targetKey) ?? createPreviewBuildService(targetKey);
+    buildServices.set(targetKey, buildService);
+    const outcome = await buildService.build({
+      startDirectory: this.projectDirectory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn: FailOnThreshold.error,
+      isTestStepSkipped: true,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
+    });
+    if (outcome.isFailing) {
+      return {
+        fixture: this.input.fixtureId,
+        route: this.buildRoute,
+        exitCode: null,
+        baselineNote: this.input.baselineNote,
+        refusingCodes: listRefusingCodes(outcome.diagnostics),
+      };
+    }
+    if (!outcome.writtenTargets.some(({ target }) => target === targetKey)) {
+      throw new Error(`the build of ${this.input.fixtureId} wrote no ${targetKey} SDK`);
+    }
+    return null;
+  }
+
+  /**
+   * Copies the pinned tree, leaving out the target's excluded names, and commits it under the
+   * baseline ref.
+   *
+   * @returns the repository's path.
+   */
+  private writeBaselineRepository(): string {
+    const repositoryPath = join(this.scratchDirectory, 'baseline-repository');
+    cpSync(join(repositoryRoot, this.input.baselineDirectory), repositoryPath, {
+      recursive: true,
+      dereference: true,
+      filter: (source) => !this.target.excludedBaselineNames.includes(basename(source)),
+    });
+    commitBaselineRepository(repositoryPath, this.input.fixtureId, this.input.baselineRef);
+    return repositoryPath;
+  }
+}

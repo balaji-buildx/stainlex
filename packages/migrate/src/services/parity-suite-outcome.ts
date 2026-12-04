@@ -14,8 +14,16 @@ import type { IParityDifference } from '../interfaces/i-parity-difference.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
 import type { IWireRecording } from '../interfaces/i-wire-recording.js';
-import { toCheckOutcome } from './parity-comparison.js';
+import { toCheckOutcome, toNotRunOutcome } from './parity-comparison.js';
 import type { WireComparisonService } from './wire-comparison.service.js';
+
+/**
+ * Why check 3 did not run when the baseline suite exited `0` having sent nothing: every test that
+ * calls the mock skipped, as hypeman-go 0.21.0's do (`t.Skip("Mock server tests are disabled")`,
+ * `build_test.go:19@8dd4897`). A controller ruling (M7 task 635): never a pass, never a difference.
+ */
+const baselineSkippedReason =
+  'the baseline suite skipped every test that calls the mock (it exited 0 and sent no request)';
 
 /**
  * Keeps the end of a command's output, on one line.
@@ -214,7 +222,8 @@ function assertSuiteStarted(suite: IParitySuite, recording: IWireRecording): voi
  * @param idempotencyHeader - the config's idempotency header, or `null`.
  * @param suite - the target's suite, whose output the runs printed.
  * @param recordings - the baseline SDK's run, then the new SDK's.
- * @returns the two checks' outcomes and differences, and the tests failing on both SDKs.
+ * @returns the two checks' outcomes and differences, and the tests failing on both SDKs. Check 3
+ *   is not run when the baseline suite reached its tests but sent nothing (every mock test skipped).
  * @throws WireRecordingUnavailableException when the baseline's suite did not reach its tests, or
  *   the recorder did not return one recording per tree.
  */
@@ -234,16 +243,20 @@ export function compareSuiteRecordings(
   assertSuiteStarted(suite, baseline);
   const failingOnBaseline = listFailingOnBoth(suite, baseline.outcomes, head.outcomes);
   const runDifferences = listRunDifferences(suite, head.outcomes, failingOnBaseline);
-  const wireDifferences = wireComparisonService.compare({
-    baseline: baseline.requests,
-    head: head.requests,
-    idempotencyHeader,
-  });
+  const isBaselineSilent =
+    baseline.requests.length === 0 && baseline.outcomes.every(({ exitCode }) => exitCode === 0);
+  const wireDifferences = isBaselineSilent
+    ? []
+    : wireComparisonService.compare({
+        baseline: baseline.requests,
+        head: head.requests,
+        idempotencyHeader,
+      });
+  const wireOutcome = isBaselineSilent
+    ? toNotRunOutcome(ParityCheckKind.wire, baselineSkippedReason)
+    : toCheckOutcome(ParityCheckKind.wire, wireDifferences);
   return {
-    checks: [
-      toCheckOutcome(ParityCheckKind.compiledTests, runDifferences),
-      toCheckOutcome(ParityCheckKind.wire, wireDifferences),
-    ],
+    checks: [toCheckOutcome(ParityCheckKind.compiledTests, runDifferences), wireOutcome],
     differences: [...runDifferences, ...wireDifferences],
     failingOnBaseline,
   };

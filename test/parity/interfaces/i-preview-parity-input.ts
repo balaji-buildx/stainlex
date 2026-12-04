@@ -1,8 +1,9 @@
 /**
- * What the Python parity proof (M7 task 634) builds and compares for one Python row of the fixture
- * matrix: the config and spec stainlex builds the new SDK from, and the pinned tree the baseline is.
+ * What the Python and Go parity proofs (M7 tasks 634 and 635) build and compare for one row of the
+ * fixture matrix whose writer is preview: the config and spec stainlex builds the new SDK from, and
+ * the pinned tree the baseline is.
  */
-export interface IPythonParityInput {
+export interface IPreviewParityInput {
   /** The fixture matrix row's `id`. */
   fixtureId: string;
   /** The config, relative to the repository root. A real config is built exactly as pinned. */
@@ -13,8 +14,8 @@ export interface IPythonParityInput {
    */
   configSha256: string | null;
   /**
-   * Whether the config is stainlex-derived (tier B), so its targets may be cut to `python` alone. A
-   * real config is never edited.
+   * Whether the config is stainlex-derived (tier B), so its targets may be cut to the proof's target
+   * alone. A real config is never edited.
    */
   isDerivedConfig: boolean;
   /**

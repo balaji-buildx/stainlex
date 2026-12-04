@@ -455,8 +455,9 @@ describe('ParityRunnerService (M7 task 631)', () => {
       ).toEqual([
         {
           check: ParityCheckKind.wire,
-          subject: 'the baseline recording',
-          detail: "the baseline's tests sent no request, so the recordings prove nothing",
+          subject: 'the parity check',
+          detail:
+            'it did not run, so it proves nothing: the baseline suite skipped every test that calls the mock (it exited 0 and sent no request)',
         },
       ]);
     },
