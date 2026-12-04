@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { FixtureLanguage } from './enums/fixture-language.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
-import type { IPythonParityOutcome } from './interfaces/i-python-parity-outcome.js';
-import type { ITypescriptParityOutcome } from './interfaces/i-typescript-parity-outcome.js';
+import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
+import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import { pythonParityExpectations } from './python-parity-expectations.js';
 import { pythonParityInputs } from './python-parity-inputs.js';
 import { PythonParityRun } from './python-parity-run.js';
@@ -12,7 +12,7 @@ import { typescriptParityExpectations } from './typescript-parity-expectations.j
 import { typescriptParityInputs } from './typescript-parity-inputs.js';
 import { TypescriptParityRun } from './typescript-parity-run.js';
 
-/** A build, the writer check's model and the compile step: a few minutes at most under load. */
+/** A build, the writer check's model or a seeded venv, and the checks: a few minutes at most under load. */
 const fixtureTimeoutMs = 900_000;
 
 /** The three checks, in order, as the expectations count their differences. */
@@ -28,12 +28,49 @@ const checkOrder: readonly ParityCheckKind[] = [
  * @param outcome - the run's outcome.
  * @returns one count per check, or none when the build refused.
  */
-function countDifferences(outcome: ITypescriptParityOutcome): number[] {
+function countDifferences(outcome: IParityRunOutcome): number[] {
   const { result } = outcome;
   if (result === null) {
     return [];
   }
   return checkOrder.map((kind) => result.differences.filter(({ check }) => check === kind).length);
+}
+
+/**
+ * Finds a fixture's recorded verdict.
+ *
+ * @param expectations - the language's verdicts.
+ * @param fixtureId - the fixture.
+ * @returns its verdict.
+ * @throws Error when none is recorded, so a missing verdict never reads as `undefined`.
+ */
+function requireExpectation<T extends IParityExpectation>(
+  expectations: readonly T[],
+  fixtureId: string,
+): T {
+  const expectation = expectations.find((candidate) => candidate.fixtureId === fixtureId);
+  if (expectation === undefined) {
+    throw new Error(`no parity verdict is recorded for ${fixtureId}`);
+  }
+  return expectation;
+}
+
+/**
+ * Holds a run's outcome to its recorded verdict: the refusing codes and counts, the check statuses,
+ * the differences per check, and one parity code per difference.
+ *
+ * @param outcome - the run's outcome.
+ * @param expectation - the recorded verdict.
+ */
+function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityExpectation): void {
+  expect(
+    (outcome.refusal?.refusingCodes ?? []).map(({ code, count }) => ({ code, count })),
+  ).toEqual(expectation.refusingCodes);
+  expect(outcome.result?.checks.map(({ status }) => status) ?? []).toEqual(
+    expectation.checkStatuses,
+  );
+  expect(countDifferences(outcome)).toEqual(expectation.differenceCounts);
+  expect(outcome.parityCodes.length).toBe(outcome.result?.differences.length ?? 0);
 }
 
 /**
@@ -60,60 +97,25 @@ describe('M7 parity proof: TypeScript (task 633)', () => {
     it(
       `typescript: ${input.fixtureId}`,
       async () => {
-        const expectation = typescriptParityExpectations.find(
-          ({ fixtureId }) => fixtureId === input.fixtureId,
-        );
+        const expectation = requireExpectation(typescriptParityExpectations, input.fixtureId);
 
         const outcome = await new TypescriptParityRun(input).run();
 
-        expect(
-          (outcome.refusal?.refusingCodes ?? []).map(({ code, count }) => ({ code, count })),
-        ).toEqual(expectation?.refusingCodes);
-        expect(outcome.result?.checks.map(({ status }) => status) ?? []).toEqual(
-          expectation?.checkStatuses,
-        );
-        expect(countDifferences(outcome)).toEqual(expectation?.differenceCounts);
-        expect(outcome.parityCodes.length).toBe(outcome.result?.differences.length ?? 0);
+        expectRecordedVerdict(outcome, expectation);
       },
       fixtureTimeoutMs,
     );
   }
 });
 
-/** A build, a seeded venv and the checks: a few minutes at most under load. */
-const pythonFixtureTimeoutMs = 900_000;
-
-/** The three checks, in order, as the expectations count their differences. */
-const pythonCheckOrder: readonly ParityCheckKind[] = [
-  ParityCheckKind.compiledTests,
-  ParityCheckKind.surface,
-  ParityCheckKind.wire,
-];
-
-/**
- * Counts a Python outcome's differences per check, in check order.
- *
- * @param outcome - the run's outcome.
- * @returns one count per check, or none when the build refused.
- */
-function countPythonDifferences(outcome: IPythonParityOutcome): number[] {
-  const { result } = outcome;
-  if (result === null) {
-    return [];
-  }
-  return pythonCheckOrder.map(
-    (kind) => result.differences.filter(({ check }) => check === kind).length,
-  );
-}
-
 /**
  * The M7 parity proof for Python (task 634): the task-631 parity runner over every Python row of the
  * fixture matrix that a check runs on, run by `pnpm test:parity`.
  *
- * Each fixture's `it` builds the new SDK from the pinned config and spec through core's one-writer
- * Python pipeline (`stainlex build` skips the preview Python writer). A build that refuses is
- * recorded with its refusing codes. A written SDK is compared against the fixture's baseline by the
- * runner on the seeded venv. The result is written to `test/parity/results/python/<fixture>/`
+ * Each fixture's `it` builds the new SDK from the pinned config and spec through core's conformance
+ * build service for Python (`stainlex build` skips the preview Python writer). A build that refuses
+ * is recorded with its refusing codes. A written SDK is compared against the fixture's baseline by
+ * the runner on the seeded venv. The result is written to `test/parity/results/python/<fixture>/`
  * (git-ignored) and held to the recorded verdict.
  */
 describe('M7 parity proof: Python (task 634)', () => {
@@ -130,29 +132,18 @@ describe('M7 parity proof: Python (task 634)', () => {
     it(
       `python: ${input.fixtureId}`,
       async () => {
-        const expectation = pythonParityExpectations.find(
-          ({ fixtureId }) => fixtureId === input.fixtureId,
-        );
-
+        const expectation = requireExpectation(pythonParityExpectations, input.fixtureId);
         const run = new PythonParityRun(input);
-        const runBlockedBy = expectation?.runBlockedBy ?? null;
-        if (runBlockedBy !== null) {
-          await expect(run.run()).rejects.toThrow(runBlockedBy);
+        if (expectation.runBlockedBy !== null) {
+          await expect(run.run()).rejects.toThrow(expectation.runBlockedBy);
           return;
         }
 
         const outcome = await run.run();
 
-        expect(
-          (outcome.refusal?.refusingCodes ?? []).map(({ code, count }) => ({ code, count })),
-        ).toEqual(expectation?.refusingCodes);
-        expect(outcome.result?.checks.map(({ status }) => status) ?? []).toEqual(
-          expectation?.checkStatuses,
-        );
-        expect(countPythonDifferences(outcome)).toEqual(expectation?.differenceCounts);
-        expect(outcome.parityCodes.length).toBe(outcome.result?.differences.length ?? 0);
+        expectRecordedVerdict(outcome, expectation);
       },
-      pythonFixtureTimeoutMs,
+      fixtureTimeoutMs,
     );
   }
 });

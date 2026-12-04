@@ -1,4 +1,5 @@
 import type { IPythonParityExpectation } from './interfaces/i-python-parity-expectation.js';
+import { phase3Owner, phase3Reason } from './parity-run-support.js';
 
 /**
  * What stops the parity runner on a Python SDK that builds: check 1's compile step runs
@@ -21,6 +22,8 @@ export const pythonParityExpectations: readonly IPythonParityExpectation[] = [
     refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 8 }],
     checkStatuses: [],
     differenceCounts: [],
+    owner: null,
+    ownerReason: null,
     runBlockedBy: null,
   },
   {
@@ -28,6 +31,8 @@ export const pythonParityExpectations: readonly IPythonParityExpectation[] = [
     refusingCodes: [{ code: 'Config/NotYetHonoured', count: 4 }],
     checkStatuses: [],
     differenceCounts: [],
+    owner: phase3Owner,
+    ownerReason: phase3Reason,
     runBlockedBy: null,
   },
   {
@@ -35,6 +40,8 @@ export const pythonParityExpectations: readonly IPythonParityExpectation[] = [
     refusingCodes: [{ code: 'Config/KeyNotApplicable', count: 1 }],
     checkStatuses: [],
     differenceCounts: [],
+    owner: null,
+    ownerReason: null,
     runBlockedBy: null,
   },
   {
@@ -45,6 +52,8 @@ export const pythonParityExpectations: readonly IPythonParityExpectation[] = [
     ],
     checkStatuses: [],
     differenceCounts: [],
+    owner: phase3Owner,
+    ownerReason: phase3Reason,
     runBlockedBy: null,
   },
   {
@@ -52,6 +61,8 @@ export const pythonParityExpectations: readonly IPythonParityExpectation[] = [
     refusingCodes: [],
     checkStatuses: [],
     differenceCounts: [],
+    owner: null,
+    ownerReason: null,
     runBlockedBy: pyrightMissing,
   },
 ];

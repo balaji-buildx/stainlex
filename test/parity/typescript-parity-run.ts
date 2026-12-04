@@ -1,30 +1,24 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { createConfigModule } from '@stainlex/config';
-import {
-  ChildProcessService,
-  checkCommandTimeoutMs,
-  childProcessKillGraceMs,
-  EnvService,
-  ToolchainService,
-} from '@stainlex/core';
+import { ToolchainService } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createMigrateModule, type ParityRunnerService } from '@stainlex/migrate';
-import { createMockServerModule } from '@stainlex/mock-server';
-import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { NodeFileSystem } from '@stainlex/writer-kit';
-import { parseDocument } from 'yaml';
 
-import type { IBuildRefusal, IRefusingCode } from './interfaces/i-build-refusal.js';
-import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
-import type { IPinnedSpecReference } from './interfaces/i-pinned-spec-reference.js';
+import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
+import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { ITypescriptParityInput } from './interfaces/i-typescript-parity-input.js';
-import type { ITypescriptParityOutcome } from './interfaces/i-typescript-parity-outcome.js';
+import {
+  childProcessService,
+  commitBaselineRepository,
+  createParityRunner,
+  envService,
+  listRefusingCodes,
+  noteParityResult,
+  readIdempotencyHeader,
+  repositoryRoot,
+  requirePinnedSpec,
+  writeResultFile,
+} from './parity-run-support.js';
 import {
   childOutputLimitChars,
   childTimeoutMs,
@@ -32,8 +26,6 @@ import {
   toTypeScriptOnlyConfig,
 } from './parity-workspace.js';
 import { createTypescriptWriterCheck } from './typescript-writer-check.js';
-
-const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 /** The built CLI, which builds each new SDK exactly as a user's `stainlex build` would. */
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
@@ -44,120 +36,11 @@ export const typescriptResultsDirectory = join(repositoryRoot, 'test/parity/resu
 /** The scratch directory the builds and baseline repositories are made in (git-ignored). */
 const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-typescript');
 
-/** The severities that refuse a build. */
-const refusingSeverities: readonly string[] = ['error', 'fatal'];
-
-/**
- * Fixed identity and dates for the baseline commit, so the same baseline tree always has the same
- * commit hash and `parity-result.json` is the same bytes on every run (P3).
- */
-const baselineCommitEnvironment: Readonly<Record<string, string>> = {
-  GIT_AUTHOR_NAME: 'stainlex-parity',
-  GIT_AUTHOR_EMAIL: 'parity@example.invalid',
-  GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z',
-  GIT_COMMITTER_NAME: 'stainlex-parity',
-  GIT_COMMITTER_EMAIL: 'parity@example.invalid',
-  GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
-};
-
-const envService = new EnvService();
-const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs);
-const gitRepositoryService = new GitRepositoryService(childProcessService, 'git');
+/** What the refusal records as the build's route. */
+const buildRoute = 'stainlex build --format json --skip-tests, with the built CLI';
 
 /** The parity runner, wired by the migrate module as the composition root wires it. */
-const parityRunnerService: ParityRunnerService = createMigrateModule(
-  createConfigModule(createSourcePositionsModule().yamlSourceService),
-  {
-    fileSystem: new NodeFileSystem(),
-    gitRepositoryService,
-    gitBranchService: new GitBranchService(childProcessService, 'git'),
-  },
-  { now: () => new Date(0) },
-  {
-    processRunner: childProcessService,
-    toolchain: new ToolchainService(envService),
-    mockServer: createMockServerModule(childProcessService).mockServer,
-    limits: { timeoutMs: checkCommandTimeoutMs, outputLimitChars: childOutputLimitChars },
-    inheritedPythonPath: null,
-  },
-).parityRunnerService;
-
-/**
- * Says whether a parsed `reference.json` pins a spec.
- *
- * @param value - the parsed file.
- * @returns `true` when it has the spec's cache file name and SHA-256.
- */
-function isPinnedSpecReference(value: unknown): value is IPinnedSpecReference {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'specCacheFile' in value &&
-    typeof value.specCacheFile === 'string' &&
-    'specSha256' in value &&
-    typeof value.specSha256 === 'string'
-  );
-}
-
-/**
- * Reads a fixture's pinned spec path, refusing a missing or changed spec.
- *
- * @param input - the fixture's inputs.
- * @returns the spec's absolute path.
- * @throws Error naming the fetch command when the spec is missing or its SHA-256 differs.
- */
-function requirePinnedSpec(input: ITypescriptParityInput): string {
-  const reference: unknown = JSON.parse(
-    readFileSync(join(repositoryRoot, input.referencePath), 'utf8'),
-  );
-  if (!isPinnedSpecReference(reference)) {
-    throw new Error(`${input.referencePath} pins no spec.`);
-  }
-  const specPath = join(repositoryRoot, input.cacheDirectory, reference.specCacheFile);
-  const fetchHint = `run pnpm reference:fetch ${input.fixtureId} (or pnpm parity:fetch for anthropic)`;
-  let digest: string;
-  try {
-    digest = createHash('sha256').update(readFileSync(specPath)).digest('hex');
-  } catch {
-    throw new Error(`${specPath} is missing; ${fetchHint}.`);
-  }
-  if (digest !== reference.specSha256) {
-    throw new Error(`${specPath} is not the pinned spec; ${fetchHint}.`);
-  }
-  return specPath;
-}
-
-/**
- * Lists the codes that refused a build, each with its count and distinct messages.
- *
- * @param report - the build's report.
- * @returns the refusing codes, sorted by code.
- */
-function listRefusingCodes(report: ICliBuildReport): IRefusingCode[] {
-  const byCode = new Map<string, string[]>();
-  for (const { code, severity, message } of report.diagnostics) {
-    if (refusingSeverities.includes(severity)) {
-      byCode.set(code, [...(byCode.get(code) ?? []), message]);
-    }
-  }
-  return [...byCode.entries()]
-    .sort(([left], [right]) => (left < right ? -1 : 1))
-    .map(([code, messages]) => ({
-      code,
-      count: messages.length,
-      messages: [...new Set(messages)].sort(),
-    }));
-}
-
-/**
- * Writes a JSON result: two-space indented, LF, a final newline, no timestamp.
- *
- * @param path - the file.
- * @param value - what to write.
- */
-function writeResultFile(path: string, value: IBuildRefusal): void {
-  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-}
+const parityRunnerService = createParityRunner(new ToolchainService(envService));
 
 /**
  * One TypeScript fixture's parity run (M7 task 633): `stainlex build` on its pinned config and spec,
@@ -170,6 +53,7 @@ function writeResultFile(path: string, value: IBuildRefusal): void {
  *   `build-refusal.json`, one fix row per code.
  * - The baseline is assembled from `baselineSources`, committed with a fixed identity and date, and
  *   given `baselineRef`, so the runner resolves and archives it as it would a real SDK repository.
+ * - The input's `baselineNote` is written into `build-refusal.json` or `parity-result.json`.
  */
 export class TypescriptParityRun {
   /** The fixture's scratch directory. */
@@ -191,8 +75,12 @@ export class TypescriptParityRun {
    *
    * @returns how the run ended; also written to the results directory.
    */
-  async run(): Promise<ITypescriptParityOutcome> {
-    const specPath = requirePinnedSpec(this.input);
+  async run(): Promise<IParityRunOutcome> {
+    const specPath = requirePinnedSpec(
+      this.input.referencePath,
+      this.input.cacheDirectory,
+      `run pnpm reference:fetch ${this.input.fixtureId} (or pnpm parity:fetch for anthropic)`,
+    );
     rmSync(this.scratchDirectory, { recursive: true, force: true });
     rmSync(this.resultsDirectory, { recursive: true, force: true });
     mkdirSync(this.resultsDirectory, { recursive: true });
@@ -203,6 +91,7 @@ export class TypescriptParityRun {
       return { refusal, result: null, parityCodes: [] };
     }
     const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const resultPath = join(this.resultsDirectory, 'parity-result.json');
     const result = await parityRunnerService.run({
       fixture: this.input.fixtureId,
       target: 'typescript',
@@ -210,11 +99,12 @@ export class TypescriptParityRun {
       baselineRef: this.input.baselineRef,
       headDirectory: join(this.projectDirectory, 'out'),
       specPath,
-      idempotencyHeader: this.readIdempotencyHeader(configPath),
+      idempotencyHeader: readIdempotencyHeader(readFileSync(configPath, 'utf8')),
       writerCheck: await createTypescriptWriterCheck(configPath, specPath),
-      resultPath: join(this.resultsDirectory, 'parity-result.json'),
+      resultPath,
       collector,
     });
+    noteParityResult(resultPath, result, this.input.baselineNote);
     return { refusal: null, result, parityCodes: collector.list().map(({ code }) => code) };
   }
 
@@ -276,8 +166,10 @@ export class TypescriptParityRun {
     }
     return {
       fixture: this.input.fixtureId,
+      route: buildRoute,
       exitCode: run.exitCode,
-      refusingCodes: listRefusingCodes(report),
+      baselineNote: this.input.baselineNote,
+      refusingCodes: listRefusingCodes(report.diagnostics),
     };
   }
 
@@ -300,32 +192,7 @@ export class TypescriptParityRun {
         });
       }
     }
-    const git = (...args: string[]): void => {
-      execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
-        cwd: repositoryPath,
-        stdio: 'ignore',
-        env: { ...envService.resolveProcessEnvironment(), ...baselineCommitEnvironment },
-      });
-    };
-    git('init', '--quiet', '--initial-branch=baseline');
-    git('add', '--all');
-    git('commit', '--quiet', '-m', `${this.input.fixtureId} baseline`);
-    git('update-ref', this.input.baselineRef, 'HEAD');
+    commitBaselineRepository(repositoryPath, this.input.fixtureId, this.input.baselineRef);
     return repositoryPath;
-  }
-
-  /**
-   * Reads the config's idempotency header (`client_settings.idempotency.header`), lower case.
-   *
-   * @param configPath - the project's config.
-   * @returns the header, or `null` when the config names none.
-   */
-  private readIdempotencyHeader(configPath: string): string | null {
-    const header: unknown = parseDocument(readFileSync(configPath, 'utf8')).getIn([
-      'client_settings',
-      'idempotency',
-      'header',
-    ]);
-    return typeof header === 'string' ? header.toLowerCase() : null;
   }
 }
