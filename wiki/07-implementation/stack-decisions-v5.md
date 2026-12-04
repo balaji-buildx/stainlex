@@ -22,7 +22,7 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
 | S1–S4, S6–S8 | As in [v2](stack-decisions-v2.md) | Unchanged |
 | S9–S12 | As in [v3](stack-decisions-v3.md) | Unchanged |
 | S5, S13–S15 | As in [v4](stack-decisions-v4.md) | Unchanged |
-| S16 | Baseline test-suite seeds | **The TypeScript baselines' jest toolchain at their pinned lockfiles' versions, in pnpm's store** (`pnpm seed:baseline-tests`). **The anthropic-sdk-python suite's `docstring-parser` 0.17.0 and `inline-snapshot` 0.32.5**, with that package's dependencies, in the wheelhouse (`pnpm seed:python`). |
+| S16 | Baseline test-suite seeds | **The TypeScript baselines' jest toolchain at their pinned lockfiles' versions, in pnpm's store** (`pnpm seed:baseline-tests`). **The anthropic-sdk-python suite's `docstring-parser` 0.17.0 and `inline-snapshot` 0.32.5**, with that package's dependencies, in the wheelhouse (`pnpm seed:python`). **The Go baselines' modules at their pinned `go.sum`**, in the Go module cache (`pnpm seed:go`). |
 
 ---
 
@@ -77,6 +77,13 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
   - **Not seeded: grid.** pnpm refuses its pinned lockfile's `tsc-multi@1.1.9` entry
     (`ERR_PNPM_MISSING_TARBALL_INTEGRITY`: a GitHub tarball with no integrity field). This happens even though the
     pruned manifest does not install it. That needs the user's call. grid is re-owned to phase 3 (D107).
+- **Go.** The Go module cache (`pnpm seed:go`, `.cache/gomod`) also holds the modules the three Go parity baselines'
+  own tests build with: hypeman-go, OneBusAway Go and anthropic-sdk-go (D106 amendment).
+  - The versions come only from each baseline's pinned `go.mod` and `go.sum`. `go mod download` runs in a scratch copy
+    of the pinned tree, so every module is checked against that `go.sum`.
+  - The key adds those files' pinned hashes.
+  - Offline, a baseline builds with the seed's own environment, `GOENV=off` and `GOTOOLCHAIN=local`. That
+    environment is the file-URL `GOPROXY`, `GOSUMDB=off`, `GOFLAGS=-mod=mod` and `GOWORK=off`.
 - **How a suite installs offline.** `planBaselineTestInstall(root, baseline, scratch, true)` writes the same three
   files into an empty scratch directory outside the repository. It then runs `pnpm import --offline` (yarn baselines
   only) and `pnpm install --ignore-scripts --offline`.

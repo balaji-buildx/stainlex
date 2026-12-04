@@ -246,6 +246,28 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
 - **The result.** anthropic, isaacus and hypeman are seeded. grid is not: pnpm refuses its pinned lockfile's
   `tsc-multi@1.1.9` (`ERR_PNPM_MISSING_TARBALL_INTEGRITY`, a GitHub tarball with no integrity field). It is refused
   even though the pruned manifest leaves it out. It is reported for the user's call, not worked around.
+- **Resolved (controller ruling, 2026-12-04): grid stays unseeded.** It is a D107 phase 3 fixture, and its pinned
+  lockfile is not edited.
+
+**Dated amendment, 2026-12-04 (user decision, relayed by the controller): the Go parity baselines' modules.**
+- **What is allowed.** A one-time online seed of exactly the module versions in the pinned `go.mod` and `go.sum` of
+  the three Go parity baselines, only through `tools/seed-go-modules.mjs` and its seed files (task 635 concern 4,
+  rows GH2 and GO3):
+  - hypeman-go @8dd4897, including its own tree's dependencies such as go-containerregistry and gorilla/websocket;
+  - OneBusAway Go @f279718, such as gjson v1.14.4;
+  - anthropic-sdk-go @80df704, such as aws, go-vcr, jsonschema, oauth2 and the Google API modules.
+- **The pins.** All three `go.mod` and `go.sum` files were already pinned at those commits, so nothing was re-pinned.
+- **How the seed works.** `tools/seeds/go-baselines.json` lists the baselines. The seed fetches each pinned tree,
+  copies it into a scratch directory and runs `go mod download` there. Go downloads the modules that tree's packages
+  and tests need, and checks each one against the pinned `go.sum`.
+- **The cache key.** The `go.mod` and `go.sum` hashes join the Go module cache key, so the key changes. A miss still
+  names `pnpm seed:go`.
+- **Offline verification.** It used the seed's offline environment, `GOENV=off` and a dead HTTP proxy, so any
+  request would fail.
+  - `go mod download` and `go test -run '^$' ./...` pass for all three baselines.
+  - `go vet ./...` passes for hypeman-go and anthropic-sdk-go.
+  - OneBusAway's `go vet` reports its own test file's repeated `json:"-"` tags (`internal/apijson/json_test.go:116`,
+    `:121`). That is a vet finding in the baseline, not a missing module.
 
 ### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
 
