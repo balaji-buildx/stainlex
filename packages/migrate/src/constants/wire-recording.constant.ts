@@ -4,8 +4,10 @@ import { type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
  * The variable a Stainless-generated SDK's tests read their mock server's origin from. Every pinned
  * baseline reads it: anthropic-sdk-python 0.90.0 (`tests/api_resources/test_completions.py:14`),
  * anthropic-sdk-go 1.31.0 (`betafile_test.go:22`), hypeman-go 0.21.0 (`build_test.go:21`),
- * hypeman-ts 22f83f9d (`tests/api-resources/health.test.ts:7`) and anthropic-sdk-typescript 0.85.0
- * (`tests/api-resources/beta/files.test.ts:7`).
+ * hypeman-ts 22f83f9d (`tests/api-resources/health.test.ts:7`), anthropic-sdk-typescript 0.85.0
+ * (`tests/api-resources/beta/files.test.ts:7`), isaacus-typescript 3c85fd30
+ * (`tests/api-resources/classifications/universal.test.ts:7`) and grid-js-sdk f876a478
+ * (`tests/api-resources/config.test.ts:8`).
  */
 export const wireBaseUrlVariable = 'TEST_API_BASE_URL';
 
@@ -46,7 +48,7 @@ export const jestReportFile = '.stainlex-jest-report.json';
 
 /**
  * TypeScript's wire run: the baseline's jest suite on the tree's installed jest, as its
- * `scripts/test` runs it (`./node_modules/.bin/jest "$@"`, hypeman-ts 22f83f9d `scripts/test:9`):
+ * `scripts/test` runs it (`./node_modules/.bin/jest "$@"`, hypeman-ts 22f83f9d `scripts/test:10`):
  * one test file at a time (`--runInBand`), so requests arrive in one order every run; no snapshot
  * written (`--ci`); the JSON report in {@link jestReportFile}; and a cache inside the tree's own
  * scratch `node_modules`, so no earlier run's timings reorder the files. `nodePackage` resolves to

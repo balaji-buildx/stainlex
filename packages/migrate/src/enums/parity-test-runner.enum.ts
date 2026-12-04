@@ -8,7 +8,7 @@ export enum ParityTestRunner {
   goTest = 'goTest',
   /**
    * jest, as a Stainless-generated TypeScript SDK's `scripts/test` runs it
-   * (`./node_modules/.bin/jest "$@"`, hypeman-ts 22f83f9d `scripts/test:9`).
+   * (`./node_modules/.bin/jest "$@"`, hypeman-ts 22f83f9d `scripts/test:10`).
    */
   jest = 'jest',
 }
