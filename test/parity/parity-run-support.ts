@@ -19,8 +19,8 @@ import {
 import { createMockServerModule } from '@stainlex/mock-server';
 import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IToolchain, NodeFileSystem } from '@stainlex/writer-kit';
-import { parseDocument } from 'yaml';
+import { type IProcessRunner, type IToolchain, NodeFileSystem } from '@stainlex/writer-kit';
+import { isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IBuildRefusal, IRefusingCode } from './interfaces/i-build-refusal.js';
 import type { ICliDiagnostic } from './interfaces/i-cli-diagnostic.js';
@@ -29,13 +29,17 @@ import type { IPinnedSpecReference } from './interfaces/i-pinned-spec-reference.
 import { childOutputLimitChars } from './parity-workspace.js';
 
 /**
- * What the M7 parity proof's TypeScript and Python runs (tasks 633 and 634) share: the repository
- * root, the process and git services, the parity runner's wiring, the pinned-file checks, the
- * refusal and result files, the baseline commit and the config's idempotency header.
+ * What the M7 parity proof's TypeScript, Python and Go runs (tasks 633, 634 and 635) share: the
+ * repository root, the process and git services, the parity runner's wiring, the pinned-file checks,
+ * the derived config's cut, the refusal and result files, the baseline commit and the config's
+ * idempotency header.
  */
 
 /** The stainlex checkout. */
 export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+/** The cache `pnpm reference:fetch` stores the pinned specs and SDK trees in, relative to the root. */
+export const referenceCache = 'test/reference/.cache';
 
 /** The one reader of the process environment. */
 export const envService = new EnvService();
@@ -70,11 +74,16 @@ const baselineCommitEnvironment: Readonly<Record<string, string>> = {
  * Creates the parity runner on a toolchain, wired by the migrate module as the composition root
  * wires it.
  *
- * @param toolchain - the toolchain its checks and suites run on: production's for TypeScript, the
- *   seeded venv's Python for Python.
+ * @param toolchain - the toolchain its checks and suites run on: production's for TypeScript and Go,
+ *   the seeded venv's Python for Python.
+ * @param processRunner - what runs its checks and suites: `childProcessService`, or for Go a runner
+ *   that gives every command the seeded offline module environment.
  * @returns the runner.
  */
-export function createParityRunner(toolchain: IToolchain): ParityRunnerService {
+export function createParityRunner(
+  toolchain: IToolchain,
+  processRunner: IProcessRunner,
+): ParityRunnerService {
   return createMigrateModule(
     createConfigModule(createSourcePositionsModule().yamlSourceService),
     {
@@ -84,7 +93,7 @@ export function createParityRunner(toolchain: IToolchain): ParityRunnerService {
     },
     { now: () => new Date(0) },
     {
-      processRunner: childProcessService,
+      processRunner,
       toolchain,
       mockServer: createMockServerModule(childProcessService).mockServer,
       limits: { timeoutMs: checkCommandTimeoutMs, outputLimitChars: childOutputLimitChars },
@@ -152,6 +161,24 @@ export function requirePinnedSpec(
   const specPath = join(repositoryRoot, cacheDirectory, reference.specCacheFile);
   readPinnedFile(specPath, reference.specSha256, fetchHint);
   return specPath;
+}
+
+/**
+ * Cuts a derived config's `targets` to one target alone, as the M3 parity check cuts it to
+ * TypeScript. Only a stainlex-derived (tier B) config is ever cut; a real config is never edited.
+ *
+ * @param configText - the config.
+ * @param targetKey - the target kept, as `targets` names it (`python`, `go`).
+ * @returns the config with only that target.
+ */
+export function toSingleTargetConfig(configText: string, targetKey: string): string {
+  const config = parseDocument(configText);
+  const targets = config.get('targets');
+  if (!isMap(targets)) {
+    return configText;
+  }
+  targets.items = targets.items.filter(({ key }) => isScalar(key) && key.value === targetKey);
+  return config.toString();
 }
 
 /**

@@ -1,0 +1,23 @@
+import type { ParityRunnerService } from '@stainlex/migrate';
+
+/**
+ * What the M7 parity proof varies between the targets whose writer is preview (Python, task 634; Go,
+ * task 635): the target, where its results and scratch go, what a baseline tree leaves out, and the
+ * parity runner on the toolchain and environment its checks and suites need.
+ */
+export interface IPreviewParityTarget {
+  /** The target, as `targets` and its writer name it (`python`, `go`). */
+  targetKey: string;
+  /** Where the target's results go (git-ignored): one directory per fixture. */
+  resultsDirectory: string;
+  /** The scratch directory the builds and baseline repositories are made in (git-ignored). */
+  scratchRoot: string;
+  /** Names never copied into a baseline from the pinned tree, at any depth (for example `__pycache__`). */
+  excludedBaselineNames: readonly string[];
+  /**
+   * Creates the parity runner the target's checks and suites run on.
+   *
+   * @returns the runner.
+   */
+  createParityRunner(): Promise<ParityRunnerService>;
+}

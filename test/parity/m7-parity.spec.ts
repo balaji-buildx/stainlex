@@ -3,17 +3,28 @@ import { describe, expect, it } from 'vitest';
 
 import { FixtureLanguage } from './enums/fixture-language.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
+import { goParityExpectations } from './go-parity-expectations.js';
+import { goParityInputs } from './go-parity-inputs.js';
+import { goParityTarget } from './go-parity-run.js';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import { pythonParityExpectations } from './python-parity-expectations.js';
 import { pythonParityInputs } from './python-parity-inputs.js';
-import { PythonParityRun } from './python-parity-run.js';
+import { PreviewParityRun } from './preview-parity-run.js';
+import { pythonParityTarget } from './python-parity-run.js';
 import { typescriptParityExpectations } from './typescript-parity-expectations.js';
 import { typescriptParityInputs } from './typescript-parity-inputs.js';
 import { TypescriptParityRun } from './typescript-parity-run.js';
 
 /** A build, the writer check's model or a seeded venv, and the checks: a few minutes at most under load. */
 const fixtureTimeoutMs = 900_000;
+
+/**
+ * A Go fixture's build, then up to four cold `go` commands on two trees (vet and a compile-only test,
+ * then the suite on each tree) and the surface reader: one cold `go test ./...` of hypeman-go alone
+ * took 149 s with other lanes running (task 635), so each Go fixture gets twice the shared limit.
+ */
+const goFixtureTimeoutMs = 1_800_000;
 
 /** The three checks, in order, as the expectations count their differences. */
 const checkOrder: readonly ParityCheckKind[] = [
@@ -133,7 +144,7 @@ describe('M7 parity proof: Python (task 634)', () => {
       `python: ${input.fixtureId}`,
       async () => {
         const expectation = requireExpectation(pythonParityExpectations, input.fixtureId);
-        const run = new PythonParityRun(input);
+        const run = new PreviewParityRun(input, pythonParityTarget);
         if (expectation.runBlockedBy !== null) {
           await expect(run.run()).rejects.toThrow(expectation.runBlockedBy);
           return;
@@ -144,6 +155,41 @@ describe('M7 parity proof: Python (task 634)', () => {
         expectRecordedVerdict(outcome, expectation);
       },
       fixtureTimeoutMs,
+    );
+  }
+});
+
+/**
+ * The M7 parity proof for Go (task 635): the task-631 parity runner over every Go row of the fixture
+ * matrix that a check runs on, run by `pnpm test:parity`.
+ *
+ * Each fixture's `it` builds the new SDK from the pinned config and spec through core's conformance
+ * build service for Go (`stainlex build` skips the preview Go writer). A build that refuses is
+ * recorded with its refusing codes. A written SDK is compared against the fixture's baseline by the
+ * runner, every `go` command offline on the seeded module cache. The result is written to
+ * `test/parity/results/go/<fixture>/` (git-ignored) and held to the recorded verdict.
+ */
+describe('M7 parity proof: Go (task 635)', () => {
+  it('has inputs and a recorded verdict for exactly the checked Go rows of the fixture matrix', () => {
+    const goRows = fixtureMatrix
+      .filter(({ language, checks }) => language === FixtureLanguage.go && checks.length > 0)
+      .map(({ id }) => id);
+
+    expect(goParityInputs.map(({ fixtureId }) => fixtureId)).toEqual(goRows);
+    expect(goParityExpectations.map(({ fixtureId }) => fixtureId)).toEqual(goRows);
+  });
+
+  for (const input of goParityInputs) {
+    it(
+      `go: ${input.fixtureId}`,
+      async () => {
+        const expectation = requireExpectation(goParityExpectations, input.fixtureId);
+
+        const outcome = await new PreviewParityRun(input, goParityTarget).run();
+
+        expectRecordedVerdict(outcome, expectation);
+      },
+      goFixtureTimeoutMs,
     );
   }
 });

@@ -1,7 +1,5 @@
-import type { IPythonParityInput } from './interfaces/i-python-parity-input.js';
-
-/** The cache `pnpm reference:fetch` stores the Python pins in. */
-const referenceCache = 'test/reference/.cache';
+import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
+import { referenceCache } from './parity-run-support.js';
 
 /** What a `next`-commit baseline is. */
 const nextCommitNote =
@@ -21,7 +19,7 @@ const fetchOnlyPinNote =
  * - anthropic-sdk-python builds from the stainlex-derived compile config whose `targets.python` task
  *   629 cited from the published SDK at `40155dac`, cut to `python` alone.
  */
-export const pythonParityInputs: readonly IPythonParityInput[] = [
+export const pythonParityInputs: readonly IPreviewParityInput[] = [
   {
     fixtureId: 'anthropic-sdk-python-0.90.0',
     configPath: 'test/parity/anthropic-0.85.0/compile.stainless.yml',

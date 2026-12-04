@@ -24,13 +24,14 @@ export const pythonWireCommands: readonly IToolCommand[] = [
 /**
  * Go's wire run: `go test ./...`, as the baseline's `scripts/test` runs it, never served from the
  * test cache (`-count=1`, or the second run sends nothing) and one package and one test at a time
- * (`-p 1 -parallel 1`), so requests arrive in one order every run.
+ * (`-p 1 -parallel 1`), so requests arrive in one order every run. Verbose (`-v`), so each test's
+ * `--- SKIP:` line is printed: the evidence that a silent suite skipped every test (task 635).
  */
 export const goWireCommands: readonly IToolCommand[] = [
   {
     command: 'go',
     toolchain: ToolchainKind.go,
-    args: ['test', '-count=1', '-p', '1', '-parallel', '1', './...'],
+    args: ['test', '-count=1', '-v', '-p', '1', '-parallel', '1', './...'],
   },
 ];
 
