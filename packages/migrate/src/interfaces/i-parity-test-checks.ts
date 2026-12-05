@@ -11,8 +11,9 @@ export interface IParityTestChecks {
   /** Every difference, in check order, each check's in the order it found them. */
   differences: IParityDifference[];
   /**
-   * The baseline tests that fail on the mock against both SDKs, in the new SDK's order: no
-   * regression, so they are listed here and never as differences. Empty when none.
+   * The baseline tests that fail on the mock against both SDKs, in the new SDK's order, after the
+   * test files whose compile errors the baseline SDK has too: no regression, so they are listed here
+   * and never as differences. Empty when none.
    */
   failingOnBaseline: string[];
 }

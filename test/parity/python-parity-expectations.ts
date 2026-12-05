@@ -34,8 +34,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // measurement): check 2 1100 → 1102. Nine `*Error#request_id was removed` rows join, as A reads
     // its own `request-id` (ruling 2); seven go: `RequestOptions#security`, the four
     // `batches.create` signatures (`Request`), `CitationsDelta#citation` and `ToolParam#input_schema`
-    // (now A's `InputSchema`).
-    differenceCounts: [57, 1102, 0],
+    // (now A's `InputSchema`). Task 638 (Go round 3): check 1 57 → 48. The compile step now repeats
+    // against the baseline SDK itself, so `tests/conftest.py`, whose nine errors the baseline has
+    // too, is `failingOnBaseline`.
+    differenceCounts: [48, 1102, 0],
     owner: null,
     ownerReason: null,
   },

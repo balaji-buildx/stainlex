@@ -1,4 +1,5 @@
 import {
+  compareOrdinal,
   HttpMethod,
   type IClientModel,
   type IEnvironmentModel,
@@ -159,13 +160,49 @@ export const hasSecuritySelection = ({
   isPerEndpointSecurity && securitySchemes.length > 0;
 
 /**
- * The methods of a resource the Go target writes: those not excluded from it, in config order.
+ * The standard methods a resource writes first, in the order the pinned SDKs declare them: `create`,
+ * `retrieve`, `update`, `list`, `delete`. A method named otherwise (`get` among them) is not standard.
+ */
+const standardMethodOrder: readonly string[] = ['create', 'retrieve', 'update', 'list', 'delete'];
+
+/**
+ * Orders two methods as the Go SDKs declare them: the standard methods first, in
+ * {@link standardMethodOrder}, then every other method by its config name, ordinal.
+ *
+ * @param left - one method.
+ * @param right - the other.
+ * @returns a negative number when `left` is declared first.
+ */
+const compareMethodOrder = (left: IMethodModel, right: IMethodModel): number => {
+  const rank = (method: IMethodModel): number => {
+    const standardRank = standardMethodOrder.indexOf(method.name);
+    return standardRank === -1 ? standardMethodOrder.length : standardRank;
+  };
+  const byRank = rank(left) - rank(right);
+  return byRank === 0 ? compareOrdinal(left.name, right.name) : byRank;
+};
+
+/**
+ * The methods of a resource the Go target writes: those not excluded from it, in the order the Go
+ * SDKs declare them, not the config's. O writes `Get` before `List` for a config of `list`, `retrieve`
+ * (O:arrivalanddeparture.go:42,54@f279718; O's only resource with two methods, the config in
+ * test/fixtures/config/real/OneBusAway-sdk-config). L writes `New Get Update List Delete`, then the
+ * others (L:card.go:53-363@008aeaf). H's config is `list create get update delete standby restore fork
+ * start stop logs stat stats wait` (test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml) and
+ * its file `New Update List Delete Fork Get LogsStreaming Restore Standby Start Stat Stats Stop Wait`
+ * (H:instance.go@8dd4897): the standard four first, then every other method alphabetically, `get` among
+ * them. K agrees, `List Delete AddSubscriptions DeleteSubscriptions Get GetChannelData … Set`
+ * (K:object.go@4b86a0d), and so does A, `New Get List Delete Cancel ResultsStreaming`
+ * (A:messagebatch.go@80df704). L's and K's configs are not in the cache, so their own config names are
+ * inferred from the Go names, and `retrieve` placed second from L and A.
  *
  * @param methods - a resource's methods.
  * @returns the written methods.
  */
 export const listWrittenMethods = (methods: readonly IMethodModel[]): IMethodModel[] =>
-  methods.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
+  methods
+    .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+    .sort(compareMethodOrder);
 
 /**
  * A method's path parameters the SDK does not fill itself, in path order: the positional arguments

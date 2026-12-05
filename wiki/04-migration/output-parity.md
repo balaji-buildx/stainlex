@@ -313,6 +313,19 @@ step with `wireRecordingUnavailable`. pyright given no file would check the whol
 rule above forbids. The round's Python rulings (nested class names, `request_id`,
 `RequestOptions.security`, 481-T) are in the [F22 surface notes](../02-spec/f22-python-surface-2.md).
 
+**Note, 2026-12-05 (M7, parity round 3, task 638, controller ruling).** One more stainless rule, for
+Go and Python:
+
+- **A baseline test that fails its own compile step is no regression.** When check 1's compile step
+  finds an error in a baseline test file, it repeats the same step with the baseline SDK as the SDK
+  under test. An error of the same file, symbol and message that the baseline has too is not a
+  difference; the file is listed in `parity-result.json` as `failingOnBaseline`, as a test failing
+  on both SDKs is. An error with no file (a crash, a config error) is never excused, and the repeat runs
+  only when the new SDK's step found an error. OneBusAway's `internal/apijson/json_test.go` fails
+  `go vet` ("struct field JSON repeats json tag") against its own baseline, and is the case.
+  - **TypeScript is not repeated.** Its check-only configs are built from the new SDK's model, which
+    a baseline tree has none of, so its compile step has no baseline form.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

@@ -50,6 +50,15 @@ const digitEndPattern = /[0-9]$/;
  */
 const camelHumpPattern = /([a-z0-9])([A-Z])/g;
 
+/**
+ * A plural `ids` word that has a word before it, as PascalCase writes it (`RouteIds`, `RouteIdsForAgency`),
+ * which Go writes whole (`RouteIDs`, `RouteIDsForAgency`). Pins: O's `routeIds` and `stopIds` fields
+ * (O:shared/shared.go:409, O:scheduleforroute.go:125@f279718), its `route_ids_for_agency` resource
+ * (O:routeidsforagency.go:18-31@f279718), K's `player_ids` (K:recipientchanneldata.go:74@4b86a0d) and L's
+ * `network_claim_ids` (L:dispute.go:229@008aeaf). A leading or bare `ids` has no pin, so it stays `Ids`.
+ */
+const pluralIdsWordPattern = /(?<=.)Ids(?![a-z])/g;
+
 /** A word written in capitals, such as `DAY`, which is cased as a word (`Day`). */
 const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
 
@@ -76,12 +85,15 @@ export class GoNamingService {
    * @param name - a snake_case or camelCase name, for example `api_key` or `volumeId`.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the PascalCase name, `APIKey`; `volumeId` is `VolumeID` (`AgencyID` for `agencyId`,
-   *   O:agencieswithcoverage.go:92@f279718; `FareURL` for `fareUrl`, O:agency.go:101@f279718).
+   *   O:agencieswithcoverage.go:92@f279718; `FareURL` for `fareUrl`, O:agency.go:101@f279718). A
+   *   plural `ids` word after another is written whole: `routeIds` is `RouteIDs`; a bare or leading `ids` is `Ids`.
    */
   toExportedName(name: string, namingContext: IGoNamingContext): string {
-    return this.modelNamingService.toPascalCase(
-      this.splitCamelHumps(name),
-      this.toGoCasing(namingContext),
+    return this.writePluralIds(
+      this.modelNamingService.toPascalCase(
+        this.splitCamelHumps(name),
+        this.toGoCasing(namingContext),
+      ),
     );
   }
 
@@ -138,11 +150,13 @@ export class GoNamingService {
    * @returns the prefix.
    */
   toResourceTypePrefix(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
-    return this.modelNamingService.resolveTypePrefix(
-      resourcePath,
-      false,
-      true,
-      this.toGoCasing(namingContext),
+    return this.writePluralIds(
+      this.modelNamingService.resolveTypePrefix(
+        resourcePath,
+        false,
+        true,
+        this.toGoCasing(namingContext),
+      ),
     );
   }
 
@@ -447,6 +461,11 @@ export class GoNamingService {
    */
   private splitCamelHumps(name: string): string {
     return name.replace(camelHumpPattern, '$1_$2');
+  }
+
+  /** Writes each plural `ids` word after another word whole (`RouteIds` is `RouteIDs`), see {@link pluralIdsWordPattern}. */
+  private writePluralIds(pascalName: string): string {
+    return pascalName.replace(pluralIdsWordPattern, 'IDs');
   }
 
   /** Cases one enum value segment: a word in capitals (`DAY`) as a word, any other as written. */

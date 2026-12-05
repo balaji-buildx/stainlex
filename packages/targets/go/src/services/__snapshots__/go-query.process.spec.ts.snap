@@ -40,13 +40,6 @@ func NewItemService(opts ...option.RequestOption) (r *ItemService) {
 	return
 }
 
-func (r *ItemService) List(ctx context.Context, query ItemListParams, opts ...option.RequestOption) (res *Item, err error) {
-	opts = slices.Concat(r.Options, opts)
-	path := "items"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
-	return res, err
-}
-
 func (r *ItemService) Get(ctx context.Context, itemID string, query ItemGetParams, opts ...option.RequestOption) (res *Item, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if itemID == "" {
@@ -54,6 +47,13 @@ func (r *ItemService) Get(ctx context.Context, itemID string, query ItemGetParam
 		return nil, err
 	}
 	path := fmt.Sprintf("items/%s", itemID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+func (r *ItemService) List(ctx context.Context, query ItemListParams, opts ...option.RequestOption) (res *Item, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "items"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
 	return res, err
 }
@@ -76,6 +76,18 @@ func (r *Item) UnmarshalJSON(data []byte) (err error) {
 
 func (r itemJSON) RawJSON() string {
 	return r.raw
+}
+
+type ItemGetParams struct {
+	Expand param.Field[string] \`query:"expand"\`
+}
+
+// URLQuery serializes [ItemGetParams]'s query parameters as \`url.Values\`.
+func (r ItemGetParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
 }
 
 type ItemListParams struct {
@@ -107,18 +119,6 @@ func (r ItemListParamsStatus) IsKnown() bool {
 		return true
 	}
 	return false
-}
-
-type ItemGetParams struct {
-	Expand param.Field[string] \`query:"expand"\`
-}
-
-// URLQuery serializes [ItemGetParams]'s query parameters as \`url.Values\`.
-func (r ItemGetParams) URLQuery() (v url.Values) {
-	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
-		ArrayFormat:  apiquery.ArrayQueryFormatComma,
-		NestedFormat: apiquery.NestedQueryFormatBrackets,
-	})
 }
 "
 `;

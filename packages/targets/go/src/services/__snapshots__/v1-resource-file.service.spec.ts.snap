@@ -38,11 +38,11 @@ func NewCardService(opts ...option.RequestOption) (r *CardService) {
 	return
 }
 
-func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Card, err error) {
+func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
 	path := "cards"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
 	return res, err
 }
 
@@ -58,11 +58,11 @@ func (r *CardService) Get(ctx context.Context, cardID string, opts ...option.Req
 	return res, err
 }
 
-func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
+func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Card, err error) {
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
 	path := "cards"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
 	return res, err
 }
 

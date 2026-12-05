@@ -54,16 +54,6 @@ func (r *NoteService) New(ctx context.Context, params NoteNewParams, opts ...opt
 	return res, err
 }
 
-func (r *NoteService) Search(ctx context.Context, params NoteSearchParams, opts ...option.RequestOption) (res *Note, err error) {
-	for _, v := range params.XFeature {
-		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
-	}
-	opts = slices.Concat(r.Options, opts)
-	path := "notes"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, params, &res, opts...)
-	return res, err
-}
-
 func (r *NoteService) Get(ctx context.Context, noteID string, query NoteGetParams, opts ...option.RequestOption) (res *Note, err error) {
 	for _, v := range query.XFeature {
 		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
@@ -103,6 +93,16 @@ func (r *NoteService) Archive(ctx context.Context, noteID string, body NoteArchi
 	}
 	path := fmt.Sprintf("notes/%s/archive", noteID)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Search(ctx context.Context, params NoteSearchParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	path := "notes"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, params, &res, opts...)
 	return res, err
 }
 
@@ -161,21 +161,6 @@ func (r *NoteNewParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-type NoteSearchParams struct {
-	Limit param.Opt[int64] \`query:"limit,omitzero" json:"-"\`
-	// The features to turn on.
-	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
-	paramObj
-}
-
-// URLQuery serializes [NoteSearchParams]'s query parameters as \`url.Values\`.
-func (r NoteSearchParams) URLQuery() (v url.Values, err error) {
-	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
-		ArrayFormat:  apiquery.ArrayQueryFormatComma,
-		NestedFormat: apiquery.NestedQueryFormatBrackets,
-	})
-}
-
 type NoteGetParams struct {
 	// The features to turn on.
 	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
@@ -192,6 +177,21 @@ type NoteArchiveParams struct {
 	// The features to turn on.
 	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
 	paramObj
+}
+
+type NoteSearchParams struct {
+	Limit param.Opt[int64] \`query:"limit,omitzero" json:"-"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [NoteSearchParams]'s query parameters as \`url.Values\`.
+func (r NoteSearchParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
 }
 
 type NoteUploadParams struct {

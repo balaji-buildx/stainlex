@@ -332,16 +332,16 @@ describe('raw request bodies and raw responses on v2, and the indices query form
       'v1',
       false,
       [
+        'method files.download: its response',
+        'method files.put_note: a named whole body',
+        'method files.put_note: body parameter body',
+        'method files.put_raw: a named whole body',
+        'method files.put_raw: body parameter body',
+        'method files.summary: its response',
         'method files.upload: body parameter file',
         'method files.upload: body parameter purpose',
         'method files.upload: body parameter tags',
         'method files.upload: body parameter meta',
-        'method files.download: its response',
-        'method files.put_raw: a named whole body',
-        'method files.put_raw: body parameter body',
-        'method files.put_note: a named whole body',
-        'method files.put_note: body parameter body',
-        'method files.summary: its response',
         'method forms.submit: body parameter purpose',
         'method forms.submit: body parameter tags',
       ],
@@ -404,10 +404,10 @@ describe('raw request bodies and raw responses on v2, and the indices query form
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method files.download: its response',
-      'method files.put_raw: a named whole body',
-      'method files.put_raw: body parameter body',
       'method files.put_note: a named whole body',
       'method files.put_note: body parameter body',
+      'method files.put_raw: a named whole body',
+      'method files.put_raw: body parameter body',
       'method files.summary: its response',
     ]);
   });
