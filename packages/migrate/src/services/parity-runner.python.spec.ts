@@ -1,0 +1,101 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { paritySuites } from '../constants/parity-runner.constant.js';
+import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
+import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
+import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
+import { ParityRunnerService } from './parity-runner.service.js';
+import {
+  BareNameToolchain,
+  createParityRunnerParts,
+  EmptyPythonSurfaceReader,
+  ScriptedPythonProcessRunner,
+  writeFiles,
+} from './parity-runner.spec-support.js';
+
+/** A Python SDK in a src layout with two baseline tests: the `tests` package marker and the client tests. */
+const baselineFiles: Readonly<Record<string, string>> = {
+  'src/acme/__init__.py': '',
+  'tests/__init__.py': '',
+  'tests/test_client.py': 'def test_z():\n    pass\n',
+};
+
+/** Files only the new SDK has, neither of them a baseline test: its nox sessions and a new resource's test. */
+const headOnlyFiles: Readonly<Record<string, string>> = {
+  'noxfile.py': 'import nox\n',
+  'tests/api_resources/test_head_only.py': 'def test_y():\n    pass\n',
+};
+
+describe("ParityRunnerService, Python check 1's compile step (M7 parity round 2)", () => {
+  let root: string;
+  let request: IParityCheckRequest;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'stainlex-parity-python-'));
+    const writeTree = (name: string, files: Readonly<Record<string, string>>): string => {
+      mkdirSync(join(root, name));
+      writeFiles(join(root, name), files);
+      return join(root, name);
+    };
+    request = {
+      target: 'python',
+      baselineDirectory: writeTree('baseline', baselineFiles),
+      headDirectory: writeTree('head', { ...baselineFiles, ...headOnlyFiles }),
+      specPath: 'scripted.yml',
+      idempotencyHeader: null,
+      writerCheck: null,
+      testToolchain: null,
+    };
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /**
+   * A Python runner on the scripted runner and the production Python suite, which needs no venv.
+   *
+   * @param processRunner - the scripted runner.
+   * @returns the service.
+   */
+  const createService = (processRunner: ScriptedPythonProcessRunner): ParityRunnerService =>
+    new ParityRunnerService(
+      createParityRunnerParts({
+        processRunner,
+        toolchain: new BareNameToolchain(),
+        readers: [new EmptyPythonSurfaceReader()],
+        suites: paritySuites.filter(({ target }) => target === 'python'),
+      }),
+    );
+
+  it("lumaai-python-6360134a: judges only the baseline's tests in check 1's compile step: a head-only file's error fails nothing, a baseline test's error still does", async () => {
+    const headOnlyRunner = new ScriptedPythonProcessRunner(null, null, Object.keys(headOnlyFiles));
+
+    // Check 1's compile step passes, so the run reaches the baseline suite, which the scripted pytest stops.
+    await expect(createService(headOnlyRunner).check(request)).rejects.toThrow(
+      WireRecordingUnavailableException,
+    );
+    const pyrightRun = headOnlyRunner.requests.find(({ args }) => args.includes('--outputjson'));
+    expect(pyrightRun?.args.slice(3)).toEqual([
+      join(pyrightRun?.cwd ?? '', 'tests/__init__.py'),
+      join(pyrightRun?.cwd ?? '', 'tests/test_client.py'),
+    ]);
+
+    const baselineTestRunner = new ScriptedPythonProcessRunner(null, null, [
+      ...Object.keys(headOnlyFiles),
+      'tests/test_client.py',
+    ]);
+    expect(await createService(baselineTestRunner).check(request)).toEqual([
+      {
+        check: ParityCheckKind.compiledTests,
+        subject: 'tests/test_client.py',
+        detail:
+          'it no longer compiles against the new SDK: Argument of type "Literal[\'a\']" cannot be assigned to parameter "x"',
+      },
+    ]);
+  });
+});

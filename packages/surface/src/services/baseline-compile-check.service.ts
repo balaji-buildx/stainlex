@@ -220,7 +220,8 @@ export class BaselineCompileCheckService {
       const configFiles = request.buildConfigFiles?.(scratchDirectory, configDirectory) ?? [];
       await writeScratchFiles(configDirectory, configFiles);
       const commandDirectory = configFiles.length === 0 ? scratchDirectory : configDirectory;
-      const scope = (await request.commandScope?.(scratchDirectory)) ?? noCommandScope;
+      const testFiles = request.files.map((file) => file.path);
+      const scope = (await request.commandScope?.(scratchDirectory, testFiles)) ?? noCommandScope;
       const outcomes = await this.runCommands(request.commands, commandDirectory, scope);
       return { scratchDirectory, commandDirectory, outcomes };
     } finally {

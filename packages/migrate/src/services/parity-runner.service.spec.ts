@@ -491,7 +491,12 @@ describe('ParityRunnerService (M7 task 631)', () => {
         join(pythonRequest.baselineDirectory, 'src'),
       );
       const pyrightRun = pythonRunner.requests.find(({ args }) => args.includes('--outputjson'));
-      expect(pyrightRun?.args).toEqual(['--outputjson', '--pythonpath', 'python']);
+      expect(pyrightRun?.args).toEqual([
+        '--outputjson',
+        '--pythonpath',
+        'python',
+        join(pyrightRun?.cwd ?? '', 'tests/__init__.py'),
+      ]);
       expect(pyrightRun?.environment[pythonPathVariable]).toBe(join(pyrightRun?.cwd ?? '', 'src'));
       expect(
         await new ParityRunnerService(createParityRunnerParts(createGoParts())).check({

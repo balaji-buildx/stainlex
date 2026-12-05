@@ -4,7 +4,7 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { phase3Owner, phase3Reason } from './parity-run-support.js';
 
 /**
- * Check 1 failed at its compile step (pyright reports errors in the new SDK's own files), check 2
+ * Check 1 failed at its compile step (pyright reports errors in the baseline's tests), check 2
  * failed, and check 3 did not run: the compile failed, or, for a tier C row, the matrix runs none.
  */
 const compileFailedStatuses: readonly ParityCheckStatus[] = [
@@ -14,7 +14,7 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
 ];
 
 /**
- * The Python parity proof's verdicts (task 634, 2026-11-28; fix round 1, task 636, 2026-12-05), one
+ * The Python parity proof's verdicts (task 634, 2026-11-28; fix round 1, task 636, and round 2, task 637, 2026-12-05), one
  * per checked Python row of the fixture matrix, in its order. A refusing code or a failing check is a
  * fix row for the M7 fix rounds (tasks 636–639); a round, or a seeded tool, that changes a verdict
  * updates its entry here. The per-code messages are in
@@ -27,7 +27,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'anthropic-sdk-python-0.90.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [60, 1103, 0],
+    // Task 637: check 1 60 → 57, the three `tests/conftest.py` rows of the unresolved
+    // `inline_snapshot` import, which the seeded wheelhouse now holds (D106); check 2 1103 → 1100,
+    // the package root's `NoneType` and `APIResponse`/`AsyncAPIResponse` rows.
+    differenceCounts: [57, 1100, 0],
     owner: null,
     ownerReason: null,
   },
@@ -43,7 +46,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'onebusaway-python-1.31.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [4, 55, 0],
+    // Task 637: check 2 55 → 52, the package root's three rows. Check 1's four rows are the
+    // acronym type names (`RouteIDs…`, `StopIDs…`, follow-up 481-T), which need a ruling.
+    differenceCounts: [4, 52, 0],
     owner: null,
     ownerReason: null,
   },
@@ -64,8 +69,11 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'lumaai-python-6360134a',
     refusingCodes: [],
-    checkStatuses: compileFailedStatuses,
-    differenceCounts: [1, 39, 0],
+    // Task 637: check 1's compile step judges only the baseline's tests (output parity §7, round 2),
+    // so the head's own `noxfile.py` and SDK files no longer fail it; the suite runs and check 3 passes.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.passed],
+    // Check 2 39 → 36, the package root's three rows (task 637).
+    differenceCounts: [0, 36, 0],
     owner: null,
     ownerReason: null,
   },

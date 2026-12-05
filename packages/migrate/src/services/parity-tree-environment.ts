@@ -171,18 +171,32 @@ function toPythonPath(importRoot: string, inherited: string | null): string {
  * tree's SDK from its import root (`src` for a src layout, else the tree itself, as the suite run
  * finds it) and the seeded venv's dependencies through its interpreter, not the `python` on `PATH`.
  *
+ * @remarks
+ * pyright is given the baseline's test files, so it judges only them (M7 parity round 2, a stainlex
+ * rule): it still reads the SDK they import, but an error in a file that is no baseline test, such
+ * as the new SDK's own `noxfile.py` or a test only the new SDK has, fails nothing. Given files,
+ * pyright checks those alone under the project's own config (seeded pyright 1.1.399); an error in a
+ * baseline test is still reported.
+ *
  * @param parts - the toolchain, which names the venv's interpreter, and the caller's own
  *   `PYTHONPATH`.
  * @param directory - the tree the check runs in.
- * @returns pyright's `--pythonpath <interpreter>` and the tree's `PYTHONPATH`.
+ * @param testFiles - the baseline's test files, relative to the tree.
+ * @returns pyright's `--pythonpath <interpreter>` and each test file's absolute path, and the tree's
+ *   `PYTHONPATH`.
  */
 async function resolveCheckScope(
   parts: Pick<IsolationParts, 'toolchain' | 'inheritedPythonPath'>,
   directory: string,
+  testFiles: readonly string[],
 ): Promise<IBaselineCommandScope> {
   const root = await findPythonImportRoot(directory);
   return {
-    extraArgs: ['--pythonpath', parts.toolchain.resolve(ToolchainKind.python)],
+    extraArgs: [
+      '--pythonpath',
+      parts.toolchain.resolve(ToolchainKind.python),
+      ...testFiles.map((path) => join(directory, path)),
+    ],
     environment: {
       [pythonPathVariable]: toPythonPath(root?.importRoot ?? directory, parts.inheritedPythonPath),
     },
@@ -202,7 +216,7 @@ export function toCheckScopeResolver(
   suite: IParitySuite,
 ): IBaselineCommandScopeResolver | undefined {
   return suite.testRunner === ParityTestRunner.pytest
-    ? (tree): Promise<IBaselineCommandScope> => resolveCheckScope(parts, tree)
+    ? (tree, testFiles): Promise<IBaselineCommandScope> => resolveCheckScope(parts, tree, testFiles)
     : undefined;
 }
 

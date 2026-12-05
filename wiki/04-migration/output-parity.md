@@ -290,6 +290,24 @@ Stainless's:
   `src/helpers` and `src/_vendor` are laid over the new SDK as custom code (P5), never over a file the
   new SDK has.
 
+**Note, 2026-12-05 (M7, task 637, controller ruling).** One more stainlex rule:
+
+- **Python's compile step judges only the baseline's tests.** pyright is given the baseline test
+  files that were laid over the new SDK as file arguments. It still reads the SDK those tests
+  import, but it reports errors only in the files it is given. An error in any other file is not a
+  check 1 failure. That covers the new SDK's own `noxfile.py` (it imports `nox`, which is not
+  seeded), its runtime modules and a test only the new SDK has. An error in a baseline test still
+  fails check 1, as before. Nothing is filtered out of pyright's report afterwards.
+  - **Evidence for pyright's behaviour.** On the seeded pyright 1.1.399, file arguments replace
+    the config's `include`, and the project's `[tool.pyright]` settings, `strict` among them, still
+    apply. No generated `pyproject.toml` sets `ignore`, so no baseline-test error can be hidden.
+  - **TypeScript and Go do not scope this way.** The TypeScript compile step runs the SDK's own
+    `tsconfig.json`, whose `include` covers `src` as well as `tests`, and `go vet ./...` checks the
+    whole module. Their compile steps keep the earlier rule: a non-zero exit with no failing
+    baseline test is one difference. With pyright scoped, Python meets that rule only on a crash or
+    a config error.
+  - **lumaai-python 6360134a:** check 1 passes and its suite runs; check 3 passes with no difference.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait
