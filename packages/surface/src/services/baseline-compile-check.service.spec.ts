@@ -250,6 +250,35 @@ describe('BaselineCompileCheckService', () => {
     expect(diagnostic?.message).toContain('The baseline check failed outside the baseline tests');
   });
 
+  it('lumaai-python-6360134a: describes a failure no baseline test is to blame by the errors the reader parsed, the same on every run (parity round 1, M7)', async () => {
+    const runCheck = async (): Promise<string | undefined> => {
+      const directories = setUpCase(
+        { ...typeScriptFiles('create'), 'tests/api-resources/messages.test.ts': messagesTest },
+        { ...typeScriptFiles('create'), 'src/broken.ts': 'export const broken: number = "x";\n' },
+      );
+      const { service, collector } = createService();
+      const outcome = await service.check(
+        {
+          ...directories,
+          target: 'typescript',
+          reader: new TypeScriptSurfaceReader(),
+          releaseBranch: 'main',
+          buildConfigFiles: null,
+          checkCommands: [tscCommand],
+        },
+        collector,
+      );
+      return outcome.failures[0]?.message;
+    };
+
+    const [first, second] = [await runCheck(), await runCheck()];
+
+    expect(first).toMatch(
+      /^typescript\/bin\/tsc exited 2 with no failing baseline test; 1 error in files that are no baseline test: src\/broken\.ts: [^\n]+$/,
+    );
+    expect(second).toBe(first);
+  });
+
   it('raises a failure with no file when the check crashes before reading any test', async () => {
     const directories = setUpCase(
       { ...typeScriptFiles('create'), 'tests/api-resources/messages.test.ts': messagesTest },

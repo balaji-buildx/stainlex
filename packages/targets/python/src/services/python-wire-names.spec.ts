@@ -380,4 +380,26 @@ describe("every O method's signature, against the pinned one (task 476 fix round
     expect(methods.length).toBe(30);
     expect(renamedCount).toBeGreaterThan(0);
   });
+
+  it('onebusaway-python-1.31.0: orders the arguments of every O method as O does, the required first, each group alphabetically (parity round 1, M7; O resources/arrival_and_departure.py:52-56@b90fe1f)', async () => {
+    const compared = await Promise.all(
+      pythonLayoutService.listWrittenResources(oneBusAway).map(async (location) => {
+        const pinned = listSignatureArguments(
+          listTrimmedLines(
+            readPinnedFile(oneBusAwaySurface, `${location.modulePath.join('/')}.py`),
+          ),
+        );
+        const writtenLines = await writeResourceLines(oneBusAway, location.resource.name);
+        return [...listSignatureArguments(writtenLines)].map(([methodName, argumentNames]) => ({
+          method: `${location.names.join('.')}.${methodName}`,
+          written: argumentNames,
+          pinned: pinned.get(methodName) ?? null,
+        }));
+      }),
+    );
+
+    expect(
+      compared.flat().filter(({ written, pinned }) => written.join() !== pinned?.join()),
+    ).toEqual([]);
+  });
 });

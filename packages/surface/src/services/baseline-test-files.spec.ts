@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { pythonBaselineTests } from '../constants/baseline-test-layouts.constant.js';
 import { writeTextFiles } from './baseline-check.spec-support.js';
-import { readBaselineTestFiles } from './baseline-test-files.js';
+import { readBaselineTestFiles, toScratchRelativePath } from './baseline-test-files.js';
 
 describe('readBaselineTestFiles', () => {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-baseline-files-spec-'));
@@ -38,5 +38,16 @@ describe('readBaselineTestFiles', () => {
       'tests/test_client.py',
       'tests/utils.py',
     ]);
+  });
+});
+
+describe('toScratchRelativePath', () => {
+  it('lumaai-python-6360134a: reads a path pyright prints with a lower-case drive letter as scratch-relative (parity round 1, M7)', () => {
+    expect(
+      toScratchRelativePath(
+        'c:\\Users\\dev\\Temp\\stainlex-baseline-check-a1\\tests\\test_client.py',
+        'C:\\Users\\dev\\Temp\\stainlex-baseline-check-a1',
+      ),
+    ).toBe('tests/test_client.py');
   });
 });

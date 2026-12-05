@@ -41,10 +41,9 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
-    refusingCodes: [
-      { code: 'Config/KeyNotApplicable', count: 1 },
-      { code: 'Unsupported/NotYetWritten', count: 36 },
-    ],
+    // Task 636 (Python part): the README pagination slot on an SDK with no paginated method is a
+    // Warning now, as O's README shows Stainless building that config, so it refuses no build.
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 36 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,

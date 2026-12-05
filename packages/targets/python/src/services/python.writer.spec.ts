@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, `x` when it is executable, a NUL, in
  * path order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '87da5d4a86818dac88b4d78ffed17712dc2186969e6b305c6d0b663ae3b0694a';
+const pinnedOutputSha256 = '79cbb4cff6efb1b8cd7617db4647d42f18412e86e2b54eb15896ac3037dcaddf';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {

@@ -126,6 +126,7 @@ export function createTestResourceFileService(): ResourceFileService {
         resourcePagePartsService: new ResourcePagePartsService(
           pythonAnnotationService,
           pythonNamingService,
+          pythonLayoutService,
         ),
       }),
       uploadBodyService,

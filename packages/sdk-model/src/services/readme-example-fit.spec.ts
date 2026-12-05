@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
+import { readmeMethodSlotRules } from '../constants/readme-method-slot-rules.constant.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 /** A cards API: a cursor-id list and a retrieve. */
@@ -128,7 +129,7 @@ function cardsConfig(slots: readonly string[], pagination: readonly string[] = [
 }
 
 describe('README example fit: the pagination slot (F34, P1)', () => {
-  it('a pagination slot on an SDK with no paginated method is Config/KeyNotApplicable at the slot', async () => {
+  it('onebusaway-python-1.31.0: a pagination slot on an SDK with no paginated method is a Config/KeyNotApplicable Warning at the slot, as O builds it with no pagination section (parity round 1, M7; O stainless.yml:247-250 with every method `paginated: false`, O README.md@b90fe1f)', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       cardsSpec,
       cardsConfig([
@@ -138,7 +139,7 @@ describe('README example fit: the pagination slot (F34, P1)', () => {
     );
 
     expect(diagnostics.find(({ code }) => code === 'Config/KeyNotApplicable')).toMatchObject({
-      severity: DiagnosticSeverity.error,
+      severity: DiagnosticSeverity.warning,
       location: { spec: null, config: { keyPath: 'readme.example_requests.pagination' } },
     });
   });
@@ -212,5 +213,19 @@ describe('README example fit: read-only fields (F34, TS-2)', () => {
         .filter(({ code }) => code === 'ReadmeExample/UnknownProperty')
         .map(({ message }) => message.split(',')[0]),
     ).toEqual(['The README example passes wallet.id', 'The README example passes wallet.card.id']);
+  });
+});
+
+describe('README example fit: the slot severities (F34, M7 parity round 1)', () => {
+  it('onebusaway-python-1.31.0: only the pagination slot drops Config/KeyNotApplicable to a Warning; the streaming slot, which no pin shows, stays an Error', () => {
+    expect(
+      readmeMethodSlotRules.map(({ slot, keyNotApplicableSeverity }) => [
+        slot,
+        keyNotApplicableSeverity,
+      ]),
+    ).toEqual([
+      ['pagination', DiagnosticSeverity.warning],
+      ['streaming', DiagnosticSeverity.error],
+    ]);
   });
 });

@@ -393,7 +393,8 @@ const nameSeparatorPattern = /[.-]/;
  * (`ResourceMethodPartsService`, see its class remarks): a location that is neither a path, a
  * keyword (query or body) nor a header written as A writes `betas` (`isJoinedHeaderList`, task 478;
  * any other header is still `a header parameter`); a positional parameter that is no string path
- * parameter; a path parameter that is not positional; a name Python does not take; the Python name
+ * parameter; a path parameter that is neither positional nor a string (a string one is a required
+ * keyword argument, M7 parity round 1); a name Python does not take; the Python name
  * of an earlier parameter, which the signature would declare twice (UNCONFIRMED, task 476); a wire
  * name with a dot or a hyphen, but for such a header, sent under its wire name; and a sent default.
  *
@@ -417,7 +418,10 @@ export function listParameterRefusals(
   return [
     { isRefused: !isPath && !isKeyword && !isHeader, reason: `a ${location} parameter` },
     toPositionalRefusal(parameter),
-    { isRefused: isPath && !isPositional, reason: 'a path parameter that is not positional' },
+    {
+      isRefused: isPath && !isPositional && findScalarAnnotation(parameter.type) !== 'str',
+      reason: 'a path parameter that is neither positional nor a string',
+    },
     toParameterNameRefusal(parameter, paramsModulePath),
     { isRefused: isNameTaken, reason: `the Python name ${parameter.name} of another parameter` },
     {

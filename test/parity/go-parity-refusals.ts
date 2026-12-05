@@ -6,8 +6,8 @@
  * @remarks
  * What is left is part B's (task 636): inline objects, models declared outside a written resource
  * (OneBusAway's `$shared` models on v1), params forms, responses (whole, enveloped or composed), a
- * named whole body, headers, unions and pagination of an item that is not a declared object model;
- * and OneBusAway's `Config/KeyNotApplicable` (GO1). Since B2 writes sub-resources, anthropic's
+ * named whole body, headers, unions and pagination of an item that is not a declared object model.
+ * OneBusAway's `Config/KeyNotApplicable` (GO1) is a Warning since task 636's Python part. Since B2 writes sub-resources, anthropic's
  * `beta.*` and `messages.batches` methods are inspected, so their own refusals are listed.
  */
 export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map([
@@ -192,7 +192,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
   [
     'onebusaway-go-1.16.0',
     [
-      'The README example slot pagination is set, but no method of the SDK is paginated, so the README has no pagination section to show it in.',
       'The go target cannot write method agencies_with_coverage.list: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method agency.retrieve: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method arrival_and_departure.list: its response yet (F23 (M5)), so go is not built.',

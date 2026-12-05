@@ -21,6 +21,7 @@ import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-r
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
 import type { IScratchCheckRequest } from '../interfaces/i-scratch-check-request.js';
 import type { IScratchCheckRun } from '../interfaces/i-scratch-check-run.js';
+import type { IUnblamedFailureSource } from '../interfaces/i-unblamed-failure-source.js';
 import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import { resolveToolInvocation } from './baseline-check-invocation.js';
@@ -73,12 +74,15 @@ async function writeScratchFiles(directory: string, files: readonly IScratchFile
  *
  * @param output - what a command printed.
  * @param directories - the directories the command ran in or read from.
- * @returns the output with each directory, in either separator, written as `.`.
+ * @returns the output with each directory, in either separator and in any letter case (pyright
+ *   prints `c:\…` for `C:\…`), written as `.`.
  */
 function hideScratchDirectories(output: string, directories: readonly string[]): string {
+  const toPattern = (path: string): RegExp =>
+    new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
   return directories.reduce(
     (text, directory) =>
-      text.replaceAll(directory, '.').replaceAll(toForwardSlashes(directory), '.'),
+      text.replace(toPattern(directory), '.').replace(toPattern(toForwardSlashes(directory)), '.'),
     output,
   );
 }
@@ -273,9 +277,10 @@ export class BaselineCompileCheckService {
     run.outcomes.forEach((outcome, index) => {
       const executable = request.checkCommands[index]?.command ?? 'a check command';
       this.assertCommandRan(executable, outcome);
-      const failures = this.listTestFileFailures(request.reader, run, testFiles, outcome.output);
+      const parsed = this.readFailures(request.reader, run, outcome.output);
+      const failures = parsed.filter(({ testFile }) => testFiles.has(testFile ?? ''));
       if (outcome.exitCode !== 0 && failures.length === 0) {
-        failures.push(this.describeUnblamedFailure(executable, outcome, run));
+        failures.push(this.describeUnblamedFailure(executable, outcome, { run, parsed }));
       }
       for (const failure of failures) {
         failureByKey.set(
@@ -304,38 +309,30 @@ export class BaselineCompileCheckService {
   }
 
   /**
-   * Reads one command's output through the target's reader and keeps the failures in the baseline's
-   * test files.
+   * Reads one command's output through the target's reader, each failure's file made relative to the
+   * scratch directory and its message free of the scratch directories.
    *
    * @param reader - the target's reader.
    * @param run - the check, whose command directory printed paths are relative to.
-   * @param testFiles - the baseline test files laid over the new output.
    * @param output - what the command printed.
-   * @returns the failures, possibly none.
+   * @returns the failures, in any file, possibly none.
    */
-  private listTestFileFailures(
+  private readFailures(
     reader: ISurfaceReader,
     run: IScratchCheckRun,
-    testFiles: ReadonlySet<string>,
     output: string,
   ): IBaselineTestFailure[] {
-    return reader
-      .parseCheckFailures(output)
-      .map((parsed) => ({
-        ...parsed,
-        message: hideScratchDirectories(parsed.message, [
-          run.commandDirectory,
-          run.scratchDirectory,
-        ]),
-        testFile:
-          parsed.testFile === null
-            ? ''
-            : toScratchRelativePath(
-                resolve(run.commandDirectory, parsed.testFile),
-                run.scratchDirectory,
-              ),
-      }))
-      .filter((failure) => testFiles.has(failure.testFile));
+    return reader.parseCheckFailures(output).map((parsed) => ({
+      ...parsed,
+      message: hideScratchDirectories(parsed.message, [run.commandDirectory, run.scratchDirectory]),
+      testFile:
+        parsed.testFile === null
+          ? ''
+          : toScratchRelativePath(
+              resolve(run.commandDirectory, parsed.testFile),
+              run.scratchDirectory,
+            ),
+    }));
   }
 
   /**
@@ -344,14 +341,30 @@ export class BaselineCompileCheckService {
    *
    * @param executable - the command's name.
    * @param outcome - how it ended.
-   * @param run - the check, whose directories the quoted output no longer names.
-   * @returns a failure with no file, quoting the exit code and the tail of the output.
+   * @param source - the check, whose directories the quoted output no longer names, and the errors
+   *   the reader parsed from its output.
+   * @returns a failure with no file: the exit code and the parsed errors, sorted, so the message is
+   *   the same on every run (P3; a raw output carries timings and scratch paths); the tail of the
+   *   output only when the reader parsed none (a crash or a config error).
    */
   private describeUnblamedFailure(
     executable: string,
     outcome: IChildProcessOutcome,
-    run: IScratchCheckRun,
+    { run, parsed }: IUnblamedFailureSource,
   ): IBaselineTestFailure {
+    const opening = `${executable} exited ${String(outcome.exitCode)} with no failing baseline test`;
+    if (parsed.length > 0) {
+      const errors = parsed
+        .map(({ testFile, message }) => `${testFile ?? ''}: ${message}`)
+        .sort()
+        .join('; ');
+      const count = `${String(parsed.length)} error${parsed.length === 1 ? '' : 's'}`;
+      return {
+        testFile: null,
+        symbol: null,
+        message: `${opening}; ${count} in files that are no baseline test: ${errors.slice(0, outputTailChars)}`,
+      };
+    }
     const output = hideScratchDirectories(outcome.output, [
       run.commandDirectory,
       run.scratchDirectory,
@@ -359,7 +372,7 @@ export class BaselineCompileCheckService {
     return {
       testFile: null,
       symbol: null,
-      message: `${executable} exited ${String(outcome.exitCode)} with no failing baseline test: ${output.slice(-outputTailChars)}`,
+      message: `${opening}: ${output.slice(-outputTailChars)}`,
     };
   }
 

@@ -14,17 +14,17 @@ __all__ = ["ItemListParams", "ItemListParamsFilter"]
 
 
 class ItemListParams(TypedDict, total=False):
-    ids: SequenceNotStr[str]
-
-    filter: ItemListParamsFilter
-
     active: bool
-
-    since: Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]
 
     cursor: Optional[str]
 
+    filter: ItemListParamsFilter
+
+    ids: SequenceNotStr[str]
+
     limit: int
+
+    since: Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]
 
 
 class ItemListParamsFilter(TypedDict, total=False):
@@ -56,11 +56,11 @@ __all__ = ["CardListParams"]
 
 
 class CardListParams(TypedDict, total=False):
+    ending_before: str
+
     limit: int
 
     starting_after: str
-
-    ending_before: str
 "
 `;
 

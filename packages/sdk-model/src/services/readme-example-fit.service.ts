@@ -118,7 +118,7 @@ export class ReadmeExampleFitService {
     const { generatedTargets } = scope;
     if (!rule.hasMethod(scope.clientMethods, scope.resources, generatedTargets)) {
       this.report(scope.context, 'Config/KeyNotApplicable', [slot], {
-        severity: DiagnosticSeverity.error,
+        severity: rule.keyNotApplicableSeverity,
         message: `The README example slot ${slot} is set, but no method of the SDK is ${rule.methodKind}, so the README has no ${slot} section to show it in.`,
         fix: rule.keyNotApplicableFix,
         target: null,

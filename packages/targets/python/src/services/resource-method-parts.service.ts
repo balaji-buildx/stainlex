@@ -12,9 +12,10 @@ import {
   findResponseModuleTypeName,
   findScalarResponseText,
 } from '../constants/method-responses.constant.js';
-import { pythonImports } from '../constants/python-imports.constant.js';
+import { readPathArguments, toPathTemplate } from '../constants/path-template.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
+import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { listParameterRefusals } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
@@ -43,10 +44,10 @@ import type { PythonLayoutService } from './python-layout.service.js';
  *   as its alias (`O resources/stops_for_location.py:48,94`,
  *   `types/stops_for_location_list_params.py:16@b90fe1f`; task 476). A body field is not cased: no
  *   pinned Python SDK shows a camelCase one (UNCONFIRMED);
- * - the path parameters are positional `str` arguments (`O resources/agency.py:45@b90fe1f`); the
- *   others are keyword-only, the required ones first, then the optional ones in spec order
- *   (`O resources/arrival_and_departure.py:52-56@b90fe1f`, `I resources/rerankings.py:50-56@12b6674`;
- *   the order within each group is UNCONFIRMED, as for the params fields, task 409); a header list
+ * - the path parameters are positional `str` arguments (`O resources/agency.py:45@b90fe1f`), but one
+ *   the SDK model makes no positional parameter, a required keyword `str` argument
+ *   (`A resources/beta/skills/versions.py:135@40155da`); the others are keyword-only, the required ones first, each group alphabetically
+ *   (`orderRequestFields`, M7 parity round 1, which cites the pins); a header list
  *   comes after them all (`A resources/models.py:48,95@40155da`, task 478);
  * - the path is `path_template("/x/{name}", name=name)` with each placeholder renamed to its
  *   argument (`O resources/agency.py:69@b90fe1f`), or a plain string without path parameters
@@ -66,7 +67,7 @@ import type { PythonLayoutService } from './python-layout.service.js';
  * properties, a map or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
- * not a string path parameter, a path parameter that is not positional; a name Python does not take
+ * not a string path parameter, a path parameter that is neither positional nor a string; a name Python does not take
  * once cased (a keyword, or a body field that is no snake_case name), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
@@ -110,11 +111,11 @@ export class ResourceMethodPartsService {
     };
     const parameters = this.pythonLayoutService.listWrittenParameters(method);
     this.assertWritableParameters(method, parameters, context, scope);
-    const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
-    const keywordArguments = this.listKeywordArguments(parameters, scope);
-    if (keywordArguments.length > 0 && paramsModulePath === null) {
-      this.refuse(scope, 'keyword arguments with no params type');
-    }
+    const { pathArgumentNames, pathTemplateNames, keywordArguments } = this.readArguments(
+      method,
+      parameters,
+      scope,
+    );
     const page = this.readers.resourcePagePartsService.findPageParts(method, context, scope);
     const stream = this.readers.resourceStreamPartsService.findStreamParts(method, {
       pathArgumentNames,
@@ -133,7 +134,8 @@ export class ResourceMethodPartsService {
       isAsync: context.isAsync,
       verb,
       pathArgumentNames,
-      path: this.toPath(method, parameters, scope),
+      pathTemplateNames,
+      path: toPathTemplate(method, parameters, scope.subject),
       keywordArguments,
       headerArguments: this.listHeaderArguments(parameters, scope),
       paramsLocation: this.findParamsLocation(parameters, scope),
@@ -147,10 +149,35 @@ export class ResourceMethodPartsService {
         method.securityAlternatives,
         context.isPerEndpointSecurity,
       ),
-      hasIdempotencyKey: this.takesIdempotencyKey(verb, context),
+      // The client has an idempotency header and the call is not a GET (F12 contract 7).
+      hasIdempotencyKey: context.hasIdempotencyHeader && verb !== '_get',
       stream,
       page,
     };
+  }
+
+  /**
+   * Reads the arguments: the path ones (`readPathArguments`) and the keyword ones. A keyword path
+   * parameter is a keyword argument beside the sent ones, as H writes `workspace_id`
+   * (`H resources/workspaces/peers/peers.py:71-76@9be4f05`), or beside a header list alone, as A
+   * writes `skill_id` (`A resources/beta/skills/versions.py:131-135@40155da`).
+   *
+   * @throws UnwritableSdkModelException for keyword arguments sent with no params type to send them.
+   */
+  private readArguments(
+    method: IMethodModel,
+    parameters: readonly IParameterModel[],
+    scope: IPythonTypeScope,
+  ): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateNames' | 'keywordArguments'> {
+    const pathArguments = readPathArguments(method, parameters);
+    const keywordArguments = this.listKeywordArguments(parameters, scope);
+    const isSending = keywordArguments.some(
+      ({ name }) => !pathArguments.pathTemplateNames.includes(name),
+    );
+    if (isSending && scope.nestedClassModule === null) {
+      this.refuse(scope, 'keyword arguments with no params type');
+    }
+    return { ...pathArguments, keywordArguments };
   }
 
   /**
@@ -259,14 +286,7 @@ export class ResourceMethodPartsService {
     }
   }
 
-  /** The positional path parameters, in path order: a raw body's positional parameter is not one. */
-  private listPathParameters(parameters: readonly IParameterModel[]): IParameterModel[] {
-    return parameters.filter(
-      ({ isPositional, location }) => isPositional && location === ParameterLocation.path,
-    );
-  }
-
-  /** The keyword-only arguments, each typed for an argument, the required ones first. */
+  /** The keyword-only arguments, each typed for an argument, in request order (`orderRequestFields`). */
   private listKeywordArguments(
     parameters: readonly IParameterModel[],
     scope: IPythonTypeScope,
@@ -281,10 +301,7 @@ export class ResourceMethodPartsService {
         isRequired,
         description,
       }));
-    return [
-      ...keywordArguments.filter(({ isRequired }) => isRequired),
-      ...keywordArguments.filter(({ isRequired }) => !isRequired),
-    ];
+    return orderRequestFields(keywordArguments);
   }
 
   /**
@@ -322,7 +339,10 @@ export class ResourceMethodPartsService {
     const locations = new Set(
       parameters
         .filter(
-          ({ isPositional, location }) => !isPositional && location !== ParameterLocation.header,
+          ({ isPositional, location }) =>
+            !isPositional &&
+            location !== ParameterLocation.header &&
+            location !== ParameterLocation.path,
         )
         .map(({ location }) => location),
     );
@@ -331,14 +351,6 @@ export class ResourceMethodPartsService {
     }
     const [location] = locations;
     return location ?? null;
-  }
-
-  /**
-   * Whether the method takes an `idempotency_key`: the client has an idempotency header and the call
-   * is not a GET (F12 contract 7).
-   */
-  private takesIdempotencyKey(verb: string, context: IResourceMethodContext): boolean {
-    return context.hasIdempotencyHeader && verb !== '_get';
   }
 
   /**
@@ -354,33 +366,6 @@ export class ResourceMethodPartsService {
         `the HTTP verb ${method.httpMethod}, which the resource base does not bind`,
       )
     );
-  }
-
-  /**
-   * The path the call passes: a `path_template` call naming each placeholder by its argument, or
-   * the path as a string literal when it has none.
-   *
-   * @throws UnwritableSdkModelException, as an internal guard, for a placeholder no positional
-   *   parameter fills.
-   */
-  private toPath(
-    method: IMethodModel,
-    parameters: readonly IParameterModel[],
-    scope: IPythonTypeScope,
-  ): IPythonAnnotation {
-    const positional = this.listPathParameters(parameters);
-    if (positional.length === 0) {
-      return { text: JSON.stringify(method.path), imports: [] };
-    }
-    const template = method.path.replace(/\{([^}]+)\}/g, (_, wireName: string) => {
-      const parameter = positional.find((candidate) => candidate.wireName === wireName);
-      return `{${parameter?.name ?? this.refuse(scope, `a path placeholder ${wireName} no positional parameter fills`)}}`;
-    });
-    const fills = positional.map(({ name }) => `${name}=${name}`).join(', ');
-    return {
-      text: `path_template(${JSON.stringify(template)}, ${fills})`,
-      imports: [pythonImports.pathTemplate],
-    };
   }
 
   /**

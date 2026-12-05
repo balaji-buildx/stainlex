@@ -110,3 +110,29 @@ controller can overrule this and move them into the file.
   `# StopIDsForAgency` heading; stainlex writes `StopIds…`, `RouteIds…`, `…NearbyStopId` (task 477 report). The module
   names agree. The names come from the SDK model's shared `toPascalCase`, which has no plural initialism; changing it
   there moves the TypeScript output, so it needs a ruling on where a plural initialism is cased.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1, Python).** Read from the pinned caches; each shape is written only
+as far as a pin shows it.
+- **Request order.** A method's keyword arguments (so its `body=`/`query=` dict, its docstring's `Args:` and its
+  `@required_args`) and a params `TypedDict`'s fields, nested classes too, are written required first, then optional,
+  each group by Python name in code-point order (`orderRequestFields`). lumaai, whose spec's md5 matches its
+  `.stats.yml` `openapi_spec_hash`, writes its spec's `generation_type, prompt, aspect_ratio, …` as `model` then the rest
+  alphabetically (`L resources/generations/generations.py`, `L types/generation_create_params.py:22-53@6360134`); O
+  and A do the same. I keeps spec order, and its config alone sets `settings.sort_schema_properties: false`
+  (`isaacus-dev-openapi/stainless.yml:108`). That key is not in the catalogue (`Config/UndocumentedKey`) and its effect
+  is UNCONFIRMED, so it is not read: I's Python is now written alphabetically where I keeps spec order (I is phase 3,
+  D107; the key needs a ruling). A model's fields keep spec order within each group (UNCONFIRMED). This closes the
+  ordering gap of the fix round 2 note in [part 1](f22-python-surface.md), and lumaai's 85 wire reorders with it.
+- **A keyword path parameter.** A string path parameter that is not positional is a required keyword argument, guarded
+  and filled into `path_template` in path order, and never sent in the query or the body
+  (`A resources/beta/skills/versions.py:131-136,166-169,180@40155da`). A method whose only params fields are such
+  parameters and joined header lists has no params module (A has none for `retrieve`/`delete`). Beside a sent keyword argument it is a required
+  field of the params type and is sent in no body, as H writes `workspace_id`
+  (`H resources/workspaces/peers/peers.py:71-76,102-105,108-111`, `types/workspaces/peer_update_params.py:12@9be4f05`;
+  fix round 1, controller ruling: D107 re-owns fixtures, not shapes). `api.md` lists it after `\*` (`A api.md:581,583`).
+- **An inline page item** is written as its own class, named by the SDK model's item name, in its own `types/` module,
+  and paged as such (`A types/beta/skill_list_response.py`, `A resources/beta/skills/skills.py:211`, `A api.md:562@40155da`).
+- **A pagination request field of no purpose** (A's `limit`) is a plain parameter of each paginated method; no page reads
+  it (`A pagination.py:13-47`, `A resources/models.py:89-94@40155da`).
+- **An error's `body`** is `object | None` in `APIError` and in the `APIError` and `APIStatusError` constructors, as all
+  five pins write it (`O _exceptions.py:29,40,63@b90fe1f`).

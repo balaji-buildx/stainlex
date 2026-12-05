@@ -29,8 +29,10 @@ const differenceLedger = JSON.parse(
  * The method and wrapper-property docstrings each fixture's written `resources/` modules and the
  * pinned ones do not share, member by member, as the text, the spacing or the `Args:` entry that
  * differs, by fixture name (F22, task 432-M notes). The entries are compared as a set
- * (`diffMemberDocstrings`), since stainlex's keyword order is not O's (the ordering gap task 634
- * owns). I's rows are its `dimensions` and `top_n` entries, documented by their variant (432-D).
+ * (`diffMemberDocstrings`): they follow the signature's order, which `python-wire-names.spec.ts`
+ * compares with O's (M7 parity round 1), while I keeps spec order under its unread
+ * `settings.sort_schema_properties: false`. I's rows are its `dimensions` and `top_n` entries,
+ * documented by their variant (432-D).
  */
 const methodDifferenceLedger = JSON.parse(
   readFileSync(
@@ -236,7 +238,7 @@ function listMemberDocstrings(content: string): IMemberDocstring[] {
 
 /**
  * The differences of one member's pinned and written docstrings: its text, its spacing, and its
- * entries compared as a set (stainlex's keyword order is not O's, the ordering gap task 634 owns).
+ * entries compared as a set (their order is the signature's; see `methodDifferenceLedger`).
  *
  * @param label - `<module> <member>`, which each row starts with.
  * @param pinned - the pinned docstring.

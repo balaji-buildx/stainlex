@@ -322,9 +322,9 @@ export class ResourceMethodService {
     );
   }
 
-  /** The guard of each path argument, raising before any request is sent. */
+  /** The guard of each path parameter, in path order, raising before any request is sent. */
   private renderGuards(parts: IResourceMethodParts): string[] {
-    return parts.pathArgumentNames.flatMap((name) => [
+    return parts.pathTemplateNames.flatMap((name) => [
       `        if not ${name}:`,
       `            raise ValueError(f"Expected a non-empty value for \`${name}\` but received {${name}!r}")`,
     ]);
@@ -345,6 +345,7 @@ export class ResourceMethodService {
       return { text: '', imports: [] };
     }
     const entries = keywordArguments
+      .filter(({ name }) => !parts.pathTemplateNames.includes(name))
       .map(({ name }) => `${JSON.stringify(name)}: ${name}`)
       .join(', ');
     const transformed = parts.upload === null ? `{${entries}}` : 'body';

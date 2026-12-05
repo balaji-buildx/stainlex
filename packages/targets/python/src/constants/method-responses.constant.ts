@@ -115,14 +115,33 @@ function isClassObject(responseType: TypeReference | null): boolean {
 }
 
 /**
+ * Finds the class a paginated method's inline-object item is written as: the method's inferred
+ * response name, which the SDK model gives the item (`IMethodPaginationModel.itemName`), in its own
+ * `types/` module, as A writes `SkillListResponse` (`A types/beta/skill_list_response.py:10@40155da`)
+ * and pages it (`A resources/beta/skills/skills.py:211@40155da`; M7 parity round 1). The item is an
+ * object `findResponseClassName` would write as a class.
+ *
+ * @param method - the method.
+ * @returns the class name, or `null` when the method is not paginated or its item is no such object.
+ */
+export function findPageItemClassName(method: IMethodModel): string | null {
+  const { pagination } = method;
+  const isInlineItem = pagination !== null && isClassObject(pagination.itemType);
+  return isInlineItem ? pagination.itemName : null;
+}
+
+/**
  * Finds the name of the `types/` module type a method's response is read as: its alias
- * (`findResponseAliasName`) or its class (`findResponseClassName`).
+ * (`findResponseAliasName`), its class (`findResponseClassName`) or its page item's class
+ * (`findPageItemClassName`).
  *
  * @param method - the method.
  * @returns the type's name, or `null` when the response has no module of its own.
  */
 export function findResponseModuleTypeName(method: IMethodModel): string | null {
-  return findResponseAliasName(method) ?? findResponseClassName(method);
+  return (
+    findResponseAliasName(method) ?? findResponseClassName(method) ?? findPageItemClassName(method)
+  );
 }
 
 /**

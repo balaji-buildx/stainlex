@@ -13,6 +13,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { toNamingOverrideRefusals } from '../constants/naming-override-refusals.constant.js';
 import {
+  findPageItemClassName,
   findResponseAliasName,
   findResponseClassName,
 } from '../constants/method-responses.constant.js';
@@ -104,7 +105,8 @@ export class ModelFileService {
 
   /**
    * Builds the response module of every written method whose response is read as an alias
-   * (`findResponseAliasName`) or a class (`findResponseClassName`), in resource and method order. An
+   * (`findResponseAliasName`) or a class (`findResponseClassName`), or whose page item is a class
+   * (`findPageItemClassName`), in resource and method order. An
    * alias method is refused, so only its target's is built, as for the params modules.
    *
    * @param resources - the written resources.
@@ -179,14 +181,26 @@ export class ModelFileService {
       }
       return this.toAliasBody(responseType, aliasName, scope);
     }
-    const className = findResponseClassName(method);
-    if (className === null || responseType?.kind !== TypeReferenceKind.object) {
+    return this.toResponseClassBody(method, scope);
+  }
+
+  /**
+   * An inline-object response's class (`findResponseClassName`) or an inline page item's
+   * (`findPageItemClassName`), or `null` when the method has neither.
+   */
+  private toResponseClassBody(
+    method: IMethodModel,
+    scope: IPythonTypeScope,
+  ): IPythonModuleBody | null {
+    const className = findResponseClassName(method) ?? findPageItemClassName(method);
+    const classType = method.pagination?.itemType ?? method.responseType;
+    if (className === null || classType?.kind !== TypeReferenceKind.object) {
       return null;
     }
-    const base = this.toResponseClassBase(responseType, scope);
+    const base = this.toResponseClassBase(classType, scope);
     return this.toClassBody(
-      responseType.properties,
-      { name: className, base, description: responseType.description },
+      classType.properties,
+      { name: className, base, description: classType.description },
       scope,
     );
   }

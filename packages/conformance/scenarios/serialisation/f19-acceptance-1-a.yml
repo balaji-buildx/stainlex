@@ -12,7 +12,18 @@ expect:
     - { method: GET, path: /items, rawQuery: 'ids=a%2Cb&filter%5Bstatus%5D=open' }
   outcomes: [{ result: { id: i1, name: n1, status: active } }]
   origins: [https://api.conformance.invalid]
-divergences: []
+divergences:
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sends its query keys in request order, required first, then each group alphabetically
+    # (M7 task 636): O's query dict reads service_date, trip_id, stop_sequence, time, vehicle_id
+    # where its spec lists tripId, serviceDate, vehicleId, stopSequence, time
+    # (O resources/arrival_and_departure.py:88-92@b90fe1f).
+    expect:
+      requests:
+        - { method: GET, path: /items, rawQuery: 'filter%5Bstatus%5D=open&ids=a%2Cb' }
+      outcomes: [{ result: { id: i1, name: n1, status: active } }]
+      origins: [https://api.conformance.invalid]
 targetExceptions:
   - target: go
     kind: notWritten

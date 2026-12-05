@@ -60,7 +60,10 @@ export async function readBaselineTestFiles(
  * @returns the path relative to it, with forward slashes; a path outside it is returned as printed.
  */
 export function toScratchRelativePath(printedPath: string, scratchDirectory: string): string {
-  const prefix = `${toForwardSlashes(scratchDirectory).replace(/\/$/, '')}/`;
-  const path = toForwardSlashes(printedPath);
-  return path.startsWith(prefix) ? path.slice(prefix.length) : path;
+  // A Windows drive letter is read in upper case: pyright prints `c:\…` for `C:\…` (M7 parity round 1).
+  const toComparable = (path: string): string =>
+    toForwardSlashes(path).replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+  const prefix = `${toComparable(scratchDirectory).replace(/\/$/, '')}/`;
+  const path = toComparable(printedPath);
+  return path.startsWith(prefix) ? path.slice(prefix.length) : toForwardSlashes(printedPath);
 }

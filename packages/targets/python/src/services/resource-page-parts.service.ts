@@ -8,14 +8,18 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { findPageItemClassName } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPageItemSource } from '../interfaces/i-page-item-source.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
+import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
 /** The HTTP methods a pinned SDK pages: GET (A) and POST (H). */
@@ -39,16 +43,19 @@ const pagedHttpMethods: ReadonlySet<HttpMethod> = new Set([HttpMethod.get, HttpM
  * A method whose scheme the writer refuses is still read: the scheme's own refusal, at
  * `pagination[<i>]`, refuses the SDK. Refused (`Unsupported/NotYetWritten`), as no pinned SDK shows
  * them: a paginated method that streams, that sends a body that is not JSON, whose response is not
- * JSON, whose HTTP method is neither GET nor POST, or whose item is not a declared model.
+ * JSON, whose HTTP method is neither GET nor POST, or whose item is neither a declared model nor an
+ * inline object written as its own class (`findPageItemClassName`, M7 parity round 1).
  */
 export class ResourcePagePartsService {
   /**
-   * @param pythonAnnotationService - types the item.
+   * @param pythonAnnotationService - types a declared model item.
    * @param pythonNamingService - names the page class.
+   * @param pythonLayoutService - names an inline item's class module.
    */
   constructor(
     private readonly pythonAnnotationService: PythonAnnotationService,
     private readonly pythonNamingService: PythonNamingService,
+    private readonly pythonLayoutService: PythonLayoutService,
   ) {}
 
   /**
@@ -74,10 +81,7 @@ export class ResourcePagePartsService {
     if (refusal !== null) {
       throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal);
     }
-    const item = this.pythonAnnotationService.toAnnotation(itemType, {
-      ...scope,
-      side: PythonTypeSide.model,
-    });
+    const item = this.toItem(method, itemType, { context, scope });
     const className = this.pythonNamingService.toTypeName(pagination.schemeName, context.casing);
     const pageClass = `${context.isAsync ? 'Async' : 'Sync'}${className}`;
     const page = {
@@ -95,6 +99,33 @@ export class ResourcePagePartsService {
         }
       : page;
     return { page, item, returnType };
+  }
+
+  /**
+   * The item's type: an inline item's class, imported from its own module (`findPageItemClassName`),
+   * else the declared model.
+   */
+  private toItem(
+    method: IMethodModel,
+    itemType: TypeReference,
+    { context, scope }: IPageItemSource,
+  ): IPythonAnnotation {
+    const className = findPageItemClassName(method);
+    if (className === null) {
+      return this.pythonAnnotationService.toAnnotation(itemType, {
+        ...scope,
+        side: PythonTypeSide.model,
+      });
+    }
+    const modulePath = this.pythonLayoutService.toMethodResponseModulePath(
+      context.typesDirectory,
+      className,
+      context.casing,
+    );
+    return {
+      text: className,
+      imports: [{ module: modulePath.join('.'), name: className, isPackageModule: true }],
+    };
   }
 
   /**
@@ -126,7 +157,10 @@ export class ResourcePagePartsService {
         isRefused: !pagedHttpMethods.has(httpMethod),
         reason: `a paginated ${httpMethod.toUpperCase()}, which no pinned Python SDK shows`,
       },
-      { isRefused: !isDeclaredItem, reason: 'a page item that is not a declared model' },
+      {
+        isRefused: !isDeclaredItem && findPageItemClassName(method) === null,
+        reason: 'a page item that is neither a declared model nor an inline object',
+      },
     ];
     return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
   }

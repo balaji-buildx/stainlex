@@ -8,6 +8,7 @@ import {
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { toNameClashRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
@@ -42,10 +43,10 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   its `pass` (UNCONFIRMED: no observed class is empty).
  * - Required fields come first, then the others (`O types/agency_retrieve_response.py:15-33@b90fe1f`
  *   against its spec's alphabetical `Agency`; `A types/completion_create_params.py:26-101@40155da`).
- *   Within each group the spec order is kept, as I's hash-verified spec shows
- *   (`I types/reranking_create_params.py:13-60@12b6674`); A and O look alphabetical, with `id`
- *   first in A, against specs that cannot be tied to their SHAs. Which is Stainless's rule is
- *   UNCONFIRMED.
+ *   A params class orders each group alphabetically (`orderRequestFields`, M7 parity round 1:
+ *   lumaai's hash-matched spec shows it, I's `settings.sort_schema_properties: false` aside). A
+ *   model keeps spec order within each group: A and O look alphabetical, with `id` first in A, and
+ *   I keeps spec order; which is Stainless's rule for a model is UNCONFIRMED.
  * - A class with no fields is `pass` (UNCONFIRMED: no observed class is empty).
  * - A model's write-only property is optional, as one type serves both sides (D79); a params class
  *   leaves out read-only properties (F19).
@@ -74,10 +75,13 @@ export class PythonClassService {
     scope: IPythonTypeScope,
   ): IPythonCodeBlock {
     const { name, base, description } = header;
-    const ordered = [
-      ...fields.filter(({ isRequired }) => isRequired),
-      ...fields.filter(({ isRequired }) => !isRequired),
-    ];
+    const ordered =
+      scope.side === PythonTypeSide.params
+        ? orderRequestFields(fields)
+        : [
+            ...fields.filter(({ isRequired }) => isRequired),
+            ...fields.filter(({ isRequired }) => !isRequired),
+          ];
     const renderedFields = ordered.map((field) => ({
       ...this.renderField(field, scope),
       docstring: this.renderFieldDocstringLines(field.description),

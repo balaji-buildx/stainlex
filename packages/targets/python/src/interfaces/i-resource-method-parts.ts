@@ -26,9 +26,15 @@ export interface IResourceMethodParts {
   verb: string;
   /** The positional path arguments, in path order; a raw body's own argument follows them in `upload`. */
   pathArgumentNames: readonly string[];
+  /**
+   * Every path parameter the path template is filled with, in path order: the positional ones and
+   * the keyword ones (`A resources/beta/skills/versions.py:135,166-169@40155da`). Each is guarded
+   * before the call, and a keyword one travels in the path alone, never in the query or the body.
+   */
+  pathTemplateNames: readonly string[];
   /** The path as the call passes it: a string literal, or a `path_template(...)` call. */
   path: IPythonAnnotation;
-  /** The keyword-only arguments, the required ones first. */
+  /** The keyword-only arguments, in request order (`orderRequestFields`), a keyword path one among them. */
   keywordArguments: readonly IPythonArgument[];
   /**
    * The keyword-only arguments sent as headers, after the others in the signature

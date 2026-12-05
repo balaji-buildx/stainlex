@@ -52,8 +52,8 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'grid-js-sdk-f876a478',
+    // Task 636 (Python part): its README pagination slot, with no paginated method, is a Warning now.
     refusingCodes: [
-      { code: 'Config/KeyNotApplicable', count: 1 },
       { code: 'Config/NotYetHonoured', count: 2 },
       { code: 'Pagination/MissingProperty', count: 1 },
       { code: 'Unsupported/NotYetWritten', count: 45 },
