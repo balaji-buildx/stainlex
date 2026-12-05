@@ -39,7 +39,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  *
  * @param modelNamingService - the one model naming service, which every target cases names with.
  * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
- *   TypeScript, then the Python (M4 task 325) and Go (M4 task 326) walking skeletons, both preview.
+ *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, still preview) writers.
  *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
  *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset. The Go driver compiles on the
  *   `GOTOOLCHAIN` stainlex inherits (M5 task 461), `local` when it is unset.

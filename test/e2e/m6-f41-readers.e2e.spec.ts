@@ -611,7 +611,7 @@ describe.each(targets)('F41 on the $target pinned base and scripted head', (pair
   );
 
   it.skipIf(!isShipped)(
-    `the writer case: a renamed model in the spec is a breaking change on the target [skipped until ${pair.writerOwner} ships the writer]`,
+    `the writer case: a renamed model in the spec is a breaking change on the target${isShipped ? '' : ` [skipped until ${pair.writerOwner} ships the writer]`}`,
     async () => {
       const report = await runWriterDiff(pair, 'rename', { 'stainless.yml': renameModel });
       const changes = report?.targets.find(({ target }) => target === pair.target)?.changes ?? [];
@@ -622,7 +622,7 @@ describe.each(targets)('F41 on the $target pinned base and scripted head', (pair
   );
 
   it.skipIf(!isShipped)(
-    `the writer case: a new optional parameter in the spec is additive on the target [skipped until ${pair.writerOwner} ships the writer]`,
+    `the writer case: a new optional parameter in the spec is additive on the target${isShipped ? '' : ` [skipped until ${pair.writerOwner} ships the writer]`}`,
     async () => {
       const report = await runWriterDiff(pair, 'optional', {
         'openapi.yml': addOptionalParameter,

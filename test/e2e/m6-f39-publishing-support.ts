@@ -69,6 +69,38 @@ export async function buildAcmeSdk(
   return join(directory, 'out/typescript');
 }
 
+/** The fixture's workspace file with an output path for Python beside TypeScript's. */
+const workspaceWithPython =
+  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}}}';
+
+/**
+ * Builds the acme fixture with the CLI as a Python SDK published to PyPI by token, and returns its
+ * Python output (F39 acceptance 2 and 5 against a real Python build, task 520-P).
+ *
+ * @param scratchRoot - the suite's scratch directory.
+ * @param name - this scenario's directory name under it.
+ * @returns the directory the build wrote the Python SDK to.
+ * @throws Error when the build does not exit 0.
+ */
+export async function buildAcmePythonSdk(scratchRoot: string, name: string): Promise<string> {
+  const directory = copyFixture(acmeFixtureDirectory, join(scratchRoot, name));
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(
+    configPath,
+    replaceOnce(
+      readFileSync(configPath, 'utf8'),
+      typescriptTargetLine,
+      `${typescriptTargetLine}\n  python: { package_name: acme, publish: { pypi: true } }`,
+    ),
+  );
+  writeFileSync(join(directory, '.stainless/workspace.json'), workspaceWithPython);
+  const { outcome } = await runJson(directory, ['build', '--skip-tests']);
+  if (outcome.exitCode !== 0) {
+    throw new Error(`build of ${name} exited ${String(outcome.exitCode)}:\n${outcome.stdout}`);
+  }
+  return join(directory, 'out/python');
+}
+
 /**
  * Runs `bin/publish-npm` for one version against the fake npm registry, with the real npm CLI.
  *

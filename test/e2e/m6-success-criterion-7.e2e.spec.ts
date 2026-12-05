@@ -11,7 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { EnvService } from '@stainlex/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IReleaseEvent } from '../../apps/action/src/interfaces/i-release-event.js';
 import { CommitMessageBlockService } from '../../apps/action/src/services/commit-message-block.service.js';
@@ -19,6 +20,7 @@ import type { IDiffJsonReport } from '../../packages/core/src/index.js';
 import { GithubFakeClient } from '../support/github-fake-client.mjs';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { assertLoopbackBaseUrl, startScriptedGithubApi } from '../support/scripted-github-api.mjs';
+import { planPyrightSeed } from '../../tools/seed-pyright.mjs';
 import { renameModel } from '../support/spec-edits.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import type { IC7Target } from './interfaces/i-c7-target.js';
@@ -48,10 +50,10 @@ import { criterionTargets } from './m6-success-criterion-7-targets.js';
  *   merge the release PR -> `release` on the merged PR (tag and release) -> the released tree's own
  *   publish step against the target's registry fake.
  *
- * One flow, run for each target of `criterionTargets`. TypeScript runs. Python and Go are skipped
- * with the writer's own reason: both writers are registered (`target-build.wiring.ts`) but their
- * `releaseState` is `preview`, so `diff` lists only TypeScript. The skip lifts by itself when the
- * state changes; their publish steps are UNCONFIRMED until then.
+ * One flow, run for each target of `criterionTargets`. TypeScript and Python run (Python shipped in
+ * task 520-P). Go is skipped with the writer's own reason: it is registered
+ * (`target-build.wiring.ts`) but its `releaseState` is `preview`, so `diff` does not list it. The skip
+ * lifts by itself when the state changes; its publish step is UNCONFIRMED until then.
  *
  * Not run: the workflows' YAML and the forge's own merge. The scripted API does not merge, so the PR
  * is marked merged and git merges the branches. The npm step runs the released `bin/publish-npm`
@@ -117,9 +119,14 @@ describe('success criterion 7 against the fakes (M6 task 597)', () => {
   beforeAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true });
     mkdirSync(scratchRoot, { recursive: true });
+    // The Python case's integrated-tree check runs pyright: the seeded one, unless the caller set its own.
+    if (new EnvService().resolveProcessEnvironment().STAINLEX_TOOLCHAIN_PYRIGHT === undefined) {
+      vi.stubEnv('STAINLEX_TOOLCHAIN_PYRIGHT', planPyrightSeed(repositoryRoot).entryPath);
+    }
   });
 
   afterAll(() => {
+    vi.unstubAllEnvs();
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 

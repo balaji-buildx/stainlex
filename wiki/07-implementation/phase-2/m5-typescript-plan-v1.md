@@ -243,6 +243,7 @@ Commit: `docs(wiki): the M5c proof`.
 
 ### Task 520: M5 close (M, controller)
 - **Dated 2026-11-16 (controller, from the 584 review).** `stainlex build` runs shipped writers only; Python and Go are still preview. 520 promotes both to shipped once the M5a and M5b gates pass, then re-runs F39 acceptance 2 and 5 against a real Python build.
+- **Dated 2026-12-05 (controller ruling, binding; task 520-P).** Python and Go are promoted together only once the M5a and M5b gates both pass. Python's gates have passed (the M5a proof, [m5a-proof-v1](m5a-proof-v1.md); F22 acceptance 5 met by task 427), and Go's lane proof (task 472) is not done. So Python is promoted now as 520-P, and Go stays `preview` until 472. 520-P flips `PythonWriter.releaseState` to `shipped`, lifts the Python `skipIf` of success criterion 7 and F41, and runs F39 acceptance 2 and 5 against a real Python build. The Go half of 520, and the M5 close below, wait for 472.
 *Depends on:* 433, 472, 517.
 - Run `pnpm check` (full, Windows), `pnpm check:matrix` (recorded), `python tools/verify-wiki.py`,
   `python tools/check-phase-gate.py`, `python tools/generate-exports.py`.
