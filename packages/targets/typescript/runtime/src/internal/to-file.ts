@@ -38,13 +38,13 @@ export type ToFileInput =
  * `lastModified` unless `options` give one. A `File` given with no name and no options is returned as
  * it came.
  *
- * @param value - the contents, or a promise of them.
- * @param name - the file's name.
- * @param options - the file's media type and modification time.
  * A string is read at run time as the file's contents, though `ToFileInput` leaves it out, so a file
  * path is not passed by mistake (the reference SDK's behaviour, which its `tests/uploads.test.ts`
  * pins).
  *
+ * @param value - the contents, or a promise of them.
+ * @param name - the file's name.
+ * @param options - the file's media type and modification time.
  * @throws {StainlexError} when the runtime has no global `File`, before the value is read.
  * @throws {TypeError} when the value is none of the inputs above, naming its type, constructor and
  *   own properties, or a stream gives a chunk that is not text, bytes or a `Blob`.
