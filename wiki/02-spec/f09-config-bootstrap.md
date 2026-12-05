@@ -116,3 +116,5 @@ F9 owns no config key. It *writes* keys that other features own.
 [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
 [F10](f10-client-and-environments.md), [F11](f11-authentication.md), [F13](f13-pagination.md)
 **Applies:** [P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-12-05, task 520-P, controller ruling).** `init` writes only the targets on the allow-list `initTargets` (TypeScript), not every shipped writer, so the claim "enables every shipped target" above reads "enables every target on that list". Python is shipped but is left off: on the Petstore it gives 13 `Unsupported/NotYetWritten` Errors, which would break acceptance 1. The follow-up `520-P-init` (owner F22 and F9) has the Python writer handle those shapes, then `init` adds Python with a snake_case `package_name` guessed from the title: stainlex's own heuristic, UNCONFIRMED against Stainless.

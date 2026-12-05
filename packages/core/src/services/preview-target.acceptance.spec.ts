@@ -12,13 +12,18 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
+/** The fixture's workspace file with an output path for Python beside TypeScript's. */
+const workspaceWithPython =
+  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}}}';
+
 /**
- * A preview target (ruling ON-22) through the real composition root: registering the Python writer,
- * which is in preview, leaves a TypeScript-and-Python config exactly as it was before the writer
- * existed. TypeScript is written; Python raises its one `Config/NotYetHonoured` Warning and is not
- * built, so the run has no Error.
+ * Which targets `build` writes (ruling ON-22), through the real composition root. The Python writer is
+ * shipped (task 520-P), so a TypeScript-and-Python config writes both. The Go writer is still a preview
+ * target: registering it leaves a TypeScript-and-Go config exactly as it was before the writer existed.
+ * TypeScript is written; Go raises its one `Config/NotYetHonoured` Warning and is not built, so the run
+ * has no Error.
  */
-describe('a preview target in build', () => {
+describe('which targets build writes', () => {
   const core = createStainlexCore({
     clock: { now: () => new Date(0) },
     random: { nextFloat: () => 0.5 },
@@ -29,13 +34,14 @@ describe('a preview target in build', () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it('writes TypeScript, skips Python with its Warning, and raises no Error', async () => {
+  it('writes TypeScript and Python, with no Config/NotYetHonoured for Python (520-P)', async () => {
     cpSync(fixtureDirectory, directory, { recursive: true });
     const configPath = join(directory, 'stainless.yml');
     writeFileSync(
       configPath,
       `${readFileSync(configPath, 'utf8').trimEnd()}\n  python: { package_name: acme }\n`,
     );
+    writeFileSync(join(directory, '.stainless/workspace.json'), workspaceWithPython);
 
     const outcome = await core.build({
       startDirectory: directory,
@@ -50,23 +56,19 @@ describe('a preview target in build', () => {
       isResuming: false,
     });
 
-    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
+    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript', 'python']);
     expect(outcome.failedTargets).toEqual([]);
     expect(outcome.error).toBeNull();
     expect(
       outcome.diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error),
     ).toEqual([]);
-    expect(outcome.diagnostics).toContainEqual(
-      expect.objectContaining({
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.warning,
-        target: 'python',
-      }),
-    );
+    expect(
+      outcome.diagnostics.filter(({ target }) => target === 'python').map(({ code }) => code),
+    ).not.toContain('Config/NotYetHonoured');
     expect(outcome.isFailing).toBe(false);
   });
 
-  it('writes TypeScript, skips Go with its Warning, and raises no Error (M4 task 326)', async () => {
+  it('writes TypeScript, skips Go with its Warning, and raises no Error (M4 task 326, Go still preview)', async () => {
     const goDirectory = join(directory, 'go');
     cpSync(fixtureDirectory, goDirectory, { recursive: true });
     const configPath = join(goDirectory, 'stainless.yml');

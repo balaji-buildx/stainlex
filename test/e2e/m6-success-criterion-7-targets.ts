@@ -45,10 +45,10 @@ async function publishToNpmFake(request: IC7PublishRequest): Promise<IC7Publicat
 }
 
 /**
- * Builds the released Python tree with `uv` and uploads it to the fake PyPI index. UNCONFIRMED and
- * unrun: the Python writer's `releaseState` is `preview`, so the case is skipped. The release PR bumps
- * `pyproject.toml`'s `[project] version` through the `toml` extra file (task 597-P), so the version
- * check reads the released tree's bumped version once the writer ships.
+ * Builds the released Python tree with `uv` and uploads it to the fake PyPI index. The Python writer
+ * is shipped (task 520-P), so the case runs. The release PR bumps `pyproject.toml`'s `[project]
+ * version` through the `toml` extra file (task 597-P), so the version check reads the released tree's
+ * bumped version.
  */
 async function publishToPypiFake(request: IC7PublishRequest): Promise<IC7Publication> {
   const index = await startFakePypiIndex();
@@ -70,7 +70,7 @@ async function publishToPypiFake(request: IC7PublishRequest): Promise<IC7Publica
 
 /**
  * Puts the release tag's module into a fake Go proxy and reads back what the proxy lists. UNCONFIRMED
- * and unrun: the Go writer's `releaseState` is `preview`, so the case is skipped. Go versions are tags,
+ * and unrun: the Go writer's `releaseState` is still `preview` (520-P promotes Python only), so the case is skipped. Go versions are tags,
  * so the released version is the tag.
  */
 async function publishToGoProxyFake(request: IC7PublishRequest): Promise<IC7Publication> {
@@ -107,7 +107,7 @@ const pyprojectExtraFile = {
   jsonpath: '$.project.version',
 } as const;
 
-/** The targets of the success criterion 7 flow; Python and Go run once their writers ship. */
+/** The targets of the success criterion 7 flow; Python runs since 520-P; Go runs once its writer ships. */
 export const criterionTargets: readonly IC7Target[] = [
   {
     target: 'typescript',

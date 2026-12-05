@@ -71,14 +71,18 @@ function git(cwd: string, ...gitArguments: string[]): void {
 
 /**
  * Builds a working clone whose G0 writes `stats` as `.stats.yml`, cherry-picked onto `next` so
- * every generated commit is integrated and the tree stays clean.
+ * every generated commit is integrated and the tree stays clean. `name` is the clone's directory name,
+ * which the adoption matches against each target's `production_repo`; `parentDirectory` keeps two
+ * clones of the same name apart.
  */
 function buildRepositoryWithStats(
   name: string,
   layout: 'hashesPresent' | 'plain',
   stats: string,
+  parentDirectory: string = scratchDirectory,
 ): string {
-  const { workingPath } = buildStainlessRepository(scratchDirectory, name, { layout });
+  mkdirSync(parentDirectory, { recursive: true });
+  const { workingPath } = buildStainlessRepository(parentDirectory, name, { layout });
   git(workingPath, 'checkout', '--quiet', 'generated');
   writeFileSync(join(workingPath, '.stats.yml'), stats);
   git(workingPath, 'commit', '--quiet', '--all', '-m', 'chore: update stats');
@@ -198,11 +202,17 @@ describe('stainlex adopt', () => {
     stlc = buildStainlessRepository(scratchDirectory, 'stlc', { layout: 'stlc' });
     castiron = buildStainlessRepository(scratchDirectory, 'castiron', { layout: 'castiron' });
     isaacus = buildRepositoryWithStats(
-      'isaacus',
+      'isaacus-typescript',
       'hashesPresent',
       readCachedText(isaacusStatsPath),
+      join(scratchDirectory, 'pinned'),
     );
-    hashless = buildRepositoryWithStats('hashless', 'plain', 'configured_endpoints: 5\n');
+    hashless = buildRepositoryWithStats(
+      'isaacus-typescript',
+      'plain',
+      'configured_endpoints: 5\n',
+      join(scratchDirectory, 'hashless'),
+    );
     isaacusTypescript = buildRepositoryWithStats(
       'isaacus-typescript',
       'hashesPresent',
@@ -273,7 +283,7 @@ describe('stainlex adopt', () => {
     expect(readRepositoryState(isaacusTypescript)).toEqual(before);
   });
 
-  it('writes no T1 when the target named by production_repo was not built', async () => {
+  it('regenerates T1 for the python target whose production_repo names the repo', async () => {
     const isaacusPython = buildRepositoryWithStats(
       'isaacus-python',
       'hashesPresent',
@@ -290,8 +300,30 @@ describe('stainlex adopt', () => {
       ...frozen,
     ]);
 
-    expect(run.stdout).toContain('Regeneration: no T1: the build wrote typescript');
-    expect(existsSync(join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-python'))).toBe(false);
+    // The Python writer is shipped (520-P), so the build writes python and T1 is written for it.
+    expect(run.stdout).toContain('Regeneration: T1 is target python, written over G0');
+    expect(existsSync(join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-python'))).toBe(true);
+  });
+
+  it('writes no T1 when no built target names the repo as its production_repo', async () => {
+    const unnamed = buildRepositoryWithStats(
+      'isaacus-unnamed',
+      'hashesPresent',
+      readCachedText(isaacusStatsPath),
+    );
+
+    const run = await runCli([
+      '--spec',
+      isaacusSpecPath,
+      '--config',
+      isaacusConfigPath,
+      'adopt',
+      unnamed,
+      ...frozen,
+    ]);
+
+    expect(run.stdout).toContain('Regeneration: no T1: the build wrote python, typescript');
+    expect(existsSync(join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-unnamed'))).toBe(false);
   });
 
   it('measures the one config-repo commit as the candidate without --spec and --config (rung 4)', async () => {
@@ -368,9 +400,10 @@ describe('stainlex adopt', () => {
 
   it('reads a G0 CHANGELOG longer than 20,000 characters into T1 whole', async () => {
     const repositoryPath = buildRepositoryWithStats(
-      'long-changelog',
+      'isaacus-typescript',
       'hashesPresent',
       readCachedText(isaacusStatsPath),
+      join(scratchDirectory, 'long-changelog'),
     );
     const changelog = `# Changelog\n${'- a fix\n'.repeat(4_000)}`;
     git(repositoryPath, 'checkout', '--quiet', 'generated');
@@ -392,7 +425,7 @@ describe('stainlex adopt', () => {
 
     expect(changelog.length).toBeGreaterThan(20_000);
     expect(run.stdout).toContain('Regeneration: T1 is target typescript');
-    const clonePath = join(scratchDirectory, '.stainlex', 'adopt', 'long-changelog');
+    const clonePath = join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-typescript');
     expect(readFileSync(join(clonePath, 'CHANGELOG.md'), 'utf8')).toBe(changelog);
   });
 

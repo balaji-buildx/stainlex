@@ -38,14 +38,14 @@ const pythonSourceSuffix = '.py';
  *   The runtime core carries no header, as in the observed SDKs (tier 2).
  * - Every Python file is formatted by ruff (`RuffFormatter`, task 321), so the output is the same
  *   bytes on every platform and run (P3).
- * - It is in `preview` (ruling ON-22): only `stainlex conformance --target python` builds it; for
- *   `build`, `lint` and `watch` an enabled `targets.python` stays a `Config/NotYetHonoured` Warning.
- *   The M5 gate flips it to `shipped`.
+ * - It is `shipped` (ruling ON-22, task 520-P, 2026-12-05): `build`, `lint` and `watch` write an enabled
+ *   `targets.python`, as well as `stainlex conformance --target python`. It was `preview` until the M5a
+ *   gate (the Python lane proof) and F22 acceptance 5 (task 427) were met.
  * - It declares no check command yet: linting and testing the Python output (pyright, pytest) come
  *   with the writer's build-out and task 327.
  */
 export class PythonWriter implements ITargetWriter {
-  readonly releaseState = TargetReleaseState.preview;
+  readonly releaseState = TargetReleaseState.shipped;
 
   readonly target = pythonTarget;
 

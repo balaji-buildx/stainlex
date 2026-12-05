@@ -1,7 +1,7 @@
 ---
 title: M5 design (v1) — targets
 version: 1
-status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-16); pending the user's review
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-16); pending the user's review; 2026-12-05: the Python writer is shipped (520-P), Go stays preview until 472
 milestone: M5
 ---
 

@@ -1,15 +1,10 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
-import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { NpmRegistryPublisher } from '../../packages/release/src/services/npm.registry-publisher.js';
-import { PypiRegistryPublisher } from '../../packages/release/src/services/pypi.registry-publisher.js';
-import { ReleaseDoctorService } from '../../packages/release/src/services/release-doctor.service.js';
 import { runReleaseDoctorScript } from '../../packages/release/src/services/release-doctor-script.spec-support.js';
-import { buildInlineSdkModel } from '../../packages/sdk-model/src/services/sdk-model-build.spec-support.js';
 import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
 import type {
   IFakeNpmPackument,
@@ -19,6 +14,7 @@ import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github
 import { startScriptedGithubApi } from '../support/scripted-github-api.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, runTool, testTimeoutMs } from './e2e-support.js';
 import {
+  buildAcmePythonSdk,
   buildAcmeSdk,
   createReleaseRepository,
   publishRelease,
@@ -29,9 +25,8 @@ import {
  * F39 acceptance 1-5 end to end (M6 task 584). Each criterion runs the built CLI or the generated files
  * against the local fakes only: no network and no real publish.
  *
- * - 1, 4 and 5 build the acme fixture with the CLI and read the files it writes. The TypeScript output is
- *   the only one `build` writes today, so the PyPI side (2, and its files in 5) comes from the publishers
- *   run over a reference config's SDK model.
+ * - 1, 4 and 5 build the acme fixture with the CLI and read the files it writes. 2, and the Python files
+ *   of 5, use the Python SDK `build` writes since the Python writer shipped (task 520-P).
  * - 3 runs the generated `bin/publish-npm` with the real npm CLI against the fake npm registry (task 583).
  * - 4 publishes the release through the scripted GitHub API (task 567).
  *
@@ -47,40 +42,6 @@ const publishNpmWorkflowPath = '.github/workflows/publish-npm.yml';
 const doctorScriptPath = 'bin/check-release-environment';
 const doctorWorkflowPath = '.github/workflows/release-doctor.yml';
 const packageName = '@acme/sdk';
-
-/** The PyPI reference config: the TypeScript package to npm by token and the Python package to PyPI by token. */
-const pypiReferenceConfig = [
-  'organization: { name: acme }',
-  'environments: { production: https://api.acme.example }',
-  'targets:',
-  '  typescript: { package_name: acme, publish: { npm: { auth_method: oidc } } }',
-  '  python:',
-  '    package_name: acme',
-  '    options: { use_uv: true }',
-  '    publish: { pypi: true }',
-  'resources:',
-  '  cards:',
-  '    methods:',
-  '      list: get /cards',
-  '',
-].join('\n');
-const pypiReferenceSpec = [
-  'openapi: 3.0.3',
-  'info: { title: Cards, version: 1.0.0 }',
-  'paths:',
-  '  /cards:',
-  '    get:',
-  "      responses: { '204': { description: ok } }",
-  '',
-].join('\n');
-
-/** Writes `files` below `root`, as a build writes them. */
-function writeFiles(root: string, files: readonly IOutputFile[]): void {
-  for (const { path, content } of files) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), content);
-  }
-}
 
 describe('F39 acceptance, end to end (M6 task 584)', () => {
   let oidcSdk = '';
@@ -100,17 +61,8 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
       '{ npm: true }',
       '{ publish_packages: false }',
     );
-    const { model } = await buildInlineSdkModel(pypiReferenceSpec, pypiReferenceConfig, [
-      'typescript',
-      'python',
-    ]);
-    const publishers = [new PypiRegistryPublisher()];
-    const publishFiles = publishers.flatMap((publisher) => publisher.listFiles(model));
-    const doctorFiles = new ReleaseDoctorService().listFiles(model, publishers, publishFiles);
-    pypiSdk = join(scratchRoot, 'pypi-reference');
-    writeFiles(pypiSdk, [...publishFiles, ...doctorFiles]);
-    pypiDoctorScript = doctorFiles.find(({ path }) => path === doctorScriptPath)?.content ?? '';
-    expect(new NpmRegistryPublisher().listDoctorChecks(model)).toEqual([]);
+    pypiSdk = await buildAcmePythonSdk(scratchRoot, 'pypi');
+    pypiDoctorScript = readFileSync(join(pypiSdk, doctorScriptPath), 'utf8');
   }, testTimeoutMs);
 
   afterAll(() => {
@@ -133,7 +85,7 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
   );
 
   it(
-    'f39-acceptance-2: the doctor fails naming PYPI_TOKEN when it is unset (PyPI reference config)',
+    'f39-acceptance-2: the doctor of a real Python build fails naming PYPI_TOKEN when it is unset',
     () => {
       const { run } = runReleaseDoctorScript(pypiDoctorScript, {});
 
