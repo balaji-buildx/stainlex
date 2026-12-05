@@ -59,10 +59,19 @@ describe('the SSE decoder', () => {
     expect(event).toMatchObject({ event: null, data: ' padded\n' });
   });
 
-  it('an event: line with no data: line is not dispatched', async () => {
+  it('hypeman-ts-22f83f9d H1: an event: line with no data: line is dispatched, with empty data; an empty event: line is not', async () => {
     const events = await readEvents('event: ping\n\nevent:\n\nevent: note\ndata: 1\n\n');
 
-    expect(events.map(({ event, data }) => ({ event, data }))).toEqual([{ event: 'note', data: '1' }]);
+    expect(events.map(({ event, data }) => ({ event, data }))).toEqual([
+      { event: 'ping', data: '' },
+      { event: 'note', data: '1' },
+    ]);
+  });
+
+  it('hypeman-ts-22f83f9d H1: a value holding a U+2028 line separator is read whole', async () => {
+    const [event] = await readEvents('data: {"content": " "}\n\n');
+
+    expect(event?.data).toBe('{"content": " "}');
   });
 
   it('a leading BOM is dropped, only at the start of the stream', async () => {

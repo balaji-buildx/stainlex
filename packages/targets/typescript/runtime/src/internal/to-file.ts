@@ -1,6 +1,7 @@
 import type { FilePropertyBag } from './builtin-types';
 import {
   buildFileOptions,
+  checkFileSupport,
   makeFile,
   readUploadSource,
   toBytes,
@@ -8,6 +9,13 @@ import {
   type FileSource,
   type ResponseShaped,
 } from './uploads';
+
+/**
+ * A value read like a fetch `Response`: a string `url` and a `blob()` method, so a DOM, node-fetch or
+ * undici response is accepted alike. The reference SDK's name for it (hypeman-ts `22f83f9d`
+ * `src/internal/to-file.ts:57`, AN 0.85.0 `src/internal/to-file.ts:57`).
+ */
+export type ResponseLike = ResponseShaped;
 
 /**
  * Anything `toFile` can turn into a `File`: a `File` or `Blob`, or anything blob-shaped; a fetch
@@ -33,14 +41,20 @@ export type ToFileInput =
  * @param value - the contents, or a promise of them.
  * @param name - the file's name.
  * @param options - the file's media type and modification time.
- * @throws {TypeError} when the value is none of the inputs above, or a stream gives a chunk that is
- *   not text, bytes or a `Blob`.
+ * A string is read at run time as the file's contents, though `ToFileInput` leaves it out, so a file
+ * path is not passed by mistake (the reference SDK's behaviour, which its `tests/uploads.test.ts`
+ * pins).
+ *
+ * @throws {StainlexError} when the runtime has no global `File`, before the value is read.
+ * @throws {TypeError} when the value is none of the inputs above, naming its type, constructor and
+ *   own properties, or a stream gives a chunk that is not text, bytes or a `Blob`.
  */
 export async function toFile(
   value: ToFileInput | PromiseLike<ToFileInput>,
   name?: string | null,
   options?: FilePropertyBag,
 ): Promise<File> {
+  checkFileSupport();
   const input = await value;
   const hasName = name !== undefined && name !== null;
   if (input instanceof File && !hasName && options === undefined) {
@@ -54,20 +68,37 @@ export async function toFile(
 }
 
 /**
- * Reads a `toFile` input into memory: raw bytes as one part with no name or type, anything else as an
- * upload is read.
+ * Reads a `toFile` input into memory: text or raw bytes as one part with no name or type, anything
+ * else as an upload is read.
  *
  * @throws {TypeError} when the value is none of the `ToFileInput` kinds.
  */
 async function readFileSource(input: unknown): Promise<FileSource> {
+  if (typeof input === 'string') {
+    return { parts: [input], name: undefined, type: undefined, lastModified: undefined };
+  }
   if (input instanceof ArrayBuffer || ArrayBuffer.isView(input)) {
     return { parts: [toBytes(input)], name: undefined, type: undefined, lastModified: undefined };
   }
   const source = await readUploadSource(input);
   if (source === undefined) {
-    throw new TypeError(
-      `toFile cannot read ${Object.prototype.toString.call(input)}; expected a File, Blob, Response, ArrayBuffer, typed array or async iterable.`,
-    );
+    throw new TypeError(describeUnreadable(input));
   }
   return source;
+}
+
+/**
+ * The message for a value `toFile` cannot read, in the reference SDK's words, which its
+ * `tests/uploads.test.ts` pins: its type, then its constructor's name and own property names when
+ * it is an object.
+ */
+function describeUnreadable(input: unknown): string {
+  if (typeof input !== 'object' || input === null) {
+    return `Unexpected data type: ${typeof input}`;
+  }
+  const constructorValue: unknown = Reflect.get(input, 'constructor');
+  const constructorName = typeof constructorValue === 'function' ? constructorValue.name : '';
+  const constructorText = constructorName !== '' ? `; constructor: ${constructorName}` : '';
+  const props = Object.getOwnPropertyNames(input).map((name) => JSON.stringify(name));
+  return `Unexpected data type: object${constructorText}; props: [${props.join(', ')}]`;
 }

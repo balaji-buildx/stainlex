@@ -116,3 +116,20 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
     expect(await defaultParseResponse<string>(client, props)).toBe('plain words');
   });
 });
+
+describe('defaultParseResponse logging', () => {
+  it('hypeman-ts-22f83f9d H1: writes a debug line once the body is parsed, when the log level is debug', async () => {
+    const lines: string[] = [];
+    const record = (message: string): void => {
+      lines.push(message);
+    };
+    const logger = { error: record, warn: record, info: record, debug: record };
+    const debugClient = new BaseStainlexClient({ apiKey: 'key', logger, logLevel: 'debug' });
+    const quietClient = new BaseStainlexClient({ apiKey: 'key', logger, logLevel: 'info' });
+
+    await defaultParseResponse(debugClient, buildProps({ method: 'get', path: '/' }, ''));
+    await defaultParseResponse(quietClient, buildProps({ method: 'get', path: '/' }, ''));
+
+    expect(lines).toEqual(['[log_000001] response parsed']);
+  });
+});

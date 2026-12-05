@@ -1,9 +1,9 @@
 import { EOL } from 'node:os';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { BaseStainlexClient } from '../client-base';
-import { toFile, type ToFileInput } from './to-file';
+import { toFile, type ResponseLike, type ToFileInput } from './to-file';
 import type { BlobShaped, Uploadable } from './uploads';
 
 /** A blob-shaped plain object over the text given, as a `Blob` from another package or realm is. */
@@ -142,6 +142,48 @@ describe('toFile (AN-M2b 3)', () => {
     const unreadable: unknown = 42;
 
     await expect(toFile(unreadable as Blob)).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('hypeman-ts-22f83f9d H1: names the type, constructor and own properties of a value it cannot read', async () => {
+    class Unreadable {
+      name = 'foo';
+    }
+
+    // @ts-expect-error -- a plain object is not a ToFileInput.
+    await expect(toFile({ foo: 'string' })).rejects.toThrow(
+      'Unexpected data type: object; constructor: Object; props: ["foo"]',
+    );
+    // @ts-expect-error -- an instance of a plain class is not a ToFileInput.
+    await expect(toFile(new Unreadable())).rejects.toThrow(
+      'Unexpected data type: object; constructor: Unreadable; props: ["name"]',
+    );
+  });
+
+  it('hypeman-ts-22f83f9d H1: reads a string at run time as the file contents, though its type refuses one', async () => {
+    // @ts-expect-error -- a string is refused by the type, so a file path is never passed by mistake.
+    const file = await toFile('contents');
+
+    expect(await file.text()).toBe('contents');
+  });
+
+  it('hypeman-ts-22f83f9d H1: a Response-like value is a ResponseLike', async () => {
+    const response: ResponseLike = {
+      url: 'https://files.example.invalid/my/a.mp3',
+      blob: () => Promise.resolve(new Blob([])),
+    };
+
+    expect((await toFile(response)).name).toBe('a.mp3');
+  });
+
+  it('hypeman-ts-22f83f9d H1: with no global File, says File is missing before reading the value', async () => {
+    vi.stubGlobal('File', undefined);
+    try {
+      await expect(toFile(new Uint8Array([1]))).rejects.toThrow(
+        '`File` is not defined as a global, which is required for file uploads.',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

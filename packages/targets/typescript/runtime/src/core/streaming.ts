@@ -22,8 +22,11 @@ export type ServerSentEvent = {
   raw: string[];
 };
 
-/** A field line of an event stream: the name before the first colon, then the value after one space. */
-const fieldLinePattern = /^([^:]*)(?::( ?)(.*))?$/;
+/**
+ * A field line of an event stream: the name before the first colon, then the value after one space.
+ * The value is any text, a U+2028 or U+2029 separator included, which `.` would not match.
+ */
+const fieldLinePattern = /^([^:]*)(?::( ?)([\s\S]*))?$/;
 
 /**
  * A response read as a stream of items, consumed with `for await`.
@@ -46,12 +49,17 @@ export class Stream<Item> implements AsyncIterable<Item> {
    * Reads a `text/event-stream` response. The body is not touched until the stream is iterated.
    *
    * Each event goes through this SDK's event handlers in their declared order, and the first that
-   * matches decides what happens to it; an event no handler matches is skipped.
+   * matches decides what happens to it; an event no handler matches is skipped. An event with no
+   * `data:` line, such as an `event: ping` keep-alive, reaches no handler, so it never reaches
+   * `JSON.parse`.
    */
   static fromSSEResponse<Item>(response: Response, controller: AbortController): Stream<Item> {
     async function* readEventItems(): AsyncGenerator<Item, void, undefined> {
       const events = _iterSSEMessages(response, controller);
       for await (const sse of events) {
+        if (!sse.raw.some((line) => fieldLinePattern.exec(line)?.[1] === 'data')) {
+          continue;
+        }
         // @stainlex-slot sseEventHandlers
         yield parseEventItem<Item>(sse.data, response.headers);
         // @stainlex-slot-end
@@ -263,11 +271,13 @@ class SSEDecoder {
   }
 
   /**
-   * Builds the event read so far and starts the next. As WHATWG says, an event with no `data:` line
-   * is not dispatched, so a data-less keep-alive such as `event: ping` never reaches a handler.
+   * Builds the event read so far and starts the next. An event is dispatched when it has a `data:`
+   * line or a non-empty `event:` line, as the reference SDK's decoder does (hypeman-ts `22f83f9d`
+   * `src/core/streaming.ts`, which its `tests/streaming.test.ts` pins); so a data-less `event: ping`
+   * is dispatched with empty data, where WHATWG would drop it. `Stream` skips it before its handlers.
    */
   private dispatch(): ServerSentEvent | null {
-    const hasData = this.data.length > 0;
+    const isDispatched = this.data.length > 0 || (this.event !== null && this.event !== '');
     const sse: ServerSentEvent = {
       event: this.event,
       data: this.data.join('\n'),
@@ -278,6 +288,6 @@ class SSEDecoder {
     this.event = null;
     this.data = [];
     this.raw = [];
-    return hasData ? sse : null;
+    return isDispatched ? sse : null;
   }
 }

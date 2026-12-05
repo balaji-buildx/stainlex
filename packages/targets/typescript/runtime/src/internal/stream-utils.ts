@@ -32,3 +32,26 @@ export async function* ReadableStreamToAsyncIterable<T>(
     reader.releaseLock();
   }
 }
+
+/**
+ * Streams the items of an iterable or async iterable as a `ReadableStream`, pulling one item each
+ * time the stream wants more. Cancelling the stream ends the iterator, so a generator runs its
+ * `finally` blocks.
+ */
+export function ReadableStreamFrom<T>(iterable: Iterable<T> | AsyncIterable<T>): ReadableStream<T> {
+  const iterator: Iterator<T> | AsyncIterator<T> =
+    Symbol.asyncIterator in iterable ? iterable[Symbol.asyncIterator]() : iterable[Symbol.iterator]();
+  return new globalThis.ReadableStream<T>({
+    async pull(controller): Promise<void> {
+      const item = await iterator.next();
+      if (item.done === true) {
+        controller.close();
+      } else {
+        controller.enqueue(item.value);
+      }
+    },
+    async cancel(): Promise<void> {
+      await iterator.return?.();
+    },
+  });
+}

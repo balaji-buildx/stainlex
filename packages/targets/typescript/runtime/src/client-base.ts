@@ -13,6 +13,7 @@ import type {
   MergedRequestInit,
   PromiseOrValue,
 } from './internal/types';
+import { ReadableStreamFrom } from './internal/shims';
 import { toFile } from './internal/to-file';
 import { isAsyncIterable, isBlobShaped, isResponseShaped } from './internal/uploads';
 import { readEnv } from './internal/utils/env';
@@ -162,6 +163,16 @@ const isRawBody = (body: unknown): body is NonNullable<RequestInit['body']> =>
   body instanceof ArrayBuffer ||
   ArrayBuffer.isView(body) ||
   body instanceof ReadableStream;
+
+/**
+ * Whether a request body is streamed from its items: an async iterable, or an iterator (an iterable
+ * with its own `next`, such as a generator). An array is iterable too, but is sent as JSON.
+ */
+const isIteratedBody = (body: unknown): body is Iterable<Uint8Array> | AsyncIterable<Uint8Array> =>
+  typeof body === 'object' &&
+  body !== null &&
+  (Symbol.asyncIterator in body ||
+    (Symbol.iterator in body && 'next' in body && typeof body.next === 'function'));
 
 /**
  * Reads a binary body that `fetch` cannot send as it is, or can send only once, into a `File` with
@@ -952,7 +963,8 @@ export class BaseStainlexClient {
   /**
    * Encodes a request's body. A form, a `Blob`, raw bytes or a stream is sent as it is, and `fetch`
    * sets its `Content-Type` unless the call does; so is a string when the call sets a `Content-Type`.
-   * Anything else is sent as JSON.
+   * An iterator or async iterable is streamed with `ReadableStreamFrom`, with no `Content-Type` of its
+   * own. Anything else is sent as JSON.
    */
   private buildBody(options: FinalRequestOptions): EncodedBody {
     const { body } = options;
@@ -963,6 +975,9 @@ export class BaseStainlexClient {
       typeof body === 'string' && buildHeaders([options.headers]).values.has('content-type');
     if (isRawBody(body) || isTypedText) {
       return { bodyHeaders: undefined, body };
+    }
+    if (isIteratedBody(body)) {
+      return { bodyHeaders: undefined, body: ReadableStreamFrom(body) };
     }
     return { bodyHeaders: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   }

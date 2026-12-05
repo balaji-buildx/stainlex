@@ -1,1 +1,1 @@
-export { ReadableStreamToAsyncIterable } from './stream-utils';
+export { ReadableStreamFrom, ReadableStreamToAsyncIterable } from './stream-utils';

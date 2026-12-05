@@ -414,6 +414,23 @@ describe('BaseStainlexClient raw bodies (F15, AN-M2b 8)', () => {
     expect(await server.requests[0]?.text()).toBe('streamed');
   });
 
+  it('hypeman-ts-22f83f9d H1: builds an iterator or async-iterable body as a ReadableStream, with no Content-Type', async () => {
+    const chunks = (): Uint8Array[] => [new TextEncoder().encode('a\n'), new TextEncoder().encode('b\n')];
+    const generate = async function* (): AsyncGenerator<Uint8Array> {
+      await Promise.resolve();
+      yield* chunks();
+    };
+    const client = buildClient(scriptServer().fetch);
+
+    for (const body of [chunks()[Symbol.iterator](), generate()]) {
+      const { req } = await client.buildRequest({ method: 'post', path: '/x', body });
+
+      expect(new Headers(req.headers).get('content-type')).toBeNull();
+      expect(req.body).toBeInstanceOf(ReadableStream);
+      expect(await new Response(req.body ?? null).text()).toBe('a\nb\n');
+    }
+  });
+
   it('sends a string body as it is when the call sets a Content-Type, else as JSON', async () => {
     const server = scriptServer();
     const textClient = buildClient(server.fetch);
@@ -940,7 +957,7 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
 
     expect(client.logLevel).toBe('warn');
     expect(logger.lines).toEqual([
-      `warn Ignoring process.env['STAINLEX_LOG'] "chatty": a log level is one of off, error, warn, info or debug.`,
+      `warn process.env['STAINLEX_LOG'] was set to "chatty", expected one of ["off","error","warn","info","debug"]`,
     ]);
   });
 
@@ -958,6 +975,7 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
       'debug [#2] sending request',
       'info [#2, retry of #1] GET https://api.example.invalid/x: 200 after 0ms',
       'debug [#2] response 200',
+      'debug [#2] response parsed',
     ]);
     expect(lines[3]).toContain('"retryOf":"#1"');
     expect(logger.lines[0]).toContain('"authorization":"***"');

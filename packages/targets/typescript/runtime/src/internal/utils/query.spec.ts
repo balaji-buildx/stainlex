@@ -11,6 +11,12 @@ function withArrays(arrayFormat: QueryFormat['arrayFormat']): QueryFormat {
 }
 
 describe('stringifyQuery', () => {
+  it('hypeman-ts-22f83f9d H1: with only the query, encodes it in the SDK query format', () => {
+    expect(stringifyQuery({ ids: ['a', 'b'], b: 2 })).toBe(
+      stringifyQuery({ ids: ['a', 'b'], b: 2 }, queryFormat),
+    );
+  });
+
   it('comma: {ids: [a, b], filter: {status: open}} gives ids=a%2Cb&filter%5Bstatus%5D=open', () => {
     expect(stringifyQuery({ ids: ['a', 'b'], filter: { status: 'open' } }, comma)).toBe(
       'ids=a%2Cb&filter%5Bstatus%5D=open',
