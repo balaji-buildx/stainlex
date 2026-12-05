@@ -224,7 +224,7 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
     ]);
   });
 
-  it('GH1: refuses the inline objects no pin shows: nullable, a map of objects, an enum in a body object, in the query string, a multipart body, a params form, and on v1', async () => {
+  it('GH1: refuses the inline objects no pin shows: nullable, a map of nullable objects, a required enum in a body object, in the query string, a multipart body, a params form, and on v1', async () => {
     const otherPaths = [
       '  /machines/search:',
       '    get:',
@@ -266,9 +266,14 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
         '                    profile: { type: string, description: vGPU profile name }\n',
         '                    profile: { type: string, description: vGPU profile name }\n                    mode: { type: string, enum: [shared, exclusive] }\n',
       )
+      // Since task 639 an optional enum in a body object is written; a required one stays refused.
+      .replace(
+        '                  description: GPU configuration for the machine\n',
+        '                  description: GPU configuration for the machine\n                  required: [mode]\n',
+      )
       .replace(
         '                name: { type: string }\n',
-        '                name: { type: string }\n                credentials: { type: object, additionalProperties: { type: object, properties: { source: { type: string } } } }\n                spare_gpu: { type: object, nullable: true, properties: { size: { type: integer } } }\n',
+        '                name: { type: string }\n                credentials: { type: object, additionalProperties: { type: object, nullable: true, properties: { source: { type: string } } } }\n                spare_gpu: { type: object, nullable: true, properties: { size: { type: integer } } }\n',
       )
       .replace('components:\n', `${otherPaths}components:\n`)
       .replace('  schemas:\n', `  schemas:\n${template}`);

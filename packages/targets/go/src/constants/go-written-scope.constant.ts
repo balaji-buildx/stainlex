@@ -334,7 +334,13 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
 /**
  * A v2 method's header fields: its header parameters the SDK does not fill itself and Go does not
  * exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
- * query string (A:betamessage.go:55-57@80df704).
+ * query string (A:betamessage.go:55-57@80df704). A header the client sends itself
+ * (`IParameterModel.isClientManaged`: a default header or a client option's header, the API key's
+ * among them) is no field (task 639): A's spec declares `anthropic-version` and `x-api-key` on its
+ * operations (anthropic-04225437-openapi.yml:2358-2370, 2469-2475), and no A params struct holds
+ * either (`BetaFileListParams` holds its query fields and `Betas`, A:betafile.go:205-219@80df704);
+ * A sends the version from its runtime and the key through `WithAPIKey`
+ * (A:internal/requestconfig/requestconfig.go:168, option/requestoption.go:272-276@80df704).
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -344,6 +350,7 @@ export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
     (parameter) =>
       parameter.location === ParameterLocation.header &&
       !isParameterFilledBySdk(parameter) &&
+      !parameter.isClientManaged &&
       !parameter.excludedTargets.includes(goTarget),
   );
 
@@ -390,6 +397,8 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  *   (H:instancevolume.go:54@8dd4897) or a POST (UNCONFIRMED: the DELETE pin composed with the
  *   header-alone rule, which names a POST's argument `body`). Beside query or multipart fields, or
  *   alone on another verb, no pin shows one, so it is refused (`ParamTypeService`).
+ * - Beside a raw body (`findRawBody`), whose argument is `body`: `params`
+ *   (H:volume.go:76@8dd4897; task 639).
  *
  * @param method - a written method with params fields.
  * @returns the argument name.
@@ -405,6 +414,23 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
   }
   if (hasPathFields) {
     return hasEncodedFields ? 'params' : 'body';
+  }
+  return toEncodedArgumentName(method);
+};
+
+/**
+ * The params argument's name for body or query fields with no header or path field: `params`
+ * beside a raw body (a positional body, `findRawBody`), else `body` or `query`.
+ *
+ * @param method - a written method with body or query fields.
+ * @returns the argument name.
+ */
+const toEncodedArgumentName = (method: IMethodModel): string => {
+  const hasRawBody = method.parameters.some(
+    ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
+  );
+  if (hasRawBody) {
+    return 'params';
   }
   return listV2BodyFields(method).length > 0 ? 'body' : 'query';
 };

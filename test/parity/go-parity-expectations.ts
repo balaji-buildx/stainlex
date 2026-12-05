@@ -41,11 +41,25 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * whole (`RouteIDs`, `RouteIDsForAgency`), which removes check 1's other two rows (the
  * `routeidsforagency` and `stopidsforagency` tests); a resource's methods are written in the Go SDKs'
  * order. Together they take check 2 from 101 to 7 rows. Check 1 passes (0).
+ *
+ * Fix round 4, Go B5 (task 639, 2026-12-05): an optional enum inside a body object is a validated
+ * `string`, a map or list of inline objects is `map[string]` / `[]` of its singular struct, and a raw
+ * body beside query params is H's `NewFromArchive` form, so hypeman's four refusals go (4 to 0) and
+ * hypeman-go builds for the first time. Check 1 fails with 20 rows (casing `CPUs`/`MemoryMB`, the
+ * `<Method>Streaming` of `instances.logs`, a named whole body as a params field such as
+ * `StandbyInstanceRequest`, and `lib/cp_test.go`'s hand-written helpers); check 2 fails with 104
+ * rows; check 3 does not run (check 1's compile step failed). These are new fix rows, recorded, not
+ * fixed in this round. Anthropic stays at 150.
+ *
+ * Fix round 4, Go B4 headers (task 639, 2026-12-05): a header the client sends itself (a default
+ * header, or the API key's header) is no params field, as in A, so anthropic's 33 `anthropic-version`
+ * and 22 `x-api-key` refusals go, and with them the 4 `anthropic-beta` "second header" refusals
+ * (150 to 91). No new refusal surfaced; anthropic still refuses, so no check runs on it.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 150 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,
@@ -53,9 +67,10 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 4 }],
-    checkStatuses: [],
-    differenceCounts: [],
+    refusingCodes: [],
+    // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
+    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
+    differenceCounts: [20, 104, 0],
     owner: null,
     ownerReason: null,
   },
