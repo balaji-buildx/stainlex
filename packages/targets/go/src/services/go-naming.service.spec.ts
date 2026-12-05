@@ -69,6 +69,18 @@ describe('GoNamingService exported names (M5b task 442)', () => {
     expect(goNamingService.toExportedName('staticRouteIds', v2Context)).toBe('StaticRouteIDs');
     expect(goNamingService.toExportedName('ids', v1Context)).toBe('Ids');
     expect(goNamingService.toExportedName('fluids', v1Context)).toBe('Fluids');
+    expect(goNamingService.toExportedName('route_ids_for_agency', v1Context)).toBe(
+      'RouteIDsForAgency',
+    );
+    expect(goNamingService.toServiceName(['route_ids_for_agency'], v1Context)).toBe(
+      'RouteIDsForAgencyService',
+    );
+    expect(goNamingService.toServiceConstructorName(['stop_ids_for_agency'], v1Context)).toBe(
+      'NewStopIDsForAgencyService',
+    );
+    expect(goNamingService.toResourceFilePath(['stop_ids_for_agency'], v1Context)).toBe(
+      'stopidsforagency.go',
+    );
     expect(goNamingService.toListItemName('nearbyStopIds', v1Context)).toBe('NearbyStopID');
   });
 

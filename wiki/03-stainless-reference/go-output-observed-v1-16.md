@@ -24,13 +24,15 @@ Task 638 (M7 parity round 3, Go) settles three things the earlier rounds left op
 | Shape | Citation |
 |---|---|
 | A plural `ids` word after another word is written whole: `routeIds` is `RouteIDs`, `staticRouteIds` is `StaticRouteIDs`, `stopIds` is `StopIDs` | O shared/shared.go:409-410@f279718; O scheduleforroute.go:125@f279718 |
+| In the middle of a name too: the resource `route_ids_for_agency` is `RouteIDsForAgencyService`, `NewRouteIDsForAgencyService`, in `routeidsforagency.go`; a client field `RouteIDsForAgency` | O routeidsforagency.go:18-31@f279718; O client.go:33, 94@f279718 |
 | The same for a snake_case name: `player_ids` is `PlayerIDs`, `network_claim_ids` is `NetworkClaimIDs` | K recipientchanneldata.go:74@4b86a0d; L dispute.go:229@008aeaf |
 | The list item of such a property is singular, `NearbyStopID` | O arrivalsanddeparturesforlocation.go:95@f279718 |
 
-- **Written:** an exported name whose last word is `ids` and which has a word before it (`GoNamingService`).
+- **Written:** an exported name or a resource's type prefix in which a word `ids` has a word before it
+  (`GoNamingService`), at the end or inside the name.
 - **Not changed:** a bare `ids`. No pinned Go SDK writes one as a Go identifier, so it keeps the existing `Ids` of
-  stainlex's query snapshot (part 1's closed initialism list is for words, not their plurals). A plural `ids` inside a
-  name (`ids_filter`) and a local name (`routeIds` as an argument) are UNCONFIRMED and stay as written.
+  stainlex's query snapshot (part 1's closed initialism list is for words, not their plurals). A leading `ids`
+  (`ids_filter`) and a local name (`routeIds` as an argument) are UNCONFIRMED and stay as written.
 
 ## 2. The order of a resource's methods
 
