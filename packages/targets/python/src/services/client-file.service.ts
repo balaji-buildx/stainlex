@@ -114,11 +114,11 @@ export class ClientFileService {
       '',
       'from ._qs import Querystring',
       `from ._types import Omit, ${clientAuthService.hasHeaderValidation(client) ? 'Headers, ' : ''}Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given`,
-      `from ._utils import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'is_list, '}is_given, is_mapping_t, get_async_library`,
+      `from ._utils import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'is_list, '}is_given, is_mapping_t${client.isStainlessHeadersOmitted ? '' : ', get_async_library'}`,
       'from ._compat import cached_property',
       'from ._version import __version__',
       'from ._constants import DEFAULT_MAX_RETRIES',
-      `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(({ errorClassName }) => errorClassName).join(', ')}`,
+      this.renderExceptionsImport(client),
       ...clientSecurityService.renderPackageImports(client),
       ...clientHeadersService.renderPackageImports(client),
       'from ._streaming import Stream as Stream, AsyncStream as AsyncStream',
@@ -130,6 +130,21 @@ export class ClientFileService {
       '',
       '',
     ];
+  }
+
+  /**
+   * The `_exceptions` import: the status errors, and the client's own error when the client raises it, for a
+   * required option or a per-endpoint security no credential resolves. An unused import fails pyright strict.
+   *
+   * @param client - the client model.
+   * @returns the import line.
+   */
+  private renderExceptionsImport(client: IClientModel): string {
+    const raisesClientError =
+      client.options.some(({ isRequired }) => isRequired) ||
+      (client.isPerEndpointSecurity && this.parts.clientSecurityService.hasPreparedOptions(client));
+    const clientError = raisesClientError ? `${client.className}Error, ` : '';
+    return `from ._exceptions import APIStatusError, ${clientError}InternalServerError, ${statusErrorClasses.map(({ errorClassName }) => errorClassName).join(', ')}`;
   }
 
   /** The standard library imports: `os`, and `base64` for basic credentials. */

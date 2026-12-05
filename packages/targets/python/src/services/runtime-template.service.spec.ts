@@ -109,16 +109,16 @@ describe('RuntimeTemplateService', () => {
         '                        pass',
         '                    return',
         '                if sse.event == "error":',
-        '                    raise _event_error(sse, None, response)',
+        '                    raise event_error(sse, None, response)',
         '                if sse.event == "stop":',
         '                    return',
         '                if sse.event == "ping":',
         '                    continue',
         '                if sse.event == "message":',
-        '                    yield process_data(data=_raise_on_error_property(sse.json(), "error", response), cast_to=cast_to, response=response)',
+        '                    yield process_data(data=raise_on_error_property(sse.json(), "error", response), cast_to=cast_to, response=response)',
         '                    continue',
         '                if sse.event is None:',
-        '                    yield process_data(data=_raise_on_error_property(sse.json(), "error", response), cast_to=cast_to, response=response)',
+        '                    yield process_data(data=raise_on_error_property(sse.json(), "error", response), cast_to=cast_to, response=response)',
         '                    continue',
         '        finally:',
       ].join('\n'),
@@ -157,7 +157,7 @@ describe('RuntimeTemplateService', () => {
     );
 
     expect(streaming).toContain(
-      '            for sse in iterator:\n                raise _event_error(sse, "detail", response)\n',
+      '            for sse in iterator:\n                raise event_error(sse, "detail", response)\n',
     );
   });
 
@@ -242,10 +242,10 @@ describe('RuntimeTemplateService, the JSON Lines decoder (F14 contract 6, ON-62)
     const content = requireContent(service.fillTemplates(decoder, handlers, true), 'jsonl.py');
 
     expect(content).toContain(
-      '                if sse.data.startswith("{\\"error\\""):\n                    raise _streaming._event_error(sse, "error", self.http_response)\n',
+      '                if sse.data.startswith("{\\"error\\""):\n                    raise _streaming.event_error(sse, "error", self.http_response)\n',
     );
     expect(content).toContain(
-      '                yield construct_type_unchecked(value=_streaming._raise_on_error_property(sse.json(), "error", self.http_response), type_=self._line_type)\n',
+      '                yield construct_type_unchecked(value=_streaming.raise_on_error_property(sse.json(), "error", self.http_response), type_=self._line_type)\n',
     );
   });
 });

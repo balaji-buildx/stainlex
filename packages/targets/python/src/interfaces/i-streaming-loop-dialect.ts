@@ -12,7 +12,7 @@ export interface IStreamingLoopDialect {
    */
   responseExpression: string;
   /**
-   * What the error helpers `_event_error` and `_raise_on_error_property` are written after: empty
+   * What the error helpers `event_error` and `raise_on_error_property` are written after: empty
    * where the loop sits beside them, `_streaming.` where it reaches them through the module.
    */
   helperPrefix: string;

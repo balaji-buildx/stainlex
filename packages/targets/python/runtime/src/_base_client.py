@@ -968,6 +968,7 @@ class SyncAPIClient(BaseClient[httpx.Client, Stream[Any]]):
         first_options = self._first_attempt_options(options)
         max_retries = first_options.get_max_retries(self.max_retries)
         response: httpx.Response | None = None
+        retries_taken = 0
         for retries_taken in range(max_retries + 1):
             options = self._prepare_options(model_copy(first_options))
             has_retry_left = retries_taken < max_retries
@@ -1029,7 +1030,7 @@ class SyncAPIClient(BaseClient[httpx.Client, Stream[Any]]):
         named = self._response_as_named(required_base=APIResponse, cast_to=cast_to, response_args=response_args)
         if named is not None:
             return cast(ResponseT, named)
-        api_response = APIResponse(cast_to=cast("type[ResponseT]", cast_to), **response_args)
+        api_response = APIResponse(cast_to=cast("type[ResponseT]", cast_to), **response_args)  # pyright: ignore[reportUnnecessaryCast]
         if bool(response.request.headers.get(RAW_RESPONSE_HEADER)):
             return cast(ResponseT, api_response)
         return api_response.parse()
@@ -1380,6 +1381,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         first_options = self._first_attempt_options(options)
         max_retries = first_options.get_max_retries(self.max_retries)
         response: httpx.Response | None = None
+        retries_taken = 0
         for retries_taken in range(max_retries + 1):
             options = await self._prepare_options(model_copy(first_options))
             has_retry_left = retries_taken < max_retries
@@ -1441,7 +1443,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         named = self._response_as_named(required_base=AsyncAPIResponse, cast_to=cast_to, response_args=response_args)
         if named is not None:
             return cast(ResponseT, named)
-        api_response = AsyncAPIResponse(cast_to=cast("type[ResponseT]", cast_to), **response_args)
+        api_response = AsyncAPIResponse(cast_to=cast("type[ResponseT]", cast_to), **response_args)  # pyright: ignore[reportUnnecessaryCast]
         if bool(response.request.headers.get(RAW_RESPONSE_HEADER)):
             return cast(ResponseT, api_response)
         return await api_response.parse()

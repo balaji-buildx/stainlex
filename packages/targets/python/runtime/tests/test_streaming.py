@@ -301,14 +301,14 @@ async def test_the_async_json_lines_decoder_applies_the_same_handlers() -> None:
 
 
 def test_an_error_handler_with_an_error_property_carries_that_property() -> None:
-    from _stainlex_pkg._streaming import ServerSentEvent, _event_error
+    from _stainlex_pkg._streaming import ServerSentEvent, event_error
 
     response = httpx.Response(200, request=httpx.Request("GET", BASE_URL))
     with_property = ServerSentEvent(event="error", data='{"detail": {"message": "overloaded"}, "id": 1}')
     without_property = ServerSentEvent(event="error", data='{"message": "busy"}')
 
-    error = _event_error(with_property, "detail", response)
+    error = event_error(with_property, "detail", response)
     assert (error.body, error.message) == ({"message": "overloaded"}, "overloaded")
 
-    error = _event_error(without_property, "detail", response)
+    error = event_error(without_property, "detail", response)
     assert (error.body, error.message) == ({"message": "busy"}, "busy")

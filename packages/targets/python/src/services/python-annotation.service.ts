@@ -364,6 +364,11 @@ export class PythonAnnotationService {
     const variants = type.variants
       .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
       .map((variant) => this.toAnnotation(variant.type, scope));
+    // One member is written bare, as A writes it (`A types/tool_param.py:49@40155da`): `Union[X]` is no union to pyright.
+    const [onlyVariant] = variants;
+    if (variants.length === 1 && onlyVariant !== undefined) {
+      return onlyVariant;
+    }
     const union = this.wrap('Union', pythonImports.union, variants);
     if (type.discriminatorProperty === null || scope.side !== PythonTypeSide.model) {
       return union;

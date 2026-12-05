@@ -44,7 +44,13 @@ def make_async_client(**kwargs: Any) -> Async__CLIENT__:
 
 def build_request(client: __CLIENT__ | Async__CLIENT__, **options: Any) -> httpx.Request:
     """The request the client would send for `options`, without sending it."""
-    return client._build_request(FinalRequestOptions.construct(**{"method": "get", "url": "/foo", **options}))
+    options.setdefault("method", "get")
+    options.setdefault("url", "/foo")
+    return client._build_request(FinalRequestOptions.construct(**options))
+
+
+def mirror_request_content(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, content=request.content)
 
 
 def zero_retry_timeout(*_args: Any, **_kwargs: Any) -> float:
@@ -129,7 +135,7 @@ class Test__CLIENT__:
 
     @pytest.mark.respx(base_url=base_url)
     def test_binary_content_upload(self, respx_mock: MockRouter, client: __CLIENT__) -> None:
-        respx_mock.post("/upload").mock(side_effect=lambda request: httpx.Response(200, content=request.read()))
+        respx_mock.post("/upload").mock(side_effect=mirror_request_content)
 
         sent = b"raw bytes sent as they are"
         response = client.post(

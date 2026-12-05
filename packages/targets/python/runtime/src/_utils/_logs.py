@@ -40,7 +40,7 @@ def _redact_params(params: Mapping[_NameT, object]) -> Dict[_NameT, object]:
 
 
 def _redact_url(url: httpx.URL) -> httpx.URL:
-    parts = []
+    parts: list[str] = []
     for part in url.query.decode("ascii").split("&"):
         name, equals, _ = part.partition("=")
         parts.append(f"{name}={REDACTED}" if equals and unquote_plus(name) in REDACTED_QUERY_NAMES else part)
