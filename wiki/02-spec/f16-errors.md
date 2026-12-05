@@ -72,6 +72,10 @@ config key: Stainless had no knobs for the hierarchy.
        `wire.models.retrieve.request-id` stays `needsRealConfig`.
      - Only `requestID` is added. AN's fifth constructor argument, `type`, is Anthropic's own and is
        not written. Every class name and message is unchanged (P2).
+   - **Note, 2026-12-05 (M7 task 638, parity round 3, Python).** Python's status error has no request
+     ID, as O, lithic, I, L and H. A and P read different headers, so whether theirs is customer code is
+     UNCONFIRMED ([F22 surface notes](f22-python-surface-2.md)). The [F20](f20-target-contract.md) Python
+     divergence of `f16-acceptance-2` compares none.
 3. **Message.**
    - The message is the body's `message` field (stringified if it is not a string). If there is no such
      field, the whole body is serialised. If there is no body, the fallback message is used.

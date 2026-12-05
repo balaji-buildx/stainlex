@@ -78,7 +78,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_exceptions.py',
-    citation: `O _exceptions.py:1-108${oneBusAway} (APIResponseValidationError :47-54, Connection error. :70, Request timed out. :76); I _exceptions.py:1-108${isaacus} (identical once the client name is normalised). Also request_id on APIStatusError, read from the x-request-id header, 2 lines added: openai-python 2.53.0, the newer vintage the runtime follows, declares and sets it, P _exceptions.py:98,104@5e36cd3 (task 425 fix round 1)`,
+    citation: `O _exceptions.py:1-108${oneBusAway} (APIResponseValidationError :47-54, Connection error. :70, Request timed out. :76); I _exceptions.py:1-108${isaacus} (identical once the client name is normalised). No request_id on APIStatusError, as O, lithic, I, L and H: A and P read different headers (A _exceptions.py:66,73@40155da 'request-id', P _exceptions.py:98,104@5e36cd3 'x-request-id'), so whether it is customer code is UNCONFIRMED (M7 parity round 3, dropping task 425 fix round 1's 2 lines)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
