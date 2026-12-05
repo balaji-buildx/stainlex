@@ -9,6 +9,8 @@ export interface IAdoptionAnchors {
   specRoot: YAMLMap;
   /** The first bound operation. */
   operation: YAMLMap;
+  /** Its path, such as `/health`. */
+  operationPath: string;
   /** The config resource that binds it. */
   resource: YAMLMap;
   /** The first bound operation's JSON request body schema. */

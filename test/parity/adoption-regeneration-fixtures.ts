@@ -4,7 +4,7 @@ import { phase3Owner, referenceCache } from './parity-run-support.js';
 
 /** Why a Python or Go fixture writes no T1: `adopt` builds only shipped targets, and both writers are preview. */
 const previewWriterReason =
-  'stainlex adopt and build --integrate build only shipped targets; the Python and Go writers are still releaseState preview, so step 3 writes no T1 ("Regeneration: no T1", observed on lumaai-python 2026-12-05, exit 0) and build --integrate writes no tree.';
+  'stainlex adopt and build --integrate build only shipped targets; the Python and Go writers are still releaseState preview, so step 3 writes no T1 ("Regeneration: no T1", observed on lumaai-python 2026-12-05; since fix round 1 it raises Adoption/NoRegeneratedTree and exits 1) and build --integrate writes no tree.';
 
 /** Who promotes the Python and Go writers. */
 const writerPromotionOwner = 'M5 close (task 520): promote the Python and Go writers to shipped';

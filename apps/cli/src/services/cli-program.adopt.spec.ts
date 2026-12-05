@@ -273,7 +273,7 @@ describe('stainlex adopt', () => {
     expect(readRepositoryState(isaacusTypescript)).toEqual(before);
   });
 
-  it('writes no T1 when the target named by production_repo was not built', async () => {
+  it('writes no T1 when the target named by production_repo was not built, and fails with Adoption/NoRegeneratedTree', async () => {
     const isaacusPython = buildRepositoryWithStats(
       'isaacus-python',
       'hashesPresent',
@@ -291,6 +291,8 @@ describe('stainlex adopt', () => {
     ]);
 
     expect(run.stdout).toContain('Regeneration: no T1: the build wrote typescript');
+    expect(run.stdout).toContain('Adoption/NoRegeneratedTree');
+    expect(run.exitCode).toBe(ExitCode.failed);
     expect(existsSync(join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-python'))).toBe(false);
   });
 

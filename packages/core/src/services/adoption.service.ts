@@ -1,6 +1,12 @@
 import { basename } from 'node:path';
 
-import { FailOnThreshold, type IDiagnostic, type ISuppressionRule } from '@stainlex/diagnostics';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  FailOnThreshold,
+  type IDiagnostic,
+  type ISuppressionRule,
+} from '@stainlex/diagnostics';
 import {
   type IAdoptionInputPinning,
   type IAdoptionInputPinningRequest,
@@ -11,6 +17,10 @@ import {
 } from '@stainlex/migrate';
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import {
+  noRegeneratedTreeCode,
+  noRegeneratedTreeFix,
+} from '../constants/adoption-regeneration.constant.js';
 import type { IAdoptOutcome } from '../interfaces/i-adopt-outcome.js';
 import type { IAdoptRequest } from '../interfaces/i-adopt-request.js';
 import type { IAdoptionInputs } from '../interfaces/i-adoption-inputs.js';
@@ -230,6 +240,7 @@ export class AdoptionService {
         manifestVersion: null,
         detail: `no T1: the build wrote ${written.length === 0 ? 'no target' : written.join(', ')}, and the rule (the one target whose production_repo names ${repositoryName}, else the only target written) picks none of them; run stainlex build for the build's findings`,
       };
+      this.raiseNoRegeneratedTree(treeRequest.collector, noTarget.detail);
       return [noTarget, model];
     }
     const regeneration =
@@ -238,6 +249,24 @@ export class AdoptionService {
         target,
       });
     return [regeneration, model];
+  }
+
+  /**
+   * Raises `Adoption/NoRegeneratedTree` (Error): the inputs were confirmed but step 3 wrote no T1, so
+   * nothing can be adopted and the run must not exit 0 (task 641 fix round 1, ruling G1).
+   *
+   * @param collector - the run's collector.
+   * @param detail - the regeneration's `no T1` detail, which the message repeats.
+   */
+  private raiseNoRegeneratedTree(collector: DiagnosticCollector, detail: string): void {
+    collector.add({
+      code: noRegeneratedTreeCode,
+      severity: DiagnosticSeverity.error,
+      message: `Adoption wrote no regenerated tree (T1), so nothing was adopted: ${detail.replace(/^no T1: /u, '')}.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: noRegeneratedTreeFix,
+    });
   }
 
   /**

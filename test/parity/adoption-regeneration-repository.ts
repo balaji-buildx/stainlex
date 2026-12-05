@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
+import { Ajv } from 'ajv';
 import { parseDocument } from 'yaml';
 
 import {
@@ -15,6 +16,8 @@ import type { IActionInputs } from '../../apps/action/src/interfaces/i-action-in
 import type { IActionModeOutcome } from '../../apps/action/src/interfaces/i-action-mode-outcome.js';
 import { ActionInputService } from '../../apps/action/src/services/action-input.service.js';
 import { BuildModeService } from '../../apps/action/src/services/build-mode.service.js';
+import type { IAdoptJsonReport } from '../../apps/cli/src/interfaces/i-adopt-json-report.js';
+import { adoptResultSchema } from '../../apps/cli/src/schemas/adopt-result.schema.js';
 import { CliProgramService } from '../../apps/cli/src/services/cli-program.service.js';
 import {
   CapturingReporter,
@@ -22,12 +25,14 @@ import {
 } from '../../apps/cli/src/services/cli-program.spec-support.js';
 import { ExitCodeService } from '../../apps/cli/src/services/exit-code.service.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
-import { layCustomCode } from './adoption-custom-code.js';
-import { readAnchorPropertyDescription } from './adoption-spec-patches.js';
+import { layCustomCode, readCustomCode } from './adoption-custom-code.js';
+import { readOverlayAnchors } from './adoption-spec-patches.js';
 import { AdoptionBaseline } from './enums/adoption-baseline.enum.js';
 import type { IAdoptionCliRun } from './interfaces/i-adoption-cli-run.js';
 import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
 import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regeneration-fixture.js';
+import type { ICustomCodeSource } from './interfaces/i-custom-code-source.js';
+import type { IReviewResolution } from './interfaces/i-review-resolution.js';
 import { repositoryRoot } from './parity-run-support.js';
 
 /** The version stainlex writes into a new SDK, which G0 carries at the manifest's version instead. */
@@ -52,6 +57,16 @@ const buildModeInputs: IActionInputs = {
   ignoredInputs: [],
 };
 
+/**
+ * The freeze `--frozen-at` names: a fixed instant after every commit the repository is built with,
+ * so each run passes the same arguments (P3).
+ */
+const frozenAt = '2099-01-01T00:00:00.000Z';
+
+/** Checks `adopt --format json` output against the CLI's own result schema. */
+const ajv = new Ajv({ allErrors: true });
+const isAdoptJsonReport = ajv.compile<IAdoptJsonReport>(adoptResultSchema);
+
 /** The branches a conflict review opens with (F37). */
 const reviewHead = 'generated--merge-conflict';
 const reviewBase = 'integrated--merge-conflict';
@@ -59,8 +74,9 @@ const reviewBase = 'integrated--merge-conflict';
 /**
  * One adoption fixture's constructed repository for task 641: G0 on `generated`, N0 on `next` with
  * the custom code and the customer's release files, a bare mirror that refuses non-fast-forward
- * pushes, and the scripted GitHub API as the forge. It runs the real `stainlex adopt --push` and
- * `stainlex build --integrate --push` in process, through `CliProgramService`.
+ * pushes, and the scripted GitHub API as the forge. It runs the real `stainlex adopt --push` in
+ * process through `CliProgramService`, and M6's `build --integrate --push` chain through the action's
+ * `build` mode, whose GitHub review host opens each conflict review as a pull request (ruling G3).
  *
  * @remarks
  * - **G0 is constructed** (labelled): stainlex's own build of the pinned spec and config at the
@@ -78,8 +94,8 @@ export class AdoptionRegenerationRepository {
   readonly mirrorPath: string;
   /** G0 and N0, on the mirror before adoption. */
   before: [string, string] = ['', ''];
-  /** The anchor property's description, which the overlay's generated-line edit found. */
-  readonly anchorDescription: string;
+  /** The anchor texts the overlay's generated-line edits find. */
+  readonly overlayAnchors: Pick<ICustomCodeSource, 'anchorDescription' | 'anchorOperationPath'>;
 
   private readonly owner: string;
   /** How many CLI runs the repository made: each run's output is kept as `run-<n>-<command>.txt`. */
@@ -90,18 +106,18 @@ export class AdoptionRegenerationRepository {
    * @param root - the fixture's scratch directory.
    * @param fixture - the fixture.
    * @param api - the scripted GitHub API, the forge.
-   * @param anchorDescription - the anchor property's description.
+   * @param overlayAnchors - the anchor texts the overlay's generated-line edits find.
    */
   private constructor(
     private readonly root: string,
     private readonly fixture: IAdoptionRegenerationFixture,
     private readonly api: IScriptedGithubApi,
-    anchorDescription: string,
+    overlayAnchors: Pick<ICustomCodeSource, 'anchorDescription' | 'anchorOperationPath'>,
   ) {
     [this.owner = '', this.repo = ''] = fixture.productionRepo.split('/');
     this.workingPath = join(root, this.owner, this.repo);
     this.mirrorPath = join(root, 'remotes', this.owner, `${this.repo}.git`);
-    this.anchorDescription = anchorDescription;
+    this.overlayAnchors = overlayAnchors;
   }
 
   /**
@@ -132,7 +148,7 @@ export class AdoptionRegenerationRepository {
       root,
       fixture,
       api,
-      readAnchorPropertyDescription(inputs),
+      readOverlayAnchors(inputs),
     );
     repository.writeBranches(g0Tree);
     api.trackBranchTips((branch) => repository.readMirrorTip(branch) ?? '0'.repeat(40));
@@ -149,7 +165,7 @@ export class AdoptionRegenerationRepository {
       'adopt',
       this.workingPath,
       '--frozen-at',
-      new Date(Date.now() + 3_600_000).toISOString(),
+      frozenAt,
       '--spec',
       join(repositoryRoot, this.fixture.specPath),
       '--config',
@@ -240,9 +256,11 @@ export class AdoptionRegenerationRepository {
    * marks the review's pull request on the forge merged.
    *
    * @param regeneration - the regeneration that opened it, which names the scratch clone.
-   * @returns the paths both sides changed, which the human resolved.
+   * @param excludedPaths - the paths the custom-code comparison leaves out.
+   * @returns the resolved paths and the custom code the human kept in them.
+   * @throws Error when the forge holds no open pull request for the review.
    */
-  resolveReview(regeneration: number): string[] {
+  resolveReview(regeneration: number, excludedPaths: readonly string[]): IReviewResolution {
     const reviewPath = join(this.root, `review-${String(regeneration)}`);
     rmSync(reviewPath, { recursive: true, force: true });
     this.git(this.root, ['clone', '--quiet', '--branch', reviewBase, this.mirrorPath, reviewPath]);
@@ -272,7 +290,13 @@ export class AdoptionRegenerationRepository {
       pull.number,
       this.git(reviewPath, ['rev-parse', 'HEAD']),
     );
-    return resolved;
+    const keptCustomCode = readCustomCode(
+      reviewPath,
+      `origin/${reviewHead}`,
+      'HEAD',
+      excludedPaths,
+    ).filter(({ path }) => resolved.includes(path));
+    return { resolvedPaths: resolved, keptCustomCode };
   }
 
   /**
@@ -359,7 +383,7 @@ export class AdoptionRegenerationRepository {
       realDirectories: fixture.realCustomDirectories,
       pinnedTree: join(repositoryRoot, fixture.pinnedTree),
       overlayLanguage: fixture.overlayLanguage,
-      anchorDescription: this.anchorDescription,
+      ...this.overlayAnchors,
     });
     this.commitAll('feat: custom code');
     for (const file of fixture.releaseFiles) {
@@ -426,7 +450,11 @@ ${reporter.stdout}
 --- stderr
 ${reporter.stderr}`,
     );
-    return { exitCode, stdout: reporter.stdout, stderr: reporter.stderr };
+    const report: unknown = JSON.parse(reporter.stdout);
+    if (!isAdoptJsonReport(report)) {
+      throw new Error(`adopt printed no valid report: ${ajv.errorsText(isAdoptJsonReport.errors)}`);
+    }
+    return { exitCode, report, stderr: reporter.stderr };
   }
 
   /**

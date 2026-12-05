@@ -36,6 +36,16 @@ export function layCustomCode(workingPath: string, source: ICustomCodeSource): v
   const directory = String(overlay.getIn(['generatedLine', 'directory']));
   const suffix = String(overlay.getIn(['generatedLine', 'suffix']));
   editGeneratedLine(join(workingPath, directory), source.anchorDescription, suffix);
+  const operationDirectory = String(overlay.getIn(['operationFileLine', 'directory']));
+  const pathText = String(overlay.getIn(['operationFileLine', 'pathPattern'])).replace(
+    '{path}',
+    source.anchorOperationPath,
+  );
+  editFirstLine(
+    join(workingPath, operationDirectory),
+    pathText,
+    String(overlay.getIn(['operationFileLine', 'suffix'])),
+  );
   const readmePath = join(workingPath, 'README.md');
   const readme = readFileSync(readmePath, 'utf8');
   writeFileSync(readmePath, `${readme.trimEnd()}\n\n${String(overlay.get('readmeLine'))}\n`);
@@ -50,17 +60,44 @@ export function layCustomCode(workingPath: string, source: ICustomCodeSource): v
  * @throws Error when no line holds the text.
  */
 function editGeneratedLine(directory: string, text: string, suffix: string): void {
+  const [path, lines] = findFileHolding(directory, text);
+  const index = lines.findIndex((line) => line.includes(text));
+  lines[index] = `${lines[index] ?? ''}${suffix}`;
+  writeFileSync(path, lines.join('\n'));
+}
+
+/**
+ * Appends a suffix to the first line of the first file, in sorted path order under a directory,
+ * whose text holds a text.
+ *
+ * @param directory - where to look.
+ * @param text - the text the file holds.
+ * @param suffix - what to append.
+ * @throws Error when no file holds the text.
+ */
+function editFirstLine(directory: string, text: string, suffix: string): void {
+  const [path, lines] = findFileHolding(directory, text);
+  lines[0] = `${lines[0] ?? ''}${suffix}`;
+  writeFileSync(path, lines.join('\n'));
+}
+
+/**
+ * Finds the first file, in sorted path order under a directory, whose text holds a text.
+ *
+ * @param directory - where to look.
+ * @param text - the text.
+ * @returns the file's path and its lines.
+ * @throws Error when no file holds the text.
+ */
+function findFileHolding(directory: string, text: string): [string, string[]] {
   for (const file of listFiles(directory)) {
     const path = join(directory, file);
-    const lines = readFileSync(path, 'utf8').split('\n');
-    const index = lines.findIndex((line) => line.includes(text));
-    if (index !== -1) {
-      lines[index] = `${lines[index]}${suffix}`;
-      writeFileSync(path, lines.join('\n'));
-      return;
+    const content = readFileSync(path, 'utf8');
+    if (content.includes(text)) {
+      return [path, content.split('\n')];
     }
   }
-  throw new Error(`no generated line under ${directory} holds "${text}"`);
+  throw new Error(`no generated file under ${directory} holds "${text}"`);
 }
 
 /**

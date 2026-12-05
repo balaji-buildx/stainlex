@@ -14,4 +14,6 @@ export interface ICustomCodeSource {
   overlayLanguage: string;
   /** The anchor property's description, which the overlay's generated-line edit finds. */
   anchorDescription: string;
+  /** The anchor operation's path, whose file the overlay's second generated-line edit finds. */
+  anchorOperationPath: string;
 }

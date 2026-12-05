@@ -6,6 +6,8 @@ import { type Document, isMap, isScalar, isSeq, parseDocument, type YAMLMap } fr
 import { AdoptionPatchTarget } from './enums/adoption-patch-target.enum.js';
 import type { IAdoptionAnchors } from './interfaces/i-adoption-anchors.js';
 import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
+import type { IBoundOperation } from './interfaces/i-bound-operation.js';
+import type { ICustomCodeSource } from './interfaces/i-custom-code-source.js';
 import { repositoryRoot } from './parity-run-support.js';
 
 /** The ten committed synthetic spec patches (task 641), applied in file-name order. */
@@ -13,12 +15,6 @@ export const specPatchDirectory = join(repositoryRoot, 'test/fixtures/adoption/s
 
 /** The HTTP methods an OpenAPI path item holds, as config endpoints spell them. */
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'];
-
-/** One bound operation: the spec operation and the config resource whose method binds it. */
-interface IBoundOperation {
-  operation: YAMLMap;
-  resource: YAMLMap;
-}
 
 /**
  * Lists the synthetic spec patch files, sorted.
@@ -61,15 +57,20 @@ export function applySpecPatches(inputs: IAdoptionInputs, count: number): IAdopt
 }
 
 /**
- * Reads the anchor property's one-line description: the text the custom overlay finds in the
- * generated tree and edits.
+ * Reads the two texts the custom overlay's generated-line edits find in the generated tree: the
+ * anchor property's one-line description and the anchor operation's path.
  *
  * @param inputs - the pinned spec and config.
- * @returns the description.
+ * @returns both texts.
  */
-export function readAnchorPropertyDescription(inputs: IAdoptionInputs): string {
+export function readOverlayAnchors(
+  inputs: IAdoptionInputs,
+): Pick<ICustomCodeSource, 'anchorDescription' | 'anchorOperationPath'> {
   const anchors = resolveAnchors(parseDocument(inputs.specText), parseDocument(inputs.configText));
-  return readOneLineDescription(anchors.property) ?? '';
+  return {
+    anchorDescription: readOneLineDescription(anchors.property) ?? '',
+    anchorOperationPath: anchors.operationPath,
+  };
 }
 
 /**
@@ -198,6 +199,7 @@ function resolveAnchors(spec: Document, config: Document): IAdoptionAnchors {
   return {
     specRoot,
     operation: first.operation,
+    operationPath: first.path,
     resource: first.resource,
     requestSchema: requireMap(requestSchema, 'a bound JSON request body schema'),
     responseSchema: requireMap(
@@ -229,8 +231,8 @@ function listBoundOperations(specRoot: YAMLMap, resources: YAMLMap): IBoundOpera
       return [];
     }
     return methods.items.flatMap(({ value: method }) => {
-      const operation = resolveBoundOperation(specRoot, method);
-      return operation === null ? [] : [{ operation, resource }];
+      const bound = resolveBoundOperation(specRoot, resource, method);
+      return bound === null ? [] : [bound];
     });
   });
 }
@@ -239,10 +241,15 @@ function listBoundOperations(specRoot: YAMLMap, resources: YAMLMap): IBoundOpera
  * Resolves the spec operation a config method binds: `<verb> <path>`, or a map whose `endpoint` is.
  *
  * @param specRoot - the spec's root.
+ * @param resource - the config resource the method is in.
  * @param method - the config method's value.
- * @returns the operation, or `null` when the spec has none at that endpoint.
+ * @returns the bound operation, or `null` when the spec has none at that endpoint.
  */
-function resolveBoundOperation(specRoot: YAMLMap, method: unknown): YAMLMap | null {
+function resolveBoundOperation(
+  specRoot: YAMLMap,
+  resource: YAMLMap,
+  method: unknown,
+): IBoundOperation | null {
   const endpoint: unknown = isMap(method)
     ? method.get('endpoint')
     : isScalar(method)
@@ -250,7 +257,7 @@ function resolveBoundOperation(specRoot: YAMLMap, method: unknown): YAMLMap | nu
       : null;
   const [verb = '', path = ''] = String(endpoint).split(' ');
   const operation = httpMethods.includes(verb) ? specRoot.getIn(['paths', path, verb], true) : null;
-  return isMap(operation) ? operation : null;
+  return isMap(operation) ? { operation, resource, path } : null;
 }
 
 /**
