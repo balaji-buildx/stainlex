@@ -24,6 +24,7 @@ import {
   writeResultFile,
 } from './parity-run-support.js';
 import { createPreviewBuildService } from './preview-build-pipeline.js';
+import { overlayCustomCode } from './typescript-parity-run.js';
 
 /** Each preview target's build service, created on first use. */
 const buildServices = new Map<string, BuildService>();
@@ -40,6 +41,8 @@ const buildServices = new Map<string, BuildService>();
  * - The baseline is the pinned tree, committed with a fixed identity and date under `baselineRef`, so
  *   the runner resolves and archives it as it would a real SDK repository.
  * - The input's `baselineNote` is written into `build-refusal.json` or `parity-result.json`.
+ * - Before the comparison, the baseline's custom code (the target's `customCodeDirectories`) is laid
+ *   over the new SDK, as the TypeScript route lays it (`overlayCustomCode`, P5).
  */
 export class PreviewParityRun {
   /** The fixture's scratch directory. */
@@ -80,12 +83,15 @@ export class PreviewParityRun {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const resultPath = join(this.resultsDirectory, 'parity-result.json');
     const parityRunner = await this.target.createParityRunner();
+    const repositoryPath = this.writeBaselineRepository();
+    const headDirectory = join(this.projectDirectory, 'out');
+    this.layCustomCode(repositoryPath, headDirectory);
     const result = await parityRunner.run({
       fixture: this.input.fixtureId,
       target: this.target.targetKey,
-      repositoryPath: this.writeBaselineRepository(),
+      repositoryPath,
       baselineRef: this.input.baselineRef,
-      headDirectory: join(this.projectDirectory, 'out'),
+      headDirectory,
       specPath,
       idempotencyHeader: readIdempotencyHeader(configText),
       writerCheck: null,
@@ -100,6 +106,23 @@ export class PreviewParityRun {
     );
     noteParityResult(resultPath, outcome.result ?? result, this.input.baselineNote);
     return outcome;
+  }
+
+  /**
+   * Lays the baseline's custom code (`customCodeDirectories`) over the new SDK, as `adopt` keeps it
+   * (P5), and lists what was laid in `custom-code.json`; a target that names no directory lays
+   * nothing and writes no list.
+   *
+   * @param repositoryPath - the baseline repository.
+   * @param headDirectory - the new SDK.
+   */
+  private layCustomCode(repositoryPath: string, headDirectory: string): void {
+    const { customCodeDirectories } = this.target;
+    if (customCodeDirectories.length === 0) {
+      return;
+    }
+    const overlay = overlayCustomCode(repositoryPath, headDirectory, customCodeDirectories);
+    writeResultFile(join(this.resultsDirectory, 'custom-code.json'), overlay);
   }
 
   /**

@@ -161,4 +161,14 @@ describe('client-managed headers on the v2 Go surface (M7 task 639, B4, GA1)', (
       );
     },
   );
+
+  it('GA1: warns that the default header it leaves out of the params struct is not sent yet', async () => {
+    writeFileSync(join(root, 'openapi.yml'), filesSpec);
+    writeFileSync(join(root, 'stainless.yml'), filesConfig);
+    const model = await buildFixtureModel(root, ['go']);
+
+    expect(goWriter.inspect(model).warnings.map(({ description }) => description)).toContain(
+      'client: default header file-version is not written yet (F23 (M5))',
+    );
+  });
 });

@@ -1,3 +1,4 @@
+import type { ModelWireUseService } from '@stainlex/sdk-model';
 import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import type { ConstantFileService } from '../services/constant-file.service.js';
@@ -44,6 +45,8 @@ export interface IGoWriterParts {
   goStreamHandlerRenderer: GoStreamHandlerRenderer;
   /** Lists the stream runtime files the SDK needs. */
   goStreamingMethodService: GoStreamingMethodService;
+  /** Records the request use of the models v2 holds a body whole as (task 639). */
+  modelWireUseService: ModelWireUseService;
   /** The target's language profile. */
   goLanguageProfile: ILanguageProfile;
 }

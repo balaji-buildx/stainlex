@@ -176,6 +176,19 @@ describe('M7 parity proof: Go (task 635)', () => {
     expect(goParityExpectations.map(({ fixtureId }) => fixtureId)).toEqual(goRows);
   });
 
+  it('gives every Go fixture with open rows an owner and a reason (task 639 ruling)', () => {
+    const unowned = goParityExpectations
+      .filter(({ refusingCodes, differenceCounts }) =>
+        [...refusingCodes.map(({ count }) => count), ...differenceCounts].some(
+          (count) => count > 0,
+        ),
+      )
+      .filter(({ owner, ownerReason }) => owner === null || ownerReason === null)
+      .map(({ fixtureId }) => fixtureId);
+
+    expect(unowned).toEqual([]);
+  });
+
   for (const input of goParityInputs) {
     it(
       `go: ${input.fixtureId}`,

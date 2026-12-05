@@ -55,15 +55,25 @@ export class ModelWireUseService {
    *
    * @param tree - every built method: the client's and each resource's, at any depth.
    * @param models - every model definition, the `$shared` ones included.
+   * @param wholeBodyModelNames - the models a target sends whole where the SDK model flattens the
+   *   body into params fields (`IMethodModel.bodyModelName`), each then request-used too; none for
+   *   the SDK model itself. The Go writer names them (task 639).
    * @returns the definitions, in the same order, each with its `wireUse`.
    */
-  recordWireUse(tree: IResourceTree, models: readonly IModelDefinition[]): IModelDefinition[] {
+  recordWireUse(
+    tree: IResourceTree,
+    models: readonly IModelDefinition[],
+    wholeBodyModelNames: readonly string[] = [],
+  ): IModelDefinition[] {
     const definitions = new Map(models.map((model) => [model.name, model]));
     const resources = this.flattenResources(tree.resources);
     const requestNames = this.collectReachedModelNames(
-      this.listRequestTypes(tree, resources)
-        .flatMap((type) => this.listNamedModels(type))
-        .map((name) => definitions.get(name)?.paramsModelName ?? name),
+      [
+        ...this.listRequestTypes(tree, resources)
+          .flatMap((type) => this.listNamedModels(type))
+          .map((name) => definitions.get(name)?.paramsModelName ?? name),
+        ...wholeBodyModelNames,
+      ],
       definitions,
     );
     const responseNames = this.collectReachedModelNames(

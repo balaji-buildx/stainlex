@@ -84,6 +84,26 @@ describe('GoNamingService exported names (M5b task 442)', () => {
     expect(goNamingService.toListItemName('nearbyStopIds', v1Context)).toBe('NearbyStopID');
   });
 
+  it('GH1 BuildNewParams#CPUs/#MemoryMB: writes cpus as CPUs and mb as MB, leaving vcpus a word', () => {
+    expect(goNamingService.toExportedName('cpus', v2Context)).toBe('CPUs');
+    expect(goNamingService.toExportedName('memory_mb', v2Context)).toBe('MemoryMB');
+    expect(goNamingService.toExportedName('framebuffer_mb', v2Context)).toBe('FramebufferMB');
+    expect(goNamingService.toExportedName('vcpus', v2Context)).toBe('Vcpus');
+    expect(goNamingService.toExportedName('allocated_vcpus', v2Context)).toBe('AllocatedVcpus');
+    expect(goNamingService.toLocalName('cpus', v2Context)).toBe('cpus');
+  });
+
+  it('names a leading create New and a leading retrieve Get on both surfaces (L GetSignals, A GetMetadata)', () => {
+    for (const context of [v1Context, v2Context]) {
+      expect(goNamingService.toMethodName('create', context)).toBe('New');
+      expect(goNamingService.toMethodName('retrieve', context)).toBe('Get');
+      expect(goNamingService.toMethodName('create_from_archive', context)).toBe('NewFromArchive');
+      expect(goNamingService.toMethodName('retrieve_signals', context)).toBe('GetSignals');
+      expect(goNamingService.toMethodName('retrieve_metadata', context)).toBe('GetMetadata');
+      expect(goNamingService.toMethodName('recreate', context)).toBe('Recreate');
+    }
+  });
+
   it('writes json as JSON on v2 and as Json on v1', () => {
     expect(goNamingService.toExportedName('partial_json', v2Context)).toBe('PartialJSON');
     expect(goNamingService.toExportedName('input_json_delta', v2Context)).toBe('InputJSONDelta');

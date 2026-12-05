@@ -1,8 +1,14 @@
-import { ParameterLocation, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
+import {
+  type IParameterModel,
+  ParameterLocation,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
+import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import { orderGoFields } from './go-field-order.constant.js';
 import { isBarePrimitive } from './go-params-scope.constant.js';
 
@@ -54,6 +60,90 @@ export function listEncodingImports(encoding: GoParamsEncoding, modulePath: stri
   };
   return encodingImports[encoding];
 }
+
+/**
+ * The packages a params struct that holds its body whole (`findWholeBodyModelName`) marshals it
+ * with: `apijson`, and `internal/encoding/json` under the name `shimjson` (H:instance.go:15,
+ * 17@8dd4897), in place of its encoding's (`listEncodingImports`).
+ *
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths; `GoSourceService.renderImports` names the second `shimjson`.
+ */
+export const listWholeBodyImports = (modulePath: string): string[] => [
+  `${modulePath}/internal/apijson`,
+  `${modulePath}/internal/encoding/json`,
+];
+
+/**
+ * The packages a params struct's own declaration uses: its encoding's (`listEncodingImports`), or a
+ * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, then `param` for a
+ * `param.Opt` field, `io` for a file and `shared/constant` for a constant (moved out of
+ * `ParamStructService.listImports` in task 639).
+ *
+ * @param struct - the struct.
+ * @param goTypes - its fields' Go types.
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths, unsorted.
+ */
+export const listStructImports = (
+  struct: IGoParamsStruct,
+  goTypes: readonly string[],
+  modulePath: string,
+): string[] => [
+  ...(struct.wholeBodyFieldName === null
+    ? listEncodingImports(struct.encoding, modulePath)
+    : listWholeBodyImports(modulePath)),
+  ...(struct.isBesideRawBody ? listEncodingImports(GoParamsEncoding.multipart, modulePath) : []),
+  ...(goTypes.some((goType) => goType.startsWith(optPrefix))
+    ? [`${modulePath}/packages/param`]
+    : []),
+  ...(goTypes.some((goType) => goType.startsWith('io.')) ? ['io'] : []),
+  ...(goTypes.some((goType) => goType.startsWith(constantPrefix))
+    ? [`${modulePath}/shared/constant`]
+    : []),
+];
+
+/**
+ * A v2 method's params fields as its struct holds them: each parameter as it is, except that a body
+ * held whole (`findWholeBodyModelName`) is one required field in place of the body fields, named and
+ * typed for the model, with no description (H:instance.go:1781-1784@8dd4897).
+ *
+ * @param parameters - the method's params fields (`listParamsFields`).
+ * @param wholeBodyModelName - the model the body is held whole as, or `null`.
+ * @returns the fields, in the parameters' order.
+ */
+export const toParamsStructFields = (
+  parameters: readonly IParameterModel[],
+  wholeBodyModelName: string | null,
+): IGoParamsField[] => {
+  const fields = parameters.map(({ wireName, name, type, isRequired, description, location }) => ({
+    wireName,
+    name,
+    type,
+    isRequired,
+    description,
+    location,
+  }));
+  const bodyIndex = fields.findIndex(({ location }) => location === ParameterLocation.body);
+  if (wholeBodyModelName === null || bodyIndex < 0) {
+    return fields;
+  }
+  const wholeBodyField: IGoParamsField = {
+    wireName: wholeBodyModelName,
+    name: wholeBodyModelName,
+    type: {
+      kind: TypeReferenceKind.model,
+      name: wholeBodyModelName,
+      isNullable: false,
+      isEmptyObject: false,
+    },
+    isRequired: true,
+    description: null,
+    location: ParameterLocation.body,
+  };
+  const otherFields = fields.filter(({ location }) => location !== ParameterLocation.body);
+  return [...otherFields.slice(0, bodyIndex), wholeBodyField, ...otherFields.slice(bodyIndex)];
+};
 
 /**
  * The sentence a params struct's doc ends with, naming its required fields in wire order: "The

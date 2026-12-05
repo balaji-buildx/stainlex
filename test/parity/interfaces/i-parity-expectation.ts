@@ -16,8 +16,9 @@ export interface IParityExpectation {
   /** How many differences each check found, in check order; empty when the build refused. */
   differenceCounts: readonly number[];
   /**
-   * Who owns the fixture's open rows when it is not the M7 fix rounds (tasks 636–639), for example
-   * `phase 3`; `null` when the fix rounds own them.
+   * Who owns the fixture's open rows, for example `phase 3`, or the feature and rounds that fix them
+   * (Go, task 639: `F23 (M5), parity fix rounds`); `null` when the M7 fix rounds (tasks 636–639) own
+   * them and none is named.
    */
   owner: string | null;
   /** Why `owner` owns them; `null` when `owner` is. */

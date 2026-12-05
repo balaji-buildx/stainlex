@@ -226,6 +226,7 @@ export class BodyParameterService {
       parameters: [parameter],
       bodyParameterName,
       composedModels: [],
+      bodyModelName: null,
       objectConstraints: null,
     };
   }
@@ -236,6 +237,7 @@ export class BodyParameterService {
       parameters: [],
       bodyParameterName: null,
       composedModels: [],
+      bodyModelName: null,
       objectConstraints: null,
     };
   }
@@ -279,6 +281,7 @@ export class BodyParameterService {
       parameters: [parameter],
       bodyParameterName,
       composedModels: [],
+      bodyModelName: null,
       objectConstraints: null,
     };
   }
@@ -341,6 +344,7 @@ export class BodyParameterService {
         parameters: [],
         bodyParameterName: null,
         composedModels: [],
+        bodyModelName: null,
         objectConstraints: null,
       };
     }
@@ -376,7 +380,15 @@ export class BodyParameterService {
       parameters,
       bodyParameterName: null,
       composedModels: body.composedModels,
+      bodyModelName: this.findBodyModelName(written, context),
       objectConstraints: body.objectConstraints,
     };
+  }
+
+  /** The declared model a body schema is a `$ref` to, directly (`IMethodParameters.bodyModelName`). */
+  private findBodyModelName(written: IOpenApiSchema, context: ISchemaContext): string | null {
+    return written.$ref === undefined
+      ? null
+      : (context.modelNamesByReference.get(written.$ref) ?? null);
   }
 }

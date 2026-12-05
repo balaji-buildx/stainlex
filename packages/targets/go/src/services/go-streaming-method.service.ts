@@ -5,6 +5,7 @@ import {
   type IStreamingHandlerModel,
   ParameterLocation,
   PrimitiveKind,
+  type TypeReference,
   StreamFormat,
   StreamingAction,
   StreamingMatch,
@@ -53,12 +54,14 @@ const v1Refusal = 'streaming on v1, which no pinned v1 Go SDK shows (task 440)';
  * - a JSON Lines stream no param switches on: only `<Method>Streaming`, which prepends
  *   `Accept: application/x-jsonl` and returns `*jsonl.Stream[<Event>]` built from the raw response
  *   (A:messagebatch.go:158-171@80df704; A:betamessagebatch.go:176-193@80df704).
- * An argument error returns `NewStream[<Event>](nil, err)` (H:build.go:92@8dd4897).
+ * An argument error returns `NewStream[<Event>](nil, err)` (H:build.go:92@8dd4897). The event is a
+ * declared object model, or a plain `string`, `ssestream.Stream[string]` (H:instance.go:129@8dd4897;
+ * task 639).
  *
  * @remarks
  * Refused (`Unsupported/NotYetWritten`): every stream on v1, owned by phase 3, since task 440 found
  * none in K, O or L; and on v2, as no pin shows them (UNCONFIRMED): a stream skipped for Go, a paged
- * stream, events that are not a declared object model, a JSON Lines stream a param switches on, a
+ * stream, events that are neither a declared object model nor a plain string, a JSON Lines stream a param switches on, a
  * switch that is no boolean body field, and a JSON Lines response with no `streaming` block beside
  * `on_event` rules that change how a line is read, since the one `jsonl.go` applies the SDK-wide
  * rules to every line while MB-1 reads such a response plain (the Python writer refuses the same).
@@ -115,23 +118,45 @@ export class GoStreamingMethodService {
   }
 
   /**
-   * Names a written stream's event type: its declared object model, qualified in package `shared`.
+   * Names a written stream's event type: its declared object model, qualified in package `shared`, or
+   * `string` for a plain string event (H:instance.go:129@8dd4897).
    *
    * @param method - a streaming method the shape finder let through.
    * @param context - the SDK model and its naming.
    * @returns the Go type, for example `MessageEvent`.
-   * @throws UnwritableSdkModelException for a method that does not stream, or events that are not a
-   *   declared object model (a missed shape).
+   * @throws UnwritableSdkModelException for a method that does not stream, or events of another
+   *   type (a missed shape).
    */
   toEventTypeName(method: IMethodModel, context: IGoTypeContext): string {
-    const eventType = method.streaming?.eventType;
-    if (
-      eventType?.kind !== TypeReferenceKind.model ||
-      !this.isObjectModel(eventType.name, context)
-    ) {
+    const eventTypeName = this.findEventTypeName(method.streaming?.eventType ?? null, context);
+    if (eventTypeName === null) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its stream');
     }
-    return this.goTypeService.qualifyModelName(eventType.name, eventType.name, context);
+    return eventTypeName;
+  }
+
+  /** An event type's Go type: a declared object model's name, `string`, or `null` for any other. */
+  private findEventTypeName(
+    eventType: TypeReference | null,
+    context: IGoTypeContext,
+  ): string | null {
+    if (
+      eventType?.kind === TypeReferenceKind.model &&
+      this.isObjectModel(eventType.name, context)
+    ) {
+      return this.goTypeService.qualifyModelName(eventType.name, eventType.name, context);
+    }
+    return eventType !== null && this.isPlainString(eventType) ? 'string' : null;
+  }
+
+  /** Whether a type is a string with no format, not nullable. */
+  private isPlainString(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.primitive &&
+      type.primitive === PrimitiveKind.string &&
+      type.format === null &&
+      !type.isNullable
+    );
   }
 
   /**
@@ -208,8 +233,7 @@ export class GoStreamingMethodService {
     context: IGoTypeContext,
   ): string[] {
     const { eventType, format, paramDiscriminator } = streaming;
-    const isDeclaredEvent =
-      eventType.kind === TypeReferenceKind.model && this.isObjectModel(eventType.name, context);
+    const isWrittenEvent = this.findEventTypeName(eventType, context) !== null;
     const reasons = [
       {
         isRefused: streaming.excludedTargets.includes(goTarget),
@@ -219,7 +243,10 @@ export class GoStreamingMethodService {
         isRefused: method.pagination !== null,
         reason: 'a paged stream, which no pinned Go SDK shows',
       },
-      { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared object model' },
+      {
+        isRefused: !isWrittenEvent,
+        reason: 'stream events that are neither a declared object model nor a plain string',
+      },
       {
         isRefused: format === StreamFormat.jsonl && paramDiscriminator !== null,
         reason: 'a JSON Lines stream a param switches on, which no pinned Go SDK shows',

@@ -66,6 +66,17 @@ export interface IMethodModel {
    */
   paramsComposedModels: readonly IModelTypeReference[];
   /**
+   * The declared model the request body is a `$ref` to, directly, when the body is an object whose
+   * fields {@link parameters} copy; `null` for any other body.
+   *
+   * @remarks
+   * Recorded, not acted on: the fields stay parameters and the model gains no request use
+   * (`ModelWireUseService`), so no writer's output changes for it. The Go writer holds such a body
+   * whole, as H's `InstanceStandbyParams.StandbyInstanceRequest` (H:instance.go:1781-1788@8dd4897;
+   * task 639).
+   */
+  bodyModelName: string | null;
+  /**
    * What the object request body whose fields are {@link parameters} says of its properties as a
    * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
    * body, or one that says nothing (T4).
@@ -166,6 +177,19 @@ export interface IMethodModel {
    * without one (MB-1); `null` when it does not stream (F14).
    */
   streaming: IMethodStreamingModel | null;
+  /**
+   * A `text/event-stream` success response with no `streaming` block, modelled as the stream it is
+   * (`isConfigured` false, `sse`, no param switch), when its event is a declared model or a plain
+   * `string`; `null` otherwise.
+   *
+   * @remarks
+   * Recorded beside the binary response MB-2 writes ({@link responseKind} stays `binary` and
+   * {@link streaming} `null`), so no writer's output changes for it. The Go writer streams it, as H
+   * writes `InstanceService.LogsStreaming` and `BuildService.EventsStreaming` for such responses
+   * (H:instance.go:129, build.go:83@8dd4897; hypeman's config gives neither a `streaming` block, and
+   * hypeman-ts streams both too). Task 639.
+   */
+  unconfiguredEventStream: IMethodStreamingModel | null;
   /**
    * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
    * the request body, then the success response. Empty when the model describes the whole endpoint.

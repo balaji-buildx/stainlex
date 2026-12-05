@@ -2,7 +2,9 @@ import {
   HttpMethod,
   type IMethodModel,
   type IModelDefinition,
+  type IParameterModel,
   ModelWireUse,
+  ParameterLocation,
   RequestEncoding,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -124,3 +126,32 @@ export function describePathFieldScope(method: IMethodModel, scope: IGoParamsSco
     ? 'beside a multipart body'
     : `alone on the ${method.httpMethod} verb`;
 }
+
+/**
+ * Whether a method parameter is a field of its params struct: a header field, a JSON or multipart
+ * body field, or a query field of a query struct (moved out of `ParamTypeService` in task 639,
+ * unchanged).
+ *
+ * @param parameter - a method parameter.
+ * @param method - its method.
+ * @param scope - the params struct's scope.
+ * @returns whether the struct holds it.
+ */
+export const isFieldOfScope = (
+  parameter: IParameterModel,
+  method: IMethodModel,
+  scope: IGoParamsScope,
+): boolean => {
+  if (parameter.location === ParameterLocation.header) {
+    return true;
+  }
+  if (parameter.location === ParameterLocation.query) {
+    return scope.encoding === GoParamsEncoding.query;
+  }
+  const isWrittenEncoding =
+    method.requestEncoding === RequestEncoding.json ||
+    method.requestEncoding === RequestEncoding.multipart;
+  return (
+    parameter.location === ParameterLocation.body && !parameter.isPositional && isWrittenEncoding
+  );
+};

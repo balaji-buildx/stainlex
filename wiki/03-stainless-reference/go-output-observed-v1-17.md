@@ -74,3 +74,10 @@ Written (task 639): a header parameter the SDK model marks client-managed (a `cl
 client option's `send_in_header`, or the client's auth header) is no params field and no method parameter on v2, the
 same rule the TypeScript and Python writers follow. The default header itself stays a client behaviour warning on Go,
 as before. v1 keeps refusing header parameters.
+
+## 6. Hypeman-go's check 1 when it first built (counts corrected)
+
+When hypeman-go first built (task 639 B5), its check 1 had 20 rows: 10 for `lib/cp_test.go` (9 symbols plus one
+"too many errors" line) and 10 writer rows (build 2, client 1, instance 2, schedule 2, resource 3). The B5 report
+first gave 11 and 9; the totals were right. The writer rows and the `lib/` rows are taken up in
+[part 18](go-output-observed-v1-18.md).
