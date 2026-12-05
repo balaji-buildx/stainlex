@@ -85,10 +85,12 @@ describe("ParityRunnerService, Python check 1's compile step (M7 parity round 2)
       join(pyrightRun?.cwd ?? '', 'tests/test_client.py'),
     ]);
 
-    const baselineTestRunner = new ScriptedPythonProcessRunner(null, null, [
-      ...Object.keys(headOnlyFiles),
-      'tests/test_client.py',
-    ]);
+    const baselineTestRunner = new ScriptedPythonProcessRunner(
+      null,
+      null,
+      [...Object.keys(headOnlyFiles), 'tests/test_client.py'],
+      'noxfile.py',
+    );
     expect(await createService(baselineTestRunner).check(request)).toEqual([
       {
         check: ParityCheckKind.compiledTests,
@@ -97,5 +99,14 @@ describe("ParityRunnerService, Python check 1's compile step (M7 parity round 2)
           'it no longer compiles against the new SDK: Argument of type "Literal[\'a\']" cannot be assigned to parameter "x"',
       },
     ]);
+  });
+
+  it('GO1: a baseline test whose pyright error the baseline SDK has too is no check 1 finding (Python shares the compile step)', async () => {
+    const everyTreeRunner = new ScriptedPythonProcessRunner(null, null, ['tests/test_client.py']);
+
+    // Check 1's compile step passes, so the run reaches the baseline suite, which the scripted pytest stops.
+    await expect(createService(everyTreeRunner).check(request)).rejects.toThrow(
+      WireRecordingUnavailableException,
+    );
   });
 });

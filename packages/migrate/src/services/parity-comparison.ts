@@ -6,6 +6,7 @@ import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityCheckStatus } from '../enums/parity-check-status.enum.js';
 import type { IParityCheckOutcome } from '../interfaces/i-parity-check-outcome.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
+import type { IParityCompileFindings } from '../interfaces/i-parity-compile-findings.js';
 import type { IParityDifference } from '../interfaces/i-parity-difference.js';
 import type { IParityResult } from '../interfaces/i-parity-result.js';
 
@@ -135,12 +136,13 @@ export function toUnpinnedHeadComparison(failure: string): Omit<IParityCompariso
  * check 3 not run, since the baseline's tests cannot build against the new SDK (output parity §7
  * note, task 631).
  *
- * @param differences - the compile step's differences, at least one.
- * @returns the two checks' outcomes and the differences.
+ * @param findings - the compile step's findings, with at least one difference.
+ * @returns the two checks' outcomes, the differences and the files failing on the baseline.
  */
-export function toCompileFailedComparison(
-  differences: IParityDifference[],
-): Omit<IParityComparison, 'checkedFiles'> {
+export function toCompileFailedComparison({
+  differences,
+  failingOnBaseline,
+}: IParityCompileFindings): Omit<IParityComparison, 'checkedFiles'> {
   return {
     checks: [
       toCheckOutcome(ParityCheckKind.compiledTests, differences),
@@ -150,7 +152,7 @@ export function toCompileFailedComparison(
       ),
     ],
     differences,
-    failingOnBaseline: [],
+    failingOnBaseline,
   };
 }
 

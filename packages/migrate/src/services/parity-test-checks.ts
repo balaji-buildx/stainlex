@@ -1,12 +1,17 @@
-import type { IScratchFile, ISurfaceReader } from '@stainlex/surface';
+import type {
+  IBaselineCheckRequest,
+  IBaselineTestFailure,
+  IScratchFile,
+  ISurfaceReader,
+} from '@stainlex/surface';
 
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
+import type { IParityCompileFindings } from '../interfaces/i-parity-compile-findings.js';
 import type { IParityCompilePlan } from '../interfaces/i-parity-compile-plan.js';
-import type { IParityDifference } from '../interfaces/i-parity-difference.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
 import type { IParityTestChecks } from '../interfaces/i-parity-test-checks.js';
@@ -98,9 +103,9 @@ export async function compareTestChecks(
       checkedFiles,
     };
   }
-  const compileDifferences = await compileTests(parts, request, reader, plan);
-  if (compileDifferences.length > 0) {
-    return { ...toCompileFailedComparison(compileDifferences), checkedFiles };
+  const compileFindings = await compileTests(parts, request, reader, plan);
+  if (compileFindings.differences.length > 0) {
+    return { ...toCompileFailedComparison(compileFindings), checkedFiles };
   }
   if (suite.checkCommands === null && request.testToolchain === null) {
     return { ...toCompiledOnlyComparison(request.target), checkedFiles };
@@ -115,11 +120,42 @@ export async function compareTestChecks(
     },
     (tree) => runInTrees(parts, request, suite, tree),
   );
-  return { ...checks, checkedFiles };
+  return {
+    ...checks,
+    failingOnBaseline: [...compileFindings.failingOnBaseline, ...checks.failingOnBaseline],
+    checkedFiles,
+  };
 }
 
 /**
- * Check 1's compile step: the baseline's tests type-checked against the new SDK (M6).
+ * Runs the compile commands over a seed with the baseline's tests laid on it.
+ *
+ * @param parts - the runner's parts.
+ * @param checkRequest - the target, its reader, the compile commands and the SDK the tests are
+ *   checked against.
+ * @param baselineDirectory - the baseline tree, whose tests are laid over that SDK.
+ * @returns the baseline tests that fail the check, each once.
+ */
+async function listCompileFailures(
+  parts: IParityRunnerParts,
+  checkRequest: IBaselineCheckRequest,
+  baselineDirectory: string,
+): Promise<readonly IBaselineTestFailure[]> {
+  const outcome = await parts.baselineCompileCheckService.checkDirectory(
+    checkRequest,
+    baselineDirectory,
+    parts.createCollector(),
+  );
+  return outcome.failures;
+}
+
+/**
+ * Check 1's compile step: the baseline's tests type-checked against the new SDK (M6). A test file
+ * whose same error the baseline SDK has too (OneBusAway's `internal/apijson/json_test.go` fails
+ * `go vet` on the baseline itself) is no regression: it is listed as `failingOnBaseline`, as a
+ * test failing on both SDKs is. The baseline-self compile runs only when the new SDK's has failures,
+ * and only for a suite's own commands (Go, Python): TypeScript's check-only configs need the new
+ * SDK's model, which a baseline tree has none of.
  *
  * @param parts - the runner's parts.
  * @param request - the target and both trees.
@@ -127,27 +163,65 @@ export async function compareTestChecks(
  * @param plan - the target's compile commands (its suite's, or its writer's lint step), the
  *   writer's check-only configs for a target with no suite (else `null`), and, for Python, what
  *   points each tree's check at its own SDK and the venv's interpreter.
- * @returns one difference per failing test, or per failed command naming none.
+ * @returns one difference per failing test, or per failed command naming none, outside the ones the
+ *   baseline SDK fails identically, which are listed apart.
  */
 async function compileTests(
   parts: IParityRunnerParts,
   request: IParityCheckRequest,
   reader: ISurfaceReader,
   plan: IParityCompilePlan,
-): Promise<IParityDifference[]> {
-  const outcome = await parts.baselineCompileCheckService.checkDirectory(
-    { target: request.target, reader, newOutputDirectory: request.headDirectory, ...plan },
-    request.baselineDirectory,
-    parts.createCollector(),
+): Promise<IParityCompileFindings> {
+  const toCheckRequest = (newOutputDirectory: string): IBaselineCheckRequest => ({
+    target: request.target,
+    reader,
+    newOutputDirectory,
+    ...plan,
+  });
+  const { baselineDirectory, headDirectory } = request;
+  const headFailures = await listCompileFailures(
+    parts,
+    toCheckRequest(headDirectory),
+    baselineDirectory,
   );
-  return outcome.failures.map((failure) => ({
-    check: ParityCheckKind.compiledTests,
-    subject: failure.testFile ?? 'the baseline check',
-    detail:
-      failure.symbol === null
-        ? `it no longer compiles against the new SDK: ${failure.message}`
-        : `it no longer compiles against the new SDK (symbol ${failure.symbol}): ${failure.message}`,
-  }));
+  const isOnBaseline =
+    plan.buildConfigFiles === null && headFailures.some(({ testFile }) => testFile !== null)
+      ? toBaselineMatcher(
+          await listCompileFailures(parts, toCheckRequest(baselineDirectory), baselineDirectory),
+        )
+      : (): boolean => false;
+  const baselineFailures = headFailures.filter(isOnBaseline);
+  return {
+    differences: headFailures
+      .filter((failure) => !baselineFailures.includes(failure))
+      .map((failure) => ({
+        check: ParityCheckKind.compiledTests,
+        subject: failure.testFile ?? 'the baseline check',
+        detail:
+          failure.symbol === null
+            ? `it no longer compiles against the new SDK: ${failure.message}`
+            : `it no longer compiles against the new SDK (symbol ${failure.symbol}): ${failure.message}`,
+      })),
+    failingOnBaseline: [...new Set(baselineFailures.map(({ testFile }) => testFile ?? ''))],
+  };
+}
+
+/**
+ * Builds the test for a failure the baseline SDK has too: the same file, symbol and message. A
+ * failure with no file (a crash, a config error) never matches, so it is never excused.
+ *
+ * @param baselineFailures - what the compile step found against the baseline SDK itself.
+ * @returns whether a failure against the new SDK is one of them.
+ */
+function toBaselineMatcher(
+  baselineFailures: readonly IBaselineTestFailure[],
+): (failure: IBaselineTestFailure) => boolean {
+  const toKey = ({ testFile, symbol, message }: IBaselineTestFailure): string =>
+    JSON.stringify([testFile, symbol, message]);
+  const baselineKeys = new Set(
+    baselineFailures.filter(({ testFile }) => testFile !== null).map(toKey),
+  );
+  return (failure) => failure.testFile !== null && baselineKeys.has(toKey(failure));
 }
 
 /**

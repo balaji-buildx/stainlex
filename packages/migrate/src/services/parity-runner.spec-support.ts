@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { diagnosticCatalogue, DiagnosticCollector } from '@stainlex/diagnostics';
@@ -195,11 +195,15 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
    * @param pyrightErrorFiles - the files, relative to the tree pyright runs in, that pyright reports
    *   one error in. As the seeded pyright 1.1.399 does (M7 parity round 2): given file arguments, it
    *   reports only those files; given none, it checks the whole project.
+   * @param errorsOnlyWithFile - a file that must exist in the tree pyright runs in for it to report
+   *   those errors, which tells a check of the new SDK from the same check of the baseline itself
+   *   (a head-only file), or `null` for errors in every tree.
    */
   constructor(
     private readonly importRoot: string | null,
     private readonly pinnedTree: string | null = null,
     private readonly pyrightErrorFiles: readonly string[] = [],
+    private readonly errorsOnlyWithFile: string | null = null,
   ) {}
 
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
@@ -249,7 +253,9 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
    */
   private answerPyright(request: IChildProcessRequest): string {
     const isProjectWide = !request.args.some((arg) => arg.endsWith('.py'));
-    const diagnostics = this.pyrightErrorFiles
+    const reportsErrors =
+      this.errorsOnlyWithFile === null || existsSync(join(request.cwd, this.errorsOnlyWithFile));
+    const diagnostics = (reportsErrors ? this.pyrightErrorFiles : [])
       .map((path) => join(request.cwd, path))
       .filter((file) => isProjectWide || request.args.includes(file))
       .map((file) =>
