@@ -90,3 +90,21 @@ export const openApi31Prefix = '3.1';
 export const isFileSchema = (schema: IOpenApiSchema, isOpenApi31: boolean): boolean =>
   schema.type === 'string' &&
   (schema.format === binaryFormat || (isOpenApi31 && schema.contentMediaType !== undefined));
+
+/**
+ * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaMaybeString` says: it
+ * states `type: string`, or is a `$ref` or a composition, which is not followed (moved out of
+ * `MethodBindingService` in task 639, unchanged).
+ *
+ * @param schema - the success response's schema, or `null` when it has none.
+ * @returns whether it may be a string.
+ */
+export const isSchemaMaybeString = (schema: IOpenApiSchema | null): boolean => {
+  if (schema === null) {
+    return false;
+  }
+  const isUnfollowed = [schema.$ref, schema.allOf, schema.anyOf, schema.oneOf].some(
+    (part) => part !== undefined,
+  );
+  return isUnfollowed || [schema.type ?? []].flat().includes('string');
+};

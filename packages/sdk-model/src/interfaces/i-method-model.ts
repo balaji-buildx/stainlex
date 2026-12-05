@@ -178,6 +178,19 @@ export interface IMethodModel {
    */
   streaming: IMethodStreamingModel | null;
   /**
+   * A `text/event-stream` success response with no `streaming` block, modelled as the stream it is
+   * (`isConfigured` false, `sse`, no param switch), when its event is a declared model or a plain
+   * `string`; `null` otherwise.
+   *
+   * @remarks
+   * Recorded beside the binary response MB-2 writes ({@link responseKind} stays `binary` and
+   * {@link streaming} `null`), so no writer's output changes for it. The Go writer streams it, as H
+   * writes `InstanceService.LogsStreaming` and `BuildService.EventsStreaming` for such responses
+   * (H:instance.go:129, build.go:83@8dd4897; hypeman's config gives neither a `streaming` block, and
+   * hypeman-ts streams both too). Task 639.
+   */
+  unconfiguredEventStream: IMethodStreamingModel | null;
+  /**
    * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
    * the request body, then the success response. Empty when the model describes the whole endpoint.
    *

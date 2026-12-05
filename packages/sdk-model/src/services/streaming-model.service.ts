@@ -139,6 +139,51 @@ export class StreamingModelService {
   }
 
   /**
+   * Models a `text/event-stream` success response of a method with no `streaming` block as the
+   * stream it is, always streaming, beside the binary response MB-2 makes of it for every writer
+   * (`IMethodModel.unconfiguredEventStream`, task 639). Only an event schema that is a `$ref` to a
+   * declared model or a plain `string` is typed, which builds no new type and reports nothing; any
+   * other is not modelled.
+   *
+   * @param source - the method, with its `streaming` block, if any.
+   * @param endpoint - its endpoint, whose success response holds the event schema.
+   * @param context - the build context: the declared models by link.
+   * @returns the stream, or `null` for a configured stream, another response, or an event schema
+   *   of another shape.
+   */
+  buildUnconfiguredEventStream(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IMethodStreamingModel | null {
+    const mediaType = endpoint.successResponse?.mediaType ?? null;
+    const isEventStream =
+      source.declaration.streaming === undefined &&
+      toResponseKind(mediaType, true) === ResponseKind.sse;
+    if (!isEventStream || !this.isPlainEventSchema(endpoint, context)) {
+      return null;
+    }
+    return {
+      isConfigured: false,
+      format: StreamFormat.sse,
+      paramDiscriminator: null,
+      paramsBaseName: null,
+      eventType: this.buildEventType(endpoint, null, context),
+      eventTypeName: null,
+      excludedTargets: [],
+    };
+  }
+
+  /** Whether a success response's schema is a `$ref` to a declared model or a plain `string`. */
+  private isPlainEventSchema(endpoint: IEndpoint, context: ISdkModelBuildContext): boolean {
+    const schema = endpoint.successResponse?.schema ?? null;
+    if (schema?.$ref !== undefined) {
+      return context.modelNamesByReference.has(schema.$ref);
+    }
+    return schema?.type === 'string' && schema.format === undefined;
+  }
+
+  /**
    * Models a JSON Lines success response of a method with no `streaming` block (MB-1): always
    * streaming, typed by the response schema, with no split params.
    */

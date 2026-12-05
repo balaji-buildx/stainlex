@@ -1,4 +1,9 @@
-import { type IMethodModel, StreamFormat } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IResourceModel,
+  ResponseKind,
+  StreamFormat,
+} from '@stainlex/sdk-model';
 
 /**
  * What a streaming method's Go name adds to its method's: `NewStreaming` beside `New` for a stream a
@@ -23,6 +28,37 @@ export const goStreamAcceptMediaTypes: Readonly<Record<StreamFormat, string>> = 
   [StreamFormat.sse]: 'text/event-stream',
   [StreamFormat.jsonl]: 'application/x-jsonl',
 };
+
+/**
+ * Streams a v2 method's `text/event-stream` response that has no `streaming` block
+ * (`IMethodModel.unconfiguredEventStream`), which the SDK model leaves a binary response (MB-2): H
+ * writes such a method as one that always streams, `LogsStreaming` and `EventsStreaming`
+ * (H:instance.go:129, build.go:83@8dd4897; neither has a block in kernel-hypeman-ebac6953
+ * stainless.yml:106, 204), so its stream becomes the method's own. Task 639.
+ *
+ * @param resources - the resources, at any depth.
+ * @returns the resources with each such method streaming.
+ */
+export const streamUnconfiguredEventStreams = (
+  resources: readonly IResourceModel[],
+): IResourceModel[] =>
+  resources.map((resource) => ({
+    ...resource,
+    methods: resource.methods.map(streamUnconfiguredEventStream),
+    subresources: streamUnconfiguredEventStreams(resource.subresources),
+  }));
+
+/**
+ * Streams one method's `text/event-stream` response that has no block
+ * (`streamUnconfiguredEventStreams`).
+ *
+ * @param method - a method.
+ * @returns the method, streaming when it has such a response; else as given.
+ */
+export const streamUnconfiguredEventStream = (method: IMethodModel): IMethodModel =>
+  method.streaming === null && method.unconfiguredEventStream !== null
+    ? { ...method, streaming: method.unconfiguredEventStream, responseKind: ResponseKind.sse }
+    : method;
 
 /** What a conformance driver call case returns when an argument cannot be read. */
 export const argumentFaultLines: readonly string[] = ['\t\t\treturn nil, err', '\t\t}'];

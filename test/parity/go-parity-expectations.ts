@@ -96,6 +96,12 @@ const runtimeSpellingReason =
  * such bodies (`StandbyInstanceRequest`, `SetSnapshotScheduleRequest`, `MemoryReclaimRequest`) take
  * check 1 from 8 to 2 rows (`LogsStreaming` and "the baseline check" are left) and check 2 from 53
  * to 18.
+ *
+ * Fix round 4, Go 4b unconfigured streams (task 639, 2026-12-05): a `text/event-stream` response
+ * with no `streaming` block streams on v2 (`IMethodModel.unconfiguredEventStream`), as H's
+ * `LogsStreaming` (a `string` event) and `EventsStreaming` do, so check 1 loses `LogsStreaming`
+ * (2 to 1) and check 2 the four `Logs` / `Events` rows (18 to 14). Check 1's one row left is the
+ * custom code's modules ("the baseline check"), so check 3 still does not run.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -111,7 +117,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [2, 18, 0],
+    differenceCounts: [1, 14, 0],
     owner: goWriterOwner,
     ownerReason: goWriterReason,
   },
