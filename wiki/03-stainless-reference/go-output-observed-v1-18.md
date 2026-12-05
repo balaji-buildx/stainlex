@@ -67,9 +67,11 @@ other targets should follow hypeman-ts is a question for MB-2, not answered here
 H's `lib/` is hand-written (part 1, "Generator-immune directories"). The Go parity route now lays the baseline's
 `lib/` over the new SDK before the checks, as the TypeScript route lays its custom code (P5; `customCodeDirectories`).
 Its tests and its surface then match. The laid `lib/` imports modules that the new SDK's `go.mod` does not require
-(go-containerregistry, gorilla/websocket; H go.mod@8dd4897 requires them and `replace`s docker/cli). Go resolves them at
-their own minimum versions, and two of those versions are not in the seeded module cache. So check 1 reports one row,
-"the baseline check". How a Go adoption carries the custom code's `go.mod` requirements is open.
+(go-containerregistry, gorilla/websocket; H go.mod@8dd4897 requires them and `replace`s docker/cli). Go resolves them,
+and the modules they need in turn, at the versions their own `go.mod` files ask for. Two of those transitive versions
+are not in the seeded module cache: docker/cli v29.0.3 (H `replace`s it with v29.2.0, go.mod:59) and otel v1.36.0 (H
+pins v1.38.0). So check 1 reports one row, "the baseline check". How a Go adoption carries the custom code's `go.mod`
+requirements is answered in [part 19](go-output-observed-v1-19.md), section 1.
 
 ## 5. The runtime's empty interface
 
