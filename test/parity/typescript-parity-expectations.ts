@@ -1,7 +1,7 @@
-import { ParityCheckStatus } from '@stainlex/migrate';
+import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { phase3Owner, phase3Reason } from './parity-run-support.js';
+import { phase3Owner, phase3Reason, wireReownedReason } from './parity-run-support.js';
 
 /** Check 1 failed at its compile step, check 2 failed, check 3 not run because the compile failed. */
 const compileFailedStatuses: readonly ParityCheckStatus[] = [
@@ -58,6 +58,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [41, 1889, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
@@ -68,6 +69,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'hypeman-ts-22f83f9d',
@@ -77,6 +79,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 124, 1],
     owner: null,
     ownerReason: null,
+    checkOwners: [
+      { check: ParityCheckKind.wire, owner: phase3Owner, ownerReason: wireReownedReason },
+    ],
   },
   {
     fixtureId: 'grid-js-sdk-f876a478',
@@ -90,5 +95,6 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
 ];

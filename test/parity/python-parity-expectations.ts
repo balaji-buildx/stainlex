@@ -40,6 +40,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [48, 1102, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
@@ -48,6 +49,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'onebusaway-python-1.31.0',
@@ -60,6 +62,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [4, 36, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'honcho-python-core-9be4f056',
@@ -74,6 +77,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'lumaai-python-6360134a',
@@ -87,5 +91,6 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 10, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
 ];
