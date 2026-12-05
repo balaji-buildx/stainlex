@@ -93,6 +93,117 @@ func TestSharedEnvelope(t *testing.T) {
 `;
 
 /**
+ * OneBusAway's `$shared` `References` in small (onebusaway-c42d3d0a-openapi.yml:1402-1436): lists of
+ * schemas no model declares, whose items hold a list of inline objects, an inline object, a nullable
+ * one, a list of strings, and an inline enum (L's
+ * `DocumentRequiredDocumentUploadsStatus`, L:shared/shared.go:175, 244@008aeaf).
+ */
+const inlineSpec = `openapi: 3.0.3
+info: { title: Transit API, version: 1.0.0 }
+paths:
+  /references.json:
+    get:
+      operationId: references
+      responses:
+        '200':
+          description: The references.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reference' }
+components:
+  schemas:
+    Reference:
+      type: object
+      required: [situations]
+      properties:
+        situations:
+          type: array
+          items: { $ref: '#/components/schemas/Situation' }
+        nearbyStops:
+          type: array
+          items:
+            type: object
+            properties:
+              stopId: { type: string }
+    Situation:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        routeCodes: { type: array, items: { type: string } }
+        activeWindows:
+          type: array
+          items:
+            type: object
+            properties:
+              from: { type: integer }
+        description:
+          type: object
+          description: The situation's description.
+          properties:
+            value: { type: string }
+        lastKnownLocation:
+          type: object
+          nullable: true
+          properties:
+            lat: { type: number }
+        severity: { type: string, enum: [low, high] }
+`;
+
+/** The config on v1, with `Reference` the `$shared` model `references`, as O's config names it. */
+const inlineConfig = `organization: { name: transitco }
+environments:
+  production: https://api.transit.invalid
+resources:
+  feed:
+    methods:
+      retrieve: get /references.json
+  $shared:
+    models:
+      references: Reference
+targets:
+  go: { package_name: transitco, options: { go_module_path_override: example.invalid/transitco-go } }
+`;
+
+/** The SDK's Go test: nested lists and objects decode, through the root aliases too. */
+const inlineGoTest = `package transitco_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.invalid/transitco-go"
+	"example.invalid/transitco-go/option"
+)
+
+func TestInlineObjects(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(\`{"situations":[{"id":"s1","routeCodes":["r1"],"activeWindows":[{"from":7}],"description":{"value":"closed"},"lastKnownLocation":null,"severity":"high"}],"nearbyStops":[{"stopId":"p1"}]}\`))
+	}))
+	defer server.Close()
+	client := transitco.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	res, err := client.Feed.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var situation transitco.ReferencesSituation = res.Situations[0]
+	var window transitco.ReferencesSituationsActiveWindow = situation.ActiveWindows[0]
+	if situation.ID != "s1" || situation.RouteCodes[0] != "r1" || window.From != 7 || situation.Description.Value != "closed" {
+		t.Fatalf("situation %#v", situation)
+	}
+	if !situation.JSON.LastKnownLocation.IsNull() || situation.Severity != transitco.ReferencesSituationsSeverityHigh {
+		t.Fatalf("situation %#v", situation)
+	}
+	if res.NearbyStops[0].StopID != "p1" || res.NearbyStops[0].JSON.RawJSON() != \`{"stopId":"p1"}\` {
+		t.Fatalf("stops %#v", res.NearbyStops)
+	}
+}
+`;
+
+/**
  * Writes files under a directory.
  *
  * @param directory - the root.
@@ -183,4 +294,63 @@ describe("OneBusAway's v1 responses on the Go v1 surface (M7 task 636 B3-v1, GO2
       expect(source('report.go')).toContain('(res *shared.ResponseWrapper, err error) {');
     },
   );
+  it(
+    'GO2: writes v1 inline objects and lists of them, an item named singular and its own types under the plural (O, L)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(inlineSpec, inlineConfig);
+
+      const files = await writeAndRun(model, 'inline', inlineGoTest);
+
+      const shared = files.find((file) => file.path === 'shared/shared.go')?.content ?? '';
+      expect(shared).toMatch(
+        /\tSituations +\[\]ReferencesSituation +`json:"situations" api:"required"`\n/,
+      );
+      expect(shared).toMatch(/\tNearbyStops +\[\]ReferencesNearbyStop +`json:"nearbyStops"`\n/);
+      expect(shared).toMatch(/\tRouteCodes +\[\]string +`json:"routeCodes"`\n/);
+      expect(shared).toMatch(
+        /\tActiveWindows +\[\]ReferencesSituationsActiveWindow +`json:"activeWindows"`\n/,
+      );
+      expect(shared).toMatch(
+        /\tLastKnownLocation +ReferencesSituationsLastKnownLocation +`json:"lastKnownLocation" api:"nullable"`\n/,
+      );
+      expect(shared).toContain(
+        "// The situation's description.\ntype ReferencesSituationsDescription struct {\n",
+      );
+      const order = [
+        'type References struct',
+        'type ReferencesSituation struct',
+        'type ReferencesSituationsActiveWindow struct',
+        'type ReferencesSituationsDescription struct',
+        'type ReferencesSituationsLastKnownLocation struct',
+        'type ReferencesSituationsSeverity string',
+        'type ReferencesNearbyStop struct',
+      ].map((declaration) => shared.indexOf(declaration));
+      expect(order.every((index, at) => index > (order[at - 1] ?? -1))).toBe(true);
+      expect(files.find((file) => file.path === 'aliases.go')?.content).toContain(
+        '// This is an alias to an internal value.\nconst ReferencesSituationsSeverityHigh = shared.ReferencesSituationsSeverityHigh\n',
+      );
+    },
+  );
+
+  it('GO2: refuses a v1 inline object holding a union, and a list of nullable inline objects', async () => {
+    const model = await buildModel(
+      inlineSpec
+        .replace(
+          '            value: { type: string }\n',
+          '            value: { type: string }\n            detail: { oneOf: [{ type: string }, { type: integer }] }\n',
+        )
+        .replace(
+          '          items:\n            type: object\n            properties:\n              stopId',
+          '          items:\n            type: object\n            nullable: true\n            properties:\n              stopId',
+        ),
+      inlineConfig,
+    );
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'model References: property situations',
+      'model References: property nearbyStops',
+    ]);
+  });
 });

@@ -225,7 +225,7 @@ export class SharedFileService {
         aliases.push(this.toTypeAlias(typeName, comment));
       } else if (constant?.[1] !== undefined) {
         aliases.push(
-          `// Equals "${constant[2]}"\nconst ${constant[1]} = ${sharedPackageName}.${constant[1]}`,
+          `// ${this.toConstantAliasComment(constant[2] ?? '', context)}\nconst ${constant[1]} = ${sharedPackageName}.${constant[1]}`,
         );
       }
       comment = [];
@@ -238,6 +238,16 @@ export class SharedFileService {
     return context.namingContext.surface === GoSurface.v2
       ? this.goResourceFileService
       : this.v1ResourceFileService;
+  }
+
+  /**
+   * A constant alias's comment: v2's `Equals "<value>"` (H:aliases.go@8dd4897), v1's "This is an
+   * alias to an internal value." (L:aliases.go:17-21@008aeaf).
+   */
+  private toConstantAliasComment(value: string, context: IGoSdkContext): string {
+    return context.namingContext.surface === GoSurface.v2
+      ? `Equals "${value}"`
+      : 'This is an alias to an internal value.';
   }
 
   /** The SDK as package `shared` writes it: named `shared`, where a `$shared` model is named bare. */

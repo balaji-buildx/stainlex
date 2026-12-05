@@ -39,6 +39,36 @@ v1 `shared` package, v1 inline objects, and a method response that composes a de
   L shows them, but their alias forms and the params forms' qualification are not written yet; and, as on v2, a
   shared model that uses a model of a resource.
 
+## 2. v1 inline objects
+
+### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A response property holding a schema no model declares (`$ref`'d or inline) is the struct `<Owner><Property>`, a full v1 response struct with its metadata and methods: `Entry AgencyGetResponseDataEntry` | O agency.go:72, 94-131@f279718 |
+| The struct's doc comment is the object's description; the field's, the property's | O arrivalanddeparture.go:185-186, 239-240@f279718 |
+| A nullable one is the same struct, its field tagged `api:"nullable"` | O arrivalanddeparture.go:280-281, 346@f279718 |
+| A list of them is `[]<Owner><Singular>`, the item named after the property's singular: `Situations []ReferencesSituation`, `NearbyStopIDs []…DataEntryNearbyStopID` | O shared/shared.go:12, 116@f279718; O arrivalsanddeparturesforlocation.go:95@f279718 |
+| The item's own inline types are named under the plural: `ReferencesSituationsActiveWindow`, `ReferencesSituationsConsequencesConditionDetailsDiversionPath`; its inline enums too, `DocumentRequiredDocumentUploadsStatus` | O shared/shared.go:121, 229, 273@f279718; L shared/shared.go:175, 244@008aeaf |
+| The nested types follow their owner's methods, depth first, in field order | O shared/shared.go:116-402@f279718; O arrivalanddeparture.go:87-398@f279718 |
+| In `aliases.go`, a shared enum's constant is aliased under "This is an alias to an internal value." | L aliases.go:17-21@008aeaf |
+
+### What is written, and its basis
+- On v1, a response property holding a plain inline object (properties, no additional properties, nothing composed),
+  nullable or not, or a list of non-nullable ones, is written as the rows above show (`V1InlineObjectService`), when
+  every response field of the object is one v1 writes. The rule applies in a resource file and in `shared/shared.go`,
+  and the shared constants' aliases take L's comment.
+- **UNCONFIRMED** (*dated 2026-12-05*): an inline object holding an inline enum outside a list item (a composition of
+  O's object rule and the enum rule), and an inline object in a declared model of a resource file (O's are in
+  `shared/shared.go` and in method responses).
+- **Refused** (*dated 2026-12-05*): an inline object holding a union (no pin; its registration would be missed), a
+  list of nullable inline objects, an inline object in params (L writes `param.Field[…]` structs, not written yet),
+  and a map.
+- **Not written, a naming gap:** O and L write a plural initialism whole, `RouteIDs`, `StopIDs`, `PlayerIDs`
+  (O shared/shared.go:409@f279718; K and L, `player_ids`, `network_claim_ids`). The Go namer does not, so `routeIds`
+  is `RouteIds`; it is a naming rule of its own (a bare `ids` query field is already written `Ids`), left for a later
+  round.
+
 ## Related
 - [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
   [14](go-output-observed-v1-14.md).

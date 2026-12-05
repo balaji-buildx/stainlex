@@ -11,18 +11,22 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { goTarget } from '../constants/go-target.constant.js';
 import {
   listBodyFields,
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
+import {
+  hasDistinctVariants,
+  listWrittenVariants,
+} from '../constants/go-v1-union-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { V1InlineObjectService } from './v1-inline-object.service.js';
 
 /** What a response union's interface name ends with (L:card.go:971@008aeaf). */
 const responseUnionSuffix = 'Union';
@@ -38,7 +42,8 @@ const paramUnionSuffix = 'UnionParam';
  * Sources are the v1 pins O (OneBusAway `f279718`), L (lithic-go `008aeaf`) and K (knock-go
  * `4b86a0d`); go-output-observed-v1 and v1-3.
  * - **Responses.** A primitive (with a `format` only as `goFormats` lists for v1), a declared
- *   model, a list of those (with no format on its items), an inline
+ *   model, a list of those (with no format on its items), an inline object or a list of them
+ *   (`V1InlineObjectService`, task 636 B3-v1), an inline
  *   string enum (`<Owner><Property>`, O:reportproblemwithstop.go:74@f279718) and an inline union
  *   (`<Owner><Property>Union`, L:card.go:971@008aeaf).
  * - **Params.** Every field is `param.Field[T]` (L:card.go:1197-1325@008aeaf): T is a primitive, a
@@ -56,6 +61,9 @@ const paramUnionSuffix = 'UnionParam';
  *   method's params (L writes those as `…ParamsBodyUnion` structs, L:authrulev2.go:10609@008aeaf).
  */
 export class V1TypeService {
+  /** Writes a response's inline objects as structs (task 636 B3-v1), built on this service. */
+  readonly v1InlineObjectService: V1InlineObjectService;
+
   /**
    * @param goNamingService - names enum types, their constants and inline type names.
    * @param goTypeService - writes the primitives, the same on both surfaces.
@@ -63,7 +71,9 @@ export class V1TypeService {
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly goTypeService: GoTypeService,
-  ) {}
+  ) {
+    this.v1InlineObjectService = new V1InlineObjectService(this, goNamingService, goTypeService);
+  }
 
   /**
    * Writes the type of a response field.
@@ -88,6 +98,15 @@ export class V1TypeService {
       return this.isWrittenResponseUnion(type, context)
         ? `${this.toInlineTypeName(ownerName, propertyName, context)}${responseUnionSuffix}`
         : null;
+    }
+    const inline = this.v1InlineObjectService.toInlineObject(
+      type,
+      ownerName,
+      propertyName,
+      context,
+    );
+    if (inline !== null) {
+      return inline.isList ? `[]${inline.name}` : inline.name;
     }
     return this.toElementType(type, false, context);
   }
@@ -339,16 +358,6 @@ export class V1TypeService {
   }
 
   /**
-   * A union's variants written for Go, in spec order.
-   *
-   * @param type - the union.
-   * @returns the variants not excluded from Go.
-   */
-  listWrittenVariants(type: IUnionTypeReference): IUnionVariantModel[] {
-    return type.variants.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
-  }
-
-  /**
    * Finds the declared model a reference names.
    *
    * @param name - the model's type name.
@@ -368,7 +377,7 @@ export class V1TypeService {
    * @returns whether v1 writes it.
    */
   isWrittenResponseUnion(type: IUnionTypeReference, context: IGoTypeContext): boolean {
-    const variants = this.listWrittenVariants(type);
+    const variants = listWrittenVariants(type);
     return (
       this.isPlainUnion(type, variants) &&
       variants.some((variant) => this.isPrimitiveVariant(variant)) &&
@@ -387,7 +396,7 @@ export class V1TypeService {
    * @returns whether v1 writes it.
    */
   isWrittenParamUnion(type: IUnionTypeReference): boolean {
-    const variants = this.listWrittenVariants(type);
+    const variants = listWrittenVariants(type);
     return (
       this.isPlainUnion(type, variants) &&
       variants.every((variant) => this.isPrimitiveVariant(variant))
@@ -428,22 +437,10 @@ export class V1TypeService {
     type: IUnionTypeReference,
     variants: readonly IUnionVariantModel[],
   ): boolean {
-    const keys = variants.map(({ type: variantType }) =>
-      variantType.kind === TypeReferenceKind.model
-        ? variantType.name
-        : variantType.kind + this.toPrimitiveKey(variantType),
-    );
     return (
-      type.discriminatorProperty === null &&
-      !this.goTypeService.hasGoNamingOverride(type.namingOverrides) &&
-      variants.length >= 2 &&
-      new Set(keys).size === keys.length
+      hasDistinctVariants(type, variants) &&
+      !this.goTypeService.hasGoNamingOverride(type.namingOverrides)
     );
-  }
-
-  /** A variant type's primitive kind, or `''`, so two variants of one primitive collide. */
-  private toPrimitiveKey(type: TypeReference): string {
-    return type.kind === TypeReferenceKind.primitive ? type.primitive : '';
   }
 
   /** Whether a type is a non-nullable declared model written as a response struct. */

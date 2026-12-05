@@ -11,7 +11,8 @@
  * `beta.*` and `messages.batches` methods are inspected, so their own refusals are listed. Since B3
  * writes a v2 method's own response struct, no v2 `its response` refusal is left; OneBusAway's 28
  * (v1, `allOf` envelopes over `$shared` models) stay. Since B3-v1 writes v1's `shared/shared.go`,
- * OneBusAway's two `$shared` models are placed; `References`' six properties stay.
+ * OneBusAway's two `$shared` models are placed; since it writes v1 inline objects, `References`'
+ * six properties (lists of inline objects) are written too.
  */
 export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -210,12 +211,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write method trips_for_location.list: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method trips_for_route.list: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method vehicles_for_agency.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model References: property agencies yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model References: property routes yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model References: property situations yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model References: property stopTimes yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model References: property stops yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model References: property trips yet (F23 (M5)), so go is not built.',
     ],
   ],
 ]);

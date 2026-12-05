@@ -41,7 +41,8 @@ Task 636 part B (M7 fix round 1) writes the v2 inline objects H shows. The rule 
 - A nullable inline object (no pin).
 - An enum inside a body inline object: H's `string` plus `init()` validator form is not written yet.
 - A map of inline objects: the singular value-struct name has one pin and its rule is UNCONFIRMED.
-- An inline object in the query string, a multipart body, or a declared model's params form, and on v1.
+- An inline object in the query string, a multipart body, or a declared model's params form, and on v1. (*Dated 2026-12-05: v1 response inline objects are written since task 636 B3-v1,
+  [part 15](go-output-observed-v1-15.md).*)
 
 ## Related
 - [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to

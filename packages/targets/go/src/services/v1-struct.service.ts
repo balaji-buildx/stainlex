@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
@@ -15,6 +16,7 @@ import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoValueKeyword } from '../enums/go-value-keyword.enum.js';
 import type { IGoStructFieldDeclaration } from '../interfaces/i-go-struct-field-declaration.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoV1ResponseStruct } from '../interfaces/i-go-v1-response-struct.js';
 import type { IGoV1ParamsStruct } from '../interfaces/i-go-v1-params-struct.js';
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
 import type { GoSourceRenderer } from './go-source-renderer.service.js';
@@ -78,23 +80,36 @@ export class V1StructService {
     markerUnionNames: readonly string[],
     context: IGoTypeContext,
   ): string {
-    const { name } = definition;
-    const properties = orderGoFields(listResponseProperties(definition.properties));
+    const { name, description, properties } = definition;
+    return this.renderResponseStruct(
+      { name, ownerName: name, description, properties, markerUnionNames },
+      context,
+    );
+  }
+
+  /**
+   * Writes a response struct, a declared model's or an inline object's (task 636 B3-v1): its
+   * struct, metadata, methods, the markers of the unions it satisfies, then its inline enums,
+   * unions and objects, depth first, in field order (O:shared/shared.go:116-402@f279718).
+   */
+  private renderResponseStruct(struct: IGoV1ResponseStruct, context: IGoTypeContext): string {
+    const { name, ownerName } = struct;
+    const properties = orderGoFields(listResponseProperties(struct.properties));
     const metadataName = this.toMetadataName(name);
-    const fields = properties.map((property) => this.toResponseField(property, name, context));
+    const fields = properties.map((property) => this.toResponseField(property, ownerName, context));
     return [
       this.goSourceRenderer.renderStruct({
         name,
-        description: definition.description,
+        description: struct.description,
         fields: [...fields, this.toField('JSON', metadataName, '`json:"-"`', null)],
       }),
       this.renderMetadata(name, metadataName, properties, context),
       `func (r *${name}) UnmarshalJSON(data []byte) (err error) {\n\treturn apijson.UnmarshalRoot(data, r)\n}`,
       `func (r ${metadataName}) RawJSON() string {\n\treturn r.raw\n}`,
-      ...markerUnionNames.map((unionName) =>
+      ...struct.markerUnionNames.map((unionName) =>
         this.v1UnionService.renderModelMarker(name, unionName),
       ),
-      ...properties.flatMap((property) => this.renderInlineTypes(property, name, context)),
+      ...properties.flatMap((property) => this.renderInlineTypes(property, ownerName, context)),
     ].join('\n\n');
   }
 
@@ -243,7 +258,7 @@ export class V1StructService {
     });
   }
 
-  /** The inline enum or union a response property declares, after its owner. */
+  /** The inline enum, object or union a response property declares, after its owner. */
   private renderInlineTypes(
     property: IPropertyModel,
     ownerName: string,
@@ -253,6 +268,27 @@ export class V1StructService {
     if (type.kind === TypeReferenceKind.enum) {
       const enumName = this.v1TypeService.toInlineTypeName(ownerName, wireName, context);
       return [this.renderEnum(enumName, description, type, context)];
+    }
+    const inline = this.v1TypeService.v1InlineObjectService.toInlineObject(
+      type,
+      ownerName,
+      wireName,
+      context,
+    );
+    if (inline !== null) {
+      const { name, type: objectType } = inline;
+      return [
+        this.renderResponseStruct(
+          {
+            name,
+            ownerName: inline.ownerName,
+            description: objectType.description,
+            properties: objectType.properties,
+            markerUnionNames: [],
+          },
+          context,
+        ),
+      ];
     }
     const union = this.toInlineUnion(property, ownerName, context);
     return union === null ? [] : [this.v1UnionService.renderUnion(union)];
@@ -274,7 +310,7 @@ export class V1StructService {
         false,
       ),
       description,
-      variants: this.v1TypeService.listWrittenVariants(type),
+      variants: listWrittenVariants(type),
       isParam: false,
     };
   }

@@ -160,8 +160,8 @@ export class NameCollisionService {
   /**
    * A declared model's top-level v1 types, by what v1 writes it as (`V1ResourceFileService`): an
    * enum's type; an object's response struct and `<Model>Param` form, or a union's two forms, by the
-   * sides of the wire that use it (L:authrulev2.go:238,444,4519,4558@008aeaf); none for a model v1
-   * does not write.
+   * sides of the wire that use it (L:authrulev2.go:238,444,4519,4558@008aeaf), and its response inline
+   * objects' structs (task 636 B3-v1); none for a model v1 does not write.
    */
   private listV1ModelNames(
     definition: IModelDefinition,
@@ -177,11 +177,13 @@ export class NameCollisionService {
       ...(wireUse === ModelWireUse.request ? [] : [false]),
       ...(wireUse === ModelWireUse.response || kind === GoModelKind.enum ? [] : [true]),
     ];
-    return sides.map((isParams) => ({
-      scope: goRootPackageScope,
-      name: v1TypeService.toSideName(name, kind, isParams),
-      source: `model ${name}`,
-    }));
+    const inlineObjects = sides.includes(false)
+      ? v1TypeService.v1InlineObjectService.listInlineObjects(definition.properties, name, context)
+      : [];
+    return [
+      ...sides.map((isParams) => v1TypeService.toSideName(name, kind, isParams)),
+      ...inlineObjects.map((inlineObject) => inlineObject.name),
+    ].map((typeName) => ({ scope: goRootPackageScope, name: typeName, source: `model ${name}` }));
   }
 
   /**

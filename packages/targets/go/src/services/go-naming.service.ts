@@ -86,6 +86,20 @@ export class GoNamingService {
   }
 
   /**
+   * Names the item of a list property, exported and singular: `situations` gives `Situation`,
+   * `nearbyStopIds` gives `NearbyStopID` (O:shared/shared.go:12,
+   * O:arrivalsanddeparturesforlocation.go:95@f279718), through the shared namer's singular.
+   *
+   * @param wireName - the list property's wire name.
+   * @param namingContext - the SDK model's casing and the Go surface.
+   * @returns the PascalCase singular name.
+   */
+  toListItemName(wireName: string, namingContext: IGoNamingContext): string {
+    const singular = this.modelNamingService.singularise(wireName, this.toGoCasing(namingContext));
+    return this.toExportedName(singular, namingContext);
+  }
+
+  /**
    * Names a local identifier, such as a method's positional argument.
    *
    * @param name - a snake_case or camelCase name, for example `card_id` or `volumeId`.

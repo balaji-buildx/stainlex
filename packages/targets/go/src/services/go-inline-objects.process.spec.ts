@@ -291,10 +291,9 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
       'model Machine: property spare',
       'model Template: its params form',
     ]);
+    // Since task 636 B3-v1, v1 writes response inline objects; a body inline object stays refused.
     expect(goWriter.inspect(v1Model).shapes.map(({ description }) => description)).toEqual([
       'method machines.create: body parameter gpu',
-      'model Machine: property gpu',
-      'model Machine: property network',
     ]);
   });
 });

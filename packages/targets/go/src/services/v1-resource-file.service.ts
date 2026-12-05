@@ -21,6 +21,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -168,7 +169,7 @@ export class V1ResourceFileService {
       bodyFields.length > 0 ||
       objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
     const fields = [
-      ...objectModels.flatMap((definition) => this.listFields(definition)),
+      ...objectModels.flatMap((definition) => this.listFields(definition, context)),
       ...bodyFields,
       ...queryFields,
     ];
@@ -281,16 +282,24 @@ export class V1ResourceFileService {
     return forms.map((isParam) => ({
       name: this.parts.v1TypeService.toUnionName(definition.name, isParam),
       description: definition.description,
-      variants: this.parts.v1TypeService.listWrittenVariants(type),
+      variants: listWrittenVariants(type),
       isParam,
     }));
   }
 
-  /** The properties an object model declares on the sides of the wire that use it. */
-  private listFields(definition: IModelDefinition): IPropertyModel[] {
-    const { properties, wireUse } = definition;
+  /**
+   * The properties an object model declares on the sides of the wire that use it, its response
+   * inline objects' at every depth included (task 636 B3-v1).
+   */
+  private listFields(definition: IModelDefinition, context: IGoSdkContext): IPropertyModel[] {
+    const { name, properties, wireUse } = definition;
+    const responseProperties =
+      wireUse === ModelWireUse.request ? [] : listResponseProperties(properties);
     return [
-      ...(wireUse === ModelWireUse.request ? [] : listResponseProperties(properties)),
+      ...responseProperties,
+      ...this.parts.v1TypeService.v1InlineObjectService
+        .listInlineObjects(responseProperties, name, context)
+        .flatMap(({ type }) => listResponseProperties(type.properties)),
       ...(wireUse === ModelWireUse.response ? [] : listRequestProperties(properties)),
     ];
   }
