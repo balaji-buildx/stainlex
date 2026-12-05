@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { releaseManagedPaths } from '@stainlex/repo';
@@ -6,6 +7,7 @@ import { isScalar, isSeq, parseDocument } from 'yaml';
 
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../support/scripted-github-api.mjs';
+import { buildConflictMeasurement, measureFixtureConflicts } from './d15-conflict-measurement.js';
 import { countLostLines, readCustomCode } from './adoption-custom-code.js';
 import {
   adoptionRegenerationFixtures,
@@ -20,10 +22,11 @@ import { AdoptionBaseline } from './enums/adoption-baseline.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import type { IAdoptionCliRun } from './interfaces/i-adoption-cli-run.js';
 import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
+import type { IFixtureConflictMeasurement } from './interfaces/i-fixture-conflict-measurement.js';
 import type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
 import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
 import type { IExpectedRefusingCode } from './interfaces/i-expected-refusing-code.js';
-import { repositoryRoot } from './parity-run-support.js';
+import { repositoryRoot, writeResultFile } from './parity-run-support.js';
 
 /**
  * Task 641 (M7, F37/F46 success metric): on every adoption fixture whose target builds, the real
@@ -59,6 +62,12 @@ const unresolvedPackages = ['ws', 'dockerode', 'tar-stream'];
 
 /** The branch a conflict review's pull request comes from (F37). */
 const reviewHead = 'generated--merge-conflict';
+
+/** Where the D15 conflict measurement is written (task 643): git-ignored, deterministic. */
+const d15ResultsDirectory = join(repositoryRoot, 'test/parity/results');
+
+/** Each fixture's D15 measurement, collected as the fixtures' setups finish. */
+const conflictMeasurements: IFixtureConflictMeasurement[] = [];
 
 /**
  * The ordered run, set up once: adoption, the adoption PR's merge, an unchanged rebuild, then the 10
@@ -104,6 +113,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
         pingFiles = repository.gitMirror(['grep', '-l', 'adoptionPing', 'generated', '--', 'src']);
       }
     }
+    recordConflictMeasurement(fixture.fixtureId, regenerations);
   }, fixtureTimeoutMs);
 
   afterAll(async () => {
@@ -193,6 +203,27 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     ).toBe(true);
     // Every review landed: the branch pair is gone once the resolution reached next.
     expect(repository.hasReviewBranches()).toBe(false);
+  });
+
+  it('classes each conflicted path into exactly one class: the regenerations here', () => {
+    const measurement = conflictMeasurements.find(
+      ({ fixtureId }) => fixtureId === fixture.fixtureId,
+    );
+    const resolvedPaths = regenerations.flatMap(
+      ({ resolution }) => resolution?.resolvedPaths ?? [],
+    );
+    expect(measurement?.regenerations).toBe(10);
+    expect(measurement?.conflictedPaths.map(({ path }) => path).sort()).toEqual(
+      [...resolvedPaths].sort(),
+    );
+    expect(Object.values(measurement?.countsByClass ?? {}).reduce((sum, n) => sum + n, 0)).toBe(
+      resolvedPaths.length,
+    );
+    expect(measurement?.conflictedRegenerations).toEqual(
+      regenerations.filter(({ isConflicted }) => isConflicted).map(({ index }) => index),
+    );
+    // hypeman-ts conflicts once, by design (the synthetic overlay): the measurement says it is thin.
+    expect(measurement?.verdict).toBe('thin');
   });
 
   it('merges patches 04, 08 and 10 cleanly beside the custom edits', () => {
@@ -436,6 +467,25 @@ describe('the adoption fixtures', () => {
     );
   });
 });
+
+/**
+ * Records a fixture's D15 measurement and rewrites `d15-conflicts.json` with every fixture measured
+ * so far, plus the adoption fixtures that were not regenerated.
+ *
+ * @param fixtureId - the fixture matrix row's id.
+ * @param regenerations - its regeneration records.
+ */
+function recordConflictMeasurement(
+  fixtureId: string,
+  regenerations: readonly IAdoptionRegeneration[],
+): void {
+  conflictMeasurements.push(measureFixtureConflicts(fixtureId, regenerations));
+  mkdirSync(d15ResultsDirectory, { recursive: true });
+  writeResultFile(
+    join(d15ResultsDirectory, 'd15-conflicts.json'),
+    buildConflictMeasurement(conflictMeasurements, unadoptedFixtures),
+  );
+}
 
 /**
  * Reads `generated` and `next` on the mirror.

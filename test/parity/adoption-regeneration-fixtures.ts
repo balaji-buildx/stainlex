@@ -18,7 +18,8 @@ const writerPromotionOwner = 'M5 close (task 520): promote the Python and Go wri
  * overlay is laid as well, because the real C0 holds only new files and so could never conflict.
  * The layout is constructed (ON-13 item 3: the branches are not fetched; no network beyond localhost).
  * `pinnedTreeRefusals` is what a real `adopt` of the pinned tree raises on 5571e391 (observed
- * 2026-12-05): 142 public-surface items the TypeScript writer does not match yet.
+ * 2026-12-05, 142 before the TypeScript check-2 work merged): 126 public-surface items the TypeScript
+ * writer does not match yet.
  */
 export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
   {
@@ -31,7 +32,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 142 }],
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 126 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2",
   },
