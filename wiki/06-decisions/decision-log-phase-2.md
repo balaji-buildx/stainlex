@@ -291,8 +291,8 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
   4.13.0, virtualenv 20.35.4, distlib 0.4.0, filelock 3.19.1 and platformdirs 4.4.0.
 - **The pin.** That lock was added to `lumaai-python-6360134a`'s `reference.json` at the same commit; no earlier SHA-256
   moved.
-- **The hashes.** One read-only lookup per package of PyPI's JSON metadata for that exact version, and no other lookup.
-  The seed then verifies every download against them with `--require-hashes`.
+- **The hashes.** One read-only lookup per seeded package of PyPI's JSON metadata for that exact version (nine), plus
+  two unused lookups, attrs 25.4.0 and packaging 25.0 (checked, not seeded). No other lookup. The seed then verifies every download against them with `--require-hashes`.
 - **Existing pins kept** (controller ruling): attrs 26.1.0, tomli 2.5.0, packaging 25.0 and typing-extensions 4.15.0
   already satisfy nox's and virtualenv's requirements, so the lock's attrs 25.4.0 and tomli 2.3.0 are not added.
   importlib-metadata and zipp are not added either: nothing seeded requires them.

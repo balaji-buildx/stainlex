@@ -378,15 +378,31 @@ export async function runPyright(
 }
 
 /**
+ * Says whether parsed pyright output is a report: an object whose diagnostics, when present, are an array
+ * and whose summary, when present, is an object.
+ *
+ * @param value - the parsed stdout.
+ * @returns `true` when it has the shape `IPyrightSummaryReport` describes.
+ */
+function isPyrightReport(value: unknown): value is IPyrightSummaryReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (!('generalDiagnostics' in value) || Array.isArray(value.generalDiagnostics)) &&
+    (!('summary' in value) || (typeof value.summary === 'object' && value.summary !== null))
+  );
+}
+
+/**
  * Reads pyright's `--outputjson` output.
  *
  * @param stdout - what pyright printed.
- * @returns the report, or `null` when the output is not JSON (a configuration error, for one).
+ * @returns the report, or `null` when the output is not a report (a configuration error, for one).
  */
 function parsePyrightReport(stdout: string): IPyrightSummaryReport | null {
   try {
-    // The `any` from `JSON.parse` is pyright's own `--outputjson` report.
-    return JSON.parse(stdout) as IPyrightSummaryReport;
+    const parsed: unknown = JSON.parse(stdout);
+    return isPyrightReport(parsed) ? parsed : null;
   } catch {
     return null;
   }

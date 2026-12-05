@@ -95,7 +95,8 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
   - The versions are lumaai-python's pinned `requirements-dev.lock` (`6360134a`, pinned with
     `pnpm reference:fetch lumaai-python-6360134a`): argcomplete 3.6.3, colorlog 6.10.1, dependency-groups 1.3.1,
     humanize 4.13.0, virtualenv 20.35.4, distlib 0.4.0, filelock 3.19.1 and platformdirs 4.4.0.
-  - The hashes come from PyPI's JSON metadata, one lookup per package at that exact version. Each is a pure-Python wheel,
+  - The hashes come from PyPI's JSON metadata, one lookup per seeded package at that exact version, plus two unused lookups (attrs 25.4.0 and
+    packaging 25.0). Each seeded wheel is a pure-Python wheel,
     and `--require-hashes` checks every download against it.
   - attrs 26.1.0, tomli 2.5.0, packaging 25.0 and typing-extensions 4.15.0 stay as pinned: they satisfy nox's and
     virtualenv's requirements. importlib-metadata and zipp are not added, since nothing seeded requires them.

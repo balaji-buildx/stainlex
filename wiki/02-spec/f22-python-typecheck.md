@@ -93,6 +93,7 @@ written fixtures and the Anthropic-spec SDK. O = OneBusAway python-sdk `@b90fe1f
     through O's `mirror_request_content` (`O tests/test_client.py:56,575`).
 - **No suppression was invented.** The one ignore added is O's own, on the same line. No `exclude` and no rule was
   changed in the generated `[tool.pyright]` or `[tool.mypy]`.
+- **CLOSED 2026-12-05 (nox seeded, gate 70/70): the bullet below is history.**
 - **`noxfile.py` is the only error left (BLOCKED-ON-SEED, owner: the user).** No pin excludes it from pyright or mypy
   (`[tool.pyright].exclude` and `[tool.mypy].exclude` in A, I, O, L and openai-python), and I, O, L and openai-python
   install `nox` as a dev dependency (`I pyproject.toml:57`, `O pyproject.toml:57`, `L pyproject.toml:58`). So it is
