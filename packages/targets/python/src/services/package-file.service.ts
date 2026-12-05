@@ -41,7 +41,11 @@ const observedTimeoutComments: ReadonlyMap<number, string> = new Map([
   [600_000, '10 minutes'],
 ]);
 
-/** What the package root re-exports from `_response` (`I __init__.py:11,62-63@12b6674`, with `Stream` and `AsyncStream` from `_client`, `:8`). */
+/**
+ * What the package root re-exports from `_response` by `X as X` alone, never listed in `__all__`
+ * (`I __init__.py:11@12b6674`, `L __init__.py:11,33-74@6360134`; the same in A, H, O and lithic),
+ * with `Stream` and `AsyncStream` from `_client`, `:8`.
+ */
 const responseNames: readonly string[] = ['APIResponse', 'AsyncAPIResponse'];
 
 /** What the package root re-exports from `_constants` (`O __init__.py:22,78-83@b90fe1f`). */
@@ -144,6 +148,8 @@ export class PackageFileService {
       ...clientNames,
       '__title__',
       '__version__',
+      // `NoneType`, which `cast_to` takes for a response with no body (`L __init__.py:6,36@6360134`).
+      'NoneType',
       ...errorNames,
       'file_from_path',
       'BaseModel',
@@ -152,7 +158,6 @@ export class PackageFileService {
       'not_given',
       'Omit',
       'omit',
-      ...responseNames,
       ...constantNames,
       ...httpxClientNames,
     ];
@@ -165,7 +170,7 @@ export class PackageFileService {
       'from ._utils import file_from_path as file_from_path',
       `from ._client import ${clientNames.map(reexport).join(', ')}`,
       'from ._models import BaseModel as BaseModel',
-      'from ._types import NOT_GIVEN as NOT_GIVEN, NotGiven as NotGiven, not_given as not_given, Omit as Omit, omit as omit',
+      'from ._types import NOT_GIVEN as NOT_GIVEN, NoneType as NoneType, NotGiven as NotGiven, not_given as not_given, Omit as Omit, omit as omit',
       'from ._version import __title__ as __title__, __version__ as __version__',
       `from ._response import ${responseNames.map(reexport).join(', ')}`,
       `from ._constants import ${constantNames.map(reexport).join(', ')}`,

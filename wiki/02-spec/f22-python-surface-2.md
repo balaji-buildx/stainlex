@@ -136,3 +136,28 @@ as far as a pin shows it.
   it (`A pagination.py:13-47`, `A resources/models.py:89-94@40155da`).
 - **An error's `body`** is `object | None` in `APIError` and in the `APIError` and `APIStatusError` constructors, as all
   five pins write it (`O _exceptions.py:29,40,63@b90fe1f`).
+
+**Note, 2026-12-05 (M7 task 637, parity round 2, Python).** Read from the pinned caches.
+- **The package root lists `NoneType`, and not `APIResponse` or `AsyncAPIResponse`, in `__all__`.** It imports
+  `NoneType` from `_types`. `APIResponse` and `AsyncAPIResponse` stay re-exported by `X as X` alone
+  (`L __init__.py:6,11,33-74@6360134`). I, O, A, H and lithic write the same.
+- **Open for round 3: nested class names.** These are lumaai's 16 check 2 rows.
+  - Under a component root, a nested class name starts at the property. O does this in `types/shared/references.py`
+    (`Agency`, `SituationActiveWindow`), H in `SessionContext`'s `PeerRepresentation…`, and L in `Generation`'s
+    `Assets` and in `GenerationRequest`'s params `Concept`.
+  - Under an inline root, the root's name comes first: O's `TripDetailRetrieveResponseDataEntry…`.
+  - A union variant takes the property's path as well as the variant's name, for example L's
+    `RequestGenerationRequest` and `KeyframesFrame0GenerationReference`.
+  - Stainlex always puts the root's name first, and names a variant without the property.
+  - Fixing this changes the nested names of every Python SDK, O's and A's among them. It is a stainlex bug, owned by
+    round 3.
+- **Open for round 3: `RequestOptions.security`.** Stainlex writes it in every SDK. Only P has it. It belongs only
+  with per-endpoint security, so it needs slots in `_types.py` and `_base_client.py`.
+- **`request_id` on `APIStatusError` needs a ruling.** O, I, L, H and lithic have none, among them the two newest
+  pins (lithic 2026-08-03, O 2026-08-23). A reads its own API's `request-id` (`A _exceptions.py:66,73@40155da`) and P
+  reads `x-request-id` (`P _exceptions.py:98,104@5e36cd3`). The header differs by SDK, so whether the attribute is
+  customer code or a setting is UNCONFIRMED. Go's `f16-acceptance-2` divergence already treats A's `RequestID` that
+  way. Dropping it would clear lumaai's 9 rows, but it would add rows to anthropic's check 2. It is not dropped
+  this round.
+- **A runtime vintage, not a bug.** lumaai's older runtime has no `content` argument on the client's
+  `post`/`put`/`patch`/`delete` (8 rows), and no `options` on the `Stream` constructors (2 rows). O has both.
