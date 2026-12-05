@@ -60,6 +60,11 @@ struct, and splits camelCase wire names before the Go initialisms apply, on both
     (`BetaFileDeleteResponse` and so on). Their spec schemas are `$ref`s no model of the derived compile config
     declares, exactly as the skill schemas are; A's own config declares models for them. Nothing in the spec tells the
     two apart, so the one rule applies, and the derived config's missing models show as a naming difference.
+  - A camelCase config key (`apiKey`) now gives `WithAPIKey`, as the split runs on every exported name, client
+    options included. A has `WithAPIKey` (A option/requestoption.go:272@80df704), but its setting is the snake_case
+    `api_key`, so the camelCase case is unpinned (task 636 B3 review).
+  - A method answering with an inline `object` schema (no `$ref`) is written as the method struct by the same rule.
+    Every pin above is a `$ref` to a schema no model declares; the inline case is a composition (task 636 B3 review).
 
 ## What stays refused (F23 (M5))
 - On v2, a method response whose object is nullable, composed (`allOf`), or has a field v2 does not write.

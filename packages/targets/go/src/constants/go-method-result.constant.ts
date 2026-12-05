@@ -222,7 +222,9 @@ export const toRequestLines = (
  * The JSON object a method answers with that no config model declares, which is written as the
  * method's own struct (`ResponseTypeService.toMethodResponse`): an object type, not a map, decoded
  * from the whole body (no envelope), of a method that is not paged (a page's response is the
- * page's).
+ * page's). Every pin is a `$ref` to a schema no model declares (H:health.go:36@8dd4897,
+ * A:betaskill.go:117@80df704); an inline `object` schema is matched by the same rule, UNCONFIRMED
+ * (a composition: the SDK model does not tell the two apart).
  *
  * @param method - a written method.
  * @returns the object, or `null` when the method answers with something else.

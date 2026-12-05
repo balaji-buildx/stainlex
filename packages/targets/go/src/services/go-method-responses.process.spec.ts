@@ -241,6 +241,24 @@ describe('per-method response structs on the Go surfaces (M7 task 636 B3, GH1, G
     },
   );
 
+  it('GH1: writes an inline object response as the method struct too (v2, UNCONFIRMED composition)', async () => {
+    const model = await buildModel(
+      healthSpec.replace(
+        "              schema: { $ref: '#/components/schemas/Health' }\n",
+        '              schema: { type: object, required: [uptime], properties: { uptime: { type: integer } } }\n',
+      ),
+      healthConfig,
+    );
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([]);
+    const files = await goWriter.write(model, context);
+    const health = files.find((file) => file.path === 'health.go')?.content ?? '';
+    expect(health).toContain('(res *HealthCheckResponse, err error) {');
+    expect(health).toContain(
+      'type HealthCheckResponse struct {\n\tUptime int64 `json:"uptime" api:"required"`\n',
+    );
+  });
+
   it('GH1/GO2: refuses a method response v2 cannot write, and every one on v1', async () => {
     const v2Model = await buildModel(
       healthSpec.replace(

@@ -427,6 +427,9 @@ export class GoNamingService {
    * Splits a camelCase name at its humps (`volumeId` gives `volume_Id`), each word keeping its own
    * casing, so the shared namer, which splits only on separators, sees `Id` as a word and the Go
    * initialisms apply. The shared namer is not changed, so no other target's names move.
+   * UNCONFIRMED: it runs on every exported name, so a camelCase config key (`apiKey`) gives
+   * `WithAPIKey`. A has `WithAPIKey` (A:option/requestoption.go:272@80df704), but from the
+   * snake_case setting `api_key`, so the camelCase case is unpinned.
    */
   private splitCamelHumps(name: string): string {
     return name.replace(camelHumpPattern, '$1_$2');
