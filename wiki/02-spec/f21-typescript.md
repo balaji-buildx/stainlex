@@ -191,6 +191,6 @@ does (observed H-M7 1).
   model through the parent's module namespace, which its type writers cannot name per file yet.
 - **Pin conflicts (ruling 3):** none follows the config `edition` (H-M7 15), so stainlex follows the newest pin that
   carries the file. Without `enable_treeshaking` no `Base<Client>` is written: the client base template is the client
-  class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN), and so do the
+  class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN; UNCONFIRMED, as OA's lines were not checked line by line), and so do the
   `…Param` pairs (CF). AN's split is a measured version difference in the re-pinned M3 list; hypeman's older forms
   are recorded with its verdict.

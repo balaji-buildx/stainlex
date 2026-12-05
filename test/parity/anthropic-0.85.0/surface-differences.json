@@ -68,7 +68,7 @@
     "reference": "BaseAnthropic",
     "generated": "",
     "module": "client",
-    "ruleId": "client-base-split-references",
+    "ruleId": "client-base-split-heritage",
     "differenceClass": "versionDifference"
   },
   {

@@ -6,6 +6,7 @@ import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declarat
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
+import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The client file, whose declarations this service renders. */
 const clientFilePath = 'src/client.ts';
@@ -34,8 +35,12 @@ const typeBindingPrefix = 'type ';
 export class ClientNamespaceService {
   /**
    * @param sourceFileRendererService - renders the namespace declaration.
+   * @param typeScriptNamingService - cases a top-level resource's name as its class name.
    */
-  constructor(private readonly sourceFileRendererService: SourceFileRendererService) {}
+  constructor(
+    private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+  ) {}
 
   /**
    * Renders the resource assignments and the namespace.
@@ -103,7 +108,8 @@ export class ClientNamespaceService {
 
   /**
    * Names the top-level resource classes a model of the same name merges with: a model declared in a
-   * top-level resource and named like it (the shared model keeps that name, H-M7 7). The class is not
+   * top-level resource and named like that resource's own class (the shared model keeps that name,
+   * H-M7 7). The class is not
    * assigned to the client, as H writes `Resources` (no `Hypeman.Resources = Resources;`); the namespace
    * still names the merged symbol, class, interface and namespace together, as H's
    * `type Resources as Resources` does (`src/client.ts:909`).
@@ -113,7 +119,12 @@ export class ClientNamespaceService {
    */
   private listMergedClassNames(model: ISdkModel): string[] {
     return model.models
-      .filter(({ resourcePath }) => resourcePath.length === 1)
+      .filter(
+        ({ name, resourcePath: [resourceName, ...nested] }) =>
+          resourceName !== undefined &&
+          nested.length === 0 &&
+          this.typeScriptNamingService.toPascalCase(resourceName, model.casing) === name,
+      )
       .map(({ name }) => name);
   }
 

@@ -109,12 +109,12 @@ Read from the hash-checked caches, no network but `pnpm reference:fetch openai-n
 | Row | Observed behaviour | Location |
 |---|---|---|
 | H-M7 15 | The conflict rows (H-M7 8, 12, 13, 14) do not follow the config `edition`. Only three TS pins have a public config: H and G name `edition: 2025-10-10` with `typescript.2025-10-10`, and I names none (so `2025-10-08`). All three agree on all four rows across those two editions, and no top-level or TypeScript edition in [editions](editions.md) touches the client class, `_options`, `requestID` or the `…Param` types. AN's config is derived by stainlex and OA's and CF's are not public, so their editions are unknown | `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:6,28`; `lightsparkdev-grid-api-30fbd622/stainless.yml:6,24`; `isaacus-dev-openapi/stainless.yml` |
-| H-M7 16 | OA, the newest TS pin that carries `client.ts` and `core/`, writes `export class OpenAI` with no base class and no `tree-shakable.ts`, `protected _options`, errors with a `requestID` read from `x-request-id`, and `APIPromise<T> extends Promise<WithRequestID<T>>` | OA `src/client.ts:378,395`, `src/core/error.ts:24,30`, `src/core/api-promise.ts:17` |
+| H-M7 16 | OA, the newest TS pin that carries `client.ts` and `core/`, writes `export class OpenAI` with no base class and no `tree-shakable.ts`, `protected _options`, errors with a `requestID` read from `x-request-id`, and `APIPromise<T> extends Promise<WithRequestID<T>>`. The files carry the Stainless banner, but the `_options`, `requestID` and `WithRequestID` lines' authorship was not checked line by line (no git history offline; f11 already refused one human-patched line of this `client.ts`), so those three are UNCONFIRMED as generator output; AN agrees on all three | OA `src/client.ts:378,395`, `src/core/error.ts:24,30`, `src/core/api-promise.ts:17` |
 | H-M7 17 | An SDK with no pagination ships neither `src/core/pagination.ts` nor `src/pagination.ts`, and its client has no `getAPIList` or `requestAPIList` (H-M7 11) | H and I `src/core/` (`api-promise.ts`, `error.ts`, `resource.ts`, `streaming.ts` in H, `uploads.ts`) |
 
 Stainlex follows these, by controller ruling 3 of task 639 round 4b (newest pin for the latest edition, the older forms
 recorded as measured version differences): no `Base<Client>` without `enable_treeshaking` (OA, H, I, G, K, C, F; B
-splits only with tree shaking, AN is the older form); `protected _options` and `requestID` stay (OA, AN; H, I, G and B
+splits only with tree shaking, AN is the older form); `protected _options` and `requestID` stay (OA, AN, UNCONFIRMED per H-M7 16; H, I, G and B
 are the older form); the `…Param` pairs stay (CF, the newest pin with resource files; H, G, I, B, K, C and F are the
 older form). The dates do not order these forms either (AN and H are a day apart), so whether Stainless decided them
 per customer rather than per generator version is UNCONFIRMED; no pinned file says.

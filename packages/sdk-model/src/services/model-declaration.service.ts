@@ -343,13 +343,16 @@ export class ModelDeclarationService {
   }
 
   /**
-   * Says whether a model named like a resource class keeps its name: when the only class it shares a
-   * name with is its own resource's. Hypeman's `Resources` (beside the resource `resources`) keeps its
+   * Says whether a model named like a resource class keeps its name: when its resource is a top-level
+   * one and the only class it shares a name with is that resource's own. Hypeman's `Resources` (beside
+   * the top-level resource `resources`) keeps its
    * name in hypeman-ts `22f83f9d` and hypeman-go 0.21.0 alike (H-M7 7); TypeScript merges the class and
    * the interface in the one file. A model named like a sub-resource class of its own resource keeps
    * its name in both pins too (`SnapshotSchedule`), but TypeScript would have to reach it through the
    * parent's module namespace from the sub-resource's file, which its type writers cannot yet name, so
-   * it is still renamed (task 639 TS round 4b, recorded). Any other clash is renamed as before.
+   * it is still renamed (task 639 TS round 4b, recorded). A nested model named like its own
+   * sub-resource's class is renamed too: no pin shows that merge, and the parent's namespace would
+   * export the name twice (review finding 1). Any other clash is renamed as before.
    *
    * @param model - the declared model.
    * @param families - its families, parent's first.
@@ -363,6 +366,9 @@ export class ModelDeclarationService {
     classNames: ReadonlyMap<string, ReadonlySet<string>>,
     casing: ICasingModel,
   ): boolean {
+    if (model.resourcePath.length !== 1) {
+      return false;
+    }
     const ownFamily = model.resourcePath.join('.');
     const ownResourceName = model.resourcePath.at(-1);
     const ownClassName =

@@ -48,6 +48,19 @@ const ownClassConfig = clashConfig.replace(
   `  accounts:
     models: { accounts: BankAccount }`,
 );
+/**
+ * The acme config with a model `cards` declared in the sub-resource `accounts.cards`, whose class is
+ * `Cards`: a nested own-class clash, which no pin shows merged (task 639 TS round 4b, review finding 1).
+ */
+const nestedOwnClassConfig = clashConfig
+  .replace('    models: { cards: BankAccount }\n', '')
+  .replace(
+    `      cards:
+        methods:`,
+    `      cards:
+        models: { cards: BankAccount }
+        methods:`,
+  );
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -157,6 +170,16 @@ describe('a declared model named like a sub-resource class (F7, M5c task 494)', 
     expect(clientFile).not.toContain('Acme.Accounts = API.Accounts;');
     expect(clientFile).toContain('export import Accounts = API.Accounts;');
     expect(contentOf(files, 'src/resources/index.ts')).not.toMatch(/\btype Accounts\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('task 639 TS round 4b fix 1: a model named like its own sub-resource class is renamed, so the SDK builds and compiles', async () => {
+    const { files, diagnostics } = await buildFixture(nestedOwnClassConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Name/Collision')).toHaveLength(1);
+    expect(contentOf(files, 'src/resources/accounts/cards.ts')).toMatch(
+      /^export interface Cards2 \{$/m,
+    );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 });
