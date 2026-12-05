@@ -2,20 +2,17 @@ import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import {
   gitlabMergeRequestsPageSize,
   gitlabNotesPageSize,
-  gitlabTreePageSize,
 } from '../constants/gitlab-api.constant.js';
 import { ForgeReviewerNotFoundException } from '../exceptions/forge-reviewer-not-found.exception.js';
 import type { IGitlabHostSettings } from '../interfaces/i-gitlab-host-settings.js';
 import type {
   IGitlabMergeRequestPayload,
   IGitlabNotePayload,
-  IGitlabTreeEntryPayload,
   IGitlabUserPayload,
 } from '../interfaces/i-gitlab-payloads.js';
 import type { IReviewComment } from '../interfaces/i-review-comment.js';
 import type { IReviewRequest } from '../interfaces/i-review-request.js';
 import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
-import type { IRepositoryTreeHost } from '../ports/repository-tree-host.port.js';
 import type { IReviewRequestHost } from '../ports/review-request-host.port.js';
 import { GitlabApiClient } from './gitlab-api-client.service.js';
 
@@ -31,7 +28,7 @@ import { GitlabApiClient } from './gitlab-api-client.service.js';
  * from a stored note body (UNCONFIRMED); the marker line comes first, so lookup is unaffected. No method moves, forces or
  * deletes a branch. Releases are not part of this host: GitLab publishes through its own CI.
  */
-export class GitlabReviewRequestHost implements IReviewRequestHost, IRepositoryTreeHost {
+export class GitlabReviewRequestHost implements IReviewRequestHost {
   private readonly client: GitlabApiClient;
 
   private readonly projectRoute: string;
@@ -201,33 +198,6 @@ export class GitlabReviewRequestHost implements IReviewRequestHost, IRepositoryT
     }
     const body = found.body.slice(markerLine(marker).length).replace(/^\r?\n/, '');
     return { id: String(found.id), marker, body };
-  }
-
-  /**
-   * Lists every file at a revision, a page at a time (https://docs.gitlab.com/api/repositories/,
-   * "List repository tree", `recursive=true`; retrieved 2026-12-05). Directories (`tree`) are left
-   * out. The page names `ref` as a branch or tag; that a commit SHA is accepted is UNCONFIRMED.
-   *
-   * @inheritdoc
-   */
-  async listFiles(revision: string): Promise<readonly string[]> {
-    const paths: string[] = [];
-    for (let page = 1; ; page += 1) {
-      const query = new URLSearchParams({
-        ref: revision,
-        recursive: 'true',
-        per_page: String(gitlabTreePageSize),
-        page: String(page),
-      });
-      const entries = await this.client.request<IGitlabTreeEntryPayload[]>({
-        method: 'GET',
-        route: `${this.projectRoute}/repository/tree?${query.toString()}`,
-      });
-      paths.push(...entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path));
-      if (entries.length < gitlabTreePageSize) {
-        return paths;
-      }
-    }
   }
 
   /**

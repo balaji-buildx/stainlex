@@ -1,7 +1,7 @@
 /**
  * The shapes the scripted GitLab API serves and records. Field names follow GitLab's REST
  * documentation (https://docs.gitlab.com/api/merge_requests/, /notes/ and /users/, retrieved
- * 2026-11-14; https://docs.gitlab.com/api/repositories/, retrieved 2026-12-05); the fields are those the adapter reads, plus the ones GitLab's examples show beside them.
+ * 2026-11-14); the fields are those the adapter reads, plus the ones GitLab's examples show beside them.
  */
 
 /** A user. */
@@ -57,8 +57,6 @@ export interface IScriptedGitlabFailure {
 export interface IGitlabProjectState {
   readonly mergeRequests: IGitlabMergeRequest[];
   readonly notesByIid: Map<number, IGitlabNote[]>;
-  /** The file paths seeded at each ref. */
-  readonly filesByRef: Map<string, readonly string[]>;
 }
 
 /** What a route handler is given. */
@@ -97,11 +95,6 @@ export interface IScriptedGitlabApi {
   listMergeRequests(projectPath: string): readonly IGitlabMergeRequest[];
   /** Lists a merge request's notes, oldest first. */
   listNotes(projectPath: string, iid: number): readonly IGitlabNote[];
-  /**
-   * Seeds the files "List repository tree" lists at a ref; an unseeded ref answers `404`. The
-   * recursive listing carries the files and their directories, as GitLab's does.
-   */
-  seedTree(projectPath: string, ref: string, paths: readonly string[]): void;
   /** Lists every request received, in order. */
   listRecordedRequests(): readonly IRecordedGitlabRequest[];
   /** Queues an error answer for the next request with this method and path. */

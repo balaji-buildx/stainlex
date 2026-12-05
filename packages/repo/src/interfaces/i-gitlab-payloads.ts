@@ -43,14 +43,6 @@ export interface IGitlabNotePayload {
   readonly body: string;
 }
 
-/** One entry of a repository tree, as "List repository tree" answers. */
-export interface IGitlabTreeEntryPayload {
-  /** The full path of the entry. */
-  readonly path: string;
-  /** `blob` for a file, `tree` for a directory (the page's examples; other values are not listed). */
-  readonly type: string;
-}
-
 /** The error body GitLab sends with a failed request; the documented example is `{ "message": ... }`. */
 export interface IGitlabErrorPayload {
   /** What went wrong. */

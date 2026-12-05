@@ -87,19 +87,3 @@ export interface IGithubErrorPayload {
   /** What went wrong. */
   readonly message?: string;
 }
-
-/** One entry of a tree, as `git/get-tree` lists it (schema `git-tree`, `tree[]`). */
-export interface IGithubTreeEntryPayload {
-  /** The path from the tree's root. */
-  readonly path: string;
-  /** `blob` for a file, `tree` for a directory, `commit` for a submodule. */
-  readonly type: string;
-}
-
-/** A tree, as `git/get-tree` answers (schema `git-tree`). */
-export interface IGithubTreePayload {
-  /** Whether the entries exceeded GitHub's limit, so the list is cut. */
-  readonly truncated: boolean;
-  /** The entries. */
-  readonly tree: readonly IGithubTreeEntryPayload[];
-}

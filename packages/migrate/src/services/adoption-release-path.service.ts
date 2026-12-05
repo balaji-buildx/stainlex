@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
@@ -15,6 +15,8 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { changelogPath } from '../constants/adoption-release-path.constant.js';
 import type { IAdoptionReleasePathParts } from '../interfaces/i-adoption-release-path-parts.js';
 import type { IReleasePathRequest } from '../interfaces/i-release-path-request.js';
+import type { IReleaseTreeSource } from '../interfaces/i-release-tree-source.js';
+import type { IVersionedFilesRequest } from '../interfaces/i-versioned-files-request.js';
 
 /**
  * Writes the manifest version into T1's release-managed paths (repo adoption §4, M7 design §3.3
@@ -34,9 +36,10 @@ import type { IReleasePathRequest } from '../interfaces/i-release-path-request.j
  *     the lock files, `samples/package.json` and `package.json`, for `python` `setup.cfg`,
  *     `setup.py`, `pyproject.toml`, the package `__init__.py` and every `version.py`, and nothing
  *     for `go`. A file in both is bumped by the implicit update first and the entry's second, as
- *     the release PR does. The tree's `version.py` files are found by walking the tree's files
- *     (everything outside `.git`), where a release PR lists the repository's tracked files,
- *     UNCONFIRMED for an untracked `version.py`;
+ *     the release PR does. Only tracked files are searched for `version.py`, as a release PR
+ *     lists tracked files: those of G0's tree (`GitPathHistoryService.listFilesAt`), so an
+ *     untracked directory such as `node_modules` or `.venv` is never bumped, and a `version.py`
+ *     the regeneration adds that G0 does not track is left as generated;
  *   - `CHANGELOG.md` is never rewritten: T1 keeps G0's copy, when G0 has one.
  * - An `extra-files` entry that resolves outside the clone is refused (P5), by the release
  *   package when the config is read and again here against the clone.
@@ -60,17 +63,22 @@ export class AdoptionReleasePathService {
    * @throws GitCommandFailedException when git cannot read the scratch clone.
    */
   async writeManifestVersion(request: IReleasePathRequest): Promise<string | null> {
-    const { history } = this.parts.gitRepositoryService;
+    const { history, pathHistory } = this.parts.gitRepositoryService;
     const { repositoryPath, layout } = request;
-    const [manifestText, configText, changelog] = await Promise.all([
+    const [manifestText, configText, changelog, trackedFiles] = await Promise.all([
       history.readFileAt(repositoryPath, layout.integratedRef, releaseManifestFileName),
       history.readFileAt(repositoryPath, layout.integratedRef, releaseConfigFileName),
       history.readFileAt(repositoryPath, layout.generatedRef, changelogPath),
+      pathHistory.listFilesAt(repositoryPath, layout.generatedRef),
     ]);
     if (changelog !== null) {
       await writeFile(join(repositoryPath, changelogPath), changelog);
     }
-    return this.writeVersion(repositoryPath, manifestText, configText, request.collector);
+    return this.writeVersion(
+      repositoryPath,
+      { manifestText, configText, trackedFiles },
+      request.collector,
+    );
   }
 
   /**
@@ -92,18 +100,18 @@ export class AdoptionReleasePathService {
     request: IReleasePathRequest,
     directories: readonly string[],
   ): Promise<string | null> {
-    const { history } = this.parts.gitRepositoryService;
+    const { history, pathHistory } = this.parts.gitRepositoryService;
     const { repositoryPath, layout } = request;
-    const [manifestText, configText] = await Promise.all([
+    const [manifestText, configText, trackedFiles] = await Promise.all([
       history.readFileAt(repositoryPath, layout.generatedRef, releaseManifestFileName),
       history.readFileAt(repositoryPath, layout.integratedRef, releaseConfigFileName),
+      pathHistory.listFilesAt(repositoryPath, layout.generatedRef),
     ]);
     let version: string | null = null;
     for (const directory of directories) {
       version = await this.writeVersion(
         directory,
-        manifestText,
-        configText,
+        { manifestText, configText, trackedFiles },
         this.parts.createCollector(),
       );
     }
@@ -114,17 +122,16 @@ export class AdoptionReleasePathService {
    * Writes a manifest and its root version into one tree's release-managed paths.
    *
    * @param directory - the tree.
-   * @param manifestText - the `.release-please-manifest.json` to write, or `null` when there is none.
-   * @param configText - N0's `release-please-config.json`, or `null` when it has none.
+   * @param source - the manifest and config to write from, and the tracked files.
    * @param collector - receives the version rewriter's findings.
    * @returns the root version written; `null` when there is no manifest or no root version.
    */
   private async writeVersion(
     directory: string,
-    manifestText: string | null,
-    configText: string | null,
+    source: IReleaseTreeSource,
     collector: DiagnosticCollector,
   ): Promise<string | null> {
+    const { manifestText, configText, trackedFiles } = source;
     if (manifestText === null) {
       return null;
     }
@@ -133,7 +140,7 @@ export class AdoptionReleasePathService {
     const version = releaseManifestService.findVersion(manifest, rootPackagePath);
     await writeFile(join(directory, releaseManifestFileName), manifestText);
     if (version !== null && configText !== null) {
-      await this.writeVersionedFiles(directory, configText, version, collector);
+      await this.writeVersionedFiles(directory, { configText, version, trackedFiles }, collector);
     }
     return version;
   }
@@ -142,23 +149,22 @@ export class AdoptionReleasePathService {
    * Rewrites the version in each implicit version file and `extra-files` entry a tree holds.
    *
    * @param directory - the tree.
-   * @param configText - N0's `release-please-config.json`.
-   * @param version - the version.
+   * @param request - N0's config, the version and the tracked files.
    * @param collector - receives the version rewriter's findings.
    * @returns once every file is written.
    */
   private async writeVersionedFiles(
     directory: string,
-    configText: string,
-    version: string,
+    request: IVersionedFilesRequest,
     collector: DiagnosticCollector,
   ): Promise<void> {
+    const { configText, version } = request;
     const { releaseType, extraFiles } = this.parts.releaseConfigService.read(
       configText,
       releaseConfigFileName,
       this.parts.createCollector(),
     );
-    const implicitFiles = await this.bumpImplicitFiles(directory, releaseType, version);
+    const implicitFiles = await this.bumpImplicitFiles(directory, releaseType, request);
     const listedPaths = extraFiles.map((entry) => (typeof entry === 'string' ? entry : entry.path));
     for (const extraFile of extraFiles) {
       const entryPath = typeof extraFile === 'string' ? extraFile : extraFile.path;
@@ -182,21 +188,21 @@ export class AdoptionReleasePathService {
    *
    * @param directory - the tree.
    * @param releaseType - the config's `release-type`.
-   * @param version - the version.
+   * @param request - the version and the tracked files `version.py` is searched for among.
    * @returns each such file whose content changes, bumped; nothing is written.
    * @throws ReleaseFileInvalidException when a JSON file among them is not a JSON object.
    */
   private async bumpImplicitFiles(
     directory: string,
     releaseType: string,
-    version: string,
+    request: IVersionedFilesRequest,
   ): Promise<IOutputFile[]> {
     const { implicitVersionFilesService } = this.parts;
     const pyprojectPath = join(directory, pythonProjectManifestPath);
     const candidatePaths = implicitVersionFilesService.listCandidatePaths(
       releaseType,
       existsSync(pyprojectPath) ? await readFile(pyprojectPath, 'utf8') : null,
-      await this.listTreeFiles(directory),
+      request.trackedFiles,
     );
     const supplied: IOutputFile[] = [];
     for (const candidatePath of candidatePaths) {
@@ -205,21 +211,7 @@ export class AdoptionReleasePathService {
         supplied.push({ path: candidatePath, content: await readFile(path, 'utf8') });
       }
     }
-    return implicitVersionFilesService.update(releaseType, supplied, version);
-  }
-
-  /**
-   * Lists every file of a tree, outside `.git`.
-   *
-   * @param directory - the tree.
-   * @returns the files' POSIX paths from the tree's root.
-   */
-  private async listTreeFiles(directory: string): Promise<string[]> {
-    const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isFile())
-      .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/'))
-      .filter((path) => path !== '.git' && !path.startsWith('.git/'));
+    return implicitVersionFilesService.update(releaseType, supplied, request.version);
   }
 
   /**

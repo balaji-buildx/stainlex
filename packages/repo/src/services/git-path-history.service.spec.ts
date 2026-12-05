@@ -2,9 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { GitFileTooLongException } from '../exceptions/git-file-too-long.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
 import {
@@ -30,6 +32,16 @@ function commitAt(repositoryPath: string, path: string, content: string, seconds
     GIT_AUTHOR_DATE: date,
   });
   return git(repositoryPath, ['rev-parse', 'HEAD']);
+}
+
+/** Runs git as {@link RecordingProcessRunner} does, but reports every `ls-tree` listing as cut. */
+class CuttingListingRunner extends RecordingProcessRunner {
+  override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    const outcome = super.run(request);
+    return request.args.includes('ls-tree')
+      ? outcome.then((printed) => ({ ...printed, isOutputCut: true }))
+      : outcome;
+  }
 }
 
 describe('GitPathHistoryService', () => {
@@ -139,16 +151,27 @@ describe('GitPathHistoryService', () => {
     const deepPath = createRepository(scratchDirectory, 'deep', 'main', [
       ['api.md', '# API\n'],
       ['src/acme/version.py', '__version__ = "1.0.0"\n'],
-      ['docs/café notes.md', 'notes\n'],
+      ['docs/caf\u00e9 notes.md', 'notes\n'],
     ]);
 
     await expect(pathHistory.listFilesAt(deepPath, 'main')).resolves.toEqual([
       'api.md',
-      'docs/café notes.md',
+      'docs/caf\u00e9 notes.md',
       'src/acme/version.py',
     ]);
     await expect(pathHistory.listFilesAt(deepPath, 'no-such-revision')).rejects.toThrow(
       RevisionNotFoundException,
+    );
+  });
+
+  it('raises GitFileTooLongException rather than return a cut file list', async () => {
+    const { pathHistory: cuttingHistory } = new GitRepositoryService(
+      new CuttingListingRunner(),
+      gitExecutable,
+    );
+
+    await expect(cuttingHistory.listFilesAt(repositoryPath, 'main')).rejects.toThrow(
+      GitFileTooLongException,
     );
   });
 

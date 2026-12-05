@@ -5,7 +5,7 @@ import {
   assertLoopbackGitlabUrl,
   startScriptedGitlabApi,
 } from '../../../../test/support/scripted-gitlab-api.mjs';
-import { gitlabNotesPageSize, gitlabTreePageSize } from '../constants/gitlab-api.constant.js';
+import { gitlabNotesPageSize } from '../constants/gitlab-api.constant.js';
 import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import { ForgeRequestFailedException } from '../exceptions/forge-request-failed.exception.js';
 import { ForgeReviewerNotFoundException } from '../exceptions/forge-reviewer-not-found.exception.js';
@@ -206,31 +206,6 @@ describe('GitlabReviewRequestHost notes', () => {
 
     expect(await host.findComment(opened.id, marker)).toEqual(written);
     expect(await host.findComment(opened.id, 'stainlex:other')).toBeNull();
-  });
-});
-
-describe('GitlabReviewRequestHost file listing', () => {
-  it('lists every file at a revision, page after page, and no directory', async () => {
-    const files = Array.from(
-      { length: gitlabTreePageSize + 20 },
-      (_unused, index) => `pkg/${String(index).padStart(3, '0')}/version.py`,
-    );
-    api.seedTree(projectPath, 'main', files);
-
-    await expect(host.listFiles('main')).resolves.toEqual(files);
-    const listings = api
-      .listRecordedRequests()
-      .filter(({ path }) => path === `${projectRoute}/repository/tree`);
-    expect(listings.map(({ rawQuery }) => new URLSearchParams(rawQuery).get('page'))).toEqual([
-      '1',
-      '2',
-      '3',
-    ]);
-    expect(new URLSearchParams(listings[0]?.rawQuery).get('recursive')).toBe('true');
-  });
-
-  it('raises ForgeRequestFailedException for a ref the forge does not know', async () => {
-    await expect(host.listFiles('absent')).rejects.toThrow(ForgeRequestFailedException);
   });
 });
 

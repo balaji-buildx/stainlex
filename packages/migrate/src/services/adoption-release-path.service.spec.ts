@@ -81,16 +81,22 @@ function writeFiles(directory: string, files: Readonly<Record<string, string>>):
  *
  * @param name - the clone's directory name.
  * @param releaseType - N0's `release-type`.
- * @param files - T1's files.
+ * @param files - T1's files, tracked at G0.
+ * @param untrackedFiles - files T1 holds that G0 does not track.
  * @returns the clone's path.
  */
-function createClone(name: string, releaseType: string, files: Record<string, string>): string {
+function createClone(
+  name: string,
+  releaseType: string,
+  files: Record<string, string>,
+  untrackedFiles: Record<string, string> = {},
+): string {
   const repositoryPath = join(scratchDirectory, name);
   mkdirSync(repositoryPath);
   git(repositoryPath, 'init', '--quiet', '--initial-branch=generated');
   git(repositoryPath, 'config', 'user.name', 'tester');
   git(repositoryPath, 'config', 'user.email', 'tester@example.invalid');
-  writeFiles(repositoryPath, { 'README.md': 'g0\n' });
+  writeFiles(repositoryPath, { 'README.md': 'g0\n', ...files });
   git(repositoryPath, 'add', '--all');
   git(repositoryPath, 'commit', '--quiet', '-m', 'g0');
   git(repositoryPath, 'branch', 'next');
@@ -116,7 +122,7 @@ function createClone(name: string, releaseType: string, files: Record<string, st
   git(repositoryPath, 'add', '--all');
   git(repositoryPath, 'commit', '--quiet', '-m', 'n0');
   git(repositoryPath, 'checkout', '--quiet', 'generated');
-  writeFiles(repositoryPath, files);
+  writeFiles(repositoryPath, untrackedFiles);
   return repositoryPath;
 }
 
@@ -180,6 +186,20 @@ describe('AdoptionReleasePathService bumps the implicit version files a release 
     expect(read(repositoryPath, 'package-lock.json')).toContain('"version": "1.3.0"');
     expect(read(repositoryPath, 'package-lock.json')).not.toContain('1.2.0');
     expect(read(repositoryPath, 'samples/package.json')).toContain('"acme": "^1.3.0"');
+  });
+
+  it('leaves a version.py that G0 does not track alone, as a release lists tracked files only', async () => {
+    const repositoryPath = createClone(
+      'untracked',
+      'python',
+      { 'version.py': '__version__ = "1.2.0"\n' },
+      { '.venv/lib/version.py': '__version__ = "1.2.0"\n' },
+    );
+
+    await writeVersion(repositoryPath);
+
+    expect(read(repositoryPath, 'version.py')).toBe('__version__ = "1.3.0"\n');
+    expect(read(repositoryPath, '.venv/lib/version.py')).toBe('__version__ = "1.2.0"\n');
   });
 
   it('writes nothing for a go SDK', async () => {
