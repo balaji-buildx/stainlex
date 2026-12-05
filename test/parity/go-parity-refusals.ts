@@ -1,5 +1,5 @@
 /**
- * The exact refusal messages of each Go fixture's build after M7 fix round 1, Go B2 (task 636,
+ * The exact refusal messages of each Go fixture's build after M7 fix round 1, Go B3 (task 636,
  * 2026-12-05), per fixture in its codes' order, each code's messages sorted. A round that changes a
  * fixture's refusals updates its list here, beside its counts in `go-parity-expectations.ts`.
  *
@@ -8,7 +8,9 @@
  * (OneBusAway's `$shared` models on v1), params forms, responses (whole, enveloped or composed), a
  * named whole body, headers, unions and pagination of an item that is not a declared object model;
  * and OneBusAway's `Config/KeyNotApplicable` (GO1). Since B2 writes sub-resources, anthropic's
- * `beta.*` and `messages.batches` methods are inspected, so their own refusals are listed.
+ * `beta.*` and `messages.batches` methods are inspected, so their own refusals are listed. Since B3
+ * writes a v2 method's own response struct, no v2 `its response` refusal is left; OneBusAway's 28
+ * (v1, `allOf` envelopes over `$shared` models) stay.
  */
 export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -16,7 +18,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
     [
       'The go target cannot write method beta.files.delete: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.delete: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.files.delete: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.download: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.download: header parameter x-api-key yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.list: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
@@ -24,15 +25,12 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write method beta.files.list: pagination of an item that is not a declared object model yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.retrieve_metadata: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.retrieve_metadata: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.files.retrieve_metadata: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.files.upload: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.files.upload: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.cancel: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.create: body parameter requests yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.create: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.delete: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.delete: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.messages.batches.delete: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.list: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.list: header parameter x-api-key yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.batches.results: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
@@ -51,7 +49,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write method beta.messages.count_tokens: body parameter tool_choice yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.count_tokens: body parameter tools yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.count_tokens: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.messages.count_tokens: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.create: body parameter cache_control yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.create: body parameter container yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.messages.create: body parameter context_management yet (F23 (M5)), so go is not built.',
@@ -73,34 +70,27 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write method beta.models.retrieve: header parameter x-api-key yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.create: body parameter files yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.create: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.skills.create: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.delete: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.delete: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.skills.delete: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.list: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.list: header parameter x-api-key yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.list: pagination of an item that is not a declared object model yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.retrieve: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.retrieve: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.skills.retrieve: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.create: body parameter files yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.create: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.skills.versions.create: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.delete: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.delete: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.skills.versions.delete: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.list: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.list: header parameter x-api-key yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.list: pagination of an item that is not a declared object model yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.retrieve: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method beta.skills.versions.retrieve: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method beta.skills.versions.retrieve: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.cancel: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.create: body parameter requests yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.create: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.delete: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.delete: header parameter x-api-key yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method messages.batches.delete: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.list: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.list: header parameter x-api-key yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.batches.results: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
@@ -115,7 +105,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write method messages.count_tokens: body parameter tool_choice yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.count_tokens: body parameter tools yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.count_tokens: header parameter anthropic-version yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method messages.count_tokens: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.create: body parameter cache_control yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.create: body parameter messages yet (F23 (M5)), so go is not built.',
       'The go target cannot write method messages.create: body parameter output_config yet (F23 (M5)), so go is not built.',
@@ -182,7 +171,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
   [
     'hypeman-go-0.21.0',
     [
-      'The go target cannot write method health.check: its response yet (F23 (M5)), so go is not built.',
       'The go target cannot write method instances.create: body parameter credentials yet (F23 (M5)), so go is not built.',
       'The go target cannot write method instances.create: body parameter network yet (F23 (M5)), so go is not built.',
       'The go target cannot write method volumes.create_from_archive: a named whole body yet (F23 (M5)), so go is not built.',

@@ -289,6 +289,26 @@ export class GoNamingService {
   }
 
   /**
+   * Names the struct of a method's own response, `<Prefix><Method>Response`, after the Go method
+   * name as its params type is: `HealthCheckResponse` (H:health.go:36, 43@8dd4897),
+   * `BetaSkillNewResponse` (A:betaskill.go:48, 117@80df704), `AgencyGetResponse` (O:agency.go:38,
+   * 49@f279718).
+   *
+   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
+   * @param methodName - the method's snake_case config name.
+   * @param namingContext - the SDK model's casing and the Go surface.
+   * @returns for example `HealthCheckResponse`.
+   */
+  toMethodResponseTypeName(
+    resourcePath: readonly string[],
+    methodName: string,
+    namingContext: IGoNamingContext,
+  ): string {
+    const prefix = this.toResourceTypePrefix(resourcePath, namingContext);
+    return `${prefix}${this.toMethodName(methodName, namingContext)}Response`;
+  }
+
+  /**
    * Names the option function that sets a client option, `With<Option>` (H:option/requestoption.go:270@8dd4897).
    *
    * @param option - the client option.

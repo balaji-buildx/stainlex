@@ -1,9 +1,4 @@
-import {
-  type IMethodModel,
-  type IModelDefinition,
-  ModelWireUse,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type IMethodModel, type IModelDefinition, ModelWireUse } from '@stainlex/sdk-model';
 
 import { goMethodScopeNames } from '../constants/go-method-names.constant.js';
 import { goPagedMethodScopeNames } from '../constants/go-pagination.constant.js';
@@ -12,7 +7,6 @@ import {
   defaultGoClientName,
   goOptionsMemberName,
   goRootPackageScope,
-  goSharedPackageScope,
   goTarget,
   resolveGoClientName,
 } from '../constants/go-target.constant.js';
@@ -26,7 +20,10 @@ import {
   listWrittenResources,
   toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
-import { describeNameCollisions } from '../constants/go-name-collision.constant.js';
+import {
+  describeNameCollisions,
+  toSharedModelNames,
+} from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
@@ -254,7 +251,10 @@ export class NameCollisionService {
     ].map((name) => ({ scope: goRootPackageScope, name, source }));
   }
 
-  /** A resource's service and constructor, its members, and its methods' params structs. */
+  /**
+   * A resource's service and constructor, its members, and its methods' params structs and own
+   * response structs.
+   */
   private listResourceNames(
     resource: IGoWrittenResource,
     context: IGoTypeContext,
@@ -265,8 +265,17 @@ export class NameCollisionService {
       .concat(
         listWrittenMethods(resource.methods).flatMap((method) => {
           const struct = paramStructService.buildMethodParams(resource, method, context);
+          const response = this.parts.responseTypeService.toMethodResponse(method, context);
           return [
             ...this.listMethodScopeNames(resource, method, context),
+            ...(response === null
+              ? []
+              : this.parts.responseStructService.listResponseStructNames(
+                  response.name,
+                  response.type.properties,
+                  `method ${resource.resourcePath.join('.')}.${method.name} (its response)`,
+                  context,
+                )),
             ...(struct === null
               ? []
               : paramStructService.listParamsStructNames(
@@ -331,14 +340,7 @@ export class NameCollisionService {
     return this.parts.sharedFileService
       .listModels(context)
       .flatMap((definition) => this.listModelNames(definition, sharedContext))
-      .flatMap((declared) =>
-        declared.scope === goRootPackageScope
-          ? [
-              { ...declared, scope: goSharedPackageScope },
-              { ...declared, source: `the alias of ${declared.source}` },
-            ]
-          : [declared],
-      );
+      .flatMap(toSharedModelNames);
   }
 
   /** A declared model's names, by what it is written as. */
@@ -347,27 +349,7 @@ export class NameCollisionService {
     const kind = responseTypeService.toModelKind(definition, context);
     return kind === GoModelKind.object
       ? this.listObjectModelNames(definition, context)
-      : this.listNonObjectModelNames(definition, kind, context);
-  }
-
-  /** An enum's, open enum's or union's names; none for a model v2 does not write. */
-  private listNonObjectModelNames(
-    definition: IModelDefinition,
-    kind: GoModelKind | null,
-    context: IGoTypeContext,
-  ): IGoDeclaredName[] {
-    const { responseStructService, unionService } = this.parts;
-    const type = definition.nonObjectType;
-    const source = `model ${definition.name}`;
-    if (kind === GoModelKind.openEnum) {
-      return responseStructService.listOpenEnumNames(definition, context, source);
-    }
-    if (kind === GoModelKind.enum && type?.kind === TypeReferenceKind.enum) {
-      return responseStructService.listEnumNames(definition.name, type, context, source);
-    }
-    return kind === GoModelKind.union && type?.kind === TypeReferenceKind.union
-      ? unionService.listUnionNames(`${definition.name}Union`, type, context, source)
-      : [];
+      : this.parts.responseStructService.listNonObjectModelNames(definition, kind, context);
   }
 
   /** An object model's response struct and params form names, by the sides that use it. */

@@ -21,11 +21,16 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * refusals of shapes already refused elsewhere (headers, bodies, responses, pagination items), so
  * anthropic rises from 142 to 163. OneBusAway stays at 36, its two `$shared` models now described as
  * declared outside a written resource. Every Go build still refuses.
+ *
+ * Fix round 1, Go B3 (task 636, 2026-12-05): a v2 method's response that no model declares is written
+ * as its own struct, `<Service><Method>Response` (H's `HealthCheckResponse`, A's
+ * `BetaSkillNewResponse`). Anthropic's 13 `its response` refusals go (163 to 150) and hypeman's one
+ * (5 to 4); OneBusAway stays at 36 (v1). No new refusal surfaced; every Go build still refuses.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 163 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 150 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,
@@ -33,7 +38,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 5 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 4 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,

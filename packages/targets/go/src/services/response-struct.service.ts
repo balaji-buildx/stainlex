@@ -11,6 +11,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
@@ -84,8 +85,9 @@ export class ResponseStructService {
   }
 
   /**
-   * Writes a response struct: a declared model's or an inline object's (H:instance.go:786-818@8dd4897),
-   * then the inline types its fields name, in field order; a model's `ToParam` goes between them.
+   * Writes a response struct: a declared model's, an inline object's (H:instance.go:786-818@8dd4897)
+   * or a method's own (`HealthCheckResponse`, H:health.go:43-64@8dd4897), then the inline types its
+   * fields name, in field order; a model's `ToParam` goes between them.
    *
    * @param name - the struct's type name.
    * @param description - its doc, or `null`.
@@ -93,7 +95,7 @@ export class ResponseStructService {
    * @param context - the SDK.
    * @returns the struct, then each inline type.
    */
-  private renderStruct(
+  renderStruct(
     name: string,
     description: string | null,
     declared: readonly IPropertyModel[],
@@ -169,7 +171,8 @@ export class ResponseStructService {
       'const (',
       ...this.goSourceService.renderStructFields(
         enumType.members.map((member, index) => ({
-          description: this.toDeprecationComment(member.deprecation),
+          // A deprecated constant's comment, `Deprecated:` and its message (A:message.go:4054@80df704).
+          description: member.deprecation === null ? null : `Deprecated: ${member.deprecation}`,
           cells: [names[index] ?? '', name, `= ${JSON.stringify(String(member.value))}`],
         })),
       ),
@@ -217,10 +220,17 @@ export class ResponseStructService {
   }
 
   /**
-   * The names one response struct declares, a model's or an inline object's: its type, its fields
-   * and methods, its `JSON` metadata struct's fields and its inline types (`listStructNames`).
+   * The names one response struct declares, a model's, an inline object's or a method's own: its
+   * type, its fields and methods, its `JSON` metadata struct's fields and its inline types
+   * (`listStructNames`).
+   *
+   * @param name - the struct's type name.
+   * @param allProperties - its properties, request-only ones included.
+   * @param source - what declares it, for the description.
+   * @param context - the SDK model and its naming.
+   * @returns the names.
    */
-  private listResponseStructNames(
+  listResponseStructNames(
     name: string,
     allProperties: readonly IPropertyModel[],
     source: string,
@@ -288,6 +298,33 @@ export class ResponseStructService {
       typeName,
       ...(this.goTypeService.toEnumConstantNames(type, typeName, context) ?? []),
     ].map((name) => ({ scope: goRootPackageScope, name, source }));
+  }
+
+  /**
+   * The names a declared enum, open enum or union model declares; none for a model v2 does not write
+   * (moved from `NameCollisionService` in task 636 B3, unchanged).
+   *
+   * @param definition - a declared model that is not an object.
+   * @param kind - what v2 writes it as, or `null`.
+   * @param context - the SDK model and its naming.
+   * @returns the names.
+   */
+  listNonObjectModelNames(
+    definition: IModelDefinition,
+    kind: GoModelKind | null,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const type = definition.nonObjectType;
+    const source = `model ${definition.name}`;
+    if (kind === GoModelKind.openEnum) {
+      return this.listOpenEnumNames(definition, context, source);
+    }
+    if (kind === GoModelKind.enum && type?.kind === TypeReferenceKind.enum) {
+      return this.listEnumNames(definition.name, type, context, source);
+    }
+    return kind === GoModelKind.union && type?.kind === TypeReferenceKind.union
+      ? this.unionService.listUnionNames(`${definition.name}Union`, type, context, source)
+      : [];
   }
 
   /** `ToParam`: the raw JSON passed through `param.Override` (H:ingress.go:139-146@8dd4897). */
@@ -361,11 +398,6 @@ export class ResponseStructService {
       ...this.goSourceService.alignColumns(rows, '\t'),
       ')',
     ].join('\n');
-  }
-
-  /** A deprecated constant's comment, `Deprecated:` and its message (A:message.go:4054@80df704). */
-  private toDeprecationComment(deprecation: string | null): string | null {
-    return deprecation === null ? null : `Deprecated: ${deprecation}`;
   }
 
   /** A response field: its name, type and tags, and its doc with an enum's values. */

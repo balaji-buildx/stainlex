@@ -14,6 +14,7 @@ import {
   listWrittenMethods,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import type { IGoMethodResponse } from '../interfaces/i-go-method-response.js';
 import type { IGoResourceFileParts } from '../interfaces/i-go-resource-file-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
@@ -39,7 +40,10 @@ const sharedReferencePattern = new RegExp(String.raw`^[^/"]*\b${sharedPackageNam
  * - Then each declared model in model order: an object model's response struct
  *   (`ResponseStructService`, unless only requests use it) and its params form (unless only
  *   responses do, H:ingress.go:139-170@8dd4897); an enum model (`ResponseStructService`); a union
- *   model, `<Model>Union` (`UnionService`). Then each method's params type. Params forms and
+ *   model, `<Model>Union` (`UnionService`). Then each method's own response struct, in method
+ *   order (`ResponseTypeService.toMethodResponse`), after the models as L places them
+ *   (`CardProvisionResponse` after `SpendLimitDuration`, L:card.go:927-944@008aeaf; on v2 no file
+ *   shows both, so the place is UNCONFIRMED). Then each method's params type. Params forms and
  *   params types are `ParamStructService`'s.
  * - Fields are in `orderGoFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
  */
@@ -62,9 +66,17 @@ export class GoResourceFileService {
     const methodParams = listWrittenMethods(resource.methods)
       .map((method) => paramStructService.buildMethodParams(resource, method, context))
       .filter((struct) => struct !== null);
+    const methodResponses = listWrittenMethods(resource.methods)
+      .map((method) => this.parts.responseTypeService.toMethodResponse(method, context))
+      .filter((response) => response !== null);
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
       ...this.renderModels(models, context),
+      ...methodResponses.map(({ name, type }) =>
+        this.parts.responseStructService
+          .renderStruct(name, null, type.properties, context)
+          .join('\n\n'),
+      ),
       ...methodParams.map((struct) => paramStructService.renderParamsStruct(struct, context)),
     ];
     const body = sections.join('\n\n');
@@ -72,6 +84,7 @@ export class GoResourceFileService {
       ...new Set([
         ...this.parts.goServiceRenderer.listImports(resource, context),
         ...this.listModelFileImports(models, context),
+        ...this.listMethodResponseImports(methodResponses, context),
         ...methodParams.flatMap((struct) =>
           paramStructService.listImports(struct, context, context.modulePath),
         ),
@@ -127,6 +140,35 @@ export class GoResourceFileService {
         ),
       ]),
     ];
+  }
+
+  /**
+   * The packages methods' own response structs use: `apijson` and `respjson`, `encoding/json` for an
+   * inline union, and `shared/constant` and `time` by their fields, as a model's struct
+   * (`listModelImports`, `usesFieldPackage`).
+   */
+  private listMethodResponseImports(
+    responses: readonly IGoMethodResponse[],
+    context: IGoSdkContext,
+  ): string[] {
+    const usesPackage = (typePrefix: string): boolean =>
+      responses.some(({ name, type }) =>
+        this.hasFieldOfPackage(type.properties, name, context, typePrefix),
+      );
+    const hasInlineUnion = responses.some(({ type }) =>
+      listResponseProperties(type.properties).some(
+        (property) => property.type.kind === TypeReferenceKind.union,
+      ),
+    );
+    return responses.length === 0
+      ? []
+      : [
+          ...(hasInlineUnion ? ['encoding/json'] : []),
+          `${context.modulePath}/internal/apijson`,
+          `${context.modulePath}/packages/respjson`,
+          ...(usesPackage(constantPrefix) ? [`${context.modulePath}/shared/constant`] : []),
+          ...(usesPackage(timePrefix) ? ['time'] : []),
+        ];
   }
 
   /**

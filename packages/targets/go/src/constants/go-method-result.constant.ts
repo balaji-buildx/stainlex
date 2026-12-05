@@ -1,4 +1,11 @@
-import type { IClientModel, IHeaderEntryModel, IMethodModel } from '@stainlex/sdk-model';
+import {
+  type IClientModel,
+  type IHeaderEntryModel,
+  type IMethodModel,
+  type IObjectTypeReference,
+  ResponseKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 
 import { goOptionsMemberName } from './go-target.constant.js';
 import {
@@ -209,4 +216,24 @@ export const toRequestLines = (
     '\tres.SetPageConfig(cfg, raw)',
     result.finalReturn,
   ];
+};
+
+/**
+ * The JSON object a method answers with that no config model declares, which is written as the
+ * method's own struct (`ResponseTypeService.toMethodResponse`): an object type, not a map, decoded
+ * from the whole body (no envelope), of a method that is not paged (a page's response is the
+ * page's).
+ *
+ * @param method - a written method.
+ * @returns the object, or `null` when the method answers with something else.
+ */
+export const findMethodResponseObject = (method: IMethodModel): IObjectTypeReference | null => {
+  const { responseType } = method;
+  const isMethodObject =
+    method.pagination === null &&
+    method.responseKind === ResponseKind.json &&
+    method.responseEnvelopeProperty === null &&
+    responseType?.kind === TypeReferenceKind.object &&
+    responseType.additionalProperties === null;
+  return isMethodObject ? responseType : null;
 };

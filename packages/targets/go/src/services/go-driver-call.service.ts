@@ -355,8 +355,15 @@ export class GoDriverCallService {
     ];
   }
 
-  /** Whether a type names a declared object model, which both surfaces write with its raw JSON. */
+  /**
+   * Whether a written result type is a struct with its raw JSON: a declared object model, which both
+   * surfaces write so, or an object no model declares, which v2 writes as the method's own struct
+   * (`ResponseTypeService.toMethodResponse`); a map is a value.
+   */
   private isObjectModel(type: TypeReference, model: ISdkModel): boolean {
+    if (type.kind === TypeReferenceKind.object) {
+      return type.additionalProperties === null;
+    }
     return (
       type.kind === TypeReferenceKind.model &&
       model.models.find(({ name }) => name === type.name)?.nonObjectType === null
