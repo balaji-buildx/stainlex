@@ -35,7 +35,13 @@ const methodTimeoutCall = 'option.WithRequestTimeout(2000 * time.Millisecond)';
  * `WithRequestTimeout` written is the one method's configured 2000 ms.
  *
  * @remarks
- * "Only a stainlex-defined edition adds the 60 s default" is re-owned to F3 (design decision 5).
+ * - **The writer's output does not vary by edition today:** no Go edition changes anything it
+ *   writes for `client-core` (`go.2026-04-15` switches on `goNullableMapItems`, which changes no
+ *   written output here). The four-edition loop therefore guards against a future edition-dependent
+ *   default timeout rather than proving a present difference.
+ * - The default is detected two ways: any `option.WithRequestTimeout` call besides the method's own,
+ *   and any timeout in `client.go`'s `DefaultClientOptions`, the client's default request options.
+ * - "Only a stainlex-defined edition adds the 60 s default" is re-owned to F3 (design decision 5).
  * `timeouts/f12-acceptance-6` passing for Go is asserted in `m5-go-conformance.e2e.spec.ts`.
  */
 describe('f20-acceptance-4 (go editions)', () => {
@@ -85,6 +91,14 @@ describe('f20-acceptance-4 (go editions)', () => {
         );
 
       expect(timeoutCalls).toEqual([{ isClientFile: false, call: methodTimeoutCall }]);
+
+      const clientFile = files.find(({ path }) => path === 'client.go');
+      const defaultOptions = /func DefaultClientOptions\(\)[\s\S]*?\n\}\n/u.exec(
+        clientFile?.content ?? '',
+      );
+      expect(defaultOptions).not.toBeNull();
+      expect(defaultOptions?.[0]).not.toMatch(/timeout/iu);
+      expect(clientFile?.content).not.toMatch(/RequestTimeout|context\.WithTimeout/u);
     },
   );
 });

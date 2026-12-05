@@ -304,7 +304,9 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **No Go edition writes a default timeout.** `packages/targets/go/src/services/go-edition.acceptance.spec.ts`
   (`f20-acceptance-4 (go editions)`) builds `client-core` under `go.2025-10-08`, `go.2026-2-3`, `go.2026-03-10` and
   `go.2026-04-15`, on both Go surfaces, and the only `option.WithRequestTimeout` written is `cards.export`'s own
-  configured 2000 ms, never in `client.go`. The client's 60 s contract default is not written.
+  configured 2000 ms, never in `client.go`, whose `DefaultClientOptions` holds no timeout at all. The client's 60 s contract default is not written.
+  The writer's output does not vary by edition today, so the four-edition loop guards against a future edition-dependent
+  default timeout rather than proving a present difference.
 - **The per-method timeout is unchanged for Go.** `timeouts/f12-acceptance-6` passes on v2 and v1 in the Go conformance
   gate (`m5-go-conformance.e2e.spec.ts`): the 2000 ms method timeout fires, and `cards.retrieve` survives and sends no
   `x-stainless-timeout`.

@@ -17,10 +17,15 @@ import { EnvService, ToolchainService } from '@stainlex/core';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel, type ModelNamingService } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
-import { createGoModule, goTarget } from '../../packages/targets/go/src/index.js';
-import { ToolchainKind } from '@stainlex/writer-kit';
+import { type IConformanceBuildVariant, ToolchainKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { goConformanceBuildVariants } from '../../packages/targets/go/src/constants/go-conformance-driver.constant.js';
+import {
+  createGoModule,
+  type GoConformanceDriver,
+  goTarget,
+} from '../../packages/targets/go/src/index.js';
 import { buildFixtureModel } from '../../packages/targets/go/test/fixture-model.js';
 import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
 import { listUnformattedGoFiles } from '../support/gofmt-check.mjs';
@@ -61,12 +66,6 @@ const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
 /** The conformance spec the matrix cell runs. */
 const conformanceSpecPath = 'test/e2e/m5-go-conformance.e2e.spec.ts';
 
-/** The build variants, with the `enable_v2` option each sets. */
-const buildVariants: ReadonlyArray<{ name: string; isV2: boolean }> = [
-  { name: 'v1', isV2: false },
-  { name: 'v2', isV2: true },
-];
-
 /** Every conformance fixture, by its directory name. */
 const fixtureNames: readonly string[] = readdirSync(fixturesDirectory).sort();
 
@@ -102,36 +101,46 @@ const execFileText = promisify(execFile);
 /**
  * Stages a fixture as the conformance overlay does and builds its SDK model.
  *
+ * @remarks
+ * `ConformanceFixtureService.overlayConfig` is private to `@stainlex/core` and the service is not
+ * exported, so it cannot be called from here. Its inputs are reused instead: the Go driver's own
+ * `fixtureOverlayDefault` (the module path default and when it applies) and the build variant's
+ * `targetOptions`. Only the `package_name: acme` overlay, a private constant of the service, is
+ * repeated.
+ *
  * @param fixture - the fixture's directory name.
- * @param isV2 - whether the Go v2 surface is selected.
+ * @param buildVariant - the Go build variant, `v1` or `v2`.
+ * @param goConformanceDriver - the driver whose overlay default applies.
  * @param stagedDirectory - an empty scratch directory to stage the copy in.
  * @returns the fixture's SDK model.
  */
 async function buildStagedModel(
   fixture: string,
-  isV2: boolean,
+  buildVariant: IConformanceBuildVariant,
+  goConformanceDriver: GoConformanceDriver,
   stagedDirectory: string,
 ): Promise<ISdkModel> {
   cpSync(join(fixturesDirectory, fixture), stagedDirectory, { recursive: true });
   const configPath = join(stagedDirectory, 'stainless.yml');
-  let config = readFileSync(configPath, 'utf8');
-  const targetSegments = ['targets', 'go'];
-  if (!yamlEditService.hasIn(config, [...targetSegments, 'package_name'])) {
-    config = yamlEditService.setIn(config, [...targetSegments, 'package_name'], 'acme');
-  }
-  const modulePathSegments = [...targetSegments, 'options', 'go_module_path_override'];
-  const hasModulePath = [['module_path'], ['production_repo']].some((path) =>
-    yamlEditService.hasIn(config, [...targetSegments, ...path]),
-  );
-  if (!hasModulePath && !yamlEditService.hasIn(config, modulePathSegments)) {
+  const originalConfig = readFileSync(configPath, 'utf8');
+  const targetSegments = ['targets', goTarget];
+  let config = yamlEditService.hasIn(originalConfig, [...targetSegments, 'package_name'])
+    ? originalConfig
+    : yamlEditService.setIn(originalConfig, [...targetSegments, 'package_name'], 'acme');
+  const overlayDefault = goConformanceDriver.fixtureOverlayDefault(fixture);
+  if (
+    !overlayDefault.unlessSet.some((path) =>
+      yamlEditService.hasIn(originalConfig, [...targetSegments, ...path]),
+    )
+  ) {
     config = yamlEditService.setIn(
       config,
-      modulePathSegments,
-      `stainlex.invalid/fixtures/${fixture}`,
+      [...targetSegments, ...overlayDefault.keyPath],
+      overlayDefault.value,
     );
   }
-  if (isV2) {
-    config = yamlEditService.setIn(config, [...targetSegments, 'options', 'enable_v2'], true);
+  for (const [option, value] of Object.entries(buildVariant.targetOptions)) {
+    config = yamlEditService.setIn(config, [...targetSegments, 'options', option], value);
   }
   writeFileSync(configPath, config);
   return buildFixtureModel(stagedDirectory, [goTarget]);
@@ -151,8 +160,7 @@ function createModelNamingService(): ModelNamingService {
 }
 
 describe('M5b gate 468: Go vet, build, gofmt and the 1.22 matrix', () => {
-  const writtenSdks: string[] = [];
-  const { goWriter } = createGoModule(createModelNamingService());
+  const { goWriter, goConformanceDriver } = createGoModule(createModelNamingService());
 
   beforeAll(() => {
     requireGoModuleCache(repositoryRoot);
@@ -164,21 +172,27 @@ describe('M5b gate 468: Go vet, build, gofmt and the 1.22 matrix', () => {
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 
-  describe.each(buildVariants)('$name', ({ name: variant, isV2 }) => {
+  describe.each(goConformanceBuildVariants)('$name', (buildVariant) => {
     it.each(fixtureNames)(
       'f23-acceptance-4: %s, when written, vets, builds and is gofmt-canonical',
       async (fixture) => {
-        const stagedDirectory = mkdtempSync(join(scratchRoot, `${fixture}-${variant}-source-`));
-        const model = await buildStagedModel(fixture, isV2, stagedDirectory);
+        const stagedDirectory = mkdtempSync(
+          join(scratchRoot, `${fixture}-${buildVariant.name}-source-`),
+        );
+        const model = await buildStagedModel(
+          fixture,
+          buildVariant,
+          goConformanceDriver,
+          stagedDirectory,
+        );
         if (goWriter.inspect(model).shapes.length > 0) {
           return;
         }
-        const sdkDirectory = mkdtempSync(join(scratchRoot, `${fixture}-${variant}-sdk-`));
+        const sdkDirectory = mkdtempSync(join(scratchRoot, `${fixture}-${buildVariant.name}-sdk-`));
         for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
           mkdirSync(dirname(join(sdkDirectory, file.path)), { recursive: true });
           writeFileSync(join(sdkDirectory, file.path), file.content);
         }
-        writtenSdks.push(`${fixture}@${variant}`);
         const environment = planGoSeed(repositoryRoot).offlineEnv;
         const goExecutable = toolchain.resolve(ToolchainKind.go);
 
@@ -199,14 +213,49 @@ describe('M5b gate 468: Go vet, build, gofmt and the 1.22 matrix', () => {
     );
   });
 
-  it('f23-acceptance-4: the fixtures checked are exactly the ones the writer writes', () => {
-    expect([...writtenSdks].sort()).toEqual([...writtenFixtureNames]);
-  });
+  it(
+    'f23-acceptance-4: the fixtures checked are exactly the ones the writer writes',
+    async () => {
+      const writtenCells: string[] = [];
+      for (const buildVariant of goConformanceBuildVariants) {
+        for (const fixture of fixtureNames) {
+          const stagedDirectory = mkdtempSync(
+            join(scratchRoot, `${fixture}-${buildVariant.name}-pin-`),
+          );
+          const model = await buildStagedModel(
+            fixture,
+            buildVariant,
+            goConformanceDriver,
+            stagedDirectory,
+          );
+          if (goWriter.inspect(model).shapes.length === 0) {
+            writtenCells.push(`${fixture}@${buildVariant.name}`);
+          }
+        }
+      }
+
+      expect(writtenCells.sort()).toEqual([...writtenFixtureNames]);
+    },
+    goCommandTimeoutMs,
+  );
 
   it(
     `f23-acceptance-1 (matrix): conformance on Go ${floorGoVersion}, v2 and v1, has 0 fail and the same exception lists as 463 and 464`,
     async () => {
       requireGoModuleCache(repositoryRoot);
+      const matrixEnvironment = {
+        ...planGoSeed(repositoryRoot).offlineEnv,
+        GOTOOLCHAIN: `go${floorGoVersion}`,
+      };
+      // The toolchain the cell names must be the one that runs, read from the seeded module cache.
+      const goVersion = await runTool(
+        toolchain.resolve(ToolchainKind.go),
+        ['version'],
+        repositoryRoot,
+        matrixEnvironment,
+      );
+      expect(goVersion.stdout).toContain(`go version go${floorGoVersion} `);
+
       const vitestPackage = createRequire(import.meta.url).resolve('vitest/package.json');
       const { stdout, stderr } = await execFileText(
         process.execPath,
