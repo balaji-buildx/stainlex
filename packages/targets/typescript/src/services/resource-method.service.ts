@@ -11,6 +11,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
+  isParamsBodyRequired,
   renderParamsArgument,
   resolveParamsArgument,
 } from '../constants/params-argument.constant.js';
@@ -494,11 +495,14 @@ export class ResourceMethodService {
   }
 
   /**
-   * Whether the caller must pass the params argument: one of its fields is required or
-   * soft-required, whether the method's own or one of the declared models its body composes.
+   * Whether the caller must pass the params argument: the spec requires the body the argument
+   * carries, even with no required field (hypeman-ts `22f83f9d` `instances.ts:52,177`, grid-js-sdk
+   * `f876a478` `config.ts:46`), or one of its fields is required or soft-required, whether the
+   * method's own or one of the declared models its body composes.
    */
   private hasRequiredParams(method: IMethodModel, requestScope: ITypeScope): boolean {
     return (
+      isParamsBodyRequired(method) ||
       this.parts.typeDeclarationService.hasRequiredComposedProperty(
         method.paramsComposedModels,
         requestScope,

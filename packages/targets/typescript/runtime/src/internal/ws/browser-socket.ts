@@ -21,8 +21,13 @@ type BrowserWebSocket = WebSocketLike & {
 /** The global `WebSocket` class, as this SDK constructs it. */
 type BrowserWebSocketConstructor = new (url: string | URL) => BrowserWebSocket;
 
-/** The globals this module reads. A runtime without `WebSocket` leaves it undefined. */
-type BrowserWebSocketGlobals = { WebSocket?: BrowserWebSocketConstructor | undefined };
+/**
+ * The runtime's global `WebSocket`, declared here rather than taken from the DOM library or
+ * `@types/node`, as AN 0.85.0 declares `navigator` in its own `internal/detect-platform.ts`, so the
+ * SDK compiles against any `@types/node` from the Node 20 floor up: Node 20's types declare no global
+ * `WebSocket`. A runtime without it leaves it undefined, which `typeof` reads without throwing.
+ */
+declare const WebSocket: BrowserWebSocketConstructor | undefined;
 
 /**
  * Opens a socket with the runtime's global `WebSocket` and reports its events to `listeners`. A
@@ -33,12 +38,10 @@ type BrowserWebSocketGlobals = { WebSocket?: BrowserWebSocketConstructor | undef
  * @returns the socket, which the connection sends on and closes.
  */
 export const openBrowserSocket = (url: URL, listeners: WebSocketSocketListeners): WebSocketLike => {
-  const globals: BrowserWebSocketGlobals = globalThis;
-  const WebSocketClass = globals.WebSocket;
-  if (WebSocketClass === undefined) {
+  if (typeof WebSocket === 'undefined') {
     throw new StainlexError('This runtime has no global WebSocket.');
   }
-  const socket = new WebSocketClass(url);
+  const socket = new WebSocket(url);
   socket.binaryType = 'arraybuffer';
   socket.addEventListener('open', () => listeners.onOpen());
   socket.addEventListener('message', (event) =>

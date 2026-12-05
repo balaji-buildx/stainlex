@@ -47,6 +47,12 @@ rule) decides what each SSE event means.
    - multi-line `data` joined with `\n`;
    - comment lines ignored;
    - a blank line dispatches the event.
+
+   *Note, 2026-12-05 (M7 task 636).* Unlike WHATWG, the TypeScript decoder (`_iterSSEMessages`) also
+   dispatches an event with a non-empty `event:` line and no `data:` line, with empty data, as the
+   reference SDK's does ([observed, AN-M7 8](../03-stainless-reference/typescript-output-observed-2.md)).
+   `Stream` still gives such an event to no handler, so an `event: ping` keep-alive never reaches
+   `JSON.parse`. A field value holding U+2028 is read whole.
 2. **Handler evaluation.** `streaming.on_event` handlers are evaluated in declared order, and the
    **first match wins**.
    - `event_type` matches the event name. It may be a string or a list. `null` matches only events with

@@ -326,6 +326,25 @@ Go and Python:
   - **TypeScript is not repeated.** Its check-only configs are built from the new SDK's model, which
     a baseline tree has none of, so its compile step has no baseline form.
 
+**Note, 2026-12-05 (M7 task 636, parity round 1, TypeScript).** The rows 633 filed as "runtime vintage"
+(hypeman H1, anthropic A3) were a stainlex bug by step 1 below: AN 0.85.0, the runtime's own cited
+edition, has every member the tests use, and hypeman-ts `22f83f9d` is a day younger, so no version
+difference explains them ([observed, AN-M7 rows](../03-stainless-reference/typescript-output-observed-2.md)).
+The runtime now follows them. The only TypeScript runtime row left is hypeman's `tests/qs/*` (9 compile
+differences): the vendored neoqs that M2-Q38 chose not to write. Reversing that decision, or keeping it and
+recording the files as a measured departure, is a ruling, not a fix round's choice.
+
+**Note, 2026-12-05 (M7 parity round 2, TypeScript).** The ruling vendors qs for an SDK with a non-primitive query
+parameter ([F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md); trigger UNCONFIRMED). The verdicts it
+gives are in `test/parity/typescript-parity-expectations.ts`. With qs present, hypeman's compile step reached a
+stainlex runtime bug every SDK carried: `internal/detect-platform.ts` and `internal/ws/browser-socket.ts` read the
+browser globals through `typeof globalThis`, which fails under Node 20's `@types/node` (no global `navigator` or
+`WebSocket`), the declared Node floor (D96). Both now declare those globals at module level, as AN 0.85.0 declares
+`navigator` (`src/internal/detect-platform.ts:123`), and `test/parity/runtime-type-floor.spec.ts` type-checks the
+runtime against the pinned `@types/node` 20. AN's own `isRunningInBrowser` uses `@ts-ignore` instead, which the
+runtime's lint forbids (`ban-ts-comment`). Hypeman's check 1 now passes, and check 3 runs: its one difference (the
+baseline's tests send no request, H6) is owned by phase 3 (D108).
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

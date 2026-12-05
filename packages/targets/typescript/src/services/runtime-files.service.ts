@@ -45,6 +45,16 @@ const oauthTokenManagerPath = 'internal/oauth.ts';
  */
 const treeShakableRuntimePath = 'tree-shakable.ts';
 
+/**
+ * The vendored qs (`internal/qs/`, a fork of neoqs with its BSD-3 licence) and the encoder that uses
+ * it. They ship only in an SDK with a non-primitive query parameter (`isQueryStringLibraryShipped`),
+ * the encoder in place of the runtime's own `internal/utils/query.ts`, as hypeman-ts `22f83f9d` ships
+ * them; every other SDK keeps the runtime's encoder and carries no qs.
+ */
+const queryStringLibraryDirectory = 'internal/qs/';
+const queryStringEncoderPath = 'internal/utils/query-qs.ts';
+const runtimeQueryEncoderPath = 'internal/utils/query.ts';
+
 /** The runtime's own unit tests. They test the runtime here and never ship. */
 const runtimeSpecSuffix = '.spec.ts';
 
@@ -58,7 +68,8 @@ const runtimeSpecSuffix = '.spec.ts';
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
  * the root error class (F16). The runtime's specs, its client stand-in and the client base template
  * are left behind, and so is the OAuth2 token manager unless a scheme has a token URL, and the
- * WebSocket runtime in an SDK without a websocket method. `core/pagination.ts` ships in every SDK,
+ * WebSocket runtime in an SDK without a websocket method, and the vendored qs and its encoder, which
+ * `addQueryStringLibrary` adds. `core/pagination.ts` ships in every SDK,
  * paginated or not, as the reference's does, because the client base's `getAPIList` and
  * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23) or
  * `internal/uploads.ts` (M2-Q21), is read with its slot markers like any other; the writer fills it
@@ -105,6 +116,41 @@ export class RuntimeFilesService {
   }
 
   /**
+   * Adds the vendored qs to the runtime files of an SDK that encodes its query strings through it:
+   * every file under `internal/qs/` as written, licence and README included, and the qs encoder
+   * (`internal/utils/query-qs.ts`) as `internal/utils/query.ts`, in place of the runtime's own.
+   *
+   * @param runtimeFiles - the runtime files `readRuntimeFiles` read for the SDK.
+   * @returns the runtime files with the qs files added and the encoder replaced, sorted by path (P3).
+   * @remarks
+   * The qs encoder keeps the query template's slots and exports (`queryFormat`, `stringifyQuery`),
+   * so `fillQueryFormat`, the client base and a form-encoded body's import read it as they read the
+   * runtime's own.
+   */
+  async addQueryStringLibrary(runtimeFiles: readonly IOutputFile[]): Promise<IOutputFile[]> {
+    const qsPaths = (await this.listRuntimePaths()).filter((path) =>
+      path.startsWith(queryStringLibraryDirectory),
+    );
+    const [encoderContent, qsFiles] = await Promise.all([
+      readFile(join(this.runtimeSourceDirectory, queryStringEncoderPath), 'utf8'),
+      Promise.all(
+        qsPaths.map(async (relativePath) => ({
+          path: `src/${relativePath}`,
+          content: await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8'),
+        })),
+      ),
+    ]);
+    return [
+      ...runtimeFiles.map((file) =>
+        file.path === `src/${runtimeQueryEncoderPath}`
+          ? { path: file.path, content: encoderContent }
+          : file,
+      ),
+      ...qsFiles,
+    ].sort((first, second) => (first.path < second.path ? -1 : 1));
+  }
+
+  /**
    * Renames the runtime's placeholder class names for one SDK, in a runtime file or in the
    * client base template: the one place they are renamed.
    *
@@ -137,6 +183,18 @@ export class RuntimeFilesService {
    * @param shipsWebSocketRuntime - whether the WebSocket runtime ships.
    */
   private async listShippedPaths(shipsWebSocketRuntime: boolean): Promise<string[]> {
+    return (await this.listRuntimePaths()).filter(
+      (path) =>
+        path !== clientStandInPath &&
+        path !== clientBaseTemplatePath &&
+        path !== queryStringEncoderPath &&
+        !path.startsWith(queryStringLibraryDirectory) &&
+        (shipsWebSocketRuntime || !this.isWebSocketRuntimePath(path)),
+    );
+  }
+
+  /** Lists every runtime file but the specs, as POSIX paths relative to `runtime/src/`. */
+  private async listRuntimePaths(): Promise<string[]> {
     const entries = await readdir(this.runtimeSourceDirectory, {
       recursive: true,
       withFileTypes: true,
@@ -148,13 +206,7 @@ export class RuntimeFilesService {
           .split(sep)
           .join('/'),
       )
-      .filter(
-        (path) =>
-          path !== clientStandInPath &&
-          path !== clientBaseTemplatePath &&
-          (shipsWebSocketRuntime || !this.isWebSocketRuntimePath(path)) &&
-          !path.endsWith(runtimeSpecSuffix),
-      );
+      .filter((path) => !path.endsWith(runtimeSpecSuffix));
   }
 
   /**

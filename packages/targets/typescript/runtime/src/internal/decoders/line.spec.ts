@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LineDecoder } from './line';
+import { findDoubleNewlineIndex, LineDecoder } from './line';
 
 /** Decodes the chunks in order, then flushes, and returns every line seen. */
 function decodeAll(chunks: ReadonlyArray<string | Uint8Array>): string[] {
@@ -41,5 +41,26 @@ describe('LineDecoder', () => {
     const decoder = new LineDecoder();
     expect(decoder.decode(null)).toEqual([]);
     expect(decoder.decode(new TextEncoder().encode('x\n').buffer)).toEqual(['x']);
+  });
+
+  it('hypeman-ts-22f83f9d H1: holds a CR-ended line until a later CR or LF shows it is not CRLF', () => {
+    const decoder = new LineDecoder();
+    expect(['foo\r', '\r', 'bar'].flatMap((chunk) => decoder.decode(chunk))).toEqual(['foo']);
+    expect(decoder.flush()).toEqual(['', 'bar']);
+    expect(decodeAll(['foo\r', '\r', '\r', '\n', 'bar', '\n'])).toEqual(['foo', '', '', 'bar']);
+    expect(decodeAll(['foo\r', 'bar'])).toEqual(['foo', 'bar']);
+    expect(decodeAll(['foo\r'])).toEqual(['foo']);
+  });
+});
+
+describe('findDoubleNewlineIndex', () => {
+  it('hypeman-ts-22f83f9d H1: gives the index after the first blank line, or -1', () => {
+    const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+    expect(findDoubleNewlineIndex(encode('foo\n\nbar'))).toBe(5);
+    expect(findDoubleNewlineIndex(encode('foo\r\rbar'))).toBe(5);
+    expect(findDoubleNewlineIndex(encode('foo\r\n\r\nbar'))).toBe(7);
+    expect(findDoubleNewlineIndex(encode('\r\n\r\n'))).toBe(4);
+    expect(findDoubleNewlineIndex(encode('foo\r\n\r'))).toBe(-1);
+    expect(findDoubleNewlineIndex(encode(''))).toBe(-1);
   });
 });

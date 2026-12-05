@@ -19,6 +19,7 @@ import {
 
 import { isSecuritySelectionWritten } from '../constants/client-credentials-scheme.constant.js';
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
+import { isQueryStringLibraryShipped } from '../constants/query-string-library.constant.js';
 import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
@@ -33,6 +34,13 @@ import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-fi
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
 /**
+ * Whether a runtime file ships exactly as written, with no generated-file header and no Prettier
+ * pass: a file that is not TypeScript, such as the vendored qs's `LICENSE.md` and `README.md`, which
+ * keep the neoqs notice byte for byte as hypeman-ts `22f83f9d` ships it.
+ */
+const isShippedAsWritten = ({ path }: IOutputFile): boolean => !path.endsWith('.ts');
+
+/**
  * Writes a TypeScript SDK shaped like a Stainless-generated one (lithic-node v0.143.0) from the SDK
  * model alone (F21).
  *
@@ -41,8 +49,9 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * classes and the root modules that only re-export (M2c task 118) are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
  * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35), and `tests/` holds the client-core unit tests built from
- * `runtime/tests/` (Gate TS-8, M2c task 125). Every file is stamped with the generator version and
- * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
+ * `runtime/tests/` (Gate TS-8, M2c task 125). Every TypeScript file is stamped with the generator
+ * version and formatted by Prettier, so the output is the same bytes on every platform and run (P3);
+ * a runtime file that is not TypeScript ships as written (`isShippedAsWritten`).
  *
  * The check commands are package bin specifiers, resolved from stainlex's own installation and run
  * with Node, so checking an SDK needs no network and no shell. They run from a directory holding
@@ -181,12 +190,13 @@ export class TypeScriptWriter implements ITargetWriter {
       clientFile,
       ...generatedFiles,
       ...resourceIndexFileService.buildRootModuleFiles(model),
-      ...runtimeFiles,
+      ...runtimeFiles.filter((file) => !isShippedAsWritten(file)),
       ...clientCoreTestFiles,
       ...this.buildTestFiles(locations, model),
     ]);
     return [
       ...sourceFiles,
+      ...runtimeFiles.filter(isShippedAsWritten),
       ...this.parts.typeScriptPackageFilesService.build(
         sdkModel,
         sourceFiles.map(({ path }) => path),
@@ -250,15 +260,19 @@ export class TypeScriptWriter implements ITargetWriter {
    *
    * @param model - the SDK model, as the writer writes it.
    * @returns the runtime files, filled; the WebSocket runtime only for an SDK with a written
-   *   websocket method.
+   *   websocket method, and the vendored qs only for one with a non-primitive query parameter.
    */
   private async buildRuntimeFiles(model: ISdkModel): Promise<readonly IOutputFile[]> {
-    const runtimeTemplates = await this.parts.runtimeFilesService.readRuntimeFiles(
+    const { runtimeFilesService } = this.parts;
+    const runtimeFiles = await runtimeFilesService.readRuntimeFiles(
       model.client.className,
       hasWrittenWebSocketMethod(model),
       model.client.securitySchemes,
       model.client.isTreeShakable,
     );
+    const runtimeTemplates = isQueryStringLibraryShipped(model)
+      ? await runtimeFilesService.addQueryStringLibrary(runtimeFiles)
+      : runtimeFiles;
     const { clientBaseTemplateService } = this.parts;
     const isSecurityOptionSent =
       isSecuritySelectionWritten(model.client) || hasWrittenWebSocketMethod(model);

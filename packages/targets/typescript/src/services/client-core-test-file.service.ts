@@ -68,8 +68,8 @@ export class ClientCoreTestFileService {
     return Promise.all(
       clientCoreTestTemplates
         .filter(({ isWrittenFor }) => isWrittenFor === undefined || isWrittenFor(model))
-        .map(async ({ path, slots }) => {
-          const template = await readFile(join(testTemplateDirectory, path), 'utf8');
+        .map(async ({ path, sourcePath, slots }) => {
+          const template = await readFile(join(testTemplateDirectory, sourcePath ?? path), 'utf8');
           return {
             path: `${sdkTestDirectory}${path}`,
             content: this.clientBaseTemplateService.fillTemplate(

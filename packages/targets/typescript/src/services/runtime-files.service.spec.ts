@@ -1,4 +1,5 @@
 import { type ISecuritySchemeModel, SecuritySchemeKind } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { RuntimeFilesService } from './runtime-files.service.js';
@@ -46,6 +47,29 @@ describe('RuntimeFilesService', () => {
     expect(builtinTypes?.content).toContain('_RequestInfo as RequestInfo');
     expect(builtinTypes?.content).toContain('_RequestInit as RequestInit');
     expect(builtinTypes?.content).toContain('_Response as Response');
+  });
+
+  it('hypeman-ts-22f83f9d H1-qs: ships neither internal/qs nor the qs encoder unless they are added, and adding them swaps internal/utils/query.ts', async () => {
+    const runtimeFiles = await runtimeFilesService.readRuntimeFiles('Acme', false, []);
+    const withQueryStringLibrary = await runtimeFilesService.addQueryStringLibrary(runtimeFiles);
+    const queryOf = (files: readonly IOutputFile[]): string | undefined =>
+      files.find(({ path }) => path === 'src/internal/utils/query.ts')?.content;
+
+    expect(runtimeFiles.map(({ path }) => path).filter((path) => path.includes('qs'))).toEqual([]);
+    expect(queryOf(runtimeFiles)).not.toContain('../qs/stringify');
+    const addedPaths = withQueryStringLibrary.map(({ path }) => path);
+    expect(addedPaths.filter((path) => path.includes('qs'))).toEqual([
+      'src/internal/qs/LICENSE.md',
+      'src/internal/qs/README.md',
+      'src/internal/qs/formats.ts',
+      'src/internal/qs/index.ts',
+      'src/internal/qs/stringify.ts',
+      'src/internal/qs/types.ts',
+      'src/internal/qs/utils.ts',
+    ]);
+    expect(addedPaths).toEqual([...addedPaths].sort());
+    expect(queryOf(withQueryStringLibrary)).toContain("import * as qs from '../qs/stringify';");
+    expect(withQueryStringLibrary).toHaveLength(runtimeFiles.length + 7);
   });
 
   it('ships no WebSocket runtime file to an SDK without a websocket method', async () => {

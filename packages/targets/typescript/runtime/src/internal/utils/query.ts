@@ -26,8 +26,12 @@ export const queryFormat: QueryFormat = {
  * collapsed. A nested object is one pair per member, depth first, keyed `name[member]` (`brackets`) or
  * `name.member` (`dots`). An object inside an array is encoded only under `indices`. `undefined`
  * sends nothing and `null` is sent empty (`key=`).
+ *
+ * @param query - the query.
+ * @param format - the array and nested formats; this SDK's `queryFormat` when not given, so the
+ *   reference one-argument call (`stringifyQuery(query)`) encodes as the client does.
  */
-export const stringifyQuery = (query: object, format: QueryFormat): string => {
+export const stringifyQuery = (query: object, format: QueryFormat = queryFormat): string => {
   const entries: Array<[string, unknown]> = Object.entries(query);
   return entries
     .flatMap(([name, value]) => encodeQueryValue(name, value, format))

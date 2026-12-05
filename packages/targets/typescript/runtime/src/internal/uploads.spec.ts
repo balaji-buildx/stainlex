@@ -76,33 +76,33 @@ describe('createForm arrays (F15 contract 3, M2-Q21)', () => {
   const body = { tags: ['a', 'b'] };
 
   it('brackets gives tags[] twice', async () => {
-    expect(describeParts(await createForm(body, 'brackets'))).toEqual(['tags[]=a', 'tags[]=b']);
+    expect(describeParts(await createForm(body, client, 'brackets'))).toEqual(['tags[]=a', 'tags[]=b']);
   });
 
   it('repeat gives tags twice', async () => {
-    expect(describeParts(await createForm(body, 'repeat'))).toEqual(['tags=a', 'tags=b']);
+    expect(describeParts(await createForm(body, client, 'repeat'))).toEqual(['tags=a', 'tags=b']);
   });
 
   it('indices gives tags[0], tags[1]', async () => {
-    expect(describeParts(await createForm(body, 'indices'))).toEqual(['tags[0]=a', 'tags[1]=b']);
+    expect(describeParts(await createForm(body, client, 'indices'))).toEqual(['tags[0]=a', 'tags[1]=b']);
   });
 
   it('comma gives one part a,b', async () => {
-    expect(describeParts(await createForm(body, 'comma'))).toEqual(['tags=a,b']);
+    expect(describeParts(await createForm(body, client, 'comma'))).toEqual(['tags=a,b']);
   });
 
   it('the default format is the template stand-in, brackets', async () => {
-    expect(describeParts(await createForm(body))).toEqual(['tags[]=a', 'tags[]=b']);
+    expect(describeParts(await createForm(body, client))).toEqual(['tags[]=a', 'tags[]=b']);
   });
 
   it('a list of files under comma throws the client error', async () => {
     const files = { files: [new File(['x'], 'x.txt')] };
 
-    await expect(createForm(files, 'comma')).rejects.toBeInstanceOf(StainlexError);
+    await expect(createForm(files, client, 'comma')).rejects.toBeInstanceOf(StainlexError);
   });
 
   it('an object inside an array is encoded under the array name', async () => {
-    const form = await createForm({ items: [{ id: 1 }] }, 'indices');
+    const form = await createForm({ items: [{ id: 1 }] }, client, 'indices');
 
     expect(describeParts(form)).toEqual(['items[0][id]=1']);
   });
@@ -110,25 +110,25 @@ describe('createForm arrays (F15 contract 3, M2-Q21)', () => {
 
 describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
   it('{meta: {k: "v"}} gives meta[k]', async () => {
-    expect(describeParts(await createForm({ meta: { k: 'v' } }))).toEqual(['meta[k]=v']);
+    expect(describeParts(await createForm({ meta: { k: 'v' } }, client))).toEqual(['meta[k]=v']);
   });
 
   it('scalars are text parts and undefined is skipped', async () => {
-    const form = await createForm({ name: 'n', count: 2, flag: false, gone: undefined });
+    const form = await createForm({ name: 'n', count: 2, flag: false, gone: undefined }, client);
 
     expect(describeParts(form)).toEqual(['name=n', 'count=2', 'flag=false']);
   });
 
   it('null throws TypeError', async () => {
-    await expect(createForm({ note: null })).rejects.toBeInstanceOf(TypeError);
+    await expect(createForm({ note: null }, client)).rejects.toBeInstanceOf(TypeError);
   });
 
   it('a value that is neither scalar, object nor file throws TypeError', async () => {
-    await expect(createForm({ size: 1n })).rejects.toBeInstanceOf(TypeError);
+    await expect(createForm({ size: 1n }, client)).rejects.toBeInstanceOf(TypeError);
   });
 
   it('a nameless Blob gets unknown_file and the fallback type (M2-Q19)', async () => {
-    const file = requireFilePart(await createForm({ file: new Blob(['abc']) }), 'file');
+    const file = requireFilePart(await createForm({ file: new Blob(['abc']) }, client), 'file');
 
     expect(file.name).toBe('unknown_file');
     expect(file.type).toBe('application/octet-stream');
@@ -139,7 +139,7 @@ describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
     const response = new Response('%PDF', { headers: { 'content-type': 'application/pdf' } });
     Object.defineProperty(response, 'url', { value: 'https://files.example.invalid/docs/report.pdf' });
 
-    const file = requireFilePart(await createForm({ file: response }), 'file');
+    const file = requireFilePart(await createForm({ file: response }, client), 'file');
 
     expect(file.name).toBe('report.pdf');
     expect(file.type).toBe('application/pdf');
@@ -149,7 +149,7 @@ describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
   it('an async iterable is buffered into a File named after the last segment of its path', async () => {
     const stream = oneShotChunks(['he', 'llo'], '/tmp/uploads/greeting.txt');
 
-    const file = requireFilePart(await createForm({ file: stream }), 'file');
+    const file = requireFilePart(await createForm({ file: stream }, client), 'file');
 
     expect(file.name).toBe('greeting.txt');
     expect(await file.text()).toBe('hello');
@@ -165,7 +165,7 @@ describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
       text: () => Promise.resolve('foreign'),
     };
 
-    const file = requireFilePart(await createForm({ file: shaped }), 'file');
+    const file = requireFilePart(await createForm({ file: shaped }, client), 'file');
 
     expect([file.name, file.type, await file.text()]).toEqual(['unknown_file', 'text/plain', 'foreign']);
   });
@@ -173,7 +173,7 @@ describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
   it('a real fs.createReadStream upload is named after its file and sends its bytes', async () => {
     const path = writeUploadFile('notes.md', '# real file');
 
-    const file = requireFilePart(await createForm({ file: createReadStream(path) }), 'file');
+    const file = requireFilePart(await createForm({ file: createReadStream(path) }, client), 'file');
 
     expect([file.name, await file.text()]).toEqual(['notes.md', '# real file']);
   });
@@ -181,12 +181,12 @@ describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
   it('a named File is sent as it is', async () => {
     const original = new File(['x'], 'x.txt', { type: 'text/plain' });
 
-    expect(requireFilePart(await createForm({ file: original }), 'file')).toBe(original);
+    expect(requireFilePart(await createForm({ file: original }, client), 'file')).toBe(original);
   });
 
   it('parts follow key order whatever order buffering finishes in', async () => {
     const slow = oneShotChunks(['a', 'b', 'c']);
-    const form = await createForm({ first: slow, second: 'text' });
+    const form = await createForm({ first: slow, second: 'text' }, client);
 
     expect(describeParts(form)).toEqual(['first=file:unknown_file', 'second=text']);
   });
@@ -303,13 +303,13 @@ describe('the structural guards reject near-misses (AN-M2b 3)', () => {
   });
 
   it('a form value { url } with no blob() is an object of text parts, not a file', async () => {
-    const form = await createForm({ link: { url: 'https://files.example.invalid/a.pdf' } });
+    const form = await createForm({ link: { url: 'https://files.example.invalid/a.pdf' } }, client);
 
     expect(describeParts(form)).toEqual(['link[url]=https://files.example.invalid/a.pdf']);
   });
 
   it('a form value that is blob-like but has no text() is an object of parts, not a file', async () => {
-    const form = await createForm({ meta: { size: 1, type: 'text/plain' } });
+    const form = await createForm({ meta: { size: 1, type: 'text/plain' } }, client);
 
     expect(describeParts(form)).toEqual(['meta[size]=1', 'meta[type]=text/plain']);
   });
@@ -328,5 +328,23 @@ describe('checkFileSupport', () => {
     expect(() => {
       checkFileSupport();
     }).not.toThrow();
+  });
+
+  it('hypeman-ts-22f83f9d H1: says File is not defined as a global, in the reference words', () => {
+    vi.stubGlobal('File', undefined);
+
+    expect(() => {
+      checkFileSupport();
+    }).toThrow(/^`File` is not defined as a global, which is required for file uploads\.$/);
+  });
+});
+
+describe('the form builders take the client or its fetch, as the reference does', () => {
+  it('hypeman-ts-22f83f9d H1: builds a form when given a fetch, and strips an undefined array item', async () => {
+    const options = await multipartFormRequestOptions({ body: { bar: [undefined, 'foo'] } }, fetch);
+
+    expect(options.body).toBeInstanceOf(FormData);
+    expect(describeParts(await createForm({ bar: [undefined, undefined] }, fetch))).toEqual([]);
+    expect(describeParts(await createForm({ bar: [undefined, 'foo'] }, fetch))).toEqual(['bar[]=foo']);
   });
 });

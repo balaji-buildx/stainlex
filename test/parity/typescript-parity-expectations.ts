@@ -24,13 +24,32 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * seeded) and `@modelcontextprotocol/sdk/types.js` (not resolved under the SDK's `node` module
  * resolution) remain. Both still fail their compile step, so the jest suite does not run on either and
  * check 3 stays not run.
+ *
+ * Fix round 1 (task 636, 2026-12-05): the runtime now matches AN 0.85.0's internals that the
+ * baselines' runtime tests exercise (hypeman H1 and anthropic A3, re-filed from "runtime vintage" to a
+ * runtime divergence from stainlex's own cited edition), so anthropic drops by A3's 9 and hypeman by
+ * 8. Hypeman's 9 left are all `tests/qs/*`: the vendored `internal/qs` that M2-Q38 chose not to write,
+ * which needs a ruling. Hypeman's check 2 drops by 4: a `required: true` body keeps the params
+ * argument required (instances.start and .update).
+ *
+ * Fix round 2 (2026-12-05): TypeScript vendors qs (`internal/qs`) for an SDK with a non-primitive query
+ * parameter (trigger UNCONFIRMED: hypeman ships it, anthropic 0.85.0 and believe `e335bef3` do not),
+ * which clears all 9 of hypeman's `tests/qs/*` rows; their 116 tests pass on the pin's toolchain. The
+ * compile step then reached `src/internal/detect-platform.ts` TS2559 (and `internal/ws/browser-socket.ts`
+ * has the same fault): `typeof globalThis` against an all-optional globals type, under the pin's
+ * `@types/node` 20, which declares no global `navigator` or `WebSocket`. Both now read the globals as
+ * AN 0.85.0 does, with module-level `declare const`, and `runtime-type-floor.spec.ts` type-checks the
+ * runtime against that `@types/node`. So hypeman's check 1 passes: its jest suite runs on the new SDK
+ * as on the baseline (377 passed, 81 skipped). Check 3 now runs and finds 1 difference: the baseline's
+ * tests send no request (H6, hypeman's mock tests are disabled upstream), which is expected and owned by
+ * phase 3 (D108). Check 2's 140 are left for the next round.
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [50, 1897, 0],
+    differenceCounts: [41, 1897, 0],
     owner: null,
     ownerReason: null,
   },
@@ -45,8 +64,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
-    checkStatuses: compileFailedStatuses,
-    differenceCounts: [17, 144, 0],
+    // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [0, 140, 1],
     owner: null,
     ownerReason: null,
   },

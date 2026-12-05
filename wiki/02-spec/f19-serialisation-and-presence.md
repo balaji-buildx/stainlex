@@ -229,7 +229,7 @@ A declared model and a normalizer-V2 shared type are typed for both sides of the
 - **Honoured (supersedes ruling R22).** Every `array_format` (`comma`, `repeat`, `indices`, `brackets`) and `nested_format` (`brackets`, `dots`) is honoured; none raises `Config/NotYetHonoured`. The SDK model carries them as `querySettings` (`IQuerySettingsModel`, defaults `comma` and `brackets`, CR:114-115).
 - **The style check reads the format.** `comma` agrees with `style: form, explode: false`, `repeat` with `form, explode: true`, nested `brackets` with `deepObject, explode: true`. `indices`, array `brackets` and `dots` have no OpenAPI style, so any written `style` or `explode` on such a value raises `Parameter/StyleNotHonoured`, naming what is sent.
 - **Bracket-named parameters.** A query parameter named `ids[]` is the SDK field `ids` under every format. Under the `brackets` array format its wire name loses the `[]` too, because the runtime adds it back (`Parameter/NameHasBrackets`, Note), and an array query parameter without `[]` beside one with it is `Parameter/MissingBrackets` (Error). Under any other format the wire name stays `ids[]` (`Parameter/BracketsFormatNotSet`, Warning). When Stainless raises each code is UNCONFIRMED (S9 names the codes only, D38).
-- **The runtime encoder** (`internal/utils/query.ts`, M2-Q38: the runtime's own, no vendored `qs`; that departure from O7's `internal/qs/` is UNCONFIRMED surface) takes `{ arrayFormat, nestedFormat }`. Each pair is `encodeURIComponent(key)=encodeURIComponent(value)` joined by `&` in key order, as Anthropic's is, so a space is now `%20` where the M1 runtime's `URLSearchParams` wrote `+`, and `!'()~` are no longer escaped. `repeat` pairs are never collapsed (Review Focus 3). An object inside an array is encoded only under `indices` (`items[0][name]=x`); every other format throws the client's error. The format reaches the runtime through the query template's own slot set, `QueryFormatSlot` (`queryArrayFormat`, `queryNestedFormat`; ruling 21-a), filled from `querySettings`; a default config fills exactly the stand-ins, so its generated `client.ts` changes only in the `stringifyQuery` call and its import. Stainlex's own choices, UNCONFIRMED (D38):
+- **The runtime encoder** (`internal/utils/query.ts`, M2-Q38: the runtime's own, no vendored `qs`, superseded in part on 2026-12-05 below; that departure from O7's `internal/qs/` is UNCONFIRMED surface) takes `{ arrayFormat, nestedFormat }`. Each pair is `encodeURIComponent(key)=encodeURIComponent(value)` joined by `&` in key order, as Anthropic's is, so a space is now `%20` where the M1 runtime's `URLSearchParams` wrote `+`, and `!'()~` are no longer escaped. `repeat` pairs are never collapsed (Review Focus 3). An object inside an array is encoded only under `indices` (`items[0][name]=x`); every other format throws the client's error. The format reaches the runtime through the query template's own slot set, `QueryFormatSlot` (`queryArrayFormat`, `queryNestedFormat`; ruling 21-a), filled from `querySettings`; a default config fills exactly the stand-ins, so its generated `client.ts` changes only in the `stringifyQuery` call and its import. Stainlex's own choices, UNCONFIRMED (D38):
   - a `null` array item is empty under `comma` and `key=` under the other formats;
   - an `undefined` array item is an empty slot under `comma` and dropped under the other formats;
   - an empty array is `key=` under `comma` (the M1 behaviour) and sends nothing otherwise, which differs from `qs`, which sends nothing under every format;
@@ -274,3 +274,32 @@ all pass against the TypeScript target:
 
 **2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
 - Path, header and cookie parameters still refused (`pathParameterType`, `contentSerialisedParameter`, `headerParameterType`, cookie parameters) and the `+json` request media type: **phase 3.** No spec was paired with a generated SDK (live spec URLs return 404), and no bannered SDK read has a cookie parameter or a `+json` body. The refusals stay.
+
+**2026-12-05 (M7 parity round 2, TypeScript; supersedes M2-Q38 in part): the vendored qs for non-primitive query parameters.**
+TypeScript now vendors qs as `internal/qs` for an SDK with a non-primitive query parameter (an object, a map, a declared object model, an array of those, or a union with such a variant), and encodes that SDK's query strings through it as hypeman-ts `22f83f9d` does (`internal/utils/query.ts`: `qs.stringify(query, { arrayFormat })`). Every other SDK keeps the runtime's own encoder and carries no qs, byte for byte as before. The trigger is UNCONFIRMED (D38), an inference from three pins: hypeman has `deepObject` query parameters and ships qs; anthropic-sdk-typescript 0.85.0 and believe-typescript `e335bef3` have only primitive query parameters and ship none (believe's `src/internal/utils/query.ts` calls itself a re-implementation of `qs.stringify` for primitive types).
+- **What ships.** `src/internal/qs/` (`formats.ts`, `index.ts`, `stringify.ts`, `types.ts`, `utils.ts`, and neoqs's
+  BSD-3 `LICENSE.md` and its `README.md`, byte for byte as hypeman ships them, with no generated-file header), the qs
+  encoder `runtime/src/internal/utils/query-qs.ts` written at `src/internal/utils/query.ts`, and its own test template
+  `runtime/tests/stringifyQuery-qs.test.ts` written at `tests/stringifyQuery.test.ts`. The rule is
+  `isQueryStringLibraryShipped`; a `content`-serialised (JSON string) query parameter does not count.
+- **The encoder keeps the template's shape.** It keeps `QueryFormat`, `queryFormat` and its two `QueryFormatSlot`
+  slots, and `stringifyQuery(query, format = queryFormat)`, so the client base and a form-encoded body call it
+  unchanged. The array format goes to qs as it is; `nested_format: dots` is qs's `allowDots` (UNCONFIRMED: no pinned
+  qs SDK sets it). The bytes differ from the runtime encoder's in qs's own ways: `!'()*` are percent-encoded, and an
+  object inside an array is not refused. Four conformance fixtures now encode through qs, because each has the inline
+  object query parameter `filter`: `serialisation`, `serialisation-plain`, `serialisation-plain-repeat-dots` and
+  `serialisation-repeat-dots`; the two `-repeat-dots` ones exercise the UNCONFIRMED `allowDots` mapping, and their
+  scenarios pass.
+- **The port, and why it may be one.** The qs files are neoqs (BSD-3), not Stainless runtime code, so G20's
+  never-copied rule does not apply to them, as for Go's vendored `encoding/json`
+  ([F23, 2026-11-14](f23-go.md), `m5-go-plan-v1.md` task 447). `formats.ts`, `index.ts`, `types.ts`, the licence and
+  the README are hypeman's; `formats.ts` gains one return type and `types.ts` writes `PropertyKey[]` for
+  `Array<PropertyKey>`. `stringify.ts` and `utils.ts` are a typed port that keeps every exported name and signature the
+  pin's `tests/qs/` import (`stringify`, `encode`, `StringifyOptions`, `combine`, `merge`, `is_buffer`,
+  `assign_single_source`), passes those 116 tests on the pin's own toolchain (TypeScript 5.8.3), and meets the
+  runtime's correctness lint (conventions §0) with no `@ts-ignore`. Stainless's edit, importing `isArray` from
+  `../utils/values`, is replaced by qs's own `isArray` in `utils.ts`, so `internal/qs` reads nothing from the shared
+  runtime and no file every SDK ships changes. `encode`'s optional parameters let it be passed as the
+  `DefaultEncoder` it is, where the pin used `@ts-expect-error`. Corners that differ only on invalid input:
+  `assign_single_source` returns a non-object target as it came, and a cycle check or `merge` key is read without
+  throwing for a symbol or a primitive. The pin's `tests/qs/*` are not written into the SDK (they need `iconv-lite`).

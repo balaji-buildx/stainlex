@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   detectPlatformHeaders,
@@ -125,31 +125,41 @@ describe('platform headers (F18 contract 9)', () => {
 });
 
 describe('isRunningInBrowser (F21 acceptance 6, M2c task 117)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('a window with a document, beside a navigator, is browser-like', () => {
-    expect(isRunningInBrowser({ window: { document: {} }, navigator: { userAgent: chromeUserAgent } })).toBe(
-      true,
-    );
+    vi.stubGlobal('window', { document: {} });
+    vi.stubGlobal('navigator', { userAgent: chromeUserAgent });
+
+    expect(isRunningInBrowser()).toBe(true);
   });
 
   it("Node 21+'s global navigator alone is not browser-like", () => {
-    expect(isRunningInBrowser({ navigator: { userAgent: 'Node.js/22' } })).toBe(false);
+    vi.stubGlobal('navigator', { userAgent: 'Node.js/22' });
+
+    expect(isRunningInBrowser()).toBe(false);
   });
 
   it("a window without a document, as Deno 1's, is not browser-like", () => {
-    expect(isRunningInBrowser({ window: {}, navigator: { userAgent: 'Deno/1.46.0' } })).toBe(false);
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('navigator', { userAgent: 'Deno/1.46.0' });
+
+    expect(isRunningInBrowser()).toBe(false);
   });
 
   it('a window with a document but no navigator is not browser-like', () => {
-    expect(isRunningInBrowser({ window: { document: {} } })).toBe(false);
+    vi.stubGlobal('window', { document: {} });
+    vi.stubGlobal('navigator', undefined);
+
+    expect(isRunningInBrowser()).toBe(false);
   });
 
   it('this runtime, Node, is not browser-like, and the globals are read on every call', () => {
     expect(isRunningInBrowser()).toBe(false);
-    Reflect.set(globalThis, 'window', { document: {} });
-    try {
-      expect(isRunningInBrowser()).toBe(Reflect.has(globalThis, 'navigator'));
-    } finally {
-      Reflect.deleteProperty(globalThis, 'window');
-    }
+    vi.stubGlobal('window', { document: {} });
+
+    expect(isRunningInBrowser()).toBe(Reflect.has(globalThis, 'navigator'));
   });
 });

@@ -116,3 +116,31 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
     expect(await defaultParseResponse<string>(client, props)).toBe('plain words');
   });
 });
+
+describe('defaultParseResponse logging', () => {
+  it('hypeman-ts-22f83f9d H1: writes a debug line once the body is parsed, when the log level is debug', async () => {
+    const lines: string[] = [];
+    const details: unknown[] = [];
+    const record = (message: string, ...rest: unknown[]): void => {
+      lines.push(message);
+      details.push(...rest);
+    };
+    const logger = { error: record, warn: record, info: record, debug: record };
+    const debugClient = new BaseStainlexClient({ apiKey: 'key', logger, logLevel: 'debug' });
+    const quietClient = new BaseStainlexClient({ apiKey: 'key', logger, logLevel: 'info' });
+    const retriedProps: APIResponseProps = {
+      ...buildProps({ method: 'get', path: '/items?token=secret-token' }, '{"secret":"body-value"}'),
+      retryOfRequestLogID: 'log_000000',
+    };
+
+    await defaultParseResponse(debugClient, retriedProps);
+    await defaultParseResponse(quietClient, buildProps({ method: 'get', path: '/' }, ''));
+
+    expect(lines).toEqual(['[log_000001] response parsed']);
+    // The record carries the status, the duration and the retried attempt only: no body, no URL.
+    expect(details).toHaveLength(1);
+    expect(details[0]).toMatchObject({ status: 200, retryOf: 'log_000000' });
+    expect(Object.keys(details[0] as object).sort()).toEqual(['durationMs', 'retryOf', 'status']);
+    expect(JSON.stringify(details)).not.toMatch(/secret|items|url|body/i);
+  });
+});
