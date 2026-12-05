@@ -55,7 +55,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 4 }],
+    // 4 to 5 since task 520-P ships Python: its build of the same config now reports
+    // `targets.python.readme_title` (F34) beside the four target-free and TypeScript keys.
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 5 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
