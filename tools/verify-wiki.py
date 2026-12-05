@@ -14,11 +14,14 @@ def is_checked_markdown(path):
     Markdown under test/ documents a test fixture beside it (the parity check's derivation-log.md), not
     a wiki page, so it is not held to the wiki's link, index and front-matter rules. Nor is markdown in
     an SDK runtime tree (packages/targets/*/runtime/), which ships into SDKs as written (the vendored
-    qs's LICENSE.md and README.md), or in a build's dist/ copy of it, or in node_modules.
+    qs's LICENSE.md and README.md), or in the action bundle's copy of that tree (apps/action/dist/), or
+    in node_modules.
     """
     parts = path.split("/")
-    return ("node_modules" not in parts and parts[0] != "test" and "dist" not in parts
-            and not (path.startswith("packages/targets/") and "runtime" in parts))
+    in_runtime_tree = len(parts) > 3 and parts[:2] == ["packages", "targets"] and parts[3] == "runtime"
+    in_action_dist = parts[:3] == ["apps", "action", "dist"]
+    return ("node_modules" not in parts and parts[0] != "test"
+            and not in_runtime_tree and not in_action_dist)
 
 
 # `--classify` reads POSIX paths, one per line, from stdin, prints `checked` or `skipped` for each and

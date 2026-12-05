@@ -286,7 +286,10 @@ TypeScript now vendors qs as `internal/qs` for an SDK with a non-primitive query
   slots, and `stringifyQuery(query, format = queryFormat)`, so the client base and a form-encoded body call it
   unchanged. The array format goes to qs as it is; `nested_format: dots` is qs's `allowDots` (UNCONFIRMED: no pinned
   qs SDK sets it). The bytes differ from the runtime encoder's in qs's own ways: `!'()*` are percent-encoded, and an
-  object inside an array is not refused.
+  object inside an array is not refused. Four conformance fixtures now encode through qs, because each has the inline
+  object query parameter `filter`: `serialisation`, `serialisation-plain`, `serialisation-plain-repeat-dots` and
+  `serialisation-repeat-dots`; the two `-repeat-dots` ones exercise the UNCONFIRMED `allowDots` mapping, and their
+  scenarios pass.
 - **The port, and why it may be one.** The qs files are neoqs (BSD-3), not Stainless runtime code, so G20's
   never-copied rule does not apply to them, as for Go's vendored `encoding/json`
   ([F23, 2026-11-14](f23-go.md), `m5-go-plan-v1.md` task 447). `formats.ts`, `index.ts`, `types.ts`, the licence and

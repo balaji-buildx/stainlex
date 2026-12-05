@@ -107,6 +107,9 @@ const listResourceMethods = (resources: readonly IResourceModel[]): IMethodModel
  * believe-typescript `e335bef3` have only primitive query parameters (scalars, enums and arrays of
  * them) and ship no qs (believe's `src/internal/utils/query.ts` is a "re-implementation of
  * `qs.stringify` for primitive types").
+ *
+ * A query parameter typed `PrimitiveKind.unknown` (a schema with no type) does not trigger qs: it is a
+ * primitive reference, and none of the three pins ships qs for one, so the runtime encoder keeps it.
  */
 export const isQueryStringLibraryShipped = (model: ISdkModel): boolean =>
   [...model.client.methods, ...listResourceMethods(model.resources)].some((method) =>

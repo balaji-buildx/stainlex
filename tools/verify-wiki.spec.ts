@@ -44,9 +44,20 @@ describe('verify-wiki: which markdown is a wiki page', () => {
     ).toEqual(['skipped', 'skipped', 'skipped', 'skipped', 'skipped']);
   });
 
+  it('checks markdown under any other dist/ or runtime/ directory: only the runtime trees and the action bundle are skipped', () => {
+    expect(
+      classify([
+        'packages/targets/typescript/dist/README.md',
+        'packages/core/runtime/notes.md',
+        'wiki/runtime/page.md',
+        'apps/cli/dist/README.md',
+      ]),
+    ).toEqual(['checked', 'checked', 'checked', 'checked']);
+  });
+
   it('checks every tracked markdown file outside test/ and the runtime trees, wiki pages included', () => {
     const tracked = listTrackedMarkdown().filter(
-      (path) => !(path.startsWith('packages/targets/') && path.split('/').includes('runtime')),
+      (path) => !(path.startsWith('packages/targets/') && path.split('/')[3] === 'runtime'),
     );
 
     expect(tracked).toContain('wiki/README.md');
