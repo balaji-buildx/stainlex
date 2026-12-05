@@ -69,7 +69,7 @@ export class GoUnwritableShapeFinder {
    *
    * @param model - the SDK model.
    * @returns the shapes (`listShapes`, then the rename extension's), and the findings: the
-   *   behaviour Warnings, the `Go/NameNotAllowed` Notes, then the `Config/NotYetHonoured` Errors.
+   *   behaviour Warnings, the `Go/NameNotAllowed` Notes, the README Note, then the `Config/NotYetHonoured` Errors.
    * @throws TargetConfigurationException as `listShapes` does.
    */
   inspect(model: ISdkModel): ITargetInspection {
@@ -80,6 +80,7 @@ export class GoUnwritableShapeFinder {
       warnings: [
         ...goBehaviourWarningService.listWarnings(model),
         ...goBehaviourWarningService.listNameNotes(model),
+        ...goBehaviourWarningService.listReadmeNotes(),
         ...extensions.warnings,
       ],
     };

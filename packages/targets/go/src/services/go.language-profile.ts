@@ -27,6 +27,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { GoApiMdService } from './go-api-md.service.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -216,18 +217,44 @@ export class GoLanguageProfile implements ILanguageProfile {
     return method.streaming;
   }
 
-  /** {@inheritDoc ILanguageProfile.listWrittenResources} */
+  /**
+   * {@inheritDoc ILanguageProfile.listWrittenResources}
+   *
+   * @remarks
+   * Go: a resource whose written methods are all stream-only, with no model of its own, has nothing
+   * to list in `api.md` (`listWrittenMethods`), so it is left out rather than written as a bare
+   * heading; its sub-resources keep theirs.
+   */
   listWrittenResources(model: ISdkModel): IWrittenResource[] {
     const namingContext = this.surfaceSelectionService.resolveNamingContext(model);
-    return listWrittenResources(model.resources).map((resource) => ({
-      resource,
-      names: resource.resourcePath,
-      className: this.goNamingService.toServiceName(resource.resourcePath, namingContext),
-      propertyPath: resource.resourcePath.map((name) =>
-        this.goNamingService.toExportedName(name, namingContext),
-      ),
-      filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
-    }));
+    return listWrittenResources(model.resources)
+      .filter((resource) => !this.isStreamOnlyWithoutModels(resource, model))
+      .map((resource) => ({
+        resource,
+        names: resource.resourcePath,
+        className: this.goNamingService.toServiceName(resource.resourcePath, namingContext),
+        propertyPath: resource.resourcePath.map((name) =>
+          this.goNamingService.toExportedName(name, namingContext),
+        ),
+        filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
+      }));
+  }
+
+  /**
+   * Whether a resource has methods, all of them written only as streams, and no model: nothing of it
+   * is listed in `api.md`.
+   *
+   * @param resource - a written resource.
+   * @param model - the SDK model.
+   * @returns whether its `api.md` group would be a bare heading.
+   */
+  private isStreamOnlyWithoutModels(resource: IGoWrittenResource, model: ISdkModel): boolean {
+    const written = listWrittenMethods(resource.methods);
+    return (
+      written.length > 0 &&
+      written.every((method) => isStreamOnly(method)) &&
+      this.listWrittenModels(resource.resourcePath, model).length === 0
+    );
   }
 
   /**

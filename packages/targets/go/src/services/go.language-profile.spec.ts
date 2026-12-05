@@ -15,6 +15,11 @@ const clientCoreDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
 );
 
+/** The streaming-jsonl fixture: one resource, `batches`, whose only method always streams, and one model. */
+const streamingJsonlDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/streaming-jsonl/', import.meta.url),
+);
+
 const { yamlSourceService } = createSourcePositionsModule();
 const { modelNamingService } = createSdkModelModule(
   createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
@@ -75,5 +80,19 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     expect(() => languageProfile.renderApiMdTypes('client.go', ['Card'], model)).toThrow(
       UnwritableSdkModelException,
     );
+  });
+
+  describe('api.md groups of stream-only resources', () => {
+    it('lists a resource whose only method streams when it declares a model, so its group has types', async () => {
+      const model = await buildFixtureModel(streamingJsonlDirectory, ['go']);
+      expect(languageProfile.listWrittenResources(model).map(({ className }) => className)).toEqual(
+        ['BatchService'],
+      );
+    });
+
+    it('leaves out a resource whose methods all stream and which declares no model, so no group is a bare heading', async () => {
+      const model = await buildFixtureModel(streamingJsonlDirectory, ['go']);
+      expect(languageProfile.listWrittenResources({ ...model, models: [] })).toEqual([]);
+    });
   });
 });

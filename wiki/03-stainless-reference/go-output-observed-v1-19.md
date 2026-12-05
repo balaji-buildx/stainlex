@@ -40,7 +40,7 @@ Written: every row above, with `{package}`, the module path and the `go` directi
 
 Not written, and so UNCONFIRMED:
 - **A code block that calls a method of the SDK**, and the Usage program: the method and its params literal come from
-  the rule in the last row. The prose that introduces the block stays, as O's Pagination keeps its prose.
+  the rule in the last row. The prose is reworded where it pointed at the block (no trailing colon, no "for example"). One `Unsupported/ReadmeBlockOmitted` Note names the sections: Usage, RequestOptions, Pagination, Errors, Timeouts, Retries and Accessing raw response data (K README.md:36,145,168,202,226,258,280@4b86a0d).
 - **The `go get -u '<module>@v<version>'` pin**: the SDK model has no version (K README.md:25-29@4b86a0d).
 - **The Contributing section**: it links a `CONTRIBUTING.md` this target does not write yet (K README.md:399-401@4b86a0d).
 - **H's Development section** and the `option.WithDebugLog` sentence: K and O lack both, so whether either is v2 or
@@ -53,9 +53,9 @@ Not written, and so UNCONFIRMED:
 | Shape | Citation |
 |---|---|
 | No `# <Client>` title: the file starts at its first group | K api.md:1@4b86a0d; H api.md:1@8dd4897; O api.md:1@f279718; A api.md:1@80df704 |
-| A group is `# <Resource>`, then `Params Types:`, `Response Types:` and `Methods:`, each present only when it has entries; a sub-resource is one heading deeper | K api.md:12-34@4b86a0d; H api.md:19-29@8dd4897 |
+| A group is `# <Resource>`, then `Params Types:`, `Response Types:` and `Methods:`, each present only when it has entries; a sub-resource is one heading deeper | K api.md:12-28@4b86a0d (`# Recipients` at 12, `Params Types:` 14, `Response Types:` 19, `## Subscriptions` 24 with `Response Types:` alone at 26); H api.md:9-17,85-90@8dd4897 (`# Health` with `Response Types:` and `Methods:`; `## AutoStandby` with `Methods:` alone at 87) |
 | A type is `<package>.<Name>`, the package and the name each a pkg.go.dev link | K api.md:5@4b86a0d |
-| An object model is listed as `<Name>` under Response Types and `<Name>Param` under Params Types; a union model as `<Name>Union` and, on v1, `<Name>UnionParam` | K api.md:12-34@4b86a0d |
+| An object model is listed as `<Name>` under Response Types and `<Name>Param` under Params Types; a union model as `<Name>Union` and, on v1, `<Name>UnionParam` | K api.md:5,21@4b86a0d (`ConditionParam`; `Recipient`); K api.md:16-17,22@4b86a0d (`RecipientReferenceUnionParam`, `RecipientRequestUnionParam`; `RecipientReferenceUnion`) |
 | An enum model used on both sides is listed on both | L api.md Cards: `SpendLimitDuration` under both lists@008aeaf |
 | The lists follow model order, then each method's own response struct | L api.md Cards: `CardProvisionResponse` and `CardWebProvisionResponse` last@008aeaf |
 | A method is `client.<Resource>.<Method>(ctx context.Context, <path args> string, <params>) (*<Result>, error)`, titled by the verb and path, the method linking to `<Service>.<Method>` | H api.md:17@8dd4897; O api.md:24@f279718 |

@@ -211,6 +211,11 @@ export interface ILanguageProfile {
    * sections written by the artefacts package's own services, and their calls rendered through the
    * members below.
    *
+   * @remarks
+   * Providing this member also stops `ReadmeFileService` from rendering the model's README examples
+   * as slot calls (`buildSlotCalls`): a target that owns its section text renders no call, so the
+   * members below that render one need not be written.
+   *
    * @param kind - a kind of the profile's `readmeSectionPlan`.
    * @param model - the SDK model.
    * @returns the section, or `null` for one the SDK, or the surface the SDK is written as, has no

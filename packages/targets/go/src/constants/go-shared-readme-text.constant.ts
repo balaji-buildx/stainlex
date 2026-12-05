@@ -1,6 +1,20 @@
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
 /**
+ * The README sections whose code block calls one of the SDK's own methods, which the writer leaves
+ * out (below), in README order: the diagnostic Note `Unsupported/ReadmeBlockOmitted` names them.
+ */
+export const goReadmeSectionsWithoutCode: readonly string[] = [
+  'Usage',
+  'RequestOptions',
+  'Pagination',
+  'Errors',
+  'Timeouts',
+  'Retries',
+  'Accessing raw response data',
+];
+
+/**
  * The lines of the Go README sections whose text is the same on both surfaces, as the template writes
  * them, with `{{package}}` for the root package and `{{importPath}}` for the module path. A code block
  * that calls one of the SDK's own methods is left out: the template picks the method for its example
@@ -16,10 +30,10 @@ export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, read
     '',
     'This library provides some conveniences for working with paginated list endpoints.',
     '',
-    'You can use `.ListAutoPaging()` methods to iterate through items across all pages:',
+    'You can use `.ListAutoPaging()` methods to iterate through items across all pages.',
     '',
     'Or you can use simple `.List()` methods to fetch a single page and receive a standard response object',
-    'with additional helper methods like `.GetNextPage()`, e.g.:',
+    'with additional helper methods like `.GetNextPage()`.',
   ],
   /** K README.md:202-224@4b86a0d, O README.md@f279718, calls left out */
   [ReadmeSectionKind.errors]: [
@@ -30,7 +44,7 @@ export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, read
     '`*http.Response` values of the request, as well as the JSON of the error body',
     '(much like other response objects in the SDK).',
     '',
-    'To handle errors, we recommend that you use the `errors.As` pattern:',
+    'To handle errors, we recommend that you use the `errors.As` pattern.',
     '',
     'When other errors occur, they are returned unwrapped; for example,',
     'if HTTP transport fails, you might receive `*url.Error` wrapping `*net.OpError`.',
@@ -52,7 +66,7 @@ export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, read
     'We retry by default all connection errors, 408 Request Timeout, 409 Conflict, 429 Rate Limit,',
     'and >=500 Internal errors.',
     '',
-    'You can use the `WithMaxRetries` option to configure or disable this:',
+    'You can use the `WithMaxRetries` option to configure or disable this.',
   ],
   /** K README.md:280-300@4b86a0d, O README.md@f279718, calls left out */
   [ReadmeSectionKind.rawResponses]: [

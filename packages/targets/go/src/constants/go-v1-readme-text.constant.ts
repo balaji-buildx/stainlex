@@ -87,7 +87,7 @@ export const goV1ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'This library uses the functional options pattern. Functions defined in the',
     '`option` package return a `RequestOption`, which is a closure that mutates a',
     '`RequestConfig`. These options can be supplied to the client or at individual',
-    'requests. For example:',
+    'requests.',
     '',
     'See the [full list of request options](https://pkg.go.dev/{{importPath}}/option).',
   ],

@@ -209,7 +209,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'This library uses the functional options pattern. Functions defined in the',
     '`option` package return a `RequestOption`, which is a closure that mutates a',
     '`RequestConfig`. These options can be supplied to the client or at individual',
-    'requests. For example:',
+    'requests.',
     '',
     'The request option `option.WithDebugLog(nil)` may be helpful while debugging.',
     '',
