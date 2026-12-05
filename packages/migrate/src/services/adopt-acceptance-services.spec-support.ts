@@ -4,6 +4,7 @@ import {
   ChangelogWriterService,
   ConventionalCommitService,
   ExtraFilesUpdaterService,
+  ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
   ReleaseManifestService,
@@ -168,6 +169,7 @@ export function createAcceptanceServices(
   );
   const json = new ReleaseJsonService();
   const versions = new VersionRulesService();
+  const extraFiles = new ExtraFilesUpdaterService(json, new YamlSourceService());
   const releaseManifestService = new ReleaseManifestService(json);
   const forgeSteps = migrateModule.createAdoptionForgeSteps(host);
   return {
@@ -182,7 +184,8 @@ export function createAcceptanceServices(
       versions,
       changelog: new ChangelogWriterService(clock),
       manifests: releaseManifestService,
-      extraFiles: new ExtraFilesUpdaterService(json, new YamlSourceService()),
+      extraFiles,
+      implicitFiles: new ImplicitVersionFilesService(json, extraFiles),
       titles: new ReleaseTitleService(versions),
     }),
     conventionalCommitService: new ConventionalCommitService(

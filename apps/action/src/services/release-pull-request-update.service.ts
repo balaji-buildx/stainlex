@@ -6,6 +6,7 @@ import {
   type IReleasePullRequestSource,
   releaseBranchChangesInfix,
   releaseBranchPrefix,
+  pythonProjectManifestPath,
   ReleaseFileInvalidException,
   releaseConfigFileName,
   releaseManifestFileName,
@@ -175,7 +176,12 @@ export class ReleasePullRequestUpdateService {
       reviewers: target.reviewers,
       repositoryUrl: context.repositoryUrl,
       changelog: files.changelog,
-      extraFiles: await this.readExtraFiles(repositoryPath, sourceCommit, files.config),
+      extraFiles: await this.readFiles(
+        repositoryPath,
+        sourceCommit,
+        files.config.extraFiles.map((entry) => (typeof entry === 'string' ? entry : entry.path)),
+      ),
+      implicitFiles: await this.readImplicitFiles(repositoryPath, sourceCommit, files.config),
     };
   }
 
@@ -385,17 +391,16 @@ export class ReleasePullRequestUpdateService {
   }
 
   /**
-   * Reads each file `extra-files` lists from `next`'s tip; a missing one is left out, so the planner
-   * raises `Release/ExtraFileMissing` for it.
+   * Reads each of the paths from `next`'s tip; a missing one is left out, so the planner raises
+   * `Release/ExtraFileMissing` for a listed `extra-files` entry.
    */
-  private async readExtraFiles(
+  private async readFiles(
     repositoryPath: string,
     sourceCommit: string,
-    config: IReleaseConfig,
+    paths: readonly string[],
   ): Promise<IOutputFile[]> {
     const files: IOutputFile[] = [];
-    for (const entry of config.extraFiles) {
-      const path = typeof entry === 'string' ? entry : entry.path;
+    for (const path of paths) {
       const content = await this.parts.gitRepositoryService.history.readFileAt(
         repositoryPath,
         sourceCommit,
@@ -406,5 +411,25 @@ export class ReleasePullRequestUpdateService {
       }
     }
     return files;
+  }
+
+  /**
+   * Reads the files the release type bumps with no `extra-files` entry (task 597-Q) from `next`'s
+   * tip. A python project's `version.py` files are not read: the repository package has no
+   * recursive tree listing to find them with (597-R).
+   */
+  private async readImplicitFiles(
+    repositoryPath: string,
+    sourceCommit: string,
+    config: IReleaseConfig,
+  ): Promise<IOutputFile[]> {
+    const [pyproject] = await this.readFiles(repositoryPath, sourceCommit, [
+      pythonProjectManifestPath,
+    ]);
+    const paths = this.parts.releasePullRequestParts.implicitFiles.listCandidatePaths(
+      config.releaseType,
+      pyproject?.content ?? null,
+    );
+    return this.readFiles(repositoryPath, sourceCommit, paths);
   }
 }

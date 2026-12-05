@@ -394,3 +394,5 @@ text, the `$schema` URL.
   `948c291`, one commit earlier.
 - **OneBusAway** (`oba-py`, `oba-go`) is not used: its release files carry owner edits (SHA-pinned checkout,
   an upstream `$schema`), so it fails the provenance rule for these files.
+
+**Note, 2026-12-05 (task 597-Q).** `strategies/python.ts` and `node.ts` are pinned at `ea20bc26`: see [implicit version files](release-please-implicit-version-files-v1.md).

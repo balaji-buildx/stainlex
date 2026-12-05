@@ -1,0 +1,247 @@
+import { isJsonObject } from '@stainlex/config';
+import type { IOutputFile } from '@stainlex/writer-kit';
+
+import {
+  nodeLockFilePaths,
+  nodePackageManifestPath,
+  nodeSamplesManifestPath,
+  pythonModuleVersionPattern,
+  pythonProjectManifestPath,
+  pythonSetupPaths,
+  pythonVersionFileName,
+  setupCfgVersionPattern,
+  setupPyVersionPattern,
+  tomlNameLinePattern,
+} from '../constants/implicit-version-files.constant.js';
+import { poetryTablePattern, projectTablePattern } from '../constants/release-files.constant.js';
+import type { IImplicitRewrite } from '../interfaces/i-implicit-rewrite.js';
+import type { ExtraFilesUpdaterService } from './extra-files-updater.service.js';
+import type { ReleaseJsonService } from './release-json.service.js';
+
+/**
+ * Bumps the files release-please's `python` and `node` strategies bump with no `extra-files` entry
+ * (F38, task 597-Q), so a release PR of an adopted SDK with an unchanged config carries them.
+ *
+ * @remarks
+ * Pinned at `ea20bc26`; citations are `src/<file>:<line>@ea20bc26`.
+ * - **`node`** (`strategies/node.ts:29-92`): `package-lock.json` and `npm-shrinkwrap.json` (`version`,
+ *   and `packages[""].version` for lockfile version 2 or 3, `updaters/node/package-lock-json.ts:39-50`),
+ *   `samples/package.json` (the dependency on the package named in `package.json`, set to
+ *   `^<version>`, `updaters/node/samples-package-json.ts:44-55`) and `package.json` (`version`,
+ *   `updaters/node/package-json.ts:51-54`). The JSON is written back as release-please does
+ *   (`ReleaseJsonService.rewriteBody`). The dependency updates of a `versionsMap` do nothing here:
+ *   the map is empty for a single package (`strategies/base.ts:576-580`).
+ * - **`python`** (`strategies/python.ts:52-157`): `setup.cfg`, `setup.py`, `pyproject.toml`,
+ *   `<name>/__init__.py` and `src/<name>/__init__.py` for the project name and its `_` spelling, and
+ *   every `version.py`. The pattern of each is the updater's (`constants`). `pyproject.toml`'s
+ *   version is the `[project]` table's, else `[tool.poetry]`'s (`:87`, `updaters/python/pyproject-toml.ts:53-73`);
+ *   a `dynamic` version is skipped there (`:56-62`).
+ * - **Not written, UNCONFIRMED.** `replaceTomlValue`, the TOML edit (`util/toml-edit`), is not pinned,
+ *   so the rewrite of `pyproject.toml` is the minimal one of `ExtraFilesUpdaterService` (task 597-P),
+ *   and a file whose table has no `version = "..."` line is left as it is where release-please throws
+ *   (`pyproject-toml.ts:64-66`). `changelog.json`'s updater is not pinned, so it is not bumped. A
+ *   `python` project with no `pyproject.toml` name has the strategy's `component` as its name
+ *   (`python.ts:88`), whose source is not pinned, so no package `__init__.py` is bumped. The
+ *   `go` strategy is not pinned, so nothing is bumped for it.
+ * - **Absent files.** None is created (`createIfMissing: false`): a file the caller does not supply
+ *   is skipped. Only a file whose content changes is returned.
+ */
+export class ImplicitVersionFilesService {
+  /**
+   * @param json - reads and writes the JSON layout.
+   * @param extraFiles - rewrites the version of a TOML table.
+   */
+  constructor(
+    private readonly json: ReleaseJsonService,
+    private readonly extraFiles: ExtraFilesUpdaterService,
+  ) {}
+
+  /**
+   * Lists the paths the caller should read and supply for a release type.
+   *
+   * @param releaseType - the config's `release-type`.
+   * @param pyprojectText - the content of `pyproject.toml`, or `null` when there is none; it names
+   *   the package's `__init__.py` paths. Not read for `node`.
+   * @returns the fixed paths, and for `python` the package `__init__.py` paths; `version.py` is
+   *   searched for in the whole repository (`strategies/python.ts:123-129`), so the caller lists
+   *   those itself. Empty for a release type with no implicit files.
+   */
+  listCandidatePaths(releaseType: string, pyprojectText: string | null): string[] {
+    if (releaseType === 'node') {
+      return [...nodeLockFilePaths, nodeSamplesManifestPath, nodePackageManifestPath];
+    }
+    if (releaseType === 'python') {
+      return [
+        ...pythonSetupPaths,
+        pythonProjectManifestPath,
+        ...this.listPackageInitPaths(this.findPythonProjectName(pyprojectText)),
+      ];
+    }
+    return [];
+  }
+
+  /**
+   * Bumps the implicit files among those supplied.
+   *
+   * @param releaseType - the config's `release-type`.
+   * @param files - the files read from the repository, by path.
+   * @param version - the new version, without a `v`.
+   * @returns each file the release type bumps that was supplied and whose content changes, in the
+   *   strategy's order.
+   * @throws ReleaseFileInvalidException when a JSON file is not a JSON object, as release-please
+   *   fails on it.
+   */
+  update(releaseType: string, files: readonly IOutputFile[], version: string): IOutputFile[] {
+    const contents = new Map(files.map((file) => [file.path, file.content]));
+    return this.listRewrites(releaseType, files, version).flatMap(({ path, rewrite }) => {
+      const current = contents.get(path);
+      const content = current === undefined ? current : rewrite(current);
+      return content === undefined || content === current ? [] : [{ path, content }];
+    });
+  }
+
+  /** The strategy's rewrites, in its order, one per path (a path listed twice is rewritten once). */
+  private listRewrites(
+    releaseType: string,
+    files: readonly IOutputFile[],
+    version: string,
+  ): IImplicitRewrite[] {
+    const rewrites =
+      releaseType === 'node'
+        ? this.listNodeRewrites(files, version)
+        : this.listPythonRewrites(files, version);
+    return [...new Map(rewrites.map((entry) => [entry.path, entry])).values()];
+  }
+
+  private listNodeRewrites(files: readonly IOutputFile[], version: string): IImplicitRewrite[] {
+    const packageName = this.findNodePackageName(files);
+    return [
+      ...nodeLockFilePaths.map((path) => ({
+        path,
+        rewrite: (content: string): string => this.rewriteLockFile(content, path, version),
+      })),
+      {
+        path: nodeSamplesManifestPath,
+        rewrite: (content: string): string =>
+          this.rewriteSamplesManifest(content, packageName, version),
+      },
+      {
+        path: nodePackageManifestPath,
+        rewrite: (content: string): string =>
+          this.json.rewriteBody(content, {
+            ...this.json.parseObject(content, nodePackageManifestPath),
+            version,
+          }),
+      },
+    ];
+  }
+
+  private listPythonRewrites(files: readonly IOutputFile[], version: string): IImplicitRewrite[] {
+    const pyprojectText =
+      files.find((file) => file.path === pythonProjectManifestPath)?.content ?? null;
+    const [setupCfgPath, setupPyPath] = pythonSetupPaths;
+    const replaceIn = (path: string, pattern: RegExp): IImplicitRewrite => ({
+      path,
+      rewrite: (content: string): string =>
+        content.replace(pattern, (_match, ...groups: string[]) => {
+          const [before, after] = groups;
+          return `${before}${version}${after ?? ''}`;
+        }),
+    });
+    const versionFiles = files
+      .map((file) => file.path)
+      .filter(
+        (path) => path === pythonVersionFileName || path.endsWith(`/${pythonVersionFileName}`),
+      );
+    return [
+      replaceIn(setupCfgPath ?? '', setupCfgVersionPattern),
+      replaceIn(setupPyPath ?? '', setupPyVersionPattern),
+      {
+        path: pythonProjectManifestPath,
+        rewrite: (content: string): string => this.rewritePyproject(content, version),
+      },
+      ...[
+        ...this.listPackageInitPaths(this.findPythonProjectName(pyprojectText)),
+        ...versionFiles,
+      ].map((path) => replaceIn(path, pythonModuleVersionPattern)),
+    ];
+  }
+
+  /** Sets `version` in a lock file, and `packages[""].version` for lockfile version 2 or 3. */
+  private rewriteLockFile(content: string, path: string, version: string): string {
+    const root = this.json.parseObject(content, path);
+    const { packages } = root;
+    const rootPackage = isJsonObject(packages) ? packages[''] : undefined;
+    const isLockfileV2OrV3 = root.lockfileVersion === 2 || root.lockfileVersion === 3;
+    if (isLockfileV2OrV3 && isJsonObject(packages) && isJsonObject(rootPackage)) {
+      return this.json.rewriteBody(content, {
+        ...root,
+        version,
+        packages: { ...packages, '': { ...rootPackage, version } },
+      });
+    }
+    return this.json.rewriteBody(content, { ...root, version });
+  }
+
+  /** Points the package's dependency in `samples/package.json` at the new version. */
+  private rewriteSamplesManifest(content: string, packageName: string, version: string): string {
+    const root = this.json.parseObject(content, nodeSamplesManifestPath);
+    const { dependencies } = root;
+    const current = isJsonObject(dependencies) ? dependencies[packageName] : undefined;
+    if (!isJsonObject(dependencies) || typeof current !== 'string' || current === '') {
+      return content;
+    }
+    return this.json.rewriteBody(content, {
+      ...root,
+      dependencies: { ...dependencies, [packageName]: `^${version}` },
+    });
+  }
+
+  /** Sets the version of the `[project]` table, else the `[tool.poetry]` table. */
+  private rewritePyproject(content: string, version: string): string {
+    const tablePattern = content.split('\n').some((line) => projectTablePattern.test(line))
+      ? projectTablePattern
+      : poetryTablePattern;
+    return this.extraFiles.replaceTomlTableVersion(content, tablePattern, version) ?? content;
+  }
+
+  /** The `name` of `pyproject.toml`'s `[project]` table, else its `[tool.poetry]` table. */
+  private findPythonProjectName(pyprojectText: string | null): string | null {
+    const lines = (pyprojectText ?? '').split('\n');
+    const tableStart = [projectTablePattern, poetryTablePattern]
+      .map((pattern) => lines.findIndex((line) => pattern.test(line)))
+      .find((index) => index !== -1);
+    if (tableStart === undefined) {
+      return null;
+    }
+    const body = lines.slice(tableStart + 1);
+    const tableEnd = body.findIndex((line) => line.trimStart().startsWith('['));
+    const table = tableEnd === -1 ? body : body.slice(0, tableEnd);
+    return (
+      table
+        .map((line) => tomlNameLinePattern.exec(line)?.groups?.name)
+        .find((name) => name !== undefined) ?? null
+    );
+  }
+
+  /** `<name>/__init__.py` and `src/<name>/__init__.py` for the name and its `_` spelling. */
+  private listPackageInitPaths(name: string | null): string[] {
+    if (name === null) {
+      return [];
+    }
+    return [name, name.replace(/-/g, '_')].flatMap((packageName) => [
+      `${packageName}/__init__.py`,
+      `src/${packageName}/__init__.py`,
+    ]);
+  }
+
+  /** The `name` in the supplied `package.json`; `''` when it has none, which no dependency matches. */
+  private findNodePackageName(files: readonly IOutputFile[]): string {
+    const manifest = files.find((file) => file.path === nodePackageManifestPath);
+    if (manifest === undefined) {
+      return '';
+    }
+    const { name } = this.json.parseObject(manifest.content, nodePackageManifestPath);
+    return typeof name === 'string' ? name : '';
+  }
+}
