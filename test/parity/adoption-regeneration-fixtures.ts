@@ -1,3 +1,4 @@
+import { ConflictMeasurementVerdict } from './enums/conflict-measurement-verdict.enum.js';
 import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regeneration-fixture.js';
 import type { IUnadoptedFixture } from './interfaces/i-unadopted-fixture.js';
 import { phase3Owner, referenceCache } from './parity-run-support.js';
@@ -11,7 +12,7 @@ const writerPromotionOwner = 'M5 close (task 520): promote the Python and Go wri
 
 /**
  * The adoption fixtures task 641 adopts and regenerates 10 times: every matrix row marked `adopt`
- * (plus lumaai, which the dispatch named) whose target `stainlex adopt` builds today.
+ * whose target `stainlex adopt` builds today (lumaai since task py-adopt, 2026-12-06).
  *
  * @remarks
  * hypeman-ts's real C0 is `src/lib/` (`cp.ts`, `push.ts`, `index.ts`, laid from the pin); the TypeScript
@@ -31,23 +32,76 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'kernel/hypeman-ts',
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
+    skippedTargets: [],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
+    versionManifest: 'package.json',
+    expectedCustomPaths: [
+      'README.md',
+      'src/lib/cp.ts',
+      'src/lib/push.ts',
+      'src/lib/index.ts',
+      'src/lib/adoption-greeting.ts',
+    ],
+    unresolvedPackages: ['ws', 'dockerode', 'tar-stream'],
+    checkerPythonMinor: null,
+    // Observed: no SDK source file changes when the anchor operation's description changes.
+    isOperationDescriptionWritten: false,
+    regenerationRefusal: null,
+    // Patch 09 changes the line the overlay edited, by design.
+    conflictedRegenerations: [9],
+    conflictVerdict: ConflictMeasurementVerdict.thin,
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 126 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2",
+  },
+  {
+    fixtureId: 'lumaai-python-6360134a',
+    specPath: `${referenceCache}/lumaai-5834633b-openapi.yaml`,
+    configPath: `${referenceCache}/lumaai-5834633b-openapi.stainless.yml`,
+    pinnedTree: `${referenceCache}/lumaai-python-6360134a-source`,
+    target: 'python',
+    productionRepo: 'lumalabs/lumaai-python',
+    realCustomDirectories: ['src/lumaai/lib', 'src/luma_ai/lib'],
+    overlayLanguage: 'python',
+    // Its config also has a `node` target (lumalabs/lumaai-node), which this repository does not hold.
+    skippedTargets: ['node'],
+    releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
+    versionManifest: 'pyproject.toml',
+    expectedCustomPaths: [
+      'README.md',
+      'src/lumaai/lib/.keep',
+      'src/luma_ai/lib/.keep',
+      'src/lumaai/lib/adoption_greeting.py',
+    ],
+    unresolvedPackages: [],
+    // G0's `.python-version` (3.9.18). Without the venv the vet's pyright cannot resolve pytest,
+    // respx, nox or httpx_aiohttp, and a regeneration that adds a test opens a review whose
+    // resolution can never land (observed 2026-12-06).
+    checkerPythonMinor: '3.9',
+    isOperationDescriptionWritten: null,
+    // Observed 2026-12-06: from patch 02 the Python writer refuses the anchor operation
+    // (generations.create and generations.video.create, both POST /generations/video):
+    // "query and body parameters together" for 02 to 06, then "a header parameter" from 07, each
+    // F22 (M5). The patches are cumulative, so regenerations 2 to 10 build nothing and patch 09's
+    // conflict is never reached.
+    regenerationRefusal: {
+      fromRegeneration: 2,
+      codes: [{ code: 'Unsupported/NotYetWritten', count: 2 }],
+    },
+    conflictedRegenerations: [],
+    conflictVerdict: ConflictMeasurementVerdict.noConflicts,
+    // Observed 2026-12-06 with the checker venv: exactly check 2's 10 runtime vintage rows.
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 10 }],
+    layoutNote:
+      "constructed: G0 is stainlex's own build of the pinned spec and of the pinned config with targets.node.skip: true (F42: the workspace holds only this clone), at the manifest version 1.18.2; N0 is G0 plus the real lib/ directories (only their .keep files) and the synthetic Python overlay, then the pinned release files, tagged v1.18.2. The pinned-tree adoption reads the pinned config's own bytes",
   },
 ];
 
 /**
  * The adoption fixtures task 641 does not adopt, each with its reason and owner, so the report's table
- * covers every matrix row marked `adopt` (and lumaai).
+ * covers every matrix row marked `adopt`.
  */
 export const unadoptedFixtures: IUnadoptedFixture[] = [
-  {
-    fixtureId: 'lumaai-python-6360134a',
-    reason: `Matrix adopt: false (632 ruling: public generated/next pair UNCONFIRMED). ${previewWriterReason}`,
-    owner: writerPromotionOwner,
-  },
   {
     fixtureId: 'onebusaway-python-1.31.0',
     reason: previewWriterReason,

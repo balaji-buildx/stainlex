@@ -217,3 +217,23 @@ config bytes are identical at `5b1e6b17` (task 600's pairing) and `5834633b`; th
 spec are at one commit. The SDK repositories are Apache-2.0 (GitHub licence API), which permits pinning their files
 (hashes of them) and reading them as data; the config repositories stay licence-undeclared, which is why their bytes
 are fetch-only. The unconfirmed item in §7 about an unstated licence is unchanged.
+
+## 9. Append 2026-12-06: lumaai-python as an adoption fixture (M7, task py-adopt)
+
+**The inputs are the pinned SDK commit's.** All read from the pinned caches, no network beyond `pnpm reference:fetch`:
+
+| Evidence | Value | Equals |
+|---|---|---|
+| MD5 of the pinned spec `lumaai-api@5834633b` `openapi.yaml` | `0d7c51a7879bd64af744873592265d4b` | `openapi_spec_hash` in `.stats.yml@6360134a` |
+| MD5 of the pinned config `lumaai-api@5834633b` `openapi.stainless.yml` | `8017bd140eecc6eedb1d788d7b0edb3b` | `config_hash` in `.stats.yml@6360134a` |
+| SHA-256 of the pinned spec | `d1f79351570e22aabbc239b2ae4a855aef2695fdeae5c07275219399d28e446f` | the hash in `.stats.yml@6360134a`'s `openapi_spec_url` file name |
+| stainlex's own build of the two (`StatsFileService`) | `.stats.yml` with `configured_endpoints: 13`, the same two hashes | `.stats.yml@6360134a` line for line |
+| `stainlex adopt` of the pinned tree with the pinned config's own bytes, rungs 1 to 3 | rung 2 `pinned` (both MD5s equal, and the `openapi_spec_url` SHA-256 matches), rung 3 `passed` (13 endpoints) | — |
+
+The matrix row is set `adopt: true`. Whether lumaai's `generated` and `next` branches are public at the pin (§4) was
+**not checked**: it needs the network. So the adoption layout is constructed (ON-13 item 3), as hypeman-ts's is.
+
+**Release files re-pinned at the same commit.** `reference.json` now includes `.release-please-manifest.json` (root
+package `1.18.2`), `release-please-config.json` (`release-type: python`, `extra-files: ["src/lumaai/_version.py"]`)
+and `CHANGELOG.md` (newest entry `1.18.2 (2025-12-19)`). The re-pin listed the commit's tree afresh: the 90 earlier
+SHA-256s did not move, and 3 files were added (93 in all).

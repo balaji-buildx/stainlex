@@ -41,6 +41,12 @@ const newPythonPinNote =
   'Config pinned fetch-only (its repository declares no licence). Whether a generated/next pair is public at the pin: UNCONFIRMED, reference-sdks-v2 §4 did not check it. Adopt stays off until that check confirms a public pair; where none is public the layout is constructed.';
 
 /**
+ * Why lumaai is adopted (task py-adopt, 2026-12-06): the pinned inputs are the pinned SDK commit's.
+ */
+const lumaaiAdoptionNote =
+  "Adopt on since 2026-12-06: the pinned spec's MD5 (0d7c51a7...) and config's MD5 (8017bd14...) equal the pinned SDK's .stats.yml openapi_spec_hash and config_hash, the spec's SHA-256 equals the one in its openapi_spec_url, and stainlex's own build of the two writes the same .stats.yml hashes. Whether generated/next branches are public at the pin (reference-sdks-v2 §4) was not checked (it needs the network), so the adoption layout is constructed (ON-13 item 3), as hypeman-ts's is.";
+
+/**
  * The M7 fixture matrix: appendix §A of the M7 design as updated by task 600 (and 600b), as a typed constant.
  *
  * @remarks
@@ -242,9 +248,9 @@ export const fixtureMatrix: IParityFixture[] = [
     checks: allChecks,
     countedChecks: allChecks,
     label: null,
-    adopt: false,
+    adopt: true,
     regenerations: FixtureRegeneration.synthetic,
-    note: newPythonPinNote,
+    note: `${lumaaiAdoptionNote} Config pinned fetch-only (its repository declares no licence).`,
     source: newPythonPinSource,
   },
 ];

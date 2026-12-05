@@ -51,10 +51,7 @@ describe('the M7 fixture matrix: appendix A as updated by task 600', () => {
 
   it('runs adopt on no row whose note says UNCONFIRMED', () => {
     const unconfirmed = fixtureMatrix.filter((row) => row.note.includes('UNCONFIRMED'));
-    expect(unconfirmed.map((row) => row.id)).toEqual([
-      'honcho-python-core-9be4f056',
-      'lumaai-python-6360134a',
-    ]);
+    expect(unconfirmed.map((row) => row.id)).toEqual(['honcho-python-core-9be4f056']);
     for (const row of unconfirmed) {
       expect(row.adopt).toBe(false);
     }
