@@ -307,7 +307,7 @@ export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
  * named for the model, and marshals it as the body (H's `InstanceStandbyParams.StandbyInstanceRequest`,
  * `InstanceSnapshotScheduleUpdateParams.SetSnapshotScheduleRequest` and
  * `ResourceReclaimMemoryParams.MemoryReclaimRequest`, H:instance.go:1781-1788,
- * instancesnapshotschedule.go:83-90, resource.go:380-387@8dd4897; task 639). Exactly H's three
+ * instancesnapshotschedule.go:83-93, resource.go:380-390@8dd4897; task 639). Exactly H's three
  * bodies that are a `$ref` to a model the config declares are held whole; its bodies that are a
  * `$ref` to an undeclared schema are flattened (`InstanceNewParams` for `CreateInstanceRequest`). A
  * declares no body's schema as a model. v1 has no pin, so its bodies stay flattened.
