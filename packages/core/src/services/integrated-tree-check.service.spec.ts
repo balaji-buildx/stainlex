@@ -122,6 +122,8 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       command: 'go vet ./...',
       outputExcerpt: '',
       flaggedPaths: [],
+      errors: [],
+      unresolvedModuleErrors: [],
     });
     const [request] = children.requests;
     expect(request).toMatchObject({
@@ -198,6 +200,35 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     expect(outcome.flaggedPaths).toEqual(['src/acme/_models.py', 'src/acme/client.py']);
   });
 
+  it('reads each error without its position, and sets unresolved-module errors apart (G2)', async () => {
+    children.ending = {
+      exitCode: 1,
+      output: [
+        `src/lib/ws.ts(3,20): error TS2307: Cannot find module 'ws' or its corresponding type declarations.`,
+        '  The module was not found.',
+        'src/client.ts(9,4): error TS2724: no exported member listAccounts.',
+        'src/client.ts(40,4): error TS2724: no exported member listAccounts.',
+        `${join(treeDirectory, 'src', 'acme', 'a.py')}:4:1 - error: Import "x" could not be resolved (reportMissingImports)`,
+        'src/acme/a.py:5:1 - warning: unused (reportUnusedImport)',
+        'src/acme/b.py:9: error: Cannot find implementation or library stub for module named "y"  [import-not-found]',
+      ].join('\n'),
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(outcome.errors).toEqual([
+      'src/client.ts: error TS2724: no exported member listAccounts.',
+    ]);
+    expect(outcome.unresolvedModuleErrors).toEqual([
+      'src/acme/a.py: error: Import "x" could not be resolved (reportMissingImports)',
+      'src/acme/b.py: error: Cannot find implementation or library stub for module named "y"  [import-not-found]',
+      "src/lib/ws.ts: error TS2307: Cannot find module 'ws' or its corresponding type declarations.",
+    ]);
+  });
+
   it('reads a coloured path without its escape codes', async () => {
     const escape = String.fromCharCode(27);
     children.ending = {
@@ -238,6 +269,8 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       command: 'go vet ./...',
       outputExcerpt: 'vet: ./client.go:3:2: undefined: listAccounts',
       flaggedPaths: ['client.go'],
+      errors: ['client.go: undefined: listAccounts'],
+      unresolvedModuleErrors: [],
     });
     children.ending = { exitCode: null, timedOut: true };
     await expect(service.check(model, { target: 'go', treeDirectory })).rejects.toThrow(

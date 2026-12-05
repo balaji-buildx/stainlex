@@ -31,6 +31,9 @@ const clientPath = 'src/client.ts';
 /** A custom file that imports a package the machine may lack: flagged whenever the environment is broken. */
 const helpersPath = 'src/lib/helpers.ts';
 
+/** What a machine that lacks the `ws` package prints for a custom file that imports it (TS2307). */
+const missingModuleError = `${helpersPath}: error TS2307: Cannot find module 'ws'`;
+
 /** Git's empty tree, which every repository holds. */
 const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -46,23 +49,34 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
   /** Whether the machine lacks the SDK's dependencies, so the client fails in every tree. */
   isEnvironmentBroken = false;
 
+  /** Whether the machine lacks a package a custom file imports: an unresolved-module error. */
+  isModuleMissing = false;
+
   /** {@inheritDoc IIntegratedTreeCheck.check} */
   check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
     const { treeDirectory } = request;
     this.checkedTrees.push(treeDirectory);
     const has = (path: string): boolean => existsSync(join(treeDirectory, path));
     const client = readFileSync(join(treeDirectory, clientPath), 'utf8');
+    const missesModule = this.isModuleMissing && has(helpersPath);
     const flaggedPaths = [
+      ...(missesModule ? [helpersPath] : []),
+      ...(client.includes('BROKEN') ? [clientPath] : []),
       ...(this.isEnvironmentBroken ? [clientPath] : []),
       ...(this.isEnvironmentBroken && has(helpersPath) ? [helpersPath] : []),
       ...(has(brokenPath) ? [brokenPath] : []),
       ...(has(customPath) && !client.includes('listAccounts') ? [customPath] : []),
     ].sort();
+    const errors = flaggedPaths
+      .filter((path) => !missesModule || path !== helpersPath)
+      .map((path) => `${path}: error TS2724`);
     return Promise.resolve({
       isPassed: flaggedPaths.length === 0,
       command: 'tsc --noEmit -p tsconfig.json',
       outputExcerpt: flaggedPaths.map((path) => `${path}(1,1): error TS2724`).join('\n'),
       flaggedPaths,
+      errors: [...new Set(errors)],
+      unresolvedModuleErrors: missesModule ? [missingModuleError] : [],
     });
   }
 }
@@ -113,7 +127,12 @@ function pickVetted(): Promise<IQueuePickOutcome> {
       check,
       target: 'typescript',
       collector,
-      log: { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' },
+      log: {
+        alreadyFailingCommits: [],
+        inconclusiveCommits: [],
+        environmentErrors: new Set(),
+        command: '',
+      },
       isOpeningReview: true,
     },
   });
@@ -223,8 +242,44 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     const outcome = await pickVetted();
 
     expect(outcome).toMatchObject({ conflict: null, landed: [pick] });
-    expect(check.checkedTrees).toHaveLength(3);
+    expect(check.checkedTrees).toHaveLength(2);
     expect(listRaised()).toEqual([['Repo/MergeVetAlreadyFailing', 'warning']]);
+  });
+
+  it('fails a merge that adds an error in a generated file though its parent has unresolved-module errors (G2)', async () => {
+    commitOn('next', [[helpersPath, "import ws from 'ws';\n"]], 'custom helpers');
+    check.isModuleMissing = true;
+    const breaking = generate('listAccounts', 'BROKEN');
+
+    const outcome = await pickVetted();
+
+    expect(outcome.landed).toEqual([]);
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: breaking,
+      isMergeVetFailure: true,
+    });
+    expect(listRaised()).toEqual([
+      ['Repo/MergeVetFailed', 'warning'],
+      ['Repo/MergeVetEnvironment', 'note'],
+    ]);
+  });
+
+  it('lands a merge that only carries its parent errors, noting the unresolved modules once (G2)', async () => {
+    commitOn('next', [[helpersPath, "import ws from 'ws';\n"]], 'custom helpers');
+    check.isModuleMissing = true;
+    const first = generate('listAccounts', '"a"');
+    const second = generate('listAccounts', '"b"');
+
+    const outcome = await pickVetted();
+
+    expect(outcome).toMatchObject({ conflict: null, landed: [first, second] });
+    expect(listRaised()).toEqual([
+      ['Repo/MergeVetAlreadyFailing', 'warning'],
+      ['Repo/MergeVetEnvironment', 'note'],
+    ]);
+    const note = collector.list()[1];
+    expect(note?.message).toContain(missingModuleError);
+    expect(note?.message.split(missingModuleError)).toHaveLength(2);
   });
 
   it('lands a pick whose errors stay in generated files that fail alone too, raising Inconclusive', async () => {
@@ -237,7 +292,12 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
         check: new ScriptedGeneratorCheck(check),
         target: 'typescript',
         collector,
-        log: { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' },
+        log: {
+          alreadyFailingCommits: [],
+          inconclusiveCommits: [],
+          environmentErrors: new Set(),
+          command: '',
+        },
         isOpeningReview: true,
       },
     });
@@ -281,6 +341,7 @@ class ScriptedGeneratorCheck implements IIntegratedTreeCheck {
     const flaggedPaths = isGeneratorBroken
       ? [...new Set([...outcome.flaggedPaths, clientPath])].sort()
       : outcome.flaggedPaths;
-    return { ...outcome, isPassed: flaggedPaths.length === 0, flaggedPaths };
+    const errors = flaggedPaths.map((path) => `${path}: error TS2724`);
+    return { ...outcome, isPassed: flaggedPaths.length === 0, flaggedPaths, errors };
   }
 }

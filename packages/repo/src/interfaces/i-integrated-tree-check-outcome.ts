@@ -13,4 +13,16 @@ export interface IIntegratedTreeCheckOutcome {
    * the errors are, read from everything the check printed, not only the excerpt.
    */
   readonly flaggedPaths: readonly string[];
+  /**
+   * Each error the check printed that is not an unresolved module, as `path: message` with the
+   * position left out (a shifted line is the same error), sorted and each once. Post-merge vetting
+   * compares these between a merged tree and its parent (G2).
+   */
+  readonly errors: readonly string[];
+  /**
+   * Each unresolved-module error (a package the machine cannot resolve), in the same form: an
+   * environment fact, not a property of the code, so vetting leaves it out of the comparison and
+   * records it once per run (G2).
+   */
+  readonly unresolvedModuleErrors: readonly string[];
 }

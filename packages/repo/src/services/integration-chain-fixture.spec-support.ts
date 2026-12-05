@@ -95,6 +95,8 @@ export class PassingTreeCheck implements IIntegratedTreeCheck {
       command: 'tsc --noEmit',
       outputExcerpt: '',
       flaggedPaths: [],
+      errors: [],
+      unresolvedModuleErrors: [],
     });
   }
 }

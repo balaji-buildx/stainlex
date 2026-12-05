@@ -362,3 +362,12 @@ No status change.
 - **Still open.** The F40 action's `build` mode passes no config branch, so the action reaches no config branch yet (F40's open item stays with 569-W).
 
 No status change.
+
+**2026-12-05 (G2, controller ruling): the merge vet compares error sets, not exit codes.** Task 641 found that on a real adopted SDK (hypeman-ts) the vet's `tsc` cannot resolve `ws`, `dockerode` or `tar-stream`, so `next` already failed before every pick and every pick landed with only `Repo/MergeVetAlreadyFailing`: generated or merge-induced breakage was never vetted. The vet is stainlex's own, UNCONFIRMED against Stainless; its rules are:
+- **Error identity.** `IIntegratedTreeCheckOutcome` now carries `errors`, each positioned error line as `path: message` with the position left out (a shifted line is the same error), sorted and each once; warnings and notes are not errors.
+- **Unresolved modules are set apart.** Errors that say a package cannot be found (tsc TS2307, pyright `reportMissingImports` and `reportMissingModuleSource`, mypy `import-not-found`, `import-untyped` and `import`, go's missing-package messages) go to `unresolvedModuleErrors` instead. They are an environment fact, so they are excluded from the comparison and never silent: `Repo/MergeVetEnvironment` (Note, a new F4 row) lists them once per run.
+- **A failing parent.** When the tree the merge was made on fails too, the verdict is by error sets: an error in the merged tree that the parent does not print is merge-induced (`failed`, `Repo/MergeVetFailed`, the pick goes to review, whether the file is custom or generated); otherwise every error was there before (`alreadyFailing`) and the pick lands with `Repo/MergeVetAlreadyFailing`. The generated tree is not checked on this path.
+- **A clean or empty parent is unchanged:** rules 1, 3 and 4 above (new custom failure, generated tree passes, inconclusive), now the only path that checks the generated tree.
+- **Superseded.** Round 1's rule 2 (`alreadyFailing` whenever the parent fails) and its custom-file test by flagged path: a failing parent is now judged only by the error sets.
+- **Tested.** `merge-chain.vetting.spec.ts`: a new error in a generated file fails the vet though the parent has unresolved-module errors; a merge that only carries parent errors lands with `AlreadyFailing` and one `MergeVetEnvironment` note; the clean-parent cases are unchanged. `integrated-tree-check.service.spec.ts` pins the error reading.
+No status change.

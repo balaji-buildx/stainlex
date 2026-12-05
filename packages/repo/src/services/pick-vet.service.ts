@@ -27,18 +27,20 @@ import type { GitRepositoryService } from './git-repository.service.js';
  *
  * @remarks
  * Each tree is written outside the user's checkout and removed afterwards. Only a failing merged
- * tree costs more checks: the tree before it (the pick's first parent, or a review's base) and the
- * generated commit's own tree. Then, in order:
- * 1. a file the merged check flags that the generated tree lacks (custom code) and the tree before
- *    did not flag: the merge broke custom code (`failed`), whatever else fails;
- * 2. the tree before it already fails: the merge did not cause the failure (`alreadyFailing`), so
- *    the pick lands. An empty tree before it (it holds no SDK) is not checked, so this rule never
- *    applies to it;
- * 3. the generated tree passes: the merge broke the build (`failed`);
- * 4. otherwise the errors are confined to generated files that fail without custom code too
+ * tree costs more checks: the tree before it (the pick's first parent, or a review's base) and, when
+ * that passes or is empty, the generated commit's own tree.
+ *
+ * When the tree before it fails too (G2, controller ruling of 2026-12-05; stainlex's own rule), the
+ * error sets are compared, not the exit codes: an error the merged tree prints and the tree before
+ * does not is merge-induced (`failed`); errors in both were there before (`alreadyFailing`).
+ * Unresolved-module errors (an SDK whose dependencies the machine lacks) are left out of that
+ * comparison and raised once per run as `Repo/MergeVetEnvironment`. When the tree before it passes
+ * or is empty, in order:
+ * 1. a file the merged check flags that the generated tree lacks (custom code): the merge broke
+ *    custom code (`failed`), whatever else fails;
+ * 2. the generated tree passes: the merge broke the build (`failed`);
+ * 3. otherwise the errors are confined to generated files that fail without custom code too
  *    (`inconclusive`), and the pick lands.
- * Rule 1 before rule 2 reconciles the ruling's two clauses for a machine where every tree fails (an
- * SDK whose dependencies are not installed): a new error in custom code still goes to review.
  * A run's `alreadyFailing` and `inconclusive` picks raise one Warning of each kind, not one per pick.
  */
 export class PickVetService {
@@ -71,16 +73,42 @@ export class PickVetService {
     const parentCheck = (await this.hasBaseline(repositoryPath, parent))
       ? (await this.checkRevision(vetting, repositoryPath, parent, [])).outcome
       : null;
+    if (parentCheck !== null && !parentCheck.isPassed) {
+      return this.compareWithParent(vetting, mergedCheck, parentCheck);
+    }
     const generated = await this.checkRevision(
       vetting,
       repositoryPath,
       scope.generatedCommit,
       mergedCheck.flaggedPaths,
     );
-    const newCustomFailures = generated.absentPaths.filter(
-      (path) => !(parentCheck?.flaggedPaths ?? []).includes(path),
-    );
-    return { verdict: this.decide(parentCheck, generated, newCustomFailures), merged: mergedCheck };
+    return { verdict: this.decide(generated), merged: mergedCheck };
+  }
+
+  /**
+   * Judges a failing merged tree whose parent fails too (G2, controller ruling of 2026-12-05): by
+   * the errors only the merged tree prints. One the parent did not print is merge-induced
+   * (`failed`); the rest were there before (`alreadyFailing`). Unresolved-module errors belong to
+   * the machine, so they are left out of the comparison and recorded once in the run's log.
+   *
+   * @param vetting - the run's vetting, whose log receives the unresolved-module errors.
+   * @param merged - the merged tree's check.
+   * @param parentCheck - the check of the tree the merge was made on, which fails.
+   * @returns the verdict and the merged tree's check.
+   */
+  private compareWithParent(
+    vetting: IQueuePickVetting,
+    merged: IIntegratedTreeCheckOutcome,
+    parentCheck: IIntegratedTreeCheckOutcome,
+  ): IMergeVetJudgement {
+    for (const error of merged.unresolvedModuleErrors) {
+      vetting.log.environmentErrors.add(error);
+    }
+    const isMergeInduced = merged.errors.some((error) => !parentCheck.errors.includes(error));
+    return {
+      verdict: isMergeInduced ? MergeVetVerdict.failed : MergeVetVerdict.alreadyFailing,
+      merged,
+    };
   }
 
   /**
@@ -99,27 +127,18 @@ export class PickVetService {
   }
 
   /**
-   * Decides a failing merged tree's verdict from the other two checks.
+   * Decides a failing merged tree's verdict when the tree before it passes or is empty.
    *
-   * @param parentCheck - the check of the tree the merge was made on, or `null` when that tree is
-   *   empty, so it is not checked.
-   * @param generated - the generated tree's check, with the merged check's flagged files it lacks.
-   * @param newCustomFailures - those custom files the parent's check did not flag.
-   * @returns `failed` for a new failure in custom code, else `alreadyFailing` when the parent fails,
-   *   else `failed` when the generated tree passes, else `inconclusive`.
+   * @param generated - the generated tree's check, with the merged check's flagged files it lacks:
+   *   custom files, which the tree before cannot have flagged, as it passes or holds no SDK.
+   * @returns `failed` for a failure in custom code, else `failed` when the generated tree passes,
+   *   else `inconclusive`.
    */
-  private decide(
-    parentCheck: IIntegratedTreeCheckOutcome | null,
-    generated: IVettedTree,
-    newCustomFailures: readonly string[],
-  ): MergeVetVerdict {
-    if (newCustomFailures.length > 0) {
+  private decide(generated: IVettedTree): MergeVetVerdict {
+    if (generated.absentPaths.length > 0 || generated.outcome.isPassed) {
       return MergeVetVerdict.failed;
     }
-    if (parentCheck !== null && !parentCheck.isPassed) {
-      return MergeVetVerdict.alreadyFailing;
-    }
-    return generated.outcome.isPassed ? MergeVetVerdict.failed : MergeVetVerdict.inconclusive;
+    return MergeVetVerdict.inconclusive;
   }
 
   /**
@@ -138,7 +157,12 @@ export class PickVetService {
     collector: DiagnosticCollector,
     isOpeningReview: boolean,
   ): IQueuePickVetting {
-    const log = { alreadyFailingCommits: [], inconclusiveCommits: [], command: '' };
+    const log = {
+      alreadyFailingCommits: [],
+      inconclusiveCommits: [],
+      environmentErrors: new Set<string>(),
+      command: '',
+    };
     return { check: request.treeCheck, target: request.target, collector, log, isOpeningReview };
   }
 
@@ -253,6 +277,19 @@ export class PickVetService {
       );
     }
     log.inconclusiveCommits.splice(0);
+    if (log.environmentErrors.size > 0) {
+      vetting.collector.add(
+        this.toNote(
+          vetting,
+          'Repo/MergeVetEnvironment',
+          `The ${vetting.target} type check (${command}) cannot resolve modules on this machine, ` +
+            `so these errors were left out of vetting ${where}'s picks:\n${[...log.environmentErrors].sort().join('\n')}`,
+          `Install the SDK's dependencies where the ${vetting.target} type check runs so the next ` +
+            'build vets code that imports them.',
+        ),
+      );
+    }
+    log.environmentErrors.clear();
   }
 
   /**
@@ -352,5 +389,23 @@ export class PickVetService {
       target: vetting.target,
       fix,
     };
+  }
+
+  /**
+   * Builds vetting's environment Note: a Warning's shape at Note severity.
+   *
+   * @param vetting - the target.
+   * @param code - the code.
+   * @param message - the message.
+   * @param fix - what to do.
+   * @returns the diagnostic.
+   */
+  private toNote(
+    vetting: IQueuePickVetting,
+    code: string,
+    message: string,
+    fix: string,
+  ): IDiagnostic {
+    return { ...this.toWarning(vetting, code, message, fix), severity: DiagnosticSeverity.note };
   }
 }
