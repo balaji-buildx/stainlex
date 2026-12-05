@@ -26,7 +26,7 @@ paraphrased, and nothing from the repositories was executed. The sources were re
 **What the pins show.** Each pin's `go.mod` requires what its generated code needs, plus what its own hand-written
 code needs:
 
-| Pin | Beyond `gjson`, `sjson` and `testify` | Code that uses it |
+| Pin | Beyond `gjson`, `sjson` and `testify`, for example | Code that uses it |
 |---|---|---|
 | H | go-containerregistry v0.20.7, gorilla/websocket v1.5.3, and `replace` docker/cli v29.0.3 => v29.2.0 (go.mod:6-7, 59@8dd4897) | the hand-written `lib/` (part 18, section 4) |
 | A | the AWS SDK modules, oauth2 and the Google API client (go.mod@80df704) | its `bedrock/` and `vertex/` packages |
@@ -66,9 +66,11 @@ against, and no pin holds it. So every line the new `go.mod` lacks is carried. T
 **Effect on hypeman-go.** With H's `replace` and its indirect pins carried, Go selects docker/cli v29.2.0 and otel
 v1.38.0, the versions in H's `go.sum`, which the D106 Go seed already holds. docker/cli v29.0.3 and otel v1.36.0
 (part 18, section 4) are no longer needed, so nothing was seeded. `go vet ./...` passes offline with `GOPROXY=off`.
-Check 1 passes. Its two baseline tests that fail on Windows (`TestSanitizePath`,
-`TestCpFromInstance_AbsoluteSymlinkTarget`, which needs the symlink privilege) fail on the baseline too, so they are
-listed as `failingOnBaseline`, not as differences. Check 3 then runs, and its one row is the empty baseline recording
+Under `-mod=mod`, Go raises the new `go.mod`'s `go` line from 1.22 to 1.24.0, because the carried modules require
+it, so hypeman's tests compile at H's own Go version. Check 1 passes. Two baseline tests fail on both trees on a
+Windows host, so they are listed as `failingOnBaseline`, not as differences: `TestSanitizePath`, whose cases expect
+Unix paths (`/dest/file.txt`, lib/cp_test.go:64-77@8dd4897), and `TestCpFromInstance_AbsoluteSymlinkTarget`, which
+needs the symlink privilege. Check 3 then runs, and its one row is the empty baseline recording
 that user decision D108 gives to phase 3.
 
 ## 2. `EscapeSJSONKey` on v2
