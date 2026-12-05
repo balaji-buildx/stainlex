@@ -21,11 +21,22 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * refusals of shapes already refused elsewhere (headers, bodies, responses, pagination items), so
  * anthropic rises from 142 to 163. OneBusAway stays at 36, its two `$shared` models now described as
  * declared outside a written resource. Every Go build still refuses.
+ *
+ * Fix round 1, Go B3 (task 636, 2026-12-05): a v2 method's response that no model declares is written
+ * as its own struct, `<Service><Method>Response` (H's `HealthCheckResponse`, A's
+ * `BetaSkillNewResponse`). Anthropic's 13 `its response` refusals go (163 to 150) and hypeman's one
+ * (5 to 4); OneBusAway stays at 36 (v1). No new refusal surfaced; every Go build still refuses.
+ *
+ * Fix round 1, Go B3-v1 (task 636, 2026-12-05): v1 writes `shared/shared.go`, so OneBusAway's two
+ * `$shared` models are placed (36 to 34); v1 inline objects write, so `References`' six
+ * properties go (34 to 28); a v1 method's own response struct embedding its composed model
+ * writes, so the 28 `allOf` responses go (28 to 0). No new refusal surfaced. GO1's README
+ * pagination slot is a Warning since task 636's Python part, so OneBusAway builds and reaches checks.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 163 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 150 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,
@@ -33,7 +44,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 5 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 4 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,
@@ -41,11 +52,12 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
-    // Task 636 (Python part): the README pagination slot on an SDK with no paginated method is a
-    // Warning now, as O's README shows Stainless building that config, so it refuses no build.
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 36 }],
-    checkStatuses: [],
-    differenceCounts: [],
+    refusingCodes: [],
+    // Builds (2026-12-05). Check 1: 2 rows are the baseline's own `go vet` failure in
+    // internal/apijson/json_test.go (it fails on the baseline too) and 2 are the `RouteIDs`/`StopIDs`
+    // plural-initialism gap (next Go item). Check 2: 101 rows for the fix rounds. Tier C: no check 3.
+    checkStatuses: ['failed', 'failed', 'notRun'],
+    differenceCounts: [4, 101, 0],
     owner: null,
     ownerReason: null,
   },

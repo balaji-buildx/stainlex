@@ -79,6 +79,15 @@ export function isBarePrimitive(goType: string): boolean {
  * or a POST (UNCONFIRMED, `toParamsArgumentName`). Beside query or multipart fields, or alone on
  * another verb, no pin shows one.
  *
+ * @remarks
+ * The pins show a path field beside JSON body fields only on a POST (H:instancevolume.go:48,
+ * instancesnapshot.go:61@8dd4897), and beside header fields only on a GET or a DELETE
+ * (A:betaskillversion.go:76, 126@80df704). Two cases are UNCONFIRMED compositions of the pinned
+ * path-field rule with the verb's own body or header rule (dated 2026-12-05):
+ * - beside JSON body fields on a PUT, PATCH or DELETE;
+ * - beside header fields on a POST.
+ * No pin contradicts either.
+ *
  * @param method - a written method.
  * @param scope - its params struct's scope.
  * @returns whether its path fields are written.

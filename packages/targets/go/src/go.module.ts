@@ -68,7 +68,7 @@ export function createGoModule(
   const resourceFileServices = createResourceFileServices(shared);
   const { sharedFileService, nameCollisionService } = createSharedFileServices(
     shared,
-    resourceFileServices.goResourceFileService,
+    resourceFileServices,
   );
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
@@ -249,18 +249,19 @@ function createFileWriterServices(
  * the resource file writer the shared services do not hold.
  *
  * @param shared - the services `createGoModule` built once.
- * @param goResourceFileService - writes a model's declarations.
+ * @param resourceFileServices - the v2 and v1 resource file writers, which write a model's declarations.
  * @returns the two services.
  */
 function createSharedFileServices(
   shared: IGoSharedServices,
-  goResourceFileService: GoResourceFileService,
+  resourceFileServices: Pick<IGoWriterParts, 'goResourceFileService' | 'v1ResourceFileService'>,
 ): Pick<IGoModelShapeFinderParts, 'sharedFileService'> &
   Pick<IGoUnwritableShapeFinderParts, 'nameCollisionService'> {
   const sharedFileService = new SharedFileService(
-    goResourceFileService,
+    resourceFileServices.goResourceFileService,
     shared.goSourceService,
     shared.goTypeService,
+    resourceFileServices.v1ResourceFileService,
   );
   return {
     sharedFileService,

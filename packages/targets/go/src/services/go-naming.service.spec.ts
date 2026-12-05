@@ -50,6 +50,17 @@ describe('GoNamingService exported names (M5b task 442)', () => {
     ).toBe('IconUrl');
   });
 
+  it('GH1/GO2: splits a camelCase wire name at its humps so the initialisms apply, keeping a capital run', () => {
+    expect(goNamingService.toLocalName('volumeId', v2Context)).toBe('volumeID');
+    expect(goNamingService.toExportedName('volumeId', v2Context)).toBe('VolumeID');
+    expect(goNamingService.toExportedName('agencyId', v1Context)).toBe('AgencyID');
+    expect(goNamingService.toExportedName('fareUrl', v1Context)).toBe('FareURL');
+    expect(goNamingService.toExportedName('privateService', v1Context)).toBe('PrivateService');
+    expect(goNamingService.toLocalName('agencyID', v1Context)).toBe('agencyID');
+    expect(goNamingService.toExportedName('ETag', v2Context)).toBe('ETag');
+    expect(goNamingService.toExportedName('URLPath', v2Context)).toBe('URLPath');
+  });
+
   it('writes json as JSON on v2 and as Json on v1', () => {
     expect(goNamingService.toExportedName('partial_json', v2Context)).toBe('PartialJSON');
     expect(goNamingService.toExportedName('input_json_delta', v2Context)).toBe('InputJSONDelta');

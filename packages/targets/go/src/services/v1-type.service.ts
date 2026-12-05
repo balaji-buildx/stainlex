@@ -2,37 +2,37 @@ import {
   type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
+  type IModelTypeReference,
   type IParameterModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
   ModelWireUse,
-  PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
 import {
   listBodyFields,
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
+import {
+  hasDistinctVariants,
+  listWrittenVariants,
+} from '../constants/go-v1-union-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { V1InlineObjectService } from './v1-inline-object.service.js';
 
 /** What a response union's interface name ends with (L:card.go:971@008aeaf). */
 const responseUnionSuffix = 'Union';
 
 /** What the params form of a declared union model's interface name ends with (L:authrulev2.go:4558@008aeaf). */
 const paramUnionSuffix = 'UnionParam';
-
-/** The catalogued Note for a name Go does not allow (stainless-diagnostics, F23). */
-const nameNotAllowedCode = 'Go/NameNotAllowed';
 
 /**
  * Writes the Go types of the v1 surface, and says which it cannot write yet: one rule for the
@@ -42,7 +42,8 @@ const nameNotAllowedCode = 'Go/NameNotAllowed';
  * Sources are the v1 pins O (OneBusAway `f279718`), L (lithic-go `008aeaf`) and K (knock-go
  * `4b86a0d`); go-output-observed-v1 and v1-3.
  * - **Responses.** A primitive (with a `format` only as `goFormats` lists for v1), a declared
- *   model, a list of those (with no format on its items), an inline
+ *   model, a list of those (with no format on its items), an inline object or a list of them
+ *   (`V1InlineObjectService`, task 636 B3-v1), an inline
  *   string enum (`<Owner><Property>`, O:reportproblemwithstop.go:74@f279718) and an inline union
  *   (`<Owner><Property>Union`, L:card.go:971@008aeaf).
  * - **Params.** Every field is `param.Field[T]` (L:card.go:1197-1325@008aeaf): T is a primitive, a
@@ -60,6 +61,9 @@ const nameNotAllowedCode = 'Go/NameNotAllowed';
  *   method's params (L writes those as `…ParamsBodyUnion` structs, L:authrulev2.go:10609@008aeaf).
  */
 export class V1TypeService {
+  /** Writes a response's inline objects as structs (task 636 B3-v1), built on this service. */
+  readonly v1InlineObjectService: V1InlineObjectService;
+
   /**
    * @param goNamingService - names enum types, their constants and inline type names.
    * @param goTypeService - writes the primitives, the same on both surfaces.
@@ -67,7 +71,9 @@ export class V1TypeService {
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly goTypeService: GoTypeService,
-  ) {}
+  ) {
+    this.v1InlineObjectService = new V1InlineObjectService(this, goNamingService, goTypeService);
+  }
 
   /**
    * Writes the type of a response field.
@@ -92,6 +98,15 @@ export class V1TypeService {
       return this.isWrittenResponseUnion(type, context)
         ? `${this.toInlineTypeName(ownerName, propertyName, context)}${responseUnionSuffix}`
         : null;
+    }
+    const inline = this.v1InlineObjectService.toInlineObject(
+      type,
+      ownerName,
+      propertyName,
+      context,
+    );
+    if (inline !== null) {
+      return inline.isList ? `[]${inline.name}` : inline.name;
     }
     return this.toElementType(type, false, context);
   }
@@ -229,8 +244,10 @@ export class V1TypeService {
 
   /**
    * Writes the type a v1 method's `res` points at: a response object model (`res *Card`,
-   * L:card.go:64@008aeaf), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
-   * string (`res *string`, K:audience.go:38@4b86a0d). No pin shows another primitive, an enum or a
+   * L:card.go:64@008aeaf; a `$shared` one as `res *shared.ResponseWrapper`,
+   * O:reportproblemwithstop.go:40@f279718), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
+   * string (`res *string`, K:audience.go:38@4b86a0d), or the method's own response struct
+   * (`res *AgencyGetResponse`, `V1InlineObjectService.toMethodResponse`). No pin shows another primitive, an enum or a
    * union as a whole response, so those are refused.
    *
    * @param method - the method.
@@ -239,6 +256,10 @@ export class V1TypeService {
    *   write its response.
    */
   toMethodResultType(method: IMethodModel, context: IGoTypeContext): string | null | undefined {
+    const methodResponse = this.v1InlineObjectService.toMethodResponse(method, context);
+    if (methodResponse !== null) {
+      return methodResponse.name;
+    }
     const resultType = this.goTypeService.toMethodResultType(method);
     const { responseType } = method;
     if (resultType === null || resultType === undefined || responseType === null) {
@@ -246,43 +267,23 @@ export class V1TypeService {
     }
     const elementType =
       responseType.kind === TypeReferenceKind.array ? responseType.items : responseType;
-    const isWritten =
-      elementType.kind === TypeReferenceKind.model
-        ? this.isObjectModelType(elementType, context)
-        : resultType === 'string';
-    return isWritten ? resultType : undefined;
+    if (elementType.kind !== TypeReferenceKind.model) {
+      return resultType === 'string' ? resultType : undefined;
+    }
+    return this.toModelResultType(elementType, responseType, context);
   }
 
-  /**
-   * Finds why a string enum cannot be written: a value with no Go name a pin shows (ON-50), which
-   * `GoNamingService.toEnumConstantName` leaves to its caller. The shape is refused beside it (Go
-   * plan correction 5), as Python's `findNameNote` pairs with its refusal.
-   *
-   * @param type - the enum.
-   * @param enumName - its Go type name.
-   * @param specPointer - the JSON pointer of its spec node, or `null`.
-   * @param context - the SDK model and its naming.
-   * @returns the `Go/NameNotAllowed` finding naming the first such value, or `null`.
-   */
-  findNameNote(
-    type: IEnumTypeReference,
-    enumName: string,
-    specPointer: string | null,
+  /** A response object model's result type, qualified when shared, or `undefined` when not written. */
+  private toModelResultType(
+    elementType: IModelTypeReference,
+    responseType: TypeReference,
     context: IGoTypeContext,
-  ): ITargetWarning | null {
-    const memberWithoutName = type.members.find(
-      ({ value }) =>
-        this.goNamingService.toEnumConstantName(enumName, String(value), context.namingContext) ===
-        null,
-    );
-    return type.primitive === PrimitiveKind.string && memberWithoutName !== undefined
-      ? {
-          code: nameNotAllowedCode,
-          severity: DiagnosticSeverity.note,
-          specPointer,
-          description: `enum ${enumName}: the value '${String(memberWithoutName.value)}' has no Go name a pinned SDK shows (ON-50)`,
-        }
-      : null;
+  ): string | undefined {
+    if (!this.isObjectModelType(elementType, context)) {
+      return undefined;
+    }
+    const named = this.goTypeService.qualifyModelName(elementType.name, elementType.name, context);
+    return responseType.kind === TypeReferenceKind.array ? `[]${named}` : named;
   }
 
   /**
@@ -358,16 +359,6 @@ export class V1TypeService {
   }
 
   /**
-   * A union's variants written for Go, in spec order.
-   *
-   * @param type - the union.
-   * @returns the variants not excluded from Go.
-   */
-  listWrittenVariants(type: IUnionTypeReference): IUnionVariantModel[] {
-    return type.variants.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
-  }
-
-  /**
    * Finds the declared model a reference names.
    *
    * @param name - the model's type name.
@@ -387,7 +378,7 @@ export class V1TypeService {
    * @returns whether v1 writes it.
    */
   isWrittenResponseUnion(type: IUnionTypeReference, context: IGoTypeContext): boolean {
-    const variants = this.listWrittenVariants(type);
+    const variants = listWrittenVariants(type);
     return (
       this.isPlainUnion(type, variants) &&
       variants.some((variant) => this.isPrimitiveVariant(variant)) &&
@@ -406,7 +397,7 @@ export class V1TypeService {
    * @returns whether v1 writes it.
    */
   isWrittenParamUnion(type: IUnionTypeReference): boolean {
-    const variants = this.listWrittenVariants(type);
+    const variants = listWrittenVariants(type);
     return (
       this.isPlainUnion(type, variants) &&
       variants.every((variant) => this.isPrimitiveVariant(variant))
@@ -447,22 +438,10 @@ export class V1TypeService {
     type: IUnionTypeReference,
     variants: readonly IUnionVariantModel[],
   ): boolean {
-    const keys = variants.map(({ type: variantType }) =>
-      variantType.kind === TypeReferenceKind.model
-        ? variantType.name
-        : variantType.kind + this.toPrimitiveKey(variantType),
-    );
     return (
-      type.discriminatorProperty === null &&
-      !this.goTypeService.hasGoNamingOverride(type.namingOverrides) &&
-      variants.length >= 2 &&
-      new Set(keys).size === keys.length
+      hasDistinctVariants(type, variants) &&
+      !this.goTypeService.hasGoNamingOverride(type.namingOverrides)
     );
-  }
-
-  /** A variant type's primitive kind, or `''`, so two variants of one primitive collide. */
-  private toPrimitiveKey(type: TypeReference): string {
-    return type.kind === TypeReferenceKind.primitive ? type.primitive : '';
   }
 
   /** Whether a type is a non-nullable declared model written as a response struct. */
@@ -512,7 +491,10 @@ export class V1TypeService {
     );
   }
 
-  /** A declared model's Go type: its name, a union's `…Union`, or a params field's form of it. */
+  /**
+   * A declared model's Go type: its name, a union's `…Union`, or a params field's form of it;
+   * `shared.<Name>` for a `$shared` model outside package `shared` (O:agency.go:72@f279718).
+   */
   private toModelType(name: string, isParams: boolean, context: IGoTypeContext): string | null {
     const definition = this.findModel(name, context);
     const kind = definition === undefined ? null : this.resolveModelKind(definition, context);
@@ -523,7 +505,11 @@ export class V1TypeService {
     if (kind === null || definition?.wireUse === unusedSide) {
       return null;
     }
-    return this.toSideName(name, kind, isParams);
+    return this.goTypeService.qualifyModelName(
+      this.toSideName(name, kind, isParams),
+      name,
+      context,
+    );
   }
 
   /**

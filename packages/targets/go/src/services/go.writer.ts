@@ -27,7 +27,8 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  *   with `shared/constant/constants.go` after them, task 448), and
  *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
  *   the SDK. On v1 each resource file holds its service, its methods, then its types and params,
- *   and `shared/union.go` follows them when a union has a primitive variant. The stream runtime's
+ *   and `shared/union.go` follows them when a union has a primitive variant. `shared/shared.go`
+ *   holds the `$shared` models on both surfaces (task 636 B3-v1 for v1). The stream runtime's
  *   loops take the SDK's `on_event` handlers (task 456), and `packages/jsonl` ships only beside a
  *   JSON Lines method.
  * - Its source is gofmt-canonical as written: no formatter runs (the gofmt check in the specs
@@ -84,8 +85,8 @@ export class GoWriter implements ITargetWriter {
     const sdk = this.buildSdkContext(model, context.generatorVersion);
     const { goClientFileService, goRuntimeFilesService, sharedFileService } = this.parts;
     const isV2 = sdk.namingContext.surface === GoSurface.v2;
-    const sharedAliases = isV2 ? sharedFileService.listAliasDeclarations(sdk) : [];
-    const sharedFile = isV2 ? sharedFileService.buildFile(sdk) : null;
+    const sharedAliases = sharedFileService.listAliasDeclarations(sdk);
+    const sharedFile = sharedFileService.buildFile(sdk);
     const paginationFile = isV2
       ? this.parts.paginationFileService.buildFile(sdk)
       : this.parts.v1PaginationFileService.buildFile(sdk);

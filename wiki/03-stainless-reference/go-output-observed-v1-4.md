@@ -42,7 +42,7 @@ set aside, every response struct's groups in L and O are in wire-name order; par
 leads when a struct has both.
 
 **Still refused, UNCONFIRMED beyond the lines above.** A model of the `shared` package (`shared.CarrierParam`,
-L `card.go:1215`), since no `shared/shared.go` is written yet (*dated 2026-11-22, task 451: v2 now writes `shared/shared.go`, [part 7](go-output-observed-v1-7.md); v1 still refuses it*); the formats `date`, `uri` and `byte`; and lists of
+L `card.go:1215`), since no `shared/shared.go` is written yet (*dated 2026-11-22, task 451: v2 now writes `shared/shared.go`, [part 7](go-output-observed-v1-7.md); v1 still refuses it; dated 2026-12-05, task 636 B3-v1: v1 writes `shared/shared.go` for a shared response object, [part 15](go-output-observed-v1-15.md), but still refuses a shared params form such as `shared.CarrierParam`*); the formats `date`, `uri` and `byte`; and lists of
 formatted items (`[]string` with `format:"uuid"`). *Dated 2026-12-04, task 636:* v1 now writes `date` (and the
 numeric formats `int64`, `int32`, `double`, `float`), and maps; `uri`, `byte` and formatted list items stay refused
 ([part 11](go-output-observed-v1-11.md)).

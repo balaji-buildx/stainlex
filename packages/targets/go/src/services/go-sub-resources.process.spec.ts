@@ -520,4 +520,68 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
       'method instances.volumes.tags.delete: path parameter volume_id',
     ]);
   });
+
+  it('GH1: refuses a path field beside query fields, beside a multipart body, or alone on PUT and PATCH (v2)', async () => {
+    const pathPair = (wireName: string): string =>
+      `        - { name: id, in: path, required: true, schema: { type: string } }\n        - { name: ${wireName}, in: path, required: true, schema: { type: string } }\n`;
+    const instanceResponse =
+      "      responses:\n        '200':\n          description: The instance.\n          content:\n            application/json:\n              schema: { $ref: '#/components/schemas/Instance' }\n";
+    const refusedSpec = `openapi: 3.0.3
+info: { title: Instances API, version: 1.0.0 }
+paths:
+  /instances/{id}/volumes/{volume_id}:
+    get:
+      operationId: getVolume
+      parameters:
+${pathPair('volume_id')}        - { name: limit, in: query, schema: { type: integer } }
+${instanceResponse}    put:
+      operationId: putVolume
+      parameters:
+${pathPair('volume_id')}${instanceResponse}    patch:
+      operationId: patchVolume
+      parameters:
+${pathPair('volume_id')}${instanceResponse}  /instances/{id}/files/{file_id}:
+    post:
+      operationId: uploadFile
+      parameters:
+${pathPair('file_id')}      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+${instanceResponse}components:
+  schemas:
+    Instance:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+`;
+    const refusedConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.invalid
+resources:
+  instances:
+    models: { instance: Instance }
+    methods:
+      retrieve_volume: get /instances/{id}/volumes/{volume_id}
+      put_volume: put /instances/{id}/volumes/{volume_id}
+      patch_volume: patch /instances/{id}/volumes/{volume_id}
+      upload_file: post /instances/{id}/files/{file_id}
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go, enable_v2: true } }
+`;
+    const model = await buildModel(refusedSpec, refusedConfig);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'method instances.retrieve_volume: path parameter id, not positional, beside query fields (no pin shows one)',
+      'method instances.put_volume: path parameter id, not positional, alone on the put verb (no pin shows one)',
+      'method instances.patch_volume: path parameter id, not positional, alone on the patch verb (no pin shows one)',
+      'method instances.upload_file: path parameter id, not positional, beside a multipart body (no pin shows one)',
+    ]);
+  });
 });

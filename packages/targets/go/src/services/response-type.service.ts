@@ -11,8 +11,13 @@ import {
 } from '@stainlex/sdk-model';
 
 import { orderGoFields } from '../constants/go-field-order.constant.js';
-import { listResponseProperties } from '../constants/go-written-scope.constant.js';
+import { findMethodResponseObject } from '../constants/go-method-result.constant.js';
+import {
+  listResponseProperties,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import type { IGoMethodResponse } from '../interfaces/i-go-method-response.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoUnionField } from '../interfaces/i-go-union-field.js';
 import type { IGoUnionVariant } from '../interfaces/i-go-union-variant.js';
@@ -140,8 +145,9 @@ export class ResponseTypeService {
 
   /**
    * Writes the type a v2 method's `res` points at: a primitive, a declared object model or a list
-   * of those (`res *[]Card`, H:volume.go:54@8dd4897). No pin shows an enum or a union as a whole
-   * v2 response, so those are refused.
+   * of those (`res *[]Card`, H:volume.go:54@8dd4897), or the method's own response struct
+   * (`toMethodResponse`). No pin shows an enum or a union as a whole v2 response, so those are
+   * refused.
    *
    * @param method - the method.
    * @param context - the SDK model and its naming.
@@ -149,6 +155,16 @@ export class ResponseTypeService {
    *   write its response.
    */
   toMethodResultType(method: IMethodModel, context: IGoTypeContext): string | null | undefined {
+    return findMethodResponseObject(method) === null
+      ? this.toDeclaredResultType(method, context)
+      : this.toMethodResponse(method, context)?.name;
+  }
+
+  /** A result type other than a method's own struct: a primitive, a declared model or a list. */
+  private toDeclaredResultType(
+    method: IMethodModel,
+    context: IGoTypeContext,
+  ): string | null | undefined {
     const resultType = this.goTypeService.toMethodResultType(method);
     const { responseType } = method;
     if (resultType === null || resultType === undefined || responseType === null) {
@@ -164,6 +180,40 @@ export class ResponseTypeService {
     }
     const named = this.toModelTypeName(elementType.name, context);
     return responseType.kind === TypeReferenceKind.array ? `[]${named}` : named;
+  }
+
+  /**
+   * Writes a v2 method's own response struct, `<Prefix><Method>Response`
+   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * by the inline-object rule (`toInlineObjectType`): `HealthCheckResponse` for a `$ref` to a schema
+   * no model declares, its inline enum `HealthCheckResponseStatus` (H:health.go:36-64@8dd4897), and
+   * A's `BetaSkillNewResponse` (A:betaskill.go:117-157@80df704).
+   *
+   * @remarks
+   * Where A answers with a schema-named type (`DeletedFile`, `FileMetadata`, A:betafile.go:74,
+   * 106@80df704), A's own config declares a model for it. Nothing in the spec tells those apart from
+   * `BetaSkillNewResponse`'s schema (each is a `$ref` no model of the derived config declares), so
+   * the one rule applies to both, and the derived config's missing models show as a difference.
+   *
+   * @param method - a written method.
+   * @param context - the SDK model and its naming.
+   * @returns the struct, or `null` when the method answers with no such object or v2 does not write
+   *   it.
+   */
+  toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoMethodResponse | null {
+    const type = findMethodResponseObject(method);
+    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
+      methods.includes(method),
+    );
+    if (type === null || resource === undefined) {
+      return null;
+    }
+    const name = this.goNamingService.toMethodResponseTypeName(
+      resource.resourcePath,
+      method.name,
+      context.namingContext,
+    );
+    return this.toInlineObjectType(type, name, context) === null ? null : { name, type };
   }
 
   /**

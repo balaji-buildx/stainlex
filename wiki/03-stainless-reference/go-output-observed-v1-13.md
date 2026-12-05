@@ -61,6 +61,12 @@ config's `positional_params` lists more (`MethodParameterService.listDefaultPosi
   - A path field ahead of a required `param.Opt` field: the path-first rule composed with the required-`param.Opt`
     run; no pin shows the two together.
   - Three or more path parameters, two of them fields: the pinned two-parameter rule applied to each field.
+- **UNCONFIRMED** (compositions found in review, *dated 2026-12-05*, B3 round): the pins show a path field beside
+  JSON body fields only on a POST (H instancevolume.go:48, instancesnapshot.go:61@8dd4897), and beside header fields
+  only on a GET or a DELETE (A betaskillversion.go:76, 126@80df704). Two written cases compose the path-field rule
+  with the verb's own body or header rule, and no pin contradicts either:
+  - a path field beside JSON body fields on a PUT, PATCH or DELETE;
+  - a path field beside header fields on a POST.
 
 ## What stays refused (F23 (M5))
 - A `standalone_api` sub-resource: its types drop the ancestors' names, and no Go pin shows one.
