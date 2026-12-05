@@ -41,5 +41,5 @@ export const setupPyVersionPattern = /(version ?= ?["'])\d+\.\d+\.\d+(?:-\w+)?([
  */
 export const pythonModuleVersionPattern = /(__version__ ?= ?["'])\d+\.\d+\.\d+(?:-\w+)?(["'])/;
 
-/** A `name = "…"` line of a `pyproject.toml` table. */
-export const tomlNameLinePattern = /^\s*name\s*=\s*"(?<name>[^"]*)"/;
+/** A `name = "…"` or `name = '…'` line of a `pyproject.toml` table. */
+export const tomlNameLinePattern = /^\s*name\s*=\s*(?:"(?<name>[^"]*)"|'(?<literalName>[^']*)')/;

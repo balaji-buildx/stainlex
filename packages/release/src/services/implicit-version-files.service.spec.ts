@@ -37,14 +37,10 @@ describe('ImplicitVersionFilesService, node (strategies/node.ts@ea20bc26)', () =
       [file('package-lock.json', lock(3)), file('npm-shrinkwrap.json', lock(1))],
       '1.3.0',
     );
-    expect(JSON.parse(bumped[0]?.content ?? '')).toMatchObject({
-      version: '1.3.0',
-      packages: { '': { version: '1.3.0' } },
-    });
-    expect(JSON.parse(bumped[1]?.content ?? '')).toMatchObject({
-      version: '1.3.0',
-      packages: { '': { version: '1.2.3' } },
-    });
+    expect(bumped).toEqual([
+      file('package-lock.json', lock(3).replaceAll('1.2.3', '1.3.0')),
+      file('npm-shrinkwrap.json', lock(1).replace('"version": "1.2.3",', '"version": "1.3.0",')),
+    ]);
   });
 
   it('points samples/package.json at the package only when it depends on it', () => {
@@ -55,11 +51,10 @@ describe('ImplicitVersionFilesService, node (strategies/node.ts@ea20bc26)', () =
       [file('package.json', packageJson), samples({ '@acme/sdk': '^1.2.3' })],
       '1.3.0',
     );
-    expect(
-      JSON.parse(bumped.find((f) => f.path === 'samples/package.json')?.content ?? ''),
-    ).toEqual({
-      dependencies: { '@acme/sdk': '^1.3.0' },
-    });
+    expect(bumped).toEqual([
+      file('samples/package.json', samples({ '@acme/sdk': '^1.3.0' }).content),
+      file('package.json', packageJson.replace('1.2.3', '1.3.0')),
+    ]);
     expect(
       service
         .update('node', [file('package.json', packageJson), samples({ other: '^1.0.0' })], '1.3.0')
@@ -100,16 +95,18 @@ describe('ImplicitVersionFilesService, python (strategies/python.ts@ea20bc26)', 
       file('lib/version.py', "__version__ = '1.2.3'\n"),
     ];
     const bumped = service.update('python', files, '1.3.0');
-    expect(bumped.map((f) => f.path)).toEqual([
-      'setup.cfg',
-      'setup.py',
-      'pyproject.toml',
-      'src/acme_sdk/__init__.py',
-      'lib/version.py',
+    expect(bumped).toEqual([
+      file('setup.cfg', '[metadata]\nversion = 1.3.0\n'),
+      file('setup.py', "setup(name='acme', version='1.3.0')\n"),
+      file('pyproject.toml', pyproject('acme-sdk').replace('1.2.3', '1.3.0')),
+      file('src/acme_sdk/__init__.py', '__version__ = "1.3.0"  # x\n'),
+      file('lib/version.py', "__version__ = '1.3.0'\n"),
     ]);
-    expect(bumped.every((f) => f.content.includes('1.3.0') && !f.content.includes('1.2.3'))).toBe(
-      true,
-    );
+  });
+
+  it('reads a single-quoted project name from pyproject.toml', () => {
+    const quoted = '[project]\nname = \'acme-sdk\'\nversion = "1.2.3"\n';
+    expect(service.listCandidatePaths('python', quoted)).toContain('src/acme_sdk/__init__.py');
   });
 
   it('lists the candidate paths from the project name', () => {

@@ -143,10 +143,11 @@ export class ImplicitVersionFilesService {
     const replaceIn = (path: string, pattern: RegExp): IImplicitRewrite => ({
       path,
       rewrite: (content: string): string =>
-        content.replace(pattern, (_match, ...groups: string[]) => {
-          const [before, after] = groups;
-          return `${before}${version}${after ?? ''}`;
-        }),
+        content.replace(
+          pattern,
+          (_match: string, before: string, after: unknown) =>
+            `${before}${version}${typeof after === 'string' ? after : ''}`,
+        ),
     });
     const versionFiles = files
       .map((file) => file.path)
@@ -187,8 +188,8 @@ export class ImplicitVersionFilesService {
   private rewriteSamplesManifest(content: string, packageName: string, version: string): string {
     const root = this.json.parseObject(content, nodeSamplesManifestPath);
     const { dependencies } = root;
-    const current = isJsonObject(dependencies) ? dependencies[packageName] : undefined;
-    if (!isJsonObject(dependencies) || typeof current !== 'string' || current === '') {
+    const hasDependency = isJsonObject(dependencies) && Boolean(dependencies[packageName]);
+    if (!isJsonObject(dependencies) || !hasDependency) {
       return content;
     }
     return this.json.rewriteBody(content, {
@@ -219,7 +220,8 @@ export class ImplicitVersionFilesService {
     const table = tableEnd === -1 ? body : body.slice(0, tableEnd);
     return (
       table
-        .map((line) => tomlNameLinePattern.exec(line)?.groups?.name)
+        .map((line) => tomlNameLinePattern.exec(line)?.groups)
+        .map((groups) => groups?.name ?? groups?.literalName)
         .find((name) => name !== undefined) ?? null
     );
   }
