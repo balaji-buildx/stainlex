@@ -245,7 +245,7 @@ export class OptionTransportService implements IClientBaseSlotWriter {
 
   /** Names the local that holds a parameter, as `RequestEntryService` does: its SDK name, camelCased. */
   private toLocal(parameter: IParameterModel, context: IRequestEntryContext): string {
-    return this.typeScriptNamingService.toCamelCase(parameter.name, context.casing);
+    return this.typeScriptNamingService.toParameterName(parameter.name, context.casing);
   }
 
   /**

@@ -30,7 +30,7 @@ export class ParameterBindingService {
    * @returns the local's name.
    */
   toLocal(parameter: IParameterModel, casing: ICasingModel): string {
-    return this.typeScriptNamingService.toCamelCase(parameter.name, casing);
+    return this.typeScriptNamingService.toParameterName(parameter.name, casing);
   }
 
   /**
