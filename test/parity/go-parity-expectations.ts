@@ -1,6 +1,28 @@
 import { ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
+import { phase3Owner } from './parity-run-support.js';
+
+/** The owner of the Go writer's open rows: the Go target feature and the rounds that fix its rows. */
+const goWriterOwner = 'F23 (M5), parity fix rounds';
+
+/** Why `goWriterOwner` owns them (task 639 controller ruling, 2026-12-05). */
+const goWriterReason =
+  'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
+
+/**
+ * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
+ * writer row. Every pinned v1 runtime spells the empty interface `interface{}` in the client's request
+ * methods and `option.WithJSONSet` (O client.go:153, option/requestoption.go:171@f279718, `go 1.22`;
+ * L client.go:171, option/requestoption.go:171@008aeaf, `go 1.22`; K client.go:111,
+ * option/requestoption.go:170@4b86a0d, `go 1.21`), and every pinned v2 runtime spells it `any`
+ * (H client.go:113, option/requestoption.go:171@8dd4897, `go 1.24.0`; A client.go:101,
+ * option/requestoption.go:171@80df704, `go 1.23.0`). stainlex's common runtime keeps `any` on both
+ * surfaces, one type (`goSurfaceTemplateSlots`). The split follows the runtime generation, not the
+ * release date: O (2026-08-23) is later than H (2026-07-28).
+ */
+const runtimeSpellingReason =
+  "A measured runtime-generation difference: the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
 
 /**
  * The Go parity proof's verdicts (task 635, 2026-12-04), one per checked Go row of the fixture matrix,
@@ -74,8 +96,8 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
     checkStatuses: [],
     differenceCounts: [],
-    owner: null,
-    ownerReason: null,
+    owner: goWriterOwner,
+    ownerReason: goWriterReason,
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
@@ -83,8 +105,8 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
     differenceCounts: [8, 53, 0],
-    owner: null,
-    ownerReason: null,
+    owner: goWriterOwner,
+    ownerReason: goWriterReason,
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
@@ -94,7 +116,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     // `option.WithJSONSet`). Tier C: no check 3.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
     differenceCounts: [0, 7, 0],
-    owner: null,
-    ownerReason: null,
+    owner: phase3Owner,
+    ownerReason: runtimeSpellingReason,
   },
 ];
