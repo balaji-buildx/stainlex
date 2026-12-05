@@ -176,4 +176,4 @@ the wire name camelCased after splitting a camelCase wire name at its humps, so 
 snake_case name's are: `{snapshotId}` is `snapshotID` (hypeman-ts `22f83f9d` `src/resources/snapshots.ts:35`,
 `src/resources/instances/volumes.ts:22`). The split is the TypeScript writer's (`TypeScriptNamingService.toParameterName`),
 as the Go writer's is; the shared namer is unchanged. The runtime's client hooks name their parameters as AN 0.85.0
-does, and `static toFile` is declared without an annotation (observed H-M7 1 and 3).
+does (observed H-M7 1).

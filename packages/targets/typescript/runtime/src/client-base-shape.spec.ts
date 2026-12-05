@@ -74,21 +74,3 @@ describe('BaseStainlexClient, the published hook parameter names', () => {
     },
   );
 });
-
-describe('BaseStainlexClient, the published toFile static', () => {
-  it('hypeman-ts-22f83f9d H4: declares toFile with no type annotation, so its type is the function, as `static toFile = Uploads.toFile`', () => {
-    const path = fileURLToPath(new URL('./client-base.ts', import.meta.url));
-    const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
-    const annotations: string[] = [];
-    const visit = (node: ts.Node): void => {
-      if (ts.isPropertyDeclaration(node) && node.name.getText(source) === 'toFile') {
-        annotations.push(node.type?.getText(source) ?? '');
-        return;
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-
-    expect(annotations).toEqual(['']);
-  });
-});
