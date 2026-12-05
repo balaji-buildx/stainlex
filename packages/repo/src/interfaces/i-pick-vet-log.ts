@@ -12,6 +12,15 @@ export interface IPickVetLog {
    * (G2), each once: an environment fact, raised as one note when the queue run ends.
    */
   readonly environmentErrors: Set<string>;
-  /** The check's command, as the last unvetted pick ran it, for the Warning; empty until one ran. */
+  /**
+   * The errors a merged tree printed beyond its failing parent's that may follow from those
+   * unresolved modules (G2 round 2): a checker whose unresolved imports cascade, and the generated
+   * tree alone prints them too. Each once, raised in the same note.
+   */
+  readonly followOnErrors: Set<string>;
+  /**
+   * The check's command, as the last unvetted pick or failing parent's comparison ran it, for the
+   * Warnings and the note; empty until one ran.
+   */
   command: string;
 }

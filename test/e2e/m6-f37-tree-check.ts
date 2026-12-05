@@ -70,6 +70,7 @@ export class F37TreeCheck implements IIntegratedTreeCheck {
       unresolvedModuleErrors: [
         ...new Set(errorLines.filter((line) => line.includes(' error TS2307:'))),
       ].sort(),
+      isUnresolvedImportCascading: false,
     });
   }
 }

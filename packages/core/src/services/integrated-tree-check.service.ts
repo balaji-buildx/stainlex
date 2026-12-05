@@ -13,6 +13,7 @@ import {
   type IToolCommand,
   type ITargetWriter,
   TargetCheckStep,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import { integratedTreeCheckCommands } from '../constants/integrated-tree-check-commands.constant.js';
@@ -54,6 +55,18 @@ const unresolvedModulePattern =
   /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
 
 /**
+ * The toolchains whose checker prints follow-on errors for an unresolved import (G2 round 2):
+ * pyright and mypy in strict mode type what the import would give as unknown, so its every use can
+ * fail too (seeded pyright 1.1.399 prints `Type of "mark" is unknown` for `@pytest.mark` without
+ * pytest). tsc types an unresolved import as `any` and go vet stops at the package, so neither is
+ * listed. Stainlex's own reading, UNCONFIRMED against the checkers' documentation.
+ */
+const importCascadingToolchains: readonly ToolchainKind[] = [
+  ToolchainKind.pyright,
+  ToolchainKind.python,
+];
+
+/**
  * Type-checks a tree the merge chain made, for `build --integrate`'s post-merge vetting (F37, M6b
  * task 570-V): the repo package's `IIntegratedTreeCheck`, run through the build's check runner.
  *
@@ -63,6 +76,10 @@ const unresolvedModulePattern =
  *   by absolute path (ruling G42), so it needs no `node_modules` and no network.
  * - A target whose writer declares no lint step runs `integratedTreeCheckCommands`' first command
  *   whose toolchain resolves: pyright, else mypy, for Python; `go vet` for Go.
+ * - pyright is given `--pythonpath` with the Python toolchain's interpreter (G2 round 2, as the
+ *   parity check does), so it resolves the SDK's dependencies through the declared toolchain
+ *   (`STAINLEX_TOOLCHAIN_PYTHON`, else `PATH`), as mypy already does, and the command shows which.
+ *   With no Python toolchain it runs without one and resolves no installed package.
  * - A check that cannot run (its toolchain is missing, it cannot start, it times out) throws: no
  *   review can fix that, so the run fails before anything is pushed.
  * - The files the output names inside the tree are its flagged paths, read from everything the
@@ -138,6 +155,7 @@ export class IntegratedTreeCheckService {
         flaggedPaths: this.listFlaggedPaths(outcome.output, workingDirectory, treeDirectory),
         errors: errorLines.filter((line) => !unresolvedModulePattern.test(line)),
         unresolvedModuleErrors: errorLines.filter((line) => unresolvedModulePattern.test(line)),
+        isUnresolvedImportCascading: importCascadingToolchains.includes(command.toolchain),
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
@@ -213,18 +231,38 @@ export class IntegratedTreeCheckService {
     if (lastCommand === undefined) {
       throw new Error(`The ${writer.target} target declares no type check to vet a merge with.`);
     }
-    return commands.find((command) => this.isToolchainPresent(command)) ?? lastCommand;
+    const command = commands.find(({ toolchain }) => this.isToolchainPresent(toolchain));
+    return this.pinPythonPath(command ?? lastCommand);
   }
 
   /**
-   * Tells whether a command's toolchain is on the machine.
+   * Gives pyright the Python toolchain's interpreter, so the packages it resolves come from the
+   * declared toolchain and not from whichever `python` pyright finds itself (G2 round 2, P3).
    *
-   * @param command - the command.
-   * @returns whether its toolchain resolves.
+   * @param command - the chosen vetting command.
+   * @returns pyright with `--pythonpath <interpreter>` when the Python toolchain resolves; any other
+   *   command, or pyright on a machine without Python, unchanged.
    */
-  private isToolchainPresent(command: IToolCommand): boolean {
+  private pinPythonPath(command: IToolCommand): IToolCommand {
+    if (command.toolchain !== ToolchainKind.pyright) {
+      return command;
+    }
+    if (!this.isToolchainPresent(ToolchainKind.python)) {
+      return command;
+    }
+    const interpreter = this.toolchain.resolve(ToolchainKind.python);
+    return { ...command, args: [...command.args, '--pythonpath', interpreter] };
+  }
+
+  /**
+   * Tells whether a toolchain is on the machine.
+   *
+   * @param toolchain - the toolchain.
+   * @returns whether it resolves.
+   */
+  private isToolchainPresent(toolchain: ToolchainKind): boolean {
     try {
-      this.toolchain.resolve(command.toolchain);
+      this.toolchain.resolve(toolchain);
       return true;
     } catch (error) {
       if (error instanceof ToolchainNotFoundException) {

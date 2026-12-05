@@ -124,6 +124,7 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
         ...(missesModule ? [missingModuleError] : []),
         ...(isNewModuleMissing ? [newMissingModuleError] : []),
       ],
+      isUnresolvedImportCascading: false,
     });
   }
 }
@@ -178,6 +179,7 @@ function pickVetted(): Promise<IQueuePickOutcome> {
         alreadyFailingCommits: [],
         inconclusiveCommits: [],
         environmentErrors: new Set(),
+        followOnErrors: new Set(),
         command: '',
       },
       isOpeningReview: true,
@@ -252,6 +254,7 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(diagnostic?.message).toContain(renaming);
     expect(diagnostic?.message).toContain(`tsc --noEmit -p tsconfig.json) in ${customPath}`);
     expect(diagnostic?.message).toContain('merges cleanly');
+    expect(diagnostic?.message).toContain('which the generated code alone passes');
   });
 
   it('lands picks onto a branch that already fails, with one Warning for the whole run', async () => {
@@ -309,6 +312,10 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
       ['Repo/MergeVetFailed', 'warning'],
       ['Repo/MergeVetEnvironment', 'note'],
     ]);
+    expect(check.checkedTrees).toHaveLength(2);
+    const [failure, note] = collector.list();
+    expect(failure?.message).not.toContain('generated code alone pass');
+    expect(note?.message).toContain('type check (tsc --noEmit -p tsconfig.json)');
   });
 
   it('lands a merge that only carries its parent errors, noting the unresolved modules once (G2)', async () => {
@@ -402,6 +409,7 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
           alreadyFailingCommits: [],
           inconclusiveCommits: [],
           environmentErrors: new Set(),
+          followOnErrors: new Set(),
           command: '',
         },
         isOpeningReview: true,
@@ -411,6 +419,37 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(outcome).toMatchObject({ conflict: null, landed: [pick] });
     expect(listRaised()).toEqual([['Repo/MergeVetInconclusive', 'warning']]);
     expect(collector.list()[0]?.message).toContain(pick);
+  });
+
+  it('reviews a custom-code break the failing generated tree lacks, never saying the generated code passes (G2 round 2)', async () => {
+    const renaming = generate('listAllAccounts', '"a"');
+
+    const outcome = await service.pickQueue(repositoryPath, 'next', 'generated', {
+      onPicked: null,
+      resolution: null,
+      vetting: {
+        check: new ScriptedGeneratorCheck(check),
+        target: 'typescript',
+        collector,
+        log: {
+          alreadyFailingCommits: [],
+          inconclusiveCommits: [],
+          environmentErrors: new Set(),
+          followOnErrors: new Set(),
+          command: '',
+        },
+        isOpeningReview: true,
+      },
+    });
+
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: renaming,
+      isMergeVetFailure: true,
+    });
+    expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
+    const message = collector.list()[0]?.message ?? '';
+    expect(message).not.toContain('generated code alone pass');
+    expect(message).toContain('custom files the generated code alone lacks');
   });
 
   it('still reviews a new error in custom code when the machine fails every tree', async () => {
@@ -425,6 +464,7 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
       isMergeVetFailure: true,
     });
     expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
+    expect(collector.list()[0]?.message).not.toContain('generated code alone pass');
   });
 });
 

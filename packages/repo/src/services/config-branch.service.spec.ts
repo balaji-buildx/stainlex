@@ -66,6 +66,7 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
       flaggedPaths,
       errors: flaggedPaths.map((path) => `${path}: error TS2724`),
       unresolvedModuleErrors: [],
+      isUnresolvedImportCascading: false,
     });
   }
 }
