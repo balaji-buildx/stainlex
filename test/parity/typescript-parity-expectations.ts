@@ -34,13 +34,15 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  *
  * Fix round 2 (2026-12-05): TypeScript vendors qs (`internal/qs`) for an SDK with a non-primitive query
  * parameter (trigger UNCONFIRMED: hypeman ships it, anthropic 0.85.0 and believe `e335bef3` do not),
- * which clears all 9 of hypeman's `tests/qs/*` rows; their 116 tests pass on the pin's toolchain. With them
- * gone, the compile step reaches one error it never got to before, in a runtime file every SDK ships:
- * `src/internal/detect-platform.ts` TS2559, `typeof globalThis` against the all-optional
- * `BrowserGlobals` under the pin's `@types/node` 20, which declares no global `navigator`. Fixing it
- * changes every SDK's output, so it is left for the next round, and check 1 still fails its compile
- * step: the jest suite does not run and check 3 stays not run. When it runs, its empty-baseline
- * difference (H6: hypeman's mock tests are disabled upstream) is expected and owned by phase 3 (D108).
+ * which clears all 9 of hypeman's `tests/qs/*` rows; their 116 tests pass on the pin's toolchain. The
+ * compile step then reached `src/internal/detect-platform.ts` TS2559 (and `internal/ws/browser-socket.ts`
+ * has the same fault): `typeof globalThis` against an all-optional globals type, under the pin's
+ * `@types/node` 20, which declares no global `navigator` or `WebSocket`. Both now read the globals as
+ * AN 0.85.0 does, with module-level `declare const`, and `runtime-type-floor.spec.ts` type-checks the
+ * runtime against that `@types/node`. So hypeman's check 1 passes: its jest suite runs on the new SDK
+ * as on the baseline (377 passed, 81 skipped). Check 3 now runs and finds 1 difference: the baseline's
+ * tests send no request (H6, hypeman's mock tests are disabled upstream), which is expected and owned by
+ * phase 3 (D108). Check 2's 140 are left for the next round.
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
@@ -62,8 +64,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
-    checkStatuses: compileFailedStatuses,
-    differenceCounts: [1, 140, 0],
+    // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [0, 140, 1],
     owner: null,
     ownerReason: null,
   },

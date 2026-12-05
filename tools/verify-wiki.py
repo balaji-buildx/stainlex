@@ -1,19 +1,35 @@
 # -*- coding: utf-8 -*-
 """Verification pass for the stainlex wiki (adapted from Amethyst/tools/verify-wiki.py)."""
-import io, os, re, glob
+import io, os, re, glob, sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 WIKI = os.path.join(ROOT, "wiki")
 
 rel = lambda p: os.path.relpath(p, ROOT).replace("\\", "/")
-# Markdown under test/ documents a test fixture beside it (the parity check's derivation-log.md), not
-# a wiki page, so it is not held to the wiki's link, index and front-matter rules. Nor is markdown in an
-# SDK runtime tree (packages/targets/*/runtime/), which ships into SDKs as written (the vendored qs's
-# LICENSE.md and README.md), or in a build's dist/ copy of it.
+
+
+def is_checked_markdown(path):
+    """Whether a markdown file, as a POSIX path relative to the repository, is held to the wiki's rules.
+
+    Markdown under test/ documents a test fixture beside it (the parity check's derivation-log.md), not
+    a wiki page, so it is not held to the wiki's link, index and front-matter rules. Nor is markdown in
+    an SDK runtime tree (packages/targets/*/runtime/), which ships into SDKs as written (the vendored
+    qs's LICENSE.md and README.md), or in a build's dist/ copy of it, or in node_modules.
+    """
+    parts = path.split("/")
+    return ("node_modules" not in parts and parts[0] != "test" and "dist" not in parts
+            and not (path.startswith("packages/targets/") and "runtime" in parts))
+
+
+# `--classify` reads POSIX paths, one per line, from stdin, prints `checked` or `skipped` for each and
+# stops (tools/verify-wiki.spec.ts).
+if sys.argv[1:2] == ["--classify"]:
+    for path in sys.stdin.read().splitlines():
+        print("checked" if is_checked_markdown(path) else "skipped")
+    sys.exit(0)
+
 md = sorted(p for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)
-            if "node_modules" not in p and not rel(p).startswith("test/")
-            and "/dist/" not in rel(p)
-            and not (rel(p).startswith("packages/targets/") and "/runtime/" in rel(p)))
+            if is_checked_markdown(rel(p)))
 read = lambda p: io.open(p, encoding="utf-8").read()
 failures = 0
 

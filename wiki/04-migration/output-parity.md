@@ -300,7 +300,14 @@ recording the files as a measured departure, is a ruling, not a fix round's choi
 
 **Note, 2026-12-05 (M7 parity round 2, TypeScript).** The ruling vendors qs for an SDK with a non-primitive query
 parameter ([F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md); trigger UNCONFIRMED). The verdicts it
-gives are in `test/parity/typescript-parity-expectations.ts`.
+gives are in `test/parity/typescript-parity-expectations.ts`. With qs present, hypeman's compile step reached a
+stainlex runtime bug every SDK carried: `internal/detect-platform.ts` and `internal/ws/browser-socket.ts` read the
+browser globals through `typeof globalThis`, which fails under Node 20's `@types/node` (no global `navigator` or
+`WebSocket`), the declared Node floor (D96). Both now declare those globals at module level, as AN 0.85.0 declares
+`navigator` (`src/internal/detect-platform.ts:123`), and `test/parity/runtime-type-floor.spec.ts` type-checks the
+runtime against the pinned `@types/node` 20. AN's own `isRunningInBrowser` uses `@ts-ignore` instead, which the
+runtime's lint forbids (`ban-ts-comment`). Hypeman's check 1 now passes, and check 3 runs: its one difference (the
+baseline's tests send no request, H6) is owned by phase 3 (D108).
 
 Work through the fixes in this order, and stop at the first that works:
 

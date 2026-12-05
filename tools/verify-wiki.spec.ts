@@ -1,0 +1,56 @@
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * Asks `tools/verify-wiki.py` which markdown files it holds to the wiki's rules.
+ *
+ * @param paths POSIX paths relative to the repository
+ * @returns `checked` or `skipped` for each path, in order
+ */
+function classify(paths: readonly string[]): string[] {
+  const outcome = spawnSync(
+    'python',
+    [join(repositoryRoot, 'tools', 'verify-wiki.py'), '--classify'],
+    { encoding: 'utf8', input: paths.join('\n'), windowsHide: true },
+  );
+  expect(outcome.status).toBe(0);
+  return outcome.stdout.split(/\r?\n/).filter((line) => line !== '');
+}
+
+/** Lists the tracked markdown files outside `test/`. */
+function listTrackedMarkdown(): string[] {
+  const outcome = spawnSync('git', ['ls-files', '*.md'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  return outcome.stdout.split(/\r?\n/).filter((path) => path !== '' && !path.startsWith('test/'));
+}
+
+describe('verify-wiki: which markdown is a wiki page', () => {
+  it('skips the markdown an SDK runtime tree ships (the vendored qs licence and README) and its dist copies', () => {
+    expect(
+      classify([
+        'packages/targets/typescript/runtime/src/internal/qs/LICENSE.md',
+        'packages/targets/typescript/runtime/src/internal/qs/README.md',
+        'apps/action/dist/tree/packages/targets/typescript/runtime/src/internal/qs/README.md',
+        'node_modules/some-package/README.md',
+        'test/parity/derivation-log.md',
+      ]),
+    ).toEqual(['skipped', 'skipped', 'skipped', 'skipped', 'skipped']);
+  });
+
+  it('checks every tracked markdown file outside test/ and the runtime trees, wiki pages included', () => {
+    const tracked = listTrackedMarkdown().filter(
+      (path) => !(path.startsWith('packages/targets/') && path.split('/').includes('runtime')),
+    );
+
+    expect(tracked).toContain('wiki/README.md');
+    expect(tracked).toContain('wiki/02-spec/f19-serialisation-and-presence.md');
+    expect(classify(tracked)).toEqual(tracked.map(() => 'checked'));
+  });
+});
