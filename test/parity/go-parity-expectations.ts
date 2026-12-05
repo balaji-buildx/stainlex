@@ -55,6 +55,13 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * header, or the API key's header) is no params field, as in A, so anthropic's 33 `anthropic-version`
  * and 22 `x-api-key` refusals go, and with them the 4 `anthropic-beta` "second header" refusals
  * (150 to 91). No new refusal surfaced; anthropic still refuses, so no check runs on it.
+ *
+ * Fix round 4, Go 4b custom code (task 639, 2026-12-05): the Go route lays the baseline's `lib/` over
+ * the new SDK as the TypeScript route lays its custom code (P5), so hypeman's 10 `lib/cp_test.go`
+ * check-1 rows and its 45 `lib` surface rows go (check 2: 104 to 59). The laid `lib/` imports modules
+ * the new SDK's `go.mod` does not require (go-containerregistry, gorilla/websocket); `-mod=mod` resolves
+ * them at their own minimum versions, not at H's `go.mod` pins and `replace`, and two of those versions
+ * are not in the seeded module cache, so check 1 gains one row, "the baseline check" (20 to 11).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -70,7 +77,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [20, 104, 0],
+    differenceCounts: [11, 59, 0],
     owner: null,
     ownerReason: null,
   },

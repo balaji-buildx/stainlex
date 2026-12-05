@@ -69,13 +69,16 @@ export const customCodeDirectories: readonly string[] = ['src/lib', 'src/helpers
  *
  * @param baselineDirectory - the baseline's tree.
  * @param headDirectory - the new SDK, which gains the files.
+ * @param directories - the baseline directories that hold custom code; TypeScript's by default, a
+ *   preview target's own (`IPreviewParityTarget.customCodeDirectories`) for Python and Go.
  * @returns what was laid and what was left out.
  */
 export function overlayCustomCode(
   baselineDirectory: string,
   headDirectory: string,
+  directories: readonly string[] = customCodeDirectories,
 ): ICustomCodeOverlay {
-  const files = customCodeDirectories
+  const files = directories
     .filter((directory) => existsSync(join(baselineDirectory, directory)))
     .flatMap((directory) =>
       readdirSync(join(baselineDirectory, directory), { recursive: true, withFileTypes: true })
@@ -91,7 +94,7 @@ export function overlayCustomCode(
     mkdirSync(dirname(join(headDirectory, path)), { recursive: true });
     cpSync(join(baselineDirectory, path), join(headDirectory, path));
   }
-  return { directories: customCodeDirectories, laidFiles, collidingFiles };
+  return { directories, laidFiles, collidingFiles };
 }
 
 /** The parity runner, wired by the migrate module as the composition root wires it. */
