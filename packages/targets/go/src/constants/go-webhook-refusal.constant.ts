@@ -1,6 +1,6 @@
-import type { IResourceModel } from '@stainlex/sdk-model';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { goTarget } from './go-target.constant.js';
 import { goPhase3Owner, toGoNotYetWrittenShape } from './go-written-scope.constant.js';
 
@@ -15,11 +15,12 @@ import { goPhase3Owner, toGoNotYetWrittenShape } from './go-written-scope.consta
  * seeding run adds, so webhooks are refused on both surfaces until then. A method Go is excluded from
  * (`skip` or `only`) is not refused.
  *
- * @param resource - a top-level resource Go writes.
+ * @param resource - a resource Go writes, top-level or nested.
  * @returns the shapes: the webhook-unwrap methods first, then the WebSocket method.
  */
-export const listWebhookRefusals = (resource: IResourceModel): IUnwritableShape[] => {
-  const { name, webSocketMethod, webhookUnwrapMethods } = resource;
+export const listWebhookRefusals = (resource: IGoWrittenResource): IUnwritableShape[] => {
+  const { resourcePath, webSocketMethod, webhookUnwrapMethods } = resource;
+  const name = resourcePath.join('.');
   const toShape = (what: string, configKeyPath: string): IUnwritableShape =>
     toGoNotYetWrittenShape(`resource ${name}: ${what}`, null, configKeyPath, goPhase3Owner);
   return [
@@ -27,7 +28,7 @@ export const listWebhookRefusals = (resource: IResourceModel): IUnwritableShape[
       ? [
           toShape(
             'webhook-unwrap methods, which no pinned v2 SDK shows and whose one v1 instance needs standard-webhooks seeded (ON-50)',
-            `resources.${name}`,
+            `resources.${resourcePath.join('.subresources.')}`,
           ),
         ]
       : []),

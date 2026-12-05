@@ -67,9 +67,9 @@ describe('GoNamingService exported names (M5b task 442)', () => {
   });
 
   it('names a service, its constructor and its file with no separator', () => {
-    expect(goNamingService.toServiceName('cards', v2Context)).toBe('CardService');
-    expect(goNamingService.toServiceConstructorName('cards', v2Context)).toBe('NewCardService');
-    expect(goNamingService.toResourceFilePath('card_balances', v2Context)).toBe('cardbalance.go');
+    expect(goNamingService.toServiceName(['cards'], v2Context)).toBe('CardService');
+    expect(goNamingService.toServiceConstructorName(['cards'], v2Context)).toBe('NewCardService');
+    expect(goNamingService.toResourceFilePath(['card_balances'], v2Context)).toBe('cardbalance.go');
   });
 });
 

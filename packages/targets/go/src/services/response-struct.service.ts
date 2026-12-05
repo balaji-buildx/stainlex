@@ -72,8 +72,34 @@ export class ResponseStructService {
    * @returns the declarations.
    */
   renderModel(definition: IModelDefinition, context: IGoSdkContext): string {
-    const name = definition.name;
-    const properties = orderGoFields(listResponseProperties(definition.properties));
+    const [struct = '', ...inlineTypes] = this.renderStruct(
+      definition.name,
+      definition.description,
+      definition.properties,
+      context,
+    );
+    const toParam =
+      definition.wireUse === ModelWireUse.both ? [this.renderToParam(definition.name)] : [];
+    return [struct, ...toParam, ...inlineTypes].join('\n\n');
+  }
+
+  /**
+   * Writes a response struct: a declared model's or an inline object's (H:instance.go:786-818@8dd4897),
+   * then the inline types its fields name, in field order; a model's `ToParam` goes between them.
+   *
+   * @param name - the struct's type name.
+   * @param description - its doc, or `null`.
+   * @param declared - its properties.
+   * @param context - the SDK.
+   * @returns the struct, then each inline type.
+   */
+  private renderStruct(
+    name: string,
+    description: string | null,
+    declared: readonly IPropertyModel[],
+    context: IGoSdkContext,
+  ): string[] {
+    const properties = orderGoFields(listResponseProperties(declared));
     const metadataRows = [
       ...properties.map(({ wireName }) => [this.toFieldName(wireName, context), 'respjson.Field']),
       ['ExtraFields', 'map[string]respjson.Field'],
@@ -81,9 +107,7 @@ export class ResponseStructService {
     ];
     return [
       [
-        ...(definition.description === null
-          ? []
-          : this.goSourceService.wrapComment(definition.description, '')),
+        ...(description === null ? [] : this.goSourceService.wrapComment(description, '')),
         `type ${name} struct {`,
         ...this.goSourceService.renderStructFields(
           properties.map((property) => this.toResponseField(property, name, context)),
@@ -100,9 +124,8 @@ export class ResponseStructService {
         '\treturn apijson.UnmarshalRoot(data, r)',
         '}',
       ].join('\n'),
-      ...(definition.wireUse === ModelWireUse.both ? [this.renderToParam(name)] : []),
       ...this.listInlineTypes(properties, name, context),
-    ].join('\n\n');
+    ];
   }
 
   /**
@@ -185,16 +208,33 @@ export class ResponseStructService {
   listStructNames(definition: IModelDefinition, context: IGoTypeContext): IGoDeclaredName[] {
     const { name } = definition;
     const source = `model ${name}`;
-    const properties = listResponseProperties(definition.properties);
-    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
-    const members = [
-      ...fieldNames,
-      ...structMethodNames,
-      ...(definition.wireUse === ModelWireUse.both ? ['ToParam'] : []),
+    return [
+      ...this.listResponseStructNames(name, definition.properties, source, context),
+      ...(definition.wireUse === ModelWireUse.both
+        ? [{ scope: `type ${name}`, name: 'ToParam', source }]
+        : []),
     ];
+  }
+
+  /**
+   * The names one response struct declares, a model's or an inline object's: its type, its fields
+   * and methods, its `JSON` metadata struct's fields and its inline types (`listStructNames`).
+   */
+  private listResponseStructNames(
+    name: string,
+    allProperties: readonly IPropertyModel[],
+    source: string,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const properties = listResponseProperties(allProperties);
+    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
     return [
       { scope: goRootPackageScope, name, source },
-      ...members.map((member) => ({ scope: `type ${name}`, name: member, source })),
+      ...[...fieldNames, ...structMethodNames].map((member) => ({
+        scope: `type ${name}`,
+        name: member,
+        source,
+      })),
       ...[...fieldNames, ...metadataExtraNames].map((member) => ({
         scope: `type ${name}.JSON`,
         name: member,
@@ -204,7 +244,10 @@ export class ResponseStructService {
     ];
   }
 
-  /** The names a field's written inline enum or union declares. */
+  /**
+   * The names a field's written inline enum, union or object declares; an inline object's struct
+   * declares a model's members (B1 review, finding 1).
+   */
   private listInlineTypeNames(
     property: IPropertyModel,
     ownerName: string,
@@ -217,6 +260,9 @@ export class ResponseStructService {
     const source = `model ${ownerName} property ${wireName}`;
     if (isWritten && type.kind === TypeReferenceKind.enum) {
       return this.listEnumNames(inlineName, type, context, source);
+    }
+    if (isWritten && type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+      return this.listResponseStructNames(inlineName, type.properties, source, context);
     }
     return isWritten && type.kind === TypeReferenceKind.union
       ? this.unionService.listUnionNames(`${inlineName}Union`, type, context, source)
@@ -271,6 +317,9 @@ export class ResponseStructService {
       const inlineName = `${ownerName}${this.toFieldName(wireName, context)}`;
       if (type.kind === TypeReferenceKind.enum) {
         return [this.renderEnum(inlineName, description, type, context)];
+      }
+      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+        return this.renderStruct(inlineName, description, type.properties, context);
       }
       return type.kind === TypeReferenceKind.union
         ? [this.unionService.renderUnion(`${inlineName}Union`, type, context)]

@@ -3,7 +3,6 @@ import {
   type IClientOptionModel,
   type IModelDefinition,
   type IPropertyModel,
-  type IResourceModel,
   type ISdkModel,
   ModelWireUse,
   retryDefaults,
@@ -27,6 +26,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoBehaviourWarningParts } from '../interfaces/i-go-behaviour-warning-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoV1EnumUse } from '../interfaces/i-go-v1-enum-use.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /** The catalogued Warning a behaviour the skeleton does not write raises (F4; M4 task 326). */
 const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
@@ -85,7 +85,7 @@ export class GoBehaviourWarningService {
     const bodyUses = listWrittenResources(model.resources).flatMap((resource) =>
       listWrittenMethods(resource.methods).flatMap((method) => {
         const owner = this.parts.goNamingService.toParamsTypeName(
-          resource.name,
+          resource.resourcePath,
           method.name,
           context.namingContext,
         );
@@ -177,13 +177,13 @@ export class GoBehaviourWarningService {
   }
 
   /** A resource's deprecation, and its methods' deprecations. */
-  private listResourceWarnings(resource: IResourceModel): ITargetWarning[] {
+  private listResourceWarnings(resource: IGoWrittenResource): ITargetWarning[] {
     return [
       ...(resource.deprecation === null
         ? []
-        : [this.toWarning(`resource ${resource.name}: deprecation`, null)]),
+        : [this.toWarning(`resource ${resource.resourcePath.join('.')}: deprecation`, null)]),
       ...listWrittenMethods(resource.methods).flatMap((method) => {
-        const subject = `method ${resource.name}.${method.name}`;
+        const subject = `method ${resource.resourcePath.join('.')}.${method.name}`;
         return [...(method.deprecation === null ? [] : [`${subject}: deprecation`])].map(
           (description) => this.toWarning(description, method.specPointer),
         );
