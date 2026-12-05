@@ -21,16 +21,7 @@ var encoders sync.Map
 
 // EscapeSJSONKey escapes the characters sjson reads as path syntax, so a key
 // is set into JSON literally.
-var EscapeSJSONKey = strings.NewReplacer(
-	`\`, `\\`,
-	"|", `\|`,
-	"#", `\#`,
-	"@", `\@`,
-	"*", `\*`,
-	".", `\.`,
-	":", `\:`,
-	"?", `\?`,
-).Replace
+var EscapeSJSONKey = strings.NewReplacer("\\", "\\\\", "|", "\\|", "#", "\\#", "@", "\\@", "*", "\\*", ".", "\\.", ":", "\\:", "?", "\\?").Replace
 
 var (
 	timeType      = reflect.TypeFor[time.Time]()
