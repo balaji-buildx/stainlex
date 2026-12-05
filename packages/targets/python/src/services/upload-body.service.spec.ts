@@ -241,4 +241,17 @@ describe('UploadBodyService through the resource writer (M5a task 413)', () => {
       'a multipart field named body',
     );
   });
+
+  it('refuses a multipart file field Python renames, whose part extract_files would name by its Python key (task 520-P-init, UNCONFIRMED)', () => {
+    expect(
+      describeRefusal(uploads, 'files', 'upload', (method) => ({
+        ...method,
+        parameters: method.parameters.map((parameter): IParameterModel =>
+          parameter.name === 'file'
+            ? { ...parameter, name: 'fileData', wireName: 'fileData' }
+            : parameter,
+        ),
+      })),
+    ).toBe('a multipart file field fileData renamed in Python');
+  });
 });

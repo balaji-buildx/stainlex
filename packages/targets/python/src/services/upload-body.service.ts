@@ -1,6 +1,7 @@
 import {
   ArrayFormat,
   type IMethodModel,
+  type IParameterModel,
   ParameterLocation,
   PrimitiveKind,
   RequestEncoding,
@@ -11,6 +12,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { extractedFilesVariable } from '../constants/body-bound-names.constant.js';
+import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IBodyResponseParts } from '../interfaces/i-body-response-parts.js';
@@ -304,6 +306,24 @@ export class UploadBodyService {
       : 'files';
   }
 
+  /**
+   * The file paths of one multipart field. A file field Python casing renames (`fileData` written
+   * `file_data`, `PythonLayoutService.listWrittenParameters`) is refused: `extract_files` names each
+   * part by its Python key, before the transform would restore the wire name, and no pinned SDK
+   * shows one (task 520-P-init, UNCONFIRMED). A name `x-stainless-param` gives is written as before.
+   *
+   * @throws UnwritableSdkModelException for such a field.
+   */
+  private listFieldFilePaths(parameter: IParameterModel, scope: IPythonTypeScope): string[][] {
+    const { name, wireName } = parameter;
+    const filePaths = this.listFilePaths(parameter.type, [name], scope);
+    const isCasedByPython = name !== wireName && name === toPythonName(wireName);
+    if (filePaths.length > 0 && isCasedByPython) {
+      this.refuse(scope, `a multipart file field ${parameter.wireName} renamed in Python`);
+    }
+    return filePaths;
+  }
+
   /** Reads a multipart body: the paths of its files. */
   private readMultipartBody(
     { method, parameters, keywordArguments, arrayFormat, scope }: IUploadBodySource,
@@ -320,7 +340,7 @@ export class UploadBodyService {
     }
     const filePaths = keywordArguments.flatMap(({ name }) => {
       const parameter = parameters.find((candidate) => candidate.name === name);
-      return parameter === undefined ? [] : this.listFilePaths(parameter.type, [name], scope);
+      return parameter === undefined ? [] : this.listFieldFilePaths(parameter, scope);
     });
     if (filePaths.length === 0) {
       this.refuse(scope, 'a multipart body with no file');

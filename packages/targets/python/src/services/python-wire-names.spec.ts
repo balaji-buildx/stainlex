@@ -237,7 +237,7 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     expect(tests).toContain("Expected a non-empty value for `card_id` but received ''");
   });
 
-  it('cases a camelCase path or query parameter (task 476); still refuses a keyword, a camelCase body field, one Python name taken twice, and a cased name a request option has', () => {
+  it('cases a camelCase path, query (task 476) or body parameter (task 520-P-init, UNCONFIRMED); still refuses a keyword, one Python name taken twice, and a cased name a request option has', () => {
     const [retrieve] = skeleton.resources[0]?.methods ?? [];
     const [cardId] = retrieve?.parameters ?? [];
     if (cardId === undefined) {
@@ -291,9 +291,7 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
           ],
         }),
       ),
-    ).toEqual([
-      'method cards.retrieve: parameter cardName: a name that is no snake_case Python identifier',
-    ]);
+    ).toEqual([]);
   });
 
   it('cases a hyphenated resource name, and refuses one casing makes no identifier of (task 476)', () => {

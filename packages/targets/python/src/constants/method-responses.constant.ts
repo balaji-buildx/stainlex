@@ -6,6 +6,8 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
+import { findScalarAnnotation } from './written-primitives.constant.js';
+
 /**
  * Says whether a list response's item is one a pinned SDK shows in a response alias: a declared
  * model (`H types/workspace_search_response.py:10@9be4f05`, `List[Message]`) or a plain string
@@ -23,13 +25,15 @@ function isAliasedListItem(items: TypeReference): boolean {
 }
 
 /**
- * Says whether a response type is a map of anything: an object with no properties, no composition
- * and schema-less additional values, the one map H writes as an alias
+ * Says whether a response type is a map the writer aliases: an object with no properties, no
+ * composition and values that are schema-less, the one map H writes as an alias
  * (`H types/workspaces/peer_working_representation_response.py:8@9be4f05`, `Dict[str, object]`,
- * from `additionalProperties: true`). A map of anything else (`Dict[str, int]`, a map of models) is
- * refused (UNCONFIRMED).
+ * from `additionalProperties: true`), or a scalar (`Dict[str, int]` for the Petstore's
+ * `getInventory`): H's map alias composed with the scalar annotation (`findScalarAnnotation`), which
+ * no pinned SDK shows as a response (task 520-P-init, UNCONFIRMED). A string value with a format, a
+ * nullable value and a map of models or of anything else stay refused (UNCONFIRMED).
  */
-function isMapOfAnything(responseType: TypeReference): boolean {
+function isAliasedMap(responseType: TypeReference): boolean {
   if (responseType.kind !== TypeReferenceKind.object) {
     return false;
   }
@@ -39,15 +43,32 @@ function isMapOfAnything(responseType: TypeReference): boolean {
   return (
     responseType.properties.length === 0 &&
     !isComposed &&
-    values?.kind === TypeReferenceKind.primitive &&
+    values !== null &&
+    (isSchemaLess(values) || isPlainScalar(values))
+  );
+}
+
+/** Says whether a map's values are schema-less and not nullable, written `object`. */
+function isSchemaLess(values: TypeReference): boolean {
+  return (
+    values.kind === TypeReferenceKind.primitive &&
     values.primitive === PrimitiveKind.unknown &&
     !values.isNullable
   );
 }
 
+/** Says whether a map's values are a scalar written as itself: not nullable, a string with no format. */
+function isPlainScalar(values: TypeReference): boolean {
+  return (
+    values.kind === TypeReferenceKind.primitive &&
+    findScalarAnnotation(values) !== null &&
+    (values.primitive !== PrimitiveKind.string || values.format === null)
+  );
+}
+
 /**
  * Says whether a response type is written as a `TypeAlias` module of its own: a list whose item
- * `isAliasedListItem` admits, or a map `isMapOfAnything` admits, neither nullable. A plain string
+ * `isAliasedListItem` admits, or a map `isAliasedMap` admits, neither nullable. A plain string
  * or a schema-less response is written inline instead (`ResourceMethodPartsService`). Every other
  * type that is not a declared model stays refused: the pinned SDKs write no union, inline-object,
  * nullable or other scalar response, and their one scalar, `cast_to=str`
@@ -56,7 +77,7 @@ function isMapOfAnything(responseType: TypeReference): boolean {
 function isAliasedType(responseType: TypeReference): boolean {
   const isList =
     responseType.kind === TypeReferenceKind.array && isAliasedListItem(responseType.items);
-  return !responseType.isNullable && (isList || isMapOfAnything(responseType));
+  return !responseType.isNullable && (isList || isAliasedMap(responseType));
 }
 
 /**

@@ -313,10 +313,9 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
 
 /**
  * The writer's refusal of a parameter's name, read as its argument is written
- * (`PythonLayoutService.listWrittenParameters`): a path or query parameter already cased, so only a
- * keyword is refused; a body field as it is, which must be a snake_case identifier, since no pinned
- * Python SDK shows a camelCase body field (UNCONFIRMED, task 476). A writable name is then checked
- * for a clash (`toNameClashRefusal`): `self`.
+ * (`PythonLayoutService.listWrittenParameters`): a path, query or body parameter already cased (a
+ * body field since task 520-P-init, UNCONFIRMED), so only a keyword is refused. A writable name is
+ * then checked for a clash (`toNameClashRefusal`): `self`.
  *
  * @param parameter - the parameter, named as written.
  * @param paramsModulePath - the dotted path of the method's params module, which its body reads by
