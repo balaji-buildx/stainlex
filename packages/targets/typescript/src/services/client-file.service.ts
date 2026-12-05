@@ -10,7 +10,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
-import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
+import { toClientBaseClassName } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
@@ -83,12 +83,15 @@ export class ClientFileService implements IClientBaseSlotWriter {
   /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
   listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
     const { client } = model;
+    const pagedCode = model.paginationSchemes.length > 0 ? null : '';
     return [
       { slot: ClientBaseSlot.clientImports, code: this.renderClientImports(model) },
+      { slot: ClientBaseSlot.paginationImport, code: pagedCode },
+      { slot: ClientBaseSlot.listMethods, code: pagedCode },
       {
         slot: ClientBaseSlot.environments,
         code:
-          client.environments.length === 0
+          client.environments.length <= 1
             ? ''
             : this.renderDeclarations([
                 this.buildEnvironmentsDeclaration(client),
@@ -125,21 +128,24 @@ export class ClientFileService implements IClientBaseSlotWriter {
    * @param clientNamespace - the resource assignments and the namespace merged with the class, from
    *   `ClientNamespaceService.renderClientNamespace`, which AN places after the class
    *   (`client.ts:1079-1321`).
-   * @returns `src/client.ts`, unformatted: the client base, then the client class that extends it,
-   *   then the client namespace.
+   * @returns `src/client.ts`, unformatted: the client base, then, under `enable_treeshaking`, the client
+   *   class that extends it, then the client namespace.
    */
   buildClientFile(model: ISdkModel, clientBase: string, clientNamespace: string): IOutputFile {
-    const clientClass = this.renderDeclarations([
-      this.clientClassService.buildClientClassDeclaration(model),
-    ]);
+    // Without tree shaking the client base is the client class itself, its members filled in
+    // (`ClientBaseSlot.clientMembers`, H-M7 13).
+    const clientClass = model.client.isTreeShakable
+      ? `${this.renderDeclarations([this.clientClassService.buildClientClassDeclaration(model)])}\n\n`
+      : '';
     return {
       path: clientFilePath,
-      content: `${clientBase}\n${clientClass}\n\n${clientNamespace}\n`,
+      content: `${clientBase}\n${clientClass}${clientNamespace}\n`,
     };
   }
 
   /**
-   * Builds the entry point, which re-exports the client and its base class, `APIPromise`, the error
+   * Builds the entry point, which re-exports the client and, under `enable_treeshaking`, its base
+   * class, `APIPromise`, the error
    * classes, and `toFile` with the `Uploadable` type (F15, AN `src/index.ts`; the conformance driver
    * reads `toFile` from the module a CommonJS `import()` gives), and exports the `constants.package`
    * values (F7).
@@ -157,7 +163,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
         : []),
       this.sourceFileRendererService.buildNamedImport('./client', [
         className,
-        `${clientBaseClassPrefix}${className}`,
+        ...(model.client.isTreeShakable ? [toClientBaseClassName(model.client)] : []),
         'type ClientOptions',
       ]),
       this.sourceFileRendererService.buildNamedImport('./core/error', [
@@ -197,12 +203,11 @@ export class ClientFileService implements IClientBaseSlotWriter {
     const imports: ITypeScriptImport[] = [
       this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
       this.sourceFileRendererService.buildNamespaceImport('./internal/request-options', 'Opts'),
-      // The page classes' file re-exports the page machinery, so either namespace has `AbstractPage`
-      // for the client base's `requestAPIList`.
-      this.sourceFileRendererService.buildNamespaceImport(
-        model.paginationSchemes.length > 0 ? './pagination' : './core/pagination',
-        'Pagination',
-      ),
+      // The page classes' file re-exports the page machinery, so the namespace has `AbstractPage` for
+      // the client base's `requestAPIList`. An SDK with no pagination has neither (H-M7 11).
+      ...(model.paginationSchemes.length > 0
+        ? [this.sourceFileRendererService.buildNamespaceImport('./pagination', 'Pagination')]
+        : []),
       ...(isBase64Written
         ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
         : []),
@@ -271,7 +276,8 @@ export class ClientFileService implements IClientBaseSlotWriter {
    * task 117; the reference SDK declares it after `defaultQuery`, so its place here is UNCONFIRMED).
    * The template declares the options every client has after them.
    * With no environments there is no `environment` option, and the base URL is required at
-   * construction (ruling M2-Q13).
+   * construction (ruling M2-Q13). With one there is no `environment` option either: the base URL
+   * overrides the one environment's, as H `src/client.ts:131-134`, I and G write it (H-M7 10).
    */
   private buildClientOptionsMembers(
     client: IClientModel,
@@ -289,16 +295,23 @@ export class ClientFileService implements IClientBaseSlotWriter {
               code: 'baseURL?: string | null | undefined;',
             },
           ]
-        : [
-            {
-              docComment: `Which named environment to send requests to. The first is the default:\n${environmentList}`,
-              code: 'environment?: Environment | undefined;',
-            },
-            {
-              docComment: `A base URL to use instead of the environment's. It cannot be combined with \`environment\`.\n\n${baseUrlDefault}`,
-              code: 'baseURL?: string | null | undefined;',
-            },
-          ];
+        : client.environments.length === 1
+          ? [
+              {
+                docComment: `Override the default base URL for the API.\n\n${baseUrlDefault}`,
+                code: 'baseURL?: string | null | undefined;',
+              },
+            ]
+          : [
+              {
+                docComment: `Which named environment to send requests to. The first is the default:\n${environmentList}`,
+                code: 'environment?: Environment | undefined;',
+              },
+              {
+                docComment: `A base URL to use instead of the environment's. It cannot be combined with \`environment\`.\n\n${baseUrlDefault}`,
+                code: 'baseURL?: string | null | undefined;',
+              },
+            ];
     return [
       ...client.options.map((option) => this.buildOptionMember(option, casing)),
       ...urlMembers,

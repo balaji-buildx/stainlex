@@ -189,7 +189,7 @@ export class TypeScriptWriter implements ITargetWriter {
     const sourceFiles = await this.formatSourceFiles(model, context, [
       clientFile,
       ...generatedFiles,
-      ...resourceIndexFileService.buildRootModuleFiles(model),
+      ...resourceIndexFileService.buildRootModuleFiles(),
       ...runtimeFiles.filter((file) => !isShippedAsWritten(file)),
       ...clientCoreTestFiles,
       ...this.buildTestFiles(locations, model),
@@ -268,7 +268,10 @@ export class TypeScriptWriter implements ITargetWriter {
       model.client.className,
       hasWrittenWebSocketMethod(model),
       model.client.securitySchemes,
-      model.client.isTreeShakable,
+      {
+        isTreeShakable: model.client.isTreeShakable,
+        isPaged: model.paginationSchemes.length > 0,
+      },
     );
     const runtimeTemplates = isQueryStringLibraryShipped(model)
       ? await runtimeFilesService.addQueryStringLibrary(runtimeFiles)
@@ -286,7 +289,10 @@ export class TypeScriptWriter implements ITargetWriter {
             model.querySettings,
             clientBaseTemplateService.fillResourceTemplate(
               model.client.isTreeShakable,
-              runtimeTemplates,
+              clientBaseTemplateService.fillParseTemplate(
+                model.paginationSchemes.length > 0,
+                runtimeTemplates,
+              ),
             ),
           ),
         ),

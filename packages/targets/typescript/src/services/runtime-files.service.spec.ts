@@ -99,7 +99,7 @@ describe('RuntimeFilesService', () => {
       'src/internal/ws/socket.ts',
     ]);
     expect(files.find(({ path }) => path === 'src/core/websocket.ts')?.content).toContain(
-      'import type { BaseAcme } from',
+      'import type { Acme } from',
     );
   });
 
@@ -119,7 +119,7 @@ describe('RuntimeFilesService', () => {
     ]);
     const oauth = files.find(({ path }) => path === 'src/internal/oauth.ts');
 
-    expect(oauth?.content).toContain("import type { BaseAcme } from '../client';");
+    expect(oauth?.content).toContain("import type { Acme } from '../client';");
   });
 
   it('an SDK whose OAuth2 scheme has no tokenUrl ships no internal/oauth.ts', async () => {
@@ -135,7 +135,8 @@ describe('RuntimeFilesService', () => {
     const contentOf = (path: string): string =>
       files.find((file) => file.path === path)?.content ?? '';
 
-    expect(contentOf('src/core/resource.ts')).toContain('protected _client: BaseAcme;');
+    // Without enable_treeshaking the runtime types its client as the client class (H-M7 13).
+    expect(contentOf('src/core/resource.ts')).toContain('protected _client: Acme;');
     expect(contentOf('src/core/error.ts')).toContain('export class AcmeError extends Error');
     for (const file of files) {
       expect(file.content, file.path).not.toMatch(/StainlexClient|StainlexError/);

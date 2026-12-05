@@ -110,6 +110,11 @@ const runtimeSpellingReason =
  * `LogsStreaming` (a `string` event) and `EventsStreaming` do, so check 1 loses `LogsStreaming`
  * (2 to 1) and check 2 the four `Logs` / `Events` rows (18 to 14). Check 1's one row left is the
  * custom code's modules ("the baseline check"), so check 3 still does not run.
+ *
+ * Fix round 4b, TypeScript (task 639, 2026-12-05): the shared model keeps the name of a model named like
+ * its own resource's class (F7, H-M7 7), as hypeman-go `resource.go:349` does, so hypeman-go loses its
+ * two `Resources2` rows (check 2, 14 to 12 once merged after Go 4b, 2026-12-06). Re-recorded with the
+ * TypeScript round that moved it.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -125,7 +130,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [1, 14, 0],
+    differenceCounts: [1, 12, 0],
     owner: goWriterOwner,
     ownerReason: hypemanReason,
   },

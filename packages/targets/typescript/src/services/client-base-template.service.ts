@@ -3,6 +3,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import { ParseSlot } from '../enums/parse-slot.enum.js';
 import { QueryFormatSlot } from '../enums/query-format-slot.enum.js';
 import { RequestOptionsSlot } from '../enums/request-options-slot.enum.js';
 import { ResourceSlot } from '../enums/resource-slot.enum.js';
@@ -39,6 +40,12 @@ const requestOptionsTemplatePath = 'src/internal/request-options.ts';
 
 /** The runtime file the resource template ships as, whose `_key` is its one slot. */
 const resourceTemplatePath = 'src/core/resource.ts';
+
+/** The response-parsing template, `runtime/src/internal/parse.ts`, as the runtime files name it. */
+const parseTemplatePath = 'src/internal/parse.ts';
+
+/** `WithRequestID`'s exclusion line in an SDK with no pagination, which has no page type. */
+const unpagedExclusion = '    T extends readonly unknown[] | Response ?';
 
 /** A marker the block and value patterns did not read, and the name it gives if it gives one. */
 const leftoverMarkerPattern = /@stainlex-slot(?:-end)?(?: (\S+))?/;
@@ -81,7 +88,11 @@ export class ClientBaseTemplateService {
    */
   buildClientBase(model: ISdkModel, template: string): string {
     return this.fillTemplate(
-      this.runtimeFilesService.renamePlaceholders(template, model.client.className),
+      this.runtimeFilesService.renamePlaceholders(
+        template,
+        model.client.className,
+        model.client.isTreeShakable,
+      ),
       Object.values(ClientBaseSlot),
       this.slotWriters.flatMap((slotWriter) => slotWriter.listSlotFills(model)),
     );
@@ -182,6 +193,32 @@ export class ClientBaseTemplateService {
     return runtimeFiles.map((file) =>
       file.path === resourceTemplatePath
         ? { ...file, content: this.fillTemplate(file.content, Object.values(ResourceSlot), fills) }
+        : file,
+    );
+  }
+
+  /**
+   * Fills the response-parsing template, `internal/parse.ts`: in an SDK with a pagination scheme it is
+   * written as the template has it, and in one with none it neither imports `AbstractPage` nor names
+   * it in `WithRequestID`, because `core/pagination.ts` does not ship there (H-M7 11).
+   *
+   * @param isPaged - whether the SDK has a pagination scheme.
+   * @param runtimeFiles - the runtime files, renamed for the SDK.
+   * @returns the runtime files, the parsing template among them filled.
+   * @throws {ClientBaseSlotException} when the parsing template is not among the runtime files
+   *   (`missing`, naming `pageImport`), or its markers and its slot set differ.
+   */
+  fillParseTemplate(isPaged: boolean, runtimeFiles: readonly IOutputFile[]): IOutputFile[] {
+    if (!runtimeFiles.some(({ path }) => path === parseTemplatePath)) {
+      throw new ClientBaseSlotException(ParseSlot.pageImport, ClientBaseSlotFault.missing);
+    }
+    const fills = [
+      { slot: ParseSlot.pageImport, code: isPaged ? null : '' },
+      { slot: ParseSlot.pageExclusion, code: isPaged ? null : unpagedExclusion },
+    ];
+    return runtimeFiles.map((file) =>
+      file.path === parseTemplatePath
+        ? { ...file, content: this.fillTemplate(file.content, Object.values(ParseSlot), fills) }
         : file,
     );
   }

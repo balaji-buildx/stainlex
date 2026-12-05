@@ -107,6 +107,38 @@ describe('resource class names in the type-name scope (F7, M5c task 494)', () =>
     ]);
   });
 
+  it('hypeman-ts-22f83f9d Resources2: keeps the name of a model named like its own resource class, as H and hypeman-go do', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      specYaml,
+      buildConfig(`  accounts:
+    models: { accounts: Account }
+    methods:
+      retrieve: get /accounts/{id}
+`),
+    );
+
+    expect(listModelNames(model)).toEqual(['Accounts']);
+    expect(listCollisions(diagnostics)).toEqual([]);
+  });
+
+  it('task 639 TS round 4b fix 1: still renames a nested model named like its own sub-resource class, which no pin shows merged', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      specYaml,
+      buildConfig(`  accounts:
+    methods:
+      retrieve: get /accounts/{id}
+    subresources:
+      cards:
+        models: { cards: Card }
+        methods:
+          retrieve: get /cards/{id}
+`),
+    );
+
+    expect(listModelNames(model)).toEqual(['Cards2']);
+    expect(listCollisions(diagnostics)).toHaveLength(1);
+  });
+
   it('renames a model named like a top-level resource class from another resource, past a taken fallback', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       specYaml,
