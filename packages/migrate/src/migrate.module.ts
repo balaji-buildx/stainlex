@@ -6,6 +6,7 @@ import {
 } from '@stainlex/diagnostics';
 import {
   ExtraFilesUpdaterService,
+  ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
   ReleaseManifestService,
@@ -130,11 +131,13 @@ export function createMigrateModule(
 function createReleasePathService(exportCheckParts: IExportCheckParts): AdoptionReleasePathService {
   const json = new ReleaseJsonService();
   const yamlSourceService = new YamlSourceService();
+  const extraFilesUpdaterService = new ExtraFilesUpdaterService(json, yamlSourceService);
   return new AdoptionReleasePathService({
     gitRepositoryService: exportCheckParts.gitRepositoryService,
     releaseManifestService: new ReleaseManifestService(json),
     releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
-    extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
+    extraFilesUpdaterService,
+    implicitVersionFilesService: new ImplicitVersionFilesService(json, extraFilesUpdaterService),
     createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   });
 }

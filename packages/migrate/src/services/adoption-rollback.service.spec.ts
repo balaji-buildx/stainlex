@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
   ExtraFilesUpdaterService,
+  ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
   ReleaseManifestService,
@@ -306,6 +307,10 @@ function createWorkspaceService(
       releaseManifestService: new ReleaseManifestService(json),
       releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
       extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
+      implicitVersionFilesService: new ImplicitVersionFilesService(
+        json,
+        new ExtraFilesUpdaterService(json, yamlSourceService),
+      ),
       createCollector: (): DiagnosticCollector => new DiagnosticCollector(diagnosticCatalogue),
     }),
   });

@@ -3,7 +3,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { gitFileLimitChars } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { GitFileTooLongException } from '../exceptions/git-file-too-long.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { ICommitWindow } from '../interfaces/i-commit-window.js';
 import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
@@ -223,6 +225,37 @@ export class GitPathHistoryService {
     } finally {
       await rm(exportDirectory, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * Lists every file in a revision's tree, whatever its depth, from git's object store
+   * (`git ls-tree -r --name-only`, NUL-separated so no path is quoted).
+   *
+   * @param repositoryPath - the repository's working directory (a bare mirror's directory works).
+   * @param revision - the commit, tag or branch whose tree is read.
+   * @returns the repository-relative POSIX paths of the files, in git's order.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitFileTooLongException when the listing is longer than {@link gitFileLimitChars}
+   *   characters: it is never returned cut.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async listFilesAt(repositoryPath: string, revision: string): Promise<readonly string[]> {
+    const commit = await this.resolveCommit(repositoryPath, revision);
+    const gitArguments = ['ls-tree', '-r', '-z', '--name-only', commit];
+    const outcome = await this.commands.readFile(
+      repositoryPath,
+      gitArguments,
+      this.pinRead(repositoryPath),
+    );
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    if (outcome.isOutputCut) {
+      throw new GitFileTooLongException(
+        repositoryPath,
+        `${revision} (file list)`,
+        gitFileLimitChars,
+      );
+    }
+    return outcome.stdout.split('\0').filter((path) => path !== '');
   }
 
   /**

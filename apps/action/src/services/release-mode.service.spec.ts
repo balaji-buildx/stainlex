@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -422,5 +422,39 @@ describe('the action release mode', () => {
     expect(outcome.error).toMatchObject({ exitCode: 2 });
     expect(outcome.diagnostics.map((finding) => finding.code)).toEqual(['Action/InputNotUsed']);
     expect(fixture.listWritesSince(0)).toEqual([]);
+  });
+});
+
+describe('the action release mode for a python SDK', () => {
+  const fixture = new ReleaseModeFixture();
+
+  beforeEach(async () => {
+    fixture.releaseType = 'python';
+    await fixture.start();
+  });
+
+  afterEach(async () => {
+    await fixture.stop();
+  });
+
+  it('bumps every version.py in next, at any depth, in the release PR (597-R)', async () => {
+    fixture.pushToNext('version.py', '__version__ = "1.2.3"\n', 'chore: root version');
+    mkdirSync(join(fixture.seed, 'src', 'acme', 'internal'), { recursive: true });
+    fixture.pushToNext(
+      'src/acme/internal/version.py',
+      '__version__ = "1.2.3"  # x-release-please-version\n',
+      'chore: nested version',
+    );
+
+    const outcome = await fixture.service.run(
+      fixture.releaseInputs(),
+      fixture.withEvent(pushToNext),
+    );
+
+    expect(outcome.error).toBeNull();
+    expect(fixture.readRemote(releaseHead, 'version.py')).toBe('__version__ = "1.3.0"');
+    expect(fixture.readRemote(releaseHead, 'src/acme/internal/version.py')).toBe(
+      '__version__ = "1.3.0"  # x-release-please-version',
+    );
   });
 });

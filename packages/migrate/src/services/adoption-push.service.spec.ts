@@ -12,6 +12,7 @@ import {
 } from '@stainlex/diagnostics';
 import {
   ExtraFilesUpdaterService,
+  ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
   ReleaseManifestService,
@@ -147,6 +148,10 @@ function createWorkspaceService(): AdoptionWorkspaceService {
       releaseManifestService: new ReleaseManifestService(json),
       releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
       extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
+      implicitVersionFilesService: new ImplicitVersionFilesService(
+        json,
+        new ExtraFilesUpdaterService(json, yamlSourceService),
+      ),
       createCollector: (): DiagnosticCollector => new DiagnosticCollector(diagnosticCatalogue),
     }),
   });

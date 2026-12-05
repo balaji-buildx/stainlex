@@ -1,6 +1,7 @@
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type {
   ExtraFilesUpdaterService,
+  ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseManifestService,
 } from '@stainlex/release';
@@ -18,6 +19,8 @@ export interface IAdoptionReleasePathParts {
   releaseConfigService: ReleaseConfigService;
   /** Rewrites the version in an `extra-files` entry, as release-please does. */
   extraFilesUpdaterService: ExtraFilesUpdaterService;
+  /** Bumps the files release-please bumps for the release type with no `extra-files` entry. */
+  implicitVersionFilesService: ImplicitVersionFilesService;
   /**
    * Makes the collector the config is read into. Its `Release/UnsupportedOption` findings are
    * dropped: reporting the release state is step 7's (task 624), which reads the same file.

@@ -415,8 +415,7 @@ export class ReleasePullRequestUpdateService {
 
   /**
    * Reads the files the release type bumps with no `extra-files` entry (task 597-Q) from `next`'s
-   * tip. A python project's `version.py` files are not read: the repository package has no
-   * recursive tree listing to find them with (597-R).
+   * tip, a python project's `version.py` files among them, found in the clone's whole tree (597-R).
    */
   private async readImplicitFiles(
     repositoryPath: string,
@@ -429,6 +428,7 @@ export class ReleasePullRequestUpdateService {
     const paths = this.parts.releasePullRequestParts.implicitFiles.listCandidatePaths(
       config.releaseType,
       pyproject?.content ?? null,
+      await this.parts.gitRepositoryService.pathHistory.listFilesAt(repositoryPath, sourceCommit),
     );
     return this.readFiles(repositoryPath, sourceCommit, paths);
   }
