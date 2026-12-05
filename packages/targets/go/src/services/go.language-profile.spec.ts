@@ -4,7 +4,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { ArtefactKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { ArtefactKind, ReadmeSectionKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -36,17 +36,29 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     expect(languageProfile.isClientOptionNameFree('api_key', [])).toBe(true);
   });
 
-  it('is given only the language-independent artefacts, owned by F23 (M5)', () => {
+  it('is given the licence, the README, api.md and .stats.yml, the rest owned by F23 (M5)', () => {
     expect(languageProfile.artefactSupport).toEqual({
-      writtenArtefacts: [ArtefactKind.license, ArtefactKind.stats],
+      writtenArtefacts: [
+        ArtefactKind.license,
+        ArtefactKind.readme,
+        ArtefactKind.apiMd,
+        ArtefactKind.stats,
+      ],
       owner: 'F23 (M5)',
     });
   });
 
-  it('plans no README section and refuses every rendering member until the Go README is written', async () => {
+  it("plans H's, K's and O's README sections and refuses the members that render a call", async () => {
     const model = await buildFixtureModel(clientCoreDirectory, ['go']);
     expect(languageProfile.codeFenceLanguage).toBe('go');
-    expect(languageProfile.readmeSectionPlan).toEqual([]);
+    expect(languageProfile.hasApiMdTitle).toBe(false);
+    expect(languageProfile.readmeSectionPlan.slice(0, 5)).toEqual([
+      ReadmeSectionKind.introduction,
+      ReadmeSectionKind.attribution,
+      ReadmeSectionKind.installation,
+      ReadmeSectionKind.requirements,
+      ReadmeSectionKind.usage,
+    ]);
     expect(() => languageProfile.renderClientConstruction('client', 'Acme', [])).toThrow(
       UnwritableSdkModelException,
     );

@@ -1,0 +1,114 @@
+import { ReadmeSectionKind } from '@stainlex/writer-kit';
+
+/**
+ * The lines of the Go README sections whose text is the same on both surfaces, as the template writes
+ * them, with `{{package}}` for the root package and `{{importPath}}` for the module path. A code block
+ * that calls one of the SDK's own methods is left out: the template picks the method for its example
+ * by a rule no pin states (UNCONFIRMED), so a call would be invented. The prose that introduces it
+ * stays, as O's Pagination keeps its prose where it has no paged method (`O README.md:158-165@f279718`).
+ * The feedback paragraph of `versioning` is the writer's (`GoReadmeService`), because it names the
+ * repository.
+ */
+export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly string[]>>> = {
+  /** K README.md:168-200@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.pagination]: [
+    '### Pagination',
+    '',
+    'This library provides some conveniences for working with paginated list endpoints.',
+    '',
+    'You can use `.ListAutoPaging()` methods to iterate through items across all pages:',
+    '',
+    'Or you can use simple `.List()` methods to fetch a single page and receive a standard response object',
+    'with additional helper methods like `.GetNextPage()`, e.g.:',
+  ],
+  /** K README.md:202-224@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.errors]: [
+    '### Errors',
+    '',
+    'When the API returns a non-success status code, we return an error with type',
+    '`*{{package}}.Error`. This contains the `StatusCode`, `*http.Request`, and',
+    '`*http.Response` values of the request, as well as the JSON of the error body',
+    '(much like other response objects in the SDK).',
+    '',
+    'To handle errors, we recommend that you use the `errors.As` pattern:',
+    '',
+    'When other errors occur, they are returned unwrapped; for example,',
+    'if HTTP transport fails, you might receive `*url.Error` wrapping `*net.OpError`.',
+  ],
+  /** K README.md:226-243@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.timeouts]: [
+    '### Timeouts',
+    '',
+    'Requests do not time out by default; use context to configure a timeout for a request lifecycle.',
+    '',
+    'Note that if a request is [retried](#retries), the context timeout does not start over.',
+    'To set a per-retry timeout, use `option.WithRequestTimeout()`.',
+  ],
+  /** K README.md:258-278@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.retries]: [
+    '### Retries',
+    '',
+    'Certain errors will be automatically retried 2 times by default, with a short exponential backoff.',
+    'We retry by default all connection errors, 408 Request Timeout, 409 Conflict, 429 Rate Limit,',
+    'and >=500 Internal errors.',
+    '',
+    'You can use the `WithMaxRetries` option to configure or disable this:',
+  ],
+  /** K README.md:280-300@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.rawResponses]: [
+    '### Accessing raw response data (e.g. response headers)',
+    '',
+    'You can access the raw HTTP response data by using the `option.WithResponseInto()` request option. This is useful when',
+    'you need to examine response headers, status codes, or other details.',
+  ],
+  /** K README.md:351-386@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.middleware]: [
+    '### Middleware',
+    '',
+    'We provide `option.WithMiddleware` which applies the given',
+    'middleware to requests.',
+    '',
+    '```go',
+    'func Logger(req *http.Request, next option.MiddlewareNext) (res *http.Response, err error) {',
+    '\t// Before the request',
+    '\tstart := time.Now()',
+    '\tLogReq(req)',
+    '',
+    '\t// Forward the request to the next handler',
+    '\tres, err = next(req)',
+    '',
+    '\t// Handle stuff after the request',
+    '\tend := time.Now()',
+    '\tLogRes(res, err, start - end)',
+    '',
+    '    return res, err',
+    '}',
+    '',
+    'client := {{package}}.NewClient(',
+    '\toption.WithMiddleware(Logger),',
+    ')',
+    '```',
+    '',
+    'When multiple middlewares are provided as variadic arguments, the middlewares',
+    'are applied left to right. If `option.WithMiddleware` is given',
+    'multiple times, for example first in the client then the method, the',
+    'middleware in the client will run first and the middleware given in the method',
+    'will run next.',
+    '',
+    'You may also replace the default `http.Client` with',
+    '`option.WithHTTPClient(client)`. Only one http client is',
+    'accepted (this overwrites any previous client) and receives requests after any',
+    'middleware has been applied.',
+  ],
+  /** K README.md:388-397@4b86a0d, O README.md@f279718, calls left out */
+  [ReadmeSectionKind.versioning]: [
+    '## Semantic versioning',
+    '',
+    'This package generally follows [SemVer](https://semver.org/spec/v2.0.0.html) conventions, though certain backwards-incompatible changes may be released as minor versions:',
+    '',
+    '1. Changes to library internals which are technically public but not intended or documented for external use. _(Please open a GitHub issue to let us know if you are relying on such internals.)_',
+    '2. Changes that we do not expect to impact the vast majority of users in practice.',
+    '',
+    'We take backwards-compatibility seriously and work hard to ensure you can rely on a smooth upgrade experience.',
+  ],
+};

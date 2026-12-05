@@ -206,6 +206,18 @@ export interface ILanguageProfile {
    */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[];
   /**
+   * Writes a README section whose text the target owns, for a target whose section text depends on
+   * what only its writer resolves (its module, its surface). A target that leaves it out has its
+   * sections written by the artefacts package's own services, and their calls rendered through the
+   * members below.
+   *
+   * @param kind - a kind of the profile's `readmeSectionPlan`.
+   * @param model - the SDK model.
+   * @returns the section, or `null` for one the SDK, or the surface the SDK is written as, has no
+   *   feature for.
+   */
+  renderReadmeSection?(kind: ReadmeSectionKind, model: ISdkModel): string | null;
+  /**
    * Names the base class a resource has when the target writes tree-shakable clients, so the README
    * can import it. Left out by a target that has none (F21, M5c task 507).
    *
@@ -213,6 +225,11 @@ export interface ILanguageProfile {
    * @returns the base class's name.
    */
   toBaseClassName?(className: string): string;
+  /**
+   * The label above each group's types in `api.md`, e.g. `Types:`; `null` for a target whose
+   * `renderApiMdTypes` lines carry their own labels (Go writes `Params Types:` and `Response Types:`).
+   */
+  readonly apiMdTypesLabel: string | null;
   /** Whether `api.md` starts with a `# <Client>` title line; a target whose `api.md` starts at its first group has none (F34). */
   readonly hasApiMdTitle: boolean;
   /**

@@ -20,6 +20,18 @@ export enum ReadmeSectionKind {
   streaming = 'streaming',
   /** Writing parameters that are objects or arrays, present when a README example sets one. */
   nestedParams = 'nestedParams',
+  /** How a request field is set, to send a zero value, `null` or a nonconforming value apart from an omitted one. */
+  requestFields = 'requestFields',
+  /** Writing a request field that is a union, for a target whose request unions have a form of their own. */
+  requestUnions = 'requestUnions',
+  /** Reading a response object's fields, and telling a `null` or missing one from a set one. */
+  responseObjects = 'responseObjects',
+  /** Reading a response field that is a union, for a target whose response unions have a form of their own. */
+  responseUnions = 'responseUnions',
+  /** The functional options a client or a request takes, for a target that has them. */
+  requestOptions = 'requestOptions',
+  /** Wrapping every request in a middleware, for a target that has them. */
+  middleware = 'middleware',
   /** Passing a file to a method that takes one, present when a method uploads files. */
   fileUploads = 'fileUploads',
   /** The error classes and the status-to-class table. */

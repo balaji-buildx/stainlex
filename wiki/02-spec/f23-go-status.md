@@ -224,3 +224,17 @@ Go writes streaming on v2 and refuses it on v1.
   test `f23-acceptance-1 (matrix)` runs it in its own Vitest process.
 - **Design decision 7's fallback was not needed.** The v2 default `go` directive stays `1.22`: v2 builds on 1.22.12.
 
+
+## Update, 2026-12-05: the README and `api.md` (M5b task 467)
+
+The Go profile writes the README and `api.md` (`artefactSupport` now lists both), from the template in
+[Go output observed, part 19](../03-stainless-reference/go-output-observed-v1-19.md).
+- **README.** `GoReadmeService` writes the sections through the new optional `ILanguageProfile.renderReadmeSection`,
+  so the artefacts package holds no Go text and the SDK's README examples are not rendered as calls (Go renders no
+  params literal through the port). The plan is static, in H's, K's and O's order; the v2-only `requestUnions` and
+  `responseUnions` return `null` on v1. Seven `ReadmeSectionKind` members were added.
+- **`api.md`.** `GoApiMdService` writes `Params Types:` and `Response Types:` itself (`apiMdTypesLabel` is `null` for
+  Go) and the method lines, from the writer's own naming and result services. `hasApiMdTitle` is `false`, as in all
+  four pins. `GoServiceRenderer.toMethodArguments` is public so the line declares the arguments the method does.
+- **Not written (UNCONFIRMED).** Code blocks that call an SDK method, the Usage program, the version pin, the
+  Contributing and Development sections, the `$shared` api.md group, and a stream-only method's entry.
