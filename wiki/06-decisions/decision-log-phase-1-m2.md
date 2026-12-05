@@ -209,7 +209,7 @@ Decided by the user on 2026-11-06, as recommended. Each is a row of the
 - **M2-Q37**: `nullable: false` means required; `isRequired = nullable !== true` is kept, with a recorded
   ruling.
 - **M2-Q38**: the runtime's own query encoder takes `{arrayFormat, nestedFormat}`; `qs` is not vendored (the
-  departure from O7's `internal/qs/` is UNCONFIRMED surface).
+  departure from O7's `internal/qs/` is UNCONFIRMED surface). **Superseded in part, 2026-12-05:** an SDK with a non-primitive query parameter vendors qs ([F19](../02-spec/f19-serialisation-and-presence.md)).
 - **M2-Q39**: a paginated method with an unwrapped response stays refused (T43-a).
 - **M2-Q40**: `readOnly`/`writeOnly` in shared declared models give one type with the property written
   optional; revisited with D76 in M2c.

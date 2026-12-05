@@ -68,6 +68,11 @@ neoqs as `internal/qs` (`src/internal/qs/README.md`), which AN does not; M2-Q38 
 what makes Stainless vendor it is UNCONFIRMED (hypeman has deepObject query parameters, AN and believe have
 only primitive ones).
 
+**Note, 2026-12-05 (M7 parity round 2).** qs is now followed for an SDK with a non-primitive query parameter, on
+the trigger above (still UNCONFIRMED): hypeman-ts `22f83f9d` `src/internal/qs/` and `src/internal/utils/query.ts`
+(`qs.stringify(query, { arrayFormat: 'comma' })`); believe-typescript `e335bef3` `src/internal/utils/query.ts` (a
+primitive-only encoder, no qs). See [F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md).
+
 ## Related
 
 - [TypeScript output observed](typescript-output-observed.md): AN-M2c rows 1 to 10 and every earlier row.

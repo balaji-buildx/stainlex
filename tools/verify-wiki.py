@@ -7,9 +7,13 @@ WIKI = os.path.join(ROOT, "wiki")
 
 rel = lambda p: os.path.relpath(p, ROOT).replace("\\", "/")
 # Markdown under test/ documents a test fixture beside it (the parity check's derivation-log.md), not
-# a wiki page, so it is not held to the wiki's link, index and front-matter rules.
+# a wiki page, so it is not held to the wiki's link, index and front-matter rules. Nor is markdown in an
+# SDK runtime tree (packages/targets/*/runtime/), which ships into SDKs as written (the vendored qs's
+# LICENSE.md and README.md), or in a build's dist/ copy of it.
 md = sorted(p for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)
-            if "node_modules" not in p and not rel(p).startswith("test/"))
+            if "node_modules" not in p and not rel(p).startswith("test/")
+            and "/dist/" not in rel(p)
+            and not (rel(p).startswith("packages/targets/") and "/runtime/" in rel(p)))
 read = lambda p: io.open(p, encoding="utf-8").read()
 failures = 0
 

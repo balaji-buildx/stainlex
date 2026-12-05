@@ -31,6 +31,16 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * 8. Hypeman's 9 left are all `tests/qs/*`: the vendored `internal/qs` that M2-Q38 chose not to write,
  * which needs a ruling. Hypeman's check 2 drops by 4: a `required: true` body keeps the params
  * argument required (instances.start and .update).
+ *
+ * Fix round 2 (2026-12-05): TypeScript vendors qs (`internal/qs`) for an SDK with a non-primitive query
+ * parameter (trigger UNCONFIRMED: hypeman ships it, anthropic 0.85.0 and believe `e335bef3` do not),
+ * which clears all 9 of hypeman's `tests/qs/*` rows; their 116 tests pass on the pin's toolchain. With them
+ * gone, the compile step reaches one error it never got to before, in a runtime file every SDK ships:
+ * `src/internal/detect-platform.ts` TS2559, `typeof globalThis` against the all-optional
+ * `BrowserGlobals` under the pin's `@types/node` 20, which declares no global `navigator`. Fixing it
+ * changes every SDK's output, so it is left for the next round, and check 1 still fails its compile
+ * step: the jest suite does not run and check 3 stays not run. When it runs, its empty-baseline
+ * difference (H6: hypeman's mock tests are disabled upstream) is expected and owned by phase 3 (D108).
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
@@ -53,7 +63,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [9, 140, 0],
+    differenceCounts: [1, 140, 0],
     owner: null,
     ownerReason: null,
   },

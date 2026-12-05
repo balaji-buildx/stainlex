@@ -298,6 +298,10 @@ The runtime now follows them. The only TypeScript runtime row left is hypeman's 
 differences): the vendored neoqs that M2-Q38 chose not to write. Reversing that decision, or keeping it and
 recording the files as a measured departure, is a ruling, not a fix round's choice.
 
+**Note, 2026-12-05 (M7 parity round 2, TypeScript).** The ruling vendors qs for an SDK with a non-primitive query
+parameter ([F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md); trigger UNCONFIRMED). The verdicts it
+gives are in `test/parity/typescript-parity-expectations.ts`.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait
