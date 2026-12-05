@@ -56,6 +56,8 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'diff'
   | 'migrate'
   | 'adopt'
+  | 'resumeAdoption'
+  | 'rollBackAdoption'
   | 'releaseStatus'
   | 'preview'
   | 'watchPreview'
@@ -70,6 +72,8 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   diff: failUncalled,
   migrate: failUncalled,
   adopt: failUncalled,
+  resumeAdoption: failUncalled,
+  rollBackAdoption: failUncalled,
   releaseStatus: failUncalled,
   preview: failUncalled,
   watchPreview: failUncalled,

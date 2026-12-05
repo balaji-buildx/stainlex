@@ -48,6 +48,7 @@ describe("ParityRunnerService, Python check 1's compile step (M7 parity round 2)
       specPath: 'scripted.yml',
       idempotencyHeader: null,
       writerCheck: null,
+      testToolchain: null,
     };
   });
 

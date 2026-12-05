@@ -2,7 +2,6 @@ import {
   type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
-  type IResourceModel,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -10,6 +9,7 @@ import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-
 
 import { goTarget } from '../constants/go-target.constant.js';
 import {
+  isDeclaredInResource,
   listBodyFields,
   listRequestProperties,
   listResponseProperties,
@@ -22,9 +22,10 @@ import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /**
- * Writes the v1 surface's resource files: one `<prefix>.go` per written top-level resource with its
+ * Writes the v1 surface's resource files: one `<prefix>.go` per written resource, sub-resources included, with its
  * service and methods, its declared models and its methods' params, and `shared/union.go`.
  *
  * @remarks
@@ -63,7 +64,7 @@ export class V1ResourceFileService {
 
   /** One resource's file: its service section, then its types. */
   private buildFile(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     unions: readonly IGoV1Union[],
     context: IGoSdkContext,
   ): IOutputFile {
@@ -77,7 +78,7 @@ export class V1ResourceFileService {
       ...models.map((definition) => this.renderModel(definition, unions, context)),
       ...paramsMethods.map((method) => {
         const typeName = this.parts.goNamingService.toParamsTypeName(
-          resource.name,
+          resource.resourcePath,
           method.name,
           context.namingContext,
         );
@@ -108,7 +109,10 @@ export class V1ResourceFileService {
       ]),
     ]);
     return {
-      path: this.parts.goNamingService.toResourceFilePath(resource.name, context.namingContext),
+      path: this.parts.goNamingService.toResourceFilePath(
+        resource.resourcePath,
+        context.namingContext,
+      ),
       content: `${context.header}package ${context.packageName}\n\n${imports}${sections.join('\n\n')}\n`,
     };
   }
@@ -261,13 +265,15 @@ export class V1ResourceFileService {
     ];
   }
 
-  /** The models a top-level resource declares and v1 writes, in model order. */
-  private listResourceModels(resource: IResourceModel, context: IGoSdkContext): IModelDefinition[] {
+  /** The models a written resource declares and v1 writes, in model order. */
+  private listResourceModels(
+    resource: IGoWrittenResource,
+    context: IGoSdkContext,
+  ): IModelDefinition[] {
     return context.model.models.filter(
-      ({ resourcePath, excludedTargets }) =>
-        resourcePath.length === 1 &&
-        resourcePath[0] === resource.name &&
-        !excludedTargets.includes(goTarget),
+      (definition) =>
+        isDeclaredInResource(definition, resource) &&
+        !definition.excludedTargets.includes(goTarget),
     );
   }
 

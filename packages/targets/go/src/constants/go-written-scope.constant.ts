@@ -18,6 +18,7 @@ import {
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { goTarget, sharedResourceName } from './go-target.constant.js';
 
 /**
@@ -82,13 +83,55 @@ export const requireHttpMethodConstant = (method: IMethodModel): string => {
 };
 
 /**
- * The resources the Go target writes: the top-level ones not excluded from it, in config order.
+ * The direct sub-resources of a written resource the Go target writes, each with its path: those
+ * not excluded from it, in config order (H:instance.go:31-36@8dd4897).
  *
- * @param resources - the SDK model's resources.
+ * @param resources - a resource's sub-resources, or the SDK model's top-level resources.
+ * @param parentPath - the names that reach them: empty for the top-level resources.
  * @returns the written resources.
  */
-export const listWrittenResources = (resources: readonly IResourceModel[]): IResourceModel[] =>
-  resources.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
+export const listWrittenChildResources = (
+  resources: readonly IResourceModel[],
+  parentPath: readonly string[] = [],
+): IGoWrittenResource[] =>
+  resources
+    .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+    .map((resource) => ({ ...resource, resourcePath: [...parentPath, resource.name] }));
+
+/**
+ * The resources the Go target writes, each with its path: the top-level ones not excluded from it,
+ * in config order, each followed by its written sub-resources, depth first. Every resource is a
+ * service and a file of its own (H:instance.go, instancevolume.go@8dd4897;
+ * L:card.go, cardbalance.go@008aeaf); only the top-level ones are fields of the client.
+ *
+ * @param resources - the SDK model's resources, or a written resource's sub-resources.
+ * @param parentPath - the names that reach them: empty for the top-level resources.
+ * @returns the written resources.
+ */
+export const listWrittenResources = (
+  resources: readonly IResourceModel[],
+  parentPath: readonly string[] = [],
+): IGoWrittenResource[] =>
+  listWrittenChildResources(resources, parentPath).flatMap((resource) => [
+    resource,
+    ...listWrittenResources(resource.subresources, resource.resourcePath),
+  ]);
+
+/**
+ * Whether a declared model is declared in a written resource: its resource path is the resource's
+ * whole path, so a sub-resource's models are in the sub-resource's file (A's `beta.messages`
+ * models in `betamessage.go`, A@80df704).
+ *
+ * @param definition - a declared model.
+ * @param resource - a written resource.
+ * @returns whether the resource declares it.
+ */
+export const isDeclaredInResource = (
+  { resourcePath }: Pick<IModelDefinition, 'resourcePath'>,
+  resource: Pick<IGoWrittenResource, 'resourcePath'>,
+): boolean =>
+  resourcePath.length === resource.resourcePath.length &&
+  resourcePath.every((name, index) => name === resource.resourcePath[index]);
 
 /**
  * Whether the Go target writes an environment's function: one whose URL holds no `{variable}`, as
@@ -125,12 +168,14 @@ export const listWrittenMethods = (methods: readonly IMethodModel[]): IMethodMod
   methods.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
 
 /**
- * A method's path arguments, in path order: its path parameters the SDK does not fill itself.
+ * A method's path parameters the SDK does not fill itself, in path order: the positional arguments
+ * and the v2 path fields together, as the empty checks and `fmt.Sprintf` read them
+ * (H:instancevolume.go:39-47@8dd4897).
  *
  * @param method - a written method.
  * @returns the parameters.
  */
-export const listPathArguments = (method: IMethodModel): IParameterModel[] =>
+export const listPathParameters = (method: IMethodModel): IParameterModel[] =>
   method.parameters
     .filter(
       (parameter) =>
@@ -140,6 +185,31 @@ export const listPathArguments = (method: IMethodModel): IParameterModel[] =>
       (first, second) =>
         method.path.indexOf(`{${first.wireName}}`) - method.path.indexOf(`{${second.wireName}}`),
     );
+
+/**
+ * A method's path arguments, in path order: its positional path parameters. By default only the
+ * last path parameter is positional (the SDK model's rule), as `Attach(ctx, volumeID string, …)`
+ * shows (H:instancevolume.go:38@8dd4897); a config's `positional_params` can keep more.
+ *
+ * @param method - a written method.
+ * @returns the parameters.
+ */
+export const listPathArguments = (method: IMethodModel): IParameterModel[] =>
+  listPathParameters(method).filter(({ isPositional }) => isPositional);
+
+/**
+ * A v2 method's path fields: its path parameters that are not positional, each a required field of
+ * the params struct, `ID string \`path:"id" api:"required" json:"-"\``, ahead of every other field
+ * (H:instancevolume.go:70, 87@8dd4897; `SkillID`, A:betaskillversion.go:338@80df704). v1 refuses
+ * them: L keeps both of a method's path parameters positional (L:cardfinancialtransaction.go:41@008aeaf).
+ *
+ * @param method - a written method.
+ * @returns the parameters, in path order.
+ */
+export const listPathFields = (method: IMethodModel): IParameterModel[] =>
+  listPathParameters(method).filter(
+    ({ isPositional, excludedTargets }) => !isPositional && !excludedTargets.includes(goTarget),
+  );
 
 /**
  * Whether a parameter is the body field a dual-mode streaming method's `param_discriminator` names
@@ -249,14 +319,16 @@ export const listEncodedFields = (method: IMethodModel): IParameterModel[] => {
 };
 
 /**
- * The fields of a v2 method's params struct: its body or query fields, then its header fields,
- * which follow every other field in all 26 of A's params structs with one
- * (`BetaFileListParams`, A:betafile.go:205-219@80df704).
+ * The fields of a v2 method's params struct: its path fields, which lead
+ * (H:instancevolume.go:69-71@8dd4897; A:betaskillversion.go:334-341@80df704), its body or query
+ * fields, then its header fields, which follow every other field in all 26 of A's params structs
+ * with one (`BetaFileListParams`, A:betafile.go:205-219@80df704).
  *
  * @param method - a written method.
  * @returns the fields.
  */
 export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
+  ...listPathFields(method),
   ...listEncodedFields(method),
   ...listHeaderFields(method),
 ];
@@ -272,24 +344,34 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  *   (A:betafile.go:48@80df704), so pagination leaves the name alone.
  * - With header fields alone: `query` on a GET (A:betafile.go:90, 106@80df704), `body` on a
  *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
+ * - With a path field (`listPathFields`): `params` beside body fields (H:instancevolume.go:38@8dd4897)
+ *   or header fields (A:betaskillversion.go:62, 112@80df704); `body` alone, on a DELETE
+ *   (H:instancevolume.go:54@8dd4897) or a POST (UNCONFIRMED: the DELETE pin composed with the
+ *   header-alone rule, which names a POST's argument `body`). Beside query or multipart fields, or
+ *   alone on another verb, no pin shows one, so it is refused (`ParamTypeService`).
  *
  * @param method - a written method with params fields.
  * @returns the argument name.
  */
 export const toParamsArgumentName = (method: IMethodModel): string => {
   const hasEncodedFields = listEncodedFields(method).length > 0;
+  const hasPathFields = listPathFields(method).length > 0;
   if (listHeaderFields(method).length > 0) {
-    if (hasEncodedFields) {
+    if (hasEncodedFields || hasPathFields) {
       return 'params';
     }
     return method.httpMethod === HttpMethod.get ? 'query' : 'body';
+  }
+  if (hasPathFields) {
+    return hasEncodedFields ? 'params' : 'body';
   }
   return listV2BodyFields(method).length > 0 ? 'body' : 'query';
 };
 
 /**
  * Whether a v2 method sends its params argument to `requestconfig`: not when it holds only header
- * fields, which the method sends itself, so `nil` goes in its place (A:betafile.go:85@80df704).
+ * or path fields, which the method sends itself, so `nil` goes in its place (A:betafile.go:85@80df704;
+ * H:instancevolume.go:65@8dd4897; A:betaskillversion.go:76@80df704).
  *
  * @param method - a written method with params fields.
  * @returns whether the argument is sent.
@@ -360,3 +442,18 @@ export const isSharedModel = ({
   resourcePath.length === 1 &&
   resourcePath[0] === sharedResourceName &&
   !excludedTargets.includes(goTarget);
+
+/**
+ * The type of the parameter a method's refusal names alone, exactly `<location> parameter <wire
+ * name>` as both surfaces describe one, so its owner follows its type; none for a refusal that
+ * names a further cause (`, <reason>`, `beside a body`), which stays F23's (`GoUnwritableShapeFinder`;
+ * moved here in task 636 B2, unchanged).
+ *
+ * @param method - a written method.
+ * @param problem - one of its refusals' descriptions.
+ * @returns the parameter's type, or none.
+ */
+export const listProblemParameterTypes = (method: IMethodModel, problem: string): TypeReference[] =>
+  method.parameters
+    .filter(({ location, wireName }) => problem === `${location} parameter ${wireName}`)
+    .map(({ type }) => type);

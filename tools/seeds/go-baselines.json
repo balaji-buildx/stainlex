@@ -1,0 +1,20 @@
+[
+  {
+    "fixture": "hypeman-go-0.21.0",
+    "referencePath": "test/reference/hypeman-go-0.21.0/reference.json",
+    "cacheRoot": "test/reference/.cache",
+    "fetchCommand": "pnpm reference:fetch hypeman-go-0.21.0"
+  },
+  {
+    "fixture": "onebusaway-go-1.16.0",
+    "referencePath": "test/reference/onebusaway-go-1.16.0/reference.json",
+    "cacheRoot": "test/reference/.cache",
+    "fetchCommand": "pnpm reference:fetch onebusaway-go-1.16.0"
+  },
+  {
+    "fixture": "anthropic-sdk-go-1.31.0",
+    "referencePath": "test/reference/anthropic-sdk-go-1.31.0/reference.json",
+    "cacheRoot": "test/reference/.cache",
+    "fetchCommand": "pnpm reference:fetch anthropic-sdk-go-1.31.0"
+  }
+]

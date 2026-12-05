@@ -1,10 +1,16 @@
-import type { IGoSeedPlan, ISeedHost } from './interfaces/seed-plan.interface.ts';
+import type { IGoBaselineSeed, IGoSeedPlan, ISeedHost } from './interfaces/seed-plan.interface.ts';
 
 /** The pnpm script that seeds the module cache. */
 export const seedCommand: string;
 
 /** The pin list, relative to the repository root. */
 export const pinFile: string;
+
+/** The Go parity baselines whose tests' modules are seeded, relative to the repository root. */
+export const baselineFile: string;
+
+/** Reads the Go parity baselines and their pinned `go.mod` and `go.sum` hashes; none when the list is absent. */
+export function listGoBaselines(repositoryRoot: string): IGoBaselineSeed[];
 
 /** The Go toolchains whose modules are seeded. */
 export const goToolchainVersions: readonly string[];

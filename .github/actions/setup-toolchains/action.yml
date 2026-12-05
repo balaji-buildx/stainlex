@@ -11,6 +11,23 @@ inputs:
       `true` to restore (and on a miss, seed) the offline Python wheelhouse and the seeded interpreters,
       which the Python process specs, `check:toolchains` and the Python e2e skeleton read.
     default: 'false'
+  baseline-tests:
+    description: >-
+      `true` to restore (and on a miss, seed) the pnpm store holding the TypeScript parity baselines' test
+      toolchains (D106), which the parity job's TypeScript suite installs offline. Its store and metadata
+      cache are their own (`baseline-store-dir`, `baseline-cache-dir`), apart from the workspace store
+      `setup-node` caches; a step that installs from them sets `pnpm_config_store_dir` and
+      `pnpm_config_cache_dir` to those outputs.
+    default: 'false'
+
+outputs:
+  baseline-store-dir:
+    description: The pnpm store the baseline test toolchains are seeded into and installed from.
+    value: ${{ github.workspace }}/.cache/pnpm-baseline-tests/store
+  baseline-cache-dir:
+    description: >-
+      The pnpm metadata cache seeded beside that store; the yarn baselines' offline `pnpm import` reads it.
+    value: ${{ github.workspace }}/.cache/pnpm-baseline-tests/metadata
 
 runs:
   using: composite
@@ -48,7 +65,9 @@ runs:
         import { computePythonCacheKey } from './tools/seed-python-wheelhouse.mjs';
         import { planGoSeed } from './tools/seed-go-modules.mjs';
         import { planPyrightSeed } from './tools/seed-pyright.mjs';
+        import { computeBaselineSeedKey } from './tools/seed-baseline-tests.mjs';
         console.log('python=' + computePythonCacheKey(process.cwd()));
+        console.log('baseline-tests=' + computeBaselineSeedKey(process.cwd()));
         console.log('pyright=' + planPyrightSeed(process.cwd()).cacheKey);
         const goPlan = planGoSeed(process.cwd());
         console.log('go=' + goPlan.cacheKey);
@@ -135,3 +154,34 @@ runs:
       with:
         path: test/reference/.cache
         key: ${{ steps.reference-cache.outputs.cache-primary-key }}
+
+    # The TypeScript parity baselines' test toolchains (D106, task seed-baseline review finding 3): pnpm's
+    # store and metadata cache, holding exactly the versions each baseline's pinned lockfile resolves. The
+    # key is `computeBaselineSeedKey`, read through the tool: the manifest, each seeded baseline's pinned
+    # lockfile and `package.json` hashes, the OS and the CPU. A miss runs the seed once, online, after the
+    # pinned trees are fetched above; the parity specs then install from it offline, and a store that lacks
+    # a package fails naming `pnpm seed:baseline-tests` (`baselineMissHint`).
+    - name: Restore the baseline test toolchains
+      if: inputs.baseline-tests == 'true'
+      id: baseline-tests-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .cache/pnpm-baseline-tests/store
+          .cache/pnpm-baseline-tests/metadata
+        key: baseline-tests-${{ steps.seed-keys.outputs.baseline-tests }}
+    - name: Seed the baseline test toolchains
+      if: inputs.baseline-tests == 'true' && steps.baseline-tests-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm seed:baseline-tests
+      env:
+        pnpm_config_store_dir: ${{ github.workspace }}/.cache/pnpm-baseline-tests/store
+        pnpm_config_cache_dir: ${{ github.workspace }}/.cache/pnpm-baseline-tests/metadata
+    - name: Save the baseline test toolchains
+      if: inputs.baseline-tests == 'true' && steps.baseline-tests-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .cache/pnpm-baseline-tests/store
+          .cache/pnpm-baseline-tests/metadata
+        key: ${{ steps.baseline-tests-cache.outputs.cache-primary-key }}

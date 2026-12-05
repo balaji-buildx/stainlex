@@ -18,5 +18,8 @@
  * Version 5 (M6 follow-up 569-W): each written target carries `committedBranch`, the branch
  * `build --integrate` committed it onto (`generated`, or `codegen/<B>` under `--config-branch`), or
  * `null`, which the closed v4 written-target schema refuses.
+ *
+ * Version 6 (M7 task 628-W): the `adopt` document gains `push` and `rollback`, what `--push` and
+ * `--rollback` changed on the remote, which the closed v5 adopt schema refuses.
  */
-export const cliResultSchemaVersion = 5;
+export const cliResultSchemaVersion = 6;

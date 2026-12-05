@@ -80,6 +80,8 @@ const publicDriftFix =
  *   `IParityCheck` on G0's tree against T1's. Any difference, a wire difference included, makes
  *   every internal path public and raises `Adoption/PublicSurfaceDrift` once per difference,
  *   except a check 2 difference at a symbol the surface step already raised: one item, one finding.
+ *   When the surface step could not compare the surfaces, the drift is already public and parity
+ *   is not run, since it would read the same unreadable surface (task 628-W).
  * - **Release state is never drift.** `CHANGELOG.md` and `.release-please-manifest.json`
  *   (`releaseManagedPaths`) are never classed, even when G0 has no manifest and T1 carries N0's.
  * - "The key that produced it" (M7 design) is not named: emitted code carries no trace of the
@@ -104,8 +106,9 @@ export class AdoptionDriftService {
     const surfaceChanges = await this.compareSurfaces(request, comparison);
     const paths = await this.classifyPaths(request, comparison);
     const internalPaths = paths.filter(({ driftClass }) => driftClass === DriftClass.internal);
+    // A surface that cannot be compared is already public: parity would read it again and fail.
     const parityDifferences =
-      internalPaths.length === 0
+      internalPaths.length === 0 || surfaceChanges === null
         ? []
         : await this.parts.parityCheck.check({
             target: request.target,
@@ -113,8 +116,9 @@ export class AdoptionDriftService {
             headDirectory: comparison.regeneratedDirectory,
             specPath: request.specPath,
             idempotencyHeader: request.idempotencyHeader,
-            // adopt carries no SDK model to build a writer's check-only configs from (task 633).
-            writerCheck: null,
+            writerCheck: request.writerCheck,
+            // adopt does not install the baseline's TypeScript test toolchain yet (carry: 636+).
+            testToolchain: null,
           });
     const raisedSymbols = (surfaceChanges ?? []).map(({ path }) => path);
     this.raiseParityDifferences(request, parityDifferences, internalPaths, raisedSymbols);

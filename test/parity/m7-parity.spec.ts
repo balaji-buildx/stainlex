@@ -5,6 +5,7 @@ import { FixtureLanguage } from './enums/fixture-language.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import { goParityExpectations } from './go-parity-expectations.js';
 import { goParityInputs } from './go-parity-inputs.js';
+import { goParityRefusals } from './go-parity-refusals.js';
 import { goParityTarget } from './go-parity-run.js';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
@@ -90,8 +91,9 @@ function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityE
  *
  * Each fixture's `it` builds the new SDK from the pinned config and spec with the built CLI. A build
  * that refuses is recorded with its refusing codes. A written SDK is compared against the fixture's
- * baseline by the runner: check 1's compile step through the TypeScript writer check, check 2, and
- * check 3, which needs a suite stainlex does not have for TypeScript. The result is written to
+ * baseline by the runner: check 1's compile step through the TypeScript writer check, then the
+ * baseline's jest suite on the mock in each tree, installed offline with the baseline's own test
+ * toolchain; check 2; and check 3 from that suite's recordings. The result is written to
  * `test/parity/results/typescript/<fixture>/` (git-ignored) and held to the recorded verdict.
  */
 describe('M7 parity proof: TypeScript (task 633)', () => {
@@ -183,6 +185,9 @@ describe('M7 parity proof: Go (task 635)', () => {
         const outcome = await new PreviewParityRun(input, goParityTarget).run();
 
         expectRecordedVerdict(outcome, expectation);
+        expect(outcome.refusal?.refusingCodes.flatMap(({ messages }) => messages) ?? []).toEqual(
+          goParityRefusals.get(input.fixtureId) ?? [],
+        );
       },
       goFixtureTimeoutMs,
     );

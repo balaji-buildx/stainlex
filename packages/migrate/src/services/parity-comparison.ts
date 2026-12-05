@@ -155,15 +155,16 @@ export function toCompileFailedComparison(
 }
 
 /**
- * Builds checks 1 and 3 for a target with no suite whose compile step passed: neither counts as a
- * pass, because the baseline's tests never ran on the mock, so neither run nor recording exists.
- * A stainlex rule (output parity §7 note, task 633).
+ * Builds checks 1 and 3 for a target whose suite runs on the baseline's installed test toolchain
+ * (TypeScript) when its compile step passed but no toolchain was given: neither counts as a pass,
+ * because the baseline's tests never ran on the mock, so neither run nor recording exists. A
+ * stainlex rule (output parity §7 notes, task 633 and the TypeScript suite route).
  *
- * @param target - the target, which has no suite.
+ * @param target - the target.
  * @returns both checks not run, with the reason, and no difference.
  */
 export function toCompiledOnlyComparison(target: string): Omit<IParityComparison, 'checkedFiles'> {
-  const reason = `check 1's compile step passed, but stainlex has no suite that runs a ${target} baseline's tests on the mock`;
+  const reason = `check 1's compile step passed, but no test toolchain was given to run a ${target} baseline's tests on the mock`;
   return {
     checks: [
       toNotRunOutcome(ParityCheckKind.compiledTests, reason),

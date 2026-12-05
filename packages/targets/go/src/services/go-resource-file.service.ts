@@ -1,6 +1,7 @@
 import {
   type IModelDefinition,
-  type IResourceModel,
+  type IPropertyModel,
+  type IUnionTypeReference,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -8,12 +9,20 @@ import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-
 
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import {
+  isDeclaredInResource,
   listResponseProperties,
   listWrittenMethods,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoResourceFileParts } from '../interfaces/i-go-resource-file-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+
+/** What a field typed by a `shared/constant` type starts with (A:message.go:5342@80df704). */
+const constantPrefix = 'constant.';
+
+/** What a field typed by a `time` type starts with (`time.Time`, H:build.go:115@8dd4897). */
+const timePrefix = 'time.';
 
 /**
  * A reference to the `shared` package in declarations: `shared.` before a type name, outside a
@@ -43,11 +52,11 @@ export class GoResourceFileService {
   /**
    * Writes one resource's file.
    *
-   * @param resource - a written top-level resource.
+   * @param resource - a written resource, top-level or nested.
    * @param context - the SDK.
    * @returns the file, at `<prefix>.go`.
    */
-  buildFile(resource: IResourceModel, context: IGoSdkContext): IOutputFile {
+  buildFile(resource: IGoWrittenResource, context: IGoSdkContext): IOutputFile {
     const { paramStructService } = this.parts;
     const models = this.listModels(resource, context);
     const methodParams = listWrittenMethods(resource.methods)
@@ -72,7 +81,10 @@ export class GoResourceFileService {
       ]),
     ]);
     return {
-      path: this.parts.goNamingService.toResourceFilePath(resource.name, context.namingContext),
+      path: this.parts.goNamingService.toResourceFilePath(
+        resource.resourcePath,
+        context.namingContext,
+      ),
       content: `${context.header}package ${context.packageName}\n\n${imports}${body}\n`,
     };
   }
@@ -90,24 +102,25 @@ export class GoResourceFileService {
 
   /**
    * Lists the packages models' declarations use, apart from the service's: `encoding/json`,
-   * `apijson`, `respjson`, `shared/constant` and each params form's own.
+   * `apijson`, `respjson`, `shared/constant`, `time` and each params form's own.
    *
    * @param models - declared models v2 writes.
    * @param context - the SDK.
    * @returns the import paths, unsorted and without repeats.
    */
   listModelFileImports(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
-    const { paramStructService, responseStructService } = this.parts;
+    const { paramStructService } = this.parts;
     const paramForms = models
       .filter((definition) => this.isParamForm(definition, context))
       .map((definition) => paramStructService.buildParamForm(definition, context));
     return [
       ...new Set([
         ...models.flatMap((definition) => this.listModelImports(definition, context)),
-        ...(models.some((definition) =>
-          responseStructService.usesConstantPackage(definition, context),
-        )
+        ...(models.some((definition) => this.usesFieldPackage(definition, context, constantPrefix))
           ? [`${context.modulePath}/shared/constant`]
+          : []),
+        ...(models.some((definition) => this.usesFieldPackage(definition, context, timePrefix))
+          ? ['time']
           : []),
         ...paramForms.flatMap((struct) =>
           paramStructService.listImports(struct, context, context.modulePath),
@@ -116,13 +129,74 @@ export class GoResourceFileService {
     ];
   }
 
+  /**
+   * Whether a declared model's declarations use a package: a field of its response struct, or of a
+   * union it writes, its own or inline, whose Go type starts with the package's prefix
+   * (`constant.Text`, A:message.go:5342@80df704; `time.Time`, H:build.go:115@8dd4897).
+   */
+  private usesFieldPackage(
+    definition: IModelDefinition,
+    context: IGoSdkContext,
+    typePrefix: string,
+  ): boolean {
+    const kind = this.parts.responseTypeService.toModelKind(definition, context);
+    const type = definition.nonObjectType;
+    if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
+      return this.hasUnionFieldOfPackage(type, context, typePrefix);
+    }
+    return (
+      kind === GoModelKind.object &&
+      definition.wireUse !== ModelWireUse.request &&
+      this.hasFieldOfPackage(definition.properties, definition.name, context, typePrefix)
+    );
+  }
+
+  /**
+   * Whether a struct's response fields, its inline unions' or its inline objects' (each struct named
+   * `<Owner><Field>`), use a package.
+   */
+  private hasFieldOfPackage(
+    properties: readonly IPropertyModel[],
+    ownerName: string,
+    context: IGoSdkContext,
+    typePrefix: string,
+  ): boolean {
+    const { responseTypeService } = this.parts;
+    return listResponseProperties(properties).some((property) => {
+      const { type } = property;
+      const goType = responseTypeService.toResponseFieldType(property, ownerName, context);
+      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+        return (
+          goType !== null && this.hasFieldOfPackage(type.properties, goType, context, typePrefix)
+        );
+      }
+      return (
+        goType?.startsWith(typePrefix) === true ||
+        (type.kind === TypeReferenceKind.union &&
+          this.hasUnionFieldOfPackage(type, context, typePrefix))
+      );
+    });
+  }
+
+  /** Whether a written union declares a field whose Go type starts with a package's prefix. */
+  private hasUnionFieldOfPackage(
+    type: IUnionTypeReference,
+    context: IGoSdkContext,
+    typePrefix: string,
+  ): boolean {
+    return (
+      this.parts.responseTypeService
+        .listUnionFields(type, context)
+        ?.some(({ goType }) => goType.startsWith(typePrefix)) === true
+    );
+  }
+
   /** The models declared in the resource, in model order. */
-  private listModels(resource: IResourceModel, context: IGoSdkContext): IModelDefinition[] {
+  private listModels(resource: IGoWrittenResource, context: IGoSdkContext): IModelDefinition[] {
     return context.model.models.filter(
-      ({ resourcePath, excludedTargets }) =>
-        resourcePath.length === 1 &&
-        resourcePath[0] === resource.name &&
-        !excludedTargets.includes(goTarget),
+      (definition) =>
+        isDeclaredInResource(definition, resource) &&
+        !definition.excludedTargets.includes(goTarget),
     );
   }
 

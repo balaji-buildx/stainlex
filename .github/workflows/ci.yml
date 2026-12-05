@@ -132,7 +132,7 @@ jobs:
           - name: rest
             files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-success-criterion-7 m6-f40-action
           - name: python-go
-            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests
+            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -238,7 +238,16 @@ jobs:
           path: test/parity/.cache
           key: parity-sources-${{ hashFiles('test/parity/anthropic-0.85.0/reference.json', 'test/parity/cloudflare-typescript/reference.json') }}
       - run: pnpm parity:fetch
+      # The TypeScript suite route installs each baseline's test toolchain offline from the seeded store
+      # (D106); the action also fetches the pinned reference trees the TypeScript baselines come from.
+      - uses: ./.github/actions/setup-toolchains
+        id: toolchains
+        with:
+          baseline-tests: 'true'
       - run: pnpm test:parity
+        env:
+          pnpm_config_store_dir: ${{ steps.toolchains.outputs.baseline-store-dir }}
+          pnpm_config_cache_dir: ${{ steps.toolchains.outputs.baseline-cache-dir }}
 
   # ---------------------------------------------------------------------------
   # Runtime matrix - NOT gating (not in the `ci` job's `needs`).

@@ -2,7 +2,6 @@ import {
   type IEnumTypeReference,
   type IModelDefinition,
   type IPropertyModel,
-  type IUnionTypeReference,
   ModelWireUse,
   type TypeReference,
   TypeReferenceKind,
@@ -12,7 +11,6 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
-import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
@@ -21,9 +19,6 @@ import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 import type { UnionService } from './union.service.js';
-
-/** What a field typed by a `shared/constant` type starts with. */
-const constantPrefix = 'constant.';
 
 /** The fields a response struct's `JSON` metadata adds to one per field (H:ingress.go:95-104@8dd4897). */
 const metadataExtraNames: readonly string[] = ['ExtraFields', 'raw'];
@@ -77,8 +72,34 @@ export class ResponseStructService {
    * @returns the declarations.
    */
   renderModel(definition: IModelDefinition, context: IGoSdkContext): string {
-    const name = definition.name;
-    const properties = orderGoFields(listResponseProperties(definition.properties));
+    const [struct = '', ...inlineTypes] = this.renderStruct(
+      definition.name,
+      definition.description,
+      definition.properties,
+      context,
+    );
+    const toParam =
+      definition.wireUse === ModelWireUse.both ? [this.renderToParam(definition.name)] : [];
+    return [struct, ...toParam, ...inlineTypes].join('\n\n');
+  }
+
+  /**
+   * Writes a response struct: a declared model's or an inline object's (H:instance.go:786-818@8dd4897),
+   * then the inline types its fields name, in field order; a model's `ToParam` goes between them.
+   *
+   * @param name - the struct's type name.
+   * @param description - its doc, or `null`.
+   * @param declared - its properties.
+   * @param context - the SDK.
+   * @returns the struct, then each inline type.
+   */
+  private renderStruct(
+    name: string,
+    description: string | null,
+    declared: readonly IPropertyModel[],
+    context: IGoSdkContext,
+  ): string[] {
+    const properties = orderGoFields(listResponseProperties(declared));
     const metadataRows = [
       ...properties.map(({ wireName }) => [this.toFieldName(wireName, context), 'respjson.Field']),
       ['ExtraFields', 'map[string]respjson.Field'],
@@ -86,9 +107,7 @@ export class ResponseStructService {
     ];
     return [
       [
-        ...(definition.description === null
-          ? []
-          : this.goSourceService.wrapComment(definition.description, '')),
+        ...(description === null ? [] : this.goSourceService.wrapComment(description, '')),
         `type ${name} struct {`,
         ...this.goSourceService.renderStructFields(
           properties.map((property) => this.toResponseField(property, name, context)),
@@ -105,9 +124,8 @@ export class ResponseStructService {
         '\treturn apijson.UnmarshalRoot(data, r)',
         '}',
       ].join('\n'),
-      ...(definition.wireUse === ModelWireUse.both ? [this.renderToParam(name)] : []),
       ...this.listInlineTypes(properties, name, context),
-    ].join('\n\n');
+    ];
   }
 
   /**
@@ -190,16 +208,33 @@ export class ResponseStructService {
   listStructNames(definition: IModelDefinition, context: IGoTypeContext): IGoDeclaredName[] {
     const { name } = definition;
     const source = `model ${name}`;
-    const properties = listResponseProperties(definition.properties);
-    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
-    const members = [
-      ...fieldNames,
-      ...structMethodNames,
-      ...(definition.wireUse === ModelWireUse.both ? ['ToParam'] : []),
+    return [
+      ...this.listResponseStructNames(name, definition.properties, source, context),
+      ...(definition.wireUse === ModelWireUse.both
+        ? [{ scope: `type ${name}`, name: 'ToParam', source }]
+        : []),
     ];
+  }
+
+  /**
+   * The names one response struct declares, a model's or an inline object's: its type, its fields
+   * and methods, its `JSON` metadata struct's fields and its inline types (`listStructNames`).
+   */
+  private listResponseStructNames(
+    name: string,
+    allProperties: readonly IPropertyModel[],
+    source: string,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
+    const properties = listResponseProperties(allProperties);
+    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
     return [
       { scope: goRootPackageScope, name, source },
-      ...members.map((member) => ({ scope: `type ${name}`, name: member, source })),
+      ...[...fieldNames, ...structMethodNames].map((member) => ({
+        scope: `type ${name}`,
+        name: member,
+        source,
+      })),
       ...[...fieldNames, ...metadataExtraNames].map((member) => ({
         scope: `type ${name}.JSON`,
         name: member,
@@ -209,7 +244,10 @@ export class ResponseStructService {
     ];
   }
 
-  /** The names a field's written inline enum or union declares. */
+  /**
+   * The names a field's written inline enum, union or object declares; an inline object's struct
+   * declares a model's members (B1 review, finding 1).
+   */
   private listInlineTypeNames(
     property: IPropertyModel,
     ownerName: string,
@@ -222,6 +260,9 @@ export class ResponseStructService {
     const source = `model ${ownerName} property ${wireName}`;
     if (isWritten && type.kind === TypeReferenceKind.enum) {
       return this.listEnumNames(inlineName, type, context, source);
+    }
+    if (isWritten && type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+      return this.listResponseStructNames(inlineName, type.properties, source, context);
     }
     return isWritten && type.kind === TypeReferenceKind.union
       ? this.unionService.listUnionNames(`${inlineName}Union`, type, context, source)
@@ -247,43 +288,6 @@ export class ResponseStructService {
       typeName,
       ...(this.goTypeService.toEnumConstantNames(type, typeName, context) ?? []),
     ].map((name) => ({ scope: goRootPackageScope, name, source }));
-  }
-
-  /**
-   * Whether a declared model's declarations use the `shared/constant` package: a constant field of
-   * its response struct, or of a union it writes, its own or inline.
-   *
-   * @param definition - a declared model v2 writes.
-   * @param context - the SDK model and its naming.
-   * @returns whether the file must import the package.
-   */
-  usesConstantPackage(definition: IModelDefinition, context: IGoTypeContext): boolean {
-    const kind = this.responseTypeService.toModelKind(definition, context);
-    const type = definition.nonObjectType;
-    if (kind === GoModelKind.union && type?.kind === TypeReferenceKind.union) {
-      return this.hasConstantField(type, context);
-    }
-    return (
-      kind === GoModelKind.object &&
-      definition.wireUse !== ModelWireUse.request &&
-      listResponseProperties(definition.properties).some(
-        (property) =>
-          this.responseTypeService
-            .toResponseFieldType(property, definition.name, context)
-            ?.startsWith(constantPrefix) === true ||
-          (property.type.kind === TypeReferenceKind.union &&
-            this.hasConstantField(property.type, context)),
-      )
-    );
-  }
-
-  /** Whether a written union declares a constant field. */
-  private hasConstantField(type: IUnionTypeReference, context: IGoTypeContext): boolean {
-    return (
-      this.responseTypeService
-        .listUnionFields(type, context)
-        ?.some(({ goType }) => goType.startsWith(constantPrefix)) === true
-    );
   }
 
   /** `ToParam`: the raw JSON passed through `param.Override` (H:ingress.go:139-146@8dd4897). */
@@ -313,6 +317,9 @@ export class ResponseStructService {
       const inlineName = `${ownerName}${this.toFieldName(wireName, context)}`;
       if (type.kind === TypeReferenceKind.enum) {
         return [this.renderEnum(inlineName, description, type, context)];
+      }
+      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+        return this.renderStruct(inlineName, description, type.properties, context);
       }
       return type.kind === TypeReferenceKind.union
         ? [this.unionService.renderUnion(`${inlineName}Union`, type, context)]
@@ -384,16 +391,17 @@ export class ResponseStructService {
     };
   }
 
-  /** A field's tags: a constant's `default`, else the `api` flag. */
+  /** A field's tags: a constant's `default`, else the `api` flag and a format's tag (H:build.go:115, 123, 214@8dd4897). */
   private toTag(property: IPropertyModel): string {
     const { type, wireName } = property;
     if (type.kind === TypeReferenceKind.constant) {
       return `\`json:"${wireName}" default:${JSON.stringify(String(type.value))}\``;
     }
+    const format = this.goTypeService.toFormatTag(type);
     if (property.isRequired) {
-      return `\`json:"${wireName}" api:"required"\``;
+      return `\`json:"${wireName}" api:"required"${format}\``;
     }
-    return type.isNullable ? `\`json:"${wireName}" api:"nullable"\`` : `\`json:"${wireName}"\``;
+    return `\`json:"${wireName}"${type.isNullable ? ' api:"nullable"' : ''}${format}\``;
   }
 
   /**

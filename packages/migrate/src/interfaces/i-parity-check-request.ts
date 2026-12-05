@@ -1,3 +1,4 @@
+import type { IParityTestToolchain } from './i-parity-test-toolchain.js';
 import type { IParityWriterCheck } from './i-parity-writer-check.js';
 
 /**
@@ -18,9 +19,16 @@ export interface IParityCheckRequest {
    */
   idempotencyHeader: string | null;
   /**
-   * The new SDK's target-writer type-check, which check 1's compile step runs for a target with no
-   * suite (TypeScript); `null` when the caller has no SDK model to build its configs from, so check 1
-   * does not run for such a target. A target with a suite (Python, Go) never reads it.
+   * The new SDK's target-writer type-check, which check 1's compile step runs for a target whose
+   * suite has no compile commands of its own (TypeScript); `null` when the caller has no SDK model
+   * to build its configs from, so checks 1 and 3 do not run for such a target. A target whose suite
+   * compiles its own tests (Python, Go) never reads it.
    */
   writerCheck: IParityWriterCheck | null;
+  /**
+   * The baseline's test toolchain, installed once per tree, which a suite that runs on installed
+   * packages (TypeScript's jest) needs; `null` when the caller has none, so for such a target
+   * check 1 stops after its compile step and check 3 does not run.
+   */
+  testToolchain: IParityTestToolchain | null;
 }

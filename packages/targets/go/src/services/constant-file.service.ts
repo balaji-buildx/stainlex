@@ -3,6 +3,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goTarget, sharedResourceName } from '../constants/go-target.constant.js';
 import {
+  isDeclaredInResource,
   listParamsFields,
   listRequestProperties,
   listResponseProperties,
@@ -15,6 +16,7 @@ import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoOneLineFunction } from '../interfaces/i-go-one-line-function.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
@@ -88,7 +90,7 @@ export class ConstantFileService {
 
   /**
    * Lists every constant the SDK's structs use: the string constant fields of each declared object
-   * model, in a written top-level resource, on its response struct and its params form, then of
+   * model, in a written resource or `$shared`, on its response struct and its params form, then of
    * each written method's params (task 449).
    *
    * @param context - the SDK model and its naming.
@@ -96,10 +98,9 @@ export class ConstantFileService {
    */
   listConstants(context: IGoTypeContext): IGoConstantType[] {
     const resources = listWrittenResources(context.model.resources);
-    const resourceNames = resources.map(({ name }) => name);
     const constants = new Map<string, IGoConstantType>();
     const objectModels = context.model.models.filter((definition) =>
-      this.isWrittenObjectModel(definition, resourceNames, context),
+      this.isWrittenObjectModel(definition, resources, context),
     );
     const types = [
       ...objectModels.flatMap(({ properties, wireUse }) => [
@@ -117,17 +118,17 @@ export class ConstantFileService {
     return [...constants.values()];
   }
 
-  /** Whether a declared model is written as an object model of a written top-level resource. */
+  /** Whether a declared model is written as an object model of a written resource or `$shared`. */
   private isWrittenObjectModel(
     definition: IModelDefinition,
-    resourceNames: readonly string[],
+    resources: readonly IGoWrittenResource[],
     context: IGoTypeContext,
   ): boolean {
-    const [resourceName, ...rest] = definition.resourcePath;
+    const isPlaced =
+      resources.some((resource) => isDeclaredInResource(definition, resource)) ||
+      isDeclaredInResource(definition, { resourcePath: [sharedResourceName] });
     return (
-      rest.length === 0 &&
-      resourceName !== undefined &&
-      (resourceNames.includes(resourceName) || resourceName === sharedResourceName) &&
+      isPlaced &&
       !definition.excludedTargets.includes(goTarget) &&
       this.responseTypeService.toModelKind(definition, context) === GoModelKind.object
     );

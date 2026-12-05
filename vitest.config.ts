@@ -19,6 +19,7 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
+  'apps/cli/src/services/cli-program.adopt-push.spec.ts',
   'apps/cli/src/services/build-integrate.acceptance.spec.ts',
   'apps/action/src/services/build-mode.acceptance.spec.ts',
   'apps/action/src/services/merge-mode.acceptance.spec.ts',
@@ -30,6 +31,7 @@ const processSpecs = [
   'packages/migrate/src/services/wire-recording.service.spec.ts',
   'packages/migrate/src/services/parity-runner.service.spec.ts',
   'packages/migrate/src/services/parity-runner.typescript.spec.ts',
+  'packages/migrate/src/services/parity-runner.jest.spec.ts',
   'packages/migrate/src/services/adopt.acceptance.spec.ts',
 ];
 

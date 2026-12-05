@@ -273,7 +273,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
       )
       .replace(
         '      delete: delete /widgets/{widget_identifier}\n',
-        '      delete: delete /widgets/{widget_identifier}\n    subresources:\n      parts:\n        methods:\n          remove: delete /widgets/{widget_identifier}\n',
+        '      delete: delete /widgets/{widget_identifier}\n    subresources:\n      parts:\n        standalone_api: true\n        methods:\n          remove: delete /widgets/{widget_identifier}\n',
       );
     const refusedModel = await buildInlineModel(root, alignmentSpec, refusedConfig);
     const { shapes } = goWriter.inspect(refusedModel);
@@ -281,7 +281,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(shapes.map(({ kind, description }) => ({ kind, description }))).toEqual(
       [
         'a module path: set module_path, go_module_path_override or production_repo',
-        'resource widgets: sub-resources',
+        'resource widgets.parts: a standalone API sub-resource',
       ].map((description) => ({ kind: UnwritableShapeKind.notYetWritten, description })),
     );
   });

@@ -145,7 +145,9 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
 - **A list of enums or of nullable items**, inline objects, maps, and formats other than a multipart file's
   `binary`. *Dated 2026-11-21 (task 450):* a JSON body list of an inline string enum is written
   (above); a list of a declared closed enum is refused (fix round 1, above), and a list of enums stays refused in the
-  query string and a multipart body.
+  query string and a multipart body. *Dated 2026-12-04 (task 636):* v2 params now write maps (JSON body and query
+  string) and the formats `int64`, `double` and a required JSON `byte` string; `time.Time` params, other tagged formats
+  and inline objects stay refused ([part 11](go-output-observed-v1-11.md)).
 - **An optional constant** (no pin shows one), and an optional single file (no pin; A's optional list of files,
   `Files []io.Reader`, A betaskill.go:298, is not written yet).
 - **In a multipart body**, anything but primitives and a required file.

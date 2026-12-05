@@ -4,13 +4,16 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createStainlexCore } from '@stainlex/core';
+import { AdoptionLayoutVariant, cliResultSchemaVersion, createStainlexCore } from '@stainlex/core';
+import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 
 import type { IStainlessRepository } from '../../../../test/support/interfaces/i-stainless-repository.js';
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IAdoptJsonReport } from '../interfaces/i-adopt-json-report.js';
+import { adoptResultSchema } from '../schemas/adopt-result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
@@ -239,9 +242,11 @@ describe('stainlex adopt', () => {
       ...frozen,
     ]);
 
-    expect(run).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
+    // The scripted G0 is no SDK, so step 4 cannot compare its surface with T1's: public drift.
+    expect(run).toMatchObject({ exitCode: ExitCode.failed, stderr: '' });
     expect(run.stdout).toContain('Inputs, rung 2: pinned.');
     expect(run.stdout).toContain('Inputs, rung 3: passed. configured_endpoints 5 equals');
+    expect(run.stdout).toContain('Adoption/PublicSurfaceDrift');
   });
 
   it('regenerates T1 for the target whose production_repo names the repo, leaving the repo as it was', async () => {
@@ -258,7 +263,8 @@ describe('stainlex adopt', () => {
     ]);
 
     const clonePath = join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-typescript');
-    expect(run.exitCode).toBe(ExitCode.success);
+    // Step 4 fails on the scripted G0's surface; T1 is still written and the clone kept.
+    expect(run.exitCode).toBe(ExitCode.failed);
     expect(run.stdout).toContain('Regeneration: T1 is target typescript, written over G0');
     expect(run.stdout).toContain('at manifest version 1.2.0');
     expect(JSON.parse(readFileSync(join(clonePath, 'package.json'), 'utf8'))).toMatchObject({
@@ -422,12 +428,12 @@ describe('stainlex adopt', () => {
   });
 
   it.each([
-    ['a reasoned entry suppresses', '[{ reason: checked against the export }]', ExitCode.success],
-    ['true does not suppress', 'true', ExitCode.failed],
+    ['a reasoned entry suppresses', '[{ reason: checked against the export }]', true],
+    ['true does not suppress', 'true', false],
   ])(
     'confirms count-only inputs only with a reason: %s',
-    async (_label: string, entry: string, exitCode: ExitCode) => {
-      const configPath = join(scratchDirectory, `reasoned-${String(exitCode)}.yml`);
+    async (_label: string, entry: string, isConfirmed: boolean) => {
+      const configPath = join(scratchDirectory, `reasoned-${String(isConfirmed)}.yml`);
       const ignored = `diagnostics:\n  ignored:\n    Adoption/InputsUnpinned: ${entry}\n`;
       writeFileSync(configPath, `${readFileSync(isaacusConfigPath, 'utf8')}\n${ignored}`);
       const run = await runCli([
@@ -440,13 +446,12 @@ describe('stainlex adopt', () => {
         ...frozen,
       ]);
 
-      expect(run.exitCode).toBe(exitCode);
+      // Unconfirmed inputs fail the run; confirmed ones reach step 4, which the scripted G0 fails.
+      expect(run.exitCode).toBe(ExitCode.failed);
       expect(run.stdout).toContain('Inputs, rung 3: passed.');
-      expect(run.stdout.includes('Adoption/InputsUnpinned')).toBe(exitCode === ExitCode.failed);
+      expect(run.stdout.includes('Adoption/InputsUnpinned')).toBe(!isConfirmed);
       // T1 is built only from confirmed inputs: a reasoned suppression confirms count-only inputs.
-      expect(run.stdout.includes('Regeneration: T1 is target typescript')).toBe(
-        exitCode === ExitCode.success,
-      );
+      expect(run.stdout.includes('Regeneration: T1 is target typescript')).toBe(isConfirmed);
     },
   );
 
@@ -464,7 +469,7 @@ describe('stainlex adopt', () => {
     const different = await runCli([...flags, '--transformed-spec', changed, ...frozen]);
 
     expect(same.stdout).toContain('Inputs, rung 5: passed.');
-    expect(same.exitCode).toBe(ExitCode.success);
+    expect(same.stdout).toContain('Regeneration: T1 is target typescript');
     expect(different.stdout).toContain('Inputs, rung 5: failed.');
     expect(different.stdout).toContain('Adoption/InputHashMismatch');
     expect(different.stdout).not.toContain('Regeneration:');
@@ -528,9 +533,18 @@ describe('stainlex adopt', () => {
     expect(run.exitCode).toBe(ExitCode.failed);
   });
 
-  it('exits 2 under --format json, which adopt has no report for yet', async () => {
+  it('prints the adoption report under --format json, valid against its result schema', async () => {
     const run = await runCli(['--format', 'json', 'adopt', stlc.mirrorPath, ...frozen]);
 
-    expect(run.exitCode).toBe(ExitCode.usage);
+    const document = JSON.parse(run.stdout) as IAdoptJsonReport;
+    expect(run).toMatchObject({ exitCode: ExitCode.failed, stderr: '' });
+    expect(new Ajv({ allErrors: true }).validate(adoptResultSchema, document)).toBe(true);
+    expect(document).toMatchObject({
+      schemaVersion: cliResultSchemaVersion,
+      layout: { variant: AdoptionLayoutVariant.stlc, integratedBranch: 'next' },
+      drift: null,
+      result: { isFailing: true },
+    });
+    expect(document.findings.map(({ code }) => code)).toContain('Adoption/InputsUnpinned');
   });
 });

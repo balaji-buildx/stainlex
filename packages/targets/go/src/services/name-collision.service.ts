@@ -1,7 +1,6 @@
 import {
   type IMethodModel,
   type IModelDefinition,
-  type IResourceModel,
   ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -18,17 +17,21 @@ import {
   resolveGoClientName,
 } from '../constants/go-target.constant.js';
 import {
+  isDeclaredInResource,
   listParamsFields,
   listPathArguments,
   listV1ParamsFields,
+  listWrittenChildResources,
   listWrittenMethods,
   listWrittenResources,
   toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
+import { describeNameCollisions } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /**
  * Finds the names an SDK would declare twice in one scope, so the shape finder refuses each
@@ -59,7 +62,7 @@ export class NameCollisionService {
    * @returns one description per clashing name, in first-declaration order.
    */
   listCollisions(context: IGoTypeContext): string[] {
-    return this.describeCollisions(this.listDeclaredNames(context));
+    return describeNameCollisions(this.listDeclaredNames(context));
   }
 
   /**
@@ -85,14 +88,14 @@ export class NameCollisionService {
         .map(({ name }) => ({
           scope: goRootPackageScope,
           name: this.parts.goNamingService.toParamsTypeName(
-            resource.name,
+            resource.resourcePath,
             name,
             context.namingContext,
           ),
-          source: `method ${resource.name}.${name}`,
+          source: `method ${resource.resourcePath.join('.')}.${name}`,
         })),
     );
-    return this.describeCollisions([
+    return describeNameCollisions([
       ...this.listClientNames(resources, context),
       ...resources.flatMap((resource) => [
         ...this.listServiceNames(resource, context),
@@ -103,22 +106,6 @@ export class NameCollisionService {
         this.listV1ModelNames(definition, context),
       ),
     ]);
-  }
-
-  /** One description per name declared twice in one scope, in first-declaration order. */
-  private describeCollisions(declaredNames: readonly IGoDeclaredName[]): string[] {
-    const declarations = new Map<string, IGoDeclaredName[]>();
-    for (const declared of declaredNames) {
-      const key = `${declared.scope}\u0000${declared.name}`;
-      declarations.set(key, [...(declarations.get(key) ?? []), declared]);
-    }
-    return [...declarations.values()].flatMap(([first, ...rest]) =>
-      first === undefined || rest.length === 0
-        ? []
-        : [
-            `the name ${first.name} in ${first.scope}, declared by ${[first, ...rest].map(({ source }) => source).join(' and ')}`,
-          ],
-    );
   }
 
   /** Every name the SDK declares, with its scope and source. */
@@ -138,7 +125,7 @@ export class NameCollisionService {
 
   /** The runtime's and the client's root names, and the members of `type Client`. */
   private listClientNames(
-    resources: readonly IResourceModel[],
+    resources: readonly IGoWrittenResource[],
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
     const { surface } = context.namingContext;
@@ -149,21 +136,22 @@ export class NameCollisionService {
       ...this.parts.goClientFileService
         .listRootDeclaredNames(surface, resolveGoClientName(context.model.goTarget))
         .map((name) => ({ scope: goRootPackageScope, name, source: 'the client' })),
-      ...this.listClientMemberNames(resources, context),
+      ...this.listClientMemberNames(
+        resources.filter(({ resourcePath }) => resourcePath.length === 1),
+        context,
+      ),
     ];
   }
 
-  /** The declared models of the written top-level resources that Go does not exclude. */
+  /** The declared models of the written resources that Go does not exclude. */
   private listResourceModels(
-    resources: readonly IResourceModel[],
+    resources: readonly IGoWrittenResource[],
     context: IGoTypeContext,
   ): IModelDefinition[] {
-    const resourceNames = resources.map(({ name }) => name);
     return context.model.models.filter(
-      ({ resourcePath, excludedTargets }) =>
-        resourcePath.length === 1 &&
-        resourceNames.includes(resourcePath[0] ?? '') &&
-        !excludedTargets.includes(goTarget),
+      (definition) =>
+        resources.some((resource) => isDeclaredInResource(definition, resource)) &&
+        !definition.excludedTargets.includes(goTarget),
     );
   }
 
@@ -201,7 +189,7 @@ export class NameCollisionService {
    * would not compile, so it is refused.
    */
   private listClientMemberNames(
-    resources: readonly IResourceModel[],
+    resources: readonly IGoWrittenResource[],
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
     const { goClientFileService, goRuntimeFilesService } = this.parts;
@@ -215,30 +203,37 @@ export class NameCollisionService {
       ...resources.map((resource) => ({
         scope,
         name: goClientFileService.toClientFieldName(resource, context),
-        source: `resource ${resource.name}`,
+        source: `resource ${resource.resourcePath.join('.')}`,
       })),
     ];
   }
 
   /**
-   * The members of a resource's `type <X>Service` (task 448 re-review, R2): its `Options` field and
-   * each method's Go name, once (two methods of one Go name are the shape finder's
-   * `listMethodNameCollisions`). A method named `options` would not compile, so it is refused.
+   * The members of a resource's `type <X>Service` (task 448 re-review, R2): its `Options` field,
+   * a field per written sub-resource (`Volumes`, H:instance.go:31-36@8dd4897) and each method's Go
+   * name, once (two methods of one Go name are the shape finder's `listMethodNameCollisions`). A
+   * method named `options`, or like a sub-resource, would not compile, so it is refused.
    */
   private listServiceMemberNames(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
     const { goNamingService } = this.parts;
     const { namingContext } = context;
-    const scope = `type ${goNamingService.toServiceName(resource.name, namingContext)}`;
+    const scope = `type ${goNamingService.toServiceName(resource.resourcePath, namingContext)}`;
     const methods = listWrittenMethods(resource.methods).map((method) => ({
       scope,
       name: goNamingService.toMethodName(method.name, namingContext),
-      source: `method ${resource.name}.${method.name}`,
+      source: `method ${resource.resourcePath.join('.')}.${method.name}`,
     }));
+    const children = listWrittenChildResources(resource.subresources, resource.resourcePath);
     return [
-      { scope, name: goOptionsMemberName, source: `resource ${resource.name}` },
+      { scope, name: goOptionsMemberName, source: `resource ${resource.resourcePath.join('.')}` },
+      ...children.map((child) => ({
+        scope,
+        name: goNamingService.toExportedName(child.name, namingContext),
+        source: `resource ${child.resourcePath.join('.')}`,
+      })),
       ...methods.filter(
         ({ name }, index) => methods.findIndex((method) => method.name === name) === index,
       ),
@@ -246,18 +241,24 @@ export class NameCollisionService {
   }
 
   /** A resource's service and its constructor, in the root package. */
-  private listServiceNames(resource: IResourceModel, context: IGoTypeContext): IGoDeclaredName[] {
+  private listServiceNames(
+    resource: IGoWrittenResource,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
     const { goNamingService } = this.parts;
     const { namingContext } = context;
-    const source = `resource ${resource.name}`;
+    const source = `resource ${resource.resourcePath.join('.')}`;
     return [
-      goNamingService.toServiceName(resource.name, namingContext),
-      goNamingService.toServiceConstructorName(resource.name, namingContext),
+      goNamingService.toServiceName(resource.resourcePath, namingContext),
+      goNamingService.toServiceConstructorName(resource.resourcePath, namingContext),
     ].map((name) => ({ scope: goRootPackageScope, name, source }));
   }
 
   /** A resource's service and constructor, its members, and its methods' params structs. */
-  private listResourceNames(resource: IResourceModel, context: IGoTypeContext): IGoDeclaredName[] {
+  private listResourceNames(
+    resource: IGoWrittenResource,
+    context: IGoTypeContext,
+  ): IGoDeclaredName[] {
     const { paramStructService } = this.parts;
     return this.listServiceNames(resource, context)
       .concat(this.listServiceMemberNames(resource, context))
@@ -271,7 +272,7 @@ export class NameCollisionService {
               : paramStructService.listParamsStructNames(
                   struct,
                   context,
-                  `method ${resource.name}.${method.name}`,
+                  `method ${resource.resourcePath.join('.')}.${method.name}`,
                 )),
           ];
         }),
@@ -286,12 +287,12 @@ export class NameCollisionService {
    * compile, so it is refused (task 449 review, Q2).
    */
   private listMethodScopeNames(
-    resource: IResourceModel,
+    resource: IGoWrittenResource,
     method: IMethodModel,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
     const { goNamingService, responseTypeService } = this.parts;
-    const scope = `method ${resource.name}.${method.name}`;
+    const scope = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
     const hasParams = listParamsFields(method).length > 0;
     const rawBody = findRawBody(method, context.namingContext.surface);

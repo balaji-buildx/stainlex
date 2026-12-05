@@ -1,11 +1,16 @@
-import { type IModelDefinition, type IResourceModel, TypeReferenceKind } from '@stainlex/sdk-model';
+import { type IModelDefinition, TypeReferenceKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sharedPackageName } from '../constants/go-target.constant.js';
-import { isSharedModel, listReferencedModelNames } from '../constants/go-written-scope.constant.js';
+import {
+  isDeclaredInResource,
+  isSharedModel,
+  listReferencedModelNames,
+} from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoResourceFileService } from './go-resource-file.service.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
@@ -78,19 +83,19 @@ export class SharedFileService {
 
   /**
    * Finds what keeps a model from being placed: a model of a resource is placed in that written
-   * top-level resource's file, refused for a union variant that is a shared model (Go cannot define
+   * resource's file, a sub-resource's included, refused for a union variant that is a shared model (Go cannot define
    * the union's marker method on a type of package `shared`); a `$shared` model on v2 in
    * `shared/shared.go`, refused for each model it uses that is not shared (package `shared` cannot
    * import the root package) and when it is an open enum (no pin).
    *
    * @param definition - a declared model.
-   * @param resources - the SDK's resources.
+   * @param resources - the written resources, sub-resources included.
    * @param context - the SDK model and its naming.
    * @returns the problems, none when it is placed.
    */
   listPlacementProblems(
     definition: IModelDefinition,
-    resources: readonly IResourceModel[],
+    resources: readonly IGoWrittenResource[],
     context: IGoTypeContext,
   ): string[] {
     if (isSharedModel(definition) && context.namingContext.surface === GoSurface.v2) {
@@ -103,14 +108,14 @@ export class SharedFileService {
         ),
       ];
     }
-    const [resourceName, ...rest] = definition.resourcePath;
-    const isInWrittenResource =
-      rest.length === 0 && resources.some(({ name }) => name === resourceName);
+    const isInWrittenResource = resources.some((resource) =>
+      isDeclaredInResource(definition, resource),
+    );
     return isInWrittenResource
       ? this.listSharedVariants(definition, context).map(
           (name) => `union variant ${name} is a shared model`,
         )
-      : ['declared outside a written top-level resource'];
+      : ['declared outside a written resource'];
   }
 
   /**

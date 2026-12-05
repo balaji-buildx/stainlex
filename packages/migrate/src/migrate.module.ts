@@ -15,12 +15,14 @@ import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 import {
   BaselineCompileCheckService,
   GoSurfaceReader,
+  type ISurfaceReader,
   PythonSurfaceReader,
   SurfaceDiffService,
   TypeScriptSurfaceReader,
 } from '@stainlex/surface';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { createAdoptionSteps } from './adoption.wiring.js';
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
 import { paritySuites } from './constants/parity-runner.constant.js';
@@ -64,30 +66,44 @@ export function createMigrateModule(
   clock: IClock,
   parityParts: IParityModuleParts,
 ): IMigrateModule {
-  const adoptionDatePairingService = new AdoptionDatePairingService({
-    gitRepositoryService: exportCheckParts.gitRepositoryService,
-  });
+  const { gitRepositoryService } = exportCheckParts;
+  const adoptionDatePairingService = new AdoptionDatePairingService({ gitRepositoryService });
   const releaseJsonService = new ReleaseJsonService();
   const yamlSourceService = new YamlSourceService();
+  const adoptionReleasePathService = createReleasePathService(exportCheckParts);
+  const adoptionWorkspaceService = new AdoptionWorkspaceService({
+    gitRepositoryService,
+    adoptionReleasePathService,
+  });
+  const readers = createSurfaceReaders(parityParts);
+  const parityRunnerService = createParityRunnerService(exportCheckParts, parityParts, readers);
+  const migrationReportService = new MigrationReportService(new FailOnPolicyService());
   return {
     adoptionDatePairingService,
     adoptionInputPinningService: new AdoptionInputPinningService({ adoptionDatePairingService }),
-    adoptionLayoutService: new AdoptionLayoutService({
-      gitRepositoryService: exportCheckParts.gitRepositoryService,
-    }),
-    adoptionPreconditionService: new AdoptionPreconditionService({
-      gitRepositoryService: exportCheckParts.gitRepositoryService,
-    }),
+    adoptionLayoutService: new AdoptionLayoutService({ gitRepositoryService }),
+    adoptionPreconditionService: new AdoptionPreconditionService({ gitRepositoryService }),
     adoptionReleaseStateService: new AdoptionReleaseStateService({
-      gitRepositoryService: exportCheckParts.gitRepositoryService,
+      gitRepositoryService,
       releaseManifestService: new ReleaseManifestService(releaseJsonService),
       releaseConfigService: new ReleaseConfigService(releaseJsonService, yamlSourceService),
       clock,
     }),
-    adoptionWorkflowScanService: new AdoptionWorkflowScanService({
-      gitRepositoryService: exportCheckParts.gitRepositoryService,
-    }),
-    adoptionWorkspaceService: createAdoptionWorkspaceService(exportCheckParts),
+    adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
+    adoptionWorkspaceService,
+    ...createAdoptionSteps(
+      {
+        gitRepositoryService,
+        gitBranchService: exportCheckParts.gitBranchService,
+        adoptionReleasePathService,
+        adoptionWorkspaceService,
+        readers,
+        parityCheck: parityRunnerService,
+        processRunner: parityParts.processRunner,
+        toolchain: parityParts.toolchain,
+      },
+      migrationReportService,
+    ),
     exportCheckService: new ExportCheckService(exportCheckParts),
     migrationClassificationService: new MigrationClassificationService(
       {
@@ -98,35 +114,45 @@ export function createMigrateModule(
       new KeyPathService(),
       { honouredLocalKeys, renames: migrationRenames, extensionCatalogue, honouredExtensions },
     ),
-    migrationReportService: new MigrationReportService(new FailOnPolicyService()),
+    migrationReportService,
     migrationRewriteService: new MigrationRewriteService(new YamlEditService()),
-    parityRunnerService: createParityRunnerService(exportCheckParts, parityParts),
+    parityRunnerService,
   };
 }
 
 /**
- * Wires `adopt`'s scratch clone service with the release package's readers, which write the
- * manifest version into T1's release-managed paths.
+ * Wires the writer of `adopt`'s release-managed paths with the release package's readers: it writes
+ * the manifest version into T1 (step 3) and into both sides of the drift (step 4).
  *
- * @param exportCheckParts - the git service the clone is made and read through.
+ * @param exportCheckParts - the git service N0's release files are read through.
  * @returns the service.
  */
-function createAdoptionWorkspaceService(
-  exportCheckParts: IExportCheckParts,
-): AdoptionWorkspaceService {
-  const { gitRepositoryService } = exportCheckParts;
+function createReleasePathService(exportCheckParts: IExportCheckParts): AdoptionReleasePathService {
   const json = new ReleaseJsonService();
   const yamlSourceService = new YamlSourceService();
-  return new AdoptionWorkspaceService({
-    gitRepositoryService,
-    adoptionReleasePathService: new AdoptionReleasePathService({
-      gitRepositoryService,
-      releaseManifestService: new ReleaseManifestService(json),
-      releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
-      extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
-      createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
-    }),
+  return new AdoptionReleasePathService({
+    gitRepositoryService: exportCheckParts.gitRepositoryService,
+    releaseManifestService: new ReleaseManifestService(json),
+    releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
+    extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
+    createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   });
+}
+
+/**
+ * Builds the TypeScript, Python and Go surface readers, which the parity runner and the drift's
+ * surface step share.
+ *
+ * @param parityParts - the process runner and toolchain the Python and Go readers run through.
+ * @returns the readers.
+ */
+function createSurfaceReaders(parityParts: IParityModuleParts): readonly ISurfaceReader[] {
+  const { processRunner, toolchain } = parityParts;
+  return [
+    new TypeScriptSurfaceReader(),
+    new PythonSurfaceReader(toolchain, processRunner),
+    new GoSurfaceReader(toolchain, processRunner),
+  ];
 }
 
 /**
@@ -136,11 +162,13 @@ function createAdoptionWorkspaceService(
  *
  * @param exportCheckParts - the git service the baseline ref is resolved and written through.
  * @param parityParts - the process runner, toolchain, mock server and limits.
+ * @param readers - the surface readers.
  * @returns the service.
  */
 function createParityRunnerService(
   exportCheckParts: IExportCheckParts,
   parityParts: IParityModuleParts,
+  readers: readonly ISurfaceReader[],
 ): ParityRunnerService {
   const { gitRepositoryService } = exportCheckParts;
   const { processRunner, toolchain, mockServer, limits, inheritedPythonPath } = parityParts;
@@ -152,11 +180,7 @@ function createParityRunnerService(
       toolchain,
       limits,
     ),
-    readers: [
-      new TypeScriptSurfaceReader(),
-      new PythonSurfaceReader(toolchain, processRunner),
-      new GoSurfaceReader(toolchain, processRunner),
-    ],
+    readers,
     surfaceDiffService: new SurfaceDiffService(),
     wireRecordingService: new WireRecordingService(processRunner, toolchain, mockServer, limits),
     wireComparisonService: new WireComparisonService(),

@@ -24,6 +24,7 @@ import { isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IBuildRefusal, IRefusingCode } from './interfaces/i-build-refusal.js';
 import type { ICliDiagnostic } from './interfaces/i-cli-diagnostic.js';
+import type { ICustomCodeOverlay } from './interfaces/i-custom-code-overlay.js';
 import type { INotedParityResult } from './interfaces/i-noted-parity-result.js';
 import type { IPinnedSpecReference } from './interfaces/i-pinned-spec-reference.js';
 import { childOutputLimitChars } from './parity-workspace.js';
@@ -209,7 +210,10 @@ export function listRefusingCodes(diagnostics: readonly ICliDiagnostic[]): IRefu
  * @param path - the file.
  * @param value - what to write.
  */
-export function writeResultFile(path: string, value: IBuildRefusal | INotedParityResult): void {
+export function writeResultFile(
+  path: string,
+  value: IBuildRefusal | INotedParityResult | ICustomCodeOverlay,
+): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
