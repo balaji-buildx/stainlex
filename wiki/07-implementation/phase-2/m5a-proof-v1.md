@@ -51,8 +51,8 @@ F22 acceptance 5 (pyright and mypy report no errors on the generated package) is
 - **What closes it.** The user runs the two seeds; task 427's held lane commits (`be4992b4`, `e45be305`) then merge and
   the gate runs. Until then the acceptance stays open.
 
-**Dated note, 2026-12-05 (task 427, after the D106 pyright seed): met except `noxfile.py`, which waits on a nox
-seed (owner: the user).** Branch `p2-427-gate` carries the gate (`test/e2e/m5-python-typecheck.e2e.spec.ts`, the
+**Dated note, 2026-12-05 (task 427, after the D106 pyright seed): still not met. The only errors left are in
+`noxfile.py`, which waits on a nox seed (owner: the user).** Branch `p2-427-gate` carries the gate (`test/e2e/m5-python-typecheck.e2e.spec.ts`, the
 two held lane commits re-applied and extended) and the fixes it needed.
 - **Run:** seeded npm pyright 1.1.399 strict and mypy 1.17.1, on CPython 3.9.25 and 3.14.3, with each SDK's own
   `[tool.pyright]` and `[tool.mypy]`, over the 16 written fixtures and the Anthropic-spec SDK, which is now written
