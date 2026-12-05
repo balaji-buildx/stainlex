@@ -50,6 +50,15 @@ const digitEndPattern = /[0-9]$/;
  */
 const camelHumpPattern = /([a-z0-9])([A-Z])/g;
 
+/**
+ * A trailing plural `ids` word after another word, as PascalCase writes it (`RouteIds`), which Go writes
+ * whole (`RouteIDs`). Pins: O's `routeIds` and `stopIds` (O:shared/shared.go:409, O:scheduleforroute.go:125
+ * @f279718), K's `player_ids` (K:recipientchanneldata.go:74@4b86a0d) and L's `network_claim_ids`
+ * (L:dispute.go:229@008aeaf). A bare `ids` has no pin, so it stays `Ids`; a plural `ids` inside a name is
+ * UNCONFIRMED and stays as written.
+ */
+const trailingPluralIdsPattern = /(?<=.)Ids$/;
+
 /** A word written in capitals, such as `DAY`, which is cased as a word (`Day`). */
 const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
 
@@ -76,13 +85,13 @@ export class GoNamingService {
    * @param name - a snake_case or camelCase name, for example `api_key` or `volumeId`.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the PascalCase name, `APIKey`; `volumeId` is `VolumeID` (`AgencyID` for `agencyId`,
-   *   O:agencieswithcoverage.go:92@f279718; `FareURL` for `fareUrl`, O:agency.go:101@f279718).
+   *   O:agencieswithcoverage.go:92@f279718; `FareURL` for `fareUrl`, O:agency.go:101@f279718). A
+   *   plural `ids` word after another is written whole: `routeIds` is `RouteIDs`; a bare `ids` is `Ids`.
    */
   toExportedName(name: string, namingContext: IGoNamingContext): string {
-    return this.modelNamingService.toPascalCase(
-      this.splitCamelHumps(name),
-      this.toGoCasing(namingContext),
-    );
+    return this.modelNamingService
+      .toPascalCase(this.splitCamelHumps(name), this.toGoCasing(namingContext))
+      .replace(trailingPluralIdsPattern, 'IDs');
   }
 
   /**

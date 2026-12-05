@@ -61,6 +61,17 @@ describe('GoNamingService exported names (M5b task 442)', () => {
     expect(goNamingService.toExportedName('URLPath', v2Context)).toBe('URLPath');
   });
 
+  it('GO2: writes a plural id word whole, RouteIDs, StopIDs, PlayerIDs, NetworkClaimIDs, and a bare ids as Ids', () => {
+    expect(goNamingService.toExportedName('routeIds', v1Context)).toBe('RouteIDs');
+    expect(goNamingService.toExportedName('stopIds', v1Context)).toBe('StopIDs');
+    expect(goNamingService.toExportedName('player_ids', v1Context)).toBe('PlayerIDs');
+    expect(goNamingService.toExportedName('network_claim_ids', v1Context)).toBe('NetworkClaimIDs');
+    expect(goNamingService.toExportedName('staticRouteIds', v2Context)).toBe('StaticRouteIDs');
+    expect(goNamingService.toExportedName('ids', v1Context)).toBe('Ids');
+    expect(goNamingService.toExportedName('fluids', v1Context)).toBe('Fluids');
+    expect(goNamingService.toListItemName('nearbyStopIds', v1Context)).toBe('NearbyStopID');
+  });
+
   it('writes json as JSON on v2 and as Json on v1', () => {
     expect(goNamingService.toExportedName('partial_json', v2Context)).toBe('PartialJSON');
     expect(goNamingService.toExportedName('input_json_delta', v2Context)).toBe('InputJSONDelta');
