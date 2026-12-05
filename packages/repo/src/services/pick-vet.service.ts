@@ -32,7 +32,10 @@ import type { GitRepositoryService } from './git-repository.service.js';
  *
  * When the tree before it fails too (G2, controller ruling of 2026-12-05; stainlex's own rule), the
  * error sets are compared, not the exit codes: an error the merged tree prints and the tree before
- * does not is merge-induced (`failed`); errors in both were there before (`alreadyFailing`).
+ * does not is merge-induced (`failed`), a repeat of one the parent prints included (multiset); errors
+ * in both were there before (`alreadyFailing`). A merged tree whose output holds no error line is
+ * `failed` too, never the parent's failure; with only unresolved-module errors, the flagged files
+ * are compared instead.
  * Unresolved-module errors (an SDK whose dependencies the machine lacks) are left out of that
  * comparison and raised once per run as `Repo/MergeVetEnvironment`. When the tree before it passes
  * or is empty, in order:
@@ -104,11 +107,44 @@ export class PickVetService {
     for (const error of merged.unresolvedModuleErrors) {
       vetting.log.environmentErrors.add(error);
     }
-    const isMergeInduced = merged.errors.some((error) => !parentCheck.errors.includes(error));
     return {
-      verdict: isMergeInduced ? MergeVetVerdict.failed : MergeVetVerdict.alreadyFailing,
+      verdict: this.isMergeInduced(merged, parentCheck)
+        ? MergeVetVerdict.failed
+        : MergeVetVerdict.alreadyFailing,
       merged,
     };
+  }
+
+  /**
+   * Tells whether a failing merged tree fails by something its failing parent does not.
+   * Errors are compared as multisets, so a second identical error is new. A merged tree whose
+   * output holds no error line at all (a crash, an unreadable output) is never taken for its
+   * parent's failure. With only unresolved-module errors, the files the check flagged stand in for
+   * the errors.
+   *
+   * @param merged - the merged tree's check, which fails.
+   * @param parentCheck - the parent's check, which fails.
+   * @returns whether the failure is the merge's.
+   */
+  private isMergeInduced(
+    merged: IIntegratedTreeCheckOutcome,
+    parentCheck: IIntegratedTreeCheckOutcome,
+  ): boolean {
+    if (merged.errors.length === 0) {
+      const isReadable = merged.unresolvedModuleErrors.length > 0;
+      return (
+        !isReadable || merged.flaggedPaths.some((path) => !parentCheck.flaggedPaths.includes(path))
+      );
+    }
+    const parentCounts = new Map<string, number>();
+    for (const error of parentCheck.errors) {
+      parentCounts.set(error, (parentCounts.get(error) ?? 0) + 1);
+    }
+    return merged.errors.some((error) => {
+      const remaining = parentCounts.get(error) ?? 0;
+      parentCounts.set(error, remaining - 1);
+      return remaining <= 0;
+    });
   }
 
   /**
@@ -310,7 +346,9 @@ export class PickVetService {
     isResolution: boolean,
   ): IDiagnostic {
     const { generatedCommit, integratedBranch } = scope;
+    const isUnread = merged.errors.length === 0 && merged.unresolvedModuleErrors.length === 0;
     const files = merged.flaggedPaths.length === 0 ? '' : ` in ${merged.flaggedPaths.join(', ')}`;
+    const unread = isUnread ? ' (no error could be read from its output)' : '';
     const subject = isResolution
       ? `The merged review of generated commit ${generatedCommit} still fails`
       : `Generated commit ${generatedCommit} merges cleanly onto '${integratedBranch}', but the ` +
@@ -335,7 +373,7 @@ export class PickVetService {
     return this.toWarning(
       vetting,
       'Repo/MergeVetFailed',
-      `${subject} the ${vetting.target} type check (${merged.command})${files}${outcome}\n${merged.outputExcerpt}`,
+      `${subject} the ${vetting.target} type check (${merged.command})${files}${unread}${outcome}\n${merged.outputExcerpt}`,
       fix,
     );
   }

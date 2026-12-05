@@ -206,6 +206,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       output: [
         `src/lib/ws.ts(3,20): error TS2307: Cannot find module 'ws' or its corresponding type declarations.`,
         '  The module was not found.',
+        "src/lib/dock.ts(1,1): error TS7016: Could not find a declaration file for module 'dockerode'.",
         'src/client.ts(9,4): error TS2724: no exported member listAccounts.',
         'src/client.ts(40,4): error TS2724: no exported member listAccounts.',
         `${join(treeDirectory, 'src', 'acme', 'a.py')}:4:1 - error: Import "x" could not be resolved (reportMissingImports)`,
@@ -221,10 +222,12 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
 
     expect(outcome.errors).toEqual([
       'src/client.ts: error TS2724: no exported member listAccounts.',
+      'src/client.ts: error TS2724: no exported member listAccounts.',
     ]);
     expect(outcome.unresolvedModuleErrors).toEqual([
       'src/acme/a.py: error: Import "x" could not be resolved (reportMissingImports)',
       'src/acme/b.py: error: Cannot find implementation or library stub for module named "y"  [import-not-found]',
+      "src/lib/dock.ts: error TS7016: Could not find a declaration file for module 'dockerode'.",
       "src/lib/ws.ts: error TS2307: Cannot find module 'ws' or its corresponding type declarations.",
     ]);
   });

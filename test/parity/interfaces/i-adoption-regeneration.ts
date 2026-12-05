@@ -11,6 +11,8 @@ export interface IAdoptionRegeneration {
   index: number;
   /** Every diagnostic code the patched build raised, in output order. */
   codes: string[];
+  /** The messages of the `Repo/MergeVetEnvironment` notes of the patched build and the landing build: the unresolved modules. */
+  environmentNotes: string[];
   /** The failures of the patched build and, when there was one, the landing build. */
   errorMessages: string[];
   /** The paths the patched build's generated commit changed; empty when it committed nothing. */

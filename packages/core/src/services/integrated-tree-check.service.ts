@@ -46,12 +46,12 @@ const notErrorMessagePattern = /^(?:warning|note|information|hint)\b/iu;
 
 /**
  * An error that says a package cannot be found on this machine, so it belongs to the environment,
- * not the code: tsc TS2307, pyright `reportMissingImports` and `reportMissingModuleSource`, mypy
+ * not the code: tsc TS2307 and TS7016, pyright `reportMissingImports` and `reportMissingModuleSource`, mypy
  * `import-not-found`, `import-untyped` and `import`, and go's missing-package messages. Stainlex's
  * own list, UNCONFIRMED against the checkers' documentation.
  */
 const unresolvedModulePattern =
-  /error TS2307\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|could not import/u;
+  /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
 
 /**
  * Type-checks a tree the merge chain made, for `build --integrate`'s post-merge vetting (F37, M6b
@@ -67,9 +67,9 @@ const unresolvedModulePattern =
  *   review can fix that, so the run fails before anything is pushed.
  * - The files the output names inside the tree are its flagged paths, read from everything the
  *   check printed: only the excerpt in the diagnostic is cut for display.
- * - Each positioned error line is also read as `path: message` without its position, sorted and
- *   each once, split into unresolved-module errors and the rest (G2): vetting compares the rest
- *   between a merged tree and its parent.
+ * - Each positioned error line is also read as `path: message` without its position, sorted with
+ *   repeats kept, and split into unresolved-module errors and the rest (G2): vetting compares the
+ *   rest between a merged tree and its parent.
  * - The config directory is removed on every path; the tree is only read.
  */
 export class IntegratedTreeCheckService {
@@ -174,7 +174,7 @@ export class IntegratedTreeCheckService {
    * @param output - what the check printed.
    * @param workingDirectory - where it ran, which a relative path is relative to.
    * @param treeDirectory - the tree.
-   * @returns the errors, sorted and each once; warnings, notes and files outside the tree are left
+   * @returns the errors, sorted, a repeated error as many times as it is printed; warnings, notes and files outside the tree are left
    *   out.
    */
   private listErrorLines(
@@ -191,7 +191,7 @@ export class IntegratedTreeCheckService {
         ? [`${treePath.replaceAll('\\', '/')}: ${message}`]
         : [];
     });
-    return [...new Set(errors)].sort();
+    return errors.sort();
   }
 
   /**
