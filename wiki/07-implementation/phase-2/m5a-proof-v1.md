@@ -51,6 +51,21 @@ F22 acceptance 5 (pyright and mypy report no errors on the generated package) is
 - **What closes it.** The user runs the two seeds; task 427's held lane commits (`be4992b4`, `e45be305`) then merge and
   the gate runs. Until then the acceptance stays open.
 
+**Dated note, 2026-12-05 (task 427, after the D106 pyright seed): met except `noxfile.py`, which waits on a nox
+seed (owner: the user).** Branch `p2-427-gate` carries the gate (`test/e2e/m5-python-typecheck.e2e.spec.ts`, the
+two held lane commits re-applied and extended) and the fixes it needed.
+- **Run:** seeded npm pyright 1.1.399 strict and mypy 1.17.1, on CPython 3.9.25 and 3.14.3, with each SDK's own
+  `[tool.pyright]` and `[tool.mypy]`, over the 16 written fixtures and the Anthropic-spec SDK, which is now written
+  (no refused shape).
+- **Result:** the Anthropic-spec SDK has 0 pyright and 0 mypy errors on both Pythons. Each of the 16 fixtures has 0
+  errors outside `noxfile.py`, and 9 pyright and 2 mypy errors inside it, on both Pythons: `import nox` is
+  unresolved.
+- **Why `noxfile.py` is not excluded:** no pin excludes it, and I, O and L install `nox` as a dev dependency, so
+  the pins check it with nox installed. The uv form writes no `noxfile.py`, as A does. D106 did not approve a nox
+  seed. Versions, the fixes and their citations are in the [type-check notes](../../02-spec/f22-python-typecheck.md).
+- **What closes it:** the user approves a nox seed, hash-pinned into `tools/seeds/python-wheels.txt` and seeded with
+  `pnpm seed:python`. The gate then passes with no other change.
+
 ## The matrix
 
 `pnpm check:matrix` runs the conformance gate on each Python leg, offline (task 426; counts as sync / async).
@@ -123,7 +138,7 @@ conformance fixtures (task 425), `pnpm seed:pyright` and `STAINLEX_TOOLCHAIN_PYR
 
 ## What stays open
 
-- **F22 acceptance 5**, as above. The user's two seeds are the only blocker.
+- **F22 acceptance 5**, as above. The user's two seeds are the only blocker. (2026-12-05: the pyright seed has run; only the nox seed is left. See the dated note above.)
 - **Follow-ups named in the ledgers:** 432-D (a nullable field documented by its variant, moves TypeScript output),
   432-M (method and wrapper-property docstrings), 432-C (raise `Python/PackageNameNotAllowed` and
   `Python/DuplicateDeclaration` beside their refusals), 481-T, 481-S and 481-U. (2026-11-28: 432-M and 432-C are
