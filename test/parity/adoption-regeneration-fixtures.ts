@@ -2,12 +2,25 @@ import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regen
 import type { IUnadoptedFixture } from './interfaces/i-unadopted-fixture.js';
 import { phase3Owner, referenceCache } from './parity-run-support.js';
 
-/** Why a Python or Go fixture writes no T1: `adopt` builds only shipped targets, and both writers are preview. */
+/** Why a Go fixture writes no T1: `adopt` builds only shipped targets, and the Go writer is preview. */
 const previewWriterReason =
-  'stainlex adopt and build --integrate build only shipped targets; the Python and Go writers are still releaseState preview, so step 3 writes no T1 ("Regeneration: no T1", observed on lumaai-python 2026-12-05; since fix round 1 it raises Adoption/NoRegeneratedTree and exits 1) and build --integrate writes no tree.';
+  'stainlex adopt and build --integrate build only shipped targets; the Go writer is still releaseState preview, so step 3 writes no T1 (Adoption/NoRegeneratedTree, exit 1) and build --integrate writes no tree.';
 
-/** Who promotes the Python and Go writers. */
-const writerPromotionOwner = 'M5 close (task 520): promote the Python and Go writers to shipped';
+/**
+ * Why a Python fixture is not adopted now that the Python writer is shipped (520-P, checked
+ * 2026-12-06 for task 642): its pinned tree holds no `.release-please-manifest.json` and no
+ * `release-please-config.json`, so there is no release state to adopt or continue from, and a
+ * manifest and config written for the test would be invented, not observed.
+ */
+const pythonNoReleaseStateReason =
+  'The Python writer is shipped (520-P), but the pinned tree holds no .release-please-manifest.json and no release-please-config.json, so adoption has no release state to carry across and the release PR has no manifest to continue from; writing them for the test would invent them.';
+
+/** Who supplies a Python pin that carries its release files. */
+const pythonReleaseStateOwner =
+  'Fixture re-pin (M7 close): pin a Python SDK commit that holds its release-please files, then add it here';
+
+/** Who promotes the Go writer. */
+const writerPromotionOwner = 'Task 472: promote the Go writer to shipped';
 
 /**
  * The adoption fixtures task 641 adopts and regenerates 10 times: every matrix row marked `adopt`
@@ -31,6 +44,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
+    implicitVersionFile: 'package.json',
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 142 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2",
@@ -44,13 +58,13 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
 export const unadoptedFixtures: IUnadoptedFixture[] = [
   {
     fixtureId: 'lumaai-python-6360134a',
-    reason: `Matrix adopt: false (632 ruling: public generated/next pair UNCONFIRMED). ${previewWriterReason}`,
-    owner: writerPromotionOwner,
+    reason: `Matrix adopt: false (632 ruling: public generated/next pair UNCONFIRMED). ${pythonNoReleaseStateReason}`,
+    owner: pythonReleaseStateOwner,
   },
   {
     fixtureId: 'onebusaway-python-1.31.0',
-    reason: previewWriterReason,
-    owner: writerPromotionOwner,
+    reason: pythonNoReleaseStateReason,
+    owner: pythonReleaseStateOwner,
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',

@@ -197,6 +197,58 @@ export class AdoptionRegenerationRepository {
   }
 
   /**
+   * Makes the release branch the customer's repository already has: `main` at the release commit N0
+   * (tagged with the manifest's version), where the release PR lands. The pinned trees carry no
+   * branches, so this is part of the constructed layout.
+   *
+   * @param branch - the release branch.
+   */
+  createReleaseBranch(branch: string): void {
+    this.gitMirror(['update-ref', `refs/heads/${branch}`, this.before[1]]);
+    this.gitWorking(['fetch', '--quiet', 'origin']);
+  }
+
+  /**
+   * Commits an empty commit as the customer on `next` and pushes it fast-forward, as a merged
+   * change does; the release PR reads only its message.
+   *
+   * @param message - the Conventional Commit message.
+   */
+  commitToNext(message: string): void {
+    this.gitWorking(['checkout', '--quiet', 'next']);
+    this.commitAll(message);
+    this.gitWorking(['push', '--quiet', 'origin', 'next']);
+    this.gitWorking(['checkout', '--quiet', '--detach']);
+  }
+
+  /**
+   * Merges a release PR's head into the release branch with a merge commit, as GitHub's merge
+   * button does, marks its pull request merged on the forge, and deletes its head branch, as
+   * GitHub's auto-delete does.
+   *
+   * @param head - the release PR's head branch.
+   * @param releaseBranch - the branch it merges into.
+   * @returns the merge commit.
+   * @throws Error when the forge holds no open pull request from `head`.
+   */
+  mergeReleasePull(head: string, releaseBranch: string): string {
+    const pull = this.listPulls().find((each) => each.state === 'open' && each.head.ref === head);
+    if (pull === undefined) {
+      throw new Error(`no open pull request from ${head}`);
+    }
+    this.gitWorking(['fetch', '--quiet', 'origin']);
+    this.gitWorking(['checkout', '--quiet', '-B', releaseBranch, `origin/${releaseBranch}`]);
+    this.gitWorking(['merge', '--quiet', '--no-ff', '-m', 'Merge release', `origin/${head}`]);
+    this.gitWorking(['push', '--quiet', 'origin', releaseBranch]);
+    const merge = this.gitWorking(['rev-parse', 'HEAD']);
+    this.gitWorking(['checkout', '--quiet', '--detach']);
+    this.api.mergePull(this.owner, this.repo, pull.number, merge);
+    this.gitMirror(['update-ref', '-d', `refs/heads/${head}`]);
+    this.gitWorking(['fetch', '--quiet', '--prune', 'origin']);
+    return merge;
+  }
+
+  /**
    * Runs M6's `build --integrate --push` on the clone from a spec and config, through the action's
    * `build` mode (586-F): the same integrate chain the CLI runs, with the GitHub review host at the
    * target's repository, so a conflict review is a pull request on the scripted API. The CLI's own

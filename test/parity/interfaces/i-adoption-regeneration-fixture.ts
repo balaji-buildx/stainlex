@@ -29,6 +29,8 @@ export interface IAdoptionRegenerationFixture {
    * its count: the public drift the writers have not closed yet.
    */
   pinnedTreeRefusals: IExpectedRefusingCode[];
+  /** The file the release type bumps with no `extra-files` entry (task 597-Q), carrying `version`. */
+  implicitVersionFile: string;
   /** How the layout was built, as the report labels it. */
   layoutNote: string;
 }
