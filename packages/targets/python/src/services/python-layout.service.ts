@@ -224,8 +224,10 @@ export class PythonLayoutService {
    * Lists the parameters a method's signature takes, each under the name its argument is written
    * as: a path or query parameter takes its Python name (`toPythonName`), as O writes `agencyID` as
    * `agency_id` and `latSpan` as `lat_span` (`O resources/agency.py:45`,
-   * `resources/stops_for_location.py:48@b90fe1f`, task 476); a body field keeps its name, since no
-   * pinned SDK shows one renamed (UNCONFIRMED). This is the one place a parameter's Python name is
+   * `resources/stops_for_location.py:48@b90fe1f`, task 476); a body field takes its Python name too,
+   * sent under its wire name through the params type's `PropertyInfo(alias=...)` as O's query is
+   * (task 520-P-init: no pinned SDK shows a renamed body field, so this composition is UNCONFIRMED).
+   * A header or cookie keeps its name. This is the one place a parameter's Python name is
    * given: the method, its refusals, the generated tests and the conformance driver all read it.
    * A header the client sends on every request (`IParameterModel.isClientManaged`) is left out, as
    * A leaves out `anthropic-version`, which its client sends (`A resources/models.py:44-55`,
@@ -242,7 +244,8 @@ export class PythonLayoutService {
       .map((parameter) => {
         const isCasedLocation =
           parameter.location === ParameterLocation.path ||
-          parameter.location === ParameterLocation.query;
+          parameter.location === ParameterLocation.query ||
+          parameter.location === ParameterLocation.body;
         return isCasedLocation ? { ...parameter, name: toPythonName(parameter.name) } : parameter;
       });
   }

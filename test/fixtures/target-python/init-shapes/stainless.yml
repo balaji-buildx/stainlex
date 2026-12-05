@@ -1,0 +1,19 @@
+# Two Petstore shapes `stainlex init` proposes that the Python writer refused until task 520-P-init:
+# a JSON body field with a camelCase wire name (Order.petId) and a map-of-integers response
+# (getInventory). Reduced from test/fixtures/openapi/petstore-swagger2/openapi3.yaml.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  orders:
+    models: { order: Order }
+    methods:
+      create: post /orders
+  inventory:
+    methods:
+      list: get /inventory
+targets:
+  python: { package_name: acme }

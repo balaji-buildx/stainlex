@@ -64,11 +64,11 @@ import type { PythonLayoutService } from './python-layout.service.js';
  *
  * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): any other response
  * that is not a declared JSON model (another scalar, a union, a nullable one, an inline object of no
- * properties, a map or two composed models), as
+ * properties, a map `findResponseAliasName` does not alias or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
  * not a string path parameter, a path parameter that is neither positional nor a string; a name Python does not take
- * once cased (a keyword, or a body field that is no snake_case name), two parameters of one Python
+ * once cased (a keyword; a body field is cased too since task 520-P-init), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
  * body parameters together; and the streams
