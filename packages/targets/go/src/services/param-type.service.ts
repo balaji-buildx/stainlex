@@ -177,7 +177,8 @@ export class ParamTypeService {
   /**
    * Describes each parameter of a method v2 does not write, for the shape finder. A constant the
    * SDK fills in is a params field like any other: written in a JSON body, refused elsewhere. A
-   * dual-mode stream's switch is no field (`isStreamSwitch`), so it is not described.
+   * dual-mode stream's switch is no field (`isStreamSwitch`), and neither is a header the client
+   * sends itself (`listHeaderFields`, task 639), so neither is described.
    *
    * @param method - a written method.
    * @param typeName - its params type's name.
@@ -194,6 +195,7 @@ export class ParamTypeService {
       ...method.parameters
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
         .filter((parameter) => !isStreamSwitch(method, parameter))
+        .filter(({ isClientManaged }) => !isClientManaged)
         .filter((parameter) => !this.isWrittenMethodParameter(parameter, method, scope, context))
         .map((parameter) => this.describeUnwrittenParam(parameter, method, scope, context)),
       ...this.paramHeaderService.listUnpinnedHeaders(method, scope.encoding, context),
@@ -230,8 +232,9 @@ export class ParamTypeService {
   /**
    * Whether v2 writes a method parameter: a positional string path argument, a `string` path field
    * in a scope that takes one (`isWrittenPathFieldScope`), or a params field of the struct's
-   * encoding whose type it writes. A client-managed, soft-required or
-   * default-sending (`x-stainless-useDefault`) parameter is refused: no pin shows one.
+   * encoding whose type it writes. A soft-required or default-sending (`x-stainless-useDefault`)
+   * parameter is refused: no pin shows one. A client-managed header is no parameter of the method
+   * at all (`listUnwrittenMethodParams` leaves it out, task 639).
    */
   private isWrittenMethodParameter(
     parameter: IParameterModel,
@@ -239,7 +242,7 @@ export class ParamTypeService {
     scope: IGoParamsScope,
     context: IGoTypeContext,
   ): boolean {
-    if (parameter.isClientManaged || parameter.isSoftRequired || parameter.isDefaultSent) {
+    if (parameter.isSoftRequired || parameter.isDefaultSent) {
       return false;
     }
     if (parameter.location === ParameterLocation.path) {

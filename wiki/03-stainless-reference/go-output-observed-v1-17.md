@@ -61,3 +61,16 @@ before: a raw body beside header or body fields.
 
 No pin writes a `Create…` or `Retrieve…` method, so the whole-name renames of part 1 (`create` is `New`, `retrieve` is
 `Get`) now apply to the leading word of any method name.
+
+## 5. Headers the client sends itself
+
+| Shape | Citation |
+|---|---|
+| A's spec declares `anthropic-version` and `x-api-key` as header parameters of its operations | anthropic-04225437-openapi.yml:2358, 2469 |
+| No A params struct holds either; a method's params hold only its own header, `Betas` | A betafile.go:205-219@80df704 (`BetaFileListParams`) |
+| A sends the version from its runtime and the key through the client option | A internal/requestconfig/requestconfig.go:168@80df704; A option/requestoption.go:272-276@80df704 |
+
+Written (task 639): a header parameter the SDK model marks client-managed (a `client_settings.default_headers` key, a
+client option's `send_in_header`, or the client's auth header) is no params field and no method parameter on v2, the
+same rule the TypeScript and Python writers follow. The default header itself stays a client behaviour warning on Go,
+as before. v1 keeps refusing header parameters.

@@ -334,7 +334,13 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
 /**
  * A v2 method's header fields: its header parameters the SDK does not fill itself and Go does not
  * exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
- * query string (A:betamessage.go:55-57@80df704).
+ * query string (A:betamessage.go:55-57@80df704). A header the client sends itself
+ * (`IParameterModel.isClientManaged`: a default header or a client option's header, the API key's
+ * among them) is no field (task 639): A's spec declares `anthropic-version` and `x-api-key` on its
+ * operations (anthropic-04225437-openapi.yml:2358-2370, 2469-2475), and no A params struct holds
+ * either (`BetaFileListParams` holds its query fields and `Betas`, A:betafile.go:205-219@80df704);
+ * A sends the version from its runtime and the key through `WithAPIKey`
+ * (A:internal/requestconfig/requestconfig.go:168, option/requestoption.go:272-276@80df704).
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -344,6 +350,7 @@ export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
     (parameter) =>
       parameter.location === ParameterLocation.header &&
       !isParameterFilledBySdk(parameter) &&
+      !parameter.isClientManaged &&
       !parameter.excludedTargets.includes(goTarget),
   );
 

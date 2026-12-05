@@ -50,11 +50,16 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * `StandbyInstanceRequest`, and `lib/cp_test.go`'s hand-written helpers); check 2 fails with 104
  * rows; check 3 does not run (check 1's compile step failed). These are new fix rows, recorded, not
  * fixed in this round. Anthropic stays at 150.
+ *
+ * Fix round 4, Go B4 headers (task 639, 2026-12-05): a header the client sends itself (a default
+ * header, or the API key's header) is no params field, as in A, so anthropic's 33 `anthropic-version`
+ * and 22 `x-api-key` refusals go, and with them the 4 `anthropic-beta` "second header" refusals
+ * (150 to 91). No new refusal surfaced; anthropic still refuses, so no check runs on it.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 150 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,
