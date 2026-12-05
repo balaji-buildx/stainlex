@@ -69,6 +69,39 @@ v1 `shared` package, v1 inline objects, and a method response that composes a de
   is `RouteIds`; it is a naming rule of its own (a bare `ids` query field is already written `Ids`), left for a later
   round.
 
+## 3. A method response composed by `allOf`
+
+### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A response that is an `allOf` of the `$shared` `ResponseWrapper` and an inline object (onebusaway-c42d3d0a-openapi.yml:47-56) is the method's own struct `<Service><Method>Response`, the method returning `res *AgencyGetResponse` | O agency.go:38, 49@f279718 |
+| Its fields are the inline object's own (`Data`), then `JSON xxxJSON`, then the composed model embedded, `shared.ResponseWrapper`, last | O agency.go:49-53@f279718 |
+| Its metadata struct lists only its own fields (`Data`), not the embedded model's | O agency.go:55-61@f279718 |
+| Its inline objects follow it, depth first (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`) | O agency.go:71-131@f279718 |
+| The method structs follow the methods in method order, after the models, before the params | O arrivalanddeparture.go:65, 399, 756@f279718; L card.go:375-944, 1181@008aeaf |
+| With nothing composed, a plain method struct: `CardProvisionResponse` | L card.go:944-949@008aeaf |
+
+### What is written, and its basis
+- On v1, a JSON response decoded from the whole body (no envelope) of a method that is not paged, whose object no
+  model declares, is the method's own struct (`V1InlineObjectService.toMethodResponse`), named by part 14's rule:
+  its own properties as fields, each written as a v1 response field (inline objects by step 2), then `JSON`, then,
+  when the `allOf` composes one declared object model v1 writes as a response struct, that model embedded, as
+  `shared.<Name>` when shared. The struct, its metadata (own fields only) and its inline objects are written as the
+  rows above show, after the file's models and before its params.
+- **UNCONFIRMED** (*dated 2026-12-05*): a composed model of a resource (O's is shared; the same embedding, unqualified);
+  a method struct's doc comment, taken from the object's description (none of O's has one); the inline-object case
+  of part 14's `findMethodResponseObject` applies here too.
+- **Refused** (*dated 2026-12-05*): two or more composed models, a composed model that is not a non-nullable object
+  model v1 writes (an enum, a union, a request-only model), a nullable or merged object, an object with no own
+  property, and an own field v1 does not write (a constant, a union in an inline object). v2 keeps refusing every
+  composed response (part 14).
+
+## OneBusAway after B3-v1
+- Every `Unsupported/NotYetWritten` refusal is gone (36 before this round, 0 after). Its build still refuses on GO1, a
+  `Config/KeyNotApplicable` Error (its README `pagination` slot names an endpoint that is not paginated), so it reaches
+  no parity check yet; GO1 is outside this round.
+
 ## Related
 - [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
   [14](go-output-observed-v1-14.md).

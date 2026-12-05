@@ -26,6 +26,7 @@ import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
+import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
@@ -101,9 +102,11 @@ export class V1ResourceFileService {
       (method) => listV1ParamsFields(method).length > 0,
     );
     const queryMethods = paramsMethods.filter((method) => listBodyFields(method).length === 0);
+    const methodResponses = this.listMethodResponses(resource, context);
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
       ...models.map((definition) => this.renderModel(definition, unions, context)),
+      ...methodResponses.map((response) => this.renderMethodResponse(response, context)),
       ...paramsMethods.map((method) => {
         const typeName = this.parts.goNamingService.toParamsTypeName(
           resource.resourcePath,
@@ -134,6 +137,7 @@ export class V1ResourceFileService {
           queryMethods.flatMap(listV1ParamsFields),
           context,
         ),
+        ...this.listMethodResponseImports(methodResponses, context),
         ...(sharedReferencePattern.test(sections.join('\n\n'))
           ? [`${context.modulePath}/${sharedPackageName}`]
           : []),
@@ -146,6 +150,55 @@ export class V1ResourceFileService {
       ),
       content: `${context.header}package ${context.packageName}\n\n${imports}${sections.join('\n\n')}\n`,
     };
+  }
+
+  /** The resource's methods' own response structs (`V1InlineObjectService.toMethodResponse`), in method order. */
+  private listMethodResponses(
+    resource: IGoWrittenResource,
+    context: IGoSdkContext,
+  ): IGoV1MethodResponse[] {
+    const { v1InlineObjectService } = this.parts.v1TypeService;
+    return listWrittenMethods(resource.methods).flatMap((method) => {
+      const response = v1InlineObjectService.toMethodResponse(method, context);
+      return response === null ? [] : [response];
+    });
+  }
+
+  /**
+   * A method's own response struct (`V1InlineObjectService.toMethodResponse`), after the models and
+   * before the params, in method order (L:card.go:375-944, 1181@008aeaf; O:arrivalanddeparture.go:65,
+   * 399, 756@f279718).
+   */
+  private renderMethodResponse(response: IGoV1MethodResponse, context: IGoSdkContext): string {
+    const { name, type, embeddedTypeName } = response;
+    return this.parts.v1StructService.renderResponseStruct(
+      {
+        name,
+        ownerName: name,
+        description: type.description,
+        properties: type.properties,
+        markerUnionNames: [],
+        embeddedTypeName,
+      },
+      context,
+    );
+  }
+
+  /** The packages methods' own response structs use: `apijson`, and `time` for a `time.Time` field at any depth. */
+  private listMethodResponseImports(
+    responses: readonly IGoV1MethodResponse[],
+    context: IGoSdkContext,
+  ): string[] {
+    const { v1InlineObjectService } = this.parts.v1TypeService;
+    const fields = responses.flatMap(({ name, type }) => [
+      ...listResponseProperties(type.properties),
+      ...v1InlineObjectService
+        .listInlineObjects(type.properties, name, context)
+        .flatMap((inlineObject) => listResponseProperties(inlineObject.type.properties)),
+    ]);
+    return responses.length === 0
+      ? []
+      : [`${context.modulePath}/internal/apijson`, ...this.listFieldImports(fields, false, '')];
   }
 
   /**

@@ -2,7 +2,7 @@ import type { IPropertyModel } from '@stainlex/sdk-model';
 
 /**
  * One v1 response struct to write (`V1StructService.renderResponseStruct`): a declared object model's,
- * or an inline object's (task 636 B3-v1).
+ * an inline object's or a method's own (task 636 B3-v1).
  */
 export interface IGoV1ResponseStruct {
   /** The struct's Go type name. */
@@ -15,4 +15,6 @@ export interface IGoV1ResponseStruct {
   properties: readonly IPropertyModel[];
   /** The unions it is a variant of, whose markers follow it. */
   markerUnionNames: readonly string[];
+  /** The model it embeds after its `JSON` field (`shared.ResponseWrapper`), or `null`. */
+  embeddedTypeName: string | null;
 }

@@ -66,7 +66,8 @@ export class NameCollisionService {
    * Describes each name a v1 SDK declares twice in one scope (task 464): the client struct,
    * `DefaultClientOptions` and `New<Name>` (`client_name`, task 460) against the runtime's root
    * names, each service and its constructor, each method's params struct and each declared model's
-   * top-level types, a `$shared` model's in package `shared` and as its root alias (task 636 B3-v1);
+   * top-level types, a `$shared` model's in package `shared` and as its root alias, each method's own
+   * response struct with its inline objects (task 636 B3-v1);
    * and 450's member clashes, which v1 carries too: `Client`'s `Options`, runtime
    * methods and resource fields (O:client.go:16-50, 146-182@f279718), and each service's `Options`
    * field against its methods.
@@ -80,18 +81,23 @@ export class NameCollisionService {
    */
   listV1Collisions(context: IGoTypeContext): string[] {
     const resources = listWrittenResources(context.model.resources);
+    const { goNamingService, v1TypeService } = this.parts;
     const paramsTypeNames = resources.flatMap((resource) =>
-      listWrittenMethods(resource.methods)
-        .filter((method) => listV1ParamsFields(method).length > 0)
-        .map(({ name }) => ({
+      listWrittenMethods(resource.methods).flatMap((method) => {
+        const paramsName = goNamingService.toParamsTypeName(
+          resource.resourcePath,
+          method.name,
+          context.namingContext,
+        );
+        return [
+          ...(listV1ParamsFields(method).length > 0 ? [paramsName] : []),
+          ...v1TypeService.v1InlineObjectService.listMethodResponseTypeNames(method, context),
+        ].map((name) => ({
           scope: goRootPackageScope,
-          name: this.parts.goNamingService.toParamsTypeName(
-            resource.resourcePath,
-            name,
-            context.namingContext,
-          ),
-          source: `method ${resource.resourcePath.join('.')}.${name}`,
-        })),
+          name,
+          source: `method ${resource.resourcePath.join('.')}.${method.name}`,
+        }));
+      }),
     );
     return describeNameCollisions([
       ...this.listClientNames(resources, context),

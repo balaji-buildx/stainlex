@@ -6,7 +6,8 @@ export interface IGoStructFieldDeclaration {
   name: string;
   /**
    * Its Go type. A type that spans lines (an anonymous struct) is given with its inner lines already
-   * indented relative to the field, and ends the alignment run, as in `gofmt`.
+   * indented relative to the field, and ends the alignment run, as in `gofmt`. An embedded field
+   * has the type `''`, its name being the embedded type (O:agency.go:52@f279718).
    */
   type: string;
   /** Its tag including the backquotes, or `null` when it has none. */

@@ -1,4 +1,7 @@
 import {
+  type IMethodModel,
+  type IModelTypeReference,
+  ModelWireUse,
   type IObjectTypeReference,
   type IPropertyModel,
   type TypeReference,
@@ -6,9 +9,15 @@ import {
 } from '@stainlex/sdk-model';
 
 import { orderGoFields } from '../constants/go-field-order.constant.js';
-import { listResponseProperties } from '../constants/go-written-scope.constant.js';
+import { findMethodResponseObject } from '../constants/go-method-result.constant.js';
+import {
+  listResponseProperties,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoV1InlineObject } from '../interfaces/i-go-v1-inline-object.js';
+import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { V1TypeService } from './v1-type.service.js';
@@ -67,17 +76,7 @@ export class V1InlineObjectService {
     }
     const childOwnerName = this.v1TypeService.toInlineTypeName(ownerName, propertyName, context);
     const itemName = this.goNamingService.toListItemName(propertyName, context.namingContext);
-    const isWritten = listResponseProperties(objectType.properties).every(
-      (property) =>
-        property.type.kind !== TypeReferenceKind.union &&
-        this.v1TypeService.toResponseType(
-          property.type,
-          childOwnerName,
-          property.wireName,
-          context,
-        ) !== null,
-    );
-    return isWritten
+    return this.areFieldsWritten(objectType.properties, childOwnerName, context)
       ? {
           name: isList ? `${ownerName}${itemName}` : childOwnerName,
           ownerName: childOwnerName,
@@ -114,6 +113,102 @@ export class V1InlineObjectService {
             ),
           ];
     });
+  }
+
+  /**
+   * Finds a v1 method's own response struct, `<Prefix><Method>Response`
+   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds:
+   * its own properties as fields, and the one declared object model its `allOf` composes embedded
+   * after the `JSON` field (`AgencyGetResponse` embeds `shared.ResponseWrapper`,
+   * O:agency.go:49-53@f279718); with nothing composed, a plain struct (`CardProvisionResponse`,
+   * L:card.go:944@008aeaf).
+   *
+   * @remarks
+   * Refused (`null`): more than one composed model, a composed model that is not a non-nullable
+   * object model v1 writes as a response struct, a nullable object, an unmerged part, no own
+   * property, or an own field v1 does not write. Only O's composition, one shared model and one
+   * inline object, is pinned; a composed model of a resource is the same rule, UNCONFIRMED.
+   *
+   * @param method - a written method.
+   * @param context - the SDK model and its naming.
+   * @returns the struct, or `null` when the method answers with no such object or v1 does not write
+   *   it.
+   */
+  toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoV1MethodResponse | null {
+    const type = findMethodResponseObject(method);
+    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
+      methods.includes(method),
+    );
+    if (type === null || resource === undefined || !this.isMethodObject(type)) {
+      return null;
+    }
+    const name = this.goNamingService.toMethodResponseTypeName(
+      resource.resourcePath,
+      method.name,
+      context.namingContext,
+    );
+    const [composed] = type.composedModels;
+    const embeddedTypeName = composed === undefined ? null : this.toEmbeddedName(composed, context);
+    const isWritten =
+      (composed === undefined || embeddedTypeName !== null) &&
+      this.areFieldsWritten(type.properties, name, context);
+    return isWritten ? { name, type, embeddedTypeName } : null;
+  }
+
+  /** Whether v1 writes every response field of a struct: no union, and a type v1 writes. */
+  private areFieldsWritten(
+    properties: readonly IPropertyModel[],
+    ownerName: string,
+    context: IGoTypeContext,
+  ): boolean {
+    return listResponseProperties(properties).every(
+      ({ type, wireName }) =>
+        type.kind !== TypeReferenceKind.union &&
+        this.v1TypeService.toResponseType(type, ownerName, wireName, context) !== null,
+    );
+  }
+
+  /**
+   * Lists the type names a v1 method's own response struct declares, for the name-clash check: the
+   * struct's, then its inline objects', depth first.
+   *
+   * @param method - a written method.
+   * @param context - the SDK model and its naming.
+   * @returns the names, none when the method has no such struct.
+   */
+  listMethodResponseTypeNames(method: IMethodModel, context: IGoTypeContext): string[] {
+    const response = this.toMethodResponse(method, context);
+    return response === null
+      ? []
+      : [
+          response.name,
+          ...this.listInlineObjects(response.type.properties, response.name, context).map(
+            ({ name }) => name,
+          ),
+        ];
+  }
+
+  /** An object a method struct may write: at most one composed model, nothing else merged in. */
+  private isMethodObject(type: IObjectTypeReference): boolean {
+    return (
+      type.composedModels.length <= 1 &&
+      !type.isNullable &&
+      type.unmergedTypes.length === 0 &&
+      type.properties.length > 0
+    );
+  }
+
+  /** A composed model's embedded type: a non-nullable object model v1 writes, qualified. */
+  private toEmbeddedName(composed: IModelTypeReference, context: IGoTypeContext): string | null {
+    const definition = this.v1TypeService.findModel(composed.name, context);
+    const isObject =
+      definition !== undefined &&
+      !composed.isNullable &&
+      definition.wireUse !== ModelWireUse.request &&
+      this.v1TypeService.resolveModelKind(definition, context) === GoModelKind.object;
+    return isObject
+      ? this.goTypeService.qualifyModelName(composed.name, composed.name, context)
+      : null;
   }
 
   /** A plain inline object (`GoTypeService.isPlainInlineObject`), nullable or not. */

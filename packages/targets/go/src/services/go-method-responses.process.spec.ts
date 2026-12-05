@@ -259,7 +259,7 @@ describe('per-method response structs on the Go surfaces (M7 task 636 B3, GH1, G
     );
   });
 
-  it('GH1/GO2: refuses a method response v2 cannot write, and every one on v1', async () => {
+  it('GH1/GO2: refuses a method response v2 cannot write, and on v1 one with a field v1 does not write', async () => {
     const v2Model = await buildModel(
       healthSpec.replace(
         '        status: { type: string, enum: [ok] }\n',
@@ -272,8 +272,9 @@ describe('per-method response structs on the Go surfaces (M7 task 636 B3, GH1, G
     expect(goWriter.inspect(v2Model).shapes.map(({ description }) => description)).toEqual([
       'method health.check: its response',
     ]);
+    // Since task 636 B3-v1, v1 writes a method's own response struct; `type`, a constant, is a
+    // field v1 does not write.
     expect(goWriter.inspect(v1Model).shapes.map(({ description }) => description)).toEqual([
-      'method health.check: its response',
       'method skills.create: its response',
     ]);
   });

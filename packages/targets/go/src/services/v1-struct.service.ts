@@ -82,17 +82,22 @@ export class V1StructService {
   ): string {
     const { name, description, properties } = definition;
     return this.renderResponseStruct(
-      { name, ownerName: name, description, properties, markerUnionNames },
+      { name, ownerName: name, description, properties, markerUnionNames, embeddedTypeName: null },
       context,
     );
   }
 
   /**
-   * Writes a response struct, a declared model's or an inline object's (task 636 B3-v1): its
-   * struct, metadata, methods, the markers of the unions it satisfies, then its inline enums,
-   * unions and objects, depth first, in field order (O:shared/shared.go:116-402@f279718).
+   * Writes a response struct, a declared model's, an inline object's or a method's own (task 636
+   * B3-v1): its struct, with an embedded model after the `JSON` field (O:agency.go:49-53@f279718),
+   * metadata, methods, the markers of the unions it satisfies, then its inline enums, unions and
+   * objects, depth first, in field order (O:shared/shared.go:116-402@f279718).
+   *
+   * @param struct - the struct's name, owner name, description, properties, markers and embed.
+   * @param context - the SDK model and its naming.
+   * @returns the declarations, without a trailing newline.
    */
-  private renderResponseStruct(struct: IGoV1ResponseStruct, context: IGoTypeContext): string {
+  renderResponseStruct(struct: IGoV1ResponseStruct, context: IGoTypeContext): string {
     const { name, ownerName } = struct;
     const properties = orderGoFields(listResponseProperties(struct.properties));
     const metadataName = this.toMetadataName(name);
@@ -101,7 +106,13 @@ export class V1StructService {
       this.goSourceRenderer.renderStruct({
         name,
         description: struct.description,
-        fields: [...fields, this.toField('JSON', metadataName, '`json:"-"`', null)],
+        fields: [
+          ...fields,
+          this.toField('JSON', metadataName, '`json:"-"`', null),
+          ...(struct.embeddedTypeName === null
+            ? []
+            : [this.toField(struct.embeddedTypeName, '', null, null)]),
+        ],
       }),
       this.renderMetadata(name, metadataName, properties, context),
       `func (r *${name}) UnmarshalJSON(data []byte) (err error) {\n\treturn apijson.UnmarshalRoot(data, r)\n}`,
@@ -285,6 +296,7 @@ export class V1StructService {
             description: objectType.description,
             properties: objectType.properties,
             markerUnionNames: [],
+            embeddedTypeName: null,
           },
           context,
         ),

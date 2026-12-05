@@ -246,7 +246,8 @@ export class V1TypeService {
    * Writes the type a v1 method's `res` points at: a response object model (`res *Card`,
    * L:card.go:64@008aeaf; a `$shared` one as `res *shared.ResponseWrapper`,
    * O:reportproblemwithstop.go:40@f279718), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
-   * string (`res *string`, K:audience.go:38@4b86a0d). No pin shows another primitive, an enum or a
+   * string (`res *string`, K:audience.go:38@4b86a0d), or the method's own response struct
+   * (`res *AgencyGetResponse`, `V1InlineObjectService.toMethodResponse`). No pin shows another primitive, an enum or a
    * union as a whole response, so those are refused.
    *
    * @param method - the method.
@@ -255,6 +256,10 @@ export class V1TypeService {
    *   write its response.
    */
   toMethodResultType(method: IMethodModel, context: IGoTypeContext): string | null | undefined {
+    const methodResponse = this.v1InlineObjectService.toMethodResponse(method, context);
+    if (methodResponse !== null) {
+      return methodResponse.name;
+    }
     const resultType = this.goTypeService.toMethodResultType(method);
     const { responseType } = method;
     if (resultType === null || resultType === undefined || responseType === null) {
@@ -265,24 +270,20 @@ export class V1TypeService {
     if (elementType.kind !== TypeReferenceKind.model) {
       return resultType === 'string' ? resultType : undefined;
     }
-    return this.toModelResultType(
-      elementType,
-      responseType.kind === TypeReferenceKind.array,
-      context,
-    );
+    return this.toModelResultType(elementType, responseType, context);
   }
 
   /** A response object model's result type, qualified when shared, or `undefined` when not written. */
   private toModelResultType(
     elementType: IModelTypeReference,
-    isList: boolean,
+    responseType: TypeReference,
     context: IGoTypeContext,
   ): string | undefined {
     if (!this.isObjectModelType(elementType, context)) {
       return undefined;
     }
     const named = this.goTypeService.qualifyModelName(elementType.name, elementType.name, context);
-    return isList ? `[]${named}` : named;
+    return responseType.kind === TypeReferenceKind.array ? `[]${named}` : named;
   }
 
   /**

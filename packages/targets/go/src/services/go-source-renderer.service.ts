@@ -98,9 +98,12 @@ export class GoSourceRenderer {
     return lines;
   }
 
-  /** A single-line field's cells: name, type, then the tag and the trailing comment when present. */
+  /**
+   * A single-line field's cells: name, type, then the tag and the trailing comment when present; an
+   * embedded field, whose type is `''`, is its name alone (O:agency.go:52@f279718).
+   */
   private fieldCells(field: IGoStructFieldDeclaration): string[] {
-    const cells = [field.name, field.type];
+    const cells = field.type === '' ? [field.name] : [field.name, field.type];
     if (field.tag !== null) {
       cells.push(field.tag);
     }

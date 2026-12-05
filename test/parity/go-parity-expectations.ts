@@ -29,7 +29,9 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  *
  * Fix round 1, Go B3-v1 (task 636, 2026-12-05): v1 writes `shared/shared.go`, so OneBusAway's two
  * `$shared` models are placed (36 to 34); v1 inline objects write, so `References`' six
- * properties go (34 to 28). No new refusal surfaced; every Go build still refuses.
+ * properties go (34 to 28); a v1 method's own response struct embedding its composed model
+ * writes, so the 28 `allOf` responses go (28 to 0). No new refusal surfaced. OneBusAway still
+ * refuses on GO1's `Config/KeyNotApplicable` (an Error), so no Go build reaches a check.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -50,10 +52,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
-    refusingCodes: [
-      { code: 'Config/KeyNotApplicable', count: 1 },
-      { code: 'Unsupported/NotYetWritten', count: 28 },
-    ],
+    refusingCodes: [{ code: 'Config/KeyNotApplicable', count: 1 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: null,

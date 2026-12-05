@@ -12,7 +12,9 @@
  * writes a v2 method's own response struct, no v2 `its response` refusal is left; OneBusAway's 28
  * (v1, `allOf` envelopes over `$shared` models) stay. Since B3-v1 writes v1's `shared/shared.go`,
  * OneBusAway's two `$shared` models are placed; since it writes v1 inline objects, `References`'
- * six properties (lists of inline objects) are written too.
+ * six properties (lists of inline objects) are written too; since it writes a v1 method's own
+ * response struct embedding its `allOf` model, the 28 `its response` refusals go. Only GO1's
+ * `Config/KeyNotApplicable` is left, and it still refuses the build.
  */
 export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -183,34 +185,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
     'onebusaway-go-1.16.0',
     [
       'The README example slot pagination is set, but no method of the SDK is paginated, so the README has no pagination section to show it in.',
-      'The go target cannot write method agencies_with_coverage.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method agency.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method arrival_and_departure.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method arrival_and_departure.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method arrivals_and_departures_for_location.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method block.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method config.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method current_time.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method route.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method route_ids_for_agency.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method routes_for_agency.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method routes_for_location.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method schedule_for_route.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method schedule_for_stop.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method search_for_route.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method search_for_stop.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method shape.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method stop.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method stop_ids_for_agency.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method stops_for_agency.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method stops_for_location.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method stops_for_route.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method trip-details.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method trip.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method trip_for_vehicle.retrieve: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method trips_for_location.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method trips_for_route.list: its response yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method vehicles_for_agency.list: its response yet (F23 (M5)), so go is not built.',
     ],
   ],
 ]);

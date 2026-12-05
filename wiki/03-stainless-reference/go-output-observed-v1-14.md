@@ -68,7 +68,8 @@ struct, and splits camelCase wire names before the Go initialisms apply, on both
 
 ## What stays refused (F23 (M5))
 - On v2, a method response whose object is nullable, composed (`allOf`), or has a field v2 does not write.
-- On v1, every method response no model declares. OneBusAway's 28 are `allOf` compositions of the `$shared`
+- On v1, every method response no model declares (*dated 2026-12-05: written since task 636 B3-v1, plain or
+  embedding one `allOf` model, [part 15](go-output-observed-v1-15.md)*). OneBusAway's 28 are `allOf` compositions of the `$shared`
   `ResponseWrapper` with an inline `data` object holding `$shared` `References` (onebusaway-c42d3d0a-openapi.yml:47-55).
   O writes them as `<Service><Method>Response` embedding `shared.ResponseWrapper` last, outside the `JSON` metadata
   struct, with nested inline structs (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`, O agency.go:49-131@f279718).

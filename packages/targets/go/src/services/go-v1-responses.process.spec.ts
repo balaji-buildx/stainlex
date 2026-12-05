@@ -204,6 +204,107 @@ func TestInlineObjects(t *testing.T) {
 `;
 
 /**
+ * OneBusAway's `allOf` envelope (onebusaway-c42d3d0a-openapi.yml:33-55): `GET /agency/{agencyID}.json`
+ * answers with the `$shared` `ResponseWrapper` composed with an inline object whose `data` holds a
+ * schema no model declares and the `$shared` `References`.
+ */
+const envelopeSpec = `openapi: 3.0.3
+info: { title: Transit API, version: 1.0.0 }
+paths:
+  /agency/{agencyID}.json:
+    get:
+      operationId: agency
+      parameters:
+        - { name: agencyID, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The agency.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseWrapper'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AgencyResponse' }
+                    required: [data]
+components:
+  schemas:
+    ResponseWrapper:
+      type: object
+      required: [code, text]
+      properties:
+        code: { type: integer }
+        text: { type: string }
+    AgencyResponse:
+      type: object
+      required: [entry, references]
+      properties:
+        entry: { $ref: '#/components/schemas/Agency' }
+        references: { $ref: '#/components/schemas/Reference' }
+    Agency:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        fareUrl: { type: string }
+    Reference:
+      type: object
+      required: [agencies]
+      properties:
+        agencies:
+          type: array
+          items: { $ref: '#/components/schemas/Agency' }
+`;
+
+/** The config on v1, with O's two `$shared` models. */
+const envelopeConfig = `organization: { name: transitco }
+environments:
+  production: https://api.transit.invalid
+resources:
+  agency:
+    methods:
+      retrieve: get /agency/{agencyID}.json
+  $shared:
+    models:
+      references: Reference
+      response_wrapper: ResponseWrapper
+targets:
+  go: { package_name: transitco, options: { go_module_path_override: example.invalid/transitco-go } }
+`;
+
+/** The SDK's Go test: the envelope's fields are promoted, and the nested data decodes. */
+const envelopeGoTest = `package transitco_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.invalid/transitco-go"
+	"example.invalid/transitco-go/option"
+)
+
+func TestEnvelope(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(\`{"code":200,"text":"OK","data":{"entry":{"id":"a1","fareUrl":"f"},"references":{"agencies":[{"id":"a2"}]}}}\`))
+	}))
+	defer server.Close()
+	client := transitco.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	res, err := client.Agency.Get(context.Background(), "a1")
+	if err != nil || res.Code != 200 || res.Text != "OK" || res.ResponseWrapper.JSON.Code.Raw() != "200" {
+		t.Fatalf("agency %#v %v", res, err)
+	}
+	var entry transitco.AgencyGetResponseDataEntry = res.Data.Entry
+	if entry.ID != "a1" || entry.FareURL != "f" || res.Data.References.Agencies[0].ID != "a2" || res.JSON.Data.Raw() == "" {
+		t.Fatalf("agency %#v", res.Data)
+	}
+}
+`;
+
+/**
  * Writes files under a directory.
  *
  * @param directory - the root.
@@ -351,6 +452,45 @@ describe("OneBusAway's v1 responses on the Go v1 surface (M7 task 636 B3-v1, GO2
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'model References: property situations',
       'model References: property nearbyStops',
+    ]);
+  });
+  it(
+    'GO2: writes an allOf response as <Service><Method>Response embedding the composed shared model last (O)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(envelopeSpec, envelopeConfig);
+
+      const files = await writeAndRun(model, 'envelope', envelopeGoTest);
+
+      const agency = files.find((file) => file.path === 'agency.go')?.content ?? '';
+      expect(agency).toContain(
+        'func (r *AgencyService) Get(ctx context.Context, agencyID string, opts ...option.RequestOption) (res *AgencyGetResponse, err error) {',
+      );
+      expect(agency).toContain(
+        'type AgencyGetResponse struct {\n\tData AgencyGetResponseData `json:"data" api:"required"`\n\tJSON agencyGetResponseJSON `json:"-"`\n\tshared.ResponseWrapper\n}\n\n// agencyGetResponseJSON contains the JSON metadata for the struct\n// [AgencyGetResponse]\ntype agencyGetResponseJSON struct {\n\tData        apijson.Field\n\traw         string\n\tExtraFields map[string]apijson.Field\n}\n',
+      );
+      expect(agency).toMatch(
+        /\tReferences shared\.References +`json:"references" api:"required"`\n/,
+      );
+      expect(agency.indexOf('type AgencyGetResponseData struct')).toBeGreaterThan(
+        agency.indexOf('type AgencyGetResponse struct'),
+      );
+      expect(agency.indexOf('type AgencyGetResponseDataEntry struct')).toBeGreaterThan(
+        agency.indexOf('type AgencyGetResponseData struct'),
+      );
+    },
+  );
+
+  it('GO2: refuses a v1 response composing two models, or a model that is not an object struct', async () => {
+    const twoModels = envelopeSpec.replace(
+      "                  - $ref: '#/components/schemas/ResponseWrapper'\n",
+      "                  - $ref: '#/components/schemas/ResponseWrapper'\n                  - $ref: '#/components/schemas/Reference'\n",
+    );
+    const model = await buildModel(twoModels, envelopeConfig);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'method agency.retrieve: its response',
     ]);
   });
 });
