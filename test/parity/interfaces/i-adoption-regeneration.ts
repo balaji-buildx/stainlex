@@ -10,7 +10,7 @@ export interface IAdoptionRegeneration {
   isConflicted: boolean;
   /** Whether the mirror held the review's branch pair, `generated--merge-conflict` into `integrated--merge-conflict`, after it. */
   isReviewOpened: boolean;
-  /** Whether the forge held an open pull request for that review. */
+  /** Whether the scripted GitHub API held an open pull request for that review. */
   hasForgePullRequest: boolean;
   /** The paths the human resolved in that review, or empty. */
   resolvedPaths: string[];

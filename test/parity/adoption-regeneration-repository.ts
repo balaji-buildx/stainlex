@@ -2,10 +2,19 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createStainlexCore, EnvService } from '@stainlex/core';
+import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { parseDocument } from 'yaml';
 
+import {
+  apiUrlVariable,
+  repositoryVariable,
+  tokenVariable,
+} from '../../apps/action/src/constants/sync-mode.constant.js';
+import type { IActionInputs } from '../../apps/action/src/interfaces/i-action-inputs.js';
+import type { IActionModeOutcome } from '../../apps/action/src/interfaces/i-action-mode-outcome.js';
+import { ActionInputService } from '../../apps/action/src/services/action-input.service.js';
+import { BuildModeService } from '../../apps/action/src/services/build-mode.service.js';
 import { CliProgramService } from '../../apps/cli/src/services/cli-program.service.js';
 import {
   CapturingReporter,
@@ -32,6 +41,16 @@ const customerAuthor = 'sdk-owner';
 
 /** The identity adopt commits G1 as (`--bot-identity`). */
 const botIdentity = 'acme-codegen[bot] <codegen@example.invalid>';
+
+/** The action inputs of every build: none set, failing on an Error as the CLI's default does. */
+const buildModeInputs: IActionInputs = {
+  values: new Map<string, string>(),
+  failOn: FailOnThreshold.error,
+  guessConfig: false,
+  multipleCommitMessages: null,
+  makeComment: false,
+  ignoredInputs: [],
+};
 
 /** The branches a conflict review opens with (F37). */
 const reviewHead = 'generated--merge-conflict';
@@ -162,12 +181,16 @@ export class AdoptionRegenerationRepository {
   }
 
   /**
-   * Runs `stainlex build --integrate --push --skip-tests` on the clone from a spec and config.
+   * Runs M6's `build --integrate --push` on the clone from a spec and config, through the action's
+   * `build` mode (586-F): the same integrate chain the CLI runs, with the GitHub review host at the
+   * target's repository, so a conflict review is a pull request on the scripted API. The CLI's own
+   * `build --integrate` reviews on `LocalGitHost` (branches only, no forge request). The SDK's tests
+   * are skipped, as `--skip-tests` does; the type-check vet still runs.
    *
    * @param inputs - the spec and config the build reads.
-   * @returns the run, whose stdout is the JSON build report.
+   * @returns the build's diagnostics and its failure, if any.
    */
-  integrate(inputs: IAdoptionInputs): Promise<IAdoptionCliRun> {
+  async integrate(inputs: IAdoptionInputs): Promise<IActionModeOutcome> {
     const workspace = join(this.root, 'workspace');
     mkdirSync(join(workspace, '.stainless'), { recursive: true });
     writeFileSync(join(workspace, 'openapi.yml'), inputs.specText);
@@ -186,23 +209,35 @@ export class AdoptionRegenerationRepository {
         2,
       )}\n`,
     );
-    return this.runCli(workspace, [
-      'build',
-      '--integrate',
-      '--push',
-      '--skip-tests',
-      '--format',
-      'json',
-    ]);
+    const core = createStainlexCore({
+      clock: { now: () => new Date(0) },
+      random: { nextFloat: () => 0.5 },
+    });
+    const testsSkipped: Pick<IStainlexCore, 'build'> = {
+      build: (request) => core.build({ ...request, isTestStepSkipped: true }),
+    };
+    const outcome = await new BuildModeService(
+      testsSkipped,
+      workspace,
+      new ActionInputService(),
+    ).run(buildModeInputs, {
+      [repositoryVariable]: this.fixture.productionRepo,
+      [apiUrlVariable]: this.api.origin,
+      [tokenVariable]: 'token',
+    });
+    this.runCount += 1;
+    writeFileSync(
+      join(this.root, `run-${String(this.runCount).padStart(2, '0')}-build.json`),
+      `${JSON.stringify({ error: outcome.error?.message ?? null, diagnostics: outcome.diagnostics }, null, 2)}\n`,
+    );
+    return outcome;
   }
 
   /**
    * Resolves an open conflict review as a human keeping the custom side does: in a fresh clone of
    * the mirror, merges the review's head into its base with `-X ours` (every conflicting hunk keeps
    * the integrated side, every other generated change lands), pushes the base fast-forward, and
-   * marks a forge pull request for the review merged when there is one. The CLI's
-   * `build --integrate` opens the review on `LocalGitHost` (task 586-F): the branch pair and a
-   * printed local route, with no forge pull request.
+   * marks the review's pull request on the forge merged.
    *
    * @param regeneration - the regeneration that opened it, which names the scratch clone.
    * @returns the paths both sides changed, which the human resolved.
@@ -228,14 +263,15 @@ export class AdoptionRegenerationRepository {
     const pull = this.listPulls().find(
       ({ state, head }) => state === 'open' && head.ref === reviewHead,
     );
-    if (pull !== undefined) {
-      this.api.mergePull(
-        this.owner,
-        this.repo,
-        pull.number,
-        this.git(reviewPath, ['rev-parse', 'HEAD']),
-      );
+    if (pull === undefined) {
+      throw new Error(`no open pull request from ${reviewHead}`);
     }
+    this.api.mergePull(
+      this.owner,
+      this.repo,
+      pull.number,
+      this.git(reviewPath, ['rev-parse', 'HEAD']),
+    );
     return resolved;
   }
 

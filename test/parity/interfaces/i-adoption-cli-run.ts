@@ -1,6 +1,5 @@
 /**
- * One in-process run of the `stainlex` CLI in task 641's adoption repository: `adopt` or
- * `build --integrate`.
+ * One in-process run of the `stainlex` CLI in task 641's adoption repository: `adopt`.
  */
 export interface IAdoptionCliRun {
   /** Its exit code. */

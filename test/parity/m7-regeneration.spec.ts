@@ -22,7 +22,6 @@ import { fixtureMatrix } from './fixture-matrix.js';
 import type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
 import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
 import type { IExpectedRefusingCode } from './interfaces/i-expected-refusing-code.js';
-import { parseBuildReport } from './parity-workspace.js';
 import { repositoryRoot } from './parity-run-support.js';
 
 /**
@@ -95,7 +94,23 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       const g1 = repository.readMirrorTip('generated') ?? '';
       expect(repository.gitMirror(['rev-parse', `${g1}^`])).toBe(g0);
       expect(repository.readMirrorTip('next')).toBe(n0);
-      expect(c0.map(({ path }) => path)).toContain('README.md');
+      const c0Paths = c0.map(({ path }) => path);
+      for (const path of [
+        'README.md',
+        'src/lib/cp.ts',
+        'src/lib/push.ts',
+        'src/lib/index.ts',
+        'src/lib/adoption-greeting.ts',
+      ]) {
+        expect(c0Paths).toContain(path);
+      }
+      // The overlay's generated-line edit: one changed generated file under src/resources.
+      expect(
+        c0.filter(
+          ({ path, removedLines }) =>
+            path.startsWith('src/resources/') && removedLines.length === 1,
+        ),
+      ).toHaveLength(1);
       expect(
         countLostLines(
           c0,
@@ -112,9 +127,9 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     async () => {
       const tips = readTips(repository);
 
-      const run = await repository.integrate(pinned);
+      const outcome = await repository.integrate(pinned);
 
-      expect(parseBuildReport(run.stdout)?.error ?? null, run.stdout.slice(0, 4000)).toBeNull();
+      expect(outcome.error?.message ?? null).toBeNull();
       expect(readTips(repository)).toEqual(tips);
       expect(repository.listPulls()).toHaveLength(1);
     },
@@ -140,6 +155,11 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
             addedLines: landed.addedLines,
           });
         }
+        if (index === 1) {
+          expect(
+            repository.gitMirror(['grep', '-l', 'adoptionPing', 'generated', '--', 'src']),
+          ).not.toBe('');
+        }
         if (!regeneration.isConflicted || index === 10) {
           expectInvariant(resolvedPaths, `regeneration ${String(index)}`);
         }
@@ -156,13 +176,21 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
 
   it('opens a PR for every conflict', () => {
     const conflicts = regenerations.filter(({ isConflicted }) => isConflicted);
+    const reviews = repository
+      .listPulls()
+      .filter(({ head }) => head.ref === 'generated--merge-conflict');
     expect(conflicts.length).toBeGreaterThan(0);
-    // Every conflict opened its review: the branch pair on the mirror, which `build --integrate`
-    // asks for through the CLI's LocalGitHost (no forge pull request on that path, task 586-F).
-    expect(conflicts.every(({ isReviewOpened }) => isReviewOpened)).toBe(true);
-    expect(regenerations.filter(({ isReviewOpened }) => isReviewOpened)).toHaveLength(
-      conflicts.length,
-    );
+    expect(
+      conflicts.every(
+        ({ isReviewOpened, hasForgePullRequest }) => isReviewOpened && hasForgePullRequest,
+      ),
+    ).toBe(true);
+    expect(reviews).toHaveLength(conflicts.length);
+    expect(
+      reviews.every(
+        ({ merged, base }) => merged === true && base.ref === 'integrated--merge-conflict',
+      ),
+    ).toBe(true);
     expect(conflicts.map(({ resolvedPaths }) => resolvedPaths.length > 0)).not.toContain(false);
     // Every review landed: the branch pair is gone once the resolution reached next.
     expect(repository.hasReviewBranches()).toBe(false);
@@ -211,11 +239,9 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     inputs: ReturnType<typeof applySpecPatches>,
   ): Promise<IAdoptionRegeneration> {
     const before = readTips(repository);
-    const run = await repository.integrate(inputs);
-    const report = parseBuildReport(run.stdout);
-    expect(report, `${String(index)}: ${run.stdout.slice(0, 2000)}`).not.toBeNull();
-    expect(report?.error ?? null, `${String(index)}: ${run.stdout.slice(0, 4000)}`).toBeNull();
-    const codes = (report?.diagnostics ?? []).map(({ code }) => code);
+    const outcome = await repository.integrate(inputs);
+    expect(outcome.error?.message ?? null, String(index)).toBeNull();
+    const codes = outcome.diagnostics.map(({ code }) => code);
     expect(codes, String(index)).not.toContain(customCodeChangedCode);
     expectFastForwards(before, readTips(repository));
     const isConflicted = codes.includes(conflictOpenedCode);
@@ -224,8 +250,24 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       .listPulls()
       .filter(({ state, head }) => state === 'open' && head.ref === 'generated--merge-conflict');
     expect(isReviewOpened, String(index)).toBe(isConflicted);
+    const [generated = '', next = ''] = readTips(repository);
+    if (index === regenerations.length + 1) {
+      // A new patch always changes the generated tree, so it always commits on `generated`.
+      expect(generated, String(index)).not.toBe(before[0]);
+    }
     if (isConflicted) {
-      expect(repository.readMirrorTip('next')).toBe(before[1]);
+      expect(next, String(index)).toBe(before[1]);
+    } else {
+      expect(next, String(index)).not.toBe(before[1]);
+      expect(
+        repository.gitMirror([
+          'log',
+          '-1',
+          '--format=%(trailers:key=Stainlex-Generated-Commit,valueonly)',
+          next,
+        ]),
+        String(index),
+      ).toBe(generated);
     }
     const after = readCustomCode(repository.mirrorPath, 'generated', 'next', releaseManagedPaths);
     return {
