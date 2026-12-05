@@ -1,0 +1,34 @@
+import type { IExpectedRefusingCode } from './i-expected-refusing-code.js';
+
+/**
+ * One adoption fixture of the fixture matrix as task 641 adopts and regenerates it: where its pinned
+ * inputs and tree are, where its custom code comes from, and what a real adoption of the pinned tree
+ * gives today.
+ */
+export interface IAdoptionRegenerationFixture {
+  /** The fixture matrix row's id. */
+  fixtureId: string;
+  /** The pinned spec, relative to the repository's root. */
+  specPath: string;
+  /** The pinned config, relative to the repository's root. */
+  configPath: string;
+  /** The pinned SDK tree, relative to the repository's root. */
+  pinnedTree: string;
+  /** The target T1 is built for, which `build --integrate` writes. */
+  target: string;
+  /** The config target's `production_repo`, `owner/repo`: the mirror's path and the forge's repository. */
+  productionRepo: string;
+  /** The pinned tree's custom-code directories (real C0), relative to its root. */
+  realCustomDirectories: string[];
+  /** The synthetic overlay's language directory. */
+  overlayLanguage: string;
+  /** The release files the pinned tree holds, which N0 carries as the customer's release state. */
+  releaseFiles: string[];
+  /**
+   * The `Adoption/*` codes that refuse a real adoption whose G0 is the pinned tree itself, each with
+   * its count: the public drift the writers have not closed yet.
+   */
+  pinnedTreeRefusals: IExpectedRefusingCode[];
+  /** How the layout was built, as the report labels it. */
+  layoutNote: string;
+}

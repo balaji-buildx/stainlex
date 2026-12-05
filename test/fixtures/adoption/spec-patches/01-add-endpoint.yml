@@ -1,0 +1,25 @@
+# Synthetic regeneration 1 of 10 (task 641): add an endpoint, bound in the anchor operation's resource.
+summary: add an endpoint
+edits:
+  - target: specRoot
+    merge:
+      paths:
+        /adoption/ping:
+          get:
+            summary: Ping the adoption probe
+            operationId: adoptionPing
+            responses:
+              "200":
+                description: The probe answered
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        ok:
+                          type: boolean
+                          description: Whether the probe answered.
+  - target: configAnchorResource
+    merge:
+      methods:
+        adoption_ping: get /adoption/ping

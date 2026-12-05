@@ -1,0 +1,9 @@
+# Synthetic regeneration 3 of 10 (task 641): an optional field in the anchor request body.
+summary: add an optional body field
+edits:
+  - target: anchorRequestSchema
+    merge:
+      properties:
+        adoption_note:
+          type: string
+          description: A note the adoption probe sends.

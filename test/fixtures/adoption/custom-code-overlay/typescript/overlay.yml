@@ -1,0 +1,9 @@
+# The synthetic custom-code overlay for a TypeScript adoption fixture (task 641). Every file beside this
+# one is copied into N0 at its path (the one `lib/` file). The two edits below change generated files:
+# `generatedLine` appends its suffix to the first line, in sorted path order under `directory`, that holds
+# the anchor property's description (the line spec patch 09 changes, so regeneration 9 conflicts);
+# `readmeLine` is appended to README.md.
+generatedLine:
+  directory: src/resources
+  suffix: " (as the support team words it)"
+readmeLine: "Support: ask in the SDK team's own channel."

@@ -1,0 +1,12 @@
+# Synthetic regeneration 7 of 10 (task 641): an optional header parameter on the anchor operation.
+summary: add an optional header
+edits:
+  - target: anchorOperation
+    merge:
+      parameters:
+        - name: X-Adoption-Trace
+          in: header
+          required: false
+          description: Traces an adoption request.
+          schema:
+            type: string
