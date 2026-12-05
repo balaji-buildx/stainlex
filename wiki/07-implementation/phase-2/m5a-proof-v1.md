@@ -12,8 +12,8 @@ This page closes M5a, the Python lane of [M5](m5-design-v1.md), as task 433 of t
 test names, its commits on `p2-integration` and its result. The design page is at its line budget, so the proof is its
 own page and §4 links here, as for the [M5c proof](m5c-proof-v1.md).
 
-**Result: F22 acceptance 1, 2 and 4 are met, the floor is met only by the controller's ruling, and acceptance 5 is
-open.** Acceptance 3 (output parity) is M7a, as the design says.
+**Result: F22 acceptance 1, 2, 4 and 5 are met (acceptance 5 on branch `p2-427-gate`, see the 2026-12-05 nox note below),
+and the floor is met only by the controller's ruling.** Acceptance 3 (output parity) is M7a, as the design says.
 
 Sources: the three Python ledgers (`m5-python-plan-v1`, `-tasks-2-v1`, `-tasks-3-v1` in `.superpowers/sdd/`), the
 [F22](../../02-spec/f22-python.md) pages, and the specs named below. Commits are integration commits (ancestors of
@@ -50,6 +50,27 @@ F22 acceptance 5 (pyright and mypy report no errors on the generated package) is
   no pyright result exists. The Anthropic-spec SDK is not written (18 refused shapes), so it is not checked.
 - **What closes it.** The user runs the two seeds; task 427's held lane commits (`be4992b4`, `e45be305`) then merge and
   the gate runs. Until then the acceptance stays open.
+
+**Dated note, 2026-12-05 (task 427, after the D106 pyright seed): still not met. The only errors left are in
+`noxfile.py`, which waits on a nox seed (owner: the user).** Branch `p2-427-gate` carries the gate (`test/e2e/m5-python-typecheck.e2e.spec.ts`, the
+two held lane commits re-applied and extended) and the fixes it needed.
+- **Run:** seeded npm pyright 1.1.399 strict and mypy 1.17.1, on CPython 3.9.25 and 3.14.3, with each SDK's own
+  `[tool.pyright]` and `[tool.mypy]`, over the 16 written fixtures and the Anthropic-spec SDK, which is now written
+  (no refused shape).
+- **Result:** the Anthropic-spec SDK has 0 pyright and 0 mypy errors on both Pythons. Each of the 16 fixtures has 0
+  errors outside `noxfile.py`, and 9 pyright and 2 mypy errors inside it, on both Pythons: `import nox` is
+  unresolved.
+- **Why `noxfile.py` is not excluded:** no pin excludes it, and I, O and L install `nox` as a dev dependency, so
+  the pins check it with nox installed. The uv form writes no `noxfile.py`, as A does. D106 did not approve a nox
+  seed. Versions, the fixes and their citations are in the [type-check notes](../../02-spec/f22-python-typecheck.md).
+- **What closes it:** the user approves a nox seed, hash-pinned into `tools/seeds/python-wheels.txt` and seeded with
+  `pnpm seed:python`. The gate then passes with no other change.
+
+**Dated note, 2026-12-05 (nox seed, D106 amendment): MET on `p2-427-gate`.** `nox` 2025.11.12 and its dependencies are
+in the wheelhouse (the pins are in `tools/seeds/python-wheels.txt`), and an offline venv from it imports `nox` on
+CPython 3.9.25 and 3.14.3. The gate, `test/e2e/m5-python-typecheck.e2e.spec.ts`, ran unchanged: **70 of 70 cases pass**
+(958 s), so every SDK has 0 pyright and 0 mypy errors, `noxfile.py` included, on both Pythons. The acceptance reaches
+`p2-integration` when the branch merges.
 
 ## The matrix
 
@@ -123,7 +144,7 @@ conformance fixtures (task 425), `pnpm seed:pyright` and `STAINLEX_TOOLCHAIN_PYR
 
 ## What stays open
 
-- **F22 acceptance 5**, as above. The user's two seeds are the only blocker.
+- ~~F22 acceptance 5~~ is met on `p2-427-gate` once the branch merges (2026-12-05: both seeds have run and the gate is green; see the dated note above).
 - **Follow-ups named in the ledgers:** 432-D (a nullable field documented by its variant, moves TypeScript output),
   432-M (method and wrapper-property docstrings), 432-C (raise `Python/PackageNameNotAllowed` and
   `Python/DuplicateDeclaration` beside their refusals), 481-T, 481-S and 481-U. (2026-11-28: 432-M and 432-C are

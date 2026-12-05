@@ -58,6 +58,11 @@ Stainless and native `stainless.yml` migration. Version 3 adds the Python and Go
   - **Note, 2026-11-14 (M5 task 404, M5 design decision 9, ON-16):** mypy is now **required**, not optional.
     F22 acceptance 5 names pyright and mypy, so both gate the generated package. `pnpm seed:python` seeds
     `mypy==1.17.1` (the 1.17 line) hash-pinned, for both seeded interpreters (CPython 3.9 and 3.14).
+  - **Note, 2026-11-15 (M5 task 427):** pyright is seeded by `pnpm seed:pyright`, which installs the npm package
+    of `tools/seeds/pyright.txt` into `.cache/pyright` under its own cache key, apart from the wheelhouse. Core
+    resolves it as `ToolchainKind.pyright` (`STAINLEX_TOOLCHAIN_PYRIGHT`, else `pyright` on `PATH`); the gate
+    defaults the variable to the seeded `index.js` and runs it on Node. L pins `mypy==1.17`, which matches 1.17.0
+    only, not the seeded 1.17.1 ([F22 type-check gate](../02-spec/f22-python-typecheck.md)).
 - **S12, Go.** The Go directive is a property of the fixture's `go.mod` (1.21 to 1.24.0 across the pinned Go
   fixtures, R7), so each fixture is built at its own directive version, and every fixture is also built at the
   installed 1.27.3 ([D98](../06-decisions/decision-log-phase-2.md)).

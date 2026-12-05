@@ -157,7 +157,7 @@ def _error_message(error: object) -> str:
     return "An error occurred during streaming"
 
 
-def _raise_on_error_property(data: object, error_property: str, response: httpx.Response) -> object:
+def raise_on_error_property(data: object, error_property: str, response: httpx.Response) -> object:
     """The event's parsed data, unless its `error_property` is present and truthy: then that error is raised."""
     error = data.get(error_property) if is_mapping(data) else None
     if error:
@@ -165,7 +165,7 @@ def _raise_on_error_property(data: object, error_property: str, response: httpx.
     return data
 
 
-def _event_error(sse: ServerSentEvent, error_property: Optional[str], response: httpx.Response) -> APIError:
+def event_error(sse: ServerSentEvent, error_property: Optional[str], response: httpx.Response) -> APIError:
     """The error an error event stands for. Its body is the event's JSON data, or its text when the
     data is not JSON; with `error_property`, it is that property instead when the data has it."""
     try:

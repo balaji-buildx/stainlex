@@ -20,10 +20,10 @@ const blockIndent = ' '.repeat(4);
  * `sse.data.startswith(...)`. Every configured text is a Python string literal, so it cannot become
  * code. The actions:
  * - `yield`: the stock statement, `yield process_data(data=sse.json(), cast_to=cast_to,
- *   response=response)`, its data passed through `_raise_on_error_property` when `error_property`
+ *   response=response)`, its data passed through `raise_on_error_property` when `error_property`
  *   is set, then `continue` inside an `if`;
  * - `done`: reads the rest of the events, then `return`s (F14: the body is read to its end);
- * - `error`: `raise _event_error(sse, <error_property or None>, response)`;
+ * - `error`: `raise event_error(sse, <error_property or None>, response)`;
  * - `break`: `return`, so the loop's `finally` closes the response without reading on;
  * - `continue`: `continue`.
  *
@@ -109,7 +109,7 @@ export class StreamingHandlerRenderService {
         return this.renderDrain(isAsync);
       case StreamingAction.error:
         return [
-          `raise ${dialect.helperPrefix}_event_error(sse, ${this.toPropertyArgument(errorProperty)}, ${dialect.responseExpression})`,
+          `raise ${dialect.helperPrefix}event_error(sse, ${this.toPropertyArgument(errorProperty)}, ${dialect.responseExpression})`,
         ];
       case StreamingAction.break:
         return ['return'];
@@ -135,7 +135,7 @@ export class StreamingHandlerRenderService {
     const data =
       errorProperty === null
         ? 'sse.json()'
-        : `${dialect.helperPrefix}_raise_on_error_property(sse.json(), ${this.toLiteral(errorProperty)}, ${dialect.responseExpression})`;
+        : `${dialect.helperPrefix}raise_on_error_property(sse.json(), ${this.toLiteral(errorProperty)}, ${dialect.responseExpression})`;
     return [dialect.renderYield(data), ...(isConditional ? ['continue'] : [])];
   }
 

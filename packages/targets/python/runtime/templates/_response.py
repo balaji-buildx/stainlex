@@ -211,12 +211,21 @@ class BaseAPIResponse(Generic[R]):
     @staticmethod
     def _check_cast_to(cast_to: Any, origin: Any) -> None:
         """Refuses a `cast_to` a JSON body cannot be parsed into."""
-        if inspect.isclass(origin) and not issubclass(origin, BaseModel) and issubclass(origin, pydantic.BaseModel):
+        if (
+            inspect.isclass(origin)
+            and not issubclass(origin, BaseModel)
+            and issubclass(origin, pydantic.BaseModel)
+        ):
             raise TypeError(
                 "Pydantic models must subclass our base model type, e.g. `from _stainlex_pkg import BaseModel`"
             )
-        is_container = origin is list or origin is dict or origin is Union
-        if cast_to is not object and not is_container and not issubclass(origin, BaseModel):
+        if (
+            cast_to is not object
+            and not origin is list
+            and not origin is dict
+            and not origin is Union
+            and not issubclass(origin, BaseModel)
+        ):
             raise RuntimeError(
                 f"Unsupported type, expected {cast_to} to be a subclass of {BaseModel}, {dict}, {list}, {Union}, {NoneType}, {str} or {httpx.Response}."
             )

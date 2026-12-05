@@ -149,6 +149,8 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `f20-target-contract-notes.md`, `f22-python-notes.md` | wiki files | wiki split | none | The F20 and F22 spec pages split under the line budget |
 | `client-core-static`, `client-quiet-static`, `pagination-cursor`, `serialisation-plain`, `serialisation-plain-repeat-dots`, `streaming-jsonl`, `uploads-files`, `uploads-files-repeat` | conformance fixtures | 425 | none | Siblings of eight fixtures without the shapes Python refuses; the suffixes `-static`, `-cursor`, `-plain`, `-jsonl` and `-files` are the ones the ledger asks to confirm |
 | `pnpm seed:pyright`, `STAINLEX_TOOLCHAIN_PYRIGHT`, `ToolchainKind.pyright` | script, env var, enum member | 427 | none | The pyright 1.1.399 toolchain, seeded offline from npm |
+| `raise_on_error_property`, `event_error` (were `_raise_on_error_property`, `_event_error`) | Python runtime functions | 427 | keep the underscore and write each helper only in the file that calls it | The `_streaming.py` error helpers, public so pyright strict does not report them unused |
+| `renderExceptionsImport`, `linkSdkIntoVenv`, `_stainlex_checked_sdk.pth`, `f22-python-typecheck.md` | method, test helper, file, wiki file | 427 | `_<package>.pth`, as hatchling names it | The client's `_exceptions` import; the development-mode install the type-check gate writes; the gate's notes |
 | `renderFieldDocstring`, `renderClassDocstring`, `IPythonClassHeader`, `IObjectTypeReference.description` | functions, interface, field | 432 | none | Python model and params docstrings; an inline object's own description |
 | `f22-python-m5a.md`, `m5a-proof-v1.md` | wiki files | 432, 433 | none | The F22 corrections after the M5a build; the M5a proof |
 

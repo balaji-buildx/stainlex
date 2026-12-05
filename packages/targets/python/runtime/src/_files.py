@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import os
 import pathlib
-from typing import Any, Mapping, Sequence, cast, overload
+from typing import Any, Sequence, cast, overload
 from typing_extensions import TypeVar, TypeGuard
 
 import anyio
@@ -17,7 +17,7 @@ from ._types import (
     HttpxFileContent,
     HttpxRequestFiles,
 )
-from ._utils import is_list, is_mapping
+from ._utils import is_list, is_mapping, is_mapping_t, is_sequence_t
 
 _T = TypeVar("_T")
 
@@ -62,10 +62,9 @@ def to_httpx_files(files: RequestFiles | None) -> HttpxRequestFiles | None:
     """The files in the form httpx sends: every path read into a (file name, bytes) pair."""
     if files is None:
         return None
-    # `isinstance`, not the `TypeGuard` helpers: mypy narrows a union through it, and through them to `Never`.
-    if isinstance(files, Mapping):
+    if is_mapping_t(files):
         return {key: _transform_file(file) for key, file in files.items()}
-    if isinstance(files, Sequence):
+    if is_sequence_t(files):
         return [(key, _transform_file(file)) for key, file in files]
     raise _unexpected_files(files)
 
@@ -96,9 +95,9 @@ async def async_to_httpx_files(files: RequestFiles | None) -> HttpxRequestFiles 
     """`to_httpx_files()`, reading paths without blocking the event loop."""
     if files is None:
         return None
-    if isinstance(files, Mapping):
+    if is_mapping_t(files):
         return {key: await _async_transform_file(file) for key, file in files.items()}
-    if isinstance(files, Sequence):
+    if is_sequence_t(files):
         return [(key, await _async_transform_file(file)) for key, file in files]
     raise _unexpected_files(files)
 

@@ -11,6 +11,7 @@ import anyio
 import httpx
 
 from ._types import Omit, RequestOptions
+from ._utils import is_dict
 from ._exceptions import __CLIENT__Error
 from ._base_client import SyncAPIClient, AsyncAPIClient
 
@@ -64,11 +65,11 @@ def _scope_key(scopes: Sequence[str]) -> Tuple[str, ...]:
 
 def _parse_token(response: httpx.Response) -> _Token:
     try:
-        body = response.json()
+        body: object = response.json()
     except ValueError:
         body = None
-    access_token = body.get("access_token") if isinstance(body, dict) else None
-    if not isinstance(access_token, str):
+    access_token = body.get("access_token") if is_dict(body) else None
+    if not is_dict(body) or not isinstance(access_token, str):
         raise __CLIENT__Error("The token endpoint did not answer with an access_token")
     expires_in = body.get("expires_in")
     if isinstance(expires_in, bool) or not isinstance(expires_in, (int, float)):

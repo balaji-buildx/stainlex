@@ -284,6 +284,20 @@ its scratch install to the workspace's own supply-chain block (`minimumReleaseAg
 - **The cache key.** The `go.mod` and `go.sum` hashes join the Go module cache key, so the key changes. A miss still
   names `pnpm seed:go`.
 
+**Dated amendment, 2026-12-05 (user decision, relayed by the controller): nox for the Python type-check gate.**
+- **What is allowed.** The `nox` wheel and its dependencies are seeded into the wheelhouse at the versions in lumaai-python's
+  pinned `requirements-dev.lock` (`6360134a`), only through `tools/seed-python-wheelhouse.mjs` and
+  `tools/seeds/python-wheels.txt`: nox 2025.11.12, argcomplete 3.6.3, colorlog 6.10.1, dependency-groups 1.3.1, humanize
+  4.13.0, virtualenv 20.35.4, distlib 0.4.0, filelock 3.19.1 and platformdirs 4.4.0.
+- **The pin.** That lock was added to `lumaai-python-6360134a`'s `reference.json` at the same commit; no earlier SHA-256
+  moved.
+- **The hashes.** One read-only lookup per seeded package of PyPI's JSON metadata for that exact version (nine), plus
+  two unused lookups, attrs 25.4.0 and packaging 25.0 (checked, not seeded). No other lookup. The seed then verifies every download against them with `--require-hashes`.
+- **Existing pins kept** (controller ruling): attrs 26.1.0, tomli 2.5.0, packaging 25.0 and typing-extensions 4.15.0
+  already satisfy nox's and virtualenv's requirements, so the lock's attrs 25.4.0 and tomli 2.3.0 are not added.
+  importlib-metadata and zipp are not added either: nothing seeded requires them.
+- **The cache key.** The pin list changes the wheelhouse key, so CI re-seeds. A miss still names `pnpm seed:python`.
+
 ### D107 — Fixtures refused by later-phase keys are re-owned to phase 3
 
 Decided by the user on 2026-12-04.
