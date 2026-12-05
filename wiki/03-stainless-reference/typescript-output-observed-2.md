@@ -44,6 +44,30 @@ parameters: switching them to `path` would change request bytes, so it is owned 
 OM-12. Following row 7, the writer now always writes `resources/top-level.ts`, as an empty module
 (`export {};`) when no client method has types of its own; that it always does so is UNCONFIRMED.
 
+## Runtime internals the baselines' tests pin (2026-12-05, M7 task 636)
+
+Read in the installed AN 0.85.0 `src/` and in hypeman-ts `22f83f9d` (`test/reference/.cache`), with no
+network, while classifying parity rows H1 (hypeman) and A3 (anthropic). Both pins carry every row, so these
+were a divergence of stainlex's runtime from its own cited edition, not a version difference. Paraphrased.
+
+| Row | Observed behaviour | Location (AN 0.85.0; hypeman has the same) |
+|---|---|---|
+| AN-M7 1 | `toBase64` takes text, bytes, `null` or `undefined` (the last two give `''`); `fromBase64` decodes to bytes | `internal/utils/base64.ts:6`, `:24` |
+| AN-M7 2 | `findDoubleNewlineIndex` gives the index after the first `\n\n`, `\r\r` or `\r\n\r\n`, else -1. The line decoder holds a line ended by `\r` until a later `\r` or `\n` arrives | `internal/decoders/line.ts:106`, `:20-75` |
+| AN-M7 3 | `ReadableStreamFrom` streams an iterable or async iterable; the client sends an async iterable, or an iterator with its own `next`, through it, with no body headers | `internal/shims.ts:38`; `client.ts:1028-1034` |
+| AN-M7 4 | `ResponseLike` is `{ url, blob() }`. `toFile` checks `File` first, reads a string as contents, and for anything else says `Unexpected data type: <type>; constructor: <name>; props: [...]` | `internal/to-file.ts:57`, `:83-160` (`:146`) |
+| AN-M7 5 | `createForm(body, fetch)` and `multipartFormRequestOptions(opts, fetch)` take the client or a `fetch`; a missing `File` says `` `File` is not defined as a global, which is required for file uploads. `` | `internal/uploads.ts:83-126`, `:14-25` |
+| AN-M7 6 | `stringifyQuery(query)` takes one argument | `internal/utils/query.ts:8` |
+| AN-M7 7 | A bad log level warns `<source> was set to "<value>", expected one of [...]`; a parsed body logs the debug line `[<id>] response parsed` | `internal/utils/log.ts:36`; `internal/parse.ts:63-72` |
+| AN-M7 8 | The SSE decoder dispatches an event that has data **or** a non-empty `event:` line, so `event: ping` with no data is dispatched with empty data | `core/streaming.ts:304` |
+
+Stainlex follows each row in its own idiom (task 636). Where it keeps its own behaviour: the parsed-body
+debug line prints neither the body nor the URL, a data-less event still reaches no `Stream` handler, and
+the `File` message adds an upgrade hint only on Node.js older than 20. **Not followed:** hypeman also vendors
+neoqs as `internal/qs` (`src/internal/qs/README.md`), which AN does not; M2-Q38 chose not to vendor it, and
+what makes Stainless vendor it is UNCONFIRMED (hypeman has deepObject query parameters, AN and believe have
+only primitive ones).
+
 ## Related
 
 - [TypeScript output observed](typescript-output-observed.md): AN-M2c rows 1 to 10 and every earlier row.

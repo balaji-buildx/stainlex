@@ -24,13 +24,20 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * seeded) and `@modelcontextprotocol/sdk/types.js` (not resolved under the SDK's `node` module
  * resolution) remain. Both still fail their compile step, so the jest suite does not run on either and
  * check 3 stays not run.
+ *
+ * Fix round 1 (task 636, 2026-12-05): the runtime now matches AN 0.85.0's internals that the
+ * baselines' runtime tests exercise (hypeman H1 and anthropic A3, re-filed from "runtime vintage" to a
+ * runtime divergence from stainlex's own cited edition), so anthropic drops by A3's 9 and hypeman by
+ * 8. Hypeman's 9 left are all `tests/qs/*`: the vendored `internal/qs` that M2-Q38 chose not to write,
+ * which needs a ruling. Hypeman's check 2 drops by 4: a `required: true` body keeps the params
+ * argument required (instances.start and .update).
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [50, 1897, 0],
+    differenceCounts: [41, 1897, 0],
     owner: null,
     ownerReason: null,
   },
@@ -46,7 +53,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [17, 144, 0],
+    differenceCounts: [9, 140, 0],
     owner: null,
     ownerReason: null,
   },

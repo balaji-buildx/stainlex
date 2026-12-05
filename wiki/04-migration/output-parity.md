@@ -290,6 +290,14 @@ Stainless's:
   `src/helpers` and `src/_vendor` are laid over the new SDK as custom code (P5), never over a file the
   new SDK has.
 
+**Note, 2026-12-05 (M7 task 636, parity round 1, TypeScript).** The rows 633 filed as "runtime vintage"
+(hypeman H1, anthropic A3) were a stainlex bug by step 1 below: AN 0.85.0, the runtime's own cited
+edition, has every member the tests use, and hypeman-ts `22f83f9d` is a day younger, so no version
+difference explains them ([observed, AN-M7 rows](../03-stainless-reference/typescript-output-observed-2.md)).
+The runtime now follows them. The only TypeScript runtime row left is hypeman's `tests/qs/*` (9 compile
+differences): the vendored neoqs that M2-Q38 chose not to write. Reversing that decision, or keeping it and
+recording the files as a measured departure, is a ruling, not a fix round's choice.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

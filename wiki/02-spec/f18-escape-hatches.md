@@ -203,6 +203,11 @@ credentials redacted.
 - **Deviation.** Unlike the reference SDK, no `response parsed` line with the body is written. A body
   can carry a credential, such as an OAuth2 `access_token`. `APIResponseProps` still has
   `requestLogID`, `retryOfRequestLogID` and `startTime`.
+  *Superseded in part, 2026-12-05 (M7 task 636):* a `[<id>] response parsed` debug line is now written,
+  as the reference's is and as hypeman-ts `22f83f9d` `tests/index.test.ts` requires, but with only the
+  status and duration: still no body, and no URL. A bad log level is now warned about in the reference
+  wording, `<source> was set to "<value>", expected one of [...]`
+  ([observed, AN-M7 7](../03-stainless-reference/typescript-output-observed-2.md)).
 - **`client_settings.response_headers`** stays `Config/NotYetHonoured` (M2-Q42).
 - **Acceptance 4** is `f18-acceptance-4` on `basic`. `f18-log-query-api-key` (`auth`) and
   `f18-log-oauth-token-request` (`auth-oauth`) cover the query key and the token request. A basic pair

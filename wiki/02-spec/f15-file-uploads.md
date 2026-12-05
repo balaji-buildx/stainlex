@@ -178,6 +178,14 @@ behaves the same way (`AN-M2b 8`).
   global `FormData` before it builds a form (`AN-M2b 1`). The stainlex runtime does not, so a custom
   `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
   for M2b; whether Stainless needs the check is UNCONFIRMED.
+- **Note, 2026-12-05 (M7 task 636).** Following the reference
+  ([observed, AN-M7 3 to 5](../03-stainless-reference/typescript-output-observed-2.md)):
+  `createForm(body, fetch)` and `multipartFormRequestOptions(opts, fetch)` take the client or a `fetch`
+  (still unread, so the bullet above stands); `toFile` checks `File` first, with the reference message,
+  reads a string as contents, and names an unreadable value's type, constructor and properties. An
+  iterator or async iterable body given straight to `buildRequest` is streamed with
+  `ReadableStreamFrom`; the request path still buffers an async iterable first, as contract 5's
+  amendment says.
 
 **Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
 These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
