@@ -72,6 +72,23 @@ export class ReleaseJsonService {
   }
 
   /**
+   * Writes a root object back into a file's text the way release-please's `jsonStringify` does: the
+   * text before the first `{` and after the last `}` is kept, and the body is written in the file's
+   * own indentation, with no trailing newline of its own (`util/json-stringify.ts:17-26@ea20bc26`).
+   *
+   * @param content - the file's current text.
+   * @param root - the root object to write.
+   * @returns the file's new text.
+   */
+  rewriteBody(content: string, root: IJsonObject): string {
+    const { indent } = this.detectFormat(content.trim());
+    const body = this.stringify(root, { indent, trailingNewline: false });
+    return (
+      content.slice(0, content.indexOf('{')) + body + content.slice(content.lastIndexOf('}') + 1)
+    );
+  }
+
+  /**
    * Names a path the way a diagnostic's `keyPath` does: `extra-files[0].type`.
    *
    * @param path - one string per object key or array index, from the root.

@@ -48,6 +48,9 @@ import type { IVersionRules } from '../interfaces/i-version-rules.js';
  * - **Extra files.** Every file `extra-files` lists must be supplied: a missing one raises
  *   `Release/ExtraFileMissing` (Error) and nothing is planned, so no PR opens with it unbumped. A
  *   supplied file the config does not list raises `Release/ExtraFileNotListed` (Note) and is left out.
+ * - **Implicit version files.** The files release-please bumps for the `release-type` with no
+ *   `extra-files` entry (`pyproject.toml`, `package.json` and the rest, task 597-Q) are bumped from
+ *   `source.implicitFiles` by `ImplicitVersionFilesService`; one that is not supplied is skipped.
  * - **Reviewers.** `codeflow.reviewers` the PR does not already ask are requested on every publish,
  *   so a request that failed after the PR opened is retried by the next run, and a reviewer already
  *   asked is not pinged again. GitHub drops a reviewer from the list once they review, so that
@@ -311,18 +314,11 @@ export class ReleasePullRequestService {
       current.startsWith(changelogTitle) ? current.slice(changelogTitle.length) : current
     ).trimStart();
     const changelog = `${changelogTitle}\n\n${section}\n${older === '' ? '' : `\n${older}`}`;
-    const extraFiles = source.config.extraFiles.flatMap((entry) => {
-      const path = typeof entry === 'string' ? entry : entry.path;
-      const supplied = source.extraFiles.find((file) => file.path === path);
-      return supplied === undefined
-        ? []
-        : [
-            {
-              path,
-              content: this.parts.extraFiles.update(entry, supplied.content, version, collector),
-            },
-          ];
-    });
+    const implicitFiles = this.parts.implicitFiles.update(
+      source.config.releaseType,
+      source.implicitFiles,
+      version,
+    );
     return [
       { path: changelogFileName, content: changelog },
       {
@@ -331,7 +327,48 @@ export class ReleasePullRequestService {
           this.parts.manifests.withVersion(manifest, rootPackagePath, version),
         ),
       },
-      ...extraFiles,
+      ...this.renderExtraFiles(source, version, implicitFiles, collector),
     ];
+  }
+
+  /**
+   * Renders the files the release type bumps with no `extra-files` entry, then each extra file.
+   *
+   * @param source - the release source.
+   * @param version - the version the files carry.
+   * @param implicitFiles - the implicit files at the version.
+   * @param collector - receives the extra files' warnings.
+   * @returns the implicit files `extra-files` does not list, and each extra file supplied. A file in
+   *   both is bumped by the implicit update first and the entry's second, as release-please merges
+   *   the updates of one path in order (`updaters/composite.ts:44@ea20bc26`).
+   */
+  private renderExtraFiles(
+    source: IReleasePullRequestSource,
+    version: string,
+    implicitFiles: readonly IOutputFile[],
+    collector: DiagnosticCollector,
+  ): IOutputFile[] {
+    const listedPaths = source.config.extraFiles.map((entry) =>
+      typeof entry === 'string' ? entry : entry.path,
+    );
+    const extraFiles = source.config.extraFiles.flatMap((entry) => {
+      const path = typeof entry === 'string' ? entry : entry.path;
+      const supplied = source.extraFiles.find((file) => file.path === path);
+      const bumped = implicitFiles.find((file) => file.path === path);
+      return supplied === undefined
+        ? []
+        : [
+            {
+              path,
+              content: this.parts.extraFiles.update(
+                entry,
+                bumped?.content ?? supplied.content,
+                version,
+                collector,
+              ),
+            },
+          ];
+    });
+    return [...implicitFiles.filter((file) => !listedPaths.includes(file.path)), ...extraFiles];
   }
 }

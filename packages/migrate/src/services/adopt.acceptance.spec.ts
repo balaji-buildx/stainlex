@@ -293,6 +293,7 @@ async function planNextRelease(
       repositoryUrl: 'https://example.invalid/o/r',
       changelog: null,
       extraFiles: [],
+      implicitFiles: [],
     },
     collector,
   );

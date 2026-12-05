@@ -100,8 +100,31 @@ export class ExtraFilesUpdaterService {
     version: string,
     collector: DiagnosticCollector,
   ): string {
+    const updated = this.replaceTomlTableVersion(content, projectTablePattern, version);
+    if (updated === null) {
+      this.warnNotUpdated(
+        collector,
+        extraFile.path,
+        `has no version number at '${extraFile.jsonpath}'`,
+      );
+      return content;
+    }
+    return updated;
+  }
+
+  /**
+   * Replaces the version number in the first `version = "..."` line of a TOML table, keeping every
+   * other byte, line ends included.
+   *
+   * @param content - the TOML file's content.
+   * @param tablePattern - matches the line that opens the table.
+   * @param version - the new version, without a `v`.
+   * @returns the new content; `null` when the table, its `version` line or a version number in it
+   *   is missing (a `dynamic` version has no such line).
+   */
+  replaceTomlTableVersion(content: string, tablePattern: RegExp, version: string): string | null {
     const lines = content.split('\n');
-    const tableStart = lines.findIndex((line) => projectTablePattern.test(line));
+    const tableStart = lines.findIndex((line) => tablePattern.test(line));
     const tableEnd = lines.findIndex(
       (line, index) => index > tableStart && line.trimStart().startsWith('['),
     );
@@ -114,12 +137,7 @@ export class ExtraFilesUpdaterService {
     );
     const value = tomlVersionLinePattern.exec(lines[versionLine] ?? '')?.groups?.value ?? '';
     if (versionLine === -1 || !versionPattern.test(value)) {
-      this.warnNotUpdated(
-        collector,
-        extraFile.path,
-        `has no version number at '${extraFile.jsonpath}'`,
-      );
-      return content;
+      return null;
     }
     lines[versionLine] = (lines[versionLine] ?? '').replace(
       tomlVersionLinePattern,
@@ -216,11 +234,7 @@ export class ExtraFilesUpdaterService {
         `has no version number at '${extraFile.jsonpath}'`,
       );
     }
-    const { indent } = this.json.detectFormat(content.trim());
-    const body = this.json.stringify(next, { indent, trailingNewline: false });
-    return (
-      content.slice(0, content.indexOf('{')) + body + content.slice(content.lastIndexOf('}') + 1)
-    );
+    return this.json.rewriteBody(content, next);
   }
 
   private warnNotUpdated(collector: DiagnosticCollector, file: string, why: string): void {

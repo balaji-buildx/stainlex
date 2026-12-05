@@ -4,6 +4,7 @@ export {
   releaseTagPrefix,
 } from './constants/changelog.constant.js';
 export { observedChangelogCommitTypes } from './constants/release-commits.constant.js';
+export { pythonProjectManifestPath } from './constants/implicit-version-files.constant.js';
 export {
   defaultReleaseFileFormat,
   releaseConfigFileName,
@@ -53,6 +54,7 @@ export { ChangelogWriterService } from './services/changelog-writer.service.js';
 export { CommitMessageService } from './services/commit-message.service.js';
 export { ConventionalCommitService } from './services/conventional-commit.service.js';
 export { ExtraFilesUpdaterService } from './services/extra-files-updater.service.js';
+export { ImplicitVersionFilesService } from './services/implicit-version-files.service.js';
 export { MaturityLadderService } from './services/maturity-ladder.service.js';
 export { GoRegistryPublisher } from './services/go.registry-publisher.js';
 export { NpmRegistryPublisher } from './services/npm.registry-publisher.js';

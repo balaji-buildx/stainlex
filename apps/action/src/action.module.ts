@@ -16,6 +16,7 @@ import {
   CommitMessageService,
   ConventionalCommitService,
   ExtraFilesUpdaterService,
+  ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
   ReleaseManifestService,
@@ -102,6 +103,7 @@ export function createReleaseModeParts(
   const yamlSourceService = new YamlSourceService();
   const releaseJsonService = new ReleaseJsonService();
   const versions = new VersionRulesService();
+  const extraFiles = new ExtraFilesUpdaterService(releaseJsonService, yamlSourceService);
   const gitRepositoryService = new GitRepositoryService(childProcessService, gitExecutable);
   return {
     repositoryPath,
@@ -124,7 +126,8 @@ export function createReleaseModeParts(
       versions,
       changelog: new ChangelogWriterService(new SystemClock()),
       manifests: new ReleaseManifestService(releaseJsonService),
-      extraFiles: new ExtraFilesUpdaterService(releaseJsonService, yamlSourceService),
+      extraFiles,
+      implicitFiles: new ImplicitVersionFilesService(releaseJsonService, extraFiles),
       titles: new ReleaseTitleService(versions),
     },
     createHost: (settings) => new GithubGitHost(settings),

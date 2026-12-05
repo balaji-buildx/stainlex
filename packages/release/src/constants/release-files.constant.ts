@@ -84,3 +84,6 @@ export const blockEndMarker = 'x-release-please-end';
  * `version-date` line, `updaters/generic.ts:129-136@ea20bc26`).
  */
 export const versionScope = 'version';
+
+/** The line that opens the `[tool.poetry]` table, with an optional trailing comment. */
+export const poetryTablePattern = /^\s*\[tool\.poetry\]\s*(?:#.*)?$/;

@@ -13,9 +13,11 @@ import { titleVersionPlaceholder } from '../constants/release-pull-request.const
 import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
 import type { IChangelogCommit } from '../interfaces/i-changelog-commit.js';
 import type { IReleaseConfig } from '../interfaces/i-release-config.js';
+import type { IReleasePullRequestPlan } from '../interfaces/i-release-pull-request-plan.js';
 import type { IReleasePullRequestSource } from '../interfaces/i-release-pull-request-source.js';
 import { ChangelogWriterService } from './changelog-writer.service.js';
 import { ExtraFilesUpdaterService } from './extra-files-updater.service.js';
+import { ImplicitVersionFilesService } from './implicit-version-files.service.js';
 import { ReleaseJsonService } from './release-json.service.js';
 import { ReleaseManifestService } from './release-manifest.service.js';
 import { ReleasePullRequestService } from './release-pull-request.service.js';
@@ -78,6 +80,7 @@ const sourceAt = (
       content: 'package internal\n\nconst PackageVersion = "1.2.3" // x-release-please-version\n',
     },
   ],
+  implicitFiles: [],
   ...overrides,
 });
 
@@ -98,11 +101,13 @@ beforeEach(async () => {
     uploadBaseUrl: api.origin,
   });
   const versions = new VersionRulesService();
+  const extraFiles = new ExtraFilesUpdaterService(json, new YamlSourceService());
   service = new ReleasePullRequestService(host, {
     versions,
     changelog: new ChangelogWriterService(clock),
     manifests,
-    extraFiles: new ExtraFilesUpdaterService(json, new YamlSourceService()),
+    extraFiles,
+    implicitFiles: new ImplicitVersionFilesService(json, extraFiles),
     titles: new ReleaseTitleService(versions),
   });
   collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -145,6 +150,74 @@ const markerMissing = 'Release/ComputedVersionMarkerMissing warning';
 /** The run's findings as `code severity`. */
 const listFindings = (): string[] =>
   collector.list().map((finding) => `${finding.code} ${finding.severity}`);
+
+describe('ReleasePullRequestService, implicit version files (597-Q)', () => {
+  const sdkConfig = (releaseType: string): IReleaseConfig => ({
+    ...config,
+    releaseType,
+    extraFiles: [],
+  });
+  const findPlanned = (plan: IReleasePullRequestPlan | null, path: string): string | undefined =>
+    plan?.files.find((planned) => planned.path === path)?.content;
+
+  it('an adopted node SDK with an unchanged config bumps package.json in the release PR', async () => {
+    const plan = await service.planPullRequest(
+      sourceAt('1.2.3', {
+        config: sdkConfig('node'),
+        extraFiles: [],
+        implicitFiles: [
+          { path: 'package.json', content: '{\n  "name": "sdk",\n  "version": "1.2.3"\n}' },
+        ],
+      }),
+      collector,
+    );
+
+    expect(findPlanned(plan, 'package.json')).toBe('{\n  "name": "sdk",\n  "version": "1.3.0"\n}');
+  });
+
+  it('an adopted python SDK with an unchanged config bumps pyproject.toml in the release PR', async () => {
+    const plan = await service.planPullRequest(
+      sourceAt('1.2.3', {
+        config: sdkConfig('python'),
+        extraFiles: [],
+        implicitFiles: [
+          { path: 'pyproject.toml', content: '[project]\nname = "sdk"\nversion = "1.2.3"\n' },
+        ],
+      }),
+      collector,
+    );
+
+    expect(findPlanned(plan, 'pyproject.toml')).toBe(
+      '[project]\nname = "sdk"\nversion = "1.3.0"\n',
+    );
+  });
+
+  it('writes a file once when extra-files lists it too, and bumps nothing for go', async () => {
+    const pyproject = '[project]\nversion = "1.2.3"\n';
+    const plan = await service.planPullRequest(
+      sourceAt('1.2.3', {
+        config: {
+          ...sdkConfig('python'),
+          extraFiles: [{ type: 'toml', path: 'pyproject.toml', jsonpath: '$.project.version' }],
+        },
+        extraFiles: [{ path: 'pyproject.toml', content: pyproject }],
+        implicitFiles: [{ path: 'pyproject.toml', content: pyproject }],
+      }),
+      collector,
+    );
+    expect(plan?.files.filter((planned) => planned.path === 'pyproject.toml')).toEqual([
+      { path: 'pyproject.toml', content: '[project]\nversion = "1.3.0"\n' },
+    ]);
+
+    const goPlan = await service.planPullRequest(
+      sourceAt('1.2.3', {
+        implicitFiles: [{ path: 'package.json', content: '{"version":"1.2.3"}' }],
+      }),
+      collector,
+    );
+    expect(findPlanned(goPlan, 'package.json')).toBeUndefined();
+  });
+});
 
 describe('ReleasePullRequestService', () => {
   it('opens the PR from next to the release branch with the title, body and reviewers', async () => {

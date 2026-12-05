@@ -34,6 +34,7 @@ import type { IReleasePullRequestSource } from '../../packages/release/src/inter
 import { ChangelogWriterService } from '../../packages/release/src/services/changelog-writer.service.js';
 import { ConventionalCommitService } from '../../packages/release/src/services/conventional-commit.service.js';
 import { ExtraFilesUpdaterService } from '../../packages/release/src/services/extra-files-updater.service.js';
+import { ImplicitVersionFilesService } from '../../packages/release/src/services/implicit-version-files.service.js';
 import { ReleaseBreakDetectionService } from '../../packages/release/src/services/release-break-detection.service.js';
 import { ReleaseJsonService } from '../../packages/release/src/services/release-json.service.js';
 import { ReleaseManifestService } from '../../packages/release/src/services/release-manifest.service.js';
@@ -187,13 +188,15 @@ export function createReleaseServices(api: IScriptedGithubApi, clock: IClock): I
   const json = new ReleaseJsonService();
   const versions = new VersionRulesService();
   const titles = new ReleaseTitleService(versions);
+  const extraFiles = new ExtraFilesUpdaterService(json, new YamlSourceService());
   const manifests = new ReleaseManifestService(json);
   return {
     pullRequests: new ReleasePullRequestService(host, {
       versions,
       changelog: new ChangelogWriterService(clock),
       manifests,
-      extraFiles: new ExtraFilesUpdaterService(json, new YamlSourceService()),
+      extraFiles,
+      implicitFiles: new ImplicitVersionFilesService(json, extraFiles),
       titles,
     }),
     publication: new ReleasePublicationService(
@@ -239,6 +242,7 @@ export async function readReleaseSource(
     repositoryUrl,
     changelog: `${git(clonePath, ['show', 'main:CHANGELOG.md'])}\n`,
     extraFiles: [],
+    implicitFiles: [],
     ...overrides,
   };
 }

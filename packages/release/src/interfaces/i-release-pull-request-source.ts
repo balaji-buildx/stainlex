@@ -39,4 +39,11 @@ export interface IReleasePullRequestSource {
    * the config does not list raises `Release/ExtraFileNotListed` (Note) and is left out.
    */
   readonly extraFiles: readonly IOutputFile[];
+  /**
+   * The current content of each file the `release-type` bumps with no `extra-files` entry that the
+   * repository holds (task 597-Q), by its path: the paths `ImplicitVersionFilesService.listCandidatePaths`
+   * lists, and for `python` every `version.py`. A path the release type does not bump is ignored; a
+   * file absent here is skipped, as release-please skips one the repository lacks.
+   */
+  readonly implicitFiles: readonly IOutputFile[];
 }

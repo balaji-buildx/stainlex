@@ -1,5 +1,6 @@
 import type { ChangelogWriterService } from '../services/changelog-writer.service.js';
 import type { ExtraFilesUpdaterService } from '../services/extra-files-updater.service.js';
+import type { ImplicitVersionFilesService } from '../services/implicit-version-files.service.js';
 import type { ReleaseManifestService } from '../services/release-manifest.service.js';
 import type { ReleaseTitleService } from '../services/release-title.service.js';
 import type { VersionRulesService } from '../services/version-rules.service.js';
@@ -17,6 +18,8 @@ export interface IReleasePullRequestParts {
   readonly manifests: ReleaseManifestService;
   /** Rewrites the version in each `extra-files` entry. */
   readonly extraFiles: ExtraFilesUpdaterService;
+  /** Bumps the files the `release-type` bumps with no `extra-files` entry. */
+  readonly implicitFiles: ImplicitVersionFilesService;
   /** Writes the title and decides whether a person's edit to it sets the version. */
   readonly titles: ReleaseTitleService;
 }
