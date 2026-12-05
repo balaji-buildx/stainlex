@@ -203,6 +203,10 @@ export const listPathArguments = (method: IMethodModel): IParameterModel[] =>
  * (H:instancevolume.go:70, 87@8dd4897; `SkillID`, A:betaskillversion.go:338@80df704). v1 refuses
  * them: L keeps both of a method's path parameters positional (L:cardfinancialtransaction.go:41@008aeaf).
  *
+ * @remarks
+ * UNCONFIRMED: three or more path parameters, two or more of them fields. The pins show two path
+ * parameters only; each field here follows the pinned two-parameter rule, in path order.
+ *
  * @param method - a written method.
  * @returns the parameters, in path order.
  */

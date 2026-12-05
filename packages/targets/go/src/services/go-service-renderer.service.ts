@@ -221,7 +221,7 @@ export class GoServiceRenderer {
     const paramsArgument = this.toParamsArgument(method, namingContext.surface);
     const pathParameters = listPathParameters(method);
     const pathExpressions = pathParameters.map((parameter) =>
-      this.toPathValueExpression(parameter, paramsArgument, context),
+      this.toPathValueExpression(method, parameter, context),
     );
     const { declarations } = this.toMethodArguments(resource, method, context);
     const parameters = [...declarations, 'opts ...option.RequestOption'];
@@ -369,15 +369,17 @@ export class GoServiceRenderer {
   /**
    * What fills one path parameter: its positional argument, or on v2 its params field, `params.ID`
    * or `body.ID` (H:instancevolume.go:39-47, 56-64@8dd4897; A:betaskillversion.go:67-75@80df704).
+   * A path field exists only on v2 (v1 refuses one), where the params argument is always
+   * `toParamsArgumentName`'s, so `isPositional` alone decides.
    */
   private toPathValueExpression(
+    method: IMethodModel,
     parameter: IParameterModel,
-    paramsArgument: string | null,
     context: IGoSdkContext,
   ): string {
-    if (parameter.isPositional || paramsArgument === null) {
+    if (parameter.isPositional) {
       return this.parts.goNamingService.toLocalName(parameter.name, context.namingContext);
     }
-    return `${paramsArgument}.${this.parts.responseTypeService.toFieldName(parameter.name, context)}`;
+    return `${toParamsArgumentName(method)}.${this.parts.responseTypeService.toFieldName(parameter.name, context)}`;
   }
 }
