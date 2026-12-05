@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { configInputFixRows } from './config-input-fix-rows.js';
-import { configInputRules, measureConfigInputRules } from './config-input-rules.js';
+import {
+  configInputRuleIds,
+  listConfigInputRules,
+  measureConfigInputRules,
+  notApplicableConfigInputRules,
+  typescriptClientNamespaces,
+} from './config-input-rules.js';
 import { FixtureLanguage } from './enums/fixture-language.enum.js';
 import { FixtureTier } from './enums/fixture-tier.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
@@ -75,10 +81,13 @@ const typescriptTierAPins = fixtureMatrix
  * real config is what gives the name or the shape the rule says only a real config could.
  */
 describe('The config-input rules on real configs (task 640)', () => {
-  it('has config-input rules to measure, and every recorded fix row names one', () => {
-    expect(configInputRules.length).toBeGreaterThan(0);
+  it('has config-input rules to measure, and every fix row and not-applicable rule names one', () => {
+    expect(configInputRuleIds.length).toBeGreaterThan(0);
+    expect(configInputFixRows.filter(({ ruleId }) => !configInputRuleIds.includes(ruleId))).toEqual(
+      [],
+    );
     expect(
-      configInputFixRows.filter(({ ruleId }) => !configInputRules.some(({ id }) => id === ruleId)),
+      [...notApplicableConfigInputRules.keys()].filter((id) => !configInputRuleIds.includes(id)),
     ).toEqual([]);
   });
 
@@ -98,6 +107,10 @@ describe('The config-input rules on real configs (task 640)', () => {
       );
       continue;
     }
+    const clientNamespace = typescriptClientNamespaces.get(input.fixtureId);
+    if (clientNamespace === undefined) {
+      throw new Error(`${input.fixtureId} builds, so its client namespace must be recorded.`);
+    }
     describe(input.fixtureId, () => {
       let measurement: IConfigInputMeasurement;
 
@@ -105,23 +118,31 @@ describe('The config-input rules on real configs (task 640)', () => {
         const run = new TypescriptParityRun(input, scratchRoot);
         const { specPath, refusal } = await run.buildNewSdk();
         expect(refusal, `${input.fixtureId}'s build refused`).toBeNull();
-        measurement = measureConfigInputRules(input, run.newSdkDirectory, specPath);
+        measurement = measureConfigInputRules(
+          input,
+          run.newSdkDirectory,
+          specPath,
+          listConfigInputRules(clientNamespace),
+        );
       }, pinTimeoutMs);
 
       it('has a surface diff to read', () => {
         expect(measurement.differenceCount).toBeGreaterThan(0);
       });
 
-      for (const rule of configInputRules) {
+      for (const ruleId of configInputRuleIds) {
         const fixRow = configInputFixRows.find(
-          ({ fixtureId, ruleId }) => fixtureId === input.fixtureId && ruleId === rule.id,
+          (candidate) => candidate.fixtureId === input.fixtureId && candidate.ruleId === ruleId,
         );
-        const title =
-          fixRow === undefined
-            ? `matches 0 rows for ${rule.id} on ${input.fixtureId}`
-            : `matches only its recorded fix rows for ${rule.id} on ${input.fixtureId}`;
+        const notApplicableReason = notApplicableConfigInputRules.get(ruleId);
+        let title = `matches 0 rows for ${ruleId} on ${input.fixtureId}`;
+        if (fixRow !== undefined) {
+          title = `matches only its recorded fix rows for ${ruleId} on ${input.fixtureId}`;
+        } else if (notApplicableReason !== undefined) {
+          title = `is not applicable for ${ruleId} on ${input.fixtureId} (${notApplicableReason}), and matches no row`;
+        }
         it(title, () => {
-          const rows = measurement.matchedRowsByRule.get(rule.id) ?? [];
+          const rows = measurement.matchedRowsByRule.get(ruleId) ?? [];
 
           expect(rows.map(({ symbol, aspect }) => `${aspect} ${symbol}`).sort()).toEqual(
             fixRow?.rows ?? [],

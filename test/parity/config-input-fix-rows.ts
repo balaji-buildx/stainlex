@@ -11,6 +11,14 @@ const fixRoundsOwner = 'M7 fix rounds (tasks 636-639)';
 export const configInputFixRows: readonly IConfigInputFixRow[] = [
   {
     fixtureId: 'hypeman-ts-22f83f9d',
+    ruleId: 'auth-headers',
+    rows: ['member Hypeman#bearerAuth'],
+    cause:
+      "The generated client alone has `Hypeman#bearerAuth`: the real SDK declares the method on `BaseHypeman`, which `Hypeman` extends, so the member is not on `Hypeman` itself (task 636's client split bucket, H4). The real config gives the bearer scheme and stainlex writes it, so it is not an auth surface only a real config could give. A runtime shape row, not a config input.",
+    owner: fixRoundsOwner,
+  },
+  {
+    fixtureId: 'hypeman-ts-22f83f9d',
     ruleId: 'derived-environments',
     rows: ['member ClientOptions#environment'],
     cause:

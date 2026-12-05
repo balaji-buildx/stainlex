@@ -143,9 +143,10 @@ export class TypescriptParityRun {
    * @returns how the run ended; also written to the results directory.
    */
   async run(): Promise<IParityRunOutcome> {
+    const specPath = this.requirePinnedSpecPath();
     rmSync(this.resultsDirectory, { recursive: true, force: true });
     mkdirSync(this.resultsDirectory, { recursive: true });
-    const { specPath, configPath, refusal } = await this.buildNewSdk();
+    const { configPath, refusal } = await this.buildNewSdk(specPath);
     if (refusal !== null) {
       writeResultFile(join(this.resultsDirectory, 'build-refusal.json'), refusal);
       return { refusal, result: null, parityCodes: [] };
@@ -170,17 +171,26 @@ export class TypescriptParityRun {
    * Builds the new SDK from the fixture's pinned config and spec in a fresh scratch directory, and
    * nothing more: no baseline, no check.
    *
+   * @param specPath - the pinned spec; by default the fixture's, refused when missing or changed.
    * @returns the project's inputs, and why no SDK was written when the build refused.
    */
-  async buildNewSdk(): Promise<INewSdkBuild> {
-    const specPath = requirePinnedSpec(
+  async buildNewSdk(specPath: string = this.requirePinnedSpecPath()): Promise<INewSdkBuild> {
+    rmSync(this.scratchDirectory, { recursive: true, force: true });
+    const configPath = this.writeProject(specPath);
+    return { specPath, configPath, refusal: await this.build() };
+  }
+
+  /**
+   * Finds the fixture's pinned spec, checked against its recorded hash.
+   *
+   * @returns the spec's path.
+   */
+  private requirePinnedSpecPath(): string {
+    return requirePinnedSpec(
       this.input.referencePath,
       this.input.cacheDirectory,
       `run pnpm reference:fetch ${this.input.fixtureId} (or pnpm parity:fetch for anthropic)`,
     );
-    rmSync(this.scratchDirectory, { recursive: true, force: true });
-    const configPath = this.writeProject(specPath);
-    return { specPath, configPath, refusal: await this.build() };
   }
 
   /** The directory the build writes the new SDK to. */
