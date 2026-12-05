@@ -62,6 +62,11 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * the new SDK's `go.mod` does not require (go-containerregistry, gorilla/websocket); `-mod=mod` resolves
  * them at their own minimum versions, not at H's `go.mod` pins and `replace`, and two of those versions
  * are not in the seeded module cache, so check 1 gains one row, "the baseline check" (20 to 11).
+ *
+ * Fix round 4, Go 4b casing (task 639, 2026-12-05): `mb` is a Go initialism and `cpus` is `CPUs`
+ * (H:build.go:253, 267, resource.go:89@8dd4897), so check 1 loses `CPUs`, `MemoryMB` and
+ * `resource_test.go`'s "too many errors" (11 to 8) and check 2 `BuildNewParams`' four casing rows and
+ * `GPUProfile`'s `FramebufferMB` rename and JSON change (59 to 53).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -77,7 +82,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [11, 59, 0],
+    differenceCounts: [8, 53, 0],
     owner: null,
     ownerReason: null,
   },

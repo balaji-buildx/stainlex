@@ -10,6 +10,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
+  goCasingOverridesBySurface,
   goEnumValueCasingOverridesBySurface,
   goEnumValueInitialismsBySurface,
   goInitialismsBySurface,
@@ -486,7 +487,7 @@ export class GoNamingService {
   /**
    * Builds the casing Go names with: the surface's initialisms and `extraInitialisms`, less the default
    * initialisms the config removed and plus those it added; the overrides are the config's own, then
-   * `extraOverrides`, so a config override wins.
+   * the surface's (`goCasingOverridesBySurface`), then `extraOverrides`, so a config override wins.
    */
   private toGoCasing(
     namingContext: IGoNamingContext,
@@ -499,6 +500,7 @@ export class GoNamingService {
     const initialisms = [...(goInitialismsBySurface.get(surface) ?? []), ...extraInitialisms]
       .filter((word) => !removed.includes(word))
       .concat(added);
-    return { initialisms, overrides: [...casing.overrides, ...extraOverrides] };
+    const goOverrides = goCasingOverridesBySurface.get(surface) ?? [];
+    return { initialisms, overrides: [...casing.overrides, ...goOverrides, ...extraOverrides] };
   }
 }
