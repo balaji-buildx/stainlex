@@ -89,6 +89,7 @@ export class PreviewParityRun {
       specPath,
       idempotencyHeader: readIdempotencyHeader(configText),
       writerCheck: null,
+      testToolchain: null,
       resultPath,
       collector,
     });

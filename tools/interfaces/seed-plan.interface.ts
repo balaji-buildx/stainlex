@@ -178,6 +178,11 @@ export interface IBaselineTestsEntry {
   readonly packageManifest?: IPackageManifest;
   /** devDependencies this baseline's own tests import, allowed beside the shared toolchain for it alone. */
   readonly testImports?: readonly string[];
+  /**
+   * Why the seed leaves this baseline out, with the decision that rules it, for a baseline whose pinned
+   * lockfile cannot be installed as pinned; absent for a baseline the seed installs.
+   */
+  readonly unseeded?: string;
 }
 
 /** `tools/seeds/typescript-baseline-tests.json`: what `tools/seed-baseline-tests.mjs` seeds. */

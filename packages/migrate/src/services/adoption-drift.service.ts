@@ -117,6 +117,8 @@ export class AdoptionDriftService {
             specPath: request.specPath,
             idempotencyHeader: request.idempotencyHeader,
             writerCheck: request.writerCheck,
+            // adopt does not install the baseline's TypeScript test toolchain yet (carry: 636+).
+            testToolchain: null,
           });
     const raisedSymbols = (surfaceChanges ?? []).map(({ path }) => path);
     this.raiseParityDifferences(request, parityDifferences, internalPaths, raisedSymbols);

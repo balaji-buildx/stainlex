@@ -280,6 +280,58 @@ function isEveryTestSkipped(
 }
 
 /**
+ * Check 3: compares the two recordings, unless the baseline suite sent nothing and its runner
+ * reported every test skipped.
+ *
+ * @param wireComparisonService - check 3's comparison.
+ * @param idempotencyHeader - the config's idempotency header, or `null`.
+ * @param recordings - the baseline SDK's run, then the new SDK's.
+ * @param isBaselineSkipped - whether the baseline's runner reported every test skipped.
+ * @returns check 3's outcome and differences: not run, with no difference, when the baseline sent
+ *   nothing and skipped every test.
+ */
+export function compareWireRecordings(
+  wireComparisonService: WireComparisonService,
+  idempotencyHeader: string | null,
+  recordings: readonly [IWireRecording, IWireRecording],
+  isBaselineSkipped: boolean,
+): Pick<IParityComparison, 'checks' | 'differences'> {
+  const [baseline, head] = recordings;
+  if (baseline.requests.length === 0 && isBaselineSkipped) {
+    return {
+      checks: [toNotRunOutcome(ParityCheckKind.wire, baselineSkippedReason)],
+      differences: [],
+    };
+  }
+  const differences = wireComparisonService.compare({
+    baseline: baseline.requests,
+    head: head.requests,
+    idempotencyHeader,
+  });
+  return { checks: [toCheckOutcome(ParityCheckKind.wire, differences)], differences };
+}
+
+/**
+ * Pairs the recorder's recordings with the two trees.
+ *
+ * @param recordings - what the recorder returned.
+ * @returns the baseline SDK's run, then the new SDK's.
+ * @throws WireRecordingUnavailableException when the recorder did not return one recording per tree.
+ */
+export function requireTreeRecordings(
+  recordings: readonly IWireRecording[],
+): [IWireRecording, IWireRecording] {
+  const [baseline, head] = recordings;
+  if (baseline === undefined || head === undefined) {
+    throw new WireRecordingUnavailableException(
+      'the wire recorder',
+      `it returned ${String(recordings.length)} recordings for 2 trees`,
+    );
+  }
+  return [baseline, head];
+}
+
+/**
  * Reads the two recordings into check 1's run differences and check 3's wire differences.
  *
  * @param wireComparisonService - check 3's comparison.
@@ -297,31 +349,19 @@ export function compareSuiteRecordings(
   suite: IParitySuite,
   recordings: readonly IWireRecording[],
 ): Omit<IParityComparison, 'checkedFiles'> {
-  const [baseline, head] = recordings;
-  if (baseline === undefined || head === undefined) {
-    throw new WireRecordingUnavailableException(
-      'the wire recorder',
-      `it returned ${String(recordings.length)} recordings for 2 trees`,
-    );
-  }
+  const [baseline, head] = requireTreeRecordings(recordings);
   assertSuiteStarted(suite, baseline);
   const failingOnBaseline = listFailingOnBoth(suite, baseline.outcomes, head.outcomes);
   const runDifferences = listRunDifferences(suite, head.outcomes, failingOnBaseline);
-  const isBaselineSilent =
-    baseline.requests.length === 0 && isEveryTestSkipped(suite.testRunner, baseline.outcomes);
-  const wireDifferences = isBaselineSilent
-    ? []
-    : wireComparisonService.compare({
-        baseline: baseline.requests,
-        head: head.requests,
-        idempotencyHeader,
-      });
-  const wireOutcome = isBaselineSilent
-    ? toNotRunOutcome(ParityCheckKind.wire, baselineSkippedReason)
-    : toCheckOutcome(ParityCheckKind.wire, wireDifferences);
+  const wire = compareWireRecordings(
+    wireComparisonService,
+    idempotencyHeader,
+    [baseline, head],
+    isEveryTestSkipped(suite.testRunner, baseline.outcomes),
+  );
   return {
-    checks: [toCheckOutcome(ParityCheckKind.compiledTests, runDifferences), wireOutcome],
-    differences: [...runDifferences, ...wireDifferences],
+    checks: [toCheckOutcome(ParityCheckKind.compiledTests, runDifferences), ...wire.checks],
+    differences: [...runDifferences, ...wire.differences],
     failingOnBaseline,
   };
 }

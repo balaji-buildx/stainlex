@@ -16,6 +16,7 @@ import {
   assertPinnedVersions,
   computeBaselineSeedKey,
   listLockedPackages,
+  listSeededBaselines,
   loadBaselineManifest,
   planBaselineTestInstall,
   resolveBaselineSource,
@@ -129,6 +130,21 @@ describe('the committed seed manifest', () => {
       undefined,
     ]);
     expect(manifest.toolchain.filter((name) => testImports.includes(name))).toEqual([]);
+  });
+});
+
+describe('listSeededBaselines', () => {
+  it('leaves out grid, whose pinned lockfile pnpm refuses (D107, controller ruling 2026-12-04), and keeps the rest in order', () => {
+    const manifest = loadBaselineManifest(repositoryRoot);
+
+    expect(listSeededBaselines(manifest).map((baseline) => baseline.fixture)).toEqual([
+      'anthropic-sdk-typescript-0.85.0',
+      'isaacus-typescript-3c85fd30',
+      'hypeman-ts-22f83f9d',
+    ]);
+    expect(
+      manifest.baselines.find(({ fixture }) => fixture === 'grid-js-sdk-f876a478')?.unseeded,
+    ).toContain('D107');
   });
 });
 

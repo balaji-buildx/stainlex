@@ -188,6 +188,43 @@ const goBaseline: Readonly<Record<string, string>> = {
   'client_test.go': goTest,
 };
 
+/** The runner's parts on the developer's Go. */
+const createGoParts = (): IParitySpecParts => {
+  const processRunner = new InheritingProcessRunner();
+  const toolchain = new InstalledWireToolchain(null);
+  return {
+    processRunner,
+    toolchain,
+    readers: [new GoSurfaceReader(toolchain, processRunner)],
+    suites: [offlineGoSuite],
+  };
+};
+
+/**
+ * A Python runner on the scripted runner, which needs no venv.
+ *
+ * @param processRunner - the scripted runner.
+ * @returns the service.
+ */
+const createPythonService = (processRunner: ScriptedPythonProcessRunner): ParityRunnerService =>
+  new ParityRunnerService(
+    createParityRunnerParts({
+      processRunner,
+      toolchain: new BareNameToolchain(),
+      readers: [new EmptyPythonSurfaceReader()],
+      suites: [
+        {
+          target: 'python',
+          testRunner: ParityTestRunner.pytest,
+          checkCommands: pythonBaselineCheckCommands,
+          wireCommands: pythonWireCommands,
+          baselineSuiteFiles: [],
+          environment: {},
+        },
+      ],
+    }),
+  );
+
 describe('ParityRunnerService (M7 task 631)', () => {
   let root: string;
 
@@ -213,42 +250,6 @@ describe('ParityRunnerService (M7 task 631)', () => {
     return directory;
   };
 
-  /** The runner's parts on the developer's Go. */
-  const createGoParts = (): IParitySpecParts => {
-    const processRunner = new InheritingProcessRunner();
-    const toolchain = new InstalledWireToolchain(null);
-    return {
-      processRunner,
-      toolchain,
-      readers: [new GoSurfaceReader(toolchain, processRunner)],
-      suites: [offlineGoSuite],
-    };
-  };
-
-  /**
-   * A Python runner on the scripted runner, which needs no venv.
-   *
-   * @param processRunner - the scripted runner.
-   * @returns the service.
-   */
-  const createPythonService = (processRunner: ScriptedPythonProcessRunner): ParityRunnerService =>
-    new ParityRunnerService(
-      createParityRunnerParts({
-        processRunner,
-        toolchain: new BareNameToolchain(),
-        readers: [new EmptyPythonSurfaceReader()],
-        suites: [
-          {
-            target: 'python',
-            testRunner: ParityTestRunner.pytest,
-            checkCommands: pythonBaselineCheckCommands,
-            wireCommands: pythonWireCommands,
-            environment: {},
-          },
-        ],
-      }),
-    );
-
   /**
    * A parity check request on two Python trees of one src-layout package.
    *
@@ -262,6 +263,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     specPath: 'scripted.yml',
     idempotencyHeader: null,
     writerCheck: null,
+    testToolchain: null,
   });
 
   /**
@@ -285,6 +287,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
     specPath: 'scripted.yml',
     idempotencyHeader: null,
     writerCheck: null,
+    testToolchain: null,
     resultPath: join(root, `${name}-result`, 'parity-result.json'),
     collector: new DiagnosticCollector(diagnosticCatalogue),
   });
@@ -406,6 +409,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         specPath: 'scripted.yml',
         idempotencyHeader: null,
         writerCheck: null,
+        testToolchain: null,
       };
 
       expect(await parityCheck.check(request)).toEqual([]);
@@ -433,6 +437,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         specPath: 'scripted.yml',
         idempotencyHeader: null,
         writerCheck: null,
+        testToolchain: null,
       }),
     ).rejects.toThrow(WireRecordingUnavailableException);
 
@@ -461,6 +466,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         specPath: 'scripted.yml',
         idempotencyHeader: null,
         writerCheck: null,
+        testToolchain: null,
       };
       const pythonRunner = new ScriptedPythonProcessRunner(null);
       const pythonRequest = createPythonRequest('xdist');
@@ -646,6 +652,7 @@ describe('ParityRunnerService (M7 task 631)', () => {
         specPath: 'scripted.yml',
         idempotencyHeader: null,
         writerCheck: null,
+        testToolchain: null,
       });
       const service = new ParityRunnerService(createParityRunnerParts(createGoParts()));
 

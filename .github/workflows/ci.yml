@@ -238,7 +238,16 @@ jobs:
           path: test/parity/.cache
           key: parity-sources-${{ hashFiles('test/parity/anthropic-0.85.0/reference.json', 'test/parity/cloudflare-typescript/reference.json') }}
       - run: pnpm parity:fetch
+      # The TypeScript suite route installs each baseline's test toolchain offline from the seeded store
+      # (D106); the action also fetches the pinned reference trees the TypeScript baselines come from.
+      - uses: ./.github/actions/setup-toolchains
+        id: toolchains
+        with:
+          baseline-tests: 'true'
       - run: pnpm test:parity
+        env:
+          pnpm_config_store_dir: ${{ steps.toolchains.outputs.baseline-store-dir }}
+          pnpm_config_cache_dir: ${{ steps.toolchains.outputs.baseline-cache-dir }}
 
   # ---------------------------------------------------------------------------
   # Runtime matrix - NOT gating (not in the `ci` job's `needs`).

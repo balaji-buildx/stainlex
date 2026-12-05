@@ -16,6 +16,9 @@ export const manifestFile: string;
 /** Reads the seed manifest. */
 export function loadBaselineManifest(repositoryRoot: string): IBaselineTestsManifest;
 
+/** Lists the baselines the seed installs: every one the manifest names, except one it marks `unseeded`. */
+export function listSeededBaselines(manifest: IBaselineTestsManifest): IBaselineTestsEntry[];
+
 /** The message a baseline seed or install fails with, naming the fetch and seed commands. */
 export function baselineMissHint(baseline: IBaselineTestsEntry, reason: string): string;
 

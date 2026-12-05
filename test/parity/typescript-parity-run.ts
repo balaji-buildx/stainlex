@@ -1,12 +1,24 @@
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
 
 import { ToolchainService } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
+import type { ICustomCodeOverlay } from './interfaces/i-custom-code-overlay.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { ITypescriptParityInput } from './interfaces/i-typescript-parity-input.js';
+import type { ITypescriptParityPaths } from './interfaces/i-typescript-parity-paths.js';
 import {
   childProcessService,
   commitBaselineRepository,
@@ -25,6 +37,10 @@ import {
   parseBuildReport,
   toTypeScriptOnlyConfig,
 } from './parity-workspace.js';
+import {
+  BaselineTestToolchain,
+  installBaselineToolchain,
+} from './typescript-baseline-toolchain.js';
 import { createTypescriptWriterCheck } from './typescript-writer-check.js';
 
 /** The built CLI, which builds each new SDK exactly as a user's `stainlex build` would. */
@@ -38,6 +54,44 @@ const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-typescript');
 
 /** What the refusal records as the build's route. */
 const buildRoute = 'stainlex build --format json --skip-tests, with the built CLI';
+
+/**
+ * The baseline directories whose files are laid over the new SDK as custom code, as `adopt` keeps
+ * custom code over generated code (P5): 633's carried ruling. `src/lib` is where Stainless tells
+ * users to put custom code (repo-and-release, "Guidance from [CC]"); that `src/helpers` and
+ * `src/_vendor` are hand-written rather than generated is the ruling's reading, UNCONFIRMED.
+ */
+export const customCodeDirectories: readonly string[] = ['src/lib', 'src/helpers', 'src/_vendor'];
+
+/**
+ * Lays the baseline's custom code over the new SDK, never over a file the new SDK already has.
+ *
+ * @param baselineDirectory - the baseline's tree.
+ * @param headDirectory - the new SDK, which gains the files.
+ * @returns what was laid and what was left out.
+ */
+export function overlayCustomCode(
+  baselineDirectory: string,
+  headDirectory: string,
+): ICustomCodeOverlay {
+  const files = customCodeDirectories
+    .filter((directory) => existsSync(join(baselineDirectory, directory)))
+    .flatMap((directory) =>
+      readdirSync(join(baselineDirectory, directory), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) =>
+          relative(baselineDirectory, join(entry.parentPath, entry.name)).replaceAll('\\', '/'),
+        ),
+    )
+    .sort();
+  const collidingFiles = files.filter((path) => existsSync(join(headDirectory, path)));
+  const laidFiles = files.filter((path) => !collidingFiles.includes(path));
+  for (const path of laidFiles) {
+    mkdirSync(dirname(join(headDirectory, path)), { recursive: true });
+    cpSync(join(baselineDirectory, path), join(headDirectory, path));
+  }
+  return { directories: customCodeDirectories, laidFiles, collidingFiles };
+}
 
 /** The parity runner, wired by the migrate module as the composition root wires it. */
 const parityRunnerService = createParityRunner(
@@ -57,6 +111,10 @@ const parityRunnerService = createParityRunner(
  * - The baseline is assembled from `baselineSources`, committed with a fixed identity and date, and
  *   given `baselineRef`, so the runner resolves and archives it as it would a real SDK repository.
  * - The input's `baselineNote` is written into `build-refusal.json` or `parity-result.json`.
+ * - Before the comparison, the baseline's custom code (`customCodeDirectories`) is laid over the new
+ *   SDK, as `adopt` keeps it (P5), and listed in `custom-code.json`. The baseline's own test
+ *   toolchain is installed offline from its pinned lockfile (D106): once for check 1's compile step,
+ *   whose packages it resolves first, and once per tree for the jest run (633's carried rulings).
  */
 export class TypescriptParityRun {
   /** The fixture's scratch directory. */
@@ -93,17 +151,50 @@ export class TypescriptParityRun {
       writeResultFile(join(this.resultsDirectory, 'build-refusal.json'), refusal);
       return { refusal, result: null, parityCodes: [] };
     }
+    const repositoryPath = this.writeBaselineRepository();
+    const headDirectory = join(this.projectDirectory, 'out');
+    const overlay = overlayCustomCode(repositoryPath, headDirectory);
+    writeResultFile(join(this.resultsDirectory, 'custom-code.json'), overlay);
+    const toolchainDirectory = mkdtempSync(join(tmpdir(), 'stainlex-parity-ts-check-'));
+    try {
+      installBaselineToolchain(this.input.fixtureId, toolchainDirectory);
+      return await this.compare(
+        { repositoryPath, headDirectory, specPath, configPath },
+        join(toolchainDirectory, 'node_modules'),
+      );
+    } finally {
+      rmSync(toolchainDirectory, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Runs the parity runner on the new SDK against the baseline, with the baseline's own test
+   * toolchain: installed once for check 1's compile step, and once per tree for its jest run.
+   *
+   * @param paths - the baseline repository, the new SDK, the spec and the config.
+   * @param baselineModules - the compile step's installed toolchain's `node_modules`.
+   * @returns how the run ended.
+   */
+  private async compare(
+    paths: ITypescriptParityPaths,
+    baselineModules: string,
+  ): Promise<IParityRunOutcome> {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const resultPath = join(this.resultsDirectory, 'parity-result.json');
     const result = await parityRunnerService.run({
       fixture: this.input.fixtureId,
       target: 'typescript',
-      repositoryPath: this.writeBaselineRepository(),
+      repositoryPath: paths.repositoryPath,
       baselineRef: this.input.baselineRef,
-      headDirectory: join(this.projectDirectory, 'out'),
-      specPath,
-      idempotencyHeader: readIdempotencyHeader(readFileSync(configPath, 'utf8')),
-      writerCheck: await createTypescriptWriterCheck(configPath, specPath),
+      headDirectory: paths.headDirectory,
+      specPath: paths.specPath,
+      idempotencyHeader: readIdempotencyHeader(readFileSync(paths.configPath, 'utf8')),
+      writerCheck: await createTypescriptWriterCheck(
+        paths.configPath,
+        paths.specPath,
+        baselineModules,
+      ),
+      testToolchain: new BaselineTestToolchain(this.input.fixtureId),
       resultPath,
       collector,
     });

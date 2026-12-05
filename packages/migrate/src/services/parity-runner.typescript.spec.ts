@@ -91,7 +91,7 @@ const writerCheck: IParityWriterCheck = {
 
 /** Why check 1 and check 3 do not run once a suite-less target's compile step passed. */
 const compiledOnlyReason =
-  "check 1's compile step passed, but stainlex has no suite that runs a typescript baseline's tests on the mock";
+  "check 1's compile step passed, but no test toolchain was given to run a typescript baseline's tests on the mock";
 
 describe('ParityRunnerService on TypeScript (task 633)', () => {
   let root = '';
@@ -156,6 +156,7 @@ describe('ParityRunnerService on TypeScript (task 633)', () => {
       specPath: 'scripted.yml',
       idempotencyHeader: null,
       writerCheck: check,
+      testToolchain: null,
       resultPath: join(root, `${name}-result`, 'parity-result.json'),
       collector,
     });

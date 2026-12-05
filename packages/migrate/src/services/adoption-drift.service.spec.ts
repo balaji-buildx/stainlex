@@ -380,6 +380,7 @@ describe('AdoptionDriftService', () => {
         specPath: 'openapi.yml',
         idempotencyHeader: null,
         writerCheck: null,
+        testToolchain: null,
       },
     ]);
     expect(parityCheck.baselineSurfaces).toEqual([surface[surfaceFile]]);

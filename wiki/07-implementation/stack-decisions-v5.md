@@ -105,3 +105,9 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
   - The wheelhouse key changes with its pin list, as before, so CI re-seeds it.
   - The parity-sources and reference caches are keyed by the `reference.json` files that gained the new pins, so
     they re-fetch.
+  - **Note, 2026-12-05 (M7, the TypeScript suite route).** CI now restores the TypeScript seed:
+    `setup-toolchains` with `baseline-tests: 'true'`, which the parity job uses, caches pnpm's store and metadata
+    cache in their own directories (`.cache/pnpm-baseline-tests/`, apart from the workspace store `setup-node`
+    caches) under `baseline-tests-<computeBaselineSeedKey>`, and runs `pnpm seed:baseline-tests` on a miss. The
+    key now covers the seeded baselines only: a manifest entry marked `unseeded` (grid, D107) is skipped by the seed
+    and the key, so a miss no longer fails on grid's refused lockfile.

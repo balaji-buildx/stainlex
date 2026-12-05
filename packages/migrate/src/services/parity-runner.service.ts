@@ -4,13 +4,7 @@ import { join } from 'node:path';
 
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { RevisionNotFoundException } from '@stainlex/repo';
-import {
-  describeSurfaceChange,
-  type IBaselineCheckRequest,
-  type IScratchFile,
-  type ISurfaceReader,
-  readBaselineTestFiles,
-} from '@stainlex/surface';
+import { describeSurfaceChange, readBaselineTestFiles } from '@stainlex/surface';
 
 import { parityCheckNumbers } from '../constants/adoption-drift.constant.js';
 import {
@@ -19,30 +13,22 @@ import {
 } from '../constants/parity-runner.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityTargetUnsupportedException } from '../exceptions/parity-target-unsupported.exception.js';
-import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
 import type { IParityComparison } from '../interfaces/i-parity-comparison.js';
 import type { IParityDifference } from '../interfaces/i-parity-difference.js';
 import type { IParityFixtureRequest } from '../interfaces/i-parity-fixture-request.js';
 import type { IParityResult } from '../interfaces/i-parity-result.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
-import type { IParitySuite } from '../interfaces/i-parity-suite.js';
-import type { IParityWriterCheck } from '../interfaces/i-parity-writer-check.js';
 import type { IParityCheck } from '../ports/parity-check.port.js';
 import {
   hasParity,
   joinComparisons,
   toCheckOutcome,
-  toCompiledOnlyComparison,
-  toCompileFailedComparison,
   toNotRunDifferences,
   toNotRunOutcome,
-  toUnpinnedHeadComparison,
   writeParityResult,
 } from './parity-comparison.js';
-import { compareSuiteRecordings } from './parity-suite-outcome.js';
-import { runInSuiteTree } from './parity-suite-tree.js';
-import { resolveTreeEnvironment, toCheckScopeResolver } from './parity-tree-environment.js';
+import { compareTestChecks } from './parity-test-checks.js';
 
 /** The three checks, in order. */
 const allChecks: readonly ParityCheckKind[] = [
@@ -250,7 +236,7 @@ export class ParityRunnerService implements IParityCheck {
       }));
     const files = await readBaselineTestFiles(request.baselineDirectory, reader.baselineTests);
     return joinComparisons([
-      await this.compareTests(request, reader, files),
+      await compareTestChecks(this.parts, request, reader, files),
       {
         checks: [toCheckOutcome(ParityCheckKind.surface, surfaceDifferences)],
         differences: surfaceDifferences,
@@ -258,173 +244,6 @@ export class ParityRunnerService implements IParityCheck {
         failingOnBaseline: [],
       },
     ]);
-  }
-
-  /**
-   * Checks 1 and 3: compiles the baseline's tests against the new SDK, then runs them on both SDKs.
-   *
-   * @param request - the target, both trees, the spec and the idempotency header.
-   * @param reader - the target's reader, whose layout says which files are tests.
-   * @param files - the baseline's test files.
-   * @returns the two checks' outcomes and differences, and the files checked.
-   */
-  private async compareTests(
-    request: IParityCheckRequest,
-    reader: ISurfaceReader,
-    files: readonly IScratchFile[],
-  ): Promise<IParityComparison> {
-    const checkedFiles = files.map(({ path }) => path);
-    const suite = this.parts.suites.find(({ target }) => target === request.target);
-    const { writerCheck } = request;
-    if (suite === undefined && writerCheck !== null && files.length > 0) {
-      return { ...(await this.compileOnly(request, reader, writerCheck)), checkedFiles };
-    }
-    if (suite === undefined || files.length === 0) {
-      const reason =
-        suite === undefined
-          ? `checks 1 and 3 cannot run the ${request.target} target's tests`
-          : "the baseline holds no tests under its target's test layout";
-      return {
-        ...this.toNotRunComparison([ParityCheckKind.compiledTests, ParityCheckKind.wire], reason),
-        checkedFiles,
-      };
-    }
-    const compileDifferences = await this.compileTests(request, reader, {
-      checkCommands: suite.checkCommands,
-      buildConfigFiles: null,
-      commandScope: toCheckScopeResolver(this.parts, suite),
-    });
-    if (compileDifferences.length > 0) {
-      return { ...toCompileFailedComparison(compileDifferences), checkedFiles };
-    }
-    return { ...(await this.runTests(request, reader, suite, files)), checkedFiles };
-  }
-
-  /**
-   * Check 1's compile step alone, for a target with no suite (TypeScript): the baseline's tests
-   * type-checked against the new SDK with its writer's lint step and check-only configs (M6).
-   *
-   * @param request - the target and both trees.
-   * @param reader - the target's reader.
-   * @param writerCheck - the new SDK's writer's lint step and check-only configs.
-   * @returns check 1 failed with its differences, or not run once its compile step passed; check 3
-   *   not run either way.
-   */
-  private async compileOnly(
-    request: IParityCheckRequest,
-    reader: ISurfaceReader,
-    writerCheck: IParityWriterCheck,
-  ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
-    const differences = await this.compileTests(request, reader, {
-      checkCommands: writerCheck.checkCommands,
-      buildConfigFiles: writerCheck.buildConfigFiles,
-    });
-    return differences.length > 0
-      ? toCompileFailedComparison(differences)
-      : toCompiledOnlyComparison(request.target);
-  }
-
-  /**
-   * Check 1's compile step: the baseline's tests type-checked against the new SDK (M6).
-   *
-   * @param request - the target and both trees.
-   * @param reader - the target's reader.
-   * @param plan - the target's compile commands (its suite's, or its writer's lint step), the
-   *   writer's check-only configs for a target with no suite (else `null`), and, for Python, what
-   *   points each tree's check at its own SDK and the venv's interpreter.
-   * @returns one difference per failing test, or per failed command naming none.
-   */
-  private async compileTests(
-    request: IParityCheckRequest,
-    reader: ISurfaceReader,
-    plan: Pick<IBaselineCheckRequest, 'checkCommands' | 'buildConfigFiles' | 'commandScope'>,
-  ): Promise<IParityDifference[]> {
-    const outcome = await this.parts.baselineCompileCheckService.checkDirectory(
-      {
-        target: request.target,
-        reader,
-        newOutputDirectory: request.headDirectory,
-        ...plan,
-      },
-      request.baselineDirectory,
-      this.parts.createCollector(),
-    );
-    return outcome.failures.map((failure) => ({
-      check: ParityCheckKind.compiledTests,
-      subject: failure.testFile ?? 'the baseline check',
-      detail:
-        failure.symbol === null
-          ? `it no longer compiles against the new SDK: ${failure.message}`
-          : `it no longer compiles against the new SDK (symbol ${failure.symbol}): ${failure.message}`,
-    }));
-  }
-
-  /**
-   * Check 1's run on the mock and check 3: the baseline's suite on the baseline SDK, then on the new
-   * SDK with the baseline's tests laid over it, both through the recording proxy.
-   *
-   * @param request - both trees, the spec and the idempotency header.
-   * @param reader - the target's reader, whose layout says which files are tests.
-   * @param suite - the target's suite commands.
-   * @param files - the baseline's test files.
-   * @returns the two checks' outcomes and differences.
-   * @throws WireRecordingUnavailableException when the baseline's suite does not reach its tests.
-   */
-  private async runTests(
-    request: IParityCheckRequest,
-    reader: ISurfaceReader,
-    suite: IParitySuite,
-    files: readonly IScratchFile[],
-  ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
-    return runInSuiteTree(request.headDirectory, reader.baselineTests, files, (tree) =>
-      this.runInTrees(request, suite, tree),
-    );
-  }
-
-  /**
-   * Pins each tree's SDK to its own run, records the suite in both and compares the recordings.
-   *
-   * @param request - the baseline tree, the spec and the idempotency header.
-   * @param suite - the target's suite commands.
-   * @param headTree - the scratch copy of the new SDK with the baseline's tests laid over it.
-   * @returns the two checks' outcomes and differences; when the new SDK's package cannot be pinned
-   *   to its run, that as check 1's finding and check 3 not run.
-   * @throws WireRecordingUnavailableException when the baseline's SDK cannot be pinned to its run,
-   *   or its suite does not reach its tests.
-   */
-  private async runInTrees(
-    request: IParityCheckRequest,
-    suite: IParitySuite,
-    headTree: string,
-  ): Promise<Omit<IParityComparison, 'checkedFiles'>> {
-    const [baselineEnvironment, headEnvironment] = await Promise.all([
-      resolveTreeEnvironment(this.parts, suite, request.baselineDirectory),
-      resolveTreeEnvironment(this.parts, suite, headTree),
-    ]);
-    if (baselineEnvironment.failure !== null) {
-      throw new WireRecordingUnavailableException(
-        'python on the baseline SDK',
-        `${baselineEnvironment.failure}: ${baselineEnvironment.evidence}`,
-      );
-    }
-    if (headEnvironment.failure !== null) {
-      return toUnpinnedHeadComparison(headEnvironment.failure);
-    }
-    const recordings = await this.parts.wireRecordingService.record({
-      specPath: request.specPath,
-      trees: [
-        { directory: request.baselineDirectory, environment: baselineEnvironment.environment },
-        { directory: headTree, environment: headEnvironment.environment },
-      ],
-      commands: suite.wireCommands,
-      environment: suite.environment,
-    });
-    return compareSuiteRecordings(
-      this.parts.wireComparisonService,
-      request.idempotencyHeader,
-      suite,
-      recordings,
-    );
   }
 
   /**
