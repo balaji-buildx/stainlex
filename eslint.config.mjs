@@ -346,6 +346,10 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-wrapper-object-types': 'off',
+      // The client's override hooks (`prepareOptions`, `prepareRequest`, `validateHeaders`) do nothing
+      // until a subclass overrides them, and their parameter names are part of the published
+      // declarations (AN 0.85.0 `client.ts:453,558,566`), so an unused parameter keeps its name.
+      '@typescript-eslint/no-unused-vars': ['error', { args: 'none', varsIgnorePattern: '^_' }],
     },
   },
 

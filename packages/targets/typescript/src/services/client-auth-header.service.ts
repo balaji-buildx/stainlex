@@ -53,7 +53,7 @@ const validateHeadersMember = [
   '/**',
   ' * Checks the merged headers of a request before it is sent. No credential is required yet.',
   ' */',
-  'protected validateHeaders(_headers: NullableHeaders): void {',
+  'protected validateHeaders({ values, nulls }: NullableHeaders): void {',
   '// Nothing is checked until credentials are required (F11).',
   '}',
 ].join('\n');
