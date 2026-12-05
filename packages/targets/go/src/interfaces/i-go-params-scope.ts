@@ -13,4 +13,9 @@ export interface IGoParamsScope {
   inlineEnumOwner: string | null;
   /** Whether the struct declares its inline enums itself, after its methods. */
   isDeclaringInlineEnums: boolean;
+  /**
+   * Whether the struct is an inline object's (`ParamInlineObjectService`), whose enum fields are a
+   * `string` with a field validator in `init()` (H:instance.go:1632, 1644-1648@8dd4897).
+   */
+  isInlineObject: boolean;
 }

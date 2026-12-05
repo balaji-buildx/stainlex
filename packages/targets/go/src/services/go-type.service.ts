@@ -469,8 +469,14 @@ export class GoTypeService {
     return valueType === null ? null : `map[string]${valueType}`;
   }
 
-  /** A map's value type: an object's `additionalProperties` when it has nothing else, else `null`. */
-  private findMapValues(type: TypeReference): TypeReference | null {
+  /**
+   * Finds a map's value type: an object's `additionalProperties` when it has nothing else (public
+   * since task 639, for `ParamInlineObjectService`'s map of inline objects).
+   *
+   * @param type - a field's type.
+   * @returns the value type, or `null` when the type is no map.
+   */
+  findMapValues(type: TypeReference): TypeReference | null {
     const isMap =
       type.kind === TypeReferenceKind.object &&
       type.properties.length === 0 &&

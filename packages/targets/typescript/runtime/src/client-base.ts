@@ -389,7 +389,7 @@ export class BaseStainlexClient {
   /**
    * Checks the merged headers of a request before it is sent. No credential is required yet.
    */
-  protected validateHeaders(_headers: NullableHeaders): void {
+  protected validateHeaders({ values, nulls }: NullableHeaders): void {
     // Every credential is optional at send time until authentication is checked here (F11).
   }
 
@@ -604,7 +604,7 @@ export class BaseStainlexClient {
   /**
    * Runs before each attempt is built, and may change its options. It does nothing unless overridden.
    */
-  protected prepareOptions(_options: FinalRequestOptions): Promise<void> {
+  protected prepareOptions(options: FinalRequestOptions): Promise<void> {
     return Promise.resolve();
   }
 
@@ -613,8 +613,8 @@ export class BaseStainlexClient {
    * depends on the method or URL. It does nothing unless overridden.
    */
   protected prepareRequest(
-    _request: RequestInit,
-    _target: { url: string; options: FinalRequestOptions },
+    request: RequestInit,
+    { url, options }: { url: string; options: FinalRequestOptions },
   ): Promise<void> {
     return Promise.resolve();
   }
@@ -873,9 +873,10 @@ export class BaseStainlexClient {
    * They are merged here, not in `fetchWithTimeout`, so `prepareRequest` sees them.
    */
   async buildRequest(
-    options: FinalRequestOptions,
+    inputOptions: FinalRequestOptions,
     { retryCount = 0 }: { retryCount?: number } = {},
   ): Promise<{ req: FinalizedRequestInit; url: string; timeout: number }> {
+    const options = inputOptions;
     const url = this.buildURL(
       options.path,
       // @stainlex-slot authQuery

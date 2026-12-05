@@ -1,0 +1,18 @@
+# Synthetic regeneration 6 of 10 (task 641): a new component schema, referenced from the anchor response.
+summary: add a referenced schema
+edits:
+  - target: specRoot
+    merge:
+      components:
+        schemas:
+          AdoptionDetail:
+            type: object
+            properties:
+              label:
+                type: string
+                description: The adoption detail's label.
+  - target: anchorResponseSchema
+    merge:
+      properties:
+        adoption_detail:
+          $ref: "#/components/schemas/AdoptionDetail"

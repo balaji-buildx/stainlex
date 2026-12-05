@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { BaseStainlexClient } from './client-base';
@@ -33,4 +37,40 @@ describe('BaseStainlexClient, the published request-option shape', () => {
 
     expect(client.buildWithRecord({ limit: 2 })).toBe('https://api.example.invalid/items?limit=2');
   });
+});
+
+/**
+ * Reads the parameter names a method of the client base template declares, as the published
+ * declarations show them: a destructured parameter reads as its binding pattern.
+ *
+ * @param methodName - the method.
+ * @returns each parameter's name or binding pattern, in order.
+ */
+function readParameterNames(methodName: string): string[] {
+  const path = fileURLToPath(new URL('./client-base.ts', import.meta.url));
+  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  const names: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isMethodDeclaration(node) && node.name.getText(source) === methodName) {
+      names.push(...node.parameters.map((parameter) => parameter.name.getText(source)));
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
+}
+
+describe('BaseStainlexClient, the published hook parameter names', () => {
+  it.each([
+    ['buildRequest', ['inputOptions', '{ retryCount = 0 }']],
+    ['prepareOptions', ['options']],
+    ['prepareRequest', ['request', '{ url, options }']],
+    ['validateHeaders', ['{ values, nulls }']],
+  ])(
+    'hypeman-ts-22f83f9d H4: %s names its parameters as AN 0.85.0 and hypeman do',
+    (methodName, expected) => {
+      expect(readParameterNames(methodName)).toEqual(expected);
+    },
+  );
 });

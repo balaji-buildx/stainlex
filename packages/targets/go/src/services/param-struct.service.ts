@@ -3,12 +3,12 @@ import {
   type IModelDefinition,
   type IPropertyModel,
   ParameterLocation,
-  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { orderGoFields } from '../constants/go-field-order.constant.js';
+import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listParamsFields, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
@@ -16,21 +16,19 @@ import {
   promotedMethodNames,
   toParamsMethodLines,
 } from '../constants/go-params-methods.constant.js';
-import {
-  isBarePrimitive,
-  toMethodScope,
-  toParamFormScope,
-} from '../constants/go-params-scope.constant.js';
+import { toMethodScope, toParamFormScope } from '../constants/go-params-scope.constant.js';
 import {
   constantPrefix,
   listEncodingImports,
   optPrefix,
+  orderParamsFields,
   toConstantValue,
-  toFieldRun,
+  toDocumentedEnumType,
+  toParamsFieldTag,
   toRequiredFieldsLine,
 } from '../constants/go-params-struct.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
-import { goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoParamStructParts } from '../interfaces/i-go-param-struct-parts.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
@@ -44,7 +42,7 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
  * declared object model's params form, `<Model>Param`. Their field types are `ParamTypeService`'s.
  *
  * @remarks
- * - **The struct** is its fields in `orderParamsFields` order, then the embedded `paramObj`
+ * - **The struct** is its fields in `orderParamsFields` order (`go-params-struct.constant.ts`), then the embedded `paramObj`
  *   (H:volume.go:151-161@8dd4897), then its encoding's methods, then the inline enums it names, in
  *   field order (H:instancesnapshot.go:90-136@8dd4897).
  * - **The tags.** A JSON or multipart field is `json:"x"`; a query field is `query:"x"`, then
@@ -93,6 +91,7 @@ export class ParamStructService {
       ...toMethodScope(method, typeName),
       typeName,
       docLines: [],
+      isBesideRawBody: findRawBody(method, GoSurface.v2) !== null,
       fields: fields.map(({ wireName, name, type, isRequired, description, location }) => ({
         wireName,
         name,
@@ -116,6 +115,7 @@ export class ParamStructService {
       {
         ...toParamFormScope(definition),
         typeName: this.parts.goTypeService.toParamFormName(definition.name),
+        isBesideRawBody: false,
       },
       definition.description,
       definition.properties,
@@ -163,8 +163,12 @@ export class ParamStructService {
    * @returns the declarations.
    */
   renderParamsStruct(struct: IGoParamsStruct, context: IGoTypeContext): string {
-    const fields = this.orderParamsFields(struct, context);
-    const methods = this.renderMethods(struct.typeName, struct.encoding, context);
+    const fields = orderParamsFields(struct.fields, (field) =>
+      this.requireFieldType(field, struct, context),
+    );
+    const methods = this.renderMethods(struct, context);
+    const validatorLines =
+      this.parts.paramTypeService.paramInlineObjectService.toFieldValidatorLines(struct);
     return [
       [
         ...struct.docLines,
@@ -175,6 +179,7 @@ export class ParamStructService {
         '\tparamObj',
         '}',
         ...(methods.length === 0 ? [] : ['', ...methods]),
+        ...(validatorLines.length === 0 ? [] : ['', ...validatorLines]),
       ].join('\n'),
       ...this.listInlineEnumFields(fields, struct, context).map((field) =>
         field.type.kind === TypeReferenceKind.enum
@@ -208,18 +213,19 @@ export class ParamStructService {
     const members = [
       ...struct.fields.map(({ name }) => this.parts.responseTypeService.toFieldName(name, context)),
       ...encodingMethodNames[struct.encoding],
+      ...(struct.isBesideRawBody ? encodingMethodNames[GoParamsEncoding.multipart] : []),
       ...promotedMethodNames,
     ];
     return [
       { scope: goRootPackageScope, name: typeName, source },
       ...members.map((name) => ({ scope: `type ${typeName}`, name, source })),
       ...this.listInlineEnumFields(struct.fields, struct, context).flatMap((field) => {
-        if (field.type.kind === TypeReferenceKind.object) {
+        if (field.type.kind !== TypeReferenceKind.enum) {
           const nested = this.buildInlineStruct(field, struct, context);
           return this.listParamsStructNames(nested, context, `${source} field ${field.wireName}`);
         }
         const enumName = this.parts.paramTypeService.toParamsFieldType(field, struct, context);
-        return enumName === null || field.type.kind !== TypeReferenceKind.enum
+        return enumName === null
           ? []
           : this.parts.responseStructService.listEnumNames(
               enumName,
@@ -244,8 +250,11 @@ export class ParamStructService {
     const goTypes = struct.fields.map((field) => this.requireFieldType(field, struct, context));
     return [
       ...listEncodingImports(struct.encoding, modulePath),
+      ...(struct.isBesideRawBody
+        ? listEncodingImports(GoParamsEncoding.multipart, modulePath)
+        : []),
       ...this.listInlineEnumFields(struct.fields, struct, context)
-        .filter(({ type }) => type.kind === TypeReferenceKind.object)
+        .filter(({ type }) => type.kind !== TypeReferenceKind.enum)
         .flatMap((field) =>
           this.listImports(this.buildInlineStruct(field, struct, context), context, modulePath),
         ),
@@ -260,71 +269,56 @@ export class ParamStructService {
   }
 
   /**
-   * Orders a params struct's fields in six runs, each in `orderGoFields` order: the required
-   * `param.Opt` fields, the other required fields, the optional `param.Opt` fields, the other
-   * optional fields, the constants, then the header fields.
-   *
-   * @remarks
-   * - Required `param.Opt` first: in all 10 of A's params structs whose required fields mix a
-   *   `param.Opt` with other kinds, it leads (`DocumentTitle` before `CitedText`,
-   *   A:betamessage.go:606-610@80df704).
-   * - Optional `param.Opt` first: in all 11 H params structs that mix it with other optional
-   *   fields (`HealthCheckParam`, H:instance.go:449-466@8dd4897; task 448 review, I1).
-   * - Constants last: in all 123 of A's params structs with a constant field, the constants follow
-   *   every other field, in wire order (`PlainTextSourceParam`, A:message.go:4120-4126@80df704).
-   * - Headers last: in all 26 of A's params structs with a header field, it follows every other
-   *   field (`BetaFileListParams`, A:betafile.go:205-219@80df704); none has a constant too, and a
-   *   header beside a constant is refused.
-   * - A required run mixing primitives with models keeps wire order, UNCONFIRMED: H's one such
-   *   struct, `SetSnapshotScheduleRequestParam`, is in both wire and kind order
-   *   (H:instance.go:1116-1121@8dd4897).
+   * The fields whose inline enums and inline objects' structs the struct declares after its methods,
+   * in field order; an inline object's validated enum field (`string`) declares none.
    */
-  private orderParamsFields(struct: IGoParamsStruct, context: IGoTypeContext): IGoParamsField[] {
-    const runs = new Map(
-      struct.fields.map((field) => [
-        field,
-        toFieldRun(field, this.requireFieldType(field, struct, context)),
-      ]),
-    );
-    const ordered = orderGoFields(struct.fields);
-    return goParamsFieldRunOrder.flatMap((run) =>
-      ordered.filter((field) => runs.get(field) === run),
-    );
-  }
-
-  /** The fields whose inline enums the struct declares after its methods, in field order. */
   private listInlineEnumFields(
     fields: readonly IGoParamsField[],
     struct: IGoParamsStruct,
     context: IGoTypeContext,
   ): IGoParamsField[] {
+    const { paramTypeService } = this.parts;
     return struct.isDeclaringInlineEnums
-      ? fields.filter(
-          (field) =>
-            (field.type.kind === TypeReferenceKind.enum ||
-              field.type.kind === TypeReferenceKind.object) &&
-            this.parts.paramTypeService.toParamsFieldType(field, struct, context) !== null &&
-            !(
-              field.type.kind === TypeReferenceKind.object &&
-              field.type.additionalProperties !== null
-            ),
+      ? fields.filter((field) =>
+          field.type.kind === TypeReferenceKind.enum
+            ? !struct.isInlineObject &&
+              paramTypeService.toParamsFieldType(field, struct, context) !== null
+            : paramTypeService.paramInlineObjectService.findInlineObject(field, struct, context) !==
+              null,
         )
       : [];
   }
 
   /**
-   * The struct of an inline object field (`ParamTypeService` named and admitted it): its fields are
-   * the object's request properties, its scope the field's struct's with itself as the owner.
+   * The struct of an inline object field (`ParamInlineObjectService` named and admitted it): its
+   * fields are the object's request properties, its scope the field's struct's with itself as the
+   * owner. A list item's or map value's struct does not take the field's description, which stays
+   * on the field (`MessageBatchNewParamsRequest`, A:messagebatch.go:491-493, 505-506@80df704;
+   * `InstanceNewParamsCredential`, H:instance.go:1440-1444, 1485-1486@8dd4897).
    */
   private buildInlineStruct(
     field: IGoParamsField,
     struct: IGoParamsStruct,
     context: IGoTypeContext,
   ): IGoParamsStruct {
-    const typeName = this.requireFieldType(field, struct, context);
-    const properties = field.type.kind === TypeReferenceKind.object ? field.type.properties : [];
-    const target = { ...struct, typeName, inlineEnumOwner: typeName };
-    return this.buildStruct(target, field.description, properties, context);
+    const inlineObject = this.parts.paramTypeService.paramInlineObjectService.findInlineObject(
+      field,
+      struct,
+      context,
+    );
+    if (inlineObject === null) {
+      throw new UnwritableSdkModelException(goTarget, `field ${field.wireName}`, 'its type');
+    }
+    const { name } = inlineObject;
+    const target = {
+      ...struct,
+      typeName: name,
+      inlineEnumOwner: name,
+      isInlineObject: true,
+      isBesideRawBody: false,
+    };
+    const description = inlineObject.typePrefix === '' ? field.description : null;
+    return this.buildStruct(target, description, inlineObject.type.properties, context);
   }
 
   /** A params field: its name, its type, its tags and its doc. */
@@ -335,7 +329,7 @@ export class ParamStructService {
   ): IGoStructField {
     const goType = this.requireFieldType(field, struct, context);
     const enumValues = this.parts.responseStructService.listEnumValues(
-      this.toDocumentedEnumType(field.type),
+      toDocumentedEnumType(field.type),
       context,
     );
     const isConstant = goType.startsWith(constantPrefix);
@@ -352,48 +346,23 @@ export class ParamStructService {
       cells: [
         this.parts.responseTypeService.toFieldName(field.name, context),
         goType,
-        this.toTag(field, goType, struct.encoding),
+        toParamsFieldTag(
+          field,
+          goType,
+          struct.encoding,
+          this.parts.goTypeService.toFormatTag(field.type),
+        ),
       ],
     };
   }
 
   /**
-   * The type whose values a field's doc lists: a list's inline enum items, whose `[]string` names
-   * no enum (`AllowedCallers`, A:message.go:1039-1040@80df704), else the field's own type.
+   * A params struct's methods, by its encoding: `URLQuery` documented, as gofmt wraps it, after
+   * `MarshalMultipart` when the method also takes a raw body (H:volume.go:197-222@8dd4897).
    */
-  private toDocumentedEnumType(type: TypeReference): TypeReference {
-    return type.kind === TypeReferenceKind.array && type.items.kind === TypeReferenceKind.enum
-      ? type.items
-      : type;
-  }
-
-  /** A field's tags, by its location, encoding and Go type. */
-  private toTag(field: IGoParamsField, goType: string, encoding: GoParamsEncoding): string {
-    const { wireName } = field;
-    if (field.location === ParameterLocation.header) {
-      return `\`header:"${wireName},omitzero" json:"-"\``;
-    }
-    if (field.location === ParameterLocation.path) {
-      return `\`path:"${wireName}" api:"required" json:"-"\``;
-    }
-    if (goType.startsWith(constantPrefix)) {
-      return `\`json:"${wireName}" default:${JSON.stringify(toConstantValue(field))}\``;
-    }
-    const omitzero = isBarePrimitive(goType) ? '' : ',omitzero';
-    const api = field.isRequired ? ' api:"required"' : '';
-    if (encoding === GoParamsEncoding.query) {
-      return `\`query:"${wireName}${omitzero}"${api} json:"-"\``;
-    }
-    const format = this.parts.goTypeService.toFormatTag(field.type);
-    return `\`json:"${wireName}${omitzero}"${api}${format}\``;
-  }
-
-  /** A params struct's methods, by its encoding: `URLQuery` documented, as gofmt wraps it. */
-  private renderMethods(
-    typeName: string,
-    encoding: GoParamsEncoding,
-    context: IGoTypeContext,
-  ): string[] {
+  private renderMethods(struct: IGoParamsStruct, context: IGoTypeContext): string[] {
+    const { typeName, encoding } = struct;
+    const { querySettings } = context.model;
     const comment =
       encoding === GoParamsEncoding.query
         ? this.parts.goSourceService.wrapComment(
@@ -401,7 +370,14 @@ export class ParamStructService {
             '',
           )
         : [];
-    return [...comment, ...toParamsMethodLines(typeName, encoding, context.model.querySettings)];
+    const multipartLines = struct.isBesideRawBody
+      ? [...toParamsMethodLines(typeName, GoParamsEncoding.multipart, querySettings), '']
+      : [];
+    return [
+      ...multipartLines,
+      ...comment,
+      ...toParamsMethodLines(typeName, encoding, querySettings),
+    ];
   }
 
   /**

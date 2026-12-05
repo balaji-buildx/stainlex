@@ -1,0 +1,6 @@
+# Synthetic regeneration 10 of 10 (task 641): the anchor operation is deprecated.
+summary: deprecate an operation
+edits:
+  - target: anchorOperation
+    merge:
+      deprecated: true

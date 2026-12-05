@@ -1,0 +1,8 @@
+# Synthetic regeneration 9 of 10 (task 641): the anchor property's description changes. The custom-code
+# overlay edits the generated line this description is written on, so this patch is the one that conflicts.
+summary: change a property description
+edits:
+  - target: anchorProperty
+    append:
+      key: description
+      text: Revised by the adoption probe.

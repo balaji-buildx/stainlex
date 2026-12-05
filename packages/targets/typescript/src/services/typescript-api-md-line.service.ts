@@ -43,7 +43,7 @@ export class TypeScriptApiMdLineService {
     const name = this.typeScriptNamingService.toCamelCase(method.name, casing);
     const positional = method.parameters
       .filter(isPositionalArgument)
-      .map((parameter) => this.typeScriptNamingService.toCamelCase(parameter.name, casing));
+      .map((parameter) => this.typeScriptNamingService.toParameterName(parameter.name, casing));
     const args = [...positional, ...(method.paramsTypeName === null ? [] : ['{ ...params }'])];
     const returnType = this.resolveReturnType(method, model);
     const arrow = returnType === null ? '' : ` -> ${returnType}`;

@@ -9,6 +9,11 @@
  *   (`test/fixtures/config/real/kernel-hypeman/stainless.yml:195`) gives `DeviceService.Get`
  *   (H:device.go:50@8dd4897); L names it `Get` too (L:card.go:64@008aeaf).
  *
+ * - Since task 639 each renames the leading word of a longer name too: `create_from_archive` is
+ *   `NewFromArchive` (H:volume.go:76@8dd4897), `retrieve_signals` `GetSignals`
+ *   (L:account.go:98@008aeaf), `retrieve_metadata` `GetMetadata` (A:betafile.go:106@80df704); no pin
+ *   writes a `Create…` or `Retrieve…` method.
+ *
  * Every other name is PascalCased as written; whether Stainless renames `update` or any other name
  * is UNCONFIRMED.
  */

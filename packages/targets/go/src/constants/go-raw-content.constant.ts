@@ -90,11 +90,12 @@ export const toRawResponseResult = (method: IMethodModel): IGoMethodResult => {
  * spec body is `application/gzip`, hypeman-ebac6953-openapi.yml:3656-3662).
  *
  * @remarks
- * - Written for a binary or a `text/*` body that is required, on a method whose only other
- *   arguments are its path arguments. H's one instance also takes query params; a raw body beside
- *   params fields is refused, since H's params then declare a `MarshalMultipart` the body option
- *   overrides, which no rule here reproduces. The form without params is H's, less the params:
- *   UNCONFIRMED.
+ * - Written for a binary or a `text/*` body that is required, on a method whose other parameters
+ *   are path or query parameters. Beside query fields it is H's one instance: the params argument
+ *   is `params`, and the query struct declares a `MarshalMultipart` (which the body option
+ *   overrides) before its `URLQuery` (H:volume.go:76-82, 185-222@8dd4897; task 639). The form
+ *   without query fields is H's, less the params: UNCONFIRMED. Beside header or body fields no pin
+ *   shows one, so it is refused.
  * - A text body is an `io.Reader` too, UNCONFIRMED: no pin takes one, and `WithRequestBody` takes
  *   only a reader or bytes.
  * - v1 has no pin (L's `UploadEvidence`, L:dispute.go:187@008aeaf, is hand-written), so v1 refuses
@@ -111,8 +112,13 @@ export const findRawBody = (method: IMethodModel, surface: GoSurface): IParamete
   const body = method.parameters.find(
     ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
   );
-  const hasOnlyPathArguments = method.parameters.length === listPathArguments(method).length + 1;
-  return body?.isRequired === true && hasOnlyPathArguments ? body : null;
+  const hasOnlyPathOrQueryParameters = method.parameters.every(
+    (parameter) =>
+      parameter === body ||
+      parameter.location === ParameterLocation.query ||
+      listPathArguments(method).includes(parameter),
+  );
+  return body?.isRequired === true && hasOnlyPathOrQueryParameters ? body : null;
 };
 
 /**

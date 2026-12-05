@@ -1,0 +1,9 @@
+# Synthetic regeneration 4 of 10 (task 641): a field in the anchor response.
+summary: add a response field
+edits:
+  - target: anchorResponseSchema
+    merge:
+      properties:
+        adoption_echo:
+          type: string
+          description: What the adoption probe echoes back.
