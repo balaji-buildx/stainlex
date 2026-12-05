@@ -105,4 +105,27 @@ export enum ClientBaseSlot {
   browserGuard = 'browserGuard',
   /** Block: `static <Client> = this` and the error classes. */
   statics = 'statics',
+  /**
+   * Block: the import of `PagePromise` and `AbstractPage`, kept as written in an SDK with a
+   * pagination scheme and empty in one with none, which uses neither (H-M7 11).
+   */
+  paginationImport = 'paginationImport',
+  /**
+   * Block: `getAPIList` and `requestAPIList`, kept as written in an SDK with a pagination scheme and
+   * empty in one with none: H and I have neither, and AN, G, B, C and F, which page, have both
+   * (H-M7 11).
+   */
+  listMethods = 'listMethods',
+  /**
+   * Block: the class's doc comment. Kept as written for `Base<Client>` under `enable_treeshaking`;
+   * without it the class is the client class itself, so it carries the client's description (H-M7 13).
+   */
+  clientClassDoc = 'clientClassDoc',
+  /**
+   * Block: the client class's own members, its resources and its own methods, at the end of the class.
+   * Empty under `enable_treeshaking`, where `<Client> extends Base<Client>` holds them; without it no
+   * `Base<Client>` is written and the class is the client class (H, I, G, K, C, F and OA `cf810ed5`,
+   * H-M7 13).
+   */
+  clientMembers = 'clientMembers',
 }

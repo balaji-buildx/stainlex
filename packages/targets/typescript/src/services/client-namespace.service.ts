@@ -46,9 +46,12 @@ export class ClientNamespaceService {
    */
   renderClientNamespace(model: ISdkModel, source: IClientNamespaceSource): string {
     const { className } = model.client;
+    const mergedNames = this.listMergedClassNames(model);
     const assignments = source.resourceIndexFile.imports
       .flatMap(({ namedBindings }) =>
-        namedBindings.filter((name) => !name.startsWith(typeBindingPrefix)),
+        namedBindings.filter(
+          (name) => !name.startsWith(typeBindingPrefix) && !mergedNames.includes(name),
+        ),
       )
       .map((name) => `${className}.${name} = API.${name};`);
     const namespace = this.sourceFileRendererService
@@ -96,6 +99,22 @@ export class ClientNamespaceService {
       ],
       initializer: null,
     };
+  }
+
+  /**
+   * Names the top-level resource classes a model of the same name merges with: a model declared in a
+   * top-level resource and named like it (the shared model keeps that name, H-M7 7). The class is not
+   * assigned to the client, as H writes `Resources` (no `Hypeman.Resources = Resources;`); the namespace
+   * still names the merged symbol, class, interface and namespace together, as H's
+   * `type Resources as Resources` does (`src/client.ts:909`).
+   *
+   * @param model - the SDK model.
+   * @returns the merged names.
+   */
+  private listMergedClassNames(model: ISdkModel): string[] {
+    return model.models
+      .filter(({ resourcePath }) => resourcePath.length === 1)
+      .map(({ name }) => name);
   }
 
   /**

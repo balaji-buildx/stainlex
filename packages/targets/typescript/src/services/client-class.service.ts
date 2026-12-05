@@ -8,7 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
-import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
+import { toClientBaseClassName } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IBrowserGuardTexts } from '../interfaces/i-browser-guard-texts.js';
@@ -43,9 +43,11 @@ const browserNoOptInTexts: IBrowserGuardTexts = {
 const millisecondsPerSecond = 1000;
 
 /**
- * Builds the client class of `src/client.ts`, `<Client> extends Base<Client>`, which holds the
- * resources and the client's own methods, and fills the client base template's slots for the
- * constructor, the options' fields, the defaults, the idempotency header and the statics (D71).
+ * Builds the client class of `src/client.ts`, `<Client> extends Base<Client>` under
+ * `enable_treeshaking`, which holds the resources and the client's own methods, and fills the client
+ * base template's slots for the constructor, the options' fields, the defaults, the idempotency
+ * header and the statics (D71). Without tree shaking no `Base<Client>` is written: the client base
+ * is the client class itself, and its resources and methods fill its `clientMembers` slot (H-M7 13).
  *
  * @remarks
  * Every default is baked in from the SDK model, never hard-coded here: the first environment, the
@@ -115,11 +117,40 @@ export class ClientClassService implements IClientBaseSlotWriter {
         slot: ClientBaseSlot.statics,
         code: client.isTreeShakable ? '' : this.renderStatics(client),
       },
+      {
+        slot: ClientBaseSlot.clientClassDoc,
+        code: client.isTreeShakable
+          ? null
+          : this.parts.sourceFileRendererService
+              .renderDocComment(this.buildClassDocComment(client))
+              .trimEnd(),
+      },
+      {
+        slot: ClientBaseSlot.clientMembers,
+        code: client.isTreeShakable ? '' : this.renderClientMembers(model),
+      },
     ];
   }
 
   /**
-   * Declares the client class, which extends the filled client base.
+   * Writes the client class's own members into the client base, which without `enable_treeshaking`
+   * is the client class itself (H, I, G, K, C, F and OA `cf810ed5`, H-M7 13): one property per
+   * written top-level resource, then the client's own written methods, each member its own paragraph.
+   *
+   * @param model - the SDK model.
+   * @returns the members, or `''` when the client has none.
+   */
+  private renderClientMembers(model: ISdkModel): string {
+    return this.buildClientMembers(model)
+      .map(
+        ({ docComment, code }) =>
+          `${this.parts.sourceFileRendererService.renderDocComment(docComment)}${code}`,
+      )
+      .join('\n\n');
+  }
+
+  /**
+   * Declares the client class, which extends the filled client base under `enable_treeshaking`.
    *
    * @param model - the SDK model.
    * @returns the exported class declaration: with `enable_treeshaking` the statics first, which then
@@ -133,20 +164,30 @@ export class ClientClassService implements IClientBaseSlotWriter {
       name: client.className,
       isExported: true,
       docComment: this.buildClassDocComment(client),
-      heritage: `${clientBaseClassPrefix}${client.className}`,
+      heritage: toClientBaseClassName(client),
       members: [
         ...(client.isTreeShakable ? [{ docComment: null, code: this.renderStatics(client) }] : []),
-        ...this.parts.resourceLayoutService
-          .listWrittenResources(model)
-          .filter(({ names }) => names.length === 1)
-          .map(({ className, propertyPath }) => ({
-            docComment: null,
-            code: `${propertyPath.join('.')}: API.${className} = new API.${className}(this);`,
-          })),
-        ...this.buildClientMethodMembers(model),
+        ...this.buildClientMembers(model),
       ],
       initializer: null,
     };
+  }
+
+  /**
+   * Lists the client class's own members: one property per written top-level resource, then the
+   * client's own written methods.
+   */
+  private buildClientMembers(model: ISdkModel): ITypeScriptMember[] {
+    return [
+      ...this.parts.resourceLayoutService
+        .listWrittenResources(model)
+        .filter(({ names }) => names.length === 1)
+        .map(({ className, propertyPath }) => ({
+          docComment: null,
+          code: `${propertyPath.join('.')}: API.${className} = new API.${className}(this);`,
+        })),
+      ...this.buildClientMethodMembers(model),
+    ];
   }
 
   /**
@@ -210,10 +251,14 @@ export class ClientClassService implements IClientBaseSlotWriter {
         ? [
             `@param {string} [opts.baseURL=${baseUrlEnvironment}] - The base URL requests are sent to; required when that variable is unset.`,
           ]
-        : [
-            `@param {Environment} [opts.environment=${defaultEnvironment.name}] - The named environment to send requests to.`,
-            `@param {string} [opts.baseURL=${baseUrlEnvironment} ?? ${defaultEnvironment.baseUrl}] - A base URL to use instead of the environment's.`,
-          ]),
+        : client.environments.length === 1
+          ? [
+              `@param {string} [opts.baseURL=${baseUrlEnvironment} ?? ${defaultEnvironment.baseUrl}] - Override the default base URL for the API.`,
+            ]
+          : [
+              `@param {Environment} [opts.environment=${defaultEnvironment.name}] - The named environment to send requests to.`,
+              `@param {string} [opts.baseURL=${baseUrlEnvironment} ?? ${defaultEnvironment.baseUrl}] - A base URL to use instead of the environment's.`,
+            ]),
       `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
       '@param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.',
       '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',

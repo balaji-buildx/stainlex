@@ -119,24 +119,16 @@ export class ResourceIndexFileService {
    * Builds AN's root modules that only re-export, so each `<pkg>/<name>` subpath AN publishes resolves
    * (AN-M2c 6; M2c task 105 derives the `exports` map from the written paths): `src/<name>.ts`, a
    * deprecated `export *` of `./core/<name>`, for `api-promise`, `error`, `resource`, `streaming` and
-   * `uploads`, and for `pagination` when the SDK has no pagination scheme (with one,
-   * `PaginationFileService` writes the page classes there); and `src/resources.ts`, an `export *` of
+   * `uploads` (with a pagination scheme `PaginationFileService` writes `src/pagination.ts`, and with none
+   * no page module ships at all, as in H and I, H-M7 11); and `src/resources.ts`, an `export *` of
    * `./resources/index` (AN-M2c 13). AN `src/api-promise.ts`, `error.ts`, `pagination.ts`,
    * `resource.ts`, `resources.ts`, `streaming.ts` and `uploads.ts`, read in the installed package.
    *
-   * @param model - the SDK model.
    * @returns the files, rendered without the generated-file header.
    */
-  buildRootModuleFiles(model: ISdkModel): IOutputFile[] {
+  buildRootModuleFiles(): IOutputFile[] {
     const renderer = this.parts.sourceFileRendererService;
-    const coreModuleNames = [
-      'api-promise',
-      'error',
-      ...(model.paginationSchemes.length === 0 ? ['pagination'] : []),
-      'resource',
-      'streaming',
-      'uploads',
-    ];
+    const coreModuleNames = ['api-promise', 'error', 'resource', 'streaming', 'uploads'];
     const coreReExports = coreModuleNames.map((name) => {
       const { path, content } = renderer.render({
         path: `src/${name}.ts`,
@@ -175,9 +167,11 @@ export class ResourceIndexFileService {
     const omittedTypeNames = isTopIndex
       ? this.parts.resourceTypeDeclarationService.listFileOnlyTypeNames(methods)
       : [];
+    // A model named like its own resource's class merges with it in the one file, so the class's
+    // binding exports both (H `src/resources/index.ts:71`, H-M7 7).
     const typeNames = this.parts.resourceNamespaceService
       .listExportedTypeNames(location, model)
-      .filter((name) => !omittedTypeNames.includes(name));
+      .filter((name) => !omittedTypeNames.includes(name) && name !== location.className);
     return this.buildReExport(fromPath, location.filePath, [
       location.className,
       ...(model.client.isTreeShakable ? [toBaseClassName(location.className)] : []),

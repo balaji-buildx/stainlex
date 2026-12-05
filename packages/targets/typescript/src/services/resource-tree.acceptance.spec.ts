@@ -387,11 +387,11 @@ describe('the resource tree in TypeScript (F6)', () => {
     expect(indexNames).toEqual(expect.arrayContaining(['Accounts', 'Account', 'HealthResponse']));
   });
 
-  it('src/index.ts exports BaseAcme beside type ClientOptions; Logger and LogLevel come from src/client.ts alone, as in AN (OD-56)', async () => {
+  it('src/index.ts exports Acme beside type ClientOptions, with no BaseAcme without enable_treeshaking (H-M7 13); Logger and LogLevel come from src/client.ts alone, as in AN (OD-56)', async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
 
     expect(contentOf(files, 'src/index.ts')).toContain(
-      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+      "export { Acme, type ClientOptions } from './client';",
     );
     expect(contentOf(files, 'src/index.ts')).not.toContain('Logger');
     expect(contentOf(files, 'src/client.ts')).toContain(
@@ -423,10 +423,11 @@ describe('the resource tree in TypeScript (F6)', () => {
     });
   });
 
-  it("writes AN's root modules as re-exports, so <pkg>/error, /uploads, /resources, /streaming, /resource, /api-promise and /pagination resolve", async () => {
+  it("writes AN's root modules as re-exports, so <pkg>/error, /uploads, /resources, /streaming, /resource and /api-promise resolve, and no /pagination without pagination (H-M7 11)", async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
 
-    for (const name of ['api-promise', 'error', 'pagination', 'resource', 'streaming', 'uploads']) {
+    expect(files.map(({ path }) => path)).not.toContain('src/pagination.ts');
+    for (const name of ['api-promise', 'error', 'resource', 'streaming', 'uploads']) {
       expect(contentOf(files, `src/${name}.ts`)).toContain(
         `/**\n * @deprecated Import from ./core/${name} instead\n */\nexport * from './core/${name}';\n`,
       );
