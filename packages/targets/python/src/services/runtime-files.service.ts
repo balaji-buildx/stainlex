@@ -44,15 +44,16 @@ const lineBreakPattern = /\r\n?/g;
  *
  * @remarks
  * - `runtime/src/` holds the runtime core a Stainless SDK ships with no banner: the root modules
- *   (`_base_client.py`, `_models.py`, `_types.py`, `_compat.py`, `_qs.py`, `_files.py`, `py.typed`)
+ *   (`_compat.py`, `_qs.py`, `_files.py`, `py.typed`)
  *   and the `_utils/` package. They are copied into `src/<package>/`, folders included. Two names
  *   vary per SDK: `_stainlex_pkg` becomes the package's import name and `STAINLEX_ENV_PREFIX` the
  *   environment variable prefix. The evidence for each file is `pythonRuntimeProvenance`.
  * - `runtime/tests/` holds the runtime's pytest files. They are never shipped.
  * - `runtime/templates/` holds the files that name the client or hold slots. `__CLIENT__` is
  *   replaced by the client's class name and `_stainlex_pkg` by the package name. `_exceptions.py`
- *   and `_resource.py` carry the banner, as in I and O (`banneredTemplateNames`); `_response.py` and
- *   `_streaming.py` are bannerless runtime core whose slots `RuntimeTemplateService` fills.
+ *   and `_resource.py` carry the banner, as in I and O (`banneredTemplateNames`); `_response.py`,
+ *   `_streaming.py`, `_types.py`, `_models.py` and `_base_client.py` are bannerless runtime core whose
+ *   slots `RuntimeTemplateService` fills.
  * - `runtime/conditional/` holds `_decoders/jsonl.py`, which ships only when a JSON Lines method is
  *   written.
  * - `runtime/oauth/` holds `_oauth.py`, which ships only with an OAuth2 client-credentials scheme.

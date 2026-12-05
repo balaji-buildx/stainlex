@@ -23,6 +23,8 @@ import {
 import { ClientEnvironmentService } from './client-environment.service.js';
 import { PackageFileService } from './package-file.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
+import { RuntimeTemplateService } from './runtime-template.service.js';
+import { StreamingHandlerRenderService } from './streaming-handler-render.service.js';
 
 const { modelFileService, paramsFileService, pythonLayoutService, typesIndexService } =
   createTestTypesServices();
@@ -75,16 +77,26 @@ async function writeTypesPackage(
       content: await formatTypeModule(module),
     })),
   );
-  const runtimeFiles = await new RuntimeFilesService().readRuntimeFiles(
+  const runtimeFilesService = new RuntimeFilesService();
+  const runtimeFiles = await runtimeFilesService.readRuntimeFiles(
     packageName,
     model.client.environmentVariablePrefix,
   );
+  // `_types.py`, `_models.py` and `_base_client.py` are slotted templates (M7 parity round 3).
+  const { slotted } = await runtimeFilesService.readTemplateFiles(
+    packageName,
+    model.client.className,
+  );
+  const templateFiles = new RuntimeTemplateService(new StreamingHandlerRenderService())
+    .fillTemplates(slotted, model.streamingHandlers, false, false)
+    .filter(({ path }) => /\/_(types|models)\.py$/.test(path));
   // `_models.py` imports `_constants.py`, which the writer generates (the raw-response header name).
   const constantsFiles = new PackageFileService(pythonLayoutService, new ClientEnvironmentService())
     .buildPackageFiles(model)
     .filter(({ path }) => path.endsWith('/_constants.py'));
   return [
     ...runtimeFiles,
+    ...templateFiles,
     ...constantsFiles,
     { path: `src/${packageName}/__init__.py`, content: '' },
     ...typeFiles,

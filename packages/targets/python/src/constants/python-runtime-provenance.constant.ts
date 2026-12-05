@@ -29,7 +29,8 @@ const isaacus = '@12b6674';
  * - `_oauth.py` (`runtime/oauth/`, shipped only with an OAuth2 client-credentials scheme) and the
  *   `security` option of `_models.py`, `_types.py` and `_base_client.py` are written to the F11
  *   contract, never copied. The file is clause `contract`; the option is a recorded delta of three clause
- *   (a) files, because one path has one entry.
+ *   (a) files, because one path has one entry. The option is a template slot, written only with
+ *   per-endpoint security: P alone has it, and L, O, I, A, H and lithic do not (M7 parity round 3).
  * - `deepcopy_with_paths` in `_files.py` is O-only (`contract` in design §3.0.2). It is written to
  *   O's shape and wired to no option. The rest of `_files.py` is (a), on A and I.
  * - Two names vary per SDK and are filled in by `RuntimeFilesService`:

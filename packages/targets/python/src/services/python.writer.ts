@@ -132,6 +132,7 @@ export class PythonWriter implements ITargetWriter {
         [...templateFiles.slotted, ...jsonLinesFiles],
         model.streamingHandlers,
         isJsonLinesWritten,
+        this.parts.clientSecurityService.hasPerEndpointSecurity(model.client),
       ),
       ...testFiles.bannerless,
     ];

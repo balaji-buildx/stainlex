@@ -59,7 +59,7 @@ describe('RuntimeTemplateService', () => {
   });
 
   it("writes the stock loop for the default handler list, and I and O's _response.py without JSON Lines", () => {
-    const files = service.fillTemplates(slotted, defaultHandlers, false);
+    const files = service.fillTemplates(slotted, defaultHandlers, false, false);
     const streaming = requireContent(files, '_streaming.py');
     const response = requireContent(files, '_response.py');
 
@@ -84,9 +84,32 @@ describe('RuntimeTemplateService', () => {
     );
   });
 
+  it('lumaai-python-6360134a: RequestOptions#security: writes no per-request security option without per-endpoint security, as L, O, I, A, H and lithic; keeps it with, as P (M7 parity round 3)', () => {
+    const securityLine = /^\s*security: /m;
+    const toContents = (isRequestSecurityWritten: boolean): string[] => {
+      const files = service.fillTemplates(
+        slotted,
+        defaultHandlers,
+        false,
+        isRequestSecurityWritten,
+      );
+      return ['_types.py', '_models.py', '_base_client.py'].map((name) =>
+        requireContent(files, name),
+      );
+    };
+
+    expect(toContents(false).filter((content) => securityLine.test(content))).toEqual([]);
+    expect(toContents(false).join('\n')).not.toContain('options["security"]');
+    const [types, models, baseClient] = toContents(true);
+    expect(types).toContain('    security: List[Dict[str, List[str]]]\n');
+    expect(models).toContain('    security: Union[List[Dict[str, List[str]]], None] = None\n');
+    expect(baseClient).toContain('    security: List[Dict[str, List[str]]] | None = None,\n');
+    expect(baseClient).toContain('        options["security"] = security\n');
+  });
+
   it('keeps the JSON Lines import and branch when a JSON Lines method is written', () => {
     const response = requireContent(
-      service.fillTemplates(slotted, defaultHandlers, true),
+      service.fillTemplates(slotted, defaultHandlers, true, false),
       '_response.py',
     );
 
@@ -97,7 +120,7 @@ describe('RuntimeTemplateService', () => {
   it("writes the streaming-handlers fixture's six rules in order, first match first", async () => {
     const { streamingHandlers } = await buildConformanceFixtureModel('streaming-handlers');
     const streaming = requireContent(
-      service.fillTemplates(slotted, streamingHandlers, false),
+      service.fillTemplates(slotted, streamingHandlers, false, false),
       '_streaming.py',
     );
 
@@ -138,7 +161,7 @@ describe('RuntimeTemplateService', () => {
       { ...fallthroughYield },
     ];
     const streaming = requireContent(
-      service.fillTemplates(slotted, handlers, false),
+      service.fillTemplates(slotted, handlers, false, false),
       '_streaming.py',
     );
 
@@ -152,7 +175,7 @@ describe('RuntimeTemplateService', () => {
       { ...fallthroughYield, action: StreamingAction.error, errorProperty: 'detail' },
     ];
     const streaming = requireContent(
-      service.fillTemplates(slotted, handlers, false),
+      service.fillTemplates(slotted, handlers, false, false),
       '_streaming.py',
     );
 
@@ -162,14 +185,22 @@ describe('RuntimeTemplateService', () => {
   });
 
   it('writes `pass` when no handler applies', () => {
-    const streaming = requireContent(service.fillTemplates(slotted, [], false), '_streaming.py');
+    const streaming = requireContent(
+      service.fillTemplates(slotted, [], false, false),
+      '_streaming.py',
+    );
 
     expect(streaming).toContain('            for sse in iterator:\n                pass\n');
   });
 
   it('refuses an unknown, a missing and a leftover marker', () => {
     const fill = (content: string): unknown =>
-      service.fillTemplates([{ path: 'src/acme/_response.py', content }], defaultHandlers, false);
+      service.fillTemplates(
+        [{ path: 'src/acme/_response.py', content }],
+        defaultHandlers,
+        false,
+        false,
+      );
     const marked = (slot: string): string =>
       `# @stainlex-slot ${slot}\nx = 1\n# @stainlex-slot-end\n`;
 
@@ -195,7 +226,7 @@ describe('RuntimeTemplateService, the JSON Lines decoder (F14 contract 6, ON-62)
 
   it('writes the stock line loop for the default handler list', () => {
     const content = requireContent(
-      service.fillTemplates(decoder, defaultHandlers, true),
+      service.fillTemplates(decoder, defaultHandlers, true, false),
       'jsonl.py',
     );
 
@@ -211,7 +242,7 @@ describe('RuntimeTemplateService, the JSON Lines decoder (F14 contract 6, ON-62)
   it('applies only the data and fallthrough handlers to a line, which has no event name', async () => {
     const { streamingHandlers } = await buildConformanceFixtureModel('streaming-handlers');
     const content = requireContent(
-      service.fillTemplates(decoder, streamingHandlers, true),
+      service.fillTemplates(decoder, streamingHandlers, true, false),
       'jsonl.py',
     );
 
@@ -239,7 +270,10 @@ describe('RuntimeTemplateService, the JSON Lines decoder (F14 contract 6, ON-62)
       },
       { ...fallthroughYield, errorProperty: 'error' },
     ];
-    const content = requireContent(service.fillTemplates(decoder, handlers, true), 'jsonl.py');
+    const content = requireContent(
+      service.fillTemplates(decoder, handlers, true, false),
+      'jsonl.py',
+    );
 
     expect(content).toContain(
       '                if sse.data.startswith("{\\"error\\""):\n                    raise _streaming._event_error(sse, "error", self.http_response)\n',

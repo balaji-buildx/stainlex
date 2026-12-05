@@ -108,7 +108,9 @@ class RequestOptions(TypedDict, total=False):
     extra_json: AnyMapping
     idempotency_key: str
     follow_redirects: bool
+    # @stainlex-slot requestSecurityOption
     security: List[Dict[str, List[str]]]
+    # @stainlex-slot-end
 
 
 class NotGiven:

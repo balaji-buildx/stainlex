@@ -88,11 +88,12 @@ async function buildStreamRuntimeOverlay(): Promise<IOutputFile[]> {
     skeletonClientName,
   );
   return [
-    ...runtimeTemplateService.fillTemplates(slotted, streamingHandlers, true),
+    ...runtimeTemplateService.fillTemplates(slotted, streamingHandlers, true, false),
     ...runtimeTemplateService.fillTemplates(
       await runtimeFilesService.readJsonLinesFiles(skeletonPackageName),
       jsonLinesHandlers,
       true,
+      false,
     ),
   ];
 }
