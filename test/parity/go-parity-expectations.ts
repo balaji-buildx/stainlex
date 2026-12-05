@@ -34,6 +34,13 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * properties go (34 to 28); a v1 method's own response struct embedding its composed model
  * writes, so the 28 `allOf` responses go (28 to 0). No new refusal surfaced. GO1's README
  * pagination slot is a Warning since task 636's Python part, so OneBusAway builds and reaches checks.
+ *
+ * Fix round 3, Go (task 638, 2026-12-05): a baseline test that fails its own compile step is no
+ * regression, so OneBusAway's `internal/apijson/json_test.go` (`go vet`: "struct field JSON repeats
+ * json tag") is listed as `failingOnBaseline` and check 1 loses it; a plural `ids` word is written
+ * whole (`RouteIDs`, `RouteIDsForAgency`), which removes check 1's other two rows (the
+ * `routeidsforagency` and `stopidsforagency` tests); a resource's methods are written in the Go SDKs'
+ * order. Together they take check 2 from 101 to 7 rows. Check 1 passes (0).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -55,11 +62,11 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'onebusaway-go-1.16.0',
     refusingCodes: [],
-    // Builds (2026-12-05). Check 1: 2 rows are the baseline's own `go vet` failure in
-    // internal/apijson/json_test.go (it fails on the baseline too) and 2 are the `RouteIDs`/`StopIDs`
-    // plural-initialism gap (next Go item). Check 2: 101 rows for the fix rounds. Tier C: no check 3.
-    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [4, 101, 0],
+    // Builds (2026-12-05). Check 1 passes (round 3). Check 2: 7 rows, all the runtime's `interface{}`
+    // spelled `any` in the new SDK (`Client#Get`, `Post`, `Put`, `Patch`, `Delete`, `Execute`,
+    // `option.WithJSONSet`). Tier C: no check 3.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
+    differenceCounts: [0, 7, 0],
     owner: null,
     ownerReason: null,
   },

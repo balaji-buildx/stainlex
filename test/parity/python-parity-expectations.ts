@@ -30,7 +30,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // Task 637: check 1 60 → 57, the three `tests/conftest.py` rows of the unresolved
     // `inline_snapshot` import, which the seeded wheelhouse now holds (D106); check 2 1103 → 1100,
     // the package root's `NoneType` and `APIResponse`/`AsyncAPIResponse` rows.
-    differenceCounts: [57, 1100, 0],
+    // Task 638 (Go round 3): check 1 57 → 48. The compile step now repeats against the baseline SDK
+    // itself, so `tests/conftest.py`, whose nine errors the baseline has too, is `failingOnBaseline`.
+    differenceCounts: [48, 1100, 0],
     owner: null,
     ownerReason: null,
   },
