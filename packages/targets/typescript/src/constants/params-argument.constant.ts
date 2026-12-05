@@ -3,6 +3,7 @@ import {
   type IModelTypeReference,
   type IParameterModel,
   isParamsField,
+  isPositionalArgument,
   type IUnionTypeReference,
   jsonMediaType,
   ParameterLocation,
@@ -34,6 +35,25 @@ export const listParamsLocations = (
     ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
   ]),
 ];
+
+/**
+ * Whether the spec requires the body a method's params argument carries (`required: true`), which makes
+ * the argument required even when none of its fields is: hypeman-ts `22f83f9d`
+ * `src/resources/instances/instances.ts:52,177` and grid-js-sdk `f876a478` `src/resources/config.ts:46`.
+ * A method with a positional body field keeps its params argument optional as before: the pinned
+ * evidence has no such method, so how Stainless writes one is UNCONFIRMED.
+ *
+ * @param method - the method.
+ * @returns `true` when the body is required and travels in the params argument.
+ */
+export const isParamsBodyRequired = (method: IMethodModel): boolean =>
+  method.isRequestBodyRequired &&
+  !method.parameters.some(
+    (parameter) => parameter.location === ParameterLocation.body && isPositionalArgument(parameter),
+  ) &&
+  listParamsLocations(method.parameters, method.paramsComposedModels).includes(
+    ParameterLocation.body,
+  );
 
 /**
  * Whether a parameter is a query parameter written with `content: application/json`, which OpenAPI
@@ -290,8 +310,9 @@ export const renderPlaceEntry = (
 
 /**
  * Joins a generated test call's positional arguments and its params object's entries. With no
- * entry, the params object is left out, unless the method is a dual-mode stream, whose params
- * argument is required (F14), so it passes `{}`.
+ * entry, the params object is left out, unless its argument is required: a dual-mode stream's (F14),
+ * or one carrying a required body (`isParamsBodyRequired`, as hypeman-ts `22f83f9d`
+ * `tests/api-resources/instances/instances.test.ts:245` passes `{}`), so it passes `{}`.
  *
  * @param method - the method under test.
  * @param positional - the positional arguments.
@@ -306,5 +327,6 @@ export const toCallArguments = (
   if (entries.length > 0) {
     return [...positional, `{ ${entries.join(', ')} }`];
   }
-  return resolveSplitParamsBase(method) === null ? [...positional] : [...positional, '{}'];
+  const isParamsRequired = resolveSplitParamsBase(method) !== null || isParamsBodyRequired(method);
+  return isParamsRequired ? [...positional, '{}'] : [...positional];
 };

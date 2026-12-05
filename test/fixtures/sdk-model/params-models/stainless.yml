@@ -19,5 +19,6 @@ resources:
       retrieve: get /cards/{card_id}
       rename: post /cards/{card_id}/rename
       add_tag: post /cards/{card_id}/tags
+      freeze: post /cards/{card_id}/freeze
 targets:
   typescript: { package_name: params }
