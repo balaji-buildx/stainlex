@@ -9,4 +9,10 @@ export interface IGoParamsStruct extends IGoParamsScope {
   docLines: readonly string[];
   /** Its fields, in the SDK model's order. */
   fields: readonly IGoParamsField[];
+  /**
+   * Whether its method also takes a raw body (`findRawBody`), so its query struct declares
+   * `MarshalMultipart` before `URLQuery`, as H's `VolumeNewFromArchiveParams`
+   * (H:volume.go:185-222@8dd4897).
+   */
+  isBesideRawBody: boolean;
 }

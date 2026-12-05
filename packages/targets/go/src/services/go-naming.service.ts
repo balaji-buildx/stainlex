@@ -253,14 +253,23 @@ export class GoNamingService {
   }
 
   /**
-   * Names a method: `create` is `New`, any other name PascalCase (see `goMethodNameOverrides`).
+   * Names a method: a leading `create` word is `New` and a leading `retrieve` word `Get`, the rest
+   * PascalCase (see `goMethodNameOverrides`): `create_from_archive` is `NewFromArchive`
+   * (H:volume.go:76@8dd4897), `retrieve_signals` `GetSignals` (L:account.go:98@008aeaf; config
+   * name from lithic-python api.md:42), `retrieve_metadata` `GetMetadata` (A:betafile.go:106@80df704).
    *
    * @param methodName - the method's snake_case config name.
    * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the method's Go name.
    */
   toMethodName(methodName: string, namingContext: IGoNamingContext): string {
-    return goMethodNameOverrides.get(methodName) ?? this.toExportedName(methodName, namingContext);
+    const [leadingWord = '', ...otherWords] = methodName.split('_');
+    const leadingName = goMethodNameOverrides.get(leadingWord);
+    if (leadingName === undefined) {
+      return this.toExportedName(methodName, namingContext);
+    }
+    const rest = otherWords.join('_');
+    return rest === '' ? leadingName : `${leadingName}${this.toExportedName(rest, namingContext)}`;
   }
 
   /**

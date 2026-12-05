@@ -390,6 +390,8 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  *   (H:instancevolume.go:54@8dd4897) or a POST (UNCONFIRMED: the DELETE pin composed with the
  *   header-alone rule, which names a POST's argument `body`). Beside query or multipart fields, or
  *   alone on another verb, no pin shows one, so it is refused (`ParamTypeService`).
+ * - Beside a raw body (`findRawBody`), whose argument is `body`: `params`
+ *   (H:volume.go:76@8dd4897; task 639).
  *
  * @param method - a written method with params fields.
  * @returns the argument name.
@@ -405,6 +407,23 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
   }
   if (hasPathFields) {
     return hasEncodedFields ? 'params' : 'body';
+  }
+  return toEncodedArgumentName(method);
+};
+
+/**
+ * The params argument's name for body or query fields with no header or path field: `params`
+ * beside a raw body (a positional body, `findRawBody`), else `body` or `query`.
+ *
+ * @param method - a written method with body or query fields.
+ * @returns the argument name.
+ */
+const toEncodedArgumentName = (method: IMethodModel): string => {
+  const hasRawBody = method.parameters.some(
+    ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
+  );
+  if (hasRawBody) {
+    return 'params';
   }
   return listV2BodyFields(method).length > 0 ? 'body' : 'query';
 };

@@ -20,6 +20,7 @@ const paramFormScope: IGoParamsScope = {
   encoding: GoParamsEncoding.json,
   inlineEnumOwner: null,
   isDeclaringInlineEnums: false,
+  isInlineObject: false,
 };
 
 /**
@@ -57,6 +58,7 @@ export function toMethodScope(method: IMethodModel, typeName: string): IGoParams
     encoding: listEncodedFields(method).length > 0 ? encodedEncoding : GoParamsEncoding.headers,
     inlineEnumOwner: typeName,
     isDeclaringInlineEnums: true,
+    isInlineObject: false,
   };
 }
 

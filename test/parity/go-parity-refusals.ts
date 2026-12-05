@@ -14,7 +14,9 @@
  * OneBusAway's two `$shared` models are placed; since it writes v1 inline objects, `References`'
  * six properties (lists of inline objects) are written too; since it writes a v1 method's own
  * response struct embedding its `allOf` model, the 28 `its response` refusals go. GO1 is a
- * Warning since task 636's Python part, so nothing refuses OneBusAway's build.
+ * Warning since task 636's Python part, so nothing refuses OneBusAway's build. Since task 639 (fix
+ * round 4, B5) v2 writes an enum inside a body object, maps and lists of inline objects and a raw
+ * body beside query params, so nothing refuses hypeman's build either.
  */
 export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -172,14 +174,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write model ToolChoice: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
     ],
   ],
-  [
-    'hypeman-go-0.21.0',
-    [
-      'The go target cannot write method instances.create: body parameter credentials yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method instances.create: body parameter network yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method volumes.create_from_archive: a named whole body yet (F23 (M5)), so go is not built.',
-      'The go target cannot write method volumes.create_from_archive: body parameter body yet (F23 (M5)), so go is not built.',
-    ],
-  ],
+  ['hypeman-go-0.21.0', []],
   ['onebusaway-go-1.16.0', []],
 ]);

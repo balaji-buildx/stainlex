@@ -36,7 +36,6 @@ import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
 import { ConstantFileService } from './services/constant-file.service.js';
 import { NameCollisionService } from './services/name-collision.service.js';
-import { ParamHeaderService } from './services/param-header.service.js';
 import { SharedFileService } from './services/shared-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { V1PaginationFileService } from './services/v1-pagination-file.service.js';
@@ -167,7 +166,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const paramTypeService = new ParamTypeService(
     responseTypeService,
     goTypeService,
-    new ParamHeaderService(responseTypeService, goTypeService),
+    goNamingService,
   );
   const paramStructService = new ParamStructService({
     paramTypeService,
