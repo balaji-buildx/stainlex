@@ -70,8 +70,8 @@ async function publishToPypiFake(request: IC7PublishRequest): Promise<IC7Publica
 
 /**
  * Puts the release tag's module into a fake Go proxy and reads back what the proxy lists. UNCONFIRMED
- * and unrun: the Go writer's `releaseState` is still `preview` (520-P promotes Python only), so the case is skipped. Go versions are tags,
- * so the released version is the tag.
+ * and unrun: the Go writer's `releaseState` is still `preview` (520-P promotes Python only), so the
+ * case is skipped. Go versions are tags, so the released version is the tag.
  */
 async function publishToGoProxyFake(request: IC7PublishRequest): Promise<IC7Publication> {
   const proxyRoot = join(request.root, 'go-proxy');
