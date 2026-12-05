@@ -16,4 +16,22 @@ export interface INestedTypeNameModel {
    * property's item is named after the property's singular (`scopes` gives `Scope`).
    */
   name: string;
+  /**
+   * The names from below the named root down to the object, its own last: each object's name, and
+   * before a union's variant the name of the property that holds the union. A variant keeps its
+   * own name where `name` takes a clash's fallback, since the property tells it apart. For
+   * `Generation.request`'s `GenerationRequest` variant, `['Request', 'GenerationRequest']`.
+   *
+   * @remarks
+   * A writer with one flat namespace per module names the object from them, as Stainless's Python
+   * SDKs do (`RequestGenerationRequest`, `L types/generation.py:126@6360134`; F22, M7 parity round 3).
+   */
+  pathNames: readonly string[];
+  /**
+   * Whether the named root is a component schema: a declared model, or a params or response type
+   * whose schema is a `$ref` to one. Python starts such a root's nested names at the property
+   * (`Agency` in `O types/shared/references.py@b90fe1f`), and an inline root's after the root
+   * (`TripDetailRetrieveResponseDataEntry…`, `O types/trip_detail_retrieve_response.py@b90fe1f`).
+   */
+  isComponentRoot: boolean;
 }

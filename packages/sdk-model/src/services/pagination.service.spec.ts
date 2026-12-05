@@ -743,7 +743,15 @@ describe('PaginationService: an inline item (F7, F13)', () => {
             type.kind === TypeReferenceKind.object ? type.nestedName : null,
           )
         : [],
-    ).toEqual([null, { parentNames: ['SkillListResponse'], name: 'Source' }]);
+    ).toEqual([
+      null,
+      {
+        parentNames: ['SkillListResponse'],
+        name: 'Source',
+        pathNames: ['Source'],
+        isComponentRoot: false,
+      },
+    ]);
   });
 
   it('reports a nested-name collision in an inline item once', async () => {

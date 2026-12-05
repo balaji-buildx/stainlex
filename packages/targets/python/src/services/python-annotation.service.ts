@@ -111,24 +111,45 @@ export class PythonAnnotationService {
   }
 
   /**
-   * Lists the inline objects a type declares as classes: every object with a nested name, reached
-   * through properties, list items, map values and union variants.
+   * Lists what a type declares in its module: every inline object with a nested name, as a class,
+   * and every union a property holds with an inline object variant, as a `TypeAlias`
+   * (`PythonNamingService.toUnionAliasName`), reached through properties, list items, map values and
+   * union variants.
    *
    * @param type - the type.
-   * @param isChildrenFirst - `true` to list an object after the objects it holds, the order a model
-   *   module declares its classes in (`O types/vehicles_for_agency_list_response.py:22-60@b90fe1f`);
-   *   `false` for before, the order of `__all__` and of a params module's classes
-   *   (`I types/reranking_create_params.py:10-69@12b6674`).
-   * @returns the objects, in that order.
+   * @param isChildrenFirst - `true` to list a declaration after those it holds, the order a module
+   *   declares them in, model and params alike (`O types/vehicles_for_agency_list_response.py:22-60@b90fe1f`,
+   *   `L types/generation_create_params.py:56-110@6360134`, M7 parity round 3); `false` for before,
+   *   the order of `__all__` (`L types/generation.py:10-39@6360134`).
+   * @returns the objects and unions, in that order.
    */
-  listNestedObjects(type: TypeReference, isChildrenFirst: boolean): IObjectTypeReference[] {
+  listNestedDeclarations(
+    type: TypeReference,
+    isChildrenFirst: boolean,
+  ): Array<IObjectTypeReference | IUnionTypeReference> {
     const childTypes = this.listChildTypes(type);
-    const children = childTypes.flatMap((child) => this.listNestedObjects(child, isChildrenFirst));
-    const isDeclared = type.kind === TypeReferenceKind.object && type.nestedName !== null;
+    const children = childTypes.flatMap((child) =>
+      this.listNestedDeclarations(child, isChildrenFirst),
+    );
+    const isDeclared =
+      (type.kind === TypeReferenceKind.object && type.nestedName !== null) ||
+      (type.kind === TypeReferenceKind.union &&
+        this.pythonNamingService.toUnionAliasName(type) !== null);
     if (!isDeclared) {
       return children;
     }
     return isChildrenFirst ? [...children, type] : [type, ...children];
+  }
+
+  /**
+   * Writes the value of a union's `TypeAlias`: the union itself, never its alias name.
+   *
+   * @param type - the union.
+   * @param scope - the side the alias is written for.
+   * @returns the annotation and its imports.
+   */
+  toUnionValueAnnotation(type: IUnionTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    return this.toUnionAnnotation(type, scope);
   }
 
   /**
@@ -178,7 +199,7 @@ export class PythonAnnotationService {
       case TypeReferenceKind.constant:
         return this.toConstantAnnotation(type, scope);
       case TypeReferenceKind.union:
-        return this.toUnionAnnotation(type, scope);
+        return this.toUnionOrAliasAnnotation(type, scope);
     }
   }
 
@@ -351,6 +372,17 @@ export class PythonAnnotationService {
     return type.isAutoFilled
       ? this.refuse(scope, 'an x-stainless-const value')
       : toLiteralAnnotation([type.value]);
+  }
+
+  /** A union: its `TypeAlias` when it has one (`PythonNamingService.toUnionAliasName`), else written out. */
+  private toUnionOrAliasAnnotation(
+    type: IUnionTypeReference,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const aliasName = this.pythonNamingService.toUnionAliasName(type);
+    return aliasName === null
+      ? this.toUnionAnnotation(type, scope)
+      : this.toNestedClassAnnotation(aliasName, scope);
   }
 
   /**

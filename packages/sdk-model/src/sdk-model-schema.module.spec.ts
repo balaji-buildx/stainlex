@@ -29,6 +29,8 @@ const emptyObject: IObjectTypeReference = {
 /** A nested naming scope that ignores collisions: none arise for one name. */
 const scope: INestedNamingScope = {
   parentNames: ['Root'],
+  pathNames: [],
+  isComponentRoot: false,
   casing: defaultCasing,
   reservedTypeNames: [],
   reportCollision: (): void => undefined,

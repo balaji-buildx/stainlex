@@ -7,6 +7,7 @@ import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
+import type { INestedNamingRoot } from '../interfaces/i-nested-naming-root.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -178,14 +179,15 @@ export class MethodTypeNamingService {
    * Names the inline objects nested in a method's params type: in every parameter it holds.
    *
    * @param parameters - the method's parameters.
-   * @param paramsTypeName - the params type's name, or `null` when there is none.
+   * @param paramsRoot - the params type's name, or `null` when there is none, and whether the request
+   *   body is a `$ref` to a component schema (`isRequestBodyComponent`).
    * @param source - the method, where a collision is located.
    * @param context - the build context: the casing and the collector.
    * @returns the parameters, the params fields (`isParamsField`) with their nested objects named.
    */
   nameNestedParams(
     parameters: readonly IParameterModel[],
-    paramsTypeName: string | null,
+    { name: paramsTypeName, isComponentRoot }: INestedNamingRoot,
     source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
@@ -196,6 +198,7 @@ export class MethodTypeNamingService {
       paramsTypeName,
       this.locateMethod(source, context),
       context,
+      isComponentRoot,
     );
     const takenNames: string[] = [];
     return parameters.map((parameter) =>
@@ -221,14 +224,15 @@ export class MethodTypeNamingService {
    * erratum 33-R3(2), superseding ruling M30 in part).
    *
    * @param responseType - the response type, or `null`.
-   * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
+   * @param responseRoot - its inferred name, or `null` when it is a model or absent, and whether its
+   *   schema is a `$ref` to a component schema (`IResponseEnvelopeOutcome.isResponseSchemaComponent`).
    * @param source - the method, where a collision is located.
    * @param context - the build context: the casing and the collector.
    * @returns the response type, its properties' nested objects named.
    */
   nameNestedResponse(
     responseType: TypeReference | null,
-    responseTypeName: string | null,
+    { name: responseTypeName, isComponentRoot }: INestedNamingRoot,
     source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): TypeReference | null {
@@ -239,9 +243,10 @@ export class MethodTypeNamingService {
       responseTypeName,
       this.locateMethod(source, context),
       context,
+      isComponentRoot,
     );
     if (responseType.kind === TypeReferenceKind.union) {
-      return this.nestedTypeNamingService.nameNestedType(responseType, responseTypeName, scope, []);
+      return this.nestedTypeNamingService.nameUnionVariants(responseType, scope, []);
     }
     if (responseType.kind === TypeReferenceKind.array) {
       const itemName = `${responseTypeName}${arrayResponseItemSuffix}`;
@@ -305,6 +310,20 @@ export class MethodTypeNamingService {
     return this.readParamsExtension(endpoint, context) === null
       ? null
       : `${schemaPointer}/x-stainless-param`;
+  }
+
+  /**
+   * Says whether the JSON request body's schema is a `$ref` to a component schema, which makes its
+   * params type a component root for nested names (`INestedTypeNameModel.isComponentRoot`; the
+   * params `Concept` of L's `GenerationRequest` body, `L types/generation_create_params.py:56@6360134`).
+   * An inline body's params type is named like an inline response, the root's name first
+   * (UNCONFIRMED: no pin has an inline body with a nested object).
+   *
+   * @param endpoint - the endpoint.
+   * @returns `true` for a `$ref` body.
+   */
+  isRequestBodyComponent(endpoint: IEndpoint): boolean {
+    return this.findRequestBodySchema(endpoint)?.$ref !== undefined;
   }
 
   /** The JSON request body's schema, as written, its `$ref` into `requestBodies` followed. */

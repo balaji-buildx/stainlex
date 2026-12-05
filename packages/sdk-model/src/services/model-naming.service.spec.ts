@@ -42,6 +42,8 @@ function scopeOf(
 ): INestedNamingScope {
   return {
     parentNames: [rootName],
+    pathNames: [],
+    isComponentRoot: false,
     casing: defaultCasing,
     reservedTypeNames,
     reportCollision: ({ parentNames, name, fallback, clash }): void => {

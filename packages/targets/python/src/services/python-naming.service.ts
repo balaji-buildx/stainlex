@@ -1,4 +1,10 @@
-import type { ICasingModel, INestedTypeNameModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  type ICasingModel,
+  type INestedTypeNameModel,
+  type IUnionTypeReference,
+  type ModelNamingService,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import {
   DiagnosticSeverity,
   type ITargetWarning,
@@ -59,20 +65,48 @@ export class PythonNamingService {
   }
 
   /**
-   * Names an inline object's class: the names from its root type down, then its own, joined
-   * (`VehiclesForAgencyListResponseDataListTripStatus`,
-   * O types/vehicles_for_agency_list_response.py:48@b90fe1f).
+   * Names an inline object's class: its path names joined (`INestedTypeNameModel.pathNames`), after
+   * the root's name when the root is inline (M7 parity round 3).
    *
    * @remarks
-   * Some observed classes take the short form, the property's name alone (`Usage` in
-   * I types/embedding_response.py:21@12b6674, `Agency` in O types/shared/references.py:29@b90fe1f);
-   * what selects it is UNCONFIRMED, so the joined form of O's response modules is always written.
+   * - Under a component root, a declared model or a params or response type whose schema is a
+   *   `$ref`, the name starts at the property: `Agency` (`O types/shared/references.py:29@b90fe1f`),
+   *   `Usage` (`I types/embedding_response.py:21@12b6674`), `PeerRepresentation`
+   *   (`H types/workspaces/session_get_context_response.py@9be4f056`, a `$ref` response), `Assets`
+   *   (`L types/generation.py:42@6360134`) and the params `Concept` of L's `GenerationRequest` body
+   *   (`L types/generation_create_params.py:56@6360134`).
+   * - Under an inline root the root's name comes first:
+   *   `VehiclesForAgencyListResponseDataListTripStatus`
+   *   (`O types/vehicles_for_agency_list_response.py:48@b90fe1f`).
+   * - A union variant carries the path of the property holding the union, then its own name:
+   *   `RequestGenerationRequest` (`L types/generation.py:126@6360134`),
+   *   `KeyframesFrame0GenerationReference` (`L types/generation_create_params.py:63@6360134`).
    *
    * @param nestedName - the object's nested name from the SDK model.
    * @returns the class name.
    */
   toNestedTypeName(nestedName: INestedTypeNameModel): string {
-    return `${nestedName.parentNames.join('')}${nestedName.name}`;
+    const rootNames = nestedName.isComponentRoot ? [] : nestedName.parentNames.slice(0, 1);
+    return [...rootNames, ...nestedName.pathNames].join('');
+  }
+
+  /**
+   * Names the `TypeAlias` of a union a property holds when a variant is an inline object: the
+   * property's path name, as its variants' names start (`Request: TypeAlias = Union[...]`,
+   * `L types/generation.py:437@6360134`; `KeyframesFrame0`, `L types/generation_create_params.py:13@6360134`).
+   * Every pin writes such a union as an alias, never inline (M7 parity round 3).
+   *
+   * @param union - the union.
+   * @returns the alias name, or `null` for a union with no inline object variant, or one that is a
+   *   named type's root, which is its own alias.
+   */
+  toUnionAliasName(union: IUnionTypeReference): string | null {
+    const nestedName = union.variants
+      .map(({ type }) => (type.kind === TypeReferenceKind.object ? type.nestedName : null))
+      .find((name) => name !== null && name.pathNames.length > 1);
+    return nestedName === undefined || nestedName === null
+      ? null
+      : this.toNestedTypeName({ ...nestedName, pathNames: nestedName.pathNames.slice(0, -1) });
   }
 
   /**

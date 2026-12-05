@@ -172,7 +172,9 @@ export class ModelFileService {
     const { responseType } = method;
     const aliasName = findResponseAliasName(method);
     if (aliasName !== null && responseType !== null) {
-      if (this.parts.pythonAnnotationService.listNestedObjects(responseType, false).length > 0) {
+      if (
+        this.parts.pythonAnnotationService.listNestedDeclarations(responseType, false).length > 0
+      ) {
         throw new UnwritableSdkModelException(
           pythonTarget,
           scope.subject,

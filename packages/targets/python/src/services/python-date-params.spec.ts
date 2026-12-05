@@ -155,7 +155,12 @@ function toDateHolderType(
     isNullable: false,
     description: null,
     isEmptyObject: false,
-    nestedName: { parentNames: ['ScheduleForStopRetrieveParams'], name: 'date' },
+    nestedName: {
+      parentNames: ['ScheduleForStopRetrieveParams'],
+      name: 'date',
+      pathNames: ['date'],
+      isComponentRoot: false,
+    },
     hasArraySuffix: false,
     namingOverrides: [],
   };

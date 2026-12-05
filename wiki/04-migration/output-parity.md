@@ -308,6 +308,11 @@ Stainless's:
     a config error.
   - **lumaai-python 6360134a:** check 1 passes and its suite runs; check 3 passes with no difference.
 
+**Note, 2026-12-05 (M7, task 638, parity round 3).** A baseline with no test file stops Python's compile
+step with `wireRecordingUnavailable`. pyright given no file would check the whole project, which the
+rule above forbids. The round's Python rulings (nested class names, `request_id`,
+`RequestOptions.security`, 481-T) are in the [F22 surface notes](../02-spec/f22-python-surface-2.md).
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

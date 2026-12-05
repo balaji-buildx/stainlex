@@ -8,6 +8,13 @@ import type { INestedNameCollision } from './i-nested-name-collision.js';
 export interface INestedNamingScope {
   /** The names from the named root type down to the current owner, for example `['Card']`. */
   parentNames: readonly string[];
+  /**
+   * The path names from below the root down to the current owner, each union's property included
+   * (`INestedTypeNameModel.pathNames`); empty at the root.
+   */
+  pathNames: readonly string[];
+  /** Whether the named root is a component schema (`INestedTypeNameModel.isComponentRoot`). */
+  isComponentRoot: boolean;
   /** The SDK's casing. */
   casing: ICasingModel;
   /** The type names a nested type is never given, because a writer names them in members. */

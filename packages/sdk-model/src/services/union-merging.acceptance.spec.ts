@@ -97,10 +97,30 @@ describe('normalizer v1 merges the variants of a $ref’d union (F7, D42)', () =
     expect(
       union.variants.map(({ type }) => type.kind === TypeReferenceKind.object && type.nestedName),
     ).toEqual([
-      { parentNames: ['Payment'], name: 'Card' },
-      { parentNames: ['Payment'], name: 'ApplePay' },
-      { parentNames: ['Payment'], name: 'GooglePay' },
-      { parentNames: ['Payment'], name: 'Voucher' },
+      {
+        parentNames: ['Payment'],
+        name: 'Card',
+        pathNames: ['Method', 'Card'],
+        isComponentRoot: true,
+      },
+      {
+        parentNames: ['Payment'],
+        name: 'ApplePay',
+        pathNames: ['Method', 'ApplePay'],
+        isComponentRoot: true,
+      },
+      {
+        parentNames: ['Payment'],
+        name: 'GooglePay',
+        pathNames: ['Method', 'GooglePay'],
+        isComponentRoot: true,
+      },
+      {
+        parentNames: ['Payment'],
+        name: 'Voucher',
+        pathNames: ['Method', 'Voucher'],
+        isComponentRoot: true,
+      },
     ]);
   });
 
