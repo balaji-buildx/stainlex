@@ -22,3 +22,11 @@ export const gitlabNotesPageSize = 100;
  * Source: https://docs.gitlab.com/api/rest/ (retrieved 2026-11-14), `per_page` "default: 20, max: 100".
  */
 export const gitlabMergeRequestsPageSize = 100;
+
+/**
+ * How many tree entries one page of the repository tree holds. The page states no maximum for
+ * `per_page`, so this stays at `100`, the most the same documentation allows elsewhere.
+ *
+ * Source: https://docs.gitlab.com/api/repositories/ (retrieved 2026-12-05), "List repository tree".
+ */
+export const gitlabTreePageSize = 100;

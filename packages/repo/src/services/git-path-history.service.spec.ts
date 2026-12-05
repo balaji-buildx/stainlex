@@ -135,6 +135,23 @@ describe('GitPathHistoryService', () => {
     expect(failure).toBeInstanceOf(GitCommandFailedException);
   });
 
+  it('lists every file at a revision whatever its depth, with no directory and no quoted path', async () => {
+    const deepPath = createRepository(scratchDirectory, 'deep', 'main', [
+      ['api.md', '# API\n'],
+      ['src/acme/version.py', '__version__ = "1.0.0"\n'],
+      ['docs/café notes.md', 'notes\n'],
+    ]);
+
+    await expect(pathHistory.listFilesAt(deepPath, 'main')).resolves.toEqual([
+      'api.md',
+      'docs/café notes.md',
+      'src/acme/version.py',
+    ]);
+    await expect(pathHistory.listFilesAt(deepPath, 'no-such-revision')).rejects.toThrow(
+      RevisionNotFoundException,
+    );
+  });
+
   it('refuses an unknown revision', async () => {
     const failure = await pathHistory
       .readDatedCommit(repositoryPath, '--all')

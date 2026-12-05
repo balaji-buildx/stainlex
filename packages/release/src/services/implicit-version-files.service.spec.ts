@@ -106,11 +106,17 @@ describe('ImplicitVersionFilesService, python (strategies/python.ts@ea20bc26)', 
 
   it('reads a single-quoted project name from pyproject.toml', () => {
     const quoted = '[project]\nname = \'acme-sdk\'\nversion = "1.2.3"\n';
-    expect(service.listCandidatePaths('python', quoted)).toContain('src/acme_sdk/__init__.py');
+    expect(service.listCandidatePaths('python', quoted, [])).toContain('src/acme_sdk/__init__.py');
   });
 
   it('lists the candidate paths from the project name', () => {
-    expect(service.listCandidatePaths('python', pyproject('acme-sdk'))).toEqual([
+    const repositoryFiles = [
+      'README.md',
+      'version.py',
+      'src/acme/version.py',
+      'src/acme/versions.py',
+    ];
+    expect(service.listCandidatePaths('python', pyproject('acme-sdk'), repositoryFiles)).toEqual([
       'setup.cfg',
       'setup.py',
       'pyproject.toml',
@@ -118,8 +124,10 @@ describe('ImplicitVersionFilesService, python (strategies/python.ts@ea20bc26)', 
       'src/acme-sdk/__init__.py',
       'acme_sdk/__init__.py',
       'src/acme_sdk/__init__.py',
+      'version.py',
+      'src/acme/version.py',
     ]);
-    expect(service.listCandidatePaths('node', null)).toContain('package.json');
-    expect(service.listCandidatePaths('go', null)).toEqual([]);
+    expect(service.listCandidatePaths('node', null, [])).toContain('package.json');
+    expect(service.listCandidatePaths('go', null, [])).toEqual([]);
   });
 });

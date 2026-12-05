@@ -30,6 +30,7 @@ export { GitFileTooLongException } from './exceptions/git-file-too-long.exceptio
 export { ForgeRequestFailedException } from './exceptions/forge-request-failed.exception.js';
 export { ForgeReviewerNotFoundException } from './exceptions/forge-reviewer-not-found.exception.js';
 export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
+export { RepositoryTreeTruncatedException } from './exceptions/repository-tree-truncated.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { SpecBranchMovedException } from './exceptions/spec-branch-moved.exception.js';
 export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound.exception.js';
@@ -82,6 +83,7 @@ export type { IGitHost } from './ports/git-host.port.js';
 export type { IIntegratedTreeCheck } from './ports/integrated-tree-check.port.js';
 export type { IMergeGrammar } from './ports/merge-grammar.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
+export type { IRepositoryTreeHost } from './ports/repository-tree-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
 export { AstMergeService } from './services/ast-merge.service.js';
 export { ConfigBranchService } from './services/config-branch.service.js';

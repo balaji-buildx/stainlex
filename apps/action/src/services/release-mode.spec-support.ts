@@ -68,6 +68,8 @@ export class ReleaseModeFixture {
   workspace = '';
   configPath = '';
   environment: NodeJS.ProcessEnv = {};
+  /** The `release-type` of the config on `main`; set before `start()` to change it. */
+  releaseType = 'go';
   /** The service under test; set by `start()`. */
   service!: ReleaseModeService;
   /** The scripted GitHub API; set by `start()`. */
@@ -247,7 +249,10 @@ export class ReleaseModeFixture {
   private writeReleaseFiles(): void {
     mkdirSync(join(this.seed, 'internal'), { recursive: true });
     git(this.seed, ['init', '--quiet', '--initial-branch=main']);
-    writeFileSync(join(this.seed, 'release-please-config.json'), releaseConfigText);
+    writeFileSync(
+      join(this.seed, 'release-please-config.json'),
+      releaseConfigText.replace('"release-type": "go"', `"release-type": "${this.releaseType}"`),
+    );
     writeFileSync(join(this.seed, '.release-please-manifest.json'), '{\n  ".": "1.2.3"\n}\n');
     writeFileSync(
       join(this.seed, 'CHANGELOG.md'),

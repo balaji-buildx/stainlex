@@ -127,6 +127,11 @@ class ScriptedGitlabApi implements IScriptedGitlabApi {
   }
 
   /** @inheritdoc */
+  seedTree(projectPath: string, ref: string, paths: readonly string[]): void {
+    this.projectOf(projectPath).filesByRef.set(ref, paths);
+  }
+
+  /** @inheritdoc */
   listRecordedRequests(): readonly IRecordedGitlabRequest[] {
     return [...this.recorded];
   }
@@ -152,7 +157,11 @@ class ScriptedGitlabApi implements IScriptedGitlabApi {
     if (existing !== undefined) {
       return existing;
     }
-    const created: IGitlabProjectState = { mergeRequests: [], notesByIid: new Map() };
+    const created: IGitlabProjectState = {
+      mergeRequests: [],
+      notesByIid: new Map(),
+      filesByRef: new Map(),
+    };
     this.projects.set(projectPath, created);
     return created;
   }

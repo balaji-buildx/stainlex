@@ -12,11 +12,13 @@ import type {
   IScriptedGithubApi,
   IScriptedGithubFailure,
 } from './interfaces/i-scripted-github-api.js';
+import type { IGithubTreeSeed } from './interfaces/i-scripted-github-tree.js';
 import { commentRoutes } from './scripted-github-comment-routes.mts';
 import { commitRoutes } from './scripted-github-commit-routes.mts';
 import { fixedTimestamp } from './scripted-github-payloads.mts';
 import { pullRoutes } from './scripted-github-pull-routes.mts';
 import { releaseRoutes } from './scripted-github-release-routes.mts';
+import { treeRoutes } from './scripted-github-tree-routes.mts';
 import { errorReply } from './scripted-github-replies.mts';
 
 /**
@@ -59,6 +61,7 @@ export const servedGithubRoutes: readonly IGithubRoute[] = [
   ...commitRoutes,
   ...commentRoutes,
   ...releaseRoutes,
+  ...treeRoutes,
 ];
 
 /** Matches `/repos/{owner}/{repo}` and the rest of the path. */
@@ -196,6 +199,11 @@ class ScriptedGithubApi implements IScriptedGithubApi {
   }
 
   /** @inheritdoc */
+  seedTree(owner: string, repo: string, revision: string, seed: IGithubTreeSeed): void {
+    this.repoStateOf(`${owner}/${repo}`).trees.set(revision, seed);
+  }
+
+  /** @inheritdoc */
   stop(): Promise<void> {
     return (this.stopping ??= this.close());
   }
@@ -217,6 +225,7 @@ class ScriptedGithubApi implements IScriptedGithubApi {
       pulls: [],
       commentsByNumber: new Map<number, IGithubIssueComment[]>(),
       releases: [],
+      trees: new Map<string, IGithubTreeSeed>(),
     };
     this.repos.set(repoName, created);
     return created;

@@ -34,6 +34,14 @@ const createOperations: readonly IGithubRequestCase[] = [
   },
 ];
 
+/** A tree no one seeded, which the description declares a `404` for. */
+const missingTreeCase: IGithubRequestCase = {
+  operationId: 'git/get-tree',
+  status: 404,
+  method: 'GET',
+  path: `${repoPath}/git/trees/absent?recursive=1`,
+};
+
 /** A body the fake cannot parse. */
 const notJson = '{not json';
 
@@ -47,6 +55,17 @@ async function listMergedPull(client: GithubFakeClient): Promise<IGithubAnswer> 
   const mergeCommit = 'm'.repeat(40);
   client.api?.mergePull('o', 'r', 1, mergeCommit);
   return client.send('GET', `${repoPath}/commits/${mergeCommit}/pulls`);
+}
+
+/**
+ * Seeds one tree, then lists it recursively.
+ *
+ * @param client - the client of the running fake.
+ * @returns the answer.
+ */
+async function getSeededTree(client: GithubFakeClient): Promise<IGithubAnswer> {
+  client.api?.seedTree('o', 'r', 'main', { paths: ['src/acme/version.py'], isTruncated: false });
+  return client.send('GET', `${repoPath}/git/trees/main?recursive=1`);
 }
 
 describe('the scripted GitHub API against the pinned OpenAPI description', () => {
@@ -119,6 +138,7 @@ describe('the scripted GitHub API against the pinned OpenAPI description', () =>
       }),
     );
     collected.set('repos/list-pull-requests-associated-with-commit', await listMergedPull(client));
+    collected.set('git/get-tree', await getSeededTree(client));
     collected.set(
       'issues/create-comment',
       await client.send('POST', `${repoPath}/issues/1/comments`, { body: 'v1' }),
@@ -164,6 +184,7 @@ describe('the scripted GitHub API against the pinned OpenAPI description', () =>
     const { commentId, releaseId } = await client.seed();
     const json = (body: IJsonValue): string => JSON.stringify(body);
     const failures: IGithubRequestCase[] = [
+      missingTreeCase,
       {
         operationId: 'pulls/create',
         status: 422,

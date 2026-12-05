@@ -5,6 +5,7 @@ import type {
   IGithubCommentPayload,
   IGithubPullPayload,
   IGithubReleasePayload,
+  IGithubTreePayload,
 } from '../interfaces/i-github-payloads.js';
 import type { IRelease } from '../interfaces/i-release.js';
 import type { IReleaseAsset } from '../interfaces/i-release-asset.js';
@@ -12,7 +13,9 @@ import type { IReleaseDraft } from '../interfaces/i-release-draft.js';
 import type { IReviewComment } from '../interfaces/i-review-comment.js';
 import type { IReviewRequest } from '../interfaces/i-review-request.js';
 import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
+import { RepositoryTreeTruncatedException } from '../exceptions/repository-tree-truncated.exception.js';
 import type { IGitHost } from '../ports/git-host.port.js';
+import type { IRepositoryTreeHost } from '../ports/repository-tree-host.port.js';
 import { GithubApiClient } from './github-api-client.service.js';
 
 /**
@@ -24,7 +27,7 @@ import { GithubApiClient } from './github-api-client.service.js';
  * `e4d3628f`); each method names its `operationId`. The one comment is found by a hidden marker
  * line at the top of its body and updated in place. No method moves, forces or deletes a branch.
  */
-export class GithubGitHost implements IGitHost {
+export class GithubGitHost implements IGitHost, IRepositoryTreeHost {
   private readonly client: GithubApiClient;
 
   /**
@@ -76,6 +79,23 @@ export class GithubGitHost implements IGitHost {
     return pulls
       .filter((pull) => pull.merged_at !== null && pull.merge_commit_sha === commit)
       .map(toReviewRequest);
+  }
+
+  /**
+   * Lists every file at a revision (`git/get-tree` with `recursive=1`; its `tree_sha` takes a SHA
+   * or a branch or tag name). Directories (`tree`) and submodules (`commit`) are left out.
+   *
+   * @inheritdoc
+   */
+  async listFiles(revision: string): Promise<readonly string[]> {
+    const tree = await this.client.request<IGithubTreePayload>({
+      method: 'GET',
+      route: `/git/trees/${encodeURIComponent(revision)}?recursive=1`,
+    });
+    if (tree.truncated) {
+      throw new RepositoryTreeTruncatedException(revision);
+    }
+    return tree.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
   }
 
   private listPulls(

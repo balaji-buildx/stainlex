@@ -9,6 +9,7 @@ import {
 import { ReviewRequestState } from '../enums/review-request-state.enum.js';
 import { ForgeRequestFailedException } from '../exceptions/forge-request-failed.exception.js';
 import { ForgeTokenMissingException } from '../exceptions/forge-token-missing.exception.js';
+import { RepositoryTreeTruncatedException } from '../exceptions/repository-tree-truncated.exception.js';
 import type { IGithubHostSettings } from '../interfaces/i-github-host-settings.js';
 import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
 import { GithubGitHost } from './github.git-host.js';
@@ -270,6 +271,37 @@ describe('GithubGitHost releases', () => {
     expect(release?.assets).toMatchObject([
       { name: 'sdk.tgz', content_type: 'application/gzip', size: 3 },
     ]);
+  });
+});
+
+describe('GithubGitHost file listing', () => {
+  it('lists every file at a revision whatever its depth, and no directory', async () => {
+    const commit = 'c'.repeat(40);
+    api.seedTree('o', 'r', commit, {
+      paths: ['README.md', 'src/acme/version.py', 'version.py'],
+      isTruncated: false,
+    });
+
+    await expect(host.listFiles(commit)).resolves.toEqual([
+      'README.md',
+      'src/acme/version.py',
+      'version.py',
+    ]);
+    expect(api.listRecordedRequests()[0]).toMatchObject({
+      method: 'GET',
+      path: `/repos/o/r/git/trees/${commit}`,
+      rawQuery: 'recursive=1',
+    });
+  });
+
+  it('raises RepositoryTreeTruncatedException rather than return a cut list', async () => {
+    api.seedTree('o', 'r', 'main', { paths: ['version.py'], isTruncated: true });
+
+    await expect(host.listFiles('main')).rejects.toThrow(RepositoryTreeTruncatedException);
+  });
+
+  it('raises ForgeRequestFailedException for a revision the forge does not know', async () => {
+    await expect(host.listFiles('absent')).rejects.toThrow(ForgeRequestFailedException);
   });
 });
 

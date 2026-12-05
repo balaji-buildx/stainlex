@@ -62,11 +62,16 @@ export class ImplicitVersionFilesService {
    * @param releaseType - the config's `release-type`.
    * @param pyprojectText - the content of `pyproject.toml`, or `null` when there is none; it names
    *   the package's `__init__.py` paths. Not read for `node`.
-   * @returns the fixed paths, and for `python` the package `__init__.py` paths; `version.py` is
-   *   searched for in the whole repository (`strategies/python.ts:123-129`), so the caller lists
-   *   those itself. Empty for a release type with no implicit files.
+   * @param repositoryFiles - every file path in the repository; `version.py` is searched for in
+   *   the whole repository (`strategies/python.ts:123-129`). Not read for `node`.
+   * @returns the fixed paths, and for `python` the package `__init__.py` paths and every
+   *   `version.py`. Empty for a release type with no implicit files.
    */
-  listCandidatePaths(releaseType: string, pyprojectText: string | null): string[] {
+  listCandidatePaths(
+    releaseType: string,
+    pyprojectText: string | null,
+    repositoryFiles: readonly string[],
+  ): string[] {
     if (releaseType === 'node') {
       return [...nodeLockFilePaths, nodeSamplesManifestPath, nodePackageManifestPath];
     }
@@ -75,6 +80,7 @@ export class ImplicitVersionFilesService {
         ...pythonSetupPaths,
         pythonProjectManifestPath,
         ...this.listPackageInitPaths(this.findPythonProjectName(pyprojectText)),
+        ...this.listVersionFilePaths(repositoryFiles),
       ];
     }
     return [];
@@ -149,11 +155,7 @@ export class ImplicitVersionFilesService {
             `${before}${version}${typeof after === 'string' ? after : ''}`,
         ),
     });
-    const versionFiles = files
-      .map((file) => file.path)
-      .filter(
-        (path) => path === pythonVersionFileName || path.endsWith(`/${pythonVersionFileName}`),
-      );
+    const versionFiles = this.listVersionFilePaths(files.map((file) => file.path));
     return [
       replaceIn(setupCfgPath ?? '', setupCfgVersionPattern),
       replaceIn(setupPyPath ?? '', setupPyVersionPattern),
@@ -166,6 +168,13 @@ export class ImplicitVersionFilesService {
         ...versionFiles,
       ].map((path) => replaceIn(path, pythonModuleVersionPattern)),
     ];
+  }
+
+  /** Every path that is a `version.py`, at the root or in any directory. */
+  private listVersionFilePaths(paths: readonly string[]): string[] {
+    return paths.filter(
+      (path) => path === pythonVersionFileName || path.endsWith(`/${pythonVersionFileName}`),
+    );
   }
 
   /** Sets `version` in a lock file, and `packages[""].version` for lockfile version 2 or 3. */

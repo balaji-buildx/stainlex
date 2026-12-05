@@ -250,6 +250,36 @@ function lookUpUsers(call: IGitlabCall): IGitlabReply {
   return { status: 200, body: call.users.filter((user) => user.username.toLowerCase() === name) };
 }
 
+/**
+ * Lists the repository tree at `ref`: with `recursive=true` every file and the directories above
+ * it, else the root's entries; 404 for a ref that was not seeded, as GitLab answers for an unknown
+ * ref. The listing is in path order and is paged by `per_page` and `page`.
+ *
+ * @param call - the request.
+ * @returns the reply.
+ */
+function listRepositoryTree(call: IGitlabCall): IGitlabReply {
+  const paths = call.project.filesByRef.get(call.query.get('ref') ?? '');
+  if (paths === undefined) {
+    return errorReply(404, '404 Tree Not Found');
+  }
+  const directories = new Set(
+    paths.flatMap((path) =>
+      path
+        .split('/')
+        .slice(0, -1)
+        .map((_segment, index, segments) => segments.slice(0, index + 1).join('/')),
+    ),
+  );
+  const entries = [
+    ...[...directories].map((path) => ({ path, type: 'tree' })),
+    ...paths.map((path) => ({ path, type: 'blob' })),
+  ].sort((left, right) => left.path.localeCompare(right.path));
+  const isRecursive = call.query.get('recursive') === 'true';
+  const listed = isRecursive ? entries : entries.filter((entry) => !entry.path.includes('/'));
+  return { status: 200, body: pageOf(listed, call.query) };
+}
+
 const projectBase = '^/api/v4/projects/(?<project>[^/]+)';
 
 /** Every route the fake serves. */
@@ -288,6 +318,11 @@ export const gitlabRoutes: readonly IGitlabRoute[] = [
     method: 'PUT',
     pattern: new RegExp(`${projectBase}/merge_requests/(?<iid>\\d+)/notes/(?<noteId>\\d+)$`),
     handle: updateNote,
+  },
+  {
+    method: 'GET',
+    pattern: new RegExp(`${projectBase}/repository/tree$`),
+    handle: listRepositoryTree,
   },
   { method: 'GET', pattern: /^\/api\/v4\/users$/, handle: lookUpUsers },
 ];

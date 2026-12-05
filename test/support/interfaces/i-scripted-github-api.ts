@@ -8,6 +8,7 @@
  */
 
 import type { IJsonValue } from './i-openapi-document.js';
+import type { IGithubTree, IGithubTreeSeed } from './i-scripted-github-tree.js';
 
 /** A `{ href }` link object, as `_links` carries. */
 export interface IGithubLink {
@@ -249,6 +250,7 @@ export interface IGithubErrorBody {
 
 /** Everything the fake can answer with. */
 export type IGithubResponseBody =
+  | IGithubTree
   | IGithubPull
   | IGithubIssueComment
   | ReadonlyArray<IGithubPull | IGithubIssueComment>
@@ -332,6 +334,12 @@ export interface IScriptedGithubApi {
    */
   mergePull(owner: string, repo: string, pullNumber: number, mergeCommitSha: string): void;
   /**
+   * Seeds the files `git/get-tree` lists at a revision (a commit SHA or a branch or tag name); a
+   * revision not seeded answers `404`. The recursive listing carries the files and their
+   * directories, as GitHub's does.
+   */
+  seedTree(owner: string, repo: string, revision: string, seed: IGithubTreeSeed): void;
+  /**
    * Closes the server on every path, drops open connections, then fails loudly when any request
    * reached no route. Safe to call more than once.
    *
@@ -352,6 +360,8 @@ export interface IGithubRepoState {
   readonly commentsByNumber: Map<number, IGithubIssueComment[]>;
   /** The releases. */
   readonly releases: IGithubRelease[];
+  /** The seeded trees, by revision. */
+  readonly trees: Map<string, IGithubTreeSeed>;
 }
 
 /** A request routed to a handler, with its path parameters and body already split out. */
