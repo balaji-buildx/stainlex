@@ -172,7 +172,11 @@ as far as a pin shows it.
   - A union variant carries the path of the property that holds the union: L's `RequestGenerationRequest` and
     `KeyframesFrame0GenerationReference`.
   - A union that a property holds, with an inline object variant, is a `TypeAlias` under the property's path name:
-    L's `Request` and `KeyframesFrame0`. Every pin does this; none writes such a union inline.
+    L's `Request` and `KeyframesFrame0`, and A's `Content` (`A types/tool_result_block_param.py:17,30`). Every pin
+    does this; none writes such a union inline.
+  - A union that is the named type itself names its variants from themselves under a component root: P's
+    `AudioPCM` (`P types/realtime/realtime_audio_formats.py@5e36cd3`). A's `ToolParam` now writes A's own
+    `InputSchemaTyped` and `InputSchema` (`A types/tool_param.py@40155da`), where stainlex wrote `ToolInputSchema`.
   - Each declaration follows what it holds, in a params module as in a model (L
     `types/generation_create_params.py:56-110`, P's `completion_create_params.py`), since an alias must follow the
     classes it names.
@@ -183,6 +187,9 @@ as far as a pin shows it.
   - Two nested types with one Python name are refused, not written over each other.
   - Left: the order of nested declarations among a class's fields. L follows the written field order, and stainlex
     follows spec order. Check 2 does not compare order.
+  - Parity: lumaai check 2 36 → 10 (the 16 nested-name rows, the nine `request_id` rows and `security`); O 52 → 36
+    (`types.References`, `request_id`, `security`), none added; A, tier B, 1100 → 1102 (seven fixed, nine
+    `request_id was removed` rows added because A has it).
 - **`request_id` is dropped from `APIStatusError`.** This follows O, lithic, I, L and H. A reads `request-id` and P
   reads `x-request-id`, so whether theirs is customer code is UNCONFIRMED. `f16-acceptance-2`'s Python divergence
   compares no request ID.

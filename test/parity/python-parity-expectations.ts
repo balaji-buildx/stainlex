@@ -30,8 +30,12 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     checkStatuses: compileFailedStatuses,
     // Task 637: check 1 60 → 57, the three `tests/conftest.py` rows of the unresolved
     // `inline_snapshot` import, which the seeded wheelhouse now holds (D106); check 2 1103 → 1100,
-    // the package root's `NoneType` and `APIResponse`/`AsyncAPIResponse` rows.
-    differenceCounts: [57, 1100, 0],
+    // the package root's `NoneType` and `APIResponse`/`AsyncAPIResponse` rows. Task 638 (a tier B
+    // measurement): check 2 1100 → 1102. Nine `*Error#request_id was removed` rows join, as A reads
+    // its own `request-id` (ruling 2); seven go: `RequestOptions#security`, the four
+    // `batches.create` signatures (`Request`), `CitationsDelta#citation` and `ToolParam#input_schema`
+    // (now A's `InputSchema`).
+    differenceCounts: [57, 1102, 0],
     owner: null,
     ownerReason: null,
   },
@@ -47,9 +51,11 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'onebusaway-python-1.31.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    // Task 637: check 2 55 → 52, the package root's three rows. Check 1's four rows are the
-    // acronym type names (`RouteIDs…`, `StopIDs…`, follow-up 481-T), which need a ruling.
-    differenceCounts: [4, 52, 0],
+    // Task 637: check 2 55 → 52, the package root's three rows. Task 638: check 2 52 → 36, the nine
+    // `*Error#request_id` rows, `RequestOptions#security` and the six `types.References` rows
+    // (`Agency`, not `ReferencesAgency`); none joins. Check 1's four rows are the acronym type names
+    // (`RouteIDs…`, `StopIDs…`, follow-up 481-T), left UNCONFIRMED (F22 surface notes, round 3).
+    differenceCounts: [4, 36, 0],
     owner: null,
     ownerReason: null,
   },
@@ -73,8 +79,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // Task 637: check 1's compile step judges only the baseline's tests (output parity §7, round 2),
     // so the head's own `noxfile.py` and SDK files no longer fail it; the suite runs and check 3 passes.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.passed],
-    // Check 2 39 → 36, the package root's three rows (task 637).
-    differenceCounts: [0, 36, 0],
+    // Check 2 39 → 36, the package root's three rows (task 637). Task 638: 36 → 10, the 16 nested
+    // class name rows, the nine `*Error#request_id` rows and `RequestOptions#security`; none joins.
+    // The 10 left are the older runtime vintage (client `content`, `Stream` `options`).
+    differenceCounts: [0, 10, 0],
     owner: null,
     ownerReason: null,
   },
