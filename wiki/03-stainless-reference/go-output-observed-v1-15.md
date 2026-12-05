@@ -60,14 +60,15 @@ v1 `shared` package, v1 inline objects, and a method response that composes a de
   and the shared constants' aliases take L's comment.
 - **UNCONFIRMED** (*dated 2026-12-05*): an inline object holding an inline enum outside a list item (a composition of
   O's object rule and the enum rule), and an inline object in a declared model of a resource file (O's are in
-  `shared/shared.go` and in method responses).
+  `shared/shared.go` and in method responses). *Update 2026-12-05 (round 3):* the second is pinned, see
+  [part 16](go-output-observed-v1-16.md) section 3, and no longer UNCONFIRMED.
 - **Refused** (*dated 2026-12-05*): an inline object holding a union (no pin; its registration would be missed), a
   list of nullable inline objects, an inline object in params (L writes `param.Field[…]` structs, not written yet),
   and a map.
 - **Not written, a naming gap:** O and L write a plural initialism whole, `RouteIDs`, `StopIDs`, `PlayerIDs`
-  (O shared/shared.go:409@f279718; K and L, `player_ids`, `network_claim_ids`). The Go namer does not, so `routeIds`
-  is `RouteIds`; it is a naming rule of its own (a bare `ids` query field is already written `Ids`), left for a later
-  round.
+  (O shared/shared.go:409@f279718; K and L, `player_ids`, `network_claim_ids`). The Go namer did not, so `routeIds`
+  was `RouteIds`; it is a naming rule of its own (a bare `ids` query field is already written `Ids`). *Update
+  2026-12-05 (round 3):* written now, see [part 16](go-output-observed-v1-16.md) section 1.
 
 ## 3. A method response composed by `allOf`
 
@@ -79,7 +80,7 @@ v1 `shared` package, v1 inline objects, and a method response that composes a de
 | Its fields are the inline object's own (`Data`), then `JSON xxxJSON`, then the composed model embedded, `shared.ResponseWrapper`, last | O agency.go:49-53@f279718 |
 | Its metadata struct lists only its own fields (`Data`), not the embedded model's | O agency.go:55-61@f279718 |
 | Its inline objects follow it, depth first (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`) | O agency.go:71-131@f279718 |
-| The method structs follow the methods in method order, after the models, before the params | O arrivalanddeparture.go:65, 399, 756@f279718; L card.go:375-944, 1181@008aeaf |
+| The method structs follow the methods in method order, after the models, before the params | O arrivalanddeparture.go:65, 399, 756@f279718; L card.go:375-943 (models), 944-1180 (method structs `CardProvisionResponse`, `CardWebProvisionResponse`), 1181 (params, `CardNewParams`)@008aeaf |
 | With nothing composed, a plain method struct: `CardProvisionResponse` | L card.go:944-949@008aeaf |
 
 ### What is written, and its basis

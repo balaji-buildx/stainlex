@@ -167,17 +167,17 @@ func NewWidgetService(opts ...option.RequestOption) (r *WidgetService) {
 	return
 }
 
-func (r *WidgetService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Widget, err error) {
-	opts = slices.Concat(r.Options, opts)
-	path := "widgets"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
-	return res, err
-}
-
 func (r *WidgetService) New(ctx context.Context, body WidgetNewParams, opts ...option.RequestOption) (res *Widget, err error) {
 	opts = slices.Concat(r.Options, opts)
 	path := "widgets"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *WidgetService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Widget, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "widgets"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
 	return res, err
 }
 

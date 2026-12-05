@@ -578,9 +578,9 @@ targets:
     const model = await buildModel(refusedSpec, refusedConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method instances.retrieve_volume: path parameter id, not positional, beside query fields (no pin shows one)',
-      'method instances.put_volume: path parameter id, not positional, alone on the put verb (no pin shows one)',
       'method instances.patch_volume: path parameter id, not positional, alone on the patch verb (no pin shows one)',
+      'method instances.put_volume: path parameter id, not positional, alone on the put verb (no pin shows one)',
+      'method instances.retrieve_volume: path parameter id, not positional, beside query fields (no pin shows one)',
       'method instances.upload_file: path parameter id, not positional, beside a multipart body (no pin shows one)',
     ]);
   });

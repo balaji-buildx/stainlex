@@ -166,7 +166,7 @@ export class V1ResourceFileService {
 
   /**
    * A method's own response struct (`V1InlineObjectService.toMethodResponse`), after the models and
-   * before the params, in method order (L:card.go:375-944, 1181@008aeaf; O:arrivalanddeparture.go:65,
+   * before the params, in method order (L:card.go:375-943 models, 944-1180 method structs, 1181 params@008aeaf; O:arrivalanddeparture.go:65,
    * 399, 756@f279718).
    */
   private renderMethodResponse(response: IGoV1MethodResponse, context: IGoSdkContext): string {

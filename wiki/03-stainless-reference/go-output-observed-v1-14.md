@@ -31,7 +31,7 @@ struct, and splits camelCase wire names before the Go initialisms apply, on both
 | The name follows the Go method name, as the params type does: `create` gives `BetaSkillNewResponse`, `retrieve` gives `BetaSkillGetResponse` | A betaskill.go:48, 60, 117, 166@80df704 |
 | The method structs follow the methods in method order, before the params types | A betaskillversion.go:131-305@80df704 |
 | On v1 the same name form: `AgencyGetResponse`, `CardProvisionResponse` | O agency.go:38, 49@f279718; L card.go:944@008aeaf |
-| On v1, in a file with declared models, the method structs follow the models and precede the params types | L card.go:375-944, 1181@008aeaf |
+| On v1, in a file with declared models, the method structs follow the models and precede the params types | L card.go:375-943 (models), 944-1180 (method structs `CardProvisionResponse`, `CardWebProvisionResponse`), 1181 (params, `CardNewParams`)@008aeaf |
 
 ### camelCase wire names
 
