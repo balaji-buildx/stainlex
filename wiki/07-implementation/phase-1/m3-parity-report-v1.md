@@ -324,3 +324,37 @@ text changed only by losing a number.
 | `multi-cause-difference` | 0 | 9 |
 
 §7's F7 row loses the OM-12 rows: 384 on this baseline, against the 388 before Task 493 (493 closed 4). The per-resource scope is built (F7, 2026-11-11 note).
+
+## 10. The 1021 config-input rows re-owned (2026-12-05, M7 task 640)
+
+**Closed: no real Anthropic config exists; measured instead on the real-config fixtures.** The owner of the 1021
+rows in §7, "the real Stainless config (`stainlex adopt`)", is closed on Anthropic, because Stainless publishes no
+Anthropic config. A TypeScript tier A pin with a real config exists (`hypeman-ts-22f83f9d`), so the rows are not
+left open for phase 3 (ON-12).
+
+**What was measured.** The 13 config-input rules of `test/parity/anthropic-0.85.0/surface-classification.ts`, each
+run alone (not first-match) over the check 2 surface diff of every TypeScript tier A pin that builds, against its
+real config, its `api.md` and its spec (`test/parity/config-input-rules.spec.ts`).
+
+| Pin | Result |
+|---|---|
+| `hypeman-ts-22f83f9d` | built; 11 of 13 rules match 0 rows; 2 rules match rows, recorded as fix rows below |
+| `isaacus-typescript-3c85fd30` | build refused (D107, phase 3): not measurable |
+| `grid-js-sdk-f876a478` | build refused (D107, phase 3): not measurable |
+
+**Fix rows (owned by the M7 fix rounds).**
+- `derived-environments`, 1 row, `ClientOptions#environment`: the real config declares one environment and the real
+  SDK has no `environment` option, where stainlex writes one. The rule's own reading ("the real config declares no
+  environments") is not the cause. Whether Stainless leaves the option out for exactly one environment is
+  UNCONFIRMED (one pin).
+- `api-md-name-without-component`, 2 rows, `InstanceLogsResponse` and `Instances.InstanceLogsResponse`: the item
+  type of the streaming method `instances.logs`, which stainlex writes as a binary `Response` instead (the
+  recorded streaming-inferred row). A writer row, not a name only a config gives.
+
+**The Anthropic Python and Go rows are counted, not claimed.** The rules read TypeScript surfaces. Anthropic
+Python's check 2 on the derived config has 1102 differences, Anthropic Go's build is refused (150
+`Unsupported/NotYetWritten`), and neither is claimed as 0. The rules do not close them.
+
+**What the pass condition means.** On the one pin that builds, two rules still match, so the rules do not yet all
+read 0 there. The 1021 rows stay a measurement of the derived config against a published SDK, as §3 says; they
+are not a count of stainlex faults.

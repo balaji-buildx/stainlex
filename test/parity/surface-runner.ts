@@ -75,6 +75,27 @@ function isComponentFor(apiMdName: string, componentName: string): boolean {
 }
 
 /**
+ * Finds every type name `api.md` gives, under any heading, that no spec component names
+ * ({@link isComponentFor}): names only a Stainless config's models can give.
+ *
+ * @param apiMd - the text of `api.md`.
+ * @param componentNames - the spec's schema component names.
+ * @returns the names.
+ */
+export function findApiMdNamesWithoutComponent(
+  apiMd: string,
+  componentNames: Iterable<string>,
+): ReadonlySet<string> {
+  const components = [...componentNames];
+  const apiMdNames = [...listTypeNamesByHeading(apiMd).values()].flat();
+  return new Set(
+    apiMdNames.filter(
+      (name) => !components.some((componentName) => isComponentFor(name, componentName)),
+    ),
+  );
+}
+
+/**
  * Lists every TypeScript file below a directory, in a stable order.
  *
  * @param directory - the directory.
@@ -174,13 +195,7 @@ export class SurfaceRunner {
    * @returns the names.
    */
   listApiMdNamesWithoutComponent(): ReadonlySet<string> {
-    const componentNames = [...this.listComponentNames()];
-    const apiMdNames = [...listTypeNamesByHeading(this.workspace.readApiMd()).values()].flat();
-    return new Set(
-      apiMdNames.filter(
-        (name) => !componentNames.some((componentName) => isComponentFor(name, componentName)),
-      ),
-    );
+    return findApiMdNamesWithoutComponent(this.workspace.readApiMd(), this.listComponentNames());
   }
 
   /**

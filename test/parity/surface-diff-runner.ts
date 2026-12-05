@@ -58,7 +58,7 @@ function listSourceModules(directory: string): string[] {
  * @param sourceDirectory - its `src/` directory.
  * @returns the surface.
  */
-function extractWithLayout(entryPath: string, sourceDirectory: string): ISdkSurface {
+export function extractWithLayout(entryPath: string, sourceDirectory: string): ISdkSurface {
   return { ...extractSurface(entryPath), files: listSourceModules(sourceDirectory) };
 }
 

@@ -16,6 +16,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
 import type { ICustomCodeOverlay } from './interfaces/i-custom-code-overlay.js';
+import type { INewSdkBuild } from './interfaces/i-new-sdk-build.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { ITypescriptParityInput } from './interfaces/i-typescript-parity-input.js';
 import type { ITypescriptParityPaths } from './interfaces/i-typescript-parity-paths.js';
@@ -125,9 +126,14 @@ export class TypescriptParityRun {
 
   /**
    * @param input - the fixture's inputs.
+   * @param scratchRootDirectory - the directory the fixture's scratch directory is made in; another
+   *   spec that builds the same fixture names its own, so the two never remove each other's builds.
    */
-  constructor(private readonly input: ITypescriptParityInput) {
-    this.scratchDirectory = join(scratchRoot, input.fixtureId);
+  constructor(
+    private readonly input: ITypescriptParityInput,
+    scratchRootDirectory: string = scratchRoot,
+  ) {
+    this.scratchDirectory = join(scratchRootDirectory, input.fixtureId);
     this.resultsDirectory = join(typescriptResultsDirectory, input.fixtureId);
   }
 
@@ -137,22 +143,15 @@ export class TypescriptParityRun {
    * @returns how the run ended; also written to the results directory.
    */
   async run(): Promise<IParityRunOutcome> {
-    const specPath = requirePinnedSpec(
-      this.input.referencePath,
-      this.input.cacheDirectory,
-      `run pnpm reference:fetch ${this.input.fixtureId} (or pnpm parity:fetch for anthropic)`,
-    );
-    rmSync(this.scratchDirectory, { recursive: true, force: true });
     rmSync(this.resultsDirectory, { recursive: true, force: true });
     mkdirSync(this.resultsDirectory, { recursive: true });
-    const configPath = this.writeProject(specPath);
-    const refusal = await this.build();
+    const { specPath, configPath, refusal } = await this.buildNewSdk();
     if (refusal !== null) {
       writeResultFile(join(this.resultsDirectory, 'build-refusal.json'), refusal);
       return { refusal, result: null, parityCodes: [] };
     }
     const repositoryPath = this.writeBaselineRepository();
-    const headDirectory = join(this.projectDirectory, 'out');
+    const headDirectory = this.newSdkDirectory;
     const overlay = overlayCustomCode(repositoryPath, headDirectory);
     writeResultFile(join(this.resultsDirectory, 'custom-code.json'), overlay);
     const toolchainDirectory = mkdtempSync(join(tmpdir(), 'stainlex-parity-ts-check-'));
@@ -165,6 +164,28 @@ export class TypescriptParityRun {
     } finally {
       rmSync(toolchainDirectory, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * Builds the new SDK from the fixture's pinned config and spec in a fresh scratch directory, and
+   * nothing more: no baseline, no check.
+   *
+   * @returns the project's inputs, and why no SDK was written when the build refused.
+   */
+  async buildNewSdk(): Promise<INewSdkBuild> {
+    const specPath = requirePinnedSpec(
+      this.input.referencePath,
+      this.input.cacheDirectory,
+      `run pnpm reference:fetch ${this.input.fixtureId} (or pnpm parity:fetch for anthropic)`,
+    );
+    rmSync(this.scratchDirectory, { recursive: true, force: true });
+    const configPath = this.writeProject(specPath);
+    return { specPath, configPath, refusal: await this.build() };
+  }
+
+  /** The directory the build writes the new SDK to. */
+  get newSdkDirectory(): string {
+    return join(this.projectDirectory, 'out');
   }
 
   /**
