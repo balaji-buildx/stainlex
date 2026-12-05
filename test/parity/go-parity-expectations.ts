@@ -55,6 +55,10 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * header, or the API key's header) is no params field, as in A, so anthropic's 33 `anthropic-version`
  * and 22 `x-api-key` refusals go, and with them the 4 `anthropic-beta` "second header" refusals
  * (150 to 91). No new refusal surfaced; anthropic still refuses, so no check runs on it.
+ *
+ * Fix round 4b, TypeScript (task 639, 2026-12-05): the shared model keeps the name of a model named like
+ * its own resource's class (F7, H-M7 7), as hypeman-go `resource.go:349` does, so hypeman-go loses its
+ * two `Resources2` rows (check 2, 104 to 102). Re-recorded with the TypeScript round that moved it.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -70,7 +74,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [20, 104, 0],
+    differenceCounts: [20, 102, 0],
     owner: null,
     ownerReason: null,
   },

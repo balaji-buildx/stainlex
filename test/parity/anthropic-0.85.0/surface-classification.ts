@@ -52,6 +52,22 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     generatedValuePattern: /^(?![\s\S]*PagePromise<)/,
   },
   {
+    id: 'client-base-split',
+    differenceClass: SurfaceDifferenceClass.versionDifference,
+    reason:
+      'AN 0.85.0 (43686025, 2026-04-07) splits BaseAnthropic off its client and types every resource, page and APIPromise against it. Without enable_treeshaking stainlex writes the client class alone, as the newest pin with a client.ts, openai-node 7.0.0 (cf810ed5, 2026-07-27), and hypeman-ts, isaacus, grid, keycard, chunkify and finch do; the split does not follow the config edition (typescript-output-observed-2 H-M7 13, 15, 16). A measured version difference, recorded 2026-12-05 (task 639 TS round 4b, ruling 3).',
+    owner: 'Task 639 (measured version difference)',
+    symbolPattern: /^BaseAnthropic$/,
+  },
+  {
+    id: 'client-base-split-references',
+    differenceClass: SurfaceDifferenceClass.versionDifference,
+    reason:
+      'A member typed against BaseAnthropic in AN 0.85.0, which stainlex types against the client class it writes alone (client-base-split; H-M7 13, 16). A measured version difference, recorded 2026-12-05 (task 639 TS round 4b, ruling 3).',
+    owner: 'Task 639 (measured version difference)',
+    valuePattern: /\bBaseAnthropic\b/,
+  },
+  {
     id: 'hand-written-modules',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:

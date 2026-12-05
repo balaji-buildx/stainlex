@@ -49,13 +49,26 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * camelCase path parameter takes its initialisms (`snapshotID`, `volumeID`). Hypeman's check 2 drops by 16
  * (140 to 124) and anthropic's by 8 (1897 to 1889). The rest of hypeman's check 2 is listed with its evidence in
  * `typescript-output-observed-2.md` (rows H-M7 3 to 14).
+ *
+ * Fix round 4b (task 639, 2026-12-05): one environment writes no `environment` option, one security scheme no
+ * per-scheme helper, and an SDK with no pagination no `getAPIList`/`requestAPIList` and no page machinery (H, I,
+ * G); a model named like its own resource's class keeps its name and merges with the class (H `Resources`, the
+ * shared model, so hypeman-go loses its `Resources2` rows too); and without `enable_treeshaking` no
+ * `Base<Client>` is written (ruling 3: the split does not follow the config edition, and the newest pin with a
+ * client, openai-node 7.0.0 `cf810ed5`, has none). Hypeman's check 2 drops from 124 to 80; one row is new, an
+ * unmasked one (`Hypeman.Resources#gpu` lacks the `| null` of its nullable `$ref`, hidden behind `Resources2`
+ * before). Anthropic's rises from 1889 to 1963: 76 rows of AN's `BaseAnthropic` split, its older form, recorded as
+ * measured version differences in the M3 list (`surface-classification.ts`, `client-base-split`), and
+ * `Anthropic#apiKeyAuth` (its derived config has one security scheme, a config input), less 3 (its
+ * `ClientOptions#environment` and two `BaseAnthropic` member rows the split carried). The rest of hypeman's check 2
+ * is listed in the task-639 TS round 4b report and rows H-M7 12 to 17.
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [41, 1889, 0],
+    differenceCounts: [41, 1963, 0],
     owner: null,
     ownerReason: null,
   },
@@ -72,7 +85,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 124, 1],
+    differenceCounts: [0, 80, 1],
     owner: null,
     ownerReason: null,
   },

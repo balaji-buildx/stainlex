@@ -94,9 +94,30 @@ shaking" commit); K, C and F are keycard-ts `85b7fd2e`, chunkify-typescript `79c
 | H-M7 9 | With one security scheme, `authHeaders` returns its header inline and there is no per-scheme helper (H, I, B); with two or more, each scheme has a protected helper (AN, G, K, C, F) | H `src/client.ts:299-301`; I `src/client.ts:213-215`; B `src/client.ts:359-361@e335bef`; G `src/client.ts:355-373` |
 | H-M7 10 | A config with one environment writes no `environment` option and no `environments` map; `#baseURLOverridden` compares with the one URL (H, I, G) | H `src/client.ts:287-289`; I `src/client.ts:202`; G `src/client.ts:343` |
 | H-M7 11 | `getAPIList` and `requestAPIList` are written only beside pagination: H and I (no `pagination.ts`) have neither; AN, G, B, C and F have both | G `src/client.ts:652`; B `src/client.ts:623@e335bef` |
-| H-M7 12 | `_options` is `private` in H, G, I, B (both pins), K, C and F; only AN has it `protected` | G `src/client.ts:255`; I `src/client.ts:129` |
+| H-M7 12 | `_options` is `private` in H, G, I, B (both pins), K, C and F; AN has it `protected`, and so does OA `cf810ed5` (H-M7 16), which this row first missed | G `src/client.ts:255`; I `src/client.ts:129`; OA `src/client.ts:395` |
 | H-M7 13 | No `Base<Client>` class: the client class holds the request loop itself in H, I, G, K, C, F and B before tree shaking; `BaseBelieve` appears with tree shaking (`src/tree-shakable.ts`), and AN has `BaseAnthropic` with no `tree-shakable.ts`. What makes AN split is UNCONFIRMED | AN `src/client.ts:352,1072`; B `src/client.ts:247@253f263` |
-| H-M7 14 | Errors carry no `requestID` and `APIPromise` resolves to `T`, not `WithRequestID<T>`, in every pin that ships `core/error.ts` (H, I, G, B) except AN; no spec of these declares a `request-id` header, so the trigger is UNCONFIRMED | AN `src/core/error.ts` |
+| H-M7 14 | Errors carry no `requestID` and `APIPromise` resolves to `T`, not `WithRequestID<T>`, in H, I, G and B; AN has both, and so does OA `cf810ed5` (H-M7 16), which this row first missed; no spec of these declares a `request-id` header, so the trigger is UNCONFIRMED | AN `src/core/error.ts`; OA `src/core/error.ts:24,30` |
+
+## The conflict rows against editions and dates (2026-12-05, M7 task 639, round 4b)
+
+Read from the hash-checked caches, no network but `pnpm reference:fetch openai-node-7.0.0`. OA is openai-node 7.0.0
+`cf810ed5` (its `client.ts`, `core/` and `internal/` only, as its pin includes). Generation dates are the pins'
+`CHANGELOG.md` heads or the dates recorded in [reference SDKs v2](reference-sdks-v2.md) and
+[typescript-output-observed](typescript-output-observed.md): I `3c85fd30` 2026-02-04, G `f876a478` 2026-02-05, AN
+`43686025` 2026-04-07, H `22f83f9d` 2026-04-08, OA `cf810ed5` 2026-07-27, CF `6dbe1fc4` 2026-10-03. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 15 | The conflict rows (H-M7 8, 12, 13, 14) do not follow the config `edition`. Only three TS pins have a public config: H and G name `edition: 2025-10-10` with `typescript.2025-10-10`, and I names none (so `2025-10-08`). All three agree on all four rows across those two editions, and no top-level or TypeScript edition in [editions](editions.md) touches the client class, `_options`, `requestID` or the `…Param` types. AN's config is derived by stainlex and OA's and CF's are not public, so their editions are unknown | `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:6,28`; `lightsparkdev-grid-api-30fbd622/stainless.yml:6,24`; `isaacus-dev-openapi/stainless.yml` |
+| H-M7 16 | OA, the newest TS pin that carries `client.ts` and `core/`, writes `export class OpenAI` with no base class and no `tree-shakable.ts`, `protected _options`, errors with a `requestID` read from `x-request-id`, and `APIPromise<T> extends Promise<WithRequestID<T>>` | OA `src/client.ts:378,395`, `src/core/error.ts:24,30`, `src/core/api-promise.ts:17` |
+| H-M7 17 | An SDK with no pagination ships neither `src/core/pagination.ts` nor `src/pagination.ts`, and its client has no `getAPIList` or `requestAPIList` (H-M7 11) | H and I `src/core/` (`api-promise.ts`, `error.ts`, `resource.ts`, `streaming.ts` in H, `uploads.ts`) |
+
+Stainlex follows these, by controller ruling 3 of task 639 round 4b (newest pin for the latest edition, the older forms
+recorded as measured version differences): no `Base<Client>` without `enable_treeshaking` (OA, H, I, G, K, C, F; B
+splits only with tree shaking, AN is the older form); `protected _options` and `requestID` stay (OA, AN; H, I, G and B
+are the older form); the `…Param` pairs stay (CF, the newest pin with resource files; H, G, I, B, K, C and F are the
+older form). The dates do not order these forms either (AN and H are a day apart), so whether Stainless decided them
+per customer rather than per generator version is UNCONFIRMED; no pinned file says.
 
 ## Related
 
