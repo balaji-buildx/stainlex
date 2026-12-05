@@ -185,6 +185,12 @@ Commit: `feat(target-go): README and api.md through the profile`.
 
 Commit: `test(e2e): Go vet, build, gofmt and the 1.22 matrix`.
 
+*Status, 2026-12-05:* done in `test/e2e/m5-go-checks.e2e.spec.ts`. Acceptance 4 checks the 18 SDKs the writer writes (the
+fixtures it refuses whole are skipped, and the written list is pinned). The matrix test runs the 463/464 conformance spec
+on `GOTOOLCHAIN=go1.22.12`, which carries the exact lists, so green means the same lists. v2 builds at 1.22.12: the
+design decision 7 fallback was not needed. `tools/check-matrix.mjs` is unchanged (its Go cells still run the walking
+skeleton); the 1.22.12 full-conformance gate is this e2e. CI shard `python-go`.
+
 ### Task 469: gate, structural checklists (M)
 *Depends on:* 463, 464.
 Test **`f23-acceptance-2`** (`go-surface.acceptance.spec.ts`), retargeted (design §4): v2 against hypeman-go and
@@ -202,6 +208,10 @@ Unit test **`f20-acceptance-4 (go editions)`** (`go-edition.acceptance.spec.ts`)
 463's run, that `timeouts/f12-acceptance-6` passes for Go unchanged (the per-method timeout fires; `cards.retrieve`
 survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned to F3 (design
 decision 5). Commit: `test(target-go): F20 acceptance 4 across the Go editions`.
+
+*Status, 2026-12-05:* done. The unit test builds `client-core` on both surfaces under the four editions and asserts the
+only `option.WithRequestTimeout` written is `cards.export`'s 2000 ms, outside `client.go`. `timeouts/f12-acceptance-6`
+is now asserted as `pass` for v2 and v1 in `m5-go-conformance.e2e.spec.ts`.
 
 ---
 
