@@ -50,13 +50,14 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
     const runtimeFilesService = new RuntimeFilesService();
     const templates = await runtimeFilesService.readTemplateFiles('acme', 'Acme');
     // Every runtime file the writer can ship, filled as it ships: the core, the templates (the
-    // JSON Lines blocks kept), and the JSON Lines decoder.
+    // JSON Lines and request security blocks kept), and the JSON Lines decoder.
     shippedFiles = [
       ...(await runtimeFilesService.readRuntimeFiles('acme', 'ACME')),
       ...templates.bannered,
       ...new RuntimeTemplateService(new StreamingHandlerRenderService()).fillTemplates(
         [...templates.slotted, ...(await runtimeFilesService.readJsonLinesFiles('acme'))],
         defaultHandlers,
+        true,
         true,
       ),
       ...(await runtimeFilesService.readOAuthFiles('acme', 'Acme')),

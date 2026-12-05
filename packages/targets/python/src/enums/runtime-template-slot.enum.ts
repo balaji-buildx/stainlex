@@ -16,4 +16,9 @@ export enum RuntimeTemplateSlot {
   jsonlDecoderImport = 'jsonlDecoderImport',
   /** `_response.py`, in `_parse`: the JSON Lines branch, kept only when a JSON Lines method is written. */
   jsonlDecoderParse = 'jsonlDecoderParse',
+  /**
+   * `_types.py`, `_models.py` and `_base_client.py`: the per-request `security` option, kept only with
+   * per-endpoint security (M7 parity round 3).
+   */
+  requestSecurityOption = 'requestSecurityOption',
 }

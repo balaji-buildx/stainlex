@@ -7,6 +7,7 @@ import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js'
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
 
@@ -41,6 +42,8 @@ export class NestedTypeNamingService {
    * @param location - where the named type is declared, for a collision's finding.
    * @param context - the SDK's casing, the reserved type names and the collector, which receives
    *   `Name/Collision` for a nested name that would clash.
+   * @param isComponentRoot - whether the named type is a component schema
+   *   (`INestedTypeNameModel.isComponentRoot`).
    * @returns the scope `nameNestedType` and `nameNestedProperties` take.
    */
   createNestedScope(
@@ -51,9 +54,12 @@ export class NestedTypeNamingService {
       reservedTypeNames,
       collector,
     }: Pick<ISchemaContext, 'casing' | 'reservedTypeNames' | 'collector'>,
+    isComponentRoot: boolean,
   ): INestedNamingScope {
     return {
       parentNames: [rootName],
+      pathNames: [],
+      isComponentRoot,
       casing,
       reservedTypeNames,
       reportCollision: ({ parentNames, name, fallback, clash, isVariant }): void => {
@@ -107,13 +113,12 @@ export class NestedTypeNamingService {
       return { ...type, items: this.nameNestedType(type.items, itemName, scope, takenNames) };
     }
     if (type.kind === TypeReferenceKind.union) {
-      return {
-        ...type,
-        variants: type.variants.map((variant) => ({
-          ...variant,
-          type: this.nameVariantType(variant, scope, takenNames),
-        })),
-      };
+      const propertyName = this.modelNamingService.toPascalCase(wireName, scope.casing);
+      return this.nameUnionVariants(
+        type,
+        { ...scope, pathNames: [...scope.pathNames, propertyName] },
+        takenNames,
+      );
     }
     return this.nameNestedObject(
       type,
@@ -124,23 +129,58 @@ export class NestedTypeNamingService {
   }
 
   /**
+   * Names the inline objects of a union's variants, each under the variant's own name (F7:
+   * `Parent.Card`). A union held by a property is reached through `nameNestedType`, whose scope's
+   * path names then end with the property's; a union that is the named type itself, a model's or a
+   * response's, is named here directly, its variants' path starting at the variant (`Click` in
+   * `P types/beta/beta_computer_action.py@5e36cd3`, M7 parity round 3).
+   *
+   * @param type - the union.
+   * @param scope - the names down to the union's owner.
+   * @param takenNames - the names the owner's other nested types already have.
+   * @returns the union, its variants' inline objects named.
+   */
+  nameUnionVariants(
+    type: IUnionTypeReference,
+    scope: INestedNamingScope,
+    takenNames: string[],
+  ): TypeReference {
+    return {
+      ...type,
+      variants: type.variants.map((variant) => ({
+        ...variant,
+        type: this.nameVariantType(variant, scope, takenNames),
+      })),
+    };
+  }
+
+  /**
    * Names the inline object a union variant is, or the objects it holds, under the variant's own name
-   * (F7: `Parent.Card`, as OpenAI's `Custom.Text`).
+   * (F7: `Parent.Card`, as OpenAI's `Custom.Text`). A variant that is a union, or a list of one, is no
+   * property, so its own variants keep the path of the property that holds the outer union
+   * (UNCONFIRMED: no pin shows such a variant with inline objects; M7 parity round 3).
    */
   private nameVariantType(
     variant: IUnionVariantModel,
     scope: INestedNamingScope,
     takenNames: string[],
   ): TypeReference {
-    if (variant.type.kind === TypeReferenceKind.object) {
+    const { type } = variant;
+    if (type.kind === TypeReferenceKind.object) {
       return this.nameNestedObject(
-        variant.type,
+        type,
         { name: variant.name, isVariant: true },
         scope,
         takenNames,
       );
     }
-    return this.nameNestedType(variant.type, variant.name, scope, takenNames);
+    if (type.kind === TypeReferenceKind.union) {
+      return this.nameUnionVariants(type, scope, takenNames);
+    }
+    if (type.kind === TypeReferenceKind.array && type.items.kind === TypeReferenceKind.union) {
+      return { ...type, items: this.nameUnionVariants(type.items, scope, takenNames) };
+    }
+    return this.nameNestedType(type, variant.name, scope, takenNames);
   }
 
   /**
@@ -170,12 +210,19 @@ export class NestedTypeNamingService {
       });
     }
     takenNames.push(uniqueName);
+    const pathNames = [...scope.pathNames, isVariant ? name : uniqueName];
     return {
       ...type,
-      nestedName: { parentNames: scope.parentNames, name: uniqueName },
+      nestedName: {
+        parentNames: scope.parentNames,
+        name: uniqueName,
+        pathNames,
+        isComponentRoot: scope.isComponentRoot,
+      },
       properties: this.nameNestedProperties(type.properties, {
         ...scope,
         parentNames: [...scope.parentNames, uniqueName],
+        pathNames,
       }),
     };
   }

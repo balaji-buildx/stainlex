@@ -1,4 +1,10 @@
-import type { IObjectTypeReference, IPropertyModel, TypeReference } from '@stainlex/sdk-model';
+import {
+  type IObjectTypeReference,
+  type IPropertyModel,
+  type IUnionTypeReference,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import {
@@ -109,9 +115,9 @@ export class PythonClassService {
    *
    * @param fields - the fields.
    * @param scope - the side the classes are written for.
-   * @returns the classes, after the objects they hold in a model and before them in a params type
-   *   (`PythonAnnotationService.listNestedObjects`), with their `__all__` names in declaration-tree
-   *   order.
+   * @returns the classes and union aliases, each after what it holds
+   *   (`PythonAnnotationService.listNestedDeclarations`), with their `__all__` names in
+   *   declaration-tree order.
    * @throws UnwritableSdkModelException as `renderNestedTypes` does.
    */
   renderNestedClasses(
@@ -132,28 +138,44 @@ export class PythonClassService {
    * `A types/beta/beta_tool_param.py:11-27@40155da`). Between them, `set_pydantic_config` allows the
    * class's extra keys: that line follows `A types/tool_param.py:28@40155da` alone, as A's beta twin of
    * the same schema omits it, so when Stainless writes it is UNCONFIRMED. A model never reaches the
-   * shape, as `PythonAnnotationService` refuses it outside a params type. The objects are ordered as
-   * `PythonAnnotationService.listNestedObjects` orders them; a twin's parents-first order below a
-   * variant or field is UNCONFIRMED (an openai-python 2.54.0 lead, never evidence, shows children first).
+   * shape, as `PythonAnnotationService` refuses it outside a params type. A union a property holds
+   * with an inline object variant is a `TypeAlias` of its variants under the property's path name
+   * (`L types/generation.py:80-87,437-445@6360134`). Each declaration follows what it holds, in a
+   * params module as in a model (`L types/generation_create_params.py:56-110@6360134`; M7 parity
+   * round 3), as an alias must follow the classes it names.
    *
    * @param types - the types.
    * @param scope - the side the classes are written for.
    * @returns the classes, ordered as `renderNestedClasses` orders them.
-   * @throws UnwritableSdkModelException for a `…Typed` name another class of the module has, which
-   *   would replace it (P1; the writer's one clash check, `toNameClashRefusal`), or for an object
-   *   with properties and a map whose values hold an inline object of their own.
+   * @throws UnwritableSdkModelException for a `…Typed` name another class of the module has, or a
+   *   nested name two declarations share, either of which would replace the other (P1;
+   *   `toNameClashRefusal`), or for an object with properties and a map whose values hold an inline
+   *   object of their own.
    */
   renderNestedTypes(
     types: readonly TypeReference[],
     scope: IPythonTypeScope,
   ): IPythonNestedClasses {
-    const isModelSide = scope.side === PythonTypeSide.model;
-    const toObjects = (isChildrenFirst: boolean): IObjectTypeReference[] =>
+    const toDeclarations = (
+      isChildrenFirst: boolean,
+    ): Array<IObjectTypeReference | IUnionTypeReference> =>
       types.flatMap((type) =>
-        this.pythonAnnotationService.listNestedObjects(type, isChildrenFirst),
+        this.pythonAnnotationService.listNestedDeclarations(type, isChildrenFirst),
       );
-    const objects = toObjects(isModelSide);
-    const names = toObjects(false).map((object) => this.requireNestedName(object));
+    const declarations = toDeclarations(true);
+    const names = toDeclarations(false).map((declaration) => this.requireNestedName(declaration));
+    const sharedName = names.find((name, index) => names.indexOf(name) !== index);
+    if (sharedName !== undefined) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        `two nested types named ${sharedName}`,
+      );
+    }
+    const objects = declarations.filter(
+      (declaration): declaration is IObjectTypeReference =>
+        declaration.kind === TypeReferenceKind.object,
+    );
     const typedNameScope: IPythonNameScope = {
       owner: 'types module',
       memberNames: names,
@@ -169,7 +191,23 @@ export class PythonClassService {
     if (clash !== undefined) {
       throw new UnwritableSdkModelException(pythonTarget, scope.subject, clash.reason);
     }
-    return { blocks: objects.flatMap((object) => this.renderNestedObject(object, scope)), names };
+    return {
+      blocks: declarations.flatMap((declaration) =>
+        declaration.kind === TypeReferenceKind.object
+          ? this.renderNestedObject(declaration, scope)
+          : [this.renderUnionAlias(declaration, scope)],
+      ),
+      names,
+    };
+  }
+
+  /** A union's `TypeAlias`: `<Name>: TypeAlias = <union>` (see `renderNestedTypes`). */
+  private renderUnionAlias(union: IUnionTypeReference, scope: IPythonTypeScope): IPythonCodeBlock {
+    const value = this.pythonAnnotationService.toUnionValueAnnotation(union, scope);
+    return {
+      lines: [`${this.requireNestedName(union)}: TypeAlias = ${value.text}`],
+      imports: [pythonImports.typeAlias, ...value.imports],
+    };
   }
 
   /**
@@ -308,7 +346,8 @@ export class PythonClassService {
       return [this.renderClass({ name, base, description: object.description }, fields, scope)];
     }
     if (
-      this.pythonAnnotationService.listNestedObjects(object.additionalProperties, false).length > 0
+      this.pythonAnnotationService.listNestedDeclarations(object.additionalProperties, false)
+        .length > 0
     ) {
       throw new UnwritableSdkModelException(
         pythonTarget,
@@ -359,11 +398,19 @@ export class PythonClassService {
     return `${this.requireNestedName(object)}Typed`;
   }
 
-  /** The class name of an inline object `listNestedObjects` returned, which always has one. */
-  private requireNestedName(object: IObjectTypeReference): string {
-    if (object.nestedName === null) {
+  /**
+   * The name of a declaration `listNestedDeclarations` returned, which always has one: an inline
+   * object's class name, or a union's alias name.
+   */
+  private requireNestedName(declaration: IObjectTypeReference | IUnionTypeReference): string {
+    const name =
+      declaration.kind === TypeReferenceKind.object
+        ? declaration.nestedName &&
+          this.pythonNamingService.toNestedTypeName(declaration.nestedName)
+        : this.pythonNamingService.toUnionAliasName(declaration);
+    if (name === null) {
       throw new UnwritableSdkModelException(pythonTarget, 'an inline object', 'no nested name');
     }
-    return this.pythonNamingService.toNestedTypeName(object.nestedName);
+    return name;
   }
 }

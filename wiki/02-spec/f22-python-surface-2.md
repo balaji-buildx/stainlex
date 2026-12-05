@@ -161,3 +161,45 @@ as far as a pin shows it.
   this round.
 - **A runtime vintage, not a bug.** lumaai's older runtime has no `content` argument on the client's
   `post`/`put`/`patch`/`delete` (8 rows), and no `options` on the `Stream` constructors (2 rows). O has both.
+
+**Note, 2026-12-05 (M7 task 638, parity round 3, Python; controller rulings).** Read from the pinned caches.
+- **Nested class names.** Fixed in every Python SDK, so A's and O's nested names move too.
+  - Under a component root the name starts at the property. A component root is a declared model, or a params or
+    response type whose schema is a `$ref`. Examples: O `types/shared/references.py` `Agency`, H `SessionContext`'s
+    `PeerRepresentation…` (a `$ref` response named after its method), L `Generation`'s `Assets`, and the params
+    `Concept` of L's `GenerationRequest` body. P's params agree (`WebSearchOptionsUserLocation`).
+  - Under an inline root the root's name comes first: O's `TripDetailRetrieveResponseDataEntry…`.
+  - A union variant carries the path of the property that holds the union: L's `RequestGenerationRequest` and
+    `KeyframesFrame0GenerationReference`.
+  - A union that a property holds, with an inline object variant, is a `TypeAlias` under the property's path name:
+    L's `Request` and `KeyframesFrame0`, and A's `Content` (`A types/tool_result_block_param.py:17,30`). Every pin
+    does this; none writes such a union inline.
+  - A union that is the named type itself names its variants from themselves under a component root: P's
+    `AudioPCM` (`P types/realtime/realtime_audio_formats.py@5e36cd3`). A's `ToolParam` now writes A's own
+    `InputSchemaTyped` and `InputSchema` (`A types/tool_param.py@40155da`), where stainlex wrote `ToolInputSchema`.
+  - Each declaration follows what it holds, in a params module as in a model (L
+    `types/generation_create_params.py:56-110`, P's `completion_create_params.py`), since an alias must follow the
+    classes it names.
+  - The SDK model carries the facts (`INestedTypeNameModel.pathNames` and `isComponentRoot`). TypeScript and Go
+    ignore them, so their output does not move.
+  - UNCONFIRMED: an inline request body's params type is named like an inline response, root first. No pin has one
+    with a nested object.
+  - Two nested types with one Python name are refused, not written over each other.
+  - Left: the order of nested declarations among a class's fields. L follows the written field order, and stainlex
+    follows spec order. Check 2 does not compare order.
+  - Parity: lumaai check 2 36 → 10 (the 16 nested-name rows, the nine `request_id` rows and `security`); O 52 → 36
+    (`types.References`, `request_id`, `security`), none added; A, tier B, 1100 → 1102 (seven fixed, nine
+    `request_id was removed` rows added because A has it).
+- **`request_id` is dropped from `APIStatusError`.** This follows O, lithic, I, L and H. A reads `request-id` and P
+  reads `x-request-id`, so whether theirs is customer code is UNCONFIRMED. `f16-acceptance-2`'s Python divergence
+  compares no request ID.
+- **`RequestOptions.security` is written only with per-endpoint security.** P alone has it. L, O, I, A, H and
+  lithic have none, and none of their configs reaches the `2026-01-30` edition that switches per-endpoint security
+  on. The option is a slot in `_types.py`, `_models.py` and `_base_client.py`; these three moved to
+  `runtime/templates/`.
+- **481-T, plural initialisms, is left, UNCONFIRMED.**
+  - Only O shows it: `RouteIDs…` and `StopIDs…` for `route_ids_for_agency` and `stop_ids_for_agency`. One word,
+    `ids`, appears in one SDK. No pin has a counterexample (`Ids`, `Urls` or `Apis` in a class name).
+  - Go took a one-word override from one constant (`pdfs`). Python has no seam to do the same: the names in
+    question are the SDK model's inferred names (`responseTypeName`, `paramsTypeName`, the resource prefix). A
+    Python-local fix would need a model-wide rename pass. The shared `toPascalCase` is not changed.

@@ -215,7 +215,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
   );
 
   it.each(['sync', 'async'])(
-    '%s: a status error carries the x-request-id header as its request_id (P _exceptions.py:98,104@5e36cd3), under Pydantic v2',
+    '%s: lumaai-python-6360134a APIStatusError#request_id: a status error has no request_id, the x-request-id header unread, as O, lithic, I, L and H (M7 parity round 3), under Pydantic v2',
     async (variant) => {
       const report = await runDriver(variant, [
         { target: 'cards.retrieve', args: { card_id: 'gone' }, mode: 'await' },
@@ -223,7 +223,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
 
       expect(report.faults).toEqual([]);
       expect(report.outcomes).toMatchObject([
-        { error: { kind: 'status', status: 404, requestID: 'req_9' } },
+        { error: { kind: 'status', status: 404, requestID: null } },
       ]);
     },
   );

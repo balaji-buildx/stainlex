@@ -8,6 +8,7 @@ import {
 } from '../constants/media-type-encoding.constant.js';
 import { configAttributeDefaults } from '../constants/method-config-defaults.constant.js';
 import { readOperationText } from '../constants/operation-text.constant.js';
+import { toRootNestedName } from '../constants/root-nested-name.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
@@ -22,6 +23,7 @@ import type { IMethodEncodings } from '../interfaces/i-method-encodings.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
+import type { INestedNamingRoot } from '../interfaces/i-nested-naming-root.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IRequestDefaultsModel } from '../interfaces/i-request-defaults-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -80,12 +82,12 @@ export class MethodBindingService {
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const { bodyParameterName, composedModels } = methodParameters;
-    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
-      responseEnvelopeService.buildResponseType(source, endpoint, context);
-    const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
+    const envelope = responseEnvelopeService.buildResponseType(source, endpoint, context);
+    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } = envelope;
+    const paramsRoot = this.claimParamsRoot(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
-    const parameters = this.nameParameters(source, methodParameters, paramsTypeName, context);
-    const streaming = this.buildStreaming(source, endpoint, paramsTypeName, context);
+    const parameters = this.nameParameters(source, methodParameters, paramsRoot, context);
+    const streaming = this.buildStreaming(source, endpoint, paramsRoot.name, context);
     return {
       name: source.methodTokens.at(-1) ?? '',
       specPointer: endpoint.specPointer,
@@ -94,7 +96,7 @@ export class MethodBindingService {
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
       parameters,
-      paramsTypeName,
+      paramsTypeName: paramsRoot.name,
       paramsComposedModels: composedModels,
       paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName,
@@ -103,7 +105,7 @@ export class MethodBindingService {
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
-        responseTypeName,
+        { name: responseTypeName, isComponentRoot: envelope.isResponseSchemaComponent },
         source,
         context,
       ),
@@ -164,6 +166,7 @@ export class MethodBindingService {
     const eventTypeName = isEventNamed
       ? methodTypeNamingService.claimStreamEventTypeName(source, context)
       : null;
+    const eventRoot = { name: eventTypeName, isComponentRoot: false };
     return {
       ...streaming,
       paramsBaseName:
@@ -176,7 +179,7 @@ export class MethodBindingService {
               context,
             ),
       eventType:
-        methodTypeNamingService.nameNestedResponse(eventType, eventTypeName, source, context) ??
+        methodTypeNamingService.nameNestedResponse(eventType, eventRoot, source, context) ??
         eventType,
       eventTypeName,
     };
@@ -288,22 +291,26 @@ export class MethodBindingService {
    * Claims the params type name of a method with a params object, or with an empty whole body,
    * which the name names; for any other method, reports a params name nothing takes.
    *
-   * @returns the name, or `null` when the method has neither.
+   * @returns the name, or `null` when the method has neither, and whether the request body is a
+   *   component schema, which its nested names start under (`INestedTypeNameModel.isComponentRoot`).
    */
-  private claimParamsTypeName(
+  private claimParamsRoot(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
     methodParameters: IMethodParameters,
     context: ISdkModelBuildContext,
-  ): string | null {
+  ): INestedNamingRoot {
+    const { methodTypeNamingService } = this.methodParts;
+    const isComponentRoot = methodTypeNamingService.isRequestBodyComponent(endpoint);
     const isNamed =
       this.hasParamsObject(methodParameters) ||
       this.findEmptyWholeBody(methodParameters.parameters) !== undefined;
     if (!isNamed) {
       this.reportUnusedParamsName(endpoint, context);
-      return null;
+      return { name: null, isComponentRoot };
     }
-    return this.methodParts.methodTypeNamingService.claimParamsTypeName(source, endpoint, context);
+    const name = methodTypeNamingService.claimParamsTypeName(source, endpoint, context);
+    return { name, isComponentRoot };
   }
 
   /** Whether a method has a params object: a params field, or a composed model its body inherits. */
@@ -334,20 +341,20 @@ export class MethodBindingService {
   private nameParameters(
     source: IMethodBindingSource,
     methodParameters: IMethodParameters,
-    paramsTypeName: string | null,
+    paramsRoot: INestedNamingRoot,
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const named = this.methodParts.methodTypeNamingService.nameNestedParams(
       methodParameters.parameters,
-      paramsTypeName,
+      paramsRoot,
       source,
       context,
     );
     const emptyBody = this.findEmptyWholeBody(named);
-    if (paramsTypeName === null || this.hasParamsObject(methodParameters)) {
+    if (paramsRoot.name === null || this.hasParamsObject(methodParameters)) {
       return named;
     }
-    const nestedName = { parentNames: [], name: paramsTypeName };
+    const nestedName = toRootNestedName(paramsRoot.name);
     return named.map((parameter) =>
       parameter === emptyBody && parameter.type.kind === TypeReferenceKind.object
         ? { ...parameter, type: { ...parameter.type, nestedName } }

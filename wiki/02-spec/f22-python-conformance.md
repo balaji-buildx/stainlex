@@ -47,9 +47,9 @@ Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.
   otherwise fell inside the 100 ms `abortAfterMs` window of `f16-acceptance-4`.
 - **Divergences, both Python editions** (on the [F20](f20-target-contract.md) table):
   - `f16-acceptance-2` and `f16-message-forms`: the status message is `Error code: <status> - <body>`, the body
-    text, or `Error code: <status>` (`O _base_client.py:413-422`, I and L the same, `P _base_client.py:428-437`). Only
-    the message diverges: the runtime's `APIStatusError` carries `request_id` from the `x-request-id` header, as P's
-    does (`P _exceptions.py:98,104@5e36cd3`, fix round 1), so `f16-acceptance-2` keeps its request ID.
+    text, or `Error code: <status>` (`O _base_client.py:413-422`, I and L the same, `P _base_client.py:428-437`). Since
+    M7 parity round 3 the runtime's `APIStatusError` has no `request_id`, as O, lithic, I, L and H, so
+    `f16-acceptance-2` compares no request ID ([F22 surface notes](f22-python-surface-2.md), 2026-12-05).
   - `f18-acceptance-5-a`: `x-stainless-lang` is `python` (`O _base_client.py:2061`).
   - `f12-acceptance-6`: the read timeout is sent as `x-stainless-read-timeout` on every call, the call's own, else
     the client's `60` (`O _base_client.py:452-457`, `_constants.py:9`).

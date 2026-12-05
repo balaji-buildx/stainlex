@@ -1,5 +1,6 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { toRootNestedName } from '../constants/root-nested-name.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IMethodPaginationModel } from '../interfaces/i-method-pagination-model.js';
 import type { IPaginationDeclaration } from '../interfaces/i-pagination-declaration.js';
@@ -137,13 +138,14 @@ export class PageAliasService {
         responseTypeName,
         declaration.methodLocation,
         scope.context,
+        false,
       ),
       // The first naming pass, under the list body, already reported every sibling collision.
       reportCollision: (): void => undefined,
     };
     return {
       ...item,
-      nestedName: { parentNames: [], name: responseTypeName },
+      nestedName: toRootNestedName(responseTypeName),
       properties: this.nestedTypeNamingService.nameNestedProperties(item.properties, nestedScope),
     };
   }

@@ -19,6 +19,7 @@ const responseAsItIs: IResponseEnvelopeOutcome = {
   responseType: null,
   responseEnvelopeProperty: null,
   isResponseEnvelopePropertyRequired: false,
+  isResponseSchemaComponent: false,
 };
 
 /**
@@ -123,14 +124,18 @@ export class ResponseEnvelopeService {
           responseContext,
           location,
         ),
+        isResponseSchemaComponent: schema.$ref !== undefined,
       };
     }
+    const propertySchema = owner.schema.properties?.[property];
     return {
-      responseType: this.typeReferenceService.buildTypeReference(
-        owner.schema.properties?.[property],
-        responseContext,
-        [...owner.location, 'properties', property],
-      ),
+      responseType: this.typeReferenceService.buildTypeReference(propertySchema, responseContext, [
+        ...owner.location,
+        'properties',
+        property,
+      ]),
+      isResponseSchemaComponent:
+        typeof propertySchema === 'object' && propertySchema.$ref !== undefined,
       responseEnvelopeProperty: property,
       isResponseEnvelopePropertyRequired: parts.some(
         (part) => part.schema.required?.includes(property) === true,

@@ -141,14 +141,10 @@ export class ModelDefinitionService {
       declaredModel.name,
       declaredModel.location,
       context,
+      true,
     );
     if (type.kind === TypeReferenceKind.union) {
-      const nonObjectType = this.parts.nestedTypeNamingService.nameNestedType(
-        type,
-        declaredModel.name,
-        scope,
-        [],
-      );
+      const nonObjectType = this.parts.nestedTypeNamingService.nameUnionVariants(type, scope, []);
       return { ...noObjectFields, nonObjectType };
     }
     if (type.kind !== TypeReferenceKind.object) {

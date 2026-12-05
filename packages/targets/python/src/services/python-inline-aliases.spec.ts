@@ -199,7 +199,7 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       },
     );
 
-    it('declares the inline objects before the alias, which keeps the discriminated form (A types/content_block.py:22-38@40155da; P types/realtime/realtime_audio_formats.py:9-36@5e36cd3)', async () => {
+    it('declares the inline objects before the alias, which keeps the discriminated form, the variants named from themselves under a component root (A types/content_block.py:22-38@40155da; P types/realtime/realtime_audio_formats.py:9-36@5e36cd3, `AudioPCM`; M7 parity round 3)', async () => {
       const content = await writeModelModule(
         anthropic,
         requireModel(anthropic, 'ContentBlock'),
@@ -208,37 +208,36 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       const topLevel = listTopLevelLines(content);
       const aliasIndex = topLevel.findIndex((line) => line.startsWith('ContentBlock: TypeAlias'));
 
-      expect(readAllNames(content).slice(0, 2)).toEqual([
-        'ContentBlock',
-        'ContentBlockResponseTextBlock',
-      ]);
+      expect(readAllNames(content).slice(0, 2)).toEqual(['ContentBlock', 'ResponseTextBlock']);
       expect(aliasIndex).toBe(topLevel.length - 1);
-      expect(topLevel.slice(1, -1).every((line) => line.startsWith('class '))).toBe(true);
-      expect(topLevel).toContain('class ContentBlockResponseTextBlock(BaseModel):');
+      expect(topLevel.slice(1, -1).every((line) => /^(class |\w+: TypeAlias = )/.test(line))).toBe(
+        true,
+      );
+      expect(topLevel).toContain('class ResponseTextBlock(BaseModel):');
       expect(
-        topLevel.indexOf(
-          'class ContentBlockResponseTextBlockResponseCharLocationCitation(BaseModel):',
-        ),
-      ).toBeLessThan(topLevel.indexOf('class ContentBlockResponseTextBlock(BaseModel):'));
+        topLevel.indexOf('class ResponseTextBlockCitationResponseCharLocationCitation(BaseModel):'),
+      ).toBeLessThan(topLevel.indexOf('class ResponseTextBlock(BaseModel):'));
       expect(content).toContain(
         readPinnedFile(anthropicSurface, 'types/content_block.py').split('\n')[36],
       );
       expect(content).toContain(
-        'ContentBlock: TypeAlias = Annotated[\n    Union[\n        ContentBlockResponseTextBlock,\n',
+        'ContentBlock: TypeAlias = Annotated[\n    Union[\n        ResponseTextBlock,\n',
       );
     });
 
-    it('lists every nested class once in __all__, parents first, as an object model does', async () => {
+    it('lists every nested class and union alias once in __all__, parents first, as an object model does', async () => {
       const content = await writeModelModule(
         anthropic,
         requireModel(anthropic, 'ContentBlock'),
         PythonTypeSide.model,
       );
-      const classNames = [...content.matchAll(/^class (\w+)\(/gm)].map(([, name]) => name);
+      const nestedNames = [...content.matchAll(/^(?:class (\w+)\(|(\w+): TypeAlias = )/gm)]
+        .map(([, className, aliasName]) => className ?? aliasName)
+        .filter((name) => name !== 'ContentBlock');
       const allNames = readAllNames(content);
 
       expect(allNames[0]).toBe('ContentBlock');
-      expect([...allNames.slice(1)].sort()).toEqual([...classNames].sort());
+      expect([...allNames.slice(1)].sort()).toEqual([...nestedNames].sort());
     });
 
     it('still refuses an alias of inline objects holding a date (task 477)', () => {
@@ -297,15 +296,16 @@ describe('task 480: inline-object aliases, union list params, and objects with p
   });
 
   describe('a list param of union items (ContentBlockSource, betas)', () => {
-    it('writes a list of a union of inline objects as Iterable[Union[...]] (A types/content_block_source_param.py:14@40155da)', async () => {
+    it('writes a list of a union of inline objects as an Iterable of the union alias named for the property (A types/tool_result_block_param.py:17,30@40155da `Content`; M7 parity round 3)', async () => {
       const content = await writeModelModule(
         anthropic,
         requireModel(anthropic, 'ContentBlockSource'),
         PythonTypeSide.params,
       );
 
+      expect(content).toContain('    content: Required[Union[str, Iterable[Content]]]\n');
       expect(content).toContain(
-        '    content: Required[\n        Union[str, Iterable[Union[ContentBlockSourceRequestTextBlock, ContentBlockSourceRequestImageBlock]]]\n    ]\n',
+        'Content: TypeAlias = Union[ContentRequestTextBlock, ContentRequestImageBlock]\n',
       );
     });
 
@@ -345,17 +345,11 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       );
       const pinned = readPinnedFile(anthropicSurface, 'types/tool_param.py').split('\n');
 
-      expect(listTopLevelLines(content)).toEqual([
-        '__all__ = ["ToolParam", "ToolInputSchema"]',
-        'class ToolInputSchemaTyped(TypedDict, total=False):',
-        'set_pydantic_config(ToolInputSchemaTyped, {"extra": "allow"})',
-        'ToolInputSchema: TypeAlias = Union[ToolInputSchemaTyped, Dict[str, object]]',
-        'class ToolParam(TypedDict, total=False):',
-      ]);
+      expect(listTopLevelLines(content)).toEqual(listTopLevelLines(pinned.join('\n')));
       expect(content).toContain(
         `\n    ${pinned[20]?.trim() ?? ''}\n\n    ${pinned[22]?.trim() ?? ''}\n\n    ${pinned[24]?.trim() ?? ''}\n`,
       );
-      expect(content).toContain('    input_schema: Required[ToolInputSchema]\n');
+      expect(content).toContain('    input_schema: Required[InputSchema]\n');
       expect(content).toContain(`${pinned[8] ?? ''}\n`);
     });
 
@@ -386,7 +380,12 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       const sibling: IObjectTypeReference = {
         ...inputSchema,
         additionalProperties: null,
-        nestedName: { parentNames: ['Tool'], name: 'InputSchemaTyped' },
+        nestedName: {
+          parentNames: ['Tool'],
+          name: 'InputSchemaTyped',
+          pathNames: ['InputSchemaTyped'],
+          isComponentRoot: true,
+        },
       };
       const [template] = tool.properties;
       if (template === undefined) {
@@ -398,7 +397,7 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       };
 
       expect(findRefusal(anthropic, clashing, PythonTypeSide.params)).toContain(
-        'the name of the types module member ToolInputSchemaTyped',
+        'the name of the types module member InputSchemaTyped',
       );
     });
 
@@ -408,7 +407,12 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       const namedValue: IObjectTypeReference = {
         ...inputSchema,
         additionalProperties: null,
-        nestedName: { parentNames: ['Tool', 'InputSchema'], name: 'Value' },
+        nestedName: {
+          parentNames: ['Tool', 'InputSchema'],
+          name: 'Value',
+          pathNames: ['InputSchema', 'Value'],
+          isComponentRoot: true,
+        },
       };
       const withNamedValues = withPropertyType(tool, 'input_schema', {
         ...inputSchema,

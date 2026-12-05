@@ -37,15 +37,15 @@ divergences:
               }
   - target: python
     editions: [python.2025-10-08, python.2025-11-20]
-    # Only the message diverges: Python's status message is `Error code: <status> - <body>`, the parsed
-    # body as Python prints it (O _base_client.py:413-422@b90fe1f, I and L the same, P _base_client.py:428-437).
-    # The request ID is the `x-request-id` header, as P's status error reads it
-    # (P _exceptions.py:98,104@5e36cd3).
+    # Python's status message is `Error code: <status> - <body>`, the parsed body as Python prints it
+    # (O _base_client.py:413-422@b90fe1f, I and L the same, P _base_client.py:428-437). Python's status
+    # error has no request ID, as O, lithic, I, L and H (O _exceptions.py:1-108@b90fe1f); A reads
+    # `request-id` and P `x-request-id` (A _exceptions.py:66,73@40155da, P _exceptions.py:98,104@5e36cd3),
+    # so whether theirs is customer code is UNCONFIRMED (M7 parity round 3). The request ID is not compared.
     expect:
       requests: [{ method: GET, path: /cards/c1 }]
       outcomes:
         - error:
             kind: status
             status: 404
-            requestID: req_9
             message: { equals: "Error code: 404 - {'message': 'no such card'}" }

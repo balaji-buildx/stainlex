@@ -51,8 +51,18 @@ describe('PythonNamingService (M5a task 408)', () => {
       pythonNamingService.toNestedTypeName({
         parentNames: ['VehiclesForAgencyListResponse', 'Data'],
         name: 'List',
+        pathNames: ['Data', 'List'],
+        isComponentRoot: false,
       }),
     ).toBe('VehiclesForAgencyListResponseDataList');
+    expect(
+      pythonNamingService.toNestedTypeName({
+        parentNames: ['References'],
+        name: 'Agency',
+        pathNames: ['Agency'],
+        isComponentRoot: true,
+      }),
+    ).toBe('Agency');
     expect(pythonNamingService.toParamTypeName('TextBlock')).toBe('TextBlockParam');
     expect(pythonNamingService.toStreamingSplitNames('CompletionCreateParams')).toEqual({
       base: 'CompletionCreateParamsBase',

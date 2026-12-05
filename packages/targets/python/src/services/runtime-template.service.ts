@@ -26,6 +26,9 @@ const slotsByFileName: ReadonlyMap<string, readonly RuntimeTemplateSlot[]> = new
   ],
   ['_response.py', [RuntimeTemplateSlot.jsonlDecoderImport, RuntimeTemplateSlot.jsonlDecoderParse]],
   ['jsonl.py', [RuntimeTemplateSlot.jsonlLineHandlers, RuntimeTemplateSlot.asyncJsonlLineHandlers]],
+  ['_types.py', [RuntimeTemplateSlot.requestSecurityOption]],
+  ['_models.py', [RuntimeTemplateSlot.requestSecurityOption]],
+  ['_base_client.py', [RuntimeTemplateSlot.requestSecurityOption]],
 ]);
 
 /**
@@ -37,7 +40,12 @@ const slotsByFileName: ReadonlyMap<string, readonly RuntimeTemplateSlot[]> = new
  *   (F14 contract 6, ruling ON-62);
  * - `_response.py`: the JSON Lines import and branch, kept only when a JSON Lines method is written,
  *   since only then does `_decoders/jsonl.py` ship (A's shape, `A _response.py:33,142-161@40155da`).
- *   Without one, the file is I and O's (`O _response.py@b90fe1f`).
+ *   Without one, the file is I and O's (`O _response.py@b90fe1f`);
+ * - `_types.py`, `_models.py` and `_base_client.py`: the per-request `security` option
+ *   (`RequestOptions.security`, `FinalRequestOptions.security`, `make_request_options(security=...)`),
+ *   kept only with per-endpoint security, which passes it (`ClientSecurityService`). P alone has it
+ *   (`P _types.py:128@5e36cd3`); L, O, I, A, H and lithic have none, so without per-endpoint security
+ *   the files are theirs (M7 parity round 3).
  *
  * @remarks
  * The markers are read from the template before any fill is inserted, and the output is assembled
@@ -57,6 +65,7 @@ export class RuntimeTemplateService {
    * @param templates - the bannerless templates, with their markers.
    * @param handlers - the SDK-wide `streaming.on_event` handlers, in declared order.
    * @param isJsonLinesWritten - whether a JSON Lines method is written.
+   * @param isRequestSecurityWritten - whether the client selects security per endpoint.
    * @returns the templates filled, in the order given.
    * @throws {RuntimeTemplateSlotException} when a template's markers and its slots differ.
    */
@@ -64,8 +73,9 @@ export class RuntimeTemplateService {
     templates: readonly IOutputFile[],
     handlers: readonly IStreamingHandlerModel[],
     isJsonLinesWritten: boolean,
+    isRequestSecurityWritten: boolean,
   ): IOutputFile[] {
-    const fills = this.listFills(handlers, isJsonLinesWritten);
+    const fills = this.listFills(handlers, isJsonLinesWritten, isRequestSecurityWritten);
     return templates.map((file) => {
       const fileName = file.path.slice(file.path.lastIndexOf('/') + 1);
       const slots = slotsByFileName.get(fileName) ?? [];
@@ -84,11 +94,13 @@ export class RuntimeTemplateService {
    *
    * @param handlers - the `on_event` handlers.
    * @param isJsonLinesWritten - whether the JSON Lines blocks are kept.
+   * @param isRequestSecurityWritten - whether the `security` option's blocks are kept.
    * @returns one fill per `RuntimeTemplateSlot`.
    */
   private listFills(
     handlers: readonly IStreamingHandlerModel[],
     isJsonLinesWritten: boolean,
+    isRequestSecurityWritten: boolean,
   ): IRuntimeSlotFill[] {
     const jsonLinesLines = isJsonLinesWritten ? null : [];
     return [
@@ -118,6 +130,10 @@ export class RuntimeTemplateService {
       },
       { slot: RuntimeTemplateSlot.jsonlDecoderImport, lines: jsonLinesLines },
       { slot: RuntimeTemplateSlot.jsonlDecoderParse, lines: jsonLinesLines },
+      {
+        slot: RuntimeTemplateSlot.requestSecurityOption,
+        lines: isRequestSecurityWritten ? null : [],
+      },
     ];
   }
 
