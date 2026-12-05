@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { type ILanguageProfile, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { readmeFilePath } from '../constants/readme-check.constant.js';
+import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type {
   IReadmeSectionSource,
@@ -49,15 +50,30 @@ export class ReadmeFileService {
     const context: IReadmeSectionContext = {
       model,
       packageName: requirePackageName(model, this.languageProfile.target),
-      slotCalls: model.readmeExamples.map((example) => ({
-        example,
-        call: this.readmeExampleCallService.build(model, example),
-      })),
+      slotCalls: this.buildSlotCalls(model),
     };
     const sections = this.buildSections(context).filter(
       (section): section is string => section !== null,
     );
     return { path: readmeFilePath, content: `${sections.join('\n\n')}\n` };
+  }
+
+  /**
+   * Renders the model's README examples as calls, for a target whose sections are written by the
+   * artefacts package. A target that writes its own section text (`renderReadmeSection`) renders
+   * no call: its profile does not render a params object, so none could be.
+   *
+   * @param model - the SDK model.
+   * @returns one call per README example; none for such a target.
+   */
+  private buildSlotCalls(model: ISdkModel): IReadmeSlotCall[] {
+    if (this.languageProfile.renderReadmeSection !== undefined) {
+      return [];
+    }
+    return model.readmeExamples.map((example) => ({
+      example,
+      call: this.readmeExampleCallService.build(model, example),
+    }));
   }
 
   /**

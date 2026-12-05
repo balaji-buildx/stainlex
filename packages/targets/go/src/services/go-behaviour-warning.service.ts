@@ -15,6 +15,7 @@ import {
 import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import { goReadmeSectionsWithoutCode } from '../constants/go-shared-readme-text.constant.js';
 import {
   goShapeOwner,
   listBodyFields,
@@ -32,6 +33,9 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
 
 /** The catalogued Note for a name Go does not allow (stainless-diagnostics, F23). */
 const nameNotAllowedCode = 'Go/NameNotAllowed';
+
+/** The catalogued Note for a README code block left out (stainlex-only, F34). */
+const readmeBlockOmittedCode = 'Unsupported/ReadmeBlockOmitted';
 
 /** The catalogued Warning a behaviour the skeleton does not write raises (F4; M4 task 326). */
 const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
@@ -67,6 +71,23 @@ export class GoBehaviourWarningService {
       ...listWrittenResources(model.resources).flatMap((resource) =>
         this.listResourceWarnings(resource),
       ),
+    ];
+  }
+
+  /**
+   * Lists the README's omission: the code blocks that call an SDK method, which the pinned READMEs
+   * choose by a rule no pin states, so none is written rather than invented (UNCONFIRMED).
+   *
+   * @returns one `Unsupported/ReadmeBlockOmitted` Note naming the sections, always in the README.
+   */
+  listReadmeNotes(): ITargetWarning[] {
+    return [
+      {
+        code: readmeBlockOmittedCode,
+        severity: DiagnosticSeverity.note,
+        specPointer: null,
+        description: `README sections ${goReadmeSectionsWithoutCode.join(', ')}: the code example is left out, because no pinned README states which method it calls`,
+      },
     ];
   }
 

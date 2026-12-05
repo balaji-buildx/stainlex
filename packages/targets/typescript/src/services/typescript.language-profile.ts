@@ -56,6 +56,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     owner: 'F34',
   };
 
+  /** {@inheritDoc ILanguageProfile.apiMdTypesLabel} */
+  readonly apiMdTypesLabel = 'Types:';
+
   /** {@inheritDoc ILanguageProfile.hasApiMdTitle} */
   readonly hasApiMdTitle = true;
 
