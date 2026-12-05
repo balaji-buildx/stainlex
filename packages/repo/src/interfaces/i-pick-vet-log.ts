@@ -7,6 +7,11 @@ export interface IPickVetLog {
   readonly alreadyFailingCommits: string[];
   /** The generated commits whose pick could not be vetted (inconclusive). */
   readonly inconclusiveCommits: string[];
+  /**
+   * The unresolved-module errors the merged trees printed where the tree before already failed
+   * (G2), each once: an environment fact, raised as one note when the queue run ends.
+   */
+  readonly environmentErrors: Set<string>;
   /** The check's command, as the last unvetted pick ran it, for the Warning; empty until one ran. */
   command: string;
 }

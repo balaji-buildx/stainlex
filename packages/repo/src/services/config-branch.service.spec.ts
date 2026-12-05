@@ -64,6 +64,8 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
       command: 'tsc --noEmit -p tsconfig.json',
       outputExcerpt: isFailing ? `${customFile[0]}(1,1): error TS2724` : '',
       flaggedPaths,
+      errors: flaggedPaths.map((path) => `${path}: error TS2724`),
+      unresolvedModuleErrors: [],
     });
   }
 }

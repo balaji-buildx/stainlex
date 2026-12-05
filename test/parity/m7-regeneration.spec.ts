@@ -50,6 +50,13 @@ const conflictOpenedCode = 'Repo/ConflictPrOpened';
 /** The code a broken invariant raises (F37). */
 const customCodeChangedCode = 'Repo/CustomCodeChanged';
 
+/** The code that fails a merge the vet found breaking the build, and the one that notes the machine's unresolved modules. */
+const mergeVetFailedCode = 'Repo/MergeVetFailed';
+const mergeVetEnvironmentCode = 'Repo/MergeVetEnvironment';
+
+/** The packages the adopted SDK's custom code imports and the vet's `tsc` cannot resolve. */
+const unresolvedPackages = ['ws', 'dockerode', 'tar-stream'];
+
 /** The branch a conflict review's pull request comes from (F37). */
 const reviewHead = 'generated--merge-conflict';
 
@@ -154,6 +161,11 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       expect(regeneration.isNextAdvanced, label).toBe(true);
       expect(regeneration.nextTrailer, label).toBe(regeneration.generatedTip);
       expect(regeneration.codes, label).not.toContain(customCodeChangedCode);
+      expect(regeneration.codes, label).not.toContain(mergeVetFailedCode);
+      // A git conflict opens its review before any pick is vetted, so only the others carry the note.
+      for (const unresolvedPackage of regeneration.isConflicted ? [] : unresolvedPackages) {
+        expect(regeneration.environmentNotes.join('\n'), label).toContain(unresolvedPackage);
+      }
     }
     expect(pingFiles).not.toBe('');
   });
@@ -256,6 +268,10 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     return {
       index,
       codes,
+      environmentNotes: [outcome, landing]
+        .flatMap((build) => build?.diagnostics ?? [])
+        .filter(({ code }) => code === mergeVetEnvironmentCode)
+        .map(({ message }) => message),
       errorMessages: [outcome.error, landing?.error ?? null].flatMap((error) =>
         error === null ? [] : [error.message],
       ),

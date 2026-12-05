@@ -34,6 +34,26 @@ const colourEscapePattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 
 const flaggedFilePattern = /((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi|go))(?=[(:])/gu;
 
 /**
+ * One positioned error line: an optional `vet: ` prefix (go vet), the file, its position
+ * (`(1,2)` for tsc, `:1:2` or `:1` for the rest) and what follows. Stainlex's own reading of what
+ * the checkers print, UNCONFIRMED against their documentation.
+ */
+const errorLinePattern =
+  /^(?:vet: )?((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi|go))(?:\(\d+,\d+\)|:\d+(?::\d+)?)\s*(?:-\s*)?:?\s*(.*)$/u;
+
+/** A positioned line that is not an error: the checkers' warnings, notes and hints. */
+const notErrorMessagePattern = /^(?:warning|note|information|hint)\b/iu;
+
+/**
+ * An error that says a package cannot be found on this machine, so it belongs to the environment,
+ * not the code: tsc TS2307 and TS7016, pyright `reportMissingImports` and `reportMissingModuleSource`, mypy
+ * `import-not-found`, `import-untyped` and `import`, and go's missing-package messages. Stainlex's
+ * own list, UNCONFIRMED against the checkers' documentation.
+ */
+const unresolvedModulePattern =
+  /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
+
+/**
  * Type-checks a tree the merge chain made, for `build --integrate`'s post-merge vetting (F37, M6b
  * task 570-V): the repo package's `IIntegratedTreeCheck`, run through the build's check runner.
  *
@@ -47,6 +67,9 @@ const flaggedFilePattern = /((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi
  *   review can fix that, so the run fails before anything is pushed.
  * - The files the output names inside the tree are its flagged paths, read from everything the
  *   check printed: only the excerpt in the diagnostic is cut for display.
+ * - Each positioned error line is also read as `path: message` without its position, sorted with
+ *   repeats kept, and split into unresolved-module errors and the rest (G2): vetting compares the
+ *   rest between a merged tree and its parent.
  * - The config directory is removed on every path; the tree is only read.
  */
 export class IntegratedTreeCheckService {
@@ -107,11 +130,14 @@ export class IntegratedTreeCheckService {
         { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
         command,
       );
+      const errorLines = this.listErrorLines(outcome.output, workingDirectory, treeDirectory);
       return {
         isPassed: outcome.succeeded,
         command: [command.command, ...command.args].join(' '),
         outputExcerpt: outcome.outputExcerpt,
         flaggedPaths: this.listFlaggedPaths(outcome.output, workingDirectory, treeDirectory),
+        errors: errorLines.filter((line) => !unresolvedModulePattern.test(line)),
+        unresolvedModuleErrors: errorLines.filter((line) => unresolvedModulePattern.test(line)),
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
@@ -138,6 +164,34 @@ export class IntegratedTreeCheckService {
       .filter((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path))
       .map((path) => path.replaceAll('\\', '/'));
     return [...new Set(paths)].sort();
+  }
+
+  /**
+   * Lists the errors a check's output prints inside the tree, each as `path: message` with the path
+   * repo-relative and the position left out, so an error that only moved to another line is the
+   * same error (G2).
+   *
+   * @param output - what the check printed.
+   * @param workingDirectory - where it ran, which a relative path is relative to.
+   * @param treeDirectory - the tree.
+   * @returns the errors, sorted, a repeated error as many times as it is printed; warnings, notes and files outside the tree are left
+   *   out.
+   */
+  private listErrorLines(
+    output: string,
+    workingDirectory: string,
+    treeDirectory: string,
+  ): readonly string[] {
+    const lines = output.replace(colourEscapePattern, '').split('\n');
+    const errors = lines.flatMap((line) => {
+      const [, path = '', message = ''] = errorLinePattern.exec(line.trim()) ?? [];
+      const treePath = relative(treeDirectory, resolve(workingDirectory, path));
+      const isInTree = path !== '' && !treePath.startsWith('..') && !isAbsolute(treePath);
+      return isInTree && !notErrorMessagePattern.test(message)
+        ? [`${treePath.replaceAll('\\', '/')}: ${message}`]
+        : [];
+    });
+    return errors.sort();
   }
 
   /**

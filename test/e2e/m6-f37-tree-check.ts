@@ -45,6 +45,17 @@ export class F37TreeCheck implements IIntegratedTreeCheck {
       .map(({ file }) => (file === undefined ? '' : relative(request.treeDirectory, file.fileName)))
       .filter((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path))
       .map((path) => path.replaceAll('\\', '/'));
+    const errorLines = errors.flatMap(({ file, code, messageText }) => {
+      const path = file === undefined ? '' : relative(request.treeDirectory, file.fileName);
+      return path === '' || path.startsWith('..') || isAbsolute(path)
+        ? []
+        : [
+            `${path.replaceAll('\\', '/')}: error TS${code}: ${ts.flattenDiagnosticMessageText(
+              messageText,
+              ' ',
+            )}`,
+          ];
+    });
     return Promise.resolve({
       isPassed: errors.length === 0,
       command: 'tsc --noEmit --strict src/**/*.ts',
@@ -55,6 +66,10 @@ export class F37TreeCheck implements IIntegratedTreeCheck {
         )
         .join('\n'),
       flaggedPaths: [...new Set(flaggedPaths)].sort(),
+      errors: [...new Set(errorLines.filter((line) => !line.includes(' error TS2307:')))].sort(),
+      unresolvedModuleErrors: [
+        ...new Set(errorLines.filter((line) => line.includes(' error TS2307:'))),
+      ].sort(),
     });
   }
 }
