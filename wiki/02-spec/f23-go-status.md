@@ -206,3 +206,21 @@ Go writes streaming on v2 and refuses it on v1.
 - **Every other v1 page form stays refused, owned by phase 3**, with a message naming the written forms. That
   includes `basic`'s next cursor with `has_more`.
 - **UNCONFIRMED:** `api:"required"` taken from the pagination block's `required`, and the page and holder names.
+
+## Update, 2026-12-05: acceptance 4 and the 1.22 matrix (M5b task 468)
+
+- **Acceptance 4 is met on both surfaces** at `test/e2e/m5-go-checks.e2e.spec.ts`, test `f23-acceptance-4`. Each
+  conformance fixture is staged as the conformance overlay does (`package_name: acme`, the driver's module path default,
+  `enable_v2: true` for v2). Where `GoWriter.inspect` refuses nothing, the SDK is written and `go vet ./...` and
+  `go build ./...` must exit 0 with an empty stderr, and `gofmt -s -l` must list no file.
+  - 18 SDKs are written: `auth`, `auth-legacy`, `auth-oauth`, `browser`, `browser-dangerous-allow` and
+    `client-core-static` on both surfaces; `basic` and the four streaming fixtures on v2; `pagination-single` on v1.
+    Every other fixture is refused whole on that surface (the same refusals as the `notWritten` lists). The list is pinned,
+    so a change to what the writer refuses shows in the test.
+  - No generated Go needed a change: all 18 passed on the first run.
+- **Acceptance 1 holds on Go 1.22.12 as well.** `GOTOOLCHAIN=go1.22.12` (`STAINLEX_MATRIX_GO`), read from the seeded
+  toolchain module offline, runs `m5-go-conformance.e2e.spec.ts` for v2 then v1: 0 fail, and the same `notWritten`,
+  `divergence`, `notApplicable` and `exceptedRows` lists as the 1.27.3 run, and the same pass counts (44 and 31). The
+  test `f23-acceptance-1 (matrix)` runs it in its own Vitest process.
+- **Design decision 7's fallback was not needed.** The v2 default `go` directive stays `1.22`: v2 builds on 1.22.12.
+
