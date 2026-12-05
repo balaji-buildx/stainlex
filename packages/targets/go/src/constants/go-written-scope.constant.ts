@@ -10,6 +10,7 @@ import {
   type IResourceModel,
   isParameterFilledBySdk,
   ParameterLocation,
+  RequestEncoding,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -299,6 +300,43 @@ export const listQueryFields = (method: IMethodModel): IParameterModel[] =>
       !isParameterFilledBySdk(parameter) &&
       !parameter.excludedTargets.includes(goTarget),
   );
+
+/**
+ * The declared model a v2 method's JSON body is held whole as: the model the body is a `$ref` to
+ * (`IMethodModel.bodyModelName`). Its params struct then holds one field, the model's params form
+ * named for the model, and marshals it as the body (H's `InstanceStandbyParams.StandbyInstanceRequest`,
+ * `InstanceSnapshotScheduleUpdateParams.SetSnapshotScheduleRequest` and
+ * `ResourceReclaimMemoryParams.MemoryReclaimRequest`, H:instance.go:1781-1788,
+ * instancesnapshotschedule.go:83-90, resource.go:380-387@8dd4897; task 639). Exactly H's three
+ * bodies that are a `$ref` to a model the config declares are held whole; its bodies that are a
+ * `$ref` to an undeclared schema are flattened (`InstanceNewParams` for `CreateInstanceRequest`). A
+ * declares no body's schema as a model. v1 has no pin, so its bodies stay flattened.
+ *
+ * @param method - a written v2 method.
+ * @returns the model's name, or `null` when the body is not held whole.
+ */
+export const findWholeBodyModelName = (method: IMethodModel): string | null =>
+  method.requestEncoding === RequestEncoding.json ? method.bodyModelName : null;
+
+/**
+ * The models v2 holds a method's body as whole (`findWholeBodyModelName`), across the client's and
+ * every written resource's methods, each once, in method order.
+ *
+ * @param client - the client.
+ * @param resources - the top-level resources.
+ * @returns the models' names.
+ */
+export const listWholeBodyModelNames = (
+  client: IClientModel,
+  resources: readonly IResourceModel[],
+): string[] => [
+  ...new Set(
+    [
+      ...listWrittenMethods(client.methods),
+      ...listWrittenResources(resources).flatMap(({ methods }) => listWrittenMethods(methods)),
+    ].flatMap((method) => findWholeBodyModelName(method) ?? []),
+  ),
+];
 
 /**
  * The fields of a v1 method's params struct: its JSON body fields, else its query fields

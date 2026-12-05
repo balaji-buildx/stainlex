@@ -15,4 +15,10 @@ export interface IGoParamsStruct extends IGoParamsScope {
    * (H:volume.go:185-222@8dd4897).
    */
   isBesideRawBody: boolean;
+  /**
+   * The Go name of the one field that holds its JSON body whole (`findWholeBodyModelName`), which
+   * takes no tag and is marshalled as the body (H:instance.go:1781-1791@8dd4897); `null` for any
+   * other struct.
+   */
+  wholeBodyFieldName: string | null;
 }

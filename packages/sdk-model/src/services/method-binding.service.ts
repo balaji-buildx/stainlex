@@ -81,7 +81,6 @@ export class MethodBindingService {
       return null;
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { bodyParameterName, composedModels } = methodParameters;
     const envelope = responseEnvelopeService.buildResponseType(source, endpoint, context);
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } = envelope;
     const paramsRoot = this.claimParamsRoot(source, endpoint, methodParameters, context);
@@ -97,10 +96,11 @@ export class MethodBindingService {
       path: endpoint.path,
       parameters,
       paramsTypeName: paramsRoot.name,
-      paramsComposedModels: composedModels,
+      paramsComposedModels: methodParameters.composedModels,
+      bodyModelName: methodParameters.bodyModelName,
       paramsObjectConstraints: methodParameters.objectConstraints,
-      bodyParameterName,
-      isBodySpread: isWholeBodySpread(parameters, bodyParameterName, streaming),
+      bodyParameterName: methodParameters.bodyParameterName,
+      isBodySpread: isWholeBodySpread(parameters, methodParameters.bodyParameterName, streaming),
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(

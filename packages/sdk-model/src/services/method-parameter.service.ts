@@ -102,14 +102,12 @@ export class MethodParameterService {
       source.declaration.positional_params,
     );
     return {
+      ...body,
       parameters: this.parts.parameterSerialisationService.mapToBracketFreeParameters(
         placed,
         endpoint.parameters,
         context,
       ),
-      bodyParameterName: body.bodyParameterName,
-      composedModels: body.composedModels,
-      objectConstraints: body.objectConstraints,
     };
   }
 

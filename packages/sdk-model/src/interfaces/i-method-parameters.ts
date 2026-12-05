@@ -21,6 +21,11 @@ export interface IMethodParameters {
    */
   composedModels: readonly IModelTypeReference[];
   /**
+   * The declared model an object body whose fields are parameters is a `$ref` to, directly; `null`
+   * for any other body (task 639).
+   */
+  bodyModelName: string | null;
+  /**
    * What an object body whose fields are parameters says of its properties as a whole; `null` for
    * any other body, or one that says nothing (T4).
    */

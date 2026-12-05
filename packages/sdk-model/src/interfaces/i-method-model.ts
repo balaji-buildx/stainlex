@@ -66,6 +66,17 @@ export interface IMethodModel {
    */
   paramsComposedModels: readonly IModelTypeReference[];
   /**
+   * The declared model the request body is a `$ref` to, directly, when the body is an object whose
+   * fields {@link parameters} copy; `null` for any other body.
+   *
+   * @remarks
+   * Recorded, not acted on: the fields stay parameters and the model gains no request use
+   * (`ModelWireUseService`), so no writer's output changes for it. The Go writer holds such a body
+   * whole, as H's `InstanceStandbyParams.StandbyInstanceRequest` (H:instance.go:1781-1788@8dd4897;
+   * task 639).
+   */
+  bodyModelName: string | null;
+  /**
    * What the object request body whose fields are {@link parameters} says of its properties as a
    * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
    * body, or one that says nothing (T4).

@@ -77,7 +77,7 @@ export class ModelRenameService {
     };
   }
 
-  /** Renames the models a method's parameters, response and params composition name. */
+  /** Renames the models a method's parameters, response, params composition and body model name. */
   private renameMethod(method: IMethodModel, renames: ReadonlyMap<string, string>): IMethodModel {
     return {
       ...method,
@@ -94,6 +94,10 @@ export class ModelRenameService {
               itemType: this.renameType(method.pagination.itemType, renames),
             },
       paramsComposedModels: this.renameReferences(method.paramsComposedModels, renames),
+      bodyModelName:
+        method.bodyModelName === null
+          ? null
+          : (renames.get(method.bodyModelName) ?? method.bodyModelName),
     };
   }
 

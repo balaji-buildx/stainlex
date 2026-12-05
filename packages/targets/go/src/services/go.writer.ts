@@ -12,7 +12,10 @@ import {
 } from '@stainlex/writer-kit';
 
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
-import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import {
+  listWholeBodyModelNames,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
@@ -72,7 +75,7 @@ export class GoWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.goUnwritableShapeFinder.inspect(model);
+    return this.parts.goUnwritableShapeFinder.inspect(this.recordWholeBodyUse(model));
   }
 
   /**
@@ -82,7 +85,7 @@ export class GoWriter implements ITargetWriter {
    *   `inspect` reports first.
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const sdk = this.buildSdkContext(model, context.generatorVersion);
+    const sdk = this.buildSdkContext(this.recordWholeBodyUse(model), context.generatorVersion);
     const { goClientFileService, goRuntimeFilesService, sharedFileService } = this.parts;
     const isV2 = sdk.namingContext.surface === GoSurface.v2;
     const sharedAliases = sharedFileService.listAliasDeclarations(sdk);
@@ -132,6 +135,29 @@ export class GoWriter implements ITargetWriter {
       ),
       constantFileService.buildFile(constantFileService.listConstants(sdk), sdk),
     ];
+  }
+
+  /**
+   * Counts each model v2 holds a method's body whole as (`findWholeBodyModelName`) as request-used,
+   * which the SDK model does not, since it flattens the body (`ModelWireUseService`): so its params
+   * form is written and, when nothing else reaches it, no response struct, as H writes
+   * `StandbyInstanceRequestParam` and no `StandbyInstanceRequest` (H:instance.go:1281@8dd4897; task
+   * 639). v1 holds no body whole, so its model is returned unchanged.
+   *
+   * @param model - the SDK model.
+   * @returns the model the writer and the shape finder read.
+   */
+  private recordWholeBodyUse(model: ISdkModel): ISdkModel {
+    const { surface } = this.parts.surfaceSelectionService.resolveNamingContext(model);
+    const names = listWholeBodyModelNames(model.client, model.resources);
+    if (surface !== GoSurface.v2 || names.length === 0) {
+      return model;
+    }
+    const tree = { resources: model.resources, clientMethods: model.client.methods };
+    return {
+      ...model,
+      models: this.parts.modelWireUseService.recordWireUse(tree, model.models, names),
+    };
   }
 
   /**

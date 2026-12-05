@@ -33,6 +33,24 @@ export const toJsonMarshalMethodLines = (typeName: string): string[] => [
   '}',
 ];
 
+/**
+ * A v2 params struct's `MarshalJSON` and `UnmarshalJSON` when it holds its body whole
+ * (`findWholeBodyModelName`): the field is marshalled as the body itself
+ * (H:instance.go:1786-1791@8dd4897).
+ *
+ * @param typeName - the struct's type name.
+ * @param fieldName - the Go name of the field that holds the body.
+ * @returns the methods' lines.
+ */
+export const toWholeBodyMarshalMethodLines = (typeName: string, fieldName: string): string[] => [
+  `func (r ${typeName}) MarshalJSON() (data []byte, err error) {`,
+  `	return shimjson.Marshal(r.${fieldName})`,
+  '}',
+  `func (r *${typeName}) UnmarshalJSON(data []byte) error {`,
+  '	return apijson.UnmarshalRoot(data, r)',
+  '}',
+];
+
 /** The `apiquery` constant of each `query_settings.array_format` (H:volume.go:179-182@8dd4897). */
 export const arrayQueryFormats: Readonly<Record<ArrayFormat, string>> = {
   [ArrayFormat.comma]: 'ArrayQueryFormatComma',

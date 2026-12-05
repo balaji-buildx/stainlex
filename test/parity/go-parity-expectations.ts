@@ -89,6 +89,13 @@ const runtimeSpellingReason =
  * (H:build.go:253, 267, resource.go:89@8dd4897), so check 1 loses `CPUs`, `MemoryMB` and
  * `resource_test.go`'s "too many errors" (11 to 8) and check 2 `BuildNewParams`' four casing rows and
  * `GPUProfile`'s `FramebufferMB` rename and JSON change (59 to 53).
+ *
+ * Fix round 4, Go 4b whole bodies (task 639, 2026-12-05): a JSON body that is a `$ref` to a model the
+ * config declares is held whole, as H's `InstanceStandbyParams.StandbyInstanceRequest`
+ * (`findWholeBodyModelName`), and its model is written in its params form only. Hypeman's three
+ * such bodies (`StandbyInstanceRequest`, `SetSnapshotScheduleRequest`, `MemoryReclaimRequest`) take
+ * check 1 from 8 to 2 rows (`LogsStreaming` and "the baseline check" are left) and check 2 from 53
+ * to 18.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -104,7 +111,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [8, 53, 0],
+    differenceCounts: [2, 18, 0],
     owner: goWriterOwner,
     ownerReason: goWriterReason,
   },

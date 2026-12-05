@@ -1,4 +1,4 @@
-import type { ModelNamingService } from '@stainlex/sdk-model';
+import { type ModelNamingService, ModelWireUseService } from '@stainlex/sdk-model';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
 import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
@@ -84,6 +84,7 @@ export function createGoModule(
     ...resourceFileServices,
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
+    modelWireUseService: new ModelWireUseService(),
     goLanguageProfile: new GoLanguageProfile(shared.goNamingService, surfaceSelectionService),
   });
   return {
