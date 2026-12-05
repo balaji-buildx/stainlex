@@ -1,3 +1,5 @@
+import { ParityCheckStatus } from '@stainlex/migrate';
+
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 
 /**
@@ -56,7 +58,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     // Builds (2026-12-05). Check 1: 2 rows are the baseline's own `go vet` failure in
     // internal/apijson/json_test.go (it fails on the baseline too) and 2 are the `RouteIDs`/`StopIDs`
     // plural-initialism gap (next Go item). Check 2: 101 rows for the fix rounds. Tier C: no check 3.
-    checkStatuses: ['failed', 'failed', 'notRun'],
+    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
     differenceCounts: [4, 101, 0],
     owner: null,
     ownerReason: null,
