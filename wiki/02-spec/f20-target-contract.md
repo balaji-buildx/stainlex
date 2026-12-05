@@ -299,3 +299,17 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
 
 **Dated updates of 2026-11-11 and 2026-11-13** (behaviours a writer does not write yet, ON-25; per-target exceptions, five outcomes and divergence selection; driver port v2, the fixture overlay and the variants), in their own page: [F20 notes](f20-target-contract-notes.md).
+
+**Status note, 2026-12-05 (M5b task 470): acceptance 4 met for Go, with its second half re-owned to F3.**
+- **No Go edition writes a default timeout.** `packages/targets/go/src/services/go-edition.acceptance.spec.ts`
+  (`f20-acceptance-4 (go editions)`) builds `client-core` under `go.2025-10-08`, `go.2026-2-3`, `go.2026-03-10` and
+  `go.2026-04-15`, on both Go surfaces, and the only `option.WithRequestTimeout` written is `cards.export`'s own
+  configured 2000 ms, never in `client.go`, whose `DefaultClientOptions` holds no timeout at all. The client's 60 s contract default is not written.
+  The writer's output does not vary by edition today, so the four-edition loop guards against a future edition-dependent
+  default timeout rather than proving a present difference.
+- **The per-method timeout is unchanged for Go.** `timeouts/f12-acceptance-6` passes on v2 and v1 in the Go conformance
+  gate (`m5-go-conformance.e2e.spec.ts`): the 2000 ms method timeout fires, and `cards.retrieve` survives and sends no
+  `x-stainless-timeout`.
+- **Not claimed:** that only a stainlex-defined Go edition introduces the 60 s default. That needs the stainlex edition
+  that F3 owns (M5 design, decision 5).
+

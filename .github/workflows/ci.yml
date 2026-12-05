@@ -117,6 +117,8 @@ jobs:
   #   4. `python-go`: the Python and Go walking skeletons (M4) and F41 on the Python and Go pinned bases
   #      (M6), which run offline from the seeded wheelhouse, Go module cache and reference cache and need
   #      uv, Python and Go on the runner (D97, D103).
+  #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
+  #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
@@ -133,8 +135,11 @@ jobs:
             files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-success-criterion-7 m6-f40-action
           - name: python-go
             files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-python-typecheck
+          - name: go-checks
+            files: m5-go-checks
+            timeoutMinutes: 90
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.shard.timeoutMinutes || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,10 +168,10 @@ jobs:
       # The `python-go` shard's toolchains and offline caches (the Pythons, Go, wheelhouse, Go modules and
       # reference SDKs), the same action `build-and-unit` uses.
       - name: Set up the toolchains and seeds
-        if: matrix.shard.name == 'python-go'
+        if: matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks'
         uses: ./.github/actions/setup-toolchains
         with:
-          python-wheelhouse: 'true'
+          python-wheelhouse: ${{ matrix.shard.name == 'python-go' }}
       - name: Check the toolchains
         if: matrix.shard.name == 'python-go'
         run: pnpm check:toolchains

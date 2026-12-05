@@ -272,6 +272,9 @@ describe('M5b gate 463: Go v2 conformance green', () => {
       notApplicableScenarioIds,
     );
     expect(listScenarioIds(report, ScenarioOutcomeKind.pass)).toHaveLength(passCount);
+    // F20 acceptance 4 (task 470): the per-method timeout fires, and `cards.retrieve` survives it
+    // and sends no `x-stainless-timeout`.
+    expect(listScenarioIds(report, ScenarioOutcomeKind.pass)).toContain('f12-acceptance-6');
   });
 
   it('the run passes, with every contract row covered or excepted', () => {
@@ -331,6 +334,9 @@ describe('M5b gate 464: Go v1 conformance green', () => {
     );
     expect(listScenarioIds(report, ScenarioOutcomeKind.pass, v1ResultIdSuffix)).toHaveLength(
       v1PassCount,
+    );
+    expect(listScenarioIds(report, ScenarioOutcomeKind.pass, v1ResultIdSuffix)).toContain(
+      'f12-acceptance-6',
     );
   });
 
