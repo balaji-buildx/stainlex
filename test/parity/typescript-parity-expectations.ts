@@ -43,13 +43,19 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * as on the baseline (377 passed, 81 skipped). Check 3 now runs and finds 1 difference: the baseline's
  * tests send no request (H6, hypeman's mock tests are disabled upstream), which is expected and owned by
  * phase 3 (D108). Check 2's 140 are left for the next round.
+ *
+ * Fix round 4 (task 639, 2026-12-05): the client's hooks name their parameters as AN 0.85.0 and hypeman do
+ * (`inputOptions`, `options`, `request`, the destructured `{ url, options }` and `{ values, nulls }`),
+ * `static toFile` carries no annotation, and a camelCase path parameter takes its initialisms (`snapshotID`,
+ * `volumeID`). Hypeman's check 2 drops by 17 (140 to 123) and anthropic's by 10 (1897 to 1887). The rest of
+ * hypeman's check 2 is listed with its evidence in `typescript-output-observed-2.md` (rows H-M7 4 to 14).
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [41, 1897, 0],
+    differenceCounts: [41, 1887, 0],
     owner: null,
     ownerReason: null,
   },
@@ -66,7 +72,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 140, 1],
+    differenceCounts: [0, 123, 1],
     owner: null,
     ownerReason: null,
   },

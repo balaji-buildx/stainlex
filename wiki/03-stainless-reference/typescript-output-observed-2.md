@@ -73,6 +73,31 @@ the trigger above (still UNCONFIRMED): hypeman-ts `22f83f9d` `src/internal/qs/` 
 (`qs.stringify(query, { arrayFormat: 'comma' })`); believe-typescript `e335bef3` `src/internal/utils/query.ts` (a
 primitive-only encoder, no qs). See [F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md).
 
+## Public surface the hypeman baseline pins (2026-12-05, M7 task 639)
+
+Read from the hash-checked reference cache, no network, while working hypeman-ts check 2 (rows H4 and H5).
+"H" is hypeman-ts `22f83f9d`; AN is anthropic-sdk-typescript 0.85.0 `43686025`; G is grid-js-sdk `f876a478`; I is
+isaacus-typescript `3c85fd30`; B is believe-typescript (`253f2634` before, `e335bef3` after its "enable tree
+shaking" commit); K, C and F are keycard-ts `85b7fd2e`, chunkify-typescript `79c40f39` and finch-api-node
+`12469f56`; CF is cloudflare-typescript `6dbe1fc4`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 1 | The client's hooks name their parameters `buildRequest(inputOptions, { retryCount = 0 })`, `prepareOptions(options)`, `prepareRequest(request, { url, options })` and `validateHeaders({ values, nulls })`, in H and AN alike | H `src/client.ts:295,351,359,673`; AN `src/client.ts:453,558,566,928` |
+| H-M7 2 | A positional path argument is the wire name camelCased with its initialisms upper-cased, a camelCase wire name included: `{snapshotId}` is `snapshotID`, `{volumeId}` is `volumeID` | H `src/resources/snapshots.ts:35,52`, `src/resources/instances/volumes.ts:22,42` |
+| H-M7 3 | `static toFile = Uploads.toFile;` carries no type annotation, and `toFile`'s optional parameters say `\| undefined` | H `src/client.ts:805`, `src/internal/to-file.ts:83-87` |
+| H-M7 4 | A raw `application/gzip` request body (`type: string`) is typed `string \| ArrayBuffer \| ArrayBufferView \| Blob \| DataView` (the `BlobPart` union), not `Uploadable`, and is sent as is; the method's own example passes `fs.createReadStream(...)`, which that type does not accept | H `src/resources/volumes.ts:61-79`, `src/internal/uploads.ts:6` |
+| H-M7 5 | A `text/event-stream` success response with no `streaming` block is still a stream: `APIPromise<Stream<BuildEvent>>`, `Accept: text/event-stream`, `stream: true`, and the query argument `\| undefined = {}` (no `\| null`). An event schema of `type: string` is declared as `InstanceLogsResponse = string`. Hypeman-go streams the same two methods | H `src/resources/builds.ts:50-61`, `src/resources/instances/instances.ts:128-139,790`; hypeman-go `build.go:89`, `instance.go:135` |
+| H-M7 6 | An inline object held as a map's values in a params type is declared in the params namespace under the property's name, with its own nested objects under it: `credentials?: { [key: string]: InstanceCreateParams.Credentials }`, then `Credentials.Inject`, `Inject.As`, `Credentials.Source` | H `src/resources/instances/instances.ts:822,915-960` |
+| H-M7 7 | A model named like a resource class keeps its name. In the resource's own file the class and the interface share it (`class Resources` and `interface Resources`, declaration merging), and the namespace re-exports the type. A model named like a sub-resource class of its resource (`SnapshotSchedule` beside `instances.snapshot_schedule`) keeps the name in the parent's namespace; the sub-resource class is then neither assigned (`Instances.X = X`) nor exported there, and its file reaches the model as `InstancesAPI.SnapshotSchedule` | H `src/resources/resources.ts:7,281,316-330`; `src/resources/instances/instances.ts:7-8,23,670,1136-1195`; `src/resources/instances/snapshot-schedule.ts:4,36`; `src/resources/instances/index.ts` |
+| H-M7 8 | A declared model used in both a request and a response is one type: `AutoStandbyPolicy` types `Instance.auto_standby` and `InstanceCreateParams.auto_standby` alike. No `…Param` type is declared in H, G, I, B, K, C or F; only CF declares pairs from one schema (`CORSHeaders`/`CORSHeadersParam`) | H `src/resources/instances/instances.ts:245,388,808`; CF `src/resources/zero-trust/access/applications/applications.ts:2574,2617` |
+| H-M7 9 | With one security scheme, `authHeaders` returns its header inline and there is no per-scheme helper (H, I, B); with two or more, each scheme has a protected helper (AN, G, K, C, F) | H `src/client.ts:299-301`; I `src/client.ts:213-215`; B `src/client.ts:359-361@e335bef`; G `src/client.ts:355-373` |
+| H-M7 10 | A config with one environment writes no `environment` option and no `environments` map; `#baseURLOverridden` compares with the one URL (H, I, G) | H `src/client.ts:287-289`; I `src/client.ts:202`; G `src/client.ts:343` |
+| H-M7 11 | `getAPIList` and `requestAPIList` are written only beside pagination: H and I (no `pagination.ts`) have neither; AN, G, B, C and F have both | G `src/client.ts:652`; B `src/client.ts:623@e335bef` |
+| H-M7 12 | `_options` is `private` in H, G, I, B (both pins), K, C and F; only AN has it `protected` | G `src/client.ts:255`; I `src/client.ts:129` |
+| H-M7 13 | No `Base<Client>` class: the client class holds the request loop itself in H, I, G, K, C, F and B before tree shaking; `BaseBelieve` appears with tree shaking (`src/tree-shakable.ts`), and AN has `BaseAnthropic` with no `tree-shakable.ts`. What makes AN split is UNCONFIRMED | AN `src/client.ts:352,1072`; B `src/client.ts:247@253f263` |
+| H-M7 14 | Errors carry no `requestID` and `APIPromise` resolves to `T`, not `WithRequestID<T>`, in every pin that ships `core/error.ts` (H, I, G, B) except AN; no spec of these declares a `request-id` header, so the trigger is UNCONFIRMED | AN `src/core/error.ts` |
+
 ## Related
 
 - [TypeScript output observed](typescript-output-observed.md): AN-M2c rows 1 to 10 and every earlier row.
