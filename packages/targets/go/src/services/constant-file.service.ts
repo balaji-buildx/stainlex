@@ -91,10 +91,11 @@ export class ConstantFileService {
   /**
    * Lists every constant the SDK's structs use: the string constant fields of each declared object
    * model, in a written resource or `$shared`, on its response struct and its params form, then of
-   * each written method's params (task 449).
+   * each written method's params (task 449), then of each method's own response struct
+   * (`ResponseTypeService.toMethodResponse`, task 636 B3).
    *
    * @param context - the SDK model and its naming.
-   * @returns each value once, in model, then method, and field order.
+   * @returns each value once, in model, then method params, then method response, and field order.
    */
   listConstants(context: IGoTypeContext): IGoConstantType[] {
     const resources = listWrittenResources(context.model.resources);
@@ -108,6 +109,13 @@ export class ConstantFileService {
         ...(wireUse === ModelWireUse.response ? [] : listRequestProperties(properties)),
       ]),
       ...resources.flatMap(({ methods }) => listWrittenMethods(methods).flatMap(listParamsFields)),
+      ...resources.flatMap(({ methods }) =>
+        listWrittenMethods(methods).flatMap((method) =>
+          listResponseProperties(
+            this.responseTypeService.toMethodResponse(method, context)?.type.properties ?? [],
+          ),
+        ),
+      ),
     ].map(({ type }) => type);
     for (const type of types) {
       const typeName = this.goTypeService.toConstantTypeName(type, context.namingContext);

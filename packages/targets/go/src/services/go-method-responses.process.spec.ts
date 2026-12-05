@@ -78,6 +78,7 @@ components:
       properties:
         id: { type: string, description: Unique identifier for the skill. }
         created_at: { type: string, format: date-time }
+        type: { type: string, const: skill_created, default: skill_created }
     Skill:
       type: object
       required: [id]
@@ -228,6 +229,9 @@ describe('per-method response structs on the Go surfaces (M7 task 636 B3, GH1, G
       );
       const skills = source('skill.go');
       expect(skills).toContain('(res *SkillNewResponse, err error) {');
+      expect(skills).toMatch(
+        /\tType +constant\.SkillCreated +`json:"type" default:"skill_created"`\n/,
+      );
       expect(skills.indexOf('type Skill struct')).toBeLessThan(
         skills.indexOf('type SkillNewResponse struct'),
       );
