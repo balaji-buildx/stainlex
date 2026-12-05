@@ -184,12 +184,20 @@ function toPythonPath(importRoot: string, inherited: string | null): string {
  * @param testFiles - the baseline's test files, relative to the tree.
  * @returns pyright's `--pythonpath <interpreter>` and each test file's absolute path, and the tree's
  *   `PYTHONPATH`.
+ * @throws WireRecordingUnavailableException for no test file: given none, pyright would check the
+ *   whole project, which the rule above forbids (M7 parity round 3).
  */
 async function resolveCheckScope(
   parts: Pick<IsolationParts, 'toolchain' | 'inheritedPythonPath'>,
   directory: string,
   testFiles: readonly string[],
 ): Promise<IBaselineCommandScope> {
+  if (testFiles.length === 0) {
+    throw new WireRecordingUnavailableException(
+      'pyright',
+      'the baseline has no test file to check, and pyright given none would check the whole project',
+    );
+  }
   const root = await findPythonImportRoot(directory);
   return {
     extraArgs: [

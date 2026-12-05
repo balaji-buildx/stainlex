@@ -14,8 +14,9 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
 ];
 
 /**
- * The Python parity proof's verdicts (task 634, 2026-11-28; fix round 1, task 636, and round 2, task 637, 2026-12-05), one
- * per checked Python row of the fixture matrix, in its order. A refusing code or a failing check is a
+ * The Python parity proof's verdicts (task 634, 2026-11-28; fix round 1, task 636, round 2, task
+ * 637, and round 3, task 638, 2026-12-05), one per checked Python row of the fixture matrix, in its
+ * order. A refusing code or a failing check is a
  * fix row for the M7 fix rounds (tasks 636–639); a round, or a seeded tool, that changes a verdict
  * updates its entry here. The per-code messages are in
  * `test/parity/results/python/<fixture>/build-refusal.json`, the differences in its

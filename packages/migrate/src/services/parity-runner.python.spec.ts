@@ -9,6 +9,7 @@ import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
 import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
 import { ParityRunnerService } from './parity-runner.service.js';
+import { toCheckScopeResolver } from './parity-tree-environment.js';
 import {
   BareNameToolchain,
   createParityRunnerParts,
@@ -97,5 +98,23 @@ describe("ParityRunnerService, Python check 1's compile step (M7 parity round 2)
           'it no longer compiles against the new SDK: Argument of type "Literal[\'a\']" cannot be assigned to parameter "x"',
       },
     ]);
+  });
+
+  it("raises, and never checks the whole project, when check 1's compile step is given no baseline test (M7 parity round 3, task 637 review low 2)", async () => {
+    const [pythonSuite] = paritySuites.filter(({ target }) => target === 'python');
+    const resolveScope =
+      pythonSuite === undefined
+        ? undefined
+        : toCheckScopeResolver(
+            { toolchain: new BareNameToolchain(), inheritedPythonPath: null },
+            pythonSuite,
+          );
+    const testFile = 'tests/test_client.py';
+
+    await expect(resolveScope?.(request.baselineDirectory, [])).rejects.toThrow(
+      WireRecordingUnavailableException,
+    );
+    const scope = await resolveScope?.(request.baselineDirectory, [testFile]);
+    expect(scope?.extraArgs.at(-1)).toBe(join(request.baselineDirectory, testFile));
   });
 });
