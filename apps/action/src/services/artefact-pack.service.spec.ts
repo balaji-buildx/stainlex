@@ -233,6 +233,10 @@ describe('the Python cell', () => {
     const emptyWheelhouse = join(scratchRoot, 'empty-wheelhouse');
     mkdirSync(emptyWheelhouse);
     vi.stubEnv('UV_FIND_LINKS', emptyWheelhouse);
+    // An empty cache too: uv's own cache would otherwise serve a backend some earlier build left there.
+    const emptyCache = join(scratchRoot, 'empty-uv-cache');
+    mkdirSync(emptyCache);
+    vi.stubEnv('UV_CACHE_DIR', emptyCache);
     vi.stubEnv('UV_PYTHON_DOWNLOADS', 'never');
 
     const outcome = await service.pack(toRequest('python', sdk));
