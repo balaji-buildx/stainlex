@@ -114,6 +114,10 @@ function createReleasePathService(
     releaseManifestService: new ReleaseManifestService(json),
     releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
     extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
+    implicitVersionFilesService: new ImplicitVersionFilesService(
+      json,
+      new ExtraFilesUpdaterService(json, yamlSourceService),
+    ),
     createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   });
 }

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
@@ -7,17 +7,12 @@ import {
   ReleaseFileInvalidException,
   releaseConfigFileName,
   releaseManifestFileName,
+  pythonProjectManifestPath,
   rootPackagePath,
-  type ReleaseExtraFile,
 } from '@stainlex/release';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
-import {
-  changelogPath,
-  nodePackageManifest,
-  pythonPackageManifestPath,
-  pythonProjectTable,
-  pythonVersionLinePattern,
-} from '../constants/adoption-release-path.constant.js';
+import { changelogPath } from '../constants/adoption-release-path.constant.js';
 import type { IAdoptionReleasePathParts } from '../interfaces/i-adoption-release-path-parts.js';
 import type { IReleasePathRequest } from '../interfaces/i-release-path-request.js';
 
@@ -34,9 +29,14 @@ import type { IReleasePathRequest } from '../interfaces/i-release-path-request.j
  *   - each `extra-files` entry of N0's `release-please-config.json` that T1 holds is rewritten by
  *     F38's `ExtraFilesUpdaterService`, as release-please would; an entry T1 does not hold is left
  *     out, since there is nothing to version;
- *   - the package manifest's version field: `package.json` for `release-type: node`,
- *     `pyproject.toml`'s `[project]` table for `python`, nothing for `go` (UNCONFIRMED, see the
- *     constants);
+ *   - the files release-please bumps for the `release-type` with no `extra-files` entry (task
+ *     597-S), which F38's release PR bumps by the same `ImplicitVersionFilesService`: for `node`
+ *     the lock files, `samples/package.json` and `package.json`, for `python` `setup.cfg`,
+ *     `setup.py`, `pyproject.toml`, the package `__init__.py` and every `version.py`, and nothing
+ *     for `go`. A file in both is bumped by the implicit update first and the entry's second, as
+ *     the release PR does. The tree's `version.py` files are found by walking the tree's files
+ *     (everything outside `.git`), where a release PR lists the repository's tracked files,
+ *     UNCONFIRMED for an untracked `version.py`;
  *   - `CHANGELOG.md` is never rewritten: T1 keeps G0's copy, when G0 has one.
  * - An `extra-files` entry that resolves outside the clone is refused (P5), by the release
  *   package when the config is read and again here against the clone.
@@ -139,7 +139,7 @@ export class AdoptionReleasePathService {
   }
 
   /**
-   * Rewrites the version in each `extra-files` entry a tree holds and in the package manifest.
+   * Rewrites the version in each implicit version file and `extra-files` entry a tree holds.
    *
    * @param directory - the tree.
    * @param configText - N0's `release-please-config.json`.
@@ -158,24 +158,68 @@ export class AdoptionReleasePathService {
       releaseConfigFileName,
       this.parts.createCollector(),
     );
-    const versioned: readonly ReleaseExtraFile[] =
-      releaseType === 'node' ? [...extraFiles, nodePackageManifest] : extraFiles;
-    for (const extraFile of versioned) {
-      const path = this.resolveInsideClone(
-        directory,
-        typeof extraFile === 'string' ? extraFile : extraFile.path,
-      );
+    const implicitFiles = await this.bumpImplicitFiles(directory, releaseType, version);
+    const listedPaths = extraFiles.map((entry) => (typeof entry === 'string' ? entry : entry.path));
+    for (const extraFile of extraFiles) {
+      const entryPath = typeof extraFile === 'string' ? extraFile : extraFile.path;
+      const path = this.resolveInsideClone(directory, entryPath);
       if (existsSync(path)) {
-        const content = await readFile(path, 'utf8');
+        const bumped = implicitFiles.find((file) => file.path === entryPath);
+        const content = bumped?.content ?? (await readFile(path, 'utf8'));
         await writeFile(
           path,
           this.parts.extraFilesUpdaterService.update(extraFile, content, version, collector),
         );
       }
     }
-    if (releaseType === 'python') {
-      await this.writePythonVersion(join(directory, pythonPackageManifestPath), version);
+    for (const file of implicitFiles.filter((candidate) => !listedPaths.includes(candidate.path))) {
+      await writeFile(join(directory, file.path), file.content);
     }
+  }
+
+  /**
+   * Bumps the files the release type bumps with no `extra-files` entry among those the tree holds.
+   *
+   * @param directory - the tree.
+   * @param releaseType - the config's `release-type`.
+   * @param version - the version.
+   * @returns each such file whose content changes, bumped; nothing is written.
+   * @throws ReleaseFileInvalidException when a JSON file among them is not a JSON object.
+   */
+  private async bumpImplicitFiles(
+    directory: string,
+    releaseType: string,
+    version: string,
+  ): Promise<IOutputFile[]> {
+    const { implicitVersionFilesService } = this.parts;
+    const pyprojectPath = join(directory, pythonProjectManifestPath);
+    const candidatePaths = implicitVersionFilesService.listCandidatePaths(
+      releaseType,
+      existsSync(pyprojectPath) ? await readFile(pyprojectPath, 'utf8') : null,
+      await this.listTreeFiles(directory),
+    );
+    const supplied: IOutputFile[] = [];
+    for (const candidatePath of candidatePaths) {
+      const path = this.findPathInsideClone(directory, candidatePath);
+      if (path !== null && existsSync(path)) {
+        supplied.push({ path: candidatePath, content: await readFile(path, 'utf8') });
+      }
+    }
+    return implicitVersionFilesService.update(releaseType, supplied, version);
+  }
+
+  /**
+   * Lists every file of a tree, outside `.git`.
+   *
+   * @param directory - the tree.
+   * @returns the files' POSIX paths from the tree's root.
+   */
+  private async listTreeFiles(directory: string): Promise<string[]> {
+    const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+    return entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/'))
+      .filter((path) => path !== '.git' && !path.startsWith('.git/'));
   }
 
   /**
@@ -189,11 +233,8 @@ export class AdoptionReleasePathService {
    *   the clone's directory itself.
    */
   private resolveInsideClone(clonePath: string, entry: string): string {
-    const path = resolve(clonePath, entry);
-    const fromClone = relative(clonePath, path);
-    const isOutside =
-      fromClone === '..' || fromClone.startsWith(`..${sep}`) || isAbsolute(fromClone);
-    if (isOutside || fromClone === '') {
+    const path = this.findPathInsideClone(clonePath, entry);
+    if (path === null) {
       throw new ReleaseFileInvalidException(
         releaseConfigFileName,
         `the extra-files entry '${entry}' resolves outside the repository`,
@@ -203,34 +244,18 @@ export class AdoptionReleasePathService {
   }
 
   /**
-   * Sets the first `version = "…"` line of `pyproject.toml`'s `[project]` table.
+   * Resolves a repository-relative path against the scratch clone.
    *
-   * @param path - T1's `pyproject.toml`; nothing is written when it does not exist.
-   * @param version - the manifest version.
-   * @returns once the file is written.
+   * @param clonePath - the scratch clone, whose working tree holds T1.
+   * @param entry - the path, relative to the repository.
+   * @returns the absolute path inside the clone; `null` when it resolves outside it, or to the
+   *   clone's directory itself.
    */
-  private async writePythonVersion(path: string, version: string): Promise<void> {
-    if (!existsSync(path)) {
-      return;
-    }
-    const lines = (await readFile(path, 'utf8')).split('\n');
-    const tableStart = lines.findIndex((line) => line.trim() === pythonProjectTable);
-    const tableLength = lines.slice(tableStart + 1).findIndex((line) => line.startsWith('['));
-    const tableEnd = tableLength === -1 ? lines.length : tableStart + 1 + tableLength;
-    const versionLine = lines.findIndex(
-      (line, index) =>
-        tableStart !== -1 &&
-        index > tableStart &&
-        index < tableEnd &&
-        pythonVersionLinePattern.test(line),
-    );
-    if (versionLine === -1) {
-      return;
-    }
-    lines[versionLine] = (lines[versionLine] ?? '').replace(
-      pythonVersionLinePattern,
-      (_line: string, before: string, after: string) => `${before}${version}${after}`,
-    );
-    await writeFile(path, lines.join('\n'));
+  private findPathInsideClone(clonePath: string, entry: string): string | null {
+    const path = resolve(clonePath, entry);
+    const fromClone = relative(clonePath, path);
+    const isOutside =
+      fromClone === '..' || fromClone.startsWith(`..${sep}`) || isAbsolute(fromClone);
+    return isOutside || fromClone === '' ? null : path;
   }
 }
