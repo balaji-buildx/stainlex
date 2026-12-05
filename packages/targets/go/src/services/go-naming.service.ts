@@ -42,6 +42,14 @@ const digitOnlyPattern = /^[0-9]+$/;
 /** A name that ends with a digit. */
 const digitEndPattern = /[0-9]$/;
 
+/**
+ * A lower-case letter or digit followed by a capital: a camelCase hump, split before the shared namer
+ * cases a name. It is the boundary of the SDK model's `toPropertySnakeName`
+ * (`packages/sdk-model/src/constants/property-snake-name.constant.ts`), without its lower-casing, so
+ * a capital run stays one word as written (`ETag`, `URLPath`).
+ */
+const camelHumpPattern = /([a-z0-9])([A-Z])/g;
+
 /** A word written in capitals, such as `DAY`, which is cased as a word (`Day`). */
 const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
 
@@ -65,24 +73,32 @@ export class GoNamingService {
   /**
    * Names an exported identifier: a field, a type or an option.
    *
-   * @param name - a snake_case name, for example `api_key`.
+   * @param name - a snake_case or camelCase name, for example `api_key` or `volumeId`.
    * @param namingContext - the SDK model's casing and the Go surface.
-   * @returns the PascalCase name, `APIKey`.
+   * @returns the PascalCase name, `APIKey`; `volumeId` is `VolumeID` (`AgencyID` for `agencyId`,
+   *   O:agencieswithcoverage.go:92@f279718; `FareURL` for `fareUrl`, O:agency.go:101@f279718).
    */
   toExportedName(name: string, namingContext: IGoNamingContext): string {
-    return this.modelNamingService.toPascalCase(name, this.toGoCasing(namingContext));
+    return this.modelNamingService.toPascalCase(
+      this.splitCamelHumps(name),
+      this.toGoCasing(namingContext),
+    );
   }
 
   /**
    * Names a local identifier, such as a method's positional argument.
    *
-   * @param name - a snake_case name, for example `card_id`.
+   * @param name - a snake_case or camelCase name, for example `card_id` or `volumeId`.
    * @param namingContext - the SDK model's casing and the Go surface.
-   * @returns the camelCase name, `cardID`. A Go keyword (`type`) takes a trailing underscore
-   *   (`type_`), the convention of Go's own source; Stainless's own spelling is UNCONFIRMED.
+   * @returns the camelCase name, `cardID`; `volumeId` is `volumeID` (H:instancevolume.go:38@8dd4897).
+   *   A Go keyword (`type`) takes a trailing underscore (`type_`), the convention of Go's own
+   *   source; Stainless's own spelling is UNCONFIRMED.
    */
   toLocalName(name: string, namingContext: IGoNamingContext): string {
-    const localName = this.modelNamingService.toCamelCase(name, this.toGoCasing(namingContext));
+    const localName = this.modelNamingService.toCamelCase(
+      this.splitCamelHumps(name),
+      this.toGoCasing(namingContext),
+    );
     return goKeywords.includes(localName) ? `${localName}_` : localName;
   }
 
@@ -385,6 +401,15 @@ export class GoNamingService {
       isLone(position) &&
       (position < segments.length - 1 || segments.slice(0, position).some((_, at) => isLone(at)))
     );
+  }
+
+  /**
+   * Splits a camelCase name at its humps (`volumeId` gives `volume_Id`), each word keeping its own
+   * casing, so the shared namer, which splits only on separators, sees `Id` as a word and the Go
+   * initialisms apply. The shared namer is not changed, so no other target's names move.
+   */
+  private splitCamelHumps(name: string): string {
+    return name.replace(camelHumpPattern, '$1_$2');
   }
 
   /** Cases one enum value segment: a word in capitals (`DAY`) as a word, any other as written. */
