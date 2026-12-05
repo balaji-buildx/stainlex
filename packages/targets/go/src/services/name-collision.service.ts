@@ -66,7 +66,8 @@ export class NameCollisionService {
    * Describes each name a v1 SDK declares twice in one scope (task 464): the client struct,
    * `DefaultClientOptions` and `New<Name>` (`client_name`, task 460) against the runtime's root
    * names, each service and its constructor, each method's params struct and each declared model's
-   * top-level types; and 450's member clashes, which v1 carries too: `Client`'s `Options`, runtime
+   * top-level types, a `$shared` model's in package `shared` and as its root alias (task 636 B3-v1);
+   * and 450's member clashes, which v1 carries too: `Client`'s `Options`, runtime
    * methods and resource fields (O:client.go:16-50, 146-182@f279718), and each service's `Options`
    * field against its methods.
    *
@@ -102,6 +103,10 @@ export class NameCollisionService {
       ...this.listResourceModels(resources, context).flatMap((definition) =>
         this.listV1ModelNames(definition, context),
       ),
+      ...this.parts.sharedFileService
+        .listModels(context)
+        .flatMap((definition) => this.listV1ModelNames(definition, context))
+        .flatMap(toSharedModelNames),
     ]);
   }
 

@@ -102,5 +102,15 @@ export const sharedResourceName = '$shared';
  */
 export const sharedPackageName = 'shared';
 
+/**
+ * A reference to the `shared` package in declarations: `shared.` before a type name, outside a
+ * comment and a string, which makes a root file import the package (moved here from
+ * `GoResourceFileService` in task 636 B3-v1, so v1's resource files use it too).
+ */
+export const sharedReferencePattern = new RegExp(
+  String.raw`^[^/"]*\b${sharedPackageName}\.[A-Z]`,
+  'm',
+);
+
 /** The scope the name-clash check gives the `shared` package's top-level names. */
 export const goSharedPackageScope = 'the shared package';

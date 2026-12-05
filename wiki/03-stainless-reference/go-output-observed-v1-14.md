@@ -72,6 +72,7 @@ struct, and splits camelCase wire names before the Go initialisms apply, on both
   `ResponseWrapper` with an inline `data` object holding `$shared` `References` (onebusaway-c42d3d0a-openapi.yml:47-55).
   O writes them as `<Service><Method>Response` embedding `shared.ResponseWrapper` last, outside the `JSON` metadata
   struct, with nested inline structs (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`, O agency.go:49-131@f279718).
-  That needs the v1 `shared` package (refused, [part 4](go-output-observed-v1-4.md)), v1 inline objects (refused,
+  That needs the v1 `shared` package (refused, [part 4](go-output-observed-v1-4.md); *dated 2026-12-05: written since task
+  636 B3-v1, [part 15](go-output-observed-v1-15.md)*), v1 inline objects (refused,
   [part 12](go-output-observed-v1-12.md)) and `allOf` embedding, none written yet. L's plain v1 method struct
   (`CardProvisionResponse`) is pinned but not written alone, as no Go fixture needs it without the rest.

@@ -1,4 +1,4 @@
-import { type IModelDefinition, TypeReferenceKind } from '@stainlex/sdk-model';
+import { type IModelDefinition, ModelWireUse, TypeReferenceKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sharedPackageName } from '../constants/go-target.constant.js';
@@ -14,6 +14,7 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
 import type { GoResourceFileService } from './go-resource-file.service.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import type { V1ResourceFileService } from './v1-resource-file.service.js';
 
 /** An exported type declaration at the top level: `type Name ...`. */
 const typeDeclarationPattern = /^type ([A-Z]\w*) /;
@@ -28,6 +29,14 @@ const generatedRequiredPattern = /^\/\/ The propert(?:y|ies) /;
 const sharedOpenEnumReason =
   'a shared open enum (no pin in A@80df704 or H@8dd4897: both open enums are root models, and neither SDK has one in shared/ or aliases.go)';
 
+/**
+ * Why a `$shared` model is refused on v1 unless it is an object used only in responses: O's two
+ * shared models are such objects (O:shared/shared.go@f279718); L's shared enums, params forms and
+ * aliases (L:shared/shared.go@008aeaf) are not written yet.
+ */
+const sharedV1Reason =
+  'a shared model v1 does not write yet: only an object used in responses (O:shared/shared.go@f279718)';
+
 /** The private aliases of the param embeds, which the package declares before its models (H:shared/shared.go:13-17@8dd4897). */
 const embedAliasDeclarations: readonly string[] = [
   '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
@@ -36,7 +45,8 @@ const embedAliasDeclarations: readonly string[] = [
 
 /**
  * Writes `shared/shared.go`, the package of the config's `$shared` models, and the aliases the
- * root package declares for them, on v2 (H:shared/shared.go@8dd4897, H:aliases.go:19-35@8dd4897).
+ * root package declares for them, on v2 (H:shared/shared.go@8dd4897, H:aliases.go:19-35@8dd4897)
+ * and on v1 (O:shared/shared.go, O:aliases.go:10-61@f279718; task 636 B3-v1).
  *
  * @remarks
  * - Each model is written as it is in a resource file (`GoResourceFileService.renderModels`): its
@@ -56,17 +66,23 @@ const embedAliasDeclarations: readonly string[] = [
  * - A `$shared` model that uses a model of a resource is refused (`GoUnwritableShapeFinder`): package
  *   `shared` cannot import the root package. So is a `$shared` open enum: no pin shows one, and its
  *   alias in `aliases.go` could not carry the constants' `Deprecated:` comments.
+ * - On v1 each model is written by `V1ResourceFileService`, with no param embed aliases (O's file
+ *   imports only `apijson`), and only an object model used in responses is written: O shows no
+ *   other, and L's shared enums alias their constants in a form of their own ("This is an alias to
+ *   an internal value.", L:aliases.go:17-18@008aeaf), not written yet.
  */
 export class SharedFileService {
   /**
    * @param goResourceFileService - writes each model's declarations and imports.
    * @param goSourceService - lays out the imports as gofmt does.
    * @param goTypeService - recognises a shared open enum.
+   * @param v1ResourceFileService - writes each model's declarations and imports on v1.
    */
   constructor(
     private readonly goResourceFileService: GoResourceFileService,
     private readonly goSourceService: GoSourceService,
     private readonly goTypeService: GoTypeService,
+    private readonly v1ResourceFileService: V1ResourceFileService,
   ) {}
 
   /**
@@ -86,7 +102,8 @@ export class SharedFileService {
    * resource's file, a sub-resource's included, refused for a union variant that is a shared model (Go cannot define
    * the union's marker method on a type of package `shared`); a `$shared` model on v2 in
    * `shared/shared.go`, refused for each model it uses that is not shared (package `shared` cannot
-   * import the root package) and when it is an open enum (no pin).
+   * import the root package) and when it is an open enum (no pin); on v1 the same, refused unless it
+   * is an object used only in responses (`sharedV1Reason`).
    *
    * @param definition - a declared model.
    * @param resources - the written resources, sub-resources included.
@@ -98,11 +115,14 @@ export class SharedFileService {
     resources: readonly IGoWrittenResource[],
     context: IGoTypeContext,
   ): string[] {
-    if (isSharedModel(definition) && context.namingContext.surface === GoSurface.v2) {
+    if (isSharedModel(definition)) {
+      const isV2 = context.namingContext.surface === GoSurface.v2;
+      const isV1Object =
+        definition.nonObjectType === null && definition.wireUse === ModelWireUse.response;
+      const isOpenEnum = isV2 && this.goTypeService.toOpenEnum(definition, context) !== null;
       return [
-        ...(this.goTypeService.toOpenEnum(definition, context) === null
-          ? []
-          : [sharedOpenEnumReason]),
+        ...(isOpenEnum ? [sharedOpenEnumReason] : []),
+        ...(isV2 || isV1Object ? [] : [sharedV1Reason]),
         ...this.listUnsharedModelUses(definition, context).map(
           (name) => `uses the model ${name}, which is not shared`,
         ),
@@ -164,15 +184,16 @@ export class SharedFileService {
       return null;
     }
     const sharedContext = this.toSharedContext(context);
+    const isV2 = context.namingContext.surface === GoSurface.v2;
     const imports = this.goSourceService.renderImports([
       ...new Set([
-        `${context.modulePath}/packages/param`,
-        ...this.goResourceFileService.listModelFileImports(models, sharedContext),
+        ...(isV2 ? [`${context.modulePath}/packages/param`] : []),
+        ...this.selectModelWriter(context).listModelFileImports(models, sharedContext),
       ]),
     ]);
     const body = [
-      ...embedAliasDeclarations,
-      ...this.goResourceFileService.renderModels(models, sharedContext),
+      ...(isV2 ? embedAliasDeclarations : []),
+      ...this.selectModelWriter(context).renderModels(models, sharedContext),
     ].join('\n\n');
     return {
       path: `${sharedPackageName}/${sharedPackageName}.go`,
@@ -188,7 +209,7 @@ export class SharedFileService {
    * @returns the declarations, none when no `$shared` model is written.
    */
   listAliasDeclarations(context: IGoSdkContext): string[] {
-    const source = this.goResourceFileService
+    const source = this.selectModelWriter(context)
       .renderModels(this.listModels(context), this.toSharedContext(context))
       .join('\n\n');
     const aliases: string[] = [];
@@ -210,6 +231,13 @@ export class SharedFileService {
       comment = [];
     }
     return aliases;
+  }
+
+  /** The resource file writer of the SDK's surface, which writes the models' declarations. */
+  private selectModelWriter(context: IGoSdkContext): GoResourceFileService | V1ResourceFileService {
+    return context.namingContext.surface === GoSurface.v2
+      ? this.goResourceFileService
+      : this.v1ResourceFileService;
   }
 
   /** The SDK as package `shared` writes it: named `shared`, where a `$shared` model is named bare. */

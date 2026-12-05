@@ -26,6 +26,9 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * as its own struct, `<Service><Method>Response` (H's `HealthCheckResponse`, A's
  * `BetaSkillNewResponse`). Anthropic's 13 `its response` refusals go (163 to 150) and hypeman's one
  * (5 to 4); OneBusAway stays at 36 (v1). No new refusal surfaced; every Go build still refuses.
+ *
+ * Fix round 1, Go B3-v1 (task 636, 2026-12-05): v1 writes `shared/shared.go`, so OneBusAway's two
+ * `$shared` models are placed (36 to 34). No new refusal surfaced; every Go build still refuses.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -48,7 +51,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'onebusaway-go-1.16.0',
     refusingCodes: [
       { code: 'Config/KeyNotApplicable', count: 1 },
-      { code: 'Unsupported/NotYetWritten', count: 36 },
+      { code: 'Unsupported/NotYetWritten', count: 34 },
     ],
     checkStatuses: [],
     differenceCounts: [],

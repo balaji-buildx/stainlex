@@ -1,16 +1,18 @@
 import {
   type IClientModel,
   type IClientOptionModel,
+  type IEnumTypeReference,
   type IModelDefinition,
   type IPropertyModel,
   type ISdkModel,
   ModelWireUse,
+  PrimitiveKind,
   retryDefaults,
   timeoutDefaultMs,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import type { ITargetWarning } from '@stainlex/writer-kit';
+import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
 import {
@@ -27,6 +29,9 @@ import type { IGoBehaviourWarningParts } from '../interfaces/i-go-behaviour-warn
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoV1EnumUse } from '../interfaces/i-go-v1-enum-use.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+
+/** The catalogued Note for a name Go does not allow (stainless-diagnostics, F23). */
+const nameNotAllowedCode = 'Go/NameNotAllowed';
 
 /** The catalogued Warning a behaviour the skeleton does not write raises (F4; M4 task 326). */
 const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
@@ -67,7 +72,7 @@ export class GoBehaviourWarningService {
 
   /**
    * Lists the `Go/NameNotAllowed` findings: one per string enum the SDK would write with a value no
-   * pin names (`V1TypeService.findNameNote`), whose shape the shape finder refuses beside it (Go
+   * pin names (`findNameNote`), whose shape the shape finder refuses beside it (Go
    * plan correction 5), on both surfaces (task 460; v2's are 450-N's refused TTL values). The enums
    * are each written model's own and its properties', then each written method's fields': its body
    * fields on v1, its params struct's fields on v2. An inline enum is `<Owner><Field>` on both
@@ -102,7 +107,7 @@ export class GoBehaviourWarningService {
       .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
       .flatMap((definition) => this.listModelEnumUses(definition, context));
     return [...modelUses, ...bodyUses].flatMap(({ type, enumName, specPointer }) => {
-      const note = this.parts.v1TypeService.findNameNote(type, enumName, specPointer, context);
+      const note = this.findNameNote(type, enumName, specPointer, context);
       return note === null ? [] : [note];
     });
   }
@@ -204,5 +209,41 @@ export class GoBehaviourWarningService {
       specPointer,
       description: `${description} is not written yet (${goShapeOwner})`,
     };
+  }
+
+  /**
+   * Finds why a string enum cannot be written: a value with no Go name a pin shows (ON-50), which
+   * `GoNamingService.toEnumConstantName` leaves to its caller. The shape is refused beside it (Go
+   * plan correction 5), as Python's `findNameNote` pairs with its refusal. Moved here from
+   * `V1TypeService` (task 636 B3-v1, unchanged), its only caller.
+   *
+   * @param type - the enum.
+   * @param enumName - its Go type name.
+   * @param specPointer - the JSON pointer of its spec node, or `null`.
+   * @param context - the SDK model and its naming.
+   * @returns the `Go/NameNotAllowed` finding naming the first such value, or `null`.
+   */
+  private findNameNote(
+    type: IEnumTypeReference,
+    enumName: string,
+    specPointer: string | null,
+    context: IGoTypeContext,
+  ): ITargetWarning | null {
+    const memberWithoutName = type.members.find(
+      ({ value }) =>
+        this.parts.goNamingService.toEnumConstantName(
+          enumName,
+          String(value),
+          context.namingContext,
+        ) === null,
+    );
+    return type.primitive === PrimitiveKind.string && memberWithoutName !== undefined
+      ? {
+          code: nameNotAllowedCode,
+          severity: DiagnosticSeverity.note,
+          specPointer,
+          description: `enum ${enumName}: the value '${String(memberWithoutName.value)}' has no Go name a pinned SDK shows (ON-50)`,
+        }
+      : null;
   }
 }

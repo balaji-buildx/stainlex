@@ -7,7 +7,11 @@ import {
 } from '@stainlex/sdk-model';
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
+import {
+  goTarget,
+  sharedPackageName,
+  sharedReferencePattern,
+} from '../constants/go-target.constant.js';
 import {
   isDeclaredInResource,
   listResponseProperties,
@@ -24,12 +28,6 @@ const constantPrefix = 'constant.';
 
 /** What a field typed by a `time` type starts with (`time.Time`, H:build.go:115@8dd4897). */
 const timePrefix = 'time.';
-
-/**
- * A reference to the `shared` package in declarations: `shared.` before a type name, outside a
- * comment and a string.
- */
-const sharedReferencePattern = new RegExp(String.raw`^[^/"]*\b${sharedPackageName}\.[A-Z]`, 'm');
 
 /**
  * Writes one resource's file in the v2 shape: its service, its methods, its models and its params

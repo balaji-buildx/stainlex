@@ -7,7 +7,11 @@ import {
 } from '@stainlex/sdk-model';
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goTarget } from '../constants/go-target.constant.js';
+import {
+  goTarget,
+  sharedPackageName,
+  sharedReferencePattern,
+} from '../constants/go-target.constant.js';
 import {
   isDeclaredInResource,
   listBodyFields,
@@ -62,6 +66,29 @@ export class V1ResourceFileService {
     return sharedFile === null ? resourceFiles : [...resourceFiles, sharedFile];
   }
 
+  /**
+   * Renders declared models' declarations as a resource file does (`renderModel`), for package
+   * `shared` (`SharedFileService`); a `$shared` union is refused, so none is a marker's union.
+   *
+   * @param models - declared models v1 writes.
+   * @param context - the SDK, and the package being written.
+   * @returns each model's declarations, in model order.
+   */
+  renderModels(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
+    return models.map((definition) => this.renderModel(definition, [], context));
+  }
+
+  /**
+   * Lists the packages declared models' declarations use (`listImports`), for package `shared`.
+   *
+   * @param models - declared models v1 writes.
+   * @param context - the SDK.
+   * @returns the import paths, unsorted.
+   */
+  listModelFileImports(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
+    return this.listImports(models, [], [], context);
+  }
+
   /** One resource's file: its service section, then its types. */
   private buildFile(
     resource: IGoWrittenResource,
@@ -106,6 +133,9 @@ export class V1ResourceFileService {
           queryMethods.flatMap(listV1ParamsFields),
           context,
         ),
+        ...(sharedReferencePattern.test(sections.join('\n\n'))
+          ? [`${context.modulePath}/${sharedPackageName}`]
+          : []),
       ]),
     ]);
     return {
