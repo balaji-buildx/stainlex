@@ -170,3 +170,10 @@ implementation of the [target contract](f20-target-contract.md).
 - The F21 refusal kinds listed in the 2026-11-08 task 116 note and the OD-71 gaps (a 3.1 sibling `description` beside a `$ref`; only the first `$ref` hop checked): **phase 3.** Each needs a spec paired with its generated output; none was paired (live spec URLs return 404), and no bannered SDK read shows the shape.
 
 **2026-12-05 (M7 task 636, parity round 1).** A request body the spec marks `required: true` keeps the params argument that carries it required (`body: XParams`, no `| null | undefined = {}`), even when no field of it is required; the generated "only required params" test passes `{}`. Pins: hypeman-ts `22f83f9d` `src/resources/instances/instances.ts:52,177` (and its `tests/api-resources/instances/instances.test.ts:245`), grid-js-sdk `f876a478` `src/resources/config.ts:46`; AN 0.85.0's spec has no such operation. A method with a positional body field keeps the optional form, since no pin shows one (UNCONFIRMED).
+
+**2026-12-05 (M7 task 639, parity round 4).** A positional path argument, and any local named for a parameter, is
+the wire name camelCased after splitting a camelCase wire name at its humps, so its initialisms are upper-cased as a
+snake_case name's are: `{snapshotId}` is `snapshotID` (hypeman-ts `22f83f9d` `src/resources/snapshots.ts:35`,
+`src/resources/instances/volumes.ts:22`). The split is the TypeScript writer's (`TypeScriptNamingService.toParameterName`),
+as the Go writer's is; the shared namer is unchanged. The runtime's client hooks name their parameters as AN 0.85.0
+does (observed H-M7 1).

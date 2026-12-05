@@ -106,7 +106,7 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * TypeScript: a positional argument, camelCase, e.g. `cardId`.
    */
   toArgumentName(name: string, casing: ICasingModel): string {
-    return this.typeScriptNamingService.toCamelCase(name, casing);
+    return this.typeScriptNamingService.toParameterName(name, casing);
   }
 
   /**

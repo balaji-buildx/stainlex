@@ -187,7 +187,9 @@ describe('ClientAuthHeaderService', () => {
     expect(fieldsFill?.code).toContain('#redactedLogNames: readonly string[] = [];');
     expect(replayFill).toEqual({ slot: ClientBaseSlot.authReplay, code: '' });
     expect(fill?.slot).toBe(ClientBaseSlot.authMembers);
-    expect(fill?.code).toContain('protected validateHeaders(_headers: NullableHeaders): void {');
+    expect(fill?.code).toContain(
+      'protected validateHeaders({ values, nulls }: NullableHeaders): void {',
+    );
     expect(fill?.code).toContain(
       'protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([await this.bearerAuth(opts)]);\n}',
     );

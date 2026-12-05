@@ -345,6 +345,25 @@ runtime against the pinned `@types/node` 20. AN's own `isRunningInBrowser` uses 
 runtime's lint forbids (`ban-ts-comment`). Hypeman's check 1 now passes, and check 3 runs: its one difference (the
 baseline's tests send no request, H6) is owned by phase 3 (D108).
 
+**Note, 2026-12-05 (M7 task 639, parity round 4, TypeScript).** Hypeman's check 2 falls from 140 to 124 and
+anthropic's from 1897 to 1889, by step 1 (stainlex bugs): the client hooks' parameter names and a camelCase path
+parameter's initialisms ([observed, H-M7 1 and 2](../03-stainless-reference/typescript-output-observed-2.md)). The
+other 124 are not fixed this round, and each is listed there with its evidence:
+- **A reader artifact, kept:** the `toFile` static (H-M7 3) is the same type either way; dropping stainlex's
+  annotation clears the row here but adds one to the M2 check, which reads the published declarations.
+- **Pinned, but the fix moves shared SDK model output** (so Python and Go output with it, which this round may not
+  change): a model named like a resource class keeps its name (H-M7 7, against F7's task-494 rename, 25 rows);
+  an inline object in a map's values is named (H-M7 6, 11 rows); a `text/event-stream` response with no
+  `streaming` block streams (H-M7 5, against MB-2, 6 rows).
+- **Pinned and TypeScript-only, not reached this round:** one environment writes no `environment` option
+  (H-M7 10), one security scheme has no helper (H-M7 9), no pagination writes no `getAPIList`/`requestAPIList`
+  (H-M7 11). The raw binary body type (H-M7 4) also needs a ruling: the pin's own example passes a value its type
+  refuses, and F15 types the body `Uploadable`.
+- **A conflict between pins, so a ruling, not a fix:** the `Base<Client>` split (H-M7 13), `requestID` and
+  `WithRequestID` (H-M7 14), the `…Param` pairs of TS-2 (H-M7 8, CF against every other pin) and `private
+  _options` (H-M7 12). Following hypeman on any of them adds rows to anthropic (tier B) or breaks the CF pin; the
+  trigger that separates the pins is UNCONFIRMED.
+
 Work through the fixes in this order, and stop at the first that works:
 
 1. **Stainlex bug.** A documented key or extension was misread or not implemented. Fix stainlex, or wait

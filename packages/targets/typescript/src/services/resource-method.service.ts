@@ -366,7 +366,7 @@ export class ResourceMethodService {
   ): string[] {
     const positional = method.parameters.filter(isPositionalArgument);
     return positional.map((parameter, index) => {
-      const name = this.parts.typeScriptNamingService.toCamelCase(parameter.name, casing);
+      const name = this.parts.typeScriptNamingService.toParameterName(parameter.name, casing);
       const type = this.parts.typeDeclarationService.renderType(parameter.type, requestScope);
       const isRequiredLater =
         isParamsRequired ||

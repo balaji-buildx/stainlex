@@ -371,7 +371,7 @@ export class MethodShapeService {
     const takenNames = new Set<string>();
     const shapes: IUnwritableShape[] = [];
     for (const { name, specPointer } of [...positional, ...listBoundFields(method)]) {
-      const local = this.typeScriptNamingService.toCamelCase(name, casing);
+      const local = this.typeScriptNamingService.toParameterName(name, casing);
       const isReserved = reservedLocalNames.has(local) && !freeNames.includes(local);
       if (isReserved || takenNames.has(local)) {
         shapes.push(

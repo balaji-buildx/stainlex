@@ -20,6 +20,19 @@ describe('TypeScriptNamingService', () => {
   });
 
   it.each([
+    ['snapshotId', 'snapshotID'],
+    ['volumeId', 'volumeID'],
+    ['account_id', 'accountID'],
+    ['pageSize', 'pageSize'],
+    ['id', 'id'],
+  ])(
+    'hypeman-ts-22f83f9d H5: names the parameter %s %s, a camelCase wire name taking its initialisms',
+    (name, expected) => {
+      expect(naming.toParameterName(name, casing)).toBe(expected);
+    },
+  );
+
+  it.each([
     ['ApiKeyAuth', 'apiKeyAuth'],
     ['bearer', 'bearerAuth'],
     ['api_key', 'apiKeyAuth'],
