@@ -11,6 +11,14 @@ const goWriterReason =
   'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
 
 /**
+ * Why `goWriterOwner` owns hypeman's rows, naming its two rows that are no writer shape: check 1's one
+ * row is the laid custom code (`lib/`) failing to resolve the modules its imports need under the new
+ * SDK's `go.mod`, which awaits a controller ruling on carrying the custom code's `go.mod`
+ * requirements; and check 2's `packages.param.EscapeSJSONKey` is a runtime difference.
+ */
+const hypemanReason = `${goWriterReason} Two rows are no writer shape: check 1's "the baseline check" (the laid lib/ cannot resolve its modules under the new go.mod; awaits a controller ruling on carrying the custom code's go.mod requirements) and check 2's packages.param.EscapeSJSONKey (a runtime difference).`;
+
+/**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
  * writer row. Every pinned v1 runtime spells the empty interface `interface{}` in the client's request
  * methods and `option.WithJSONSet` (O client.go:153, option/requestoption.go:171@f279718, `go 1.22`;
@@ -119,7 +127,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
     differenceCounts: [1, 14, 0],
     owner: goWriterOwner,
-    ownerReason: goWriterReason,
+    ownerReason: hypemanReason,
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
