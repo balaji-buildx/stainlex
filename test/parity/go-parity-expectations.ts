@@ -30,7 +30,7 @@ const hypemanReason = `${goWriterReason} Two rows are no writer shape: check 1's
  * release date: O (2026-08-23) is later than H (2026-07-28).
  */
 const runtimeSpellingReason =
-  "A measured runtime-generation difference: the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
+  "A measured runtime-generation difference: in the client's request methods and `option.WithJSONSet`, the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
 
 /**
  * The Go parity proof's verdicts (task 635, 2026-12-04), one per checked Go row of the fixture matrix,
@@ -90,8 +90,10 @@ const runtimeSpellingReason =
  * the new SDK as the TypeScript route lays its custom code (P5), so hypeman's 10 `lib/cp_test.go`
  * check-1 rows and its 45 `lib` surface rows go (check 2: 104 to 59). The laid `lib/` imports modules
  * the new SDK's `go.mod` does not require (go-containerregistry, gorilla/websocket); `-mod=mod` resolves
- * them at their own minimum versions, not at H's `go.mod` pins and `replace`, and two of those versions
- * are not in the seeded module cache, so check 1 gains one row, "the baseline check" (20 to 11).
+ * them, and the modules they need in turn, at the versions their own `go.mod` files ask for, not at H's
+ * `go.mod` pins and `replace`. Two of those transitive versions are not in the seeded module cache:
+ * docker/cli v29.0.3 (H `replace`s it with v29.2.0, go.mod:59@8dd4897) and otel v1.36.0 (H pins
+ * v1.38.0). So check 1 gains one row, "the baseline check" (20 to 11).
  *
  * Fix round 4, Go 4b casing (task 639, 2026-12-05): `mb` is a Go initialism and `cpus` is `CPUs`
  * (H:build.go:253, 267, resource.go:89@8dd4897), so check 1 loses `CPUs`, `MemoryMB` and
@@ -119,6 +121,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: goWriterOwner,
     ownerReason: goWriterReason,
+    checkOwners: [],
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
@@ -128,6 +131,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [1, 14, 0],
     owner: goWriterOwner,
     ownerReason: hypemanReason,
+    checkOwners: [],
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
@@ -139,5 +143,6 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 7, 0],
     owner: phase3Owner,
     ownerReason: runtimeSpellingReason,
+    checkOwners: [],
   },
 ];
