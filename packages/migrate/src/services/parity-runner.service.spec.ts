@@ -188,6 +188,42 @@ const goBaseline: Readonly<Record<string, string>> = {
   'client_test.go': goTest,
 };
 
+/** The runner's parts on the developer's Go. */
+const createGoParts = (): IParitySpecParts => {
+  const processRunner = new InheritingProcessRunner();
+  const toolchain = new InstalledWireToolchain(null);
+  return {
+    processRunner,
+    toolchain,
+    readers: [new GoSurfaceReader(toolchain, processRunner)],
+    suites: [offlineGoSuite],
+  };
+};
+
+/**
+ * A Python runner on the scripted runner, which needs no venv.
+ *
+ * @param processRunner - the scripted runner.
+ * @returns the service.
+ */
+const createPythonService = (processRunner: ScriptedPythonProcessRunner): ParityRunnerService =>
+  new ParityRunnerService(
+    createParityRunnerParts({
+      processRunner,
+      toolchain: new BareNameToolchain(),
+      readers: [new EmptyPythonSurfaceReader()],
+      suites: [
+        {
+          target: 'python',
+          testRunner: ParityTestRunner.pytest,
+          checkCommands: pythonBaselineCheckCommands,
+          wireCommands: pythonWireCommands,
+          environment: {},
+        },
+      ],
+    }),
+  );
+
 describe('ParityRunnerService (M7 task 631)', () => {
   let root: string;
 
@@ -212,42 +248,6 @@ describe('ParityRunnerService (M7 task 631)', () => {
     writeFiles(directory, files);
     return directory;
   };
-
-  /** The runner's parts on the developer's Go. */
-  const createGoParts = (): IParitySpecParts => {
-    const processRunner = new InheritingProcessRunner();
-    const toolchain = new InstalledWireToolchain(null);
-    return {
-      processRunner,
-      toolchain,
-      readers: [new GoSurfaceReader(toolchain, processRunner)],
-      suites: [offlineGoSuite],
-    };
-  };
-
-  /**
-   * A Python runner on the scripted runner, which needs no venv.
-   *
-   * @param processRunner - the scripted runner.
-   * @returns the service.
-   */
-  const createPythonService = (processRunner: ScriptedPythonProcessRunner): ParityRunnerService =>
-    new ParityRunnerService(
-      createParityRunnerParts({
-        processRunner,
-        toolchain: new BareNameToolchain(),
-        readers: [new EmptyPythonSurfaceReader()],
-        suites: [
-          {
-            target: 'python',
-            testRunner: ParityTestRunner.pytest,
-            checkCommands: pythonBaselineCheckCommands,
-            wireCommands: pythonWireCommands,
-            environment: {},
-          },
-        ],
-      }),
-    );
 
   /**
    * A parity check request on two Python trees of one src-layout package.
@@ -485,7 +485,12 @@ describe('ParityRunnerService (M7 task 631)', () => {
         join(pythonRequest.baselineDirectory, 'src'),
       );
       const pyrightRun = pythonRunner.requests.find(({ args }) => args.includes('--outputjson'));
-      expect(pyrightRun?.args).toEqual(['--outputjson', '--pythonpath', 'python']);
+      expect(pyrightRun?.args).toEqual([
+        '--outputjson',
+        '--pythonpath',
+        'python',
+        join(pyrightRun?.cwd ?? '', 'tests/__init__.py'),
+      ]);
       expect(pyrightRun?.environment[pythonPathVariable]).toBe(join(pyrightRun?.cwd ?? '', 'src'));
       expect(
         await new ParityRunnerService(createParityRunnerParts(createGoParts())).check({

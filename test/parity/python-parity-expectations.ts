@@ -4,7 +4,7 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { phase3Owner, phase3Reason } from './parity-run-support.js';
 
 /**
- * Check 1 failed at its compile step (pyright reports errors in the new SDK's own files), check 2
+ * Check 1 failed at its compile step (pyright reports errors in the baseline's tests), check 2
  * failed, and check 3 did not run: the compile failed, or, for a tier C row, the matrix runs none.
  */
 const compileFailedStatuses: readonly ParityCheckStatus[] = [
@@ -64,8 +64,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'lumaai-python-6360134a',
     refusingCodes: [],
-    checkStatuses: compileFailedStatuses,
-    differenceCounts: [1, 39, 0],
+    // Task 637: check 1's compile step judges only the baseline's tests (output parity §7, round 2),
+    // so the head's own `noxfile.py` and SDK files no longer fail it; the suite runs and check 3 passes.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.passed],
+    differenceCounts: [0, 39, 0],
     owner: null,
     ownerReason: null,
   },

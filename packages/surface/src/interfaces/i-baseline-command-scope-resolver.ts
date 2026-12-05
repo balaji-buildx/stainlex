@@ -6,8 +6,12 @@ import type { IBaselineCommandScope } from './i-baseline-command-scope.js';
  *
  * @param treeDirectory - the scratch directory, which holds the new output with the baseline tests
  *   laid over it.
+ * @param testFiles - the files laid over the new output (the baseline's tests, for the compile
+ *   check), relative to the scratch directory, with forward slashes, sorted. A check that judges only
+ *   them names them (Python's pyright, M7 parity round 2).
  * @returns the arguments and variables to add.
  */
 export type IBaselineCommandScopeResolver = (
   treeDirectory: string,
+  testFiles: readonly string[],
 ) => Promise<IBaselineCommandScope>;

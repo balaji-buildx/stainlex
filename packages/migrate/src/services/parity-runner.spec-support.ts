@@ -191,18 +191,23 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
    * @param importRoot - where the guard says every package was imported from, or `null` for the
    *   run's own tree's `src`, as a correctly pinned run reports.
    * @param pinnedTree - a tree whose guard always reports its own `src`, or `null` for none.
+   * @param pyrightErrorFiles - the files, relative to the tree pyright runs in, that pyright reports
+   *   one error in. As the seeded pyright 1.1.399 does (M7 parity round 2): given file arguments, it
+   *   reports only those files; given none, it checks the whole project.
    */
   constructor(
     private readonly importRoot: string | null,
     private readonly pinnedTree: string | null = null,
+    private readonly pyrightErrorFiles: readonly string[] = [],
   ) {}
 
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
     this.requests.push(request);
     const isPytest = request.args.includes('pytest');
     const output = isPytest ? pytestUsageOutput : this.answer(request);
+    const isPyrightFailure = !isPytest && output.includes('"severity":"error"');
     return Promise.resolve({
-      exitCode: isPytest ? 4 : 0,
+      exitCode: isPytest ? 4 : Number(isPyrightFailure),
       signal: null,
       timedOut: false,
       spawnError: null,
@@ -224,7 +229,7 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
   private answer(request: IChildProcessRequest): string {
     const guardIndex = request.args.indexOf('-c');
     if (guardIndex === -1) {
-      return cleanPyrightReport;
+      return this.answerPyright(request);
     }
     const ownRoot = join(request.cwd, 'src');
     const root = request.cwd === this.pinnedTree ? ownRoot : (this.importRoot ?? ownRoot);
@@ -232,6 +237,31 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
       .slice(guardIndex + 2)
       .map((name) => `${name}=${join(root, name, '__init__.py')}`)
       .join('\n');
+  }
+
+  /**
+   * Answers pyright: one error in each scripted error file it checks, every one with no file
+   * arguments, else the ones it was given.
+   *
+   * @param request - the pyright command.
+   * @returns its JSON report, clean when it was given no such file.
+   */
+  private answerPyright(request: IChildProcessRequest): string {
+    const isProjectWide = !request.args.some((arg) => arg.endsWith('.py'));
+    const diagnostics = this.pyrightErrorFiles
+      .map((path) => join(request.cwd, path))
+      .filter((file) => isProjectWide || request.args.includes(file))
+      .map((file) =>
+        JSON.stringify({
+          file,
+          severity: 'error',
+          message: 'Argument of type "Literal[\'a\']" cannot be assigned to parameter "x"',
+          rule: 'reportArgumentType',
+        }),
+      );
+    return diagnostics.length === 0
+      ? cleanPyrightReport
+      : `{"generalDiagnostics":[${diagnostics.join(',')}],"summary":{"errorCount":${String(diagnostics.length)}}}`;
   }
 }
 
