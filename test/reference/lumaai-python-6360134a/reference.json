@@ -20,7 +20,8 @@
       "^pyproject[.]toml$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^requirements-dev[.]lock$"
     ],
     "files": [
       {
@@ -38,6 +39,10 @@
       {
         "path": "pyproject.toml",
         "sha256": "051d00ae48d4ca7652befa8ec27d7c745ab8e088ddbfa7befa05f0ccd8870532"
+      },
+      {
+        "path": "requirements-dev.lock",
+        "sha256": "65957a5ff0837ee9c9f66d1943af17ec9c1e55408489af82e3a789394521ef0b"
       },
       {
         "path": "scripts/bootstrap",

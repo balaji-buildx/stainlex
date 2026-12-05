@@ -90,6 +90,15 @@ the baseline SDKs' own test suites ([D106](../06-decisions/decision-log-phase-2.
     - `go vet ./...` passes for hypeman-go and anthropic-sdk-go;
     - OneBusAway's `go vet` reports its own test file's repeated `json:"-"` tags
       (`internal/apijson/json_test.go:116`, `:121`). That is a vet finding in the baseline, not a missing module.
+- **nox (Python type-check gate).** The wheelhouse also holds `nox` 2025.11.12 and its dependencies (D106 amendment,
+  2026-12-05), so `noxfile.py` is type-checked with nox installed, as the pins do.
+  - The versions are lumaai-python's pinned `requirements-dev.lock` (`6360134a`, pinned with
+    `pnpm reference:fetch lumaai-python-6360134a`): argcomplete 3.6.3, colorlog 6.10.1, dependency-groups 1.3.1,
+    humanize 4.13.0, virtualenv 20.35.4, distlib 0.4.0, filelock 3.19.1 and platformdirs 4.4.0.
+  - The hashes come from PyPI's JSON metadata, one lookup per package at that exact version. Each is a pure-Python wheel,
+    and `--require-hashes` checks every download against it.
+  - attrs 26.1.0, tomli 2.5.0, packaging 25.0 and typing-extensions 4.15.0 stay as pinned: they satisfy nox's and
+    virtualenv's requirements. importlib-metadata and zipp are not added, since nothing seeded requires them.
 - **How a suite installs offline.** `planBaselineTestInstall(root, baseline, scratch, true)` writes the same three
   files into an empty scratch directory outside the repository. It then resolves and installs:
   - yarn baselines: `pnpm import` with `pnpm_config_offline=true` in its environment, because `pnpm import` takes no

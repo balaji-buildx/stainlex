@@ -10,6 +10,10 @@ stainless_keys: []
 
 # Python target: the type-check gate (M5a task 427)
 
+**Dated note, 2026-12-05 (nox seed, D106 amendment): the `noxfile.py` and pyright blocks below are closed.** Both seeds
+have run. The gate passes all 70 cases with 0 pyright and 0 mypy errors on both Pythons, `noxfile.py` included. The
+"BLOCKED-ON-SEED" entries below are the history that led to the seed.
+
 Dated notes of gate task 427 (`f22-acceptance-5`), kept out of [Python](f22-python.md) to hold that page under the
 400-line budget. Front matter and `stainless_keys` stay on the main page. Evidence letters: I = isaacus-python
 `@12b6674`, L = lithic-python `@a345491`, A = anthropic-sdk-python `@40155da`.

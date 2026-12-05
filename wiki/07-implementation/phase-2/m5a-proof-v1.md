@@ -12,8 +12,8 @@ This page closes M5a, the Python lane of [M5](m5-design-v1.md), as task 433 of t
 test names, its commits on `p2-integration` and its result. The design page is at its line budget, so the proof is its
 own page and §4 links here, as for the [M5c proof](m5c-proof-v1.md).
 
-**Result: F22 acceptance 1, 2 and 4 are met, the floor is met only by the controller's ruling, and acceptance 5 is
-open.** Acceptance 3 (output parity) is M7a, as the design says.
+**Result: F22 acceptance 1, 2, 4 and 5 are met (acceptance 5 on branch `p2-427-gate`, see the 2026-12-05 nox note below),
+and the floor is met only by the controller's ruling.** Acceptance 3 (output parity) is M7a, as the design says.
 
 Sources: the three Python ledgers (`m5-python-plan-v1`, `-tasks-2-v1`, `-tasks-3-v1` in `.superpowers/sdd/`), the
 [F22](../../02-spec/f22-python.md) pages, and the specs named below. Commits are integration commits (ancestors of
@@ -65,6 +65,12 @@ two held lane commits re-applied and extended) and the fixes it needed.
   seed. Versions, the fixes and their citations are in the [type-check notes](../../02-spec/f22-python-typecheck.md).
 - **What closes it:** the user approves a nox seed, hash-pinned into `tools/seeds/python-wheels.txt` and seeded with
   `pnpm seed:python`. The gate then passes with no other change.
+
+**Dated note, 2026-12-05 (nox seed, D106 amendment): MET on `p2-427-gate`.** `nox` 2025.11.12 and its dependencies are
+in the wheelhouse (the pins are in `tools/seeds/python-wheels.txt`), and an offline venv from it imports `nox` on
+CPython 3.9.25 and 3.14.3. The gate, `test/e2e/m5-python-typecheck.e2e.spec.ts`, ran unchanged: **70 of 70 cases pass**
+(958 s), so every SDK has 0 pyright and 0 mypy errors, `noxfile.py` included, on both Pythons. The acceptance reaches
+`p2-integration` when the branch merges.
 
 ## The matrix
 
@@ -138,7 +144,7 @@ conformance fixtures (task 425), `pnpm seed:pyright` and `STAINLEX_TOOLCHAIN_PYR
 
 ## What stays open
 
-- **F22 acceptance 5**, as above. The user's two seeds are the only blocker. (2026-12-05: the pyright seed has run; only the nox seed is left. See the dated note above.)
+- ~~F22 acceptance 5~~ is met on `p2-427-gate` once the branch merges (2026-12-05: both seeds have run and the gate is green; see the dated note above).
 - **Follow-ups named in the ledgers:** 432-D (a nullable field documented by its variant, moves TypeScript output),
   432-M (method and wrapper-property docstrings), 432-C (raise `Python/PackageNameNotAllowed` and
   `Python/DuplicateDeclaration` beside their refusals), 481-T, 481-S and 481-U. (2026-11-28: 432-M and 432-C are
