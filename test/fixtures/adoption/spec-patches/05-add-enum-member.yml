@@ -1,0 +1,7 @@
+# Synthetic regeneration 5 of 10 (task 641): a member of the first string enum.
+summary: add an enum member
+edits:
+  - target: firstStringEnum
+    merge:
+      enum:
+        - adoption_member

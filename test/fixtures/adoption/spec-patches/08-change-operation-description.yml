@@ -1,0 +1,7 @@
+# Synthetic regeneration 8 of 10 (task 641): the anchor operation's description changes.
+summary: change an operation description
+edits:
+  - target: anchorOperation
+    append:
+      key: description
+      text: Revised by the adoption probe.

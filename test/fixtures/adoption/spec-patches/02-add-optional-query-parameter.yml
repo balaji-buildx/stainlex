@@ -1,0 +1,12 @@
+# Synthetic regeneration 2 of 10 (task 641): an optional query parameter on the anchor operation.
+summary: add an optional query parameter
+edits:
+  - target: anchorOperation
+    merge:
+      parameters:
+        - name: adoption_filter
+          in: query
+          required: false
+          description: Filters by an adoption tag.
+          schema:
+            type: string

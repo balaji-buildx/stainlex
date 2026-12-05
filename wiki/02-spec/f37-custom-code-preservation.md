@@ -362,3 +362,5 @@ No status change.
 - **Still open.** The F40 action's `build` mode passes no config branch, so the action reaches no config branch yet (F40's open item stays with 569-W).
 
 No status change.
+
+**2026-12-05 (M7 task 641): the success metric on an adopted real fixture.** On hypeman-ts, adopted by the real `stainlex adopt --push`, 10 regenerations through the `build --integrate --push` chain (run by the action's `build` mode) lose 0 custom-code lines (real `src/lib/` plus a synthetic overlay), and the one conflict (synthetic patch 09 against the overlay's edited generated line) becomes a pull request on the scripted GitHub API that lands after a human merges it; nothing is force-pushed. Through the CLI alone the review is the branch pair on `LocalGitHost`, with no forge PR. Details and the fixtures not adopted are in the [F46](f46-stainless-migration.md) note of the same date. No status change.

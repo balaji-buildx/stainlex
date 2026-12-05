@@ -1,0 +1,460 @@
+import { join } from 'node:path';
+
+import { releaseManagedPaths } from '@stainlex/repo';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { isScalar, isSeq, parseDocument } from 'yaml';
+
+import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
+import { startScriptedGithubApi } from '../support/scripted-github-api.mjs';
+import { countLostLines, readCustomCode } from './adoption-custom-code.js';
+import {
+  adoptionRegenerationFixtures,
+  unadoptedFixtures,
+} from './adoption-regeneration-fixtures.js';
+import {
+  AdoptionRegenerationRepository,
+  readPinnedInputs,
+} from './adoption-regeneration-repository.js';
+import { applySpecPatches, listSpecPatchFiles } from './adoption-spec-patches.js';
+import { AdoptionBaseline } from './enums/adoption-baseline.enum.js';
+import { fixtureMatrix } from './fixture-matrix.js';
+import type { IAdoptionCliRun } from './interfaces/i-adoption-cli-run.js';
+import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
+import type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
+import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
+import type { IExpectedRefusingCode } from './interfaces/i-expected-refusing-code.js';
+import { repositoryRoot } from './parity-run-support.js';
+
+/**
+ * Task 641 (M7, F37/F46 success metric): on every adoption fixture whose target builds, the real
+ * `stainlex adopt --push` against the scripted GitHub API (localhost only), then 10 regenerations
+ * through M6's `build --integrate --push` chain (run by the action's `build` mode, whose GitHub
+ * review host opens each conflict review as a pull request: ruling G3), each from the pinned inputs
+ * plus the first N committed synthetic spec patches (`test/fixtures/adoption/spec-patches`). After
+ * each, `generated..next` must still carry every custom line (0 lost, 0 added) and equal, outside
+ * release-managed paths, C0 with each file a human resolved replaced by the custom side that human
+ * kept (repo adoption §4). Every conflict must be a pull request on the fake; every branch move on
+ * the mirror is a fast-forward, and the mirror refuses anything else.
+ *
+ * The layout is constructed and labelled: G0 is stainlex's own build of the pinned inputs, because a
+ * real adoption of the pinned tree refuses on public drift today (asserted below with its count).
+ * Fixtures not adopted are listed with their reason in `adoption-regeneration-fixtures.ts`.
+ */
+
+/** One fixture's adoption, 10 regenerations and conflict reviews: several real TypeScript builds. */
+const fixtureTimeoutMs = 3_600_000;
+
+/** The code `build --integrate` raises when it opens a conflict review (F37). */
+const conflictOpenedCode = 'Repo/ConflictPrOpened';
+
+/** The code a broken invariant raises (F37). */
+const customCodeChangedCode = 'Repo/CustomCodeChanged';
+
+/** The branch a conflict review's pull request comes from (F37). */
+const reviewHead = 'generated--merge-conflict';
+
+/**
+ * The ordered run, set up once: adoption, the adoption PR's merge, an unchanged rebuild, then the 10
+ * regenerations. The setup records what each step did and asserts nothing, so each `it` below checks
+ * its own part of the record and fails on its own.
+ */
+describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerations', (fixture) => {
+  const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-regeneration', fixture.fixtureId);
+  const pinned = readPinnedInputs(fixture);
+  const regenerations: IAdoptionRegeneration[] = [];
+  let api: IScriptedGithubApi;
+  let repository: AdoptionRegenerationRepository;
+  let c0: ICustomCodeDiff[] = [];
+  let invariantExclusions: string[] = [];
+  let adoption: IAdoptionCliRun;
+  let adoptionPulls: string[][] = [];
+  let adoptionPullNumber = 0;
+  let adoptedTips: string[] = [];
+  let adoptedLostLines = -1;
+  let rebuildTips: string[][] = [];
+  let rebuildErrors: string[] = [];
+  let rebuildPullCount = -1;
+  let pingFiles = '';
+
+  beforeAll(async () => {
+    api = await startScriptedGithubApi();
+    vi.stubEnv('GITHUB_API_URL', api.origin);
+    vi.stubEnv('GITHUB_TOKEN', 'token');
+    repository = await AdoptionRegenerationRepository.create(
+      join(scratchRoot, 'constructed'),
+      fixture,
+      api,
+      AdoptionBaseline.constructed,
+    );
+    const [g0, n0] = repository.before;
+    c0 = readCustomCode(repository.mirrorPath, g0, n0, releaseManagedPaths);
+    invariantExclusions = [...releaseManagedPaths, ...readExtraFiles(repository, n0)];
+    await adopt();
+    await rebuildUnchanged();
+    for (let index = 1; index <= listSpecPatchFiles().length; index += 1) {
+      regenerations.push(await regenerate(index, applySpecPatches(pinned, index)));
+      if (index === 1) {
+        pingFiles = repository.gitMirror(['grep', '-l', 'adoptionPing', 'generated', '--', 'src']);
+      }
+    }
+  }, fixtureTimeoutMs);
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await api.stop();
+  });
+
+  it('adopts the constructed layout: invariant held, one pull request, nothing forced', () => {
+    const [g0, n0] = repository.before;
+    const [g1Parent, nextAtAdoption] = adoptedTips;
+    expect(adoption.exitCode, adoption.stderr).toBe(0);
+    expect(adoption.report.invariant?.isHeld).toBe(true);
+    expect(adoption.report.findings.filter(({ code }) => code.startsWith('Adoption/'))).toEqual([]);
+    expect(adoptionPulls).toEqual([['open', 'stainlex/adopt', 'next']]);
+    expect(g1Parent).toBe(g0);
+    expect(nextAtAdoption).toBe(n0);
+    const c0Paths = c0.map(({ path }) => path);
+    for (const path of [
+      'README.md',
+      'src/lib/cp.ts',
+      'src/lib/push.ts',
+      'src/lib/index.ts',
+      'src/lib/adoption-greeting.ts',
+    ]) {
+      expect(c0Paths).toContain(path);
+    }
+    // The overlay's two generated-line edits: two changed generated files under src/resources.
+    expect(
+      c0.filter(
+        ({ path, removedLines }) => path.startsWith('src/resources/') && removedLines.length === 1,
+      ),
+    ).toHaveLength(2);
+    expect(adoptedLostLines).toBe(0);
+  });
+
+  it('commits nothing on an unchanged rebuild after adoption', () => {
+    const [before, after] = rebuildTips;
+    expect(rebuildErrors).toEqual([]);
+    expect(after).toEqual(before);
+    expect(rebuildPullCount).toBe(1);
+  });
+
+  it('loses 0 custom lines over 10 regenerations', () => {
+    expect(regenerations.map(({ index }) => index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(regenerations.flatMap(({ errorMessages }) => errorMessages)).toEqual([]);
+    expect(regenerations.map(({ lostLines }) => lostLines)).toEqual(new Array<number>(10).fill(0));
+    expect(regenerations.map(({ addedLines }) => addedLines)).toEqual(
+      new Array<number>(10).fill(0),
+    );
+    for (const regeneration of regenerations) {
+      const label = `regeneration ${String(regeneration.index)}`;
+      expect(regeneration.customCode, label).toEqual(regeneration.expectedCustomCode);
+      expect(regeneration.changedPaths, label).not.toEqual([]);
+      expect(regeneration.isFastForward, label).toBe(true);
+      expect(regeneration.isNextAdvanced, label).toBe(true);
+      expect(regeneration.nextTrailer, label).toBe(regeneration.generatedTip);
+      expect(regeneration.codes, label).not.toContain(customCodeChangedCode);
+    }
+    expect(pingFiles).not.toBe('');
+  });
+
+  it('opens a PR for every conflict', () => {
+    const conflicts = regenerations.filter(({ isConflicted }) => isConflicted);
+    const reviews = repository.listPulls().filter(({ head }) => head.ref === reviewHead);
+    expect(conflicts.length).toBeGreaterThan(0);
+    for (const conflict of conflicts) {
+      const label = `regeneration ${String(conflict.index)}`;
+      expect(conflict.isReviewOpened, label).toBe(true);
+      expect(conflict.hasForgePullRequest, label).toBe(true);
+      expect(conflict.isNextHeldForReview, label).toBe(true);
+      expect(conflict.resolution?.resolvedPaths ?? [], label).not.toEqual([]);
+      expect(conflict.isLandingConflicted, label).toBe(false);
+    }
+    expect(regenerations.filter(({ isReviewOpened }) => isReviewOpened)).toHaveLength(
+      conflicts.length,
+    );
+    expect(reviews).toHaveLength(conflicts.length);
+    expect(
+      reviews.every(
+        ({ merged, base }) => merged === true && base.ref === 'integrated--merge-conflict',
+      ),
+    ).toBe(true);
+    // Every review landed: the branch pair is gone once the resolution reached next.
+    expect(repository.hasReviewBranches()).toBe(false);
+  });
+
+  it('merges patches 04, 08 and 10 cleanly beside the custom edits', () => {
+    const editedFiles = c0
+      .filter(({ path, removedLines }) => path.startsWith('src/') && removedLines.length > 0)
+      .map(({ path }) => path);
+    const [patch04, patch08, patch10] = [4, 8, 10].map((index) => regenerations[index - 1]);
+    for (const regeneration of [patch04, patch08, patch10]) {
+      expect(regeneration?.isConflicted, String(regeneration?.index)).toBe(false);
+    }
+    // 04 (a response field) and 10 (a deprecation) change a file that carries a custom edit, away
+    // from the edited line; the pick merges and the custom line survives (the invariant above).
+    expect(patch04?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+    expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+    // 08 changes the anchor operation's description, which the TypeScript writer does not write
+    // (observed: no SDK source file changes), so it merges with nothing beside it.
+    expect(patch08?.changedPaths.filter((path) => path.startsWith('src/'))).toEqual([]);
+  });
+
+  /**
+   * Setup step: runs `stainlex adopt --push`, records it, and merges the adoption pull request.
+   */
+  async function adopt(): Promise<void> {
+    adoption = await repository.adopt();
+    const pulls = repository.listPulls();
+    adoptionPulls = pulls.map(({ state, head, base }) => [state, head.ref, base.ref]);
+    adoptionPullNumber = pulls[0]?.number ?? 0;
+    const g1 = repository.readMirrorTip('generated') ?? '';
+    adoptedTips = [repository.gitMirror(['rev-parse', `${g1}^`]), readTips(repository)[1] ?? ''];
+    adoptedLostLines = countLostLines(
+      c0,
+      readCustomCode(repository.mirrorPath, g1, 'stainlex/adopt', releaseManagedPaths),
+    );
+    repository.mergeAdoption(adoptionPullNumber);
+  }
+
+  /**
+   * Setup step: rebuilds the pinned inputs once after adoption and records the tips around it.
+   */
+  async function rebuildUnchanged(): Promise<void> {
+    const before = readTips(repository);
+    const outcome = await repository.integrate(pinned);
+    rebuildTips = [before, readTips(repository)];
+    rebuildErrors = outcome.error === null ? [] : [outcome.error.message];
+    rebuildPullCount = repository.listPulls().length;
+  }
+
+  /**
+   * Setup step: runs one regeneration. When it opens a conflict review, the review is resolved
+   * keeping the custom side and merged, and a build of the same inputs lands it; the custom code is
+   * then measured on the integrated mirror.
+   *
+   * @param index - its number.
+   * @param inputs - the patched spec and config.
+   * @returns its record.
+   */
+  async function regenerate(
+    index: number,
+    inputs: IAdoptionInputs,
+  ): Promise<IAdoptionRegeneration> {
+    const before = readTips(repository);
+    const outcome = await repository.integrate(inputs);
+    const after = readTips(repository);
+    const codes = outcome.diagnostics.map(({ code }) => code);
+    const isConflicted = codes.includes(conflictOpenedCode);
+    const isReviewOpened = repository.hasReviewBranches();
+    const hasForgePullRequest = repository
+      .listPulls()
+      .some(({ state, head }) => state === 'open' && head.ref === reviewHead);
+    const resolution = isConflicted ? repository.resolveReview(index, invariantExclusions) : null;
+    const landing = resolution === null ? null : await repository.integrate(inputs);
+    const integrated = readTips(repository);
+    return {
+      index,
+      codes,
+      errorMessages: [outcome.error, landing?.error ?? null].flatMap((error) =>
+        error === null ? [] : [error.message],
+      ),
+      changedPaths: listChangedPaths(before[0] ?? '', after[0] ?? ''),
+      isConflicted,
+      isReviewOpened,
+      hasForgePullRequest,
+      isNextHeldForReview: !isConflicted || after[1] === before[1],
+      resolution,
+      isLandingConflicted:
+        landing?.diagnostics.some(({ code }) => code === conflictOpenedCode) ?? false,
+      isFastForward: isFastForward(before, after) && isFastForward(after, integrated),
+      isNextAdvanced: integrated[1] !== before[1],
+      nextTrailer: readGeneratedCommitTrailer(integrated[1] ?? ''),
+      generatedTip: integrated[0] ?? '',
+      ...measureCustomCode(),
+      expectedCustomCode: expectCustomCode(resolution === null ? [] : resolution.keptCustomCode),
+    };
+  }
+
+  /**
+   * Measures `generated..next` on the mirror against C0.
+   *
+   * @returns the lost and added lines, and the custom code outside the invariant's exclusions.
+   */
+  function measureCustomCode(): Pick<
+    IAdoptionRegeneration,
+    'lostLines' | 'addedLines' | 'customCode'
+  > {
+    const now = readCustomCode(repository.mirrorPath, 'generated', 'next', releaseManagedPaths);
+    return {
+      lostLines: countLostLines(c0, now),
+      addedLines: countLostLines(now, c0),
+      customCode: readCustomCode(repository.mirrorPath, 'generated', 'next', invariantExclusions),
+    };
+  }
+
+  /**
+   * Builds what `generated..next` must be after a regeneration: C0 outside the invariant's
+   * exclusions, with each file a human resolved so far replaced by the custom code they kept.
+   *
+   * @param keptNow - the custom code kept in this regeneration's review, if any.
+   * @returns the expected custom code, sorted by path.
+   */
+  function expectCustomCode(keptNow: readonly ICustomCodeDiff[]): ICustomCodeDiff[] {
+    const kept = new Map<string, ICustomCodeDiff>();
+    for (const diff of [
+      ...regenerations.flatMap(({ resolution }) => resolution?.keptCustomCode ?? []),
+      ...keptNow,
+    ]) {
+      kept.set(diff.path, diff);
+    }
+    return c0
+      .filter(({ path }) => !invariantExclusions.includes(path))
+      .map((diff) => kept.get(diff.path) ?? diff);
+  }
+
+  /**
+   * Lists the paths `generated` changed between two tips on the mirror.
+   *
+   * @param from - the earlier tip.
+   * @param to - the later tip.
+   * @returns the paths, or none when the tip did not move.
+   */
+  function listChangedPaths(from: string, to: string): string[] {
+    return from === to
+      ? []
+      : repository
+          .gitMirror(['diff', '--name-only', from, to])
+          .split('\n')
+          .filter((path) => path !== '');
+  }
+
+  /**
+   * Tells whether every branch that moved on the mirror moved by a fast-forward.
+   *
+   * @param before - `generated` and `next` before.
+   * @param after - and after.
+   * @returns whether both did.
+   */
+  function isFastForward(before: readonly string[], after: readonly string[]): boolean {
+    return before.every((tip, position) => repository.isAncestor(tip, after[position] ?? ''));
+  }
+
+  /**
+   * Reads the newest `Stainlex-Generated-Commit` trailer on a commit's first-parent history on the
+   * mirror: the generated commit the integrated branch last carried (a landed review's merge commit
+   * carries none itself).
+   *
+   * @param commit - the integrated tip.
+   * @returns the trailer's value, or empty when none carries one.
+   */
+  function readGeneratedCommitTrailer(commit: string): string {
+    const trailers = repository.gitMirror([
+      'log',
+      '--first-parent',
+      '--format=%(trailers:key=Stainlex-Generated-Commit,valueonly)',
+      commit,
+    ]);
+    return (
+      trailers
+        .split('\n')
+        .find((line) => line.trim() !== '')
+        ?.trim() ?? ''
+    );
+  }
+});
+
+describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0', (fixture) => {
+  it(
+    `refuses adoption (${fixture.pinnedTreeRefusals.map(({ code, count }) => `${code} x${String(count)}`).join(', ')})`,
+    async () => {
+      const api = await startScriptedGithubApi();
+      vi.stubEnv('GITHUB_API_URL', api.origin);
+      vi.stubEnv('GITHUB_TOKEN', 'token');
+      try {
+        const real = await AdoptionRegenerationRepository.create(
+          join(
+            repositoryRoot,
+            'test/parity/.tmp/m7-regeneration',
+            fixture.fixtureId,
+            'pinned-tree',
+          ),
+          fixture,
+          api,
+          AdoptionBaseline.pinnedTree,
+        );
+        const run = await real.adopt();
+
+        expect(run.exitCode).toBe(1);
+        expect(
+          countCodes(
+            run.report.findings
+              .map(({ code }) => code)
+              .filter((code) => code.startsWith('Adoption/')),
+          ),
+        ).toEqual(fixture.pinnedTreeRefusals);
+        expect(real.readMirrorTip('generated')).toBe(real.before[0]);
+        expect(real.listPulls()).toEqual([]);
+      } finally {
+        vi.unstubAllEnvs();
+        await api.stop();
+      }
+    },
+    fixtureTimeoutMs,
+  );
+});
+
+describe('the adoption fixtures', () => {
+  it('lists every matrix row marked adopt, and lumaai, as regenerated or not, with a reason', () => {
+    const listed = [
+      ...adoptionRegenerationFixtures.map(({ fixtureId }) => fixtureId),
+      ...unadoptedFixtures.map(({ fixtureId }) => fixtureId),
+    ].sort();
+    const expected = [
+      ...fixtureMatrix.filter(({ adopt }) => adopt).map(({ id }) => id),
+      'lumaai-python-6360134a',
+    ].sort();
+    expect(listed).toEqual(expected);
+    expect(unadoptedFixtures.every(({ reason, owner }) => reason !== '' && owner !== '')).toBe(
+      true,
+    );
+  });
+});
+
+/**
+ * Reads `generated` and `next` on the mirror.
+ *
+ * @param repository - the repository.
+ * @returns the two tips, in that order.
+ */
+function readTips(repository: AdoptionRegenerationRepository): string[] {
+  return ['generated', 'next'].map((branch) => repository.readMirrorTip(branch) ?? '');
+}
+
+/**
+ * Reads the `extra-files` of `release-please-config.json` at a commit: release-managed paths too.
+ *
+ * @param repository - the repository.
+ * @param commit - the commit.
+ * @returns the paths.
+ */
+function readExtraFiles(repository: AdoptionRegenerationRepository, commit: string): string[] {
+  const extraFiles = parseDocument(
+    repository.gitMirror(['show', `${commit}:release-please-config.json`]),
+  ).get('extra-files');
+  return isSeq(extraFiles)
+    ? extraFiles.items.map((item) => String(isScalar(item) ? item.value : item))
+    : [];
+}
+
+/**
+ * Counts codes, sorted by code.
+ *
+ * @param codes - the codes.
+ * @returns each with its count.
+ */
+function countCodes(codes: readonly string[]): IExpectedRefusingCode[] {
+  return [...new Set(codes)]
+    .sort()
+    .map((code) => ({ code, count: codes.filter((each) => each === code).length }));
+}
