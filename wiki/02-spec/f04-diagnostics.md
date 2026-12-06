@@ -321,3 +321,10 @@ method is a `Config/KeyNotApplicable` **Warning**, not an Error, and the README 
 committed config sets the slot (`OneBusAway-sdk-config/stainless.yml:247-250`) while every method is
 `paginated: false`, and its README at `b90fe1f` has no pagination section, so Stainless builds that config. A `streaming`
 slot on an SDK with no streaming method stays an Error (no pin shows it; UNCONFIRMED).
+
+**Note, 2026-12-06 (M5b task 471, the Go codes).** The two stainlex-only Go codes the M5b plan named are catalogued above
+and raised: `Go/ModulePathConflict` (task 443, `module-path.service.ts`) and `Go/ConflictingSurfaceOptions` (task 444,
+`surface-selection.service.ts`). The Go target also raises `Go/NameNotAllowed` (a Stainless Note), `Test/ValueOmitted`,
+`Test/NotWritten` (task 466) and `Unsupported/ReadmeBlockOmitted` (task 467); the names `Test/NotWritten` and
+`Unsupported/ReadmeBlockOmitted` are still to be confirmed. The other eight Stainless `Go/*` codes are not raised
+([F23 status](f23-go-status.md), the 2026-12-06 corrections).

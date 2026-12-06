@@ -385,3 +385,8 @@ serves must fail, so the suite proves it reaches Prism through that variable and
 - **Mock skips in process specs.** The Go process specs' `runGoOffline` sets `SKIP_MOCK_TESTS=true` by default, so a
   generated mock test skips there with no mock running. A spec that must see one pass sets it to `false`, as the e2e
   does.
+
+**2026-12-06 (M5b task 469): the Go runtime's own unit tests are not written.** The pinned Go SDKs ship tests for
+their runtime packages (`internal/apijson/*_test.go`, `packages/param/*_test.go` and others; 11 in H `8dd4897`, 5 in
+O `f279718`, listed in the [F23](f23-go-status.md) checklist fixtures). stainlex writes none. Owner: **phase 3**
+(controller ruling), as they change neither the SDK's surface nor its behaviour.
