@@ -194,12 +194,15 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       }
     }
     expect(pingFiles).not.toBe('');
+    expect(
+      regenerations.filter(({ isConflicted }) => isConflicted).map(({ index }) => index),
+    ).toEqual(fixture.conflictedRegenerations);
   });
 
-  it('opens a PR for every conflict', () => {
+  // A fixture none of whose regenerations conflicts shows this as skipped, not as an empty pass.
+  it.skipIf(fixture.conflictedRegenerations.length === 0)('opens a PR for every conflict', () => {
     const conflicts = regenerations.filter(({ isConflicted }) => isConflicted);
     const reviews = repository.listPulls().filter(({ head }) => head.ref === reviewHead);
-    expect(conflicts.map(({ index }) => index)).toEqual(fixture.conflictedRegenerations);
     for (const conflict of conflicts) {
       const label = `regeneration ${String(conflict.index)}`;
       expect(conflict.isReviewOpened, label).toBe(true);

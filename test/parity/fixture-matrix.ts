@@ -44,7 +44,7 @@ const newPythonPinNote =
  * Why lumaai is adopted (task py-adopt, 2026-12-06): the pinned inputs are the pinned SDK commit's.
  */
 const lumaaiAdoptionNote =
-  "Adopt on since 2026-12-06: the pinned spec's MD5 (0d7c51a7...) and config's MD5 (8017bd14...) equal the pinned SDK's .stats.yml openapi_spec_hash and config_hash, the spec's SHA-256 equals the one in its openapi_spec_url, and stainlex's own build of the two writes the same .stats.yml hashes. Whether generated/next branches are public at the pin (reference-sdks-v2 §4) was not checked (it needs the network), so the adoption layout is constructed (ON-13 item 3), as hypeman-ts's is.";
+  "Adopt on since 2026-12-06, on two confirmed facts. Public pair: generated and next are public branches of lumalabs/lumaai-python (reference-sdks-v2 §4, one read-only git ls-remote approved by the user, 2026-12-06); whether the pin 6360134a lies on either branch: UNCONFIRMED (a fetch was not approved), so the adoption layout is constructed (ON-13 item 3). Hash pairing: the pinned spec's MD5 (0d7c51a7...) and config's MD5 (8017bd14...) equal the pinned SDK's .stats.yml openapi_spec_hash and config_hash, the spec's SHA-256 equals the one in its openapi_spec_url, and stainlex's own build of the two writes the same .stats.yml hashes.";
 
 /**
  * The M7 fixture matrix: appendix §A of the M7 design as updated by task 600 (and 600b), as a typed constant.

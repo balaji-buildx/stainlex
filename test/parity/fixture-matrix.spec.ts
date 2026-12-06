@@ -49,9 +49,16 @@ describe('the M7 fixture matrix: appendix A as updated by task 600', () => {
     }
   });
 
-  it('runs adopt on no row whose note says UNCONFIRMED', () => {
-    const unconfirmed = fixtureMatrix.filter((row) => row.note.includes('UNCONFIRMED'));
+  it('runs adopt on no row whose public generated/next pair is UNCONFIRMED', () => {
+    const unconfirmed = fixtureMatrix.filter((row) =>
+      row.note.includes('Whether a generated/next pair is public at the pin: UNCONFIRMED'),
+    );
     expect(unconfirmed.map((row) => row.id)).toEqual(['honcho-python-core-9be4f056']);
+    // lumaai's public pair is confirmed (reference-sdks-v2 §4, 2026-12-06); what its note still
+    // marks UNCONFIRMED is whether the pin lies on those branches, which a constructed layout does not need.
+    const lumaai = fixtureMatrix.find((row) => row.id === 'lumaai-python-6360134a');
+    expect(lumaai?.note).toContain('Public pair: generated and next are public branches');
+    expect(lumaai?.note).toContain('UNCONFIRMED');
     for (const row of unconfirmed) {
       expect(row.adopt).toBe(false);
     }
