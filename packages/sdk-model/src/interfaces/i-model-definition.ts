@@ -110,4 +110,11 @@ export interface IModelDefinition {
    * A model reached from no method is `response`, which writes it unchanged.
    */
   wireUse: ModelWireUse;
+  /**
+   * Whether a method reaches the model: a request or response type of some method names it, at any
+   * depth, as `wireUse` walks them, or, for an alias, its target is reached. Recorded with `wireUse`
+   * (`ModelWireUseService.recordWireUse`). Read by a target that leaves out a declared model no
+   * method reaches unless `force_generation` keeps it (Go, D113); the others write every model.
+   */
+  isMethodReached: boolean;
 }

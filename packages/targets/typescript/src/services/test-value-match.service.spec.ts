@@ -332,6 +332,7 @@ describe('TestValueMatchService (T8b)', () => {
       ...objectOf([property('id', true)]),
       name: 'Thing',
       nameBeforeClassRename: null,
+      isMethodReached: true,
       specPointer: null,
       resourcePath: [],
       isStandaloneApi: false,

@@ -161,6 +161,7 @@ describe('IndexSignatureService', () => {
     const model: IModelDefinition = {
       name: 'Tags',
       nameBeforeClassRename: null,
+      isMethodReached: true,
       specPointer: '',
       resourcePath: ['things'],
       isStandaloneApi: false,

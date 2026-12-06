@@ -174,6 +174,7 @@ const accountAliasDefinition: IModelDefinition = {
   keepsGoParamsName: false,
   namingOverrides: [],
   wireUse: ModelWireUse.response,
+  isMethodReached: false,
   properties: [
     {
       wireName: 'id',

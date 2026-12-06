@@ -283,6 +283,7 @@ export class WebhookFileService {
       keepsGoParamsName: false,
       namingOverrides: event.namingOverrides,
       wireUse: ModelWireUse.response,
+      isMethodReached: true,
     };
   }
 

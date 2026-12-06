@@ -91,8 +91,9 @@ export class ModelDefinitionService {
           isForced: declaredModel.isForced,
           isParamsForced: declaredModel.isParamsForced,
           ...this.readCarriedExtensions(declaredModel, context),
-          // A placeholder until `ModelWireUseService.recordWireUse` walks the built methods.
+          // Placeholders until `ModelWireUseService.recordWireUse` walks the built methods.
           wireUse: ModelWireUse.response,
+          isMethodReached: false,
         },
       ];
     });

@@ -52,13 +52,17 @@ export class ModelWireUseService {
    * - Every method counts, whatever targets it is excluded from, because the SDK model is
    *   target-neutral. UNCONFIRMED: whether Stainless leaves out a method a target skips.
    * - Pagination sets only each method's page, so the tree before paging gives the same uses.
+   * - `isMethodReached` is either use, plus a model a request names before its `param_model` swap,
+   *   so a model whose twin is sent stays reached, and a method's body model, flattened or not (H
+   *   writes `StandbyInstanceRequestParam` for one, H:instance.go:1281@8dd4897). An alias is
+   *   reached when its target is (UNCONFIRMED: no pin shows an unreached alias, D113).
    *
    * @param tree - every built method: the client's and each resource's, at any depth.
    * @param models - every model definition, the `$shared` ones included.
    * @param wholeBodyModelNames - the models a target sends whole where the SDK model flattens the
    *   body into params fields (`IMethodModel.bodyModelName`), each then request-used too; none for
    *   the SDK model itself. The Go writer names them (task 639).
-   * @returns the definitions, in the same order, each with its `wireUse`.
+   * @returns the definitions, in the same order, each with its `wireUse` and `isMethodReached`.
    */
   recordWireUse(
     tree: IResourceTree,
@@ -80,9 +84,19 @@ export class ModelWireUseService {
       this.listResponseTypes(tree, resources).flatMap((type) => this.listNamedModels(type)),
       definitions,
     );
+    const reachedNames = this.collectReachedModelNames(
+      [
+        ...requestNames,
+        ...responseNames,
+        ...this.listRequestTypes(tree, resources).flatMap((type) => this.listNamedModels(type)),
+        ...this.listBodyModelNames(tree, resources),
+      ],
+      definitions,
+    );
     return models.map((model) => ({
       ...model,
       wireUse: this.decideWireUse(requestNames.has(model.name), responseNames.has(model.name)),
+      isMethodReached: reachedNames.has(model.aliasOf ?? model.name),
     }));
   }
 
@@ -109,6 +123,13 @@ export class ModelWireUseService {
         webSocketMethod === null ? [] : [webSocketMethod.clientEvent, webSocketMethod.query],
       ),
     ].filter((type) => type !== null);
+  }
+
+  /** Lists the declared models each method's body is, flattened into params fields or not. */
+  private listBodyModelNames(tree: IResourceTree, resources: readonly IResourceModel[]): string[] {
+    return [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)].flatMap(
+      ({ bodyModelName }) => (bodyModelName === null ? [] : [bodyModelName]),
+    );
   }
 
   /** Lists the types the API returns: responses, stream, server and webhook events. */

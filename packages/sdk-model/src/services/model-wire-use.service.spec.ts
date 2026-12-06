@@ -248,6 +248,20 @@ describe('ModelWireUseService', () => {
     ]);
   });
 
+  it('D113: records whether a method reaches each model: a body model and a param_model source count, an alias follows its target', async () => {
+    const { model } = await wireUseBuild;
+    const reached = (name: string): boolean | undefined =>
+      model.models.find((candidate) => candidate.name === name)?.isMethodReached;
+
+    expect(['Unreached', 'StreamPrompt', 'Token', 'BaseAlias', 'Both'].map(reached)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it('a request names a param_model in its place, as the writer writes it', async () => {
     expect(await readWireUses('Card', 'CardParams')).toEqual([
       ['Card', ModelWireUse.response],

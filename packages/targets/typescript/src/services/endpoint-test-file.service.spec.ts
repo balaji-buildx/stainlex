@@ -454,6 +454,7 @@ describe('EndpointTestFileService', () => {
     const node: IModelDefinition = {
       name: 'Node',
       nameBeforeClassRename: null,
+      isMethodReached: true,
       specPointer: '',
       resourcePath: ['thing_items'],
       isStandaloneApi: false,
