@@ -113,3 +113,18 @@ So a scalar header parameter, such as lumaai's synthetic regeneration patch 07 (
 string) or the conformance fixture's `x-trace-id`, stays refused as `a header parameter` (UNCONFIRMED, owner F22). That
 covers how its value is converted, its merge form, its argument name and its place in the signature. The list form
 must not be extended to a scalar without a pin that shows one.
+
+## `id` words in type names (follow-up 481-T, 2026-12-06)
+
+Read from the pinned caches. The writer's rule is in the [F22 surface notes](../02-spec/f22-python-surface-2.md).
+
+| Observation | Evidence |
+|---|---|
+| A plural `ids` word after another word is written `IDs`, in the resource classes, the response type and its nested class | O `resources/route_ids_for_agency.py:23`, `types/route_ids_for_agency_list_response.py:11,14,22`, `resources/stop_ids_for_agency.py:23`@b90fe1f |
+| The same in `types/__init__`, the `api.md` headings, the client imports and the generated test classes | O `types/__init__.py:36,38`, `api.md:115,151`, `_client.py:90,92`, `tests/api_resources/test_route_ids_for_agency.py:17,59`@b90fe1f |
+| The singular in a camelCase wire word is `ID`: the item of `nearbyStopIds` is `…DataEntryNearbyStopID` | O `types/arrivals_and_departures_for_location_list_response.py:277`@b90fe1f |
+| The module keeps `ids` as one snake_case word | O `types/route_ids_for_agency_list_response.py`@b90fe1f |
+| No class name has an `Id` or `Ids` word after another word, and none has another plural initialism (`Urls`, `URLs`, `Apis`) | A, I, O, L, lithic and H, their whole `src/` trees |
+
+Go writes the same words the same way ([Go part 16](go-output-observed-v1-16.md)). A leading or bare `ids`, and any
+other plural initialism, are shown by no pin (UNCONFIRMED).
