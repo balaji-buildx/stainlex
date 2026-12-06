@@ -142,4 +142,4 @@ editions.
   divergence with `absent` log expectations only. The driver drops `log_level` as an option with no Go equivalent.
 - **The Go divergences in all.** Acceptance 1 counts 14 on v2 and 11 on v1 (the v1 count is the v2 one less the three
   whose scenarios are `notWritten` on v1), each pinned in its scenario file
-  ([F23 status](f23-go-status.md), tasks 463 and 464).
+  ([F23 status](f23-go-status.md), tasks 463 and 464, which names all 14).

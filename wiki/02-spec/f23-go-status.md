@@ -328,6 +328,22 @@ This collects what the build changed against the main page and the plan. The tex
   `K :363@4b86a0d`). Task 462 pins it in `retries/f12-acceptance-3`: a `go` divergence under all four Go editions whose
   second 429 carries `retry-after: 61`, with a directed gap of 61 000 ms (band 60 975 to 61 250) and `timeoutMs`
   90 000 (`scenario-go-divergences.spec.ts`). The row is on [F20](f20-target-contract.md).
+- **The 14 v2 divergences, by scenario** (each a `go` entry under all four editions, pinned in its scenario file under
+  `packages/conformance/scenarios/`; sources are the file's own comments):
+  1. `retries/f12-acceptance-3`: uncapped `Retry-After` (task 462; `H requestconfig.go:273-326, :363-366@8dd4897`).
+  2. `escapeHatches/f18-acceptance-4`: no logger (task 462; F20).
+  3. `escapeHatches/f18-log-query-api-key`: no logger (task 462; `O option/middleware.go:21@f279718`).
+  4. `escapeHatches/f18-log-oauth-token-request`: no logger (task 462; `O option/middleware.go:21@f279718`).
+  5. `escapeHatches/f18-acceptance-5-a`: `x-stainless-lang` is `go` (`H requestconfig.go:71@8dd4897`).
+  6. `client/f10-acceptance-2`: `NewClient` validates nothing (`H client.go:34-61@8dd4897`).
+  7. `client/f10-acceptance-4`: a base-URL variable becomes `WithBaseURL` (`H client.go:34-61@8dd4897`, `H option/requestoption.go:28-40`).
+  8. `errors/f16-acceptance-1`: one `apierror.Error` type (`H apierror.go:17-37@8dd4897`).
+  9. `errors/f16-acceptance-2`: the status error's message form (`H apierror.go:17-37@8dd4897`).
+  10. `errors/f16-last-attempt`: the last attempt's one error type (`H apierror.go:17-37@8dd4897`).
+  11. `errors/f16-message-forms`: the message with a JSON body (`H apierror.go:34-37@8dd4897`).
+  12. `idempotency/f12-acceptance-5`: the retry key prefix `stainless-go-retry-` (`H requestconfig.go:71@8dd4897`; the prefix is UNCONFIRMED, F12).
+  13. `streaming/f14-acceptance-2`: a stream error is a plain client error (`A packages/ssestream/ssestream.go:172-174@80df704`).
+  14. `streaming/f14-acceptance-4`: `New` sends the body without `stream` (`A message.go:55-91@80df704`).
 - **Go has no logger.** The observed output has no `logLevel` or `logger` option (observed absence), so the three F18
   logging scenarios (`f18-acceptance-4`, `f18-log-query-api-key`, `f18-log-oauth-token-request`) are `go` divergences
   under all four editions with `absent` log expectations only, and the conformance driver drops `log_level` (plan
@@ -345,11 +361,15 @@ This collects what the build changed against the main page and the plan. The tex
   D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
   divergence` = 42); Go 1.22.12 gives the same counts (task 468).
 - **Eight catalogued `Go/*` codes are not raised.** The Go writer raises `Go/NameNotAllowed` (a Note),
-  `Go/ModulePathConflict` and `Go/ConflictingSurfaceOptions` and no other (as of `41a53f72`). Of the rest,
-  `Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` have a recorded reason (task 460 above). The others,
-  `Go/DuplicateVariantNameForUnion`, `Go/SnippetNotValid`, `Go/SchemaVariantRequiresDiscriminator`,
-  `Go/MultipleFormatsInUnion`, `Go/DuplicateVariantDeserializationConditions` and `Go/SchemaUnionDiscriminatorMissing`,
-  are catalogued with owner F23 and have no recorded trigger or reason here. Raising any would invent its trigger.
+  `Go/ModulePathConflict` and `Go/ConflictingSurfaceOptions` and no other (as of `41a53f72`). Each of the eight stays in
+  the catalogue, is catalogued with no trigger in phase 2, and has an owner of phase 3 or the feature that would raise it:
+  - `Go/AddedParamsSuffix`: owner F23 (phase 3), with `remove_params_suffix` (task 460 above).
+  - `Go/SchemaVariantTypeNotSupported`: owner F23 (phase 3); the catalogue names no variant type Go refuses (task 460 above).
+  - `Go/DuplicateVariantNameForUnion`, `Go/SchemaVariantRequiresDiscriminator`, `Go/MultipleFormatsInUnion`,
+    `Go/DuplicateVariantDeserializationConditions` and `Go/SchemaUnionDiscriminatorMissing`: owner F23 (phase 3), as the
+    catalogue has it. No trigger is recorded for them.
+  - `Go/SnippetNotValid`: owner F23 (phase 3), as the catalogue has it. No trigger is recorded.
+  Raising any now would invent its trigger.
 - **Design §5, where each Go item stands:**
 
   | Item | Now | Owner |
