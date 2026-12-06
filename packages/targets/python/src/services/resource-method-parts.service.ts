@@ -28,6 +28,7 @@ import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
+import type { IUploadBodyParts } from '../interfaces/i-upload-body-parts.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
@@ -53,7 +54,9 @@ import type { PythonLayoutService } from './python-layout.service.js';
  *   argument (`O resources/agency.py:69@b90fe1f`), or a plain string without path parameters
  *   (`I resources/embeddings.py:102@12b6674`);
  * - the keyword arguments travel as `query=` for a query (`O resources/arrival_and_departure.py:85@b90fe1f`)
- *   or as `body=` for a JSON body (`I resources/embeddings.py:103@12b6674`);
+ *   or as `body=` for a JSON body (`I resources/embeddings.py:103@12b6674`); a method that sends
+ *   both splits them by location over its one params type, the query arguments before the body
+ *   ones (`orderRequestFields`; `H resources/workspaces/sessions/messages.py:185-194,229-243@9be4f05`);
  * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`), or the
  *   page a paginated method returns (`ResourcePagePartsService`, task 434), or, task 436, a list or
  *   map response's alias (`findResponseAliasName`,
@@ -71,7 +74,7 @@ import type { PythonLayoutService } from './python-layout.service.js';
  * once cased (a keyword; a body field is cased too since task 520-P-init), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
- * body parameters together; and the streams
+ * body parameters together beside a stream or an upload (`assertSendsOneLocationBeside`); and the streams
  * `ResourceStreamPartsService` refuses.
  */
 export class ResourceMethodPartsService {
@@ -138,7 +141,6 @@ export class ResourceMethodPartsService {
       path: toPathTemplate(method, parameters, scope.subject),
       keywordArguments,
       headerArguments: this.listHeaderArguments(parameters, scope),
-      paramsLocation: this.findParamsLocation(parameters, scope),
       paramsModuleImport:
         paramsModulePath === null
           ? null
@@ -202,6 +204,7 @@ export class ResourceMethodPartsService {
       arrayFormat: context.arrayFormat,
       scope,
     });
+    this.assertSendsOneLocationBeside(method, upload, keywordArguments, scope);
     const bodyResponse = uploadBodyService.readResponse(method, context.isAsync, scope);
     const jsonLinesResponse = resourceStreamPartsService.findJsonLinesResponse(method, source);
     const response =
@@ -295,10 +298,11 @@ export class ResourceMethodPartsService {
       .filter(
         ({ isPositional, location }) => !isPositional && location !== ParameterLocation.header,
       )
-      .map(({ name, type, isRequired, description }) => ({
+      .map(({ name, type, isRequired, location, description }) => ({
         name,
         annotation: this.pythonAnnotationService.toAnnotation(type, scope),
         isRequired,
+        location,
         description,
       }));
     return orderRequestFields(keywordArguments);
@@ -318,39 +322,39 @@ export class ResourceMethodPartsService {
     if (headers.length > 1) {
       this.refuse(scope, 'two header parameters, which no pinned SDK shows');
     }
-    return headers.map(({ name, wireName, type, description }) => ({
+    return headers.map(({ name, wireName, type, location, description }) => ({
       name,
       wireName,
       annotation: this.pythonAnnotationService.toAnnotation(type, scope),
       isRequired: false,
+      location,
       description,
     }));
   }
 
   /**
-   * Where the keyword arguments travel.
+   * Refuses query and body arguments together beside a stream or a body that is not JSON: H sends
+   * them together only from a plain JSON body (`H resources/workspaces/sessions/messages.py:229-243@9be4f05`), and no pinned SDK shows either
+   * pairing (UNCONFIRMED).
    *
-   * @throws UnwritableSdkModelException for query and body parameters together.
+   * @param method - the method, which may stream.
+   * @param upload - its body that is not JSON, or `null`.
+   * @param keywordArguments - the method's keyword arguments.
+   * @param scope - the method, which a refusal names.
+   * @throws UnwritableSdkModelException for such a method.
    */
-  private findParamsLocation(
-    parameters: readonly IParameterModel[],
+  private assertSendsOneLocationBeside(
+    method: IMethodModel,
+    upload: IUploadBodyParts | null,
+    keywordArguments: readonly IPythonArgument[],
     scope: IPythonTypeScope,
-  ): ParameterLocation | null {
-    const locations = new Set(
-      parameters
-        .filter(
-          ({ isPositional, location }) =>
-            !isPositional &&
-            location !== ParameterLocation.header &&
-            location !== ParameterLocation.path,
-        )
-        .map(({ location }) => location),
+  ): void {
+    const isSendingBoth = [ParameterLocation.query, ParameterLocation.body].every((sent) =>
+      keywordArguments.some(({ location }) => location === sent),
     );
-    if (locations.size > 1) {
+    if (isSendingBoth && (method.streaming !== null || upload !== null)) {
       this.refuse(scope, 'query and body parameters together');
     }
-    const [location] = locations;
-    return location ?? null;
   }
 
   /**
