@@ -396,3 +396,4 @@ Work through the fixes in this order, and stop at the first that works:
 - **A deliberate rename is caught.** Renaming a single method through `x-stainless-method` in a test
   fixture produces exactly one `Parity/PublicSurfaceChanged`, naming the extension.
 - **A header change is caught.** Removing `X-Stainless-Lang` from the TypeScript target writer fails check 3.
+- **Note (2026-12-06, M7 task 646).** Which fixtures meet these criteria is in [output parity, 2](output-parity-2.md).

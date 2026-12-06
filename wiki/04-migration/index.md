@@ -28,5 +28,6 @@ The feature that ties these together is [F46](../02-spec/f46-stainless-migration
 | [Compatibility mode](compatibility-mode.md) | How stainlex reads `stainless.yml` as-is: file discovery, schema URL, editions, unknown keys, and the migration report. |
 | [Repo adoption](repo-adoption.md) | Taking over a production repo: detecting the Stainless layout, rebuilding the `generated` baseline so `generated..next` is exactly the custom code, and carrying release-please state across. |
 | [Output parity](output-parity.md) | Proving the regenerated public surface matches the last Stainless build: the public-API compile test, surface diffing, and what counts as acceptable drift. |
+| ↳ [Output parity, 2](output-parity-2.md) | Continuation of the page above: which fixtures meet its §8 acceptance criteria, as measured in M7. |
 | [Publishing handover](publishing-handover.md) | Replacing every hosted Stainless piece: the GitHub App and bot, staging repos, OIDC trusted publishers, secrets, preview packages, docs hosting and MCP hosting. |
 | [Runbook](runbook.md) | The step-by-step checklist for one customer, from export to first stainlex release. |
