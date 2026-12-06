@@ -2,7 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
+import {
+  ChildProcessService,
+  childProcessKillGraceMs,
+  createStainlexCore,
+  EnvService,
+  type IStainlexCore,
+} from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 import { isMap, parseDocument } from 'yaml';
@@ -282,7 +288,12 @@ export class AdoptionRegenerationRepository {
       build: (request) => core.build({ ...request, isTestStepSkipped: true }),
       diff: (request) => core.diff(request),
     };
-    const buildMode = createBuildModeRunner(testsSkipped, new ActionInputService(), workspace);
+    const buildMode = createBuildModeRunner(
+      testsSkipped,
+      new ActionInputService(),
+      workspace,
+      new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+    );
     const outcome = await buildMode.run(buildModeInputs, {
       [repositoryVariable]: this.fixture.productionRepo,
       [apiUrlVariable]: this.api.origin,

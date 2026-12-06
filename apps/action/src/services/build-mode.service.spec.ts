@@ -31,7 +31,10 @@ import {
 } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { eventPathVariable } from '../constants/build-mode.constant.js';
+import {
+  commitMessageNotComputedFix,
+  eventPathVariable,
+} from '../constants/build-mode.constant.js';
 import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
 import { BuildBaseMissingException } from '../exceptions/build-base-missing.exception.js';
 import { BuildSettingMissingException } from '../exceptions/build-setting-missing.exception.js';
@@ -502,6 +505,7 @@ describe('BuildModeService: the commit message (F38)', () => {
     expect(outcome.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
       ['Action/CommitMessageNotComputed', DiagnosticSeverity.note],
     ]);
+    expect(outcome.diagnostics[0]?.message).toContain("the repository's first commit");
   });
 
   it('diffs nothing when no target was built, as when the build blocked every target', async () => {
@@ -514,15 +518,49 @@ describe('BuildModeService: the commit message (F38)', () => {
     expect(core.messages).toEqual(new Map());
   });
 
-  it('keeps the fixed text with the CommitMessageNotComputed Note when a side of the diff does not build, and still commits', async () => {
-    core.diffFailure = new DiffBuildFailedException('base', 'HEAD^1', ['python is not built']);
+  it('raises the located CommitMessageNotComputed Warning when the parent side of the diff does not build, and still commits', async () => {
+    const failure: IDiagnostic = {
+      ...noteOfBuild,
+      code: 'Unsupported/NotYetWritten',
+      severity: DiagnosticSeverity.error,
+      message: 'python is not built',
+      location: {
+        spec: { file: 'openapi.yml', line: 12, column: 9, jsonPointer: '/paths/~1cards/post' },
+        config: null,
+        surface: null,
+      },
+      target: 'python',
+    };
+    core.diffFailure = new DiffBuildFailedException('base', 'HEAD^1', [failure]);
 
     const outcome = await service.run(createInputs(), {});
 
     expect(outcome.error).toBeNull();
     expect(core.messages).toEqual(new Map());
-    expect(outcome.diagnostics.map(({ code }) => code)).toEqual([
-      'Action/CommitMessageNotComputed',
+    expect(outcome.diagnostics).toEqual([
+      {
+        code: 'Action/CommitMessageNotComputed',
+        severity: DiagnosticSeverity.warning,
+        message: expect.stringContaining('python is not built') as string,
+        location: failure.location,
+        target: 'python',
+        fix: commitMessageNotComputedFix,
+      },
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('HEAD^1');
+    expect(commitMessageNotComputedFix).toContain('codeflow.detect_breaking_changes');
+  });
+
+  it('keeps the Note when the checkout side of the diff does not build', async () => {
+    core.diffFailure = new DiffBuildFailedException('head', null, [
+      { ...noteOfBuild, severity: DiagnosticSeverity.error, message: 'python is not built' },
+    ]);
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome.error).toBeNull();
+    expect(outcome.diagnostics.map(({ code, severity, fix }) => [code, severity, fix])).toEqual([
+      ['Action/CommitMessageNotComputed', DiagnosticSeverity.note, null],
     ]);
     expect(outcome.diagnostics[0]?.message).toContain('python is not built');
   });

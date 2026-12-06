@@ -164,14 +164,15 @@ function createComputedCommitMessageService(
  *   commit message.
  * @param actionInputService - raises the Notes for set inputs the mode does not use.
  * @param startDirectory - the checkout the run starts in.
+ * @param childProcessService - runs git, for the shallow-checkout check.
  * @returns the mode, which runs standalone and as push mode's fallback.
  */
 export function createBuildModeRunner(
   stainlexCore: Pick<IStainlexCore, 'build' | 'diff'>,
   actionInputService: ActionInputService,
   startDirectory: string,
+  childProcessService: ChildProcessService,
 ): BuildModeService {
-  const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const gitRepositoryService = new GitRepositoryService(childProcessService, gitExecutable);
   return new BuildModeService({
     stainlexCore,

@@ -15,6 +15,7 @@ import {
 import {
   buildModeInputs,
   checkoutRevision,
+  commitMessageNotComputedFix,
   eventPathVariable,
   gitlabBuildModeInputs,
   gitlabBuildUnusedInputReasons,
@@ -109,16 +110,18 @@ export class BuildModeService implements IActionModeRunner {
    *
    * @param basis - the request, the built targets, the first parent and whether a message is the
    *   target's own.
-   * @param notes - where the `Action/CommitMessageNotComputed` Note goes.
+   * @param notes - where the `Action/CommitMessageNotComputed` Note or Warning goes.
    * @returns the message of every built target, by target; none, so each takes the pipeline's
    *   fixed text, on a first commit or when a side of the diff does not build.
    * @throws BuildBaseMissingException when a shallow checkout lacks the first parent, in place of
    *   the pipeline's own revision error, so the fix is named.
-   * @remarks A side of the diff that does not build (`DiffBuildFailedException`: a target either
-   *   side refuses, such as a sibling the build blocked, fails the whole diff) keeps the fixed text
-   *   with the Note rather than failing a build that commits: a blocked push could not be recovered
-   *   without a spec change, while an under-versioned release can be renamed in its pull request
-   *   (F38). A stainlex choice, UNCONFIRMED.
+   * @remarks When a side of the diff does not build (`DiffBuildFailedException`; a target either
+   *   side refuses fails the whole diff), each target keeps the fixed text and the commit still
+   *   lands: an unattended push that could not be recovered without a spec change is worse than an
+   *   understated release, which the release PR's break detection (F41) and its title (F38
+   *   acceptance 2) guard. The parent side failing, as on a push that fixes a broken config, raises
+   *   a located Warning; the checkout side failing raises the Note, since the build itself fails
+   *   then. `merge`, with a person in the loop, still fails (F40). Stainlex choices, UNCONFIRMED.
    */
   private async computeMessages(
     basis: IComputedCommitMessageBasis,
@@ -131,7 +134,11 @@ export class BuildModeService implements IActionModeRunner {
         return this.resolveMissingBase(basis.base, notes);
       }
       if (error instanceof DiffBuildFailedException) {
-        notes.push(this.toMessageNotComputedNote(error.message));
+        notes.push(
+          error.side === 'base'
+            ? this.toBaseNotBuiltWarning(error)
+            : this.toMessageNotComputedNote(error.message),
+        );
         return new Map();
       }
       throw error;
@@ -169,6 +176,27 @@ export class BuildModeService implements IActionModeRunner {
   }
 
   /**
+   * The Warning that the parent side of the diff did not build, so each generated commit carries
+   * the fixed message and the release type may be understated.
+   *
+   * @param error - the diff's failure, with the parent build's Error and Fatal diagnostics.
+   * @returns the `Action/CommitMessageNotComputed` Warning, at the first failure's place in the
+   *   parent revision and for its target.
+   */
+  private toBaseNotBuiltWarning(error: DiffBuildFailedException): IDiagnostic {
+    const [firstFailure] = error.failures;
+    return {
+      ...this.toMessageNotComputedNote(
+        `${error.message} The position is in ${String(error.revision)}.`,
+      ),
+      severity: DiagnosticSeverity.warning,
+      location: firstFailure?.location ?? { spec: null, config: null, surface: null },
+      target: firstFailure?.target ?? null,
+      fix: commitMessageNotComputedFix,
+    };
+  }
+
+  /**
    * The Note that each generated commit carries the pipeline's fixed message.
    *
    * @param reason - why the message could not be computed.
@@ -188,6 +216,7 @@ export class BuildModeService implements IActionModeRunner {
   /**
    * The request the build and its diff share: `build --integrate --push` from the checkout.
    *
+   * @param inputs - the action's inputs; `config_path`, `oas_path` and `fail_on` are read.
    * @returns the request, with no review host and no commit messages yet.
    */
   private createRequest(inputs: IActionInputs): IBuildRequest {

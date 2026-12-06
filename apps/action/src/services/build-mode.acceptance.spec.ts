@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   ChildProcessService,
@@ -14,14 +14,20 @@ import {
   type IDiffOutcome,
   type IDiffRequest,
 } from '@stainlex/core';
-import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import {
+  createDiagnosticsModule,
+  DiagnosticCollector,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import {
   ConventionalCommitService,
-  observedChangelogCommitTypes,
-  VersioningStrategy,
+  type IVersionRules,
+  ReleaseConfigService,
+  ReleaseJsonService,
   VersionRulesService,
 } from '@stainlex/release';
 import { GitCommitReaderService } from '@stainlex/repo';
+import { YamlSourceService } from '@stainlex/source-positions';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
@@ -43,12 +49,44 @@ import { createBuildModeRunner } from '../action.module.js';
 import { ActionInputService } from './action-input.service.js';
 import { ActionProgramService } from './action-program.service.js';
 import { CapturingActionReporter } from './action-reporter.spec-support.js';
+import { releaseConfigText } from './release-mode.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
 const buildEntry = join('/action', 'dist', ActionMode.build, 'index.mjs');
+
+/**
+ * Reads the version rules from the release-mode specs' release-please config (the observed
+ * fields), as the release PR maps them: every changelog section that is not hidden releases.
+ *
+ * @returns the rules.
+ */
+function readReleaseRules(): IVersionRules {
+  const config = new ReleaseConfigService(new ReleaseJsonService(), new YamlSourceService()).read(
+    releaseConfigText,
+    'release-please-config.json',
+    new DiagnosticCollector(diagnosticCatalogue),
+  );
+  return {
+    versioning: config.versioning,
+    prerelease: config.prerelease,
+    prereleaseType: null,
+    bumpMinorPreMajor: config.bumpMinorPreMajor,
+    bumpPatchForMinorPreMajor: config.bumpPatchForMinorPreMajor,
+    changelogCommitTypes: config.changelogSections
+      .filter(({ hidden }) => !hidden)
+      .map(({ type }) => type),
+  };
+}
+
+/**
+ * Each test's limit: a push builds the SDK and, for its commit message, diffs the parent against the
+ * checkout (two more builds and a compile check), which the 30 s default does not leave room for
+ * when other suites run beside it.
+ */
+const integratingTestTimeoutMs = 120_000;
 
 /** The method the pushed commit adds, as the SDK-model diff names it. */
 const addedMethodKey = 'accounts.delete';
@@ -83,12 +121,13 @@ class CountingCore {
  * local clone of a local bare repository. Every repository is temporary. One build runs `tsc`, so
  * the file is a `unit-process` spec.
  */
-describe('the action build mode', () => {
+describe('the action build mode', { timeout: integratingTestTimeoutMs }, () => {
   let root: string;
   let workspace: string;
   let clone: string;
   let remote: string;
   let core: CountingCore;
+  let reporter: CapturingActionReporter;
 
   /** Runs git in an isolated environment, so no inherited `GIT_*` variable reaches it. */
   function git(cwd: string, args: readonly string[]): string {
@@ -153,12 +192,21 @@ describe('the action build mode', () => {
     const eventPath = join(root, 'event.json');
     writeFileSync(eventPath, JSON.stringify({ head_commit: { message } }));
     const diagnosticsModule = createDiagnosticsModule();
+    reporter = new CapturingActionReporter();
     const program = new ActionProgramService(
       new ActionInputService(),
       diagnosticsModule,
-      new CapturingActionReporter(),
+      reporter,
       new Map([
-        [ActionMode.build, createBuildModeRunner(core, new ActionInputService(), workspace)],
+        [
+          ActionMode.build,
+          createBuildModeRunner(
+            core,
+            new ActionInputService(),
+            workspace,
+            new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+          ),
+        ],
       ]),
     );
     return program.run(buildEntry, { [eventPathVariable]: eventPath, ...forgeEnvironment });
@@ -232,8 +280,8 @@ describe('the action build mode', () => {
     ]);
     expect(message).not.toContain('chore: update generated SDK');
     expect(core.diffs).toBe(1);
-    // F38: the release PR plans from the commits' types. A feat at 0.2.2 is a minor; the fixed
-    // chore text this replaced released the patch 0.2.3. The rules are the observed Stainless ones.
+    // F38: the release PR plans from the commits' types, with the rules its release config sets.
+    // A feat at 0.2.2 is a minor; the fixed chore text this replaced released the patch 0.2.3.
     const commit = new ConventionalCommitService(
       new GitCommitReaderService(
         new ChildProcessService(new EnvService(), childProcessKillGraceMs),
@@ -244,16 +292,25 @@ describe('the action build mode', () => {
     const nextVersion = new VersionRulesService().resolveNextVersion(
       '0.2.2',
       commit === null ? [] : [commit],
-      {
-        versioning: VersioningStrategy.prerelease,
-        prerelease: true,
-        prereleaseType: null,
-        bumpMinorPreMajor: true,
-        bumpPatchForMinorPreMajor: false,
-        changelogCommitTypes: observedChangelogCommitTypes,
-      },
+      readReleaseRules(),
     );
     expect(nextVersion).toBe('0.3.0');
+  });
+
+  it('refuses a depth-1 checkout with buildBaseMissing naming fetch-depth, and moves no branch on the remote', async () => {
+    const generatedBefore = git(remote, ['rev-parse', 'generated']);
+    const nextBefore = git(remote, ['rev-parse', 'next']);
+    const shallow = join(root, 'shallow');
+    git(root, ['clone', '--quiet', '--depth', '1', pathToFileURL(workspace).href, shallow]);
+    cpSync(join(workspace, 'out'), join(shallow, 'out'), { recursive: true });
+    workspace = shallow;
+
+    expect(await runPush('Add accounts.delete')).toBe(ActionExitCode.usage);
+
+    expect(reporter.stderr).toContain('fetch-depth: 2');
+    expect(git(remote, ['rev-parse', 'generated'])).toBe(generatedBefore);
+    expect(git(remote, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(core.builds).toBe(1);
   });
 
   /** Lands a `package.json` on `next` that the generator's own add conflicts with. */

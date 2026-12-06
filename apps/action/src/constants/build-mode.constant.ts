@@ -21,6 +21,14 @@ export const sdkRepoConcurrencyGroupPrefix = 'stainlex-sdk-repo';
 export const checkoutRevision = 'HEAD';
 
 /**
+ * The fix the `Action/CommitMessageNotComputed` Warning names when the parent side of build mode's
+ * diff does not build: the guards on an understated release are F41's break detection and the
+ * release PR's title (F38 acceptance 2).
+ */
+export const commitMessageNotComputedFix =
+  'The commit message could not be derived from the SDK model diff, so the release type may be understated: a feature or a breaking change can be released as a patch. Turn on `codeflow.detect_breaking_changes` (F41) so the release pull request detects breaking changes, and check its title before merging it.';
+
+/**
  * The inputs build mode uses beyond `sharedModeInputs`; every other honoured input that is set
  * raises `Action/InputNotUsed` (L1, P1). `github_token` opens the conflict review's pull request
  * (task 586-F); the push itself uses the checkout's own git credentials.

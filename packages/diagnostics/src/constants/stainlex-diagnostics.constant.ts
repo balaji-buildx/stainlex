@@ -123,5 +123,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Action/ArtefactPackFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F40' },
   { code: 'Action/PushMergesRefused', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
   { code: 'Action/PreviewCommentNotPosted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
-  { code: 'Action/CommitMessageNotComputed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
+  { code: 'Action/CommitMessageNotComputed', allowedSeverities: [DiagnosticSeverity.note, DiagnosticSeverity.warning], owner: 'F40' },
 ];

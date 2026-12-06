@@ -42,10 +42,15 @@ const diagnosticsModule = createDiagnosticsModule();
 const envService = new EnvService();
 const stainlexCore = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
 const actionInputService = new ActionInputService();
-const buildModeService = createBuildModeRunner(stainlexCore, actionInputService, process.cwd());
+const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs);
+const buildModeService = createBuildModeRunner(
+  stainlexCore,
+  actionInputService,
+  process.cwd(),
+  childProcessService,
+);
 // `push` hands a merged, previewed pull request to the same `merge` the standalone sub-action runs.
 const mergeModeService = createMergeModeRunner(stainlexCore, actionInputService, process.cwd());
-const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs);
 const toolchainInstall = new CheckToolchainInstallService(
   envService,
   childProcessService,

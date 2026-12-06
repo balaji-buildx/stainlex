@@ -18,7 +18,7 @@
 // - `stainlex-push.yml` runs on `push` to the base branch (`branch`'s default) and runs the `push`
 //   sub-action, which runs `merge` when the push brought one merged pull request with the action's
 //   own preview comment, as its tip, and `build` otherwise. It checks out the pushed commit with its
-//   first parent (`fetch-depth: 2`), which `merge` diffs against when a target needs its computed
+//   first parent (`fetch-depth: 2`), which `merge` and `build` diff against for a computed commit
 //   message. Its `concurrency` group is one per SDK repository and branch, with
 //   `cancel-in-progress: false` and `queue: max`, so that pushes are meant to wait their turn
 //   rather than race for the same branches. Without `queue: max` a group holds one pending run and

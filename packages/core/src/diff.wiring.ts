@@ -66,8 +66,13 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
     ['python', pythonBaselineCheckCommands],
     ['go', goBaselineCheckCommands],
   ]);
+  const workspaceRelativePathService = new WorkspaceRelativePathService();
   const diffService = new DiffService({
-    diffSideBuildService: new DiffSideBuildService(wiring.buildService, git),
+    diffSideBuildService: new DiffSideBuildService(
+      wiring.buildService,
+      git,
+      workspaceRelativePathService,
+    ),
     diffSurfaceService: new DiffSurfaceService({
       readers: [
         new TypeScriptSurfaceReader(),
@@ -91,7 +96,7 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
     }),
     sdkModelDiffService: new SdkModelDiffService(),
     diagnosticsModule: createDiagnosticsModule(),
-    workspaceRelativePathService: new WorkspaceRelativePathService(),
+    workspaceRelativePathService,
   });
   return { diff: (request) => diffService.diff(request) };
 }
