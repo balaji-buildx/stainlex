@@ -1,7 +1,12 @@
 import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { phase3Owner, phase3Reason, wireReownedReason } from './parity-run-support.js';
+import {
+  anthropicTypescriptReownedReason,
+  phase3Owner,
+  phase3Reason,
+  wireReownedReason,
+} from './parity-run-support.js';
 
 /** Check 1 failed at its compile step, check 2 failed, check 3 not run because the compile failed. */
 const compileFailedStatuses: readonly ParityCheckStatus[] = [
@@ -74,9 +79,14 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * `BetaToolResultBlockParam`, `completions`; `api-md-name-without-component`, OD-51.1); and 3 are `nock`, which D106
  * did not ratify, and its two implicit-`any` rows. So check 3 still does not run.
  * Check 2 drops by 3 (1963 to 1960) and hypeman's by 1 (80 to 79): a component that is itself nullable is declared
- * without `null` and each `$ref` use of it takes it (AN, hypeman-ts, anthropic-sdk-python and hypeman-go agree,
+ * without `null` and each object property that `$ref`s it takes it (AN, hypeman-ts, anthropic-sdk-python and hypeman-go agree,
  * AN-M7 9), in the shared model. Every other check 2 row is absorbed by the M3 list's configInput, phase2 and
  * versionDifference classes; none is an unclassed fix row.
+ *
+ * Parity round 5, fix round 1 (2026-12-06): the null is scoped to property uses, the one position the pins show; a
+ * response, union variant or array item keeps the reference as written (UNCONFIRMED). No count moves. By user
+ * decision D111, anthropic's open rows are owned by phase 3: its check 1 cannot be cleared by a stainlex fix, `nock`
+ * is not seeded, and hypeman-ts stays the tier A TypeScript fixture.
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
@@ -84,8 +94,8 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
     differenceCounts: [39, 1960, 0],
-    owner: null,
-    ownerReason: null,
+    owner: phase3Owner,
+    ownerReason: anthropicTypescriptReownedReason,
     checkOwners: [],
   },
   {

@@ -123,8 +123,8 @@ export class ModelDefinitionService {
    * object composing that model (`ObjectConstraintService.requireProperties`). At a declared model's
    * root it stays the alias D56 writes (`type X = Model`), and the names it requires stay in
    * `objectConstraints.composedRequired` for its test values (D2 N1). A model is declared without
-   * `null` even when its schema is nullable: each `$ref` use of it takes the `null` instead
-   * (`isNullableSchema`, parity round 5).
+   * `null` even when its schema is nullable: each property that `$ref`s it takes the `null` instead
+   * (`isNullableSchema`, `ObjectModelService.applyComponentNullability`, parity round 5).
    */
   private buildFields(
     declaredModel: IDeclaredModel,
@@ -193,8 +193,8 @@ export class ModelDefinitionService {
 
   /**
    * Finds the model an object only composes to require names of it (`composedRequired`): such an
-   * object at a declared model's root stays the alias D56 writes, never nullable: a use of the model
-   * takes the `null` of a nullable schema (`buildFields`).
+   * object at a declared model's root stays the alias D56 writes, never nullable: a property that uses
+   * the model takes the `null` of a nullable schema (`buildFields`).
    *
    * @returns the model reference, or `null` for any other object.
    */

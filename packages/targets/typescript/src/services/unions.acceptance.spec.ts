@@ -179,9 +179,10 @@ describe('unions, written (F21, F7)', () => {
     const cards = readWritten(files, 'src/resources/cards.ts');
 
     expect(unwritableKinds).toEqual([]);
-    // Task ants5: a nullable component is declared without null, and its use takes it (AN, H).
+    // Task ants5: a nullable component is declared without null (AN, H). Only a property use takes the
+    // null; a response keeps the reference as written (fix round 1, UNCONFIRMED).
     expect(cards).toContain('export type PrimaryCard = Card;');
-    expect(cards).toContain('APIPromise<PrimaryCard | null>');
+    expect(cards).toContain('APIPromise<PrimaryCard>');
     // OnlyCard is used in requests only, so its schema names Card's Param form (OD-58).
     expect(cards).toContain('export type OnlyCard = CardParam;');
     expect(compileStrictly(files, temporaryDirectory, 'aliases')).toEqual({

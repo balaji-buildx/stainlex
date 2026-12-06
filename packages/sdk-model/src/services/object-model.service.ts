@@ -7,6 +7,7 @@ import {
 } from '@stainlex/openapi';
 
 import { emptyObject } from '../constants/empty-object.constant.js';
+import { applyComponentNullability } from '../constants/null-schema.constant.js';
 import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { mergeStrictestConstraints } from '../constants/value-constraint-merge.constant.js';
@@ -308,10 +309,14 @@ export class ObjectModelService {
       .filter((entry) => !this.isOmitted(entry, context.direction))
       .map(({ wireName, node, isReadOnly, isWriteOnly }) => {
         const propertyWalk = builder.enterChild(walk, 'properties', wireName);
+        const target =
+          typeof node === 'object' && node.$ref !== undefined
+            ? builder.findSchema(node, context)
+            : null;
         return {
           wireName,
           specPointer: propertyWalk.jsonPointer,
-          type: builder.buildType(node, context, propertyWalk),
+          type: applyComponentNullability(builder.buildType(node, context, propertyWalk), target),
           isRequired: required.includes(wireName),
           isReadOnly,
           isWriteOnly,
@@ -324,9 +329,7 @@ export class ObjectModelService {
             node,
             propertyWalk.jsonPointer,
             context,
-            typeof node === 'object' && node.$ref !== undefined
-              ? builder.findSchema(node, context)
-              : null,
+            target,
           ),
         };
       });

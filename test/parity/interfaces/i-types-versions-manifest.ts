@@ -6,7 +6,8 @@
 export interface ITypesVersionsManifest {
   /**
    * Each TypeScript version range and its path patterns, each pattern to its targets relative to the
-   * package; absent when the package declares none.
+   * package; absent when the package declares none. Read as written, so a range may be `null`, and
+   * the reader checks each pattern's targets are strings before it maps them.
    */
-  typesVersions?: Record<string, Record<string, string[]>>;
+  typesVersions?: Record<string, Record<string, string[]> | null>;
 }

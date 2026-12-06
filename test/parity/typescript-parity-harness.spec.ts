@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -149,6 +149,34 @@ describe('the TypeScript parity harness', () => {
       '@modelcontextprotocol/sdk/*': [
         join(baselineModules, '@modelcontextprotocol/sdk', 'dist/esm/*'),
       ],
+      '*': [join(baselineModules, '*'), join(baselineModules, '@types', '*')],
+    });
+  });
+  it("task ants5 fix round 1: reads a pnpm-linked package, keeps the SDK's own mappings and skips a malformed typesVersions", () => {
+    const sdkPath = join(root, 'sdk');
+    const store = join(root, 'store');
+    const baselineModules = join(root, 'toolchain', 'node_modules');
+    writeTree(store, {
+      'linked/package.json': JSON.stringify({ typesVersions: { '*': { '*': ['./types/*'] } } }),
+    });
+    writeTree(baselineModules, {
+      'acme/package.json': JSON.stringify({ typesVersions: { '*': { '*': ['./dist/*'] } } }),
+      'broken/package.json': JSON.stringify({ typesVersions: { '*': { '*': './dist/*' } } }),
+    });
+    symlinkSync(join(store, 'linked'), join(baselineModules, 'linked'), 'junction');
+    const ownPaths = { 'acme/*': ['/abs/src/*'] };
+    const files = [
+      {
+        path: 'tsconfig.json',
+        bytes: Buffer.from(JSON.stringify({ compilerOptions: { paths: ownPaths } })),
+      },
+    ];
+
+    const [tsconfig] = mapBaselinePackages(files, sdkPath, baselineModules);
+
+    expect(parseConfig(tsconfig)).toHaveProperty([...pathsProperty], {
+      'acme/*': ['/abs/src/*'],
+      'linked/*': [join(baselineModules, 'linked', 'types/*')],
       '*': [join(baselineModules, '*'), join(baselineModules, '@types', '*')],
     });
   });

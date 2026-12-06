@@ -9,7 +9,6 @@ import {
   isShareableSchema,
   openApi31Prefix,
 } from '../constants/schema-shape.constant.js';
-import { isNullableSchema } from '../constants/null-schema.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
@@ -248,6 +247,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     canShare: boolean,
   ): TypeReference {
     const reference = node.$ref ?? '';
+    const isNullable = node.nullable === true;
+    const isEmptyObject = node['x-stainless-empty-object'] === true;
     const isShared =
       canShare &&
       !(
@@ -256,40 +257,15 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       );
     const modelName = this.findNamedType(reference, context, isShared);
     if (modelName !== null) {
-      return this.toNamedReference(modelName, node, context);
+      return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };
     }
     const target = this.followUndeclared(reference, context, walk);
     const sharedName =
       isShared && target !== null ? this.shareReference(reference, target, context, walk) : null;
     if (sharedName !== null) {
-      return this.toNamedReference(sharedName, node, context);
+      return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
     }
     return this.expandUndeclared(node, target, context, walk);
-  }
-
-  /**
-   * Types a `$ref` use by the name its declared or shared type has. The use is nullable when the
-   * `$ref` sits beside `nullable: true` or when the schema at the end of its chain is itself
-   * nullable, whose `null` the type's declaration leaves out (`isNullableSchema`;
-   * `ModelDefinitionService.buildFields`).
-   *
-   * @param name - the type's name.
-   * @param node - the schema holding the `$ref`.
-   * @param context - the spec.
-   * @returns the model reference.
-   */
-  private toNamedReference(
-    name: string,
-    node: IOpenApiSchema,
-    context: ISchemaContext,
-  ): IModelTypeReference {
-    const target = this.findSchema(node, context);
-    return {
-      kind: TypeReferenceKind.model,
-      name,
-      isNullable: node.nullable === true || (target !== null && isNullableSchema(target)),
-      isEmptyObject: node['x-stainless-empty-object'] === true,
-    };
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.expandUndeclared} */

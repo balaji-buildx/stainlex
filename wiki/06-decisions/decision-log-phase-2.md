@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 12
+count: 14
 date: 2026-11-10
 ---
 
@@ -16,6 +16,8 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
 - **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
 - **D108** re-owns hypeman's wire-equality part of F23 acceptance 3 and F21 acceptance 4 to phase 3 (2026-12-05), and **D109** closes F22 acceptance 3 on lumaai-python with its 10 check 2 rows accepted as a measured runtime-version difference (2026-12-06).
+- **D111** re-owns anthropic-ts's check 1 to phase 3 and leaves `nock` unseeded, and **D112** re-owns anthropic-go to
+  phase 3 (2026-12-06). D110 is recorded on another branch.
 
 ---
 
@@ -334,3 +336,30 @@ Decided by the user on 2026-12-06.
 - **Owner:** a phase 3 re-check (`python-parity-expectations.ts`).
 - **Limit:** this settles the parity verdict only. A real adoption of the pinned tree still refuses on these rows
   (`Adoption/PublicSurfaceDrift`).
+
+### D111 — anthropic-ts: check 1 goes to phase 3, and nock is not seeded
+
+Decided by the user on 2026-12-06, on the M7 parity round 5 report (`p2-anthropic-ts5`).
+- anthropic-sdk-typescript 0.85.0's check 1 is re-owned to **phase 3**. None of its 39 rows can be cleared by a
+  stainlex fix:
+  - 28 are hand edits inside generated files and the implicit-`any` rows that follow from them (`stream`, `parse`,
+    `toolRunner`, `ToolError`, `BetaToolRunner`, `APIError#type`;
+    [typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 12);
+  - 8 are names that come only from Anthropic's private config (`BetaRawMessageStreamEvent`, `BetaMessageParam`,
+    `BetaToolUnion`, `BetaToolResultBlockParam`, `completions`);
+  - 3 are `nock` rows.
+- **`nock` is not seeded.** D106 is not widened.
+- **hypeman-ts stays the tier A TypeScript fixture.**
+- **Owner:** phase 3, in `typescript-parity-expectations.ts`.
+
+### D112 — anthropic-go goes to phase 3
+
+Decided by the user on 2026-12-06, on the read-only anthropic-go refusal survey (M7 close ledger).
+- anthropic-sdk-go 1.31.0 is re-owned to **phase 3**. Its 91 `Unsupported/NotYetWritten` refusals stay recorded
+  (P1).
+- Writing all 91 would still leave check 1 failing on hand edits inside generated files at `80df704`, the same
+  blocker as D111:
+  - the `Input json.RawMessage` field marked as a custom modification (`message.go:1457-1458`,
+    `betamessage.go:1863-1864`), which hand-written `messageutil.go:48-51` reads as bytes;
+  - the hand-written `CalculateNonStreamingTimeout` (`client.go:134-159`) that `MessageService.New` calls.
+- **Owner:** phase 3, in `go-parity-expectations.ts`.

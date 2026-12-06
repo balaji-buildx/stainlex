@@ -162,14 +162,19 @@ function listInstalledPackages(baselineModules: string): string[] {
   if (!existsSync(baselineModules)) {
     return [];
   }
-  return readdirSync(baselineModules, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-    .flatMap(({ name }) =>
-      name.startsWith('@')
-        ? readdirSync(join(baselineModules, name)).map((scoped) => `${name}/${scoped}`)
-        : [name],
-    )
-    .sort();
+  return (
+    readdirSync(baselineModules, { withFileTypes: true })
+      // pnpm's isolated layout links each top-level package, so a link counts as a directory.
+      .filter(
+        (entry) => (entry.isDirectory() || entry.isSymbolicLink()) && !entry.name.startsWith('.'),
+      )
+      .flatMap(({ name }) =>
+        name.startsWith('@')
+          ? readdirSync(join(baselineModules, name)).map((scoped) => `${name}/${scoped}`)
+          : [name],
+      )
+      .sort()
+  );
 }
 
 /**
@@ -193,8 +198,7 @@ function mapTypesVersions(baselineModules: string): Record<string, string[]> {
       if (!existsSync(manifestPath)) {
         return [];
       }
-      const manifest = readTypesVersionsManifest(readFileSync(manifestPath, 'utf8'));
-      const patterns = manifest.typesVersions?.[anyTypeScriptVersion] ?? {};
+      const patterns = readAnyVersionPatterns(readFileSync(manifestPath, 'utf8'));
       return Object.entries(patterns).map(([pattern, targets]): [string, string[]] => [
         `${name}/${pattern}`,
         targets.map((target) => join(baselineModules, name, target)),
@@ -204,14 +208,35 @@ function mapTypesVersions(baselineModules: string): Record<string, string[]> {
 }
 
 /**
- * Parses an installed package's `package.json`.
+ * Reads the `typesVersions` patterns an installed package's `package.json` declares for every
+ * TypeScript version.
  *
  * @param text - its text.
- * @returns its `typesVersions`, when it is an object.
+ * @returns each pattern and its targets; none when the field is absent or not the documented shape
+ *   (an object of string arrays), which TypeScript would not apply either.
  */
-function readTypesVersionsManifest(text: string): ITypesVersionsManifest {
+function readAnyVersionPatterns(text: string): Record<string, string[]> {
   const parsed: unknown = JSON.parse(text);
-  return typeof parsed === 'object' && parsed !== null ? parsed : {};
+  const patterns = isTypesVersionsManifest(parsed)
+    ? parsed.typesVersions?.[anyTypeScriptVersion]
+    : undefined;
+  return typeof patterns === 'object' &&
+    patterns !== null &&
+    Object.values(patterns).every(
+      (targets) => Array.isArray(targets) && targets.every((target) => typeof target === 'string'),
+    )
+    ? patterns
+    : {};
+}
+
+/**
+ * Says whether a parsed `package.json` is an object, whose `typesVersions` the check reads.
+ *
+ * @param value - the parsed file.
+ * @returns `true` for an object.
+ */
+function isTypesVersionsManifest(value: unknown): value is ITypesVersionsManifest {
+  return typeof value === 'object' && value !== null;
 }
 
 /**
@@ -236,8 +261,9 @@ export function mapBaselinePackages(
     }
     const checkTsconfig = readTsconfig(file.bytes.toString('utf8'));
     const paths = {
-      ...readPathMappings(checkTsconfig, sdkPath),
       ...mapTypesVersions(baselineModules),
+      // The SDK's own mappings win over a toolchain package's.
+      ...readPathMappings(checkTsconfig, sdkPath),
       '*': [join(baselineModules, '*'), join(baselineModules, '@types', '*')],
     };
     const extended = {
