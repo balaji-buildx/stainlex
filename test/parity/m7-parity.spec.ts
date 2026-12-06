@@ -86,6 +86,46 @@ function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityE
 }
 
 /**
+ * Lists the checks a recorded verdict counts rows on, in check order.
+ *
+ * @param expectation - the recorded verdict.
+ * @returns each check with at least one difference.
+ */
+function listChecksWithRows(expectation: IParityExpectation): ParityCheckKind[] {
+  return checkOrder.filter((_, index) => (expectation.differenceCounts[index] ?? 0) > 0);
+}
+
+/**
+ * Tells whether a recorded verdict names its own owner for a check.
+ *
+ * @param expectation - the recorded verdict.
+ * @param check - the check.
+ * @returns whether `checkOwners` names the check.
+ */
+function hasCheckOwner(expectation: IParityExpectation, check: ParityCheckKind): boolean {
+  return expectation.checkOwners.some((checkOwner) => checkOwner.check === check);
+}
+
+describe('M7 parity owners (task 639 round 4c)', () => {
+  it('names, per fixture, only checks with rows as owned apart, once each and in check order', () => {
+    const expectations = [
+      ...typescriptParityExpectations,
+      ...pythonParityExpectations,
+      ...goParityExpectations,
+    ];
+    const misnamed = expectations
+      .filter((expectation) => {
+        const named = expectation.checkOwners.map(({ check }) => check);
+        const withRows = listChecksWithRows(expectation);
+        return named.join() !== withRows.filter((check) => named.includes(check)).join();
+      })
+      .map(({ fixtureId }) => fixtureId);
+
+    expect(misnamed).toEqual([]);
+  });
+});
+
+/**
  * The M7 parity proof for TypeScript (task 633): the task-631 parity runner over every TypeScript row
  * of the fixture matrix, run by `pnpm test:parity`.
  *
@@ -176,15 +216,17 @@ describe('M7 parity proof: Go (task 635)', () => {
     expect(goParityExpectations.map(({ fixtureId }) => fixtureId)).toEqual(goRows);
   });
 
-  it('gives every Go fixture with open rows an owner and a reason (task 639 ruling)', () => {
-    const unowned = goParityExpectations
-      .filter(({ refusingCodes, differenceCounts }) =>
-        [...refusingCodes.map(({ count }) => count), ...differenceCounts].some(
-          (count) => count > 0,
-        ),
-      )
-      .filter(({ owner, ownerReason }) => owner === null || ownerReason === null)
-      .map(({ fixtureId }) => fixtureId);
+  it("gives every Go fixture's refusals and each check with rows an owner and a reason (task 639 rulings)", () => {
+    const unowned = goParityExpectations.flatMap((expectation) => {
+      const isFixtureOwned = expectation.owner !== null && expectation.ownerReason !== null;
+      const hasRefusals = expectation.refusingCodes.some(({ count }) => count > 0);
+      const unownedChecks = listChecksWithRows(expectation)
+        .filter((check) => !isFixtureOwned && !hasCheckOwner(expectation, check))
+        .map((check) => `${expectation.fixtureId} ${check}`);
+      return hasRefusals && !isFixtureOwned
+        ? [`${expectation.fixtureId} refusals`, ...unownedChecks]
+        : unownedChecks;
+    });
 
     expect(unowned).toEqual([]);
   });
