@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -156,10 +156,39 @@ export class IntegratedTreeCheckService {
         errors: errorLines.filter((line) => !unresolvedModulePattern.test(line)),
         unresolvedModuleErrors: errorLines.filter((line) => unresolvedModulePattern.test(line)),
         isUnresolvedImportCascading: importCascadingToolchains.includes(command.toolchain),
+        treeModuleNames: await this.listTreeModuleNames(command, treeDirectory),
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Lists the top-level Python modules a tree holds, so vetting can tell an unresolved local import
+   * from a third-party one (G2 round 2, fix round 1): each directory and `.py` or `.pyi` file at its
+   * root and under `src/`, a src layout's import root.
+   *
+   * @param command - the check, whose toolchain says whether its unresolved imports cascade.
+   * @param treeDirectory - the tree.
+   * @returns the names without extension, sorted and each once; empty for a check whose unresolved
+   *   imports do not cascade, which needs none.
+   */
+  private async listTreeModuleNames(
+    command: IToolCommand,
+    treeDirectory: string,
+  ): Promise<readonly string[]> {
+    if (!importCascadingToolchains.includes(command.toolchain)) {
+      return [];
+    }
+    const roots = [treeDirectory, join(treeDirectory, 'src')];
+    const entries = await Promise.all(
+      roots.map((root) => readdir(root, { withFileTypes: true }).catch(() => [])),
+    );
+    const names = entries
+      .flat()
+      .filter((entry) => entry.isDirectory() || /\.pyi?$/u.test(entry.name))
+      .map((entry) => entry.name.replace(/\.pyi?$/u, ''));
+    return [...new Set(names)].sort();
   }
 
   /**

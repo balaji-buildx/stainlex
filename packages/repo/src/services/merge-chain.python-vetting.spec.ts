@@ -52,6 +52,22 @@ const followOnErrors = [
 /** What pyright prints for the custom module once the client no longer defines `list_accounts`. */
 const customError = 'error: "list_accounts" is unknown import symbol (reportAttributeAccessIssue)';
 
+/** A local module a generated test imports, which a regeneration may remove. */
+const legacyPath = 'src/sdk/_legacy.py';
+
+/** The generated test that imports {@link legacyPath}. */
+const legacyTestPath = 'tests/test_legacy.py';
+
+/** What pyright prints for that test once the local module is gone: unresolved, then a follow-on. */
+const missingLegacy = 'error: Import "sdk._legacy" could not be resolved (reportMissingImports)';
+
+/** The follow-on of the missing local module, of the same unknown kind as pytest's. */
+const legacyFollowOn = 'error: Type of "legacy_name" is unknown (reportUnknownVariableType)';
+
+/** A real type error a generator regression prints in the generated client. */
+const clientTypeError =
+  'error: Argument of type "int" cannot be assigned to parameter "x" of type "str" (reportArgumentType)';
+
 /**
  * A pyright run on a machine whose Python lacks pytest: each test file that imports it prints an
  * unresolved import and, per `@pytest.mark` use, the follow-on errors; the custom module fails once
@@ -60,6 +76,34 @@ const customError = 'error: "list_accounts" is unknown import symbol (reportAttr
 class ScriptedPyrightCheck implements IIntegratedTreeCheck {
   /** Each tree checked, by directory. */
   readonly checkedTrees: string[] = [];
+
+  /**
+   * Adds what pyright prints for one test file: pytest unresolved and its follow-ons per
+   * `@pytest.mark` use, and the removed local module with its follow-on.
+   *
+   * @param treeDirectory - the tree.
+   * @param file - the test file's name under `tests/`.
+   * @param errors - receives the errors.
+   * @param unresolvedModuleErrors - receives the unresolved-import errors.
+   */
+  private readTestFile(
+    treeDirectory: string,
+    file: string,
+    errors: string[],
+    unresolvedModuleErrors: string[],
+  ): void {
+    const text = readFileSync(join(treeDirectory, 'tests', file), 'utf8');
+    if (text.includes('import pytest')) {
+      unresolvedModuleErrors.push(`tests/${file}: ${missingPytest}`);
+    }
+    if (text.includes('sdk._legacy') && !existsSync(join(treeDirectory, legacyPath))) {
+      unresolvedModuleErrors.push(`tests/${file}: ${missingLegacy}`);
+      errors.push(`tests/${file}: ${legacyFollowOn}`);
+    }
+    for (let use = 1; use < text.split('@pytest.mark').length; use += 1) {
+      errors.push(...followOnErrors.map((error) => `tests/${file}: ${error}`));
+    }
+  }
 
   /** {@inheritDoc IIntegratedTreeCheck.check} */
   check(request: IIntegratedTreeCheckRequest): Promise<IIntegratedTreeCheckOutcome> {
@@ -70,17 +114,14 @@ class ScriptedPyrightCheck implements IIntegratedTreeCheck {
     const unresolvedModuleErrors: string[] = [];
     const errors: string[] = [];
     for (const file of testFiles) {
-      const text = readFileSync(join(testsDirectory, file), 'utf8');
-      if (text.includes('import pytest')) {
-        unresolvedModuleErrors.push(`tests/${file}: ${missingPytest}`);
-      }
-      for (let use = 1; use < text.split('@pytest.mark').length; use += 1) {
-        errors.push(...followOnErrors.map((error) => `tests/${file}: ${error}`));
-      }
+      this.readTestFile(treeDirectory, file, errors, unresolvedModuleErrors);
     }
     const client = readFileSync(join(treeDirectory, clientPath), 'utf8');
     if (existsSync(join(treeDirectory, customPath)) && !client.includes('def list_accounts')) {
       errors.push(`${customPath}: ${customError}`);
+    }
+    if (client.includes('TYPEERROR')) {
+      errors.push(`${clientPath}: ${clientTypeError}`);
     }
     const lines = [...errors, ...unresolvedModuleErrors];
     return Promise.resolve({
@@ -91,6 +132,7 @@ class ScriptedPyrightCheck implements IIntegratedTreeCheck {
       errors: errors.sort(),
       unresolvedModuleErrors: unresolvedModuleErrors.sort(),
       isUnresolvedImportCascading: true,
+      treeModuleNames: ['sdk', 'tests'],
     });
   }
 }
@@ -122,11 +164,11 @@ function commitOn(branch: string, files: ReadonlyArray<[string, string]>, messag
  * @param defined - the function the client defines.
  * @returns the generated commit.
  */
-function regenerate(defined: string): string {
+function regenerate(defined: string, body = '["a"]'): string {
   return commitOn(
     'generated',
     [
-      [clientPath, `def ${defined}() -> list[str]:\n    return ["a"]\n`],
+      [clientPath, `def ${defined}() -> list[str]:\n    return ${body}\n`],
       [newTestPath, testModule],
     ],
     'chore: update generated SDK',
@@ -182,6 +224,8 @@ describe('MergeChainService post-merge vetting of a Python SDK whose dependencie
     repositoryPath = createRepository(scratchDirectory, 'sdk', 'main', [
       [clientPath, 'def list_accounts() -> list[str]:\n    return []\n'],
       [testPath, testModule],
+      [legacyPath, 'def legacy_name() -> None:\n    pass\n'],
+      [legacyTestPath, 'from sdk._legacy import legacy_name\n\nlegacy_name()\n'],
     ]);
     const root = git(repositoryPath, ['rev-parse', 'HEAD']);
     git(repositoryPath, ['branch', 'generated']);
@@ -208,7 +252,7 @@ describe('MergeChainService post-merge vetting of a Python SDK whose dependencie
     const outcome = await pickVetted();
 
     expect(outcome).toMatchObject({ conflict: null, landed: [pick] });
-    expect(check.checkedTrees).toHaveLength(3);
+    expect(check.checkedTrees).toHaveLength(2);
     expect(listRaised()).toEqual([
       ['Repo/MergeVetAlreadyFailing', 'warning'],
       ['Repo/MergeVetEnvironment', 'note'],
@@ -238,6 +282,36 @@ describe('MergeChainService post-merge vetting of a Python SDK whose dependencie
     expect(failure?.message).toContain('the code before it, which fails too, does not print');
     expect(note?.message).toContain(`type check (${command})`);
     expect(note?.message).not.toContain(customError);
+  });
+
+  it('fails a generator regression in a generated file under the same missing pytest (fix round 1)', async () => {
+    const regressing = regenerate('list_accounts', '["a"]  # TYPEERROR');
+
+    const outcome = await pickVetted();
+
+    expect(outcome.landed).toEqual([]);
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: regressing,
+      isMergeVetFailure: true,
+    });
+    expect(listRaised()[0]).toEqual(['Repo/MergeVetFailed', 'warning']);
+    expect(collector.list()[0]?.message).toContain('which fails too, does not print');
+  });
+
+  it('fails a regeneration that removes a local module a test imports, whose follow-on is no environment fact (fix round 1)', async () => {
+    git(repositoryPath, ['checkout', '--quiet', 'generated']);
+    rmSync(join(repositoryPath, legacyPath));
+    const removing = commitFiles(repositoryPath, [], 'chore: update generated SDK');
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+
+    const outcome = await pickVetted();
+
+    expect(outcome.landed).toEqual([]);
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: removing,
+      isMergeVetFailure: true,
+    });
+    expect(listRaised()[0]).toEqual(['Repo/MergeVetFailed', 'warning']);
   });
 
   it("lets a merged review's resolution that carries only the follow-on errors resume integration", async () => {

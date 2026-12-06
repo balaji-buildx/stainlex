@@ -16,6 +16,7 @@ import { MergeVetVerdict } from '../enums/merge-vet-verdict.enum.js';
 import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import type { IMergeVetFailure } from '../interfaces/i-merge-vet-failure.js';
 import type { IMergeVetJudgement } from '../interfaces/i-merge-vet-judgement.js';
 import type { IPickVetLog } from '../interfaces/i-pick-vet-log.js';
 import type { IPickVetScope } from '../interfaces/i-pick-vet-scope.js';
@@ -40,9 +41,9 @@ import type { MergeVetComparisonService } from './merge-vet-comparison.service.j
  * `failed` too, never the parent's failure; with only unresolved-module errors, the flagged files
  * are compared instead.
  * Unresolved-module errors (an SDK whose dependencies the machine lacks) are left out of that
- * comparison and raised once per run as `Repo/MergeVetEnvironment`. Where the checker's unresolved
- * imports cascade (Python) and the merged tree has some, a new error the generated tree alone prints
- * too may follow from them (G2 round 2): it is listed in that note, not taken for the merge's.
+ * comparison and raised once per run as `Repo/MergeVetEnvironment`. So is a new error that follows
+ * from an unresolved third-party import in its own file, of an unknown or untyped kind, where the
+ * checker's unresolved imports cascade (Python; G2 round 2, fix round 1).
  * When the tree before it passes or is empty, in order:
  * 1. the generated tree passes: the merge broke the build (`failed`);
  * 2. a file the merged check flags that the generated tree lacks (custom code): the merge broke
@@ -80,13 +81,13 @@ export class PickVetService {
     const { repositoryPath } = scope;
     const mergedCheck = (await this.checkRevision(vetting, repositoryPath, merged, [])).outcome;
     if (mergedCheck.isPassed) {
-      return { verdict: MergeVetVerdict.passed, merged: mergedCheck, failureReason: null };
+      return { verdict: MergeVetVerdict.passed, merged: mergedCheck };
     }
     const parentCheck = (await this.hasBaseline(repositoryPath, parent))
       ? (await this.checkRevision(vetting, repositoryPath, parent, [])).outcome
       : null;
     if (parentCheck !== null && !parentCheck.isPassed) {
-      return this.compareWithParent(vetting, scope, mergedCheck, parentCheck);
+      return this.compareWithParent(vetting, mergedCheck, parentCheck);
     }
     const generated = await this.checkRevision(
       vetting,
@@ -100,22 +101,20 @@ export class PickVetService {
   /**
    * Judges a failing merged tree whose parent fails too (G2, controller ruling of 2026-12-05): by
    * the errors only the merged tree prints. One the parent did not print is merge-induced
-   * (`failed`); the rest were there before (`alreadyFailing`). Unresolved-module errors belong to
-   * the machine, so they are left out of the comparison and recorded once in the run's log, with
-   * the command for its note.
+   * (`failed`) unless it follows from an unresolved third-party import (fix round 1); the rest were
+   * there before (`alreadyFailing`). Unresolved-module errors and follow-ons belong to the machine,
+   * so they are recorded once in the run's log, with the command for its note.
    *
-   * @param vetting - the run's vetting, whose log receives the unresolved-module errors.
-   * @param scope - the repository and the generated commit, checked alone for follow-on errors.
+   * @param vetting - the run's vetting, whose log receives the environment's errors.
    * @param merged - the merged tree's check.
    * @param parentCheck - the check of the tree the merge was made on, which fails.
-   * @returns the verdict, the merged tree's check and why it failed.
+   * @returns the verdict and the merged tree's check, with the reason when it failed.
    */
-  private async compareWithParent(
+  private compareWithParent(
     vetting: IQueuePickVetting,
-    scope: IPickVetScope,
     merged: IIntegratedTreeCheckOutcome,
     parentCheck: IIntegratedTreeCheckOutcome,
-  ): Promise<IMergeVetJudgement> {
+  ): IMergeVetJudgement {
     for (const error of merged.unresolvedModuleErrors) {
       vetting.log.environmentErrors.add(error);
     }
@@ -123,48 +122,34 @@ export class PickVetService {
     const failureReason =
       merged.errors.length === 0
         ? this.comparison.findUnreadFailure(merged, parentCheck)
-        : await this.findNewErrorFailure(vetting, scope, merged, parentCheck);
-    const verdict =
-      failureReason === null ? MergeVetVerdict.alreadyFailing : MergeVetVerdict.failed;
-    return { verdict, merged, failureReason };
+        : this.findNewErrorFailure(vetting, merged, parentCheck);
+    return failureReason === null
+      ? { verdict: MergeVetVerdict.alreadyFailing, merged }
+      : { verdict: MergeVetVerdict.failed, merged, failureReason };
   }
 
   /**
    * Tells whether a failing merged tree prints errors its failing parent does not, as multisets, so
-   * a second identical error is new. Where the checker's unresolved imports cascade and the merged
-   * tree has some (G2 round 2), the generated tree is checked alone: new errors it prints too may
-   * follow from the unresolved modules, so they go to the run's log instead of failing the merge.
+   * a second identical error is new. A new error that follows from an unresolved third-party import
+   * (`MergeVetComparisonService.isFollowOnError`) goes to the run's log instead; when every new
+   * error is one, the merge did not cause them.
    *
    * @param vetting - the run's vetting, whose log receives the follow-on errors.
-   * @param scope - the repository and the generated commit.
    * @param merged - the merged tree's check, which fails.
    * @param parentCheck - the parent's check, which fails.
-   * @returns `newErrors`, or `null` when every error is the parent's or may follow from the
-   *   unresolved modules.
+   * @returns `newErrors`, or `null` when every error is the parent's or such a follow-on.
    */
-  private async findNewErrorFailure(
+  private findNewErrorFailure(
     vetting: IQueuePickVetting,
-    scope: IPickVetScope,
     merged: IIntegratedTreeCheckOutcome,
     parentCheck: IIntegratedTreeCheckOutcome,
-  ): Promise<MergeVetFailureReason | null> {
+  ): MergeVetFailureReason | null {
     const newErrors = this.comparison.listExcessErrors(merged.errors, parentCheck.errors);
-    if (newErrors.length === 0) {
-      return null;
-    }
-    if (!merged.isUnresolvedImportCascading || merged.unresolvedModuleErrors.length === 0) {
+    const followOns = newErrors.filter((error) => this.comparison.isFollowOnError(error, merged));
+    if (followOns.length < newErrors.length) {
       return MergeVetFailureReason.newErrors;
     }
-    const generated = await this.checkRevision(
-      vetting,
-      scope.repositoryPath,
-      scope.generatedCommit,
-      [],
-    );
-    if (this.comparison.listExcessErrors(newErrors, generated.outcome.errors).length > 0) {
-      return MergeVetFailureReason.newErrors;
-    }
-    for (const error of newErrors) {
+    for (const error of followOns) {
       vetting.log.followOnErrors.add(error);
     }
     return null;
@@ -201,7 +186,7 @@ export class PickVetService {
         : MergeVetFailureReason.customFilesBroken;
       return { verdict: MergeVetVerdict.failed, merged, failureReason };
     }
-    return { verdict: MergeVetVerdict.inconclusive, merged, failureReason: null };
+    return { verdict: MergeVetVerdict.inconclusive, merged };
   }
 
   /**
@@ -394,7 +379,7 @@ export class PickVetService {
   describeFailure(
     vetting: IQueuePickVetting,
     scope: IPickVetScope,
-    judgement: IMergeVetJudgement,
+    judgement: IMergeVetFailure,
     isResolution: boolean,
   ): IDiagnostic {
     const { merged, failureReason } = judgement;
@@ -403,8 +388,7 @@ export class PickVetService {
       ? `The merged review of generated commit ${generatedCommit} still fails`
       : `Generated commit ${generatedCommit} merges cleanly onto '${integratedBranch}', but the ` +
         'merged code fails';
-    const reason =
-      mergeVetFailureReasons[failureReason ?? MergeVetFailureReason.generatedCodePasses];
+    const reason = mergeVetFailureReasons[failureReason];
     let outcome = `${reason} and the commit goes to a conflict review instead of landing.`;
     if (isResolution) {
       outcome = `, so '${integratedBranch}' does not move and the review stays open.`;

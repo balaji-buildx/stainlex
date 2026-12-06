@@ -13,9 +13,9 @@ export interface IPickVetLog {
    */
   readonly environmentErrors: Set<string>;
   /**
-   * The errors a merged tree printed beyond its failing parent's that may follow from those
-   * unresolved modules (G2 round 2): a checker whose unresolved imports cascade, and the generated
-   * tree alone prints them too. Each once, raised in the same note.
+   * The errors a merged tree printed beyond its failing parent's that follow from an unresolved
+   * third-party import in the same file, of an unknown or untyped kind (G2 round 2, fix round 1).
+   * Each once, raised in the same note.
    */
   readonly followOnErrors: Set<string>;
   /**

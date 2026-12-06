@@ -125,6 +125,7 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
         ...(isNewModuleMissing ? [newMissingModuleError] : []),
       ],
       isUnresolvedImportCascading: false,
+      treeModuleNames: [],
     });
   }
 }
@@ -365,6 +366,9 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     });
     expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
     expect(collector.list()[0]?.message).toContain('no error could be read from its output');
+    expect(collector.list()[0]?.message).toContain(
+      'the code before it fails too, but an output with no readable error is never taken for that failure',
+    );
   });
 
   it('falls back to the flagged files when no error line was read, so a new flagged file fails (G2)', async () => {
@@ -393,6 +397,9 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
       ['Repo/MergeVetFailed', 'warning'],
       ['Repo/MergeVetEnvironment', 'note'],
     ]);
+    expect(collector.list()[0]?.message).toContain(
+      'flagging files that the code before it, which fails too, does not flag',
+    );
   });
 
   it('lands a pick whose errors stay in generated files that fail alone too, raising Inconclusive', async () => {

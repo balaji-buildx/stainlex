@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -125,6 +125,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       errors: [],
       unresolvedModuleErrors: [],
       isUnresolvedImportCascading: false,
+      treeModuleNames: [],
     });
     const [request] = children.requests;
     expect(request).toMatchObject({
@@ -175,6 +176,21 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       true,
       true,
     ]);
+  });
+
+  it("lists a Python tree's top-level modules, at its root and under src/, and none for Go (fix round 1)", async () => {
+    mkdirSync(join(treeDirectory, 'src', 'acme'), { recursive: true });
+    mkdirSync(join(treeDirectory, 'tests'));
+    writeFileSync(join(treeDirectory, 'src', 'acme', '__init__.py'), '');
+    writeFileSync(join(treeDirectory, 'noxfile.py'), '');
+    writeFileSync(join(treeDirectory, 'README.md'), '');
+    const service = createService(toolchainWithout());
+
+    const python = await service.check(model, { target: 'python', treeDirectory });
+    const go = await service.check(model, { target: 'go', treeDirectory });
+
+    expect(python.treeModuleNames).toEqual(['acme', 'noxfile', 'src', 'tests']);
+    expect(go.treeModuleNames).toEqual([]);
   });
 
   it('runs pyright without --pythonpath when no Python toolchain resolves (G2 round 2)', async () => {
@@ -296,6 +312,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       errors: ['client.go: undefined: listAccounts'],
       unresolvedModuleErrors: [],
       isUnresolvedImportCascading: false,
+      treeModuleNames: [],
     });
     children.ending = { exitCode: null, timedOut: true };
     await expect(service.check(model, { target: 'go', treeDirectory })).rejects.toThrow(

@@ -1,10 +1,15 @@
+import {
+  followOnRulePattern,
+  unresolvedImportModulePattern,
+} from '../constants/merge-vet-follow-on.constant.js';
 import { MergeVetFailureReason } from '../enums/merge-vet-failure-reason.enum.js';
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 
 /**
  * Compares a failing merged tree's check with its failing parent's (F37 post-merge vetting, G2,
  * controller ruling of 2026-12-05; stainlex's own rule): by errors as multisets, or, when the merged
- * output holds no error line, by whether it could be read and which files it flags.
+ * output holds no error line, by whether it could be read and which files it flags; and tells a
+ * follow-on of a missing third-party package from the code's own error (fix round 1).
  */
 export class MergeVetComparisonService {
   /**
@@ -46,6 +51,32 @@ export class MergeVetComparisonService {
       const remaining = baselineCounts.get(error) ?? 0;
       baselineCounts.set(error, remaining - 1);
       return remaining <= 0;
+    });
+  }
+
+  /**
+   * Tells whether a new error follows from an unresolved third-party import, so it belongs to the
+   * machine, not the merge (G2 round 2, fix round 1). All of these hold:
+   * - the checker's unresolved imports cascade (Python);
+   * - its rule is an unknown or untyped kind ({@link followOnRulePattern}), read from the rule the
+   *   checker names, not the message;
+   * - its file also prints an unresolved-import error whose top-level module is no module the tree
+   *   holds, so a removed local module is never the machine's.
+   *
+   * @param error - a new error, as `path: message`.
+   * @param merged - the merged tree's check, with its unresolved-module errors and its modules.
+   * @returns whether the error is such a follow-on.
+   */
+  isFollowOnError(error: string, merged: IIntegratedTreeCheckOutcome): boolean {
+    if (!merged.isUnresolvedImportCascading || !followOnRulePattern.test(error)) {
+      return false;
+    }
+    const filePrefix = `${error.slice(0, error.indexOf(': '))}: `;
+    return merged.unresolvedModuleErrors.some((unresolved) => {
+      const [, module = ''] = unresolvedImportModulePattern.exec(unresolved) ?? [];
+      const [topLevel = ''] = module.split('.');
+      const isThirdParty = topLevel !== '' && !merged.treeModuleNames.includes(topLevel);
+      return unresolved.startsWith(filePrefix) && isThirdParty;
     });
   }
 }
