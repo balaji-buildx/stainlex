@@ -8,7 +8,10 @@ import {
 } from '@stainlex/sdk-model';
 import type { IApiMdMethodOwner } from '@stainlex/writer-kit';
 
-import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
+import {
+  findWrittenStreaming,
+  isUnconfiguredEventStream,
+} from '../constants/streaming-method.constant.js';
 import { typeByResponseKind } from './resource-method.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -60,15 +63,19 @@ export class TypeScriptApiMdLineService {
    *   always has an inferred name, so this marks a broken model, and the line shows no return).
    * @remarks
    * A dual-mode method (a `param_discriminator`) is shown by its non-streaming response, as AN shows
-   * `client.messages.create` as `Message`: its `stream: true` overload is the params' business. Only
-   * a method that always streams shows `Stream<Event>` (UNCONFIRMED: AN has none). A page of a
+   * `client.messages.create` as `Message`: its `stream: true` overload is the params' business. A
+   * method that always streams shows `Stream<Event>` (UNCONFIRMED: AN has none), except the stream
+   * of a `text/event-stream` response with no `streaming` block, which shows its event's type
+   * alone, a plain `string` event as `string` though its declared alias is listed under the types:
+   * hypeman-ts writes `logs(id, { ...params }) -> string` and `events(id, { ...params }) ->
+   * BuildEvent`, and lists `InstanceLogsResponse` (`api.md:48,58,197@22f83f9d`; H5). A page of a
    * non-model item is shown by its class alone, because the item's TypeScript spelling is the
    * writer's alone to render.
    */
   private resolveReturnType(method: IMethodModel, model: ISdkModel): string | null {
     const streaming = findWrittenStreaming(method);
     if (streaming !== null && streaming.paramDiscriminator === null) {
-      return this.resolveStreamType(streaming);
+      return this.resolveStreamType(method, streaming);
     }
     if (method.pagination !== null) {
       return this.resolvePageType(method.pagination, model);
@@ -86,12 +93,35 @@ export class TypeScriptApiMdLineService {
   }
 
   /**
-   * Names the stream a stream-only method returns.
+   * Names the event type an unconfigured `text/event-stream` method's line shows (H5).
    *
    * @param streaming - the method's written streaming model.
-   * @returns `Stream<Event>`, or `Stream` alone when the SDK model names no event type.
+   * @returns the declared model's name, or the plain type's keyword (the SDK model types such an
+   *   event only as a declared model or a plain `string`, `IMethodModel.unconfiguredEventStream`);
+   *   `null` for any other type, which the SDK model does not give.
    */
-  private resolveStreamType(streaming: IMethodStreamingModel): string {
+  private resolveEventType({ eventType }: IMethodStreamingModel): string | null {
+    if (eventType.kind === TypeReferenceKind.model) {
+      return eventType.name;
+    }
+    if (eventType.kind === TypeReferenceKind.primitive) {
+      return eventType.primitive;
+    }
+    return null;
+  }
+
+  /**
+   * Names what a stream-only method's line shows.
+   *
+   * @param method - the method.
+   * @param streaming - the method's written streaming model.
+   * @returns its event type for an unconfigured event stream (`resolveEventType`); else
+   *   `Stream<Event>`, or `Stream` alone when the SDK model names no event type.
+   */
+  private resolveStreamType(method: IMethodModel, streaming: IMethodStreamingModel): string | null {
+    if (isUnconfiguredEventStream(method)) {
+      return this.resolveEventType(streaming);
+    }
     const eventName =
       streaming.eventTypeName ??
       (streaming.eventType.kind === TypeReferenceKind.model ? streaming.eventType.name : null);

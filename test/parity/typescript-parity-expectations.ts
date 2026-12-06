@@ -88,6 +88,14 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * declaration nullable, no use doubling it; UNCONFIRMED), so no position loses its null. No count moves. By user
  * decision D111, anthropic's open rows are owned by phase 3: its check 1 cannot be cleared by a stainlex fix, `nock`
  * is not seeded, and hypeman-ts stays the tier A TypeScript fixture.
+ *
+ * H5 (2026-12-06): hypeman-ts check 2 drops by 6 (79 to 73). A `text/event-stream` response with no `streaming`
+ * block now always streams in TypeScript, as hypeman-ts writes `instances.logs` and `builds.events`
+ * (`APIPromise<Stream<InstanceLogsResponse>>`, `APIPromise<Stream<BuildEvent>>`, `stream: true`, the query
+ * argument `| undefined = {}`; `src/resources/instances/instances.ts:128-139,790`, `src/resources/builds.ts:50-61`,
+ * `api.md:48,58,197@22f83f9d`; H-M7 5 and 18): the two methods' signatures, each read on its class and through the
+ * client (4 rows), and the two `InstanceLogsResponse` exports. That clears the last config-input fix row (`api-md-name-without-component`).
+ * anthropic-ts does not move.
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
@@ -115,7 +123,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 79, 1],
+    differenceCounts: [0, 73, 1],
     owner: null,
     ownerReason: null,
     checkOwners: [

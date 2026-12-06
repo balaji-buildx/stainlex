@@ -13,8 +13,9 @@ import {
 
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import type { IParamsArgumentSource } from '../interfaces/i-params-argument-source.js';
 import { mixedParamsArgument, paramsArgumentByLocation } from './params-argument-names.constant.js';
-import { resolveSplitParamsBase } from './streaming-method.constant.js';
+import { isUnconfiguredEventStream, resolveSplitParamsBase } from './streaming-method.constant.js';
 import { typescriptTarget } from './typescript-target.constant.js';
 
 /**
@@ -247,24 +248,18 @@ export const resolveParamsArgument = (subject: string, method: IMethodModel): st
 };
 
 /**
- * Writes a method's params argument. It defaults to `{}` when the caller need not pass it.
+ * Writes a method's params argument. It defaults to `{}` when the caller need not pass it, and then
+ * also takes `null`, except on an unconfigured event stream (`IParamsArgumentSource.method`, H-M7 5).
  *
  * @param subject - the method, for the error message.
- * @param paramsTypeName - the params type's name: the method's, or a dual-mode method's split base,
- *   the union of its streaming and non-streaming params (F14).
- * @param paramsArgument - the argument's name.
- * @param isParamsRequired - whether the caller must pass it: one of its fields is required or
- *   soft-required, or the method is dual-mode, whose streaming params require the discriminator.
+ * @param source - the params type's name, the argument's name, whether the caller must pass it and
+ *   the method.
  * @returns the argument as TypeScript.
  * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
  *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
  */
-export const renderParamsArgument = (
-  subject: string,
-  paramsTypeName: string | null,
-  paramsArgument: string,
-  isParamsRequired: boolean,
-): string => {
+export const renderParamsArgument = (subject: string, source: IParamsArgumentSource): string => {
+  const { paramsTypeName, paramsArgument, isParamsRequired, method } = source;
   if (paramsTypeName === null) {
     throw new UnwritableSdkModelException(
       typescriptTarget,
@@ -272,9 +267,11 @@ export const renderParamsArgument = (
       'non-positional parameters without a params type name',
     );
   }
-  return isParamsRequired
-    ? `${paramsArgument}: ${paramsTypeName}`
-    : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
+  if (isParamsRequired) {
+    return `${paramsArgument}: ${paramsTypeName}`;
+  }
+  const nullType = isUnconfiguredEventStream(method) ? '' : ' | null';
+  return `${paramsArgument}: ${paramsTypeName}${nullType} | undefined = {}`;
 };
 
 /**

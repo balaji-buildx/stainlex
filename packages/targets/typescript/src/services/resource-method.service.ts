@@ -190,12 +190,12 @@ export class ResourceMethodService {
       ...(paramsArgument === null
         ? []
         : [
-            renderParamsArgument(
-              subject,
-              splitParamsBase ?? method.paramsTypeName,
+            renderParamsArgument(subject, {
+              paramsTypeName: splitParamsBase ?? method.paramsTypeName,
               paramsArgument,
               isParamsRequired,
-            ),
+              method,
+            }),
           ]),
       'options?: RequestOptions',
     ];

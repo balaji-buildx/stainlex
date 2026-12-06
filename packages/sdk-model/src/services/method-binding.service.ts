@@ -129,14 +129,30 @@ export class MethodBindingService {
     };
   }
 
-  /** Models a stream the method has no block for (`StreamingModelService.buildUnconfiguredEventStream`). */
+  /**
+   * Models a stream the method has no block for (`StreamingModelService.buildUnconfiguredEventStream`),
+   * then claims its event type's name when the event is a plain `string`: the inferred response
+   * name, `<Resource><Method>Response`, as H declares `InstanceLogsResponse = string` for the
+   * events of `instances.logs` and lists it in `api.md` (hypeman-ts
+   * `src/resources/instances/instances.ts:132,790`, `api.md:48@22f83f9d`). An event that is a
+   * declared model keeps its name, as H streams `BuildEvent` (`src/resources/builds.ts:54`).
+   *
+   * @param source - the method.
+   * @param endpoint - its endpoint, whose success response holds the event schema.
+   * @param context - the build context, whose claimed type names the event's name joins.
+   * @returns the stream, or `null` when the method has none of this kind.
+   */
   private buildEventStream(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
   ): IMethodStreamingModel | null {
-    const { streamingModelService } = this.methodParts;
-    return streamingModelService.buildUnconfiguredEventStream(source, endpoint, context);
+    const { streamingModelService, methodTypeNamingService: naming } = this.methodParts;
+    const stream = streamingModelService.buildUnconfiguredEventStream(source, endpoint, context);
+    if (stream === null || stream.eventType.kind === TypeReferenceKind.model) {
+      return stream;
+    }
+    return { ...stream, eventTypeName: naming.claimResponseTypeName(source, context) };
   }
 
   /** Reads the operation's deprecation (`SchemaExtensionService.readDeprecation`). */

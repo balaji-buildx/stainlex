@@ -230,6 +230,12 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
 - **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+  *2026-12-06 (H5):* TypeScript no longer writes such a response as binary when its event is a declared model or a
+  plain `string`. It writes an always-streaming method, `APIPromise<Stream<E>>` with `stream: true` and an optional
+  query argument without `| null`, as hypeman-ts does for `instances.logs` and `builds.events`, which have no block
+  (`src/resources/instances/instances.ts:128-139,790`, `src/resources/builds.ts:50-61@22f83f9d`;
+  [observed H-M7 5](../03-stainless-reference/typescript-output-observed-2.md)). A plain `string` event is declared
+  under the inferred response name (`InstanceLogsResponse = string`). Python still writes MB-2's binary response.
 
 **2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
 fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.

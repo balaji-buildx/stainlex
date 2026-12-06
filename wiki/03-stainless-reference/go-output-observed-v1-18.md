@@ -62,6 +62,12 @@ stream beside the binary response (`IMethodModel.unconfiguredEventStream`), only
 a plain `string`, and only the Go writer reads it. A plain `string` event is written as `Stream[string]`. Whether the
 other targets should follow hypeman-ts is a question for MB-2, not answered here.
 
+*2026-12-06 (H5).* The TypeScript writer now reads it too and follows hypeman-ts: the method always streams, and a
+plain `string` event is declared under the inferred response name, `InstanceLogsResponse = string`, which `api.md`
+lists (hypeman-ts `src/resources/instances/instances.ts:128-139,790`, `api.md:48,58@22f83f9d`). The SDK model claims
+that name in `IMethodStreamingModel.eventTypeName`; Go does not read it, so Go's `Stream[string]` is unchanged. Python
+still writes the binary response.
+
 ## 4. The custom code in `lib/`
 
 H's `lib/` is hand-written (part 1, "Generator-immune directories"). The Go parity route now lays the baseline's

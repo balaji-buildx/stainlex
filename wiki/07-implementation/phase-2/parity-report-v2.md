@@ -131,6 +131,18 @@ config-input rules ran per rule on hypeman-ts's real config
 owned by phase 3 as a re-check. The pass condition (each rule at 0) is **not met**. The Anthropic Python (1102) and Go
 (refused) rows are counted, not claimed.
 
+*Note (2026-12-06, H5): the pass condition is met on the rules a real config can trigger.* By user decision of
+2026-12-06 (closing triage B-9a), the condition is judged only on the rules a real config can trigger. The seven rules
+that name what only Anthropic has are re-owned to phase 3, because only Anthropic's private config can trigger them
+(`notApplicableConfigInputRules` in `test/parity/config-input-rules.ts`). The `auth-headers` and
+`derived-environments` fix rows were already cleared by the fix rounds. H5 clears the last fix row,
+`api-md-name-without-component` on hypeman-ts (`InstanceLogsResponse`): the TypeScript writer now streams a
+`text/event-stream` response with no `streaming` block, as hypeman-ts does (`src/resources/instances/instances.ts:128-139,790`,
+`api.md:48,58@22f83f9d`; [observed H-M7 5 and 18](../../03-stainless-reference/typescript-output-observed-2.md)).
+`config-input-fix-rows.ts` is now empty, and `config-input-rules.spec.ts` holds every other rule at 0 rows on
+hypeman-ts. hypeman-ts moves from `[0, 79, 1]` to `[0, 73, 1]`, and its pinned-tree adoption refusal from 81 to 75
+`Adoption/PublicSurfaceDrift`; anthropic-ts and every Python and Go verdict do not move.
+
 **The D15 table (task 643): inconclusive.** Only hypeman-ts regenerates, and it conflicts in 1 of 10 regenerations,
 on one path (`src/resources/images.ts`: README 0, lib 0, examples 0, scripts 0, other 1). That conflict is
 constructed by design (the overlay's generated-line edit meets patch 09), so it says nothing about where real
