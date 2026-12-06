@@ -6,6 +6,16 @@ area: core
 phase: 1
 depends_on: [F1, F3, F5]
 stainless_keys: ["resources.*.models", "resources.*.models.*.type", "resources.*.models.*.openapi_uri", "resources.*.models.*.deduplicate", "resources.*.models.*.force_generation", "resources.*.models.*.force_params_generation", "resources.*.models.*.param_model", "resources.*.models.*.skip", "resources.*.models.*.only", "resources.*.models.*.deprecated", "resources.*.models.*.to", "resources.*.use_namespace_in_type_names", custom_casings, constants, constants.package, settings.normalizer, prefer_title_over_refnames, settings.prefer_title_over_refnames, settings.suggest_all_potential_models, "custom_casings.*", "custom_casings.*.initialism", "custom_casings.*.snake", "custom_casings.*.pascal", "custom_casings.*.capital", "custom_casings.*.camel", "custom_casings.*.singular", "custom_casings.*.plural", "resources.$shared", "resources.*.models.*", x-stainless-model, x-stainless-model.path, x-stainless-skip, x-stainless-model-skip, x-stainless-model-only, x-stainless-param, x-stainless-any, x-stainless-naming, "x-stainless-naming.*.type_name", x-stainless-variantName, x-stainless-renameMap, x-stainless-const, x-stainless-enum-deprecations, x-enum-descriptions]
+open_in_later_phase:
+  - criterion: `batch-params-type-reuse` (100 rows): one instance, and the same SDK writes it inline in beta
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `X`/`XParam` (40 rows): Anthropic and Cloudflare contradict each other, so no both-sided rule is built
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `param_model` and `force_params_generation`: no source
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F7 — Models, naming and normalisation
@@ -382,16 +392,4 @@ Beta's ten numbered names lose their number.
   - **Fixed in the writer.** The TypeScript writer's naming-override clash check skips these names.
   - **Fixing the SDK model** would mean deciding pagination at binding. That is left for a measured case.
 
-**2026-11-12 (M5c task 494): resource class names in the type-name scope, and the union-merge Note.**
-- **Class clashes.** Each resource's class name is claimed in its parent's family and the SDK-wide set
-  before any method is mapped, so an inferred method type name or a V2 shared name that equals one is
-  numbered with `Name/Collision`. A declared model is named before the tree exists, so it is renamed: one
-  named like a class in its two families (`resolveTypeNameFamilies`; `$shared` against the top level) takes
-  the next free `<name><n>` from 2, with `Name/Collision` at its config key, and the class keeps its name.
-  Without it, a model `Cards` in `accounts` beside `accounts.cards` fails at `tsc`. Same-named
-  sub-resources under different parents never clash. Every configured resource counts, whatever target
-  excludes it. UNCONFIRMED (D38): no pinned SDK shows the clash, so the direction and scope are stainlex's.
-- **The union-merge Note.** Normalizer V1 merges a `$ref`'d union into the union that names it, so its own
-  `x-stainless-naming` has no type at that use. It is `Config/NotYetHonoured` only when no direct use
-  carries it: carriers are counted as the build walks and reported at its end, so the order of uses does
-  not matter. The variant's own overrides, beside its `$ref`, are still reported at the entry.
+Later dated notes: [Models and naming dated notes](f07-models-and-naming-notes.md).

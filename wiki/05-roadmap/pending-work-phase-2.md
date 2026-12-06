@@ -146,6 +146,22 @@ at the start of phase 3, together with build vs buy.
   environments beyond `WithEnvironment<Name>`, v1 SSE streaming, `code_style: v2_migration`, the six `NotYetHonoured`
   options, path-parameter escaping and the digit-leading enum rule.
 
+**`open_in_later_phase` entries (task 650).** Each row below is an entry with `owner: phase 3` on its F-page:
+- [F7](../02-spec/f07-models-and-naming.md): `batch-params-type-reuse`; `X`/`XParam`; `param_model` and `force_params_generation`.
+- [F8](../02-spec/f08-openapi-extensions.md): `x-stainless-param: false`.
+- [F11](../02-spec/f11-authentication.md): an `http` scheme's `Authorization` as a client-managed header; `disable_base64` on a non-basic scheme.
+- [F13](../02-spec/f13-pagination.md): `continue_on_empty_items` with no stop field.
+- [F14](../02-spec/f14-streaming-and-websockets.md): `webSocketPathParameter`; the upgrade 401 replay; the four `streamingMethodShape` refusals.
+- [F15](../02-spec/f15-file-uploads.md): a file inside a declared model; Go NDJSON request bodies.
+- [F19](../02-spec/f19-serialisation-and-presence.md): path, header and cookie parameters and the `+json` request media type (task 490).
+- [F21](../02-spec/f21-typescript.md): `nullable-model-alias`; `resource-namespace-omits-model`; acceptance 4 (D108, no adopted tier A TypeScript fixture).
+- [F22](../02-spec/f22-python.md): the M5a unsourced items and the lumaai-python check 2 rows (D109).
+- [F23](../02-spec/f23-go.md): the M5b refusals, the four `NotYetHonoured` options (460-K) and hypeman's wire equality (D108).
+- [F34](../02-spec/f34-readme-and-repo-scaffolding.md): `readme.example_types`.
+- [F37](../02-spec/f37-custom-code-preservation.md): acceptance 4, a resolution on a config branch not reopened (ON-59).
+- [F46](../02-spec/f46-stainless-migration.md): D107 fixtures (isaacus, honcho, grid) and D108 hypeman wire equality.
+- Not yet entered, because they land on merge: D111, D112 and D113 (anthropic-ts round 5, Go round 4d), and any re-owning of the stlc snapshot meaning on F46 (task 600).
+
 Moved to [F37](../02-spec/f37-custom-code-preservation.md) as `adopt` fixtures, not generator output:
 `nested-deprecated-model-alias`, `error-type-field` and `InputSchema#required`.
 

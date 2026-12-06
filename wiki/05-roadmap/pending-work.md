@@ -351,7 +351,7 @@ The M5 build rows, the phase 3 re-check list and the M4 ticks are on [pending wo
   - `custom: true` becomes `keep_files` (F6 is held at `in-progress` for this);
   - the output-folder rule is relaxed (D37);
   - G53, the output-path edge cases.
-- [ ] F9, F38–F41 and F46 (migration).
+- [ ] F9 is `built`; F38–F41 and F46 are `in-progress` (`check-phase-gate.py --closing 2`); phase 3 entries: [phase 2 list](pending-work-phase-2.md).
 - [ ] **F15 (added 2026-11-08, M2c task 138 fix 3 review):** the TypeScript runtime ignores a
   multipart part's `encoding.contentType`. A required object part the spec encodes as
   `application/json` (Cloudflare Workers `metadata`) is sent as bracketed parts (`metadata[x]`), so a
