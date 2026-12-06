@@ -60,11 +60,12 @@ const v1Refusal = 'streaming on v1, which no pinned v1 Go SDK shows (task 440)';
  *
  * @remarks
  * Refused (`Unsupported/NotYetWritten`): every stream on v1, owned by phase 3, since task 440 found
- * none in K, O or L; and on v2, as no pin shows them (UNCONFIRMED): a stream skipped for Go, a paged
- * stream, events that are neither a declared object model nor a plain string, a JSON Lines stream a param switches on, a
- * switch that is no boolean body field, and a JSON Lines response with no `streaming` block beside
- * `on_event` rules that change how a line is read, since the one `jsonl.go` applies the SDK-wide
- * rules to every line while MB-1 reads such a response plain (the Python writer refuses the same).
+ * none in K, O or L; and on v2, as no pin shows them (UNCONFIRMED): a stream skipped for Go, a
+ * paged stream, events that are neither a declared object model nor a plain string, a JSON Lines
+ * stream a param switches on, a switch that is no boolean body field, and a JSON Lines response
+ * with no `streaming` block beside `on_event` rules that change how a line is read, since the one
+ * `jsonl.go` applies the SDK-wide rules to every line while MB-1 reads such a response plain (the
+ * Python writer refuses the same).
  */
 export class GoStreamingMethodService {
   /**

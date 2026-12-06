@@ -56,6 +56,14 @@ export const phase3Owner = 'phase 3';
 export const phase3Reason =
   'Refused by keys a later phase owns; re-owned to phase 3 by user decision D107 (2026-12-04). The refusals are kept as recorded.';
 
+/**
+ * Why phase 3 owns hypeman's check 3 (TypeScript and Go): its baseline's tests send no request, as
+ * hypeman's mock tests are disabled upstream, so the wire part is re-owned by user decision D108
+ * (2026-12-05).
+ */
+export const wireReownedReason =
+  "The baseline's tests send no request (hypeman's mock tests are disabled upstream), so the wire check's rows are re-owned to phase 3 by user decision D108 (2026-12-05).";
+
 /** The severities that refuse a build. */
 const refusingSeverities: readonly string[] = ['error', 'fatal'];
 

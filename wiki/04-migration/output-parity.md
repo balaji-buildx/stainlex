@@ -343,7 +343,7 @@ browser globals through `typeof globalThis`, which fails under Node 20's `@types
 `navigator` (`src/internal/detect-platform.ts:123`), and `test/parity/runtime-type-floor.spec.ts` type-checks the
 runtime against the pinned `@types/node` 20. AN's own `isRunningInBrowser` uses `@ts-ignore` instead, which the
 runtime's lint forbids (`ban-ts-comment`). Hypeman's check 1 now passes, and check 3 runs: its one difference (the
-baseline's tests send no request, H6) is owned by phase 3 (D108).
+baseline's tests send no request, H6) is owned by phase 3 ([D108](../06-decisions/decision-log-phase-2.md)). *2026-12-06, the tier A rule's one exception:* checks 1 to 3 at 0 failures, or a fix row, except that user decision [D109](../06-decisions/decision-log-phase-2.md) accepts lumaai-python's 10 check 2 rows for F22 acceptance 3 as a measured runtime-version difference (additive optional keyword arguments dated after the pin); §7 gains no rung, and no other row may use D109.
 
 **Note, 2026-12-05 (M7 task 639, parity round 4, TypeScript).** Hypeman's check 2 falls from 140 to 124 and
 anthropic's from 1897 to 1889, by step 1 (stainlex bugs): the client hooks' parameter names and a camelCase path
@@ -396,3 +396,4 @@ Work through the fixes in this order, and stop at the first that works:
 - **A deliberate rename is caught.** Renaming a single method through `x-stainless-method` in a test
   fixture produces exactly one `Parity/PublicSurfaceChanged`, naming the extension.
 - **A header change is caught.** Removing `X-Stainless-Lang` from the TypeScript target writer fails check 3.
+- **Note (2026-12-06, M7 task 646).** Which fixtures meet these criteria is in [output parity, 2](output-parity-2.md).

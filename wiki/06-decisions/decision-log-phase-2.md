@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 10
+count: 12
 date: 2026-11-10
 ---
 
@@ -15,6 +15,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
 - **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
+- **D108** re-owns hypeman's wire-equality part of F23 acceptance 3 and F21 acceptance 4 to phase 3 (2026-12-05), and **D109** closes F22 acceptance 3 on lumaai-python with its 10 check 2 rows accepted as a measured runtime-version difference (2026-12-06).
 
 ---
 
@@ -26,6 +27,10 @@ Decided by the user on 2026-11-10. It lifts M3's "no new network reads" rule for
 - The fetch is an M4 task. Builds and tests still read no network: their dependencies come from seeded caches.
 - Why: without pinned Python and Go references, F22 and F23 parity can only be asserted, never measured
   ([build order](../05-roadmap/build-order.md), reference fixtures come first).
+
+**Dated note, 2026-12-06 (task py-adopt): a re-pin under D97.** lumaai-python's `reference.json` gained its
+`.release-please-manifest.json`, `release-please-config.json` and `CHANGELOG.md` at the same commit `6360134a`, through
+`pnpm reference:fetch` only. The 90 earlier SHA-256s did not move ([reference SDKs v2 §9](../03-stainless-reference/reference-sdks-v2.md)).
 
 ### D98 — Go is installed locally
 
@@ -306,3 +311,26 @@ Decided by the user on 2026-12-04.
 2. Their refusals are kept as recorded ([P1](../01-principles/principles.md)). No key is silently dropped to make a
    fixture build.
 3. M7's acceptance closes on the fixtures that build, where possible.
+
+### D108 — Hypeman: the wire-equality part goes to phase 3
+
+Decided by the user on 2026-12-05 (recorded 2026-12-06; until then only in the M7 close progress ledger).
+- Hypeman's wire-equality part of F23 acceptance 3 and F21 acceptance 4 is re-owned to **phase 3**. Its one check 3
+  difference is that the baseline's tests send no request (H6), so a wire comparison proves nothing
+  ([output parity](../04-migration/output-parity.md), round 2 note).
+- Those acceptances close on checks 1 and 2 where hypeman reaches 0.
+
+### D109 — F22 acceptance 3 closes on lumaai-python, its check 2 rows a measured runtime-version difference
+
+Decided by the user on 2026-12-06.
+- F22 acceptance 3 closes on the adopted lumaai-python `6360134a`. Checks 1 and 3 pass.
+- Check 2's 10 rows are accepted as a **measured runtime-version difference**. All of them are additive optional
+  keyword arguments: `content` on the client's `post`, `put`, `patch` and `delete` (8 rows, sync and async), and
+  `options` on the `Stream` and `AsyncStream` constructors (2 rows).
+- The pinned anthropic-sdk-python changelog dates both members after lumaai's 1.18.2 (2025-12-19): 0.76.0 (2026-01-13)
+  "add support for binary request streaming" and 0.84.0 (2026-02-25) "add request options to SSE classes".
+- The rows are not stainlex bugs: the runtime's cited edition, OneBusAway python-sdk `@b90fe1f`, has both members.
+- No config key selects the older vintage (lumaai's config has no `edition`), so this is a ruling, not a fix row.
+- **Owner:** a phase 3 re-check (`python-parity-expectations.ts`).
+- **Limit:** this settles the parity verdict only. A real adoption of the pinned tree still refuses on these rows
+  (`Adoption/PublicSurfaceDrift`).

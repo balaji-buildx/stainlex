@@ -27,16 +27,7 @@ func (m EncodedAsDate) MarshalJSON() ([]byte, error) {
 
 // EscapeSJSONKey escapes the characters sjson reads as path syntax, so a key
 // is set as it is written.
-var EscapeSJSONKey = strings.NewReplacer(
-	`\`, `\\`,
-	"|", `\|`,
-	"#", `\#`,
-	"@", `\@`,
-	"*", `\*`,
-	".", `\.`,
-	":", `\:`,
-	"?", `\?`,
-).Replace
+var EscapeSJSONKey = strings.NewReplacer("\\", "\\\\", "|", "\\|", "#", "\\#", "@", "\\@", "*", "\\*", ".", "\\.", ":", "\\:", "?", "\\?").Replace
 
 // MarshalObject encodes a param struct through the vendored encoding/json,
 // which honours `omitzero`. underlying is the struct converted to a type

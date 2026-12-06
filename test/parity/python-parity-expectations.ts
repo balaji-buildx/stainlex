@@ -40,6 +40,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [48, 1102, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
@@ -48,6 +49,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'onebusaway-python-1.31.0',
@@ -60,6 +62,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [4, 36, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'honcho-python-core-9be4f056',
@@ -74,6 +77,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'lumaai-python-6360134a',
@@ -83,9 +87,12 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.passed],
     // Check 2 39 → 36, the package root's three rows (task 637). Task 638: 36 → 10, the 16 nested
     // class name rows, the nine `*Error#request_id` rows and `RequestOptions#security`; none joins.
-    // The 10 left are the older runtime vintage (client `content`, `Stream` `options`).
+    // The 10 left are the older runtime vintage (client `content`, `Stream` `options`), accepted as
+    // a measured runtime-version difference for F22 acceptance 3 by D109 (user, 2026-12-06).
     differenceCounts: [0, 10, 0],
-    owner: null,
-    ownerReason: null,
+    owner: phase3Owner,
+    ownerReason:
+      "D109 (user, 2026-12-06): check 2's 10 rows are a measured runtime-version difference, additive optional keyword arguments (client post/put/patch/delete `content`, Stream `options`) that the pinned anthropic-sdk-python changelog dates to 0.76.0 (2026-01-13) and 0.84.0 (2026-02-25), after lumaai 1.18.2 (2025-12-19); F22 acceptance 3 closes on lumaai, with a phase 3 re-check.",
+    checkOwners: [],
   },
 ];
