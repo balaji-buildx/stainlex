@@ -145,7 +145,7 @@ documented key at exactly one owning feature.
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
-| **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | specified |
+| **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
 
 ---
 

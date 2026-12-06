@@ -1,11 +1,30 @@
 ---
 id: F46
 title: Stainless migration
-status: specified
+status: in-progress
 area: platform
 phase: 2
 depends_on: [F2, F3, F4, F8, F20, F37, F38, F39, F41, F42]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: Acceptance 3 wire-equality part on hypeman (check 3), and F21 acceptance 4
+    owner: phase 3
+    reason: D108; the baseline's tests send no request (H6), so a wire comparison proves nothing; checks 1 and 2 are where hypeman closes
+  - criterion: Fixtures refused by later-phase keys (isaacus TypeScript and Python, honcho, grid)
+    owner: phase 3
+    reason: D107; the refusals are kept (P1) and acceptance closes on the fixtures that build
+  - criterion: Release continuation (acceptance 4) from lumaai-python's 1.18.2
+    owner: task 642 follow-up, in-progress (F46 open row dated 2026-12-06)
+    reason: task 642's spec walks a 0.x manifest only; lumaai is at 1.18.2 with release-please versioning prerelease; onebusaway-python holds no release files (a re-pin)
+  - criterion: build --integrate needs a mapped clone for every enabled target
+    owner: M7 close, product decision pending with the user (F46 open row dated 2026-12-06)
+    reason: a config driving two repositories cannot integrate either alone; the regeneration spec works around it with targets.node.skip true
+  - criterion: Adoption and 10 regenerations on Python and Go fixtures
+    owner: Python, F22 (M5 writer gaps); Go, task 472 then 520
+    reason: lumaai builds 1 of 10 regenerations (query and body together, a header parameter); the Go writer is preview
+  - criterion: Acceptance 3 on the Go fixtures and on the tier B TypeScript baseline
+    owner: task 639 (M7 parity fix rounds), in-progress (Go round 4d on hypeman-go's 11 check 2 rows; the anthropic-ts round); anthropic-go refuses 91
+    reason: check 2 differences remain on each; see output parity section 8 continuation
 ---
 
 # F46 — Stainless migration
@@ -188,3 +207,10 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - **Open (owner M7): `build --integrate` needs a mapped clone for every enabled target.** With no target selection, a customer whose one `stainless.yml` drives a node and a python repository (lumaai's own case) cannot integrate either repository on its own: the build refuses the target with no `output_path` ([F42](f42-stainlex-cli.md)). The regeneration spec works around it with `targets.node.skip: true`. Reason it is open: it bears on acceptance 1 (an unchanged `stainless.yml` builds), and the fix (a target selection, or skipping unmapped targets) is a product choice for the M7 close.
 
 **Note (2026-12-06, M7 task 642): release continuation on adopted fixtures.** `test/parity/m7-release-continuation.spec.ts` adopts hypeman-ts (the constructed layout of task 641, the real `stainlex adopt --push`), adds the `main` release branch at N0 (tagged `v0.2.2`; the pinned trees carry no branches, so it is part of the constructed layout), and runs the action's `release` mode on the scripted GitHub API with a fixed changelog date. Acceptance 4 holds: the lone adoption commit and then a `fix` plan `release: 0.2.3` from the manifest's `0.2.2`, with the manifest and `package.json` (the implicit version file, 597-Q) at `0.2.3` on the head branch and `main` unchanged until the merge; a `feat` plans `0.3.0` and a `feat!` before 1.0.0 stays `0.3.0`; after the merge (tag `v0.3.0` and one release) a `fix` plans `0.3.1`; after a person retitles the PR `release: 1.0.0` and merges, a `fix` plans `1.0.1`, a `feat` `1.1.0` and a `feat!` `2.0.0`. The only major planned without a `!` commit is that person's own title. **Python:** with the Python writer shipped (520-P) lumaai-python and onebusaway-python were re-checked and were then not adopted, their pinned trees holding no release-please files. **Superseded for lumaai (2026-12-06):** its release files are re-pinned and it is adopted (D109), but the spec walks a 0.x manifest only, and lumaai is at 1.18.2 with release-please `versioning: prerelease`. **Open (owner M7):** a release-continuation run for lumaai from `1.18.2`. onebusaway-python still holds no release files (owner: a re-pin). **Go** stays blocked on task 472.
+
+**Status note (2026-12-06, M7 task 646): where the page stands at e05a2e37.** The page is `in-progress`, not `built`: the entries under `open_in_later_phase` are the open work, each with an owner. Per acceptance criterion:
+1. **Acceptance 1.** `migrate` and the discovery rules are built ([compatibility mode §1](../04-migration/compatibility-mode.md) lists the steps as built). The `build --integrate` mapped-clone item is open and bears on it.
+2. **Acceptance 2.** Held by the adopt acceptance spec on scripted Go repositories (task 628), on hypeman-ts's constructed layout with 0 custom lines lost over 10 regenerations (task 641), and on lumaai's constructed layout for the one regeneration that builds. A real adoption of hypeman-ts's pinned tree still refuses (`Adoption/PublicSurfaceDrift`), so those layouts are constructed and labelled.
+3. **Acceptance 3.** Closed for F22 on lumaai-python (D109, checks 1 and 3 pass, check 2's 10 rows a measured runtime-version difference). hypeman's wire equality is phase 3 (D108). Not closed for Go, and not closed on the tier B baselines; [output parity, 2](../04-migration/output-parity-2.md) has the numbers.
+4. **Acceptance 4.** Held on hypeman-ts (task 642). lumaai's continuation from 1.18.2 is in-progress.
+5. **Acceptance 5.** The hosted-reference check runs over N1 in the adopt acceptance spec (tasks 625 and 628).
