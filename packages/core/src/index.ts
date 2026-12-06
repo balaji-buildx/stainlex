@@ -20,6 +20,7 @@ export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-no
 export { ReleaseRepositoryUrlException } from './exceptions/release-repository-url.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
+export { TargetSelectionInvalidException } from './exceptions/target-selection-invalid.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
 export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exception.js';
 export { PythonRuntimeLegInvalidException } from './exceptions/python-runtime-leg-invalid.exception.js';

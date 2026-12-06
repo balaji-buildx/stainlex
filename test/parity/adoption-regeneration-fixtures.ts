@@ -45,7 +45,6 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'kernel/hypeman-ts',
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
-    skippedTargets: [],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: [
       'README.md',
@@ -78,7 +77,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     realCustomDirectories: ['src/lumaai/lib', 'src/luma_ai/lib'],
     overlayLanguage: 'python',
     // Its config also has a `node` target (lumalabs/lumaai-node), which this repository does not hold.
-    skippedTargets: ['node'],
+    selectedTargets: ['python'],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: [
       'README.md',
@@ -107,7 +106,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 10 }],
     implicitVersionFile: 'pyproject.toml',
     layoutNote:
-      "constructed: G0 is stainlex's own build of the pinned spec and of the pinned config with targets.node.skip: true (F42: the workspace holds only this clone), at the manifest version 1.18.2; N0 is G0 plus the real lib/ directories (only their .keep files) and the synthetic Python overlay, then the pinned release files, tagged v1.18.2. The pinned-tree adoption reads the pinned config's own bytes",
+      "constructed: G0 is stainlex's own build of the pinned spec and the pinned config's own bytes with --target python (D110: the workspace holds only this clone), at the manifest version 1.18.2; N0 is G0 plus the real lib/ directories (only their .keep files) and the synthetic Python overlay, then the pinned release files, tagged v1.18.2. Adopt and every regeneration read the same bytes, the regenerations with --target python",
   },
 ];
 

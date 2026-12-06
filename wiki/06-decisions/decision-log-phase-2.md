@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 12
+count: 13
 date: 2026-11-10
 ---
 
@@ -16,6 +16,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
 - **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
 - **D108** re-owns hypeman's wire-equality part of F23 acceptance 3 and F21 acceptance 4 to phase 3 (2026-12-05), and **D109** closes F22 acceptance 3 on lumaai-python with its 10 check 2 rows accepted as a measured runtime-version difference (2026-12-06).
+- **D110** adds `build --integrate --target` selection; with no `--target` every enabled target still needs a mapped clone (2026-12-06).
 
 ---
 
@@ -334,3 +335,14 @@ Decided by the user on 2026-12-06.
 - **Owner:** a phase 3 re-check (`python-parity-expectations.ts`).
 - **Limit:** this settles the parity verdict only. A real adoption of the pinned tree still refuses on these rows
   (`Adoption/PublicSurfaceDrift`).
+
+### D110 — `build --integrate --target` selection; no `--target` keeps the every-target rule
+
+Decided by the user on 2026-12-06. It closes the [F46](../02-spec/f46-stainless-migration.md) open row "`build --integrate` needs a mapped clone for every enabled target".
+- `stainlex build --integrate --target python` integrates only the named targets. A customer whose one `stainless.yml` drives several repositories (lumaai: node and python) can integrate the one clone the workspace maps.
+- `--target <target>` is **repeatable**, as `--spec`, `--scenario` and `--repo` are. A comma is part of the name, not a separator.
+- With **no `--target`** the rule is unchanged: every enabled target needs a mapped clone, or the run is refused.
+- A name the config's `targets` does not list, or lists with `skip: true`, is a usage error (exit `2`, `targetSelectionInvalid`) naming the target, raised before anything is built. A target stainlex has no writer for is refused the same way (implementer's call), because the build would otherwise write nothing for it without saying so ([P1](../01-principles/principles.md)).
+- **Plain `build` honours `--target` too** (implementer's call under this decision). F42's command table has listed `stainlex build [--target <t>...]` since phase 1, and the selection is one rule in the pipeline, applied to both paths, so it is never silently ignored.
+- The SDK model is still built from every enabled target, so a selected target's files are byte for byte what a build of every target writes for it (the reserved type names, D46 and D52, do not change).
+- Stainlex's own rule, UNCONFIRMED: Stainless documents no local target selection.
