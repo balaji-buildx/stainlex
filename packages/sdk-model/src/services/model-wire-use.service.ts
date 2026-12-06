@@ -103,7 +103,7 @@ export class ModelWireUseService {
       definitions,
     );
     const forcedNames = this.collectReachedModelNames(
-      models.filter(({ isForced }) => isForced).map(({ name }) => name),
+      models.filter(({ isForced }) => isForced).map(({ name, aliasOf }) => aliasOf ?? name),
       definitions,
     );
     return models.map((model) => ({

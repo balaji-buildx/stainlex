@@ -191,6 +191,7 @@ components:
     Forced: { type: object, properties: { leaf: { $ref: '#/components/schemas/Leaf' } } }
     Leaf: { type: object, properties: { size: { type: integer } } }
     TraceMode: { type: string, enum: [full, brief] }
+    AliasedTarget: { type: object, properties: { label: { type: string } } }
     Conflict: { type: object, properties: { reason: { type: string } } }
     LegacyConflict: { type: object, properties: { reason: { type: string } } }
 `;
@@ -210,6 +211,8 @@ resources:
       orphan: Orphan
       forced: { openapi_uri: Forced, force_generation: true }
       leaf: Leaf
+      aliased_target: AliasedTarget
+      forced_alias: { type: alias, to: things.aliased_target, force_generation: true }
       trace_mode: TraceMode
       conflict: { openapi_uri: Conflict, deduplicate: ['#/components/schemas/LegacyConflict'] }
     methods:
@@ -327,6 +330,14 @@ describe('ModelWireUseService', () => {
       true,
       true,
     ]);
+  });
+
+  it('D113: a forced alias keeps its target, as isMethodReached follows an alias to its target', async () => {
+    const { model } = await buildInlineSdkModel(reachSpecYaml, reachConfigYaml);
+    const forcedReached = (name: string): boolean | undefined =>
+      model.models.find((candidate) => candidate.name === name)?.isForcedReached;
+
+    expect(['ForcedAlias', 'AliasedTarget'].map(forcedReached)).toEqual([true, true]);
   });
 
   it('D113 fix round 3: a path-item parameter and a deduplicated copy an operation names reach their models', async () => {

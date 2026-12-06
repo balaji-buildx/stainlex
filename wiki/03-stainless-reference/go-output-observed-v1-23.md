@@ -104,8 +104,10 @@ adopted the rule for Go, with a phase 3 re-check against more Go pins.
   - a bound operation names it anywhere in the spec (its path item's parameters, an error response, an envelope
     `unwrap_response_fields` removes, or a schema the model's `deduplicate` lists as its copy, fix round 3) (fix round 2 ruling, conservative: no pin shows either case, so Go writes such a model as before D113;
     UNCONFIRMED, for the phase 3 re-check).
+- **Unlisted webhook operations.** A webhook operation that `event_types` does not list is not bound, so the models
+  only it names are unreached and Go leaves them out. UNCONFIRMED; owner phase 3, re-checked with D113.
 - **Forced closure (fix round 2).** `isForcedReached` is the same closure from each `force_generation: true` model, so
-  a model only a forced model names is written with it, as before D113.
+  a model only a forced model names is written with it, as before D113; a forced alias seeds the walk with its target.
 - **Go.** The writer drops a declared model that neither a method nor a forced model reaches (`isWrittenModel`)
   before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
   same rule, so `api.md` agrees.
