@@ -1,5 +1,7 @@
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
-import type { ISpecDocument } from '@stainlex/openapi';
+
+import type { IOperationReach } from '../interfaces/i-operation-reach.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 
 /**
  * Finds the node a local JSON pointer names in the bundled spec.
@@ -16,21 +18,38 @@ function findNode(root: IJsonObject, pointer: string): JsonValue | undefined {
     .map((token) => token.replaceAll('~1', '/').replaceAll('~0', '~'));
   let node: JsonValue | undefined = root;
   for (const token of tokens) {
-    node = isJsonObject(node) ? node[token] : undefined;
+    if (isJsonArray(node)) {
+      node = node[Number(token)];
+    } else {
+      node = isJsonObject(node) ? node[token] : undefined;
+    }
   }
   return node;
 }
 
 /**
- * Collects the local `$ref`s below a node, at any depth, into the list still to follow.
+ * Walks a node at any depth: records the model each `$ref` names and each copied schema a
+ * `deduplicate` entry lists, and queues each local `$ref` to follow.
  *
  * @param node - the node.
- * @param pending - the references still to follow; filled in place.
+ * @param pointer - its JSON pointer.
+ * @param lookups - the schema context: the spec, and the lookups from a reference or a copied
+ *   schema's pointer to a declared model's name.
+ * @param reached - the reached model names and the references still to follow; filled in place.
  */
-function collectReferences(node: JsonValue | undefined, pending: string[]): void {
+function walkNode(
+  node: JsonValue | undefined,
+  pointer: string,
+  lookups: ISchemaContext,
+  reached: IOperationReach,
+): void {
+  const copiedModelName = lookups.modelNamesByDuplicatePointer.get(pointer);
+  if (copiedModelName !== undefined) {
+    reached.names.add(copiedModelName);
+  }
   if (isJsonArray(node)) {
-    node.forEach((item) => {
-      collectReferences(item, pending);
+    node.forEach((item, index) => {
+      walkNode(item, `${pointer}/${String(index)}`, lookups, reached);
     });
     return;
   }
@@ -39,38 +58,47 @@ function collectReferences(node: JsonValue | undefined, pending: string[]): void
   }
   const reference = node.$ref;
   if (typeof reference === 'string' && reference.startsWith('#/')) {
-    pending.push(reference);
+    reached.pending.push(reference);
   }
-  Object.values(node).forEach((child) => {
-    collectReferences(child, pending);
+  Object.entries(node).forEach(([key, child]) => {
+    const token = key.replaceAll('~', '~0').replaceAll('/', '~1');
+    walkNode(child, `${pointer}/${token}`, lookups, reached);
   });
 }
 
 /**
- * Lists every local `$ref` the bound operations name in the spec, at any depth and through the
- * schemas they reference: each operation's parameters, request body and every response, error
- * responses and a response envelope that `unwrap_response_fields` removes included (D113, fix
- * round 2: a model reached only that way stays written in Go, as before D113).
+ * Lists the declared models the bound operations name in the spec, at any depth and through the
+ * schemas they reference: each operation's parameters, its path item's parameters, its request
+ * body and every response, error responses and a response envelope that `unwrap_response_fields`
+ * removes included, and a schema a model's `deduplicate` lists as a copy of it (D113, fix rounds 2
+ * and 3: a model a real operation uses stays written in Go, as before D113).
  *
- * @param spec - the spec.
+ * @param lookups - the schema context: the spec, and the lookups from a reference or a copied
+ *   schema's pointer to a declared model's name.
  * @param operationPointers - each bound method's operation, as `IMethodModel.specPointer` spells it.
- * @returns the references, as written; a lookup only, never iterated (P3).
+ * @returns the reached models' names and the references followed, each a lookup only.
  */
-export function listOperationReferences(
-  spec: ISpecDocument,
+export function listOperationModelNames(
+  lookups: ISchemaContext,
   operationPointers: readonly string[],
-): ReadonlySet<string> {
-  const root = spec.bundledDocument;
-  const reached = new Set<string>();
-  const pending: string[] = [];
+): IOperationReach {
+  const root = lookups.spec.bundledDocument;
+  const reached: IOperationReach = { names: new Set(), pending: [], references: new Set() };
   operationPointers.forEach((pointer) => {
-    collectReferences(findNode(root, pointer), pending);
+    const pathItemParameters = `${pointer.slice(0, pointer.lastIndexOf('/'))}/parameters`;
+    walkNode(findNode(root, pointer), pointer, lookups, reached);
+    walkNode(findNode(root, pathItemParameters), pathItemParameters, lookups, reached);
   });
-  for (let reference = pending.pop(); reference !== undefined; reference = pending.pop()) {
-    if (!reached.has(reference)) {
-      reached.add(reference);
-      collectReferences(findNode(root, reference), pending);
+  for (let reference = reached.pending.pop(); reference !== undefined;) {
+    if (!reached.references.has(reference)) {
+      reached.references.add(reference);
+      const modelName = lookups.modelNamesByReference.get(reference);
+      if (modelName !== undefined) {
+        reached.names.add(modelName);
+      }
+      walkNode(findNode(root, reference), reference.slice('#'.length), lookups, reached);
     }
+    reference = reached.pending.pop();
   }
   return reached;
 }

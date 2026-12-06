@@ -157,6 +157,8 @@ const reachSpecYaml = `openapi: 3.1.0
 info: { title: Reach API, version: 1.0.0 }
 paths:
   /things/{id}:
+    parameters:
+      - { name: x-trace, in: header, schema: { $ref: '#/components/schemas/TraceMode' } }
     get:
       operationId: getThing
       parameters:
@@ -172,6 +174,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: A conflict.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegacyConflict' }
 components:
   schemas:
     Thing: { type: object, properties: { id: { type: string } } }
@@ -183,6 +190,9 @@ components:
     Orphan: { type: object, properties: { note: { type: string } } }
     Forced: { type: object, properties: { leaf: { $ref: '#/components/schemas/Leaf' } } }
     Leaf: { type: object, properties: { size: { type: integer } } }
+    TraceMode: { type: string, enum: [full, brief] }
+    Conflict: { type: object, properties: { reason: { type: string } } }
+    LegacyConflict: { type: object, properties: { reason: { type: string } } }
 `;
 
 /** The config of `reachSpecYaml`, unwrapping `data` and forcing `Forced`. */
@@ -200,6 +210,8 @@ resources:
       orphan: Orphan
       forced: { openapi_uri: Forced, force_generation: true }
       leaf: Leaf
+      trace_mode: TraceMode
+      conflict: { openapi_uri: Conflict, deduplicate: ['#/components/schemas/LegacyConflict'] }
     methods:
       retrieve: get /things/{id}
 `;
@@ -315,6 +327,14 @@ describe('ModelWireUseService', () => {
       true,
       true,
     ]);
+  });
+
+  it('D113 fix round 3: a path-item parameter and a deduplicated copy an operation names reach their models', async () => {
+    const { model } = await buildInlineSdkModel(reachSpecYaml, reachConfigYaml);
+    const reached = (name: string): boolean | undefined =>
+      model.models.find((candidate) => candidate.name === name)?.isMethodReached;
+
+    expect(['TraceMode', 'Conflict'].map(reached)).toEqual([true, true]);
   });
 
   it('D113 fix round 2: an unwrapped envelope and an error-only model are reached; a forced model reaches its references', async () => {

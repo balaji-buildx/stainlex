@@ -101,8 +101,8 @@ adopted the rule for Go, with a phase 3 re-check against more Go pins.
   - it is the event of a `text/event-stream` response no `streaming` block configures, which keeps H's `BuildEvent`
     (build.go:83, 165@8dd4897);
   - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias);
-  - a bound operation names it anywhere in the spec, an error response or an envelope `unwrap_response_fields` removes
-    included (fix round 2 ruling, conservative: no pin shows either case, so Go writes such a model as before D113;
+  - a bound operation names it anywhere in the spec (its path item's parameters, an error response, an envelope
+    `unwrap_response_fields` removes, or a schema the model's `deduplicate` lists as its copy, fix round 3) (fix round 2 ruling, conservative: no pin shows either case, so Go writes such a model as before D113;
     UNCONFIRMED, for the phase 3 re-check).
 - **Forced closure (fix round 2).** `isForcedReached` is the same closure from each `force_generation: true` model, so
   a model only a forced model names is written with it, as before D113.

@@ -1,12 +1,11 @@
-import type { ISpecDocument } from '@stainlex/openapi';
-
-import { listOperationReferences } from '../constants/operation-reach.constant.js';
+import { listOperationModelNames } from '../constants/operation-reach.constant.js';
 import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /**
@@ -116,35 +115,38 @@ export class ModelWireUseService {
   }
 
   /**
-   * Records which models the bound operations name in the spec (`listOperationReferences`), each
-   * method's error responses and a response envelope `unwrap_response_fields` removes included,
+   * Records which models the bound operations name in the spec (`listOperationModelNames`): each
+   * method's path-item parameters, error responses, a response envelope `unwrap_response_fields`
+   * removes, and a schema a model's `deduplicate` lists as its copy included,
    * which the SDK model's types do not carry: a model reached only that way is method-reached, so Go
    * keeps writing it as before D113 (fix round 2 ruling: D113 removes only what the pin shows).
    *
    * @param tree - every built method.
    * @param models - the declared model definitions.
-   * @param spec - the spec the operations are bound in.
+   * @param context - the schema context: the spec the operations are bound in, and the model-name
+   *   lookups by reference and by copied schema's pointer.
    * @returns the definitions, in the same order, each `isMethodReached` when an operation names it;
    *   `recordWireUse` keeps that and adds what the types reach.
    */
   recordSpecReach(
     tree: IResourceTree,
     models: readonly IModelDefinition[],
-    spec: ISpecDocument,
+    context: ISchemaContext,
   ): IModelDefinition[] {
     const methods = [
       ...tree.clientMethods,
       ...this.flattenResources(tree.resources).flatMap(({ methods: own }) => own),
     ];
-    const references = listOperationReferences(
-      spec,
+    const reach = listOperationModelNames(
+      context,
       methods.map(({ specPointer }) => specPointer),
     );
     return models.map((model) => ({
       ...model,
       isMethodReached:
         model.isMethodReached ||
-        (model.specPointer !== null && references.has(`#${model.specPointer}`)),
+        reach.names.has(model.name) ||
+        (model.specPointer !== null && reach.references.has(`#${model.specPointer}`)),
     }));
   }
 
