@@ -1,3 +1,5 @@
+import { observedCiCheckoutActionReference } from '@stainlex/writer-kit';
+
 import type { ICiPackageManagerSteps } from '../interfaces/i-ci-package-manager-steps.js';
 
 /**
@@ -10,7 +12,7 @@ const ryeVersion = '0.44.0';
  * The pinned checkout action every job starts with (`L .github/workflows/ci.yml:24@a345491`).
  */
 const checkoutStepLines: readonly string[] = [
-  '      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2',
+  `      - uses: ${observedCiCheckoutActionReference}`,
   '',
 ];
 

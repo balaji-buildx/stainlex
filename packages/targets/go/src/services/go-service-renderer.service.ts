@@ -351,11 +351,15 @@ export class GoServiceRenderer {
   /**
    * How a method reads its result: a decoded response (L:card.go:64-73@008aeaf), or only an error
    * with an `Accept` header of any type (H:image.go:58-80@8dd4897; L:authrulev2.go:106-116@008aeaf).
-   * The result type is the surface's: `ResponseTypeService` on v2, `V1TypeService` on v1.
+   * The result type is the surface's: `ResponseTypeService` on v2, `V1TypeService` on v1. The
+   * generated tests read it too, to assign a result only where the method returns one (task 466).
    *
+   * @param method - a written method.
+   * @param context - the SDK, whose surface decides the result type.
+   * @returns how the method reads its result; `noResponseResult` when it returns only an error.
    * @throws UnwritableSdkModelException when the surface cannot write the response (a missed shape).
    */
-  private toMethodResult(method: IMethodModel, context: IGoSdkContext): IGoMethodResult {
+  toMethodResult(method: IMethodModel, context: IGoSdkContext): IGoMethodResult {
     if (method.pagination !== null) {
       return toPagedResult(
         this.parts.paginationSchemeService.toPagedTypes(method, context).pageType,

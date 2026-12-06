@@ -15,9 +15,14 @@
       "^bin/(check-release-environment|publish-[a-z]+)$",
       "^[.]release-please-manifest[.]json$",
       "^release-please-config[.]json$",
-      "^CHANGELOG[.]md$"
+      "^CHANGELOG[.]md$",
+      "^[.]github/workflows/ci[.]yml$"
     ],
     "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "616bc5445ca8b9849e0eb402e753a6cc1c75ddb32fe47b48843c7f56c3d136b9"
+      },
       {
         "path": ".release-please-manifest.json",
         "sha256": "97db1a4e5c6db4cce3e94712e7c6211795c110db59806ed03b6fad8acbbee1d2"

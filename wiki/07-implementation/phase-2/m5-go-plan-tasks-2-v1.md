@@ -168,6 +168,21 @@ and 1.27.3 × v1 and v2) to task 327's script; their green run is task 468. Test
 `go test ./...` of `client-core` on both surfaces against Prism through `TEST_API_BASE_URL`, 0 failures. Hosted guard
 passes on the output. Commit: `feat(target-go): generated tests, scripts and CI file`.
 
+*Status, 2026-12-06:* done. The writer writes `go.mod` and the package files through `GoPackageFilesService` (no
+`go.sum`); the scripts follow O's (`lint` also compiles the tests, `O scripts/lint:10-11@f279718`), `mock` is Steady
+`@stdy/cli@0.22.1` with the shell writer-kit now shares with Python; `ci.yml` has H's and O's `lint` and `test` jobs
+([part 21](../../03-stainless-reference/go-output-observed-v1-21.md)), its triggers stainlex's own (UNCONFIRMED). Endpoint tests fill only untagged scalar fields: any other value is left out or skips the
+test (`Test/ValueOmitted`). `client_test.go` and `usage_test.go` call the `readme.example_requests.default` and
+`headline` examples, as K, O and H do; without the slot no file is written, with the new Note `Test/NotWritten` (name to
+confirm). The e2e `test/e2e/m5-go-generated-tests.e2e.spec.ts` (CI shard `python-go`) runs `go test ./...` on
+`client-core-static`, the conformance reduction of `client-core` (the writer refuses `client-core` whole), with the two
+README slots added, against Prism on both surfaces: 13 root-package tests pass by name, none skips or fails.
+
+*Fix round 1, 2026-12-06:* `client_test.go` writes a path param an example gives as a number as its text, and leaves
+the file out with a located `Test/NotWritten` when it has none; `ci.yml` is rebuilt from the pinned files (part 21);
+the dropped streaming client tests raise `Test/NotWritten`; [F23](../../02-spec/f23-go-status.md) and
+[F35](../../02-spec/f35-tests-and-mock-server-status.md) record the new files and divergences.
+
 ### Task 467: README and `api.md` (M)
 *Depends on:* 423, 463.
 The Go profile implements task 423's members: the H/K/O section list with the v2-only union sections; `api.md` in the

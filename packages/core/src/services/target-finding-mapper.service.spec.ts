@@ -56,6 +56,34 @@ describe('TargetFindingMapperService', () => {
     ]);
   });
 
+  it('locates a writer finding with no spec node at its config key, else at targets.<target> (task 466)', async () => {
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [],
+      warnings: [
+        {
+          code: 'Test/ValueOmitted',
+          specPointer: null,
+          configKeyPath: 'readme.example_requests',
+          description: 'at the key',
+        },
+        {
+          code: 'Test/ValueOmitted',
+          specPointer: null,
+          configKeyPath: 'readme.no_such_key',
+          description: 'at a key the config lacks',
+        },
+        { code: 'Test/ValueOmitted', specPointer: null, description: 'with no key' },
+      ],
+    });
+
+    const { diagnostics } = await core.lint(createAcmeBuildRequest());
+    const lines = diagnostics
+      .filter(({ target }) => target === 'typescript')
+      .map(({ location }) => location.config?.line);
+
+    expect(lines).toEqual([14, 17, 17]);
+  });
+
   it('beside a refused shape, raises a writer finding that carries a Note or Error severity and drops a plain Warning', async () => {
     vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
       shapes: [

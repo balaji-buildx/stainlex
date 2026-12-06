@@ -1,5 +1,8 @@
 import { pythonBaselineTests, typescriptBaselineTests } from '@stainlex/surface';
-import { observedSetupNodeActionReference } from '@stainlex/writer-kit';
+import {
+  observedSetupGoActionReference,
+  observedSetupNodeActionReference,
+} from '@stainlex/writer-kit';
 
 import type { IBreakingChangeTarget } from '../interfaces/i-breaking-change-target.js';
 
@@ -43,7 +46,7 @@ export const pythonBreakingChangeTarget: IBreakingChangeTarget = {
  * the Go layout's `directories` is `.`, which would restore every file.
  */
 export const goBreakingChangeTarget: IBreakingChangeTarget = {
-  setupSteps: `      - uses: actions/setup-go@v5
+  setupSteps: `      - uses: ${observedSetupGoActionReference}
         with:
           go-version-file: ./go.mod
 `,

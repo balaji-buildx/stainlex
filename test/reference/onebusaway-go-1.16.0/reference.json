@@ -13,9 +13,14 @@
       "^go[.]sum$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/ci[.]yml$"
     ],
     "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "43b4b4963e06234807ed29cb80a65b7c897d6b325bcc6f6f0840c21681c6f5d7"
+      },
       {
         "path": ".stats.yml",
         "sha256": "9a68e9692aa52138b0d1dfd57041b92c6aa627369e2ce7f0dca39745b835d9c8"
