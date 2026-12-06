@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -382,6 +383,83 @@ describe('stainlex CLI acceptance', () => {
       ).toEqual([]);
       expect(existsSync(join(directory, 'out/typescript/package.json'))).toBe(true);
       expect(existsSync(join(directory, 'out/kotlin'))).toBe(false);
+    },
+  );
+
+  // Two full builds, one of them also writing Python (pyright), so the same 90 s as above, twice.
+  it(
+    'build --target typescript writes the same TypeScript bytes as a build of every target, the nested name Python reserves included (D110)',
+    { timeout: 180_000 },
+    async () => {
+      /** Copies the fixture with python enabled and mapped, and an `Account.none` inline object. */
+      const prepareTwoMappedTargets = (): string => {
+        const directory = prepareFixture((text) =>
+          replaceOnce(
+            text,
+            'typescript: { package_name: acme }',
+            'typescript: { package_name: acme }\n  python: { package_name: acme }',
+          ),
+        );
+        editFile(directory, '.stainless/workspace.json', (text) =>
+          replaceOnce(
+            text,
+            '"typescript":{"output_path":"../out/typescript"}',
+            '"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}',
+          ),
+        );
+        // Python reserves the type name `None` (D46), so with python generated the nested type is
+        // `None2` in every target; a model narrowed to the selection would name it `None`.
+        editFile(directory, 'openapi.yml', (text) =>
+          replaceOnce(
+            text,
+            '        nickname:\n          type: string\n          nullable: true\n',
+            '        nickname:\n          type: string\n          nullable: true\n        none:\n          type: object\n          properties:\n            flag:\n              type: boolean\n',
+          ),
+        );
+        return directory;
+      };
+      /** Every file of a written tree, by its POSIX path, with its bytes. */
+      const readTree = (root: string): Map<string, string> =>
+        new Map(
+          readdirSync(root, { recursive: true, withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .map((entry) => join(entry.parentPath, entry.name))
+            .sort()
+            .map((path) => [
+              path.slice(root.length + 1).replaceAll('\\', '/'),
+              readFileSync(path, 'latin1'),
+            ]),
+        );
+      const everyTarget = prepareTwoMappedTargets();
+      const selected = prepareTwoMappedTargets();
+
+      const fullRun = await runCli(everyTarget, ['build', '--skip-tests', '--format', 'json']);
+      const selectedRun = await runCli(selected, [
+        'build',
+        '--skip-tests',
+        '--target',
+        'typescript',
+        '--format',
+        'json',
+      ]);
+
+      // Python's own checks do not matter here: its writer took part in the model either way.
+      expect(JSON.parse(fullRun.stdout)).toMatchObject({
+        error: null,
+        writtenTargets: expect.arrayContaining([
+          expect.objectContaining({ target: 'typescript' }),
+        ]) as unknown,
+      });
+      expect(JSON.parse(selectedRun.stdout)).toMatchObject({
+        error: null,
+        writtenTargets: [{ target: 'typescript' }],
+        failedTargets: [],
+      });
+      expect(existsSync(join(selected, 'out/python'))).toBe(false);
+      const fullTree = readTree(join(everyTarget, 'out/typescript'));
+      expect(fullTree.size).toBeGreaterThan(0);
+      expect([...fullTree.values()].some((content) => content.includes('None2'))).toBe(true);
+      expect(readTree(join(selected, 'out/typescript'))).toEqual(fullTree);
     },
   );
 });

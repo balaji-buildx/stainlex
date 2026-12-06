@@ -304,6 +304,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `hostedReferenceCode`, `scannedWorkflowDirectory`, `hostedReferenceFix`, `redactedPathSegment` (`<hosted name>`) | constants | 625 | none | Scan settings; the placeholder for a hosted name in a printed path (follow-up `3908c972`) |
 | `GitCloneService.listAddedLines`, `IAddedLine`, private `readWhole`, `readAddedLines`, `hunkNewStartPattern`, `plainDiffOptions` | method, interface, private | 625 | none | The lines a commit adds, with their line numbers |
 | private `namesHostedIdentifier`, `redactPath` | methods | 625 | none | Redact hosted names in a printed path (follow-up `3908c972`) |
+| `build --target <target>`, `IBuildCommandOptions.target`, `IBuildRequest.selectedTargets`, `BuildSourceService.selectTargets`, private `describeUnbuildableTarget`, `IAdoptionRegenerationFixture.selectedTargets` (test) | CLI flag, fields, methods | D110 | `--only`, `targetSelection` | Build, and with `--integrate` integrate, only the named targets |
 
 ## Diagnostic and error codes
 
@@ -360,5 +361,6 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `toOptionsMergeLine` | constant | 463 | none | the Go method line merging the service's options, a method's `default_request_options` and the call's |
 | `--build-variant`, `IConformanceRequest.buildVariant`, `selectBuildVariants`, `ConformanceCommandService` | CLI flag, field, method, service | 463 | none | run one driver build variant, such as Go's `v2`; the `conformance` command moved out of `CommandRegistrationService` |
 | `conformanceBuildVariantUnknown` (exit 2), `ConformanceBuildVariantUnknownException` | exception code, class | 463 | none | `--build-variant` names a variant the driver lacks |
+| `targetSelectionInvalid` (exit 2), `TargetSelectionInvalidException` | exception code, class | D110 | `targetNotSelectable` | `--target` names a target the config does not list, skips, or stainlex has no writer for |
 | `listClientBehaviourRefusals`, `prependResourceHeaders`, `clientCoreRefusedKeys` (test) | constants | 463 | none | the client behaviours Go refuses (D105); a resource's default headers prepended per method; the client-core keys the specs expect refused |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |

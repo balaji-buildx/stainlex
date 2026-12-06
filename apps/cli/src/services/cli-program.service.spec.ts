@@ -214,6 +214,37 @@ async function runCli(
   return { exitCode, reporter, requests };
 }
 
+describe('CliProgramService build --target (D110)', () => {
+  it.each([
+    [
+      'build --integrate --target python',
+      ['build', '--integrate', '--target', 'python'],
+      ['python'],
+    ],
+    [
+      'repeated --target, in order',
+      ['build', '--target', 'python', '--integrate', '--target', 'typescript'],
+      ['python', 'typescript'],
+    ],
+    ['plain build --target go', ['build', '--target', 'go'], ['go']],
+    [
+      'a comma is part of the name, not a separator',
+      ['build', '--target', 'go,python'],
+      ['go,python'],
+    ],
+    ['no --target', ['build', '--integrate'], undefined],
+  ])(
+    'passes the --target selection to the pipeline: %s',
+    async (_name, args: string[], expectedSelectedTargets?: string[]) => {
+      const { exitCode, requests } = await runCli(args);
+
+      expect(exitCode).toBe(ExitCode.success);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.selectedTargets).toEqual(expectedSelectedTargets);
+    },
+  );
+});
+
 describe('CliProgramService', () => {
   /** The services the signal cases create, killed after each case even when an assertion failed. */
   const signalledServices: ChildProcessService[] = [];

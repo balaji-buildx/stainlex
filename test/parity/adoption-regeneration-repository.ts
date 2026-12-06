@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
-import { isMap, parseDocument } from 'yaml';
+import { parseDocument } from 'yaml';
 
 import {
   apiUrlVariable,
@@ -106,13 +106,11 @@ export class AdoptionRegenerationRepository {
    * @param root - the fixture's scratch directory.
    * @param fixture - the fixture.
    * @param api - the scripted GitHub API, the forge.
-   * @param baseline - what G0 is, which decides the config adopt is given.
    */
   private constructor(
     private readonly root: string,
     private readonly fixture: IAdoptionRegenerationFixture,
     private readonly api: IScriptedGithubApi,
-    private readonly baseline: AdoptionBaseline,
   ) {
     [this.owner = '', this.repo = ''] = fixture.productionRepo.split('/');
     this.workingPath = join(root, this.owner, this.repo);
@@ -141,31 +139,27 @@ export class AdoptionRegenerationRepository {
     const pinnedTree = join(repositoryRoot, fixture.pinnedTree);
     let g0Tree = pinnedTree;
     if (baseline === AdoptionBaseline.constructed) {
-      g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture.target);
+      g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture);
       writeReleasedVersion(
         join(g0Tree, fixture.implicitVersionFile),
         readManifestVersion(pinnedTree),
       );
     }
-    const repository = new AdoptionRegenerationRepository(root, fixture, api, baseline);
+    const repository = new AdoptionRegenerationRepository(root, fixture, api);
     repository.writeBranches(g0Tree);
     api.trackBranchTips((branch) => repository.readMirrorTip(branch) ?? '0'.repeat(40));
     return repository;
   }
 
   /**
-   * Runs `stainlex adopt <clone> --push` for real with the pinned spec and config: the pinned config's
-   * own bytes when G0 is the pinned tree, else the config G0 was built from (its `skippedTargets`
-   * marked skipped).
+   * Runs `stainlex adopt <clone> --push` for real with the pinned spec and the pinned config's own
+   * bytes, whichever G0 is: adopt builds every enabled target in scratch and takes as T1 the one
+   * whose `production_repo` is this repository.
    *
    * @returns the run.
    */
   adopt(): Promise<IAdoptionCliRun> {
-    let configPath = join(repositoryRoot, this.fixture.configPath);
-    if (this.baseline === AdoptionBaseline.constructed) {
-      configPath = join(this.root, 'stainless.yml');
-      writeFileSync(configPath, readPinnedInputs(this.fixture).configText);
-    }
+    const configPath = join(repositoryRoot, this.fixture.configPath);
     return this.runCli(join(this.root, 'start'), [
       'adopt',
       this.workingPath,
@@ -258,7 +252,9 @@ export class AdoptionRegenerationRepository {
    * `build` mode (586-F): the same integrate chain the CLI runs, with the GitHub review host at the
    * target's repository, so a conflict review is a pull request on the scripted API. The CLI's own
    * `build --integrate` reviews on `LocalGitHost` (branches only, no forge request). The SDK's tests
-   * are skipped, as `--skip-tests` does; the type-check vet still runs.
+   * are skipped, as `--skip-tests` does; the type-check vet still runs. The fixture's
+   * `selectedTargets` are passed as `--target` is (D110), so a config whose other targets this
+   * workspace does not map integrates this repository's target alone.
    *
    * @param inputs - the spec and config the build reads.
    * @returns the build's diagnostics and its failure, if any.
@@ -287,7 +283,12 @@ export class AdoptionRegenerationRepository {
       random: { nextFloat: () => 0.5 },
     });
     const testsSkipped: Pick<IStainlexCore, 'build'> = {
-      build: (request) => core.build({ ...request, isTestStepSkipped: true }),
+      build: (request) =>
+        core.build({
+          ...request,
+          isTestStepSkipped: true,
+          selectedTargets: this.fixture.selectedTargets,
+        }),
     };
     const outcome = await new BuildModeService(
       testsSkipped,
@@ -580,8 +581,8 @@ ${reporter.stderr}`,
 }
 
 /**
- * Reads a fixture's pinned spec and config, the config with the fixture's `skippedTargets` marked
- * skipped: what G0, the rebuild and every regeneration are built from.
+ * Reads a fixture's pinned spec and config, both their own bytes: what G0, adopt, the rebuild and
+ * every regeneration are built from.
  *
  * @param fixture - the fixture.
  * @returns their texts.
@@ -589,38 +590,8 @@ ${reporter.stderr}`,
 export function readPinnedInputs(fixture: IAdoptionRegenerationFixture): IAdoptionInputs {
   return {
     specText: readFileSync(join(repositoryRoot, fixture.specPath), 'utf8'),
-    configText: skipTargets(
-      readFileSync(join(repositoryRoot, fixture.configPath), 'utf8'),
-      fixture.skippedTargets,
-    ),
+    configText: readFileSync(join(repositoryRoot, fixture.configPath), 'utf8'),
   };
-}
-
-/**
- * Marks targets `skip: true` in a config, so a build writes none of them. Each `skip: true` line is
- * inserted as the target block's first key, at its keys' indentation; every other byte of the config
- * is kept as it was.
- *
- * @param configText - the config.
- * @param targets - the targets to skip.
- * @returns the config with each one skipped; the config itself when there are none.
- * @throws Error when a target is not a block map in the config's `targets`.
- */
-function skipTargets(configText: string, targets: readonly string[]): string {
-  const config = parseDocument(configText);
-  const offsets = targets.map((target) => {
-    const block = config.getIn(['targets', target], true);
-    if (!isMap(block) || block.flow === true || block.range === undefined || block.range === null) {
-      throw new Error(`targets.${target} is no block map in the config`);
-    }
-    return block.range[0];
-  });
-  let text = configText;
-  for (const offset of [...offsets].sort((left, right) => right - left)) {
-    const indentation = ' '.repeat(offset - text.lastIndexOf('\n', offset - 1) - 1);
-    text = `${text.slice(0, offset)}skip: true\n${indentation}${text.slice(offset)}`;
-  }
-  return text;
 }
 
 /**
@@ -645,15 +616,16 @@ function readManifestVersion(tree: string): string {
  *
  * @param directory - where the export and the build go.
  * @param inputs - the pinned spec and config.
- * @param target - the target to write.
+ * @param fixture - the target to write, and the `--target` selection the build takes (D110).
  * @returns the built tree.
  * @throws Error when the build wrote no tree for the target.
  */
 async function buildBaseline(
   directory: string,
   inputs: IAdoptionInputs,
-  target: string,
+  fixture: Pick<IAdoptionRegenerationFixture, 'target' | 'selectedTargets'>,
 ): Promise<string> {
+  const { target } = fixture;
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'openapi.yml'), inputs.specText);
   writeFileSync(join(directory, 'stainless.yml'), inputs.configText);
@@ -673,6 +645,7 @@ async function buildBaseline(
     isPushing: false,
     isResuming: false,
     scratchOutputRoot: outputRoot,
+    selectedTargets: fixture.selectedTargets,
   });
   if (!outcome.writtenTargets.some((written) => written.target === target)) {
     throw new Error(`the baseline build wrote no ${target} SDK`);
