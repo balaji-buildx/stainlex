@@ -120,6 +120,7 @@ describe.skipIf(missingCacheReason !== null)(
         expect(publication.name).toBe('@onkernel/hypeman');
         expect(publication.releasedVersion).toBe(release.version);
         expect(publication.served).toEqual([release.version]);
+        expect(publication.changedFiles.length, specChangePath).toBeGreaterThan(0);
       });
     });
 
@@ -143,6 +144,7 @@ describe.skipIf(missingCacheReason !== null)(
           `lumaai-${release.version}.tar.gz`,
           `lumaai-${release.version}-py3-none-any.whl`,
         ]);
+        expect(publication.changedFiles.length, specChangePath).toBeGreaterThan(0);
       });
     });
 
@@ -160,6 +162,7 @@ describe.skipIf(missingCacheReason !== null)(
         expect(publication.exitCode, publication.output).toBe(0);
         expect(publication.name).toBe(goModule);
         expect(publication.served).toEqual([`${goModule}@${goTag}`]);
+        expect(publication.changedFiles.length, specChangePath).toBeGreaterThan(0);
       });
     });
 

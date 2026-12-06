@@ -50,6 +50,8 @@ export interface IM7Publication {
   readonly served: readonly string[];
   /** How many requests the fake received. */
   readonly requestCount: number;
+  /** The released tree's committed files that name the spec change's new path. */
+  readonly changedFiles: readonly string[];
 }
 
 /** The packument's versions, as the fake npm registry serves them. */

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,6 +21,7 @@ import type {
   IM7ServedPackument,
 } from './interfaces/i-m7-releases-flow.js';
 import { git } from './m6-f38-release-support.js';
+import { specChangePath } from './m7-releases-flow-support.js';
 import { runPublishScriptAgainstFake } from './m6-f39-publishing-support.js';
 
 const toolchain = new ToolchainService(new EnvService());
@@ -35,6 +37,21 @@ const hypemanGoInputs = {
   configPath: 'test/fixtures/config/real/kernel-hypeman-ebac6953/stainless.yml',
   specPath: 'test/reference/.cache/hypeman-ebac6953-openapi.yml',
 };
+
+/**
+ * Lists the committed files of a released repository that name the spec change's new path: proof
+ * the change, not only the version, reached what is published.
+ *
+ * @param repositoryDirectory - the released repository, at its release commit.
+ * @returns the paths, none when the change is not in the tree.
+ */
+function listSpecChangeFiles(repositoryDirectory: string): string[] {
+  const child = spawnSync('git', ['grep', '-l', '--fixed-strings', specChangePath, 'HEAD', '--'], {
+    cwd: repositoryDirectory,
+    encoding: 'utf8',
+  });
+  return child.stdout.split('\n').filter((line) => line !== '');
+}
 
 /** Writes a file and returns its path with forward slashes, as bash reads it on every platform. */
 function writeScript(path: string, lines: readonly string[]): string {
@@ -75,6 +92,7 @@ export async function publishToNpmFake(releasedTree: string): Promise<IM7Publica
       output: run.output,
       served,
       requestCount: registry.requests.length,
+      changedFiles: listSpecChangeFiles(releasedTree),
     };
   } finally {
     await registry.stop();
@@ -146,6 +164,7 @@ export async function publishToPypiFake(
         (match) => match.groups?.file ?? '',
       ),
       requestCount: index.requests.length,
+      changedFiles: listSpecChangeFiles(releasedTree),
     };
   } finally {
     await index.stop();
@@ -243,6 +262,7 @@ export async function publishToGoProxyFake(
       output: download.output,
       served: [`${resolved.Path}@${resolved.Version}`],
       requestCount: proxy.requests.length,
+      changedFiles: listSpecChangeFiles(sdkDirectory),
     };
   } finally {
     await proxy.stop();
