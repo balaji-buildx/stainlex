@@ -112,9 +112,16 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
   794-922@008aeaf) or has none (K message.go:1388, 1454@4b86a0d). The SDK model carries no items' description, so
   stainlex writes the enum undocumented, which differs from L's documented items. A query list is sent in the query
   settings' array format (L event.go:786-792@008aeaf). Still refused: a list of nullable enums (no pin), and a field
-  whose list item takes the name of another inline enum of its struct (`kind` beside `kinds`). Two known gaps:
-  stainlex's shared singular rule gives `statuses` → `statuse`, while L writes `IncludeStatus` (L authrulev2.go:6888,
-  6287@008aeaf); and on v2, such a list stays `[]string` (part 6).
+  whose list item takes the name of another inline enum of its struct (`kind` beside `kinds`). On v2, such a list
+  stays `[]string` (part 6).
+  *Fix round 1, 2026-12-06 (457-E):* a model used on both sides with a request-only (`writeOnly`) inline enum, or list
+  of them, is refused (`property <name>: an inline enum only its params form declares`, owner F23). Its `<Model>Param`
+  named an enum only the response struct declares, and the response struct leaves the property out, so `go vet`
+  failed (`undefined`). No v1 pin shows a request-only property on a model of both sides: every `<Model>Param` of L,
+  K and O was compared with its response struct, and none has a field the response lacks.
+  *Open item (owner F7, sdk-model):* the shared singular rule gives `statuses` → `statuse`, while L writes
+  `RuleFeaturePaymentVelocityFeatureFiltersIncludeStatus` (L authrulev2.go:6888@008aeaf). The rule is shared with
+  TypeScript and Python, so it is not changed here.
 - **An enum or union as a whole method response.**
 
 ## Related

@@ -7,7 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -446,6 +446,39 @@ describe('the v1 types and params (M5b task 454)', () => {
       'the name ScheduleDay in the root package, declared by model Schedule and model Schedule',
     ]);
   });
+
+  it.each([
+    ['an inline enum', 'mode: { type: string, writeOnly: true, enum: [a, b] }'],
+    [
+      'a list of inline enums',
+      'modes: { type: array, writeOnly: true, items: { type: string, enum: [a, b] } }',
+    ],
+  ])(
+    'refuses %s only the params form of a model used on both sides declares, which vet rejected as undefined (457-E fix round 1)',
+    async (_shape, propertyLine) => {
+      const spec = enumListsSpec
+        .replace(
+          "                schedule: { $ref: '#/components/schemas/Schedule' }\n",
+          "                schedule: { $ref: '#/components/schemas/Schedule' }\n                sub: { $ref: '#/components/schemas/Subscription' }\n",
+        )
+        .replace(
+          '        id: { type: string }\n    Schedule:',
+          `        id: { type: string }\n        ${propertyLine}\n    Schedule:`,
+        );
+      const model = await buildInlineModel(root, spec, enumListsConfig);
+      const wireName = propertyLine.slice(0, propertyLine.indexOf(':'));
+
+      expect(goWriter.inspect(model).shapes).toEqual([
+        {
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: '/components/schemas/Subscription',
+          configKeyPath: null,
+          owner: 'F23 (M5)',
+          description: `model Subscription: property ${wireName}: an inline enum only its params form declares`,
+        },
+      ]);
+    },
+  );
 
   it('refuses each v1 type shape no pin shows, naming it', async () => {
     const refusedSpec = shapesSpec
