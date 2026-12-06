@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
-import { parseDocument } from 'yaml';
+import { isMap, parseDocument } from 'yaml';
 
 import {
   apiUrlVariable,
@@ -106,18 +106,18 @@ export class AdoptionRegenerationRepository {
    * @param root - the fixture's scratch directory.
    * @param fixture - the fixture.
    * @param api - the scripted GitHub API, the forge.
-   * @param overlayAnchors - the anchor texts the overlay's generated-line edits find.
+   * @param baseline - what G0 is, which decides the config adopt is given.
    */
   private constructor(
     private readonly root: string,
     private readonly fixture: IAdoptionRegenerationFixture,
     private readonly api: IScriptedGithubApi,
-    overlayAnchors: Pick<ICustomCodeSource, 'anchorDescription' | 'anchorOperationPath'>,
+    private readonly baseline: AdoptionBaseline,
   ) {
     [this.owner = '', this.repo = ''] = fixture.productionRepo.split('/');
     this.workingPath = join(root, this.owner, this.repo);
     this.mirrorPath = join(root, 'remotes', this.owner, `${this.repo}.git`);
-    this.overlayAnchors = overlayAnchors;
+    this.overlayAnchors = readOverlayAnchors(readPinnedInputs(fixture));
   }
 
   /**
@@ -142,25 +142,30 @@ export class AdoptionRegenerationRepository {
     let g0Tree = pinnedTree;
     if (baseline === AdoptionBaseline.constructed) {
       g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture.target);
-      writeReleasedVersion(g0Tree, readManifestVersion(pinnedTree));
+      writeReleasedVersion(
+        join(g0Tree, fixture.implicitVersionFile),
+        readManifestVersion(pinnedTree),
+      );
     }
-    const repository = new AdoptionRegenerationRepository(
-      root,
-      fixture,
-      api,
-      readOverlayAnchors(inputs),
-    );
+    const repository = new AdoptionRegenerationRepository(root, fixture, api, baseline);
     repository.writeBranches(g0Tree);
     api.trackBranchTips((branch) => repository.readMirrorTip(branch) ?? '0'.repeat(40));
     return repository;
   }
 
   /**
-   * Runs `stainlex adopt <clone> --push` for real with the pinned spec and config.
+   * Runs `stainlex adopt <clone> --push` for real with the pinned spec and config: the pinned config's
+   * own bytes when G0 is the pinned tree, else the config G0 was built from (its `skippedTargets`
+   * marked skipped).
    *
    * @returns the run.
    */
   adopt(): Promise<IAdoptionCliRun> {
+    let configPath = join(repositoryRoot, this.fixture.configPath);
+    if (this.baseline === AdoptionBaseline.constructed) {
+      configPath = join(this.root, 'stainless.yml');
+      writeFileSync(configPath, readPinnedInputs(this.fixture).configText);
+    }
     return this.runCli(join(this.root, 'start'), [
       'adopt',
       this.workingPath,
@@ -169,7 +174,7 @@ export class AdoptionRegenerationRepository {
       '--spec',
       join(repositoryRoot, this.fixture.specPath),
       '--config',
-      join(repositoryRoot, this.fixture.configPath),
+      configPath,
       '--bot-identity',
       botIdentity,
       '--push',
@@ -575,7 +580,8 @@ ${reporter.stderr}`,
 }
 
 /**
- * Reads a fixture's pinned spec and config.
+ * Reads a fixture's pinned spec and config, the config with the fixture's `skippedTargets` marked
+ * skipped: what G0, the rebuild and every regeneration are built from.
  *
  * @param fixture - the fixture.
  * @returns their texts.
@@ -583,8 +589,38 @@ ${reporter.stderr}`,
 export function readPinnedInputs(fixture: IAdoptionRegenerationFixture): IAdoptionInputs {
   return {
     specText: readFileSync(join(repositoryRoot, fixture.specPath), 'utf8'),
-    configText: readFileSync(join(repositoryRoot, fixture.configPath), 'utf8'),
+    configText: skipTargets(
+      readFileSync(join(repositoryRoot, fixture.configPath), 'utf8'),
+      fixture.skippedTargets,
+    ),
   };
+}
+
+/**
+ * Marks targets `skip: true` in a config, so a build writes none of them. Each `skip: true` line is
+ * inserted as the target block's first key, at its keys' indentation; every other byte of the config
+ * is kept as it was.
+ *
+ * @param configText - the config.
+ * @param targets - the targets to skip.
+ * @returns the config with each one skipped; the config itself when there are none.
+ * @throws Error when a target is not a block map in the config's `targets`.
+ */
+function skipTargets(configText: string, targets: readonly string[]): string {
+  const config = parseDocument(configText);
+  const offsets = targets.map((target) => {
+    const block = config.getIn(['targets', target], true);
+    if (!isMap(block) || block.flow === true || block.range === undefined || block.range === null) {
+      throw new Error(`targets.${target} is no block map in the config`);
+    }
+    return block.range[0];
+  });
+  let text = configText;
+  for (const offset of [...offsets].sort((left, right) => right - left)) {
+    const indentation = ' '.repeat(offset - text.lastIndexOf('\n', offset - 1) - 1);
+    text = `${text.slice(0, offset)}skip: true\n${indentation}${text.slice(offset)}`;
+  }
+  return text;
 }
 
 /**
@@ -645,20 +681,21 @@ async function buildBaseline(
 }
 
 /**
- * Writes the released version into G0's package manifest, where T1 writes the manifest's version
- * too. Other files that carry stainlex's first version keep it, as T1's do: their extra-files entries
- * have no version marker (`Release/ExtraFileNotUpdated`, observed on the first adoption run).
+ * Writes the released version into G0's package manifest (`package.json`, `pyproject.toml`), where
+ * T1 writes the manifest's version too: its `version` key's value, `"version": "…"` or
+ * `version = "…"`. Other files that carry stainlex's first version keep it, as T1's do: their
+ * extra-files entries have no version marker (`Release/ExtraFileNotUpdated`, observed on the first
+ * adoption run).
  *
- * @param tree - the tree.
+ * @param manifestPath - the package manifest in G0's tree.
  * @param version - the released version.
+ * @throws Error when the manifest's `version` key does not hold stainlex's first version.
  */
-function writeReleasedVersion(tree: string, version: string): void {
-  const manifestPath = join(tree, 'package.json');
-  writeFileSync(
-    manifestPath,
-    readFileSync(manifestPath, 'utf8').replace(
-      `"version": "${firstVersion}"`,
-      `"version": "${version}"`,
-    ),
-  );
+function writeReleasedVersion(manifestPath: string, version: string): void {
+  const manifest = readFileSync(manifestPath, 'utf8');
+  const versionKey = /("?version"?\s*[=:]\s*)"([^"]*)"/u;
+  if (versionKey.exec(manifest)?.[2] !== firstVersion) {
+    throw new Error(`${manifestPath} has no version key holding ${firstVersion}`);
+  }
+  writeFileSync(manifestPath, manifest.replace(versionKey, `$1"${version}"`));
 }

@@ -21,12 +21,23 @@
       "^[.]stats[.]yml$",
       "^README[.]md$",
       "^api[.]md$",
-      "^requirements-dev[.]lock$"
+      "^requirements-dev[.]lock$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".release-please-manifest.json",
+        "sha256": "1227c1cad42ae72a8a6936b3c2d8fb04df35baaf1b7f4e5842fa75538e5fdbd5"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "fd97024f3bf1635df131e96b846ac150889bb754a9a84212b89f9a2769a664ed"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "662014d70d9f26d9dde31e87cd88f7ecd891f9d904234b0af9ee57ecd1ad296c"
       },
       {
         "path": "README.md",
@@ -39,6 +50,10 @@
       {
         "path": "pyproject.toml",
         "sha256": "051d00ae48d4ca7652befa8ec27d7c745ab8e088ddbfa7befa05f0ccd8870532"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "ff004081d9e58d6eaf52ba3e8ac5bf4dbcb5c670beff320520004ae0c40bfaec"
       },
       {
         "path": "requirements-dev.lock",
