@@ -115,7 +115,7 @@ the two that TypeScript round 4b removes (below).
 - Keeping the name for Go alone needs the shared SDK model to stop renaming per target, so it waits on the
   TypeScript writer or a ruling. Owner: F23 (M5), parity fix rounds.
 - Ruled and fixed in Go 4d (2026-12-06): Go keeps the name, TypeScript keeps its rename
-  ([part 21](go-output-observed-v1-21.md), section 1).
+  ([part 23](go-output-observed-v1-23.md), section 1).
 
 **`BuildPolicy` ×4 and `PortMapping` ×4 (8 rows).**
 - The config declares `builds.models.build_policy` and `instances.models.port_mapping` (hypeman stainless.yml@ebac695).
@@ -128,4 +128,4 @@ the two that TypeScript round 4b removes (below).
   so it is UNCONFIRMED. Writing it needs the SDK model to record whether a method reaches a model: today an unreached
   model reads as `response` (`IModelDefinition.wireUse`). Owner: F23 (M5), parity fix rounds.
 - Go 4d (2026-12-06) searched every pin with a committed config and spec for a second case and found none; not
-  implemented ([part 21](go-output-observed-v1-21.md), section 2).
+  implemented ([part 23](go-output-observed-v1-23.md), section 2).

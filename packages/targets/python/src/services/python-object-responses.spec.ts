@@ -9,7 +9,7 @@ import {
   type ISdkModel,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { ModelRenameService, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { findResponseClassName } from '../constants/method-responses.constant.js';
@@ -32,6 +32,7 @@ import {
 } from './python-fixture.spec-support.js';
 import { PythonLayoutService } from './python-layout.service.js';
 import { PythonNamingService } from './python-naming.service.js';
+import { PythonNamingOverrideService } from './python-naming-override.service.js';
 
 const { modelFileService, pythonLayoutService } = createTestTypesServices();
 const resourceFileService = createTestResourceFileService();
@@ -144,20 +145,6 @@ function listStatementLines(source: string): string[] {
 }
 
 /**
- * Rewrites the acronyms of a pinned line's class names as stainlex cases them (`StopIDs` is
- * `StopIds`, `NearbyStopID` is `NearbyStopId`): an acronym naming gap of every type name, not of
- * this task (`f22-python-surface.md`, task 477).
- *
- * @param line - a pinned line.
- * @returns the line, its capitalised names' acronyms cased.
- */
-function toStainlexAcronyms(line: string): string {
-  return line.replace(/\b[A-Z][A-Za-z]*\b/g, (name) =>
-    name.replace(/([a-z])ID(?=s?(?:[A-Z]|$))/g, '$1Id'),
-  );
-}
-
-/**
  * Lists every written O method whose response is an inline object, with its resource's location.
  *
  * @param model - the O SDK model.
@@ -216,7 +203,11 @@ describe('responses that are not declared models, as O writes them (M5a task 477
   let oneBusAway: ISdkModel;
 
   beforeAll(async () => {
-    oneBusAway = await buildSurfaceModel(oneBusAwaySurface, false);
+    // The model as the writer writes it, its type names respelled as Python writes them (481-T).
+    oneBusAway = new PythonNamingOverrideService(
+      pythonNamingService,
+      new ModelRenameService(),
+    ).applyNamingOverrides(await buildSurfaceModel(oneBusAwaySurface, false));
   });
 
   /*
@@ -250,7 +241,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
     expect(methods.length).toBe(28);
     const differences = compared.flatMap(({ path, written, pinned }) => {
       const writtenGroups = groupLinesByClass(written);
-      const pinnedGroups = groupLinesByClass(pinned.map(toStainlexAcronyms));
+      const pinnedGroups = groupLinesByClass(pinned);
       return [
         ...writtenGroups
           .filter((group) => !pinnedGroups.includes(group))
@@ -261,7 +252,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
       ];
     });
     const reordered = compared.filter(
-      ({ written, pinned }) => written.join('\n') !== pinned.map(toStainlexAcronyms).join('\n'),
+      ({ written, pinned }) => written.join('\n') !== pinned.join('\n'),
     );
 
     expect(differences).toEqual([]);

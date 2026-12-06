@@ -79,6 +79,13 @@ export class PythonLanguageProfile implements ILanguageProfile {
    */
   readonly listsModelOnlyGroupsInResourceOrder = true;
 
+  /**
+   * {@inheritDoc ILanguageProfile.apiMdSharedGroupHeading} Python: O titles
+   * it `# Shared Types` and list its types in one fenced import, with no label
+   * (`O api.md:1-5@b90fe1f`, follow-up 481-S).
+   */
+  readonly apiMdSharedGroupHeading = 'Shared Types';
+
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'None';
 
@@ -194,9 +201,12 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return [];
   }
 
-  /** The `python` `type_name` renames, as the writer applies them. */
+  /**
+   * The `python` `type_name` renames and Python's respelling of type names (481-T), as the writer
+   * applies them (`PythonNamingOverrideService.applyNamingOverrides`).
+   */
   applyNamingOverrides(model: ISdkModel): ISdkModel {
-    return this.parts.pythonNamingOverrideService.applyTypeNameOverrides(model);
+    return this.parts.pythonNamingOverrideService.applyNamingOverrides(model);
   }
 
   /**

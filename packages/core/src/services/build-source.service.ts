@@ -6,6 +6,7 @@ import {
   type ISkippableTargetConfig,
   type IStainlessConfig,
   type IWorkspace,
+  nodeTargetSynonyms,
   SpecFileNotFoundException,
   toPosixPath,
 } from '@stainlex/config';
@@ -17,7 +18,9 @@ import {
 import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
 import type { ISdkModelSource } from '@stainlex/sdk-model';
 
+import { TargetSelectionInvalidException } from '../exceptions/target-selection-invalid.exception.js';
 import type { IBuildLoadedConfig } from '../interfaces/i-build-loaded.js';
+import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSourceRequest } from '../interfaces/i-build-source-request.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildSourceParts } from '../interfaces/i-build-source-parts.js';
@@ -72,6 +75,65 @@ export class BuildSourceService {
       enabledTargets: this.listEnabledTargets(config),
       modelSource: this.toModelSource(spec, configDocument, config, editions),
     };
+  }
+
+  /**
+   * Narrows a run's sources to the targets `build --target` selected (D110), checking each name
+   * against the config once it is read. The SDK model's source keeps every enabled target, so the
+   * selected targets' output is byte for byte what a build of every target writes for them.
+   *
+   * @param sources - the validated inputs, with every enabled target.
+   * @param selectedTargets - the names `--target` gave, absent for every enabled target.
+   * @returns the sources with only the selected enabled targets, in config order; the sources as
+   *   they are when nothing was selected.
+   * @throws TargetSelectionInvalidException when a name is not listed under `targets`, is listed
+   *   with `skip: true`, or has no writer, so the build would write nothing for it.
+   */
+  selectTargets(
+    sources: IBuildSources,
+    selectedTargets: IBuildRequest['selectedTargets'],
+  ): IBuildSources {
+    if (selectedTargets === undefined) {
+      return sources;
+    }
+    const buildableTargets = sources.enabledTargets.filter((target) =>
+      this.parts.shippedTargets.includes(target),
+    );
+    const unbuildableTarget = selectedTargets.find((target) => !buildableTargets.includes(target));
+    if (unbuildableTarget !== undefined) {
+      throw new TargetSelectionInvalidException(
+        unbuildableTarget,
+        this.describeUnbuildableTarget(sources, unbuildableTarget),
+        buildableTargets,
+      );
+    }
+    return {
+      ...sources,
+      enabledTargets: sources.enabledTargets.filter((target) => selectedTargets.includes(target)),
+    };
+  }
+
+  /**
+   * Says why a selected target cannot be built, for {@link selectTargets}. A synonym such as `node`
+   * is never selectable, because the loader reads `targets.node` as `targets.typescript`: the reason
+   * names the target to pass instead (no alias, D110).
+   *
+   * @param sources - the validated inputs, with every enabled target.
+   * @param target - the target named.
+   * @returns the reason, ending without a full stop.
+   */
+  private describeUnbuildableTarget(sources: IBuildSources, target: string): string {
+    const synonymTarget = nodeTargetSynonyms[target];
+    if (synonymTarget !== undefined) {
+      return `targets.${target} is built as the ${synonymTarget} target; pass --target ${synonymTarget}`;
+    }
+    if (!Object.hasOwn(sources.modelSource.config.targets ?? {}, target)) {
+      return `no targets.${target} in the config`;
+    }
+    if (!sources.enabledTargets.includes(target)) {
+      return `targets.${target} sets skip: true`;
+    }
+    return 'stainlex has no writer for it yet';
   }
 
   /**

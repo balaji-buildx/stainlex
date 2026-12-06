@@ -2,6 +2,11 @@
  * The flags of `stainlex build`, as commander parses them (F42).
  */
 export interface IBuildCommandOptions {
+  /**
+   * Every `--target <target>`, in order: the only enabled targets to build, and with `--integrate`
+   * to integrate (D110). Empty when none was given, which builds every enabled target.
+   */
+  target: string[];
   /** `--skip-tests`: skip each SDK's test step after generation; the type-check still runs. */
   skipTests: boolean;
   /**

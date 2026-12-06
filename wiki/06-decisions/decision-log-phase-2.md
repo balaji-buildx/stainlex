@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 10
+count: 16
 date: 2026-11-10
 ---
 
@@ -15,6 +15,10 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
 - **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
+- **D108** re-owns hypeman's wire-equality part of F23 acceptance 3 and F21 acceptance 4 to phase 3 (2026-12-05), and **D109** closes F22 acceptance 3 on lumaai-python with its 10 check 2 rows accepted as a measured runtime-version difference (2026-12-06).
+- **D110** adds `build --integrate --target` selection; with no `--target` every enabled target still needs a mapped clone (2026-12-06).
+- **D111** re-owns anthropic-ts's check 1 to phase 3 and leaves `nock` unseeded, and **D112** re-owns anthropic-go to
+  phase 3 (2026-12-06).
 - **D113** has Go leave out a declared model no method reaches, unless `force_generation` keeps it (2026-12-06, UNCONFIRMED).
 
 ---
@@ -27,6 +31,10 @@ Decided by the user on 2026-11-10. It lifts M3's "no new network reads" rule for
 - The fetch is an M4 task. Builds and tests still read no network: their dependencies come from seeded caches.
 - Why: without pinned Python and Go references, F22 and F23 parity can only be asserted, never measured
   ([build order](../05-roadmap/build-order.md), reference fixtures come first).
+
+**Dated note, 2026-12-06 (task py-adopt): a re-pin under D97.** lumaai-python's `reference.json` gained its
+`.release-please-manifest.json`, `release-please-config.json` and `CHANGELOG.md` at the same commit `6360134a`, through
+`pnpm reference:fetch` only. The 90 earlier SHA-256s did not move ([reference SDKs v2 §9](../03-stainless-reference/reference-sdks-v2.md)).
 
 ### D98 — Go is installed locally
 
@@ -308,6 +316,69 @@ Decided by the user on 2026-12-04.
    fixture build.
 3. M7's acceptance closes on the fixtures that build, where possible.
 
+### D108 — Hypeman: the wire-equality part goes to phase 3
+
+Decided by the user on 2026-12-05 (recorded 2026-12-06; until then only in the M7 close progress ledger).
+- Hypeman's wire-equality part of F23 acceptance 3 and F21 acceptance 4 is re-owned to **phase 3**. Its one check 3
+  difference is that the baseline's tests send no request (H6), so a wire comparison proves nothing
+  ([output parity](../04-migration/output-parity.md), round 2 note).
+- Those acceptances close on checks 1 and 2 where hypeman reaches 0.
+
+### D109 — F22 acceptance 3 closes on lumaai-python, its check 2 rows a measured runtime-version difference
+
+Decided by the user on 2026-12-06.
+- F22 acceptance 3 closes on the adopted lumaai-python `6360134a`. Checks 1 and 3 pass.
+- Check 2's 10 rows are accepted as a **measured runtime-version difference**. All of them are additive optional
+  keyword arguments: `content` on the client's `post`, `put`, `patch` and `delete` (8 rows, sync and async), and
+  `options` on the `Stream` and `AsyncStream` constructors (2 rows).
+- The pinned anthropic-sdk-python changelog dates both members after lumaai's 1.18.2 (2025-12-19): 0.76.0 (2026-01-13)
+  "add support for binary request streaming" and 0.84.0 (2026-02-25) "add request options to SSE classes".
+- The rows are not stainlex bugs: the runtime's cited edition, OneBusAway python-sdk `@b90fe1f`, has both members.
+- No config key selects the older vintage (lumaai's config has no `edition`), so this is a ruling, not a fix row.
+- **Owner:** a phase 3 re-check (`python-parity-expectations.ts`).
+- **Limit:** this settles the parity verdict only. A real adoption of the pinned tree still refuses on these rows
+  (`Adoption/PublicSurfaceDrift`).
+
+### D110 — `build --integrate --target` selection; no `--target` keeps the every-target rule
+
+Decided by the user on 2026-12-06. It closes the [F46](../02-spec/f46-stainless-migration.md) open row "`build --integrate` needs a mapped clone for every enabled target".
+- `stainlex build --integrate --target python` integrates only the named targets. A customer whose one `stainless.yml` drives several repositories (lumaai: node and python) can integrate the one clone the workspace maps.
+- `--target <target>` is **repeatable**, as `--spec`, `--scenario` and `--repo` are. A comma is part of the name, not a separator.
+- With **no `--target`** the rule is unchanged: every enabled target needs a mapped clone, or the run is refused.
+- A name the config's `targets` does not list, or lists with `skip: true`, is a usage error (exit `2`, `targetSelectionInvalid`) naming the target, raised before anything is built. The unknown-name rule is the user's decision; the disabled (`skip: true`) case is the controller's, added in the task brief of 2026-12-06 ("an unknown or disabled target name is a usage error"). A skipped target being unselectable is consistent with [P1](../01-principles/principles.md): selecting it would override its `skip: true` without saying so.
+- A target stainlex has no writer for is refused the same way (implementer's call), because the build would otherwise write nothing for it without saying so (P1).
+- `--target node` is refused with a reason that names the fix: the loader reads `targets.node` as `targets.typescript`, so the message says it is built as the typescript target and to pass `--target typescript` (implementer's call; no alias).
+- **Plain `build` honours `--target` too** (implementer's call under this decision). F42's command table has listed `stainlex build [--target <t>...]` since phase 1, and the selection is one rule in the pipeline, applied to both paths, so it is never silently ignored.
+- The SDK model is still built from every enabled target, so a selected target's files are byte for byte what a build of every target writes for it (the reserved type names, D46 and D52, do not change). `cli-program.acceptance.spec.ts` proves it on two mapped targets, with a nested type name that only the unselected python target reserves.
+- Stainlex's own rule, UNCONFIRMED: Stainless documents no local target selection.
+
+### D111 — anthropic-ts: check 1 goes to phase 3, and nock is not seeded
+
+Decided by the user on 2026-12-06, on the M7 parity round 5 report (`p2-anthropic-ts5`).
+- anthropic-sdk-typescript 0.85.0's check 1 is re-owned to **phase 3**. None of its 39 rows can be cleared by a
+  stainlex fix:
+  - 28 are hand edits inside generated files and the implicit-`any` rows that follow from them (`stream`, `parse`,
+    `toolRunner`, `ToolError`, `BetaToolRunner`, `APIError#type`;
+    [typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 12);
+  - 8 are names that come only from Anthropic's private config (`BetaRawMessageStreamEvent`, `BetaMessageParam`,
+    `BetaToolUnion`, `BetaToolResultBlockParam`, `completions`);
+  - 3 are `nock` rows.
+- **`nock` is not seeded.** D106 is not widened.
+- **hypeman-ts stays the tier A TypeScript fixture.**
+- **Owner:** phase 3, in `typescript-parity-expectations.ts`.
+
+### D112 — anthropic-go goes to phase 3
+
+Decided by the user on 2026-12-06, on the read-only anthropic-go refusal survey (M7 close ledger).
+- anthropic-sdk-go 1.31.0 is re-owned to **phase 3**. Its 91 `Unsupported/NotYetWritten` refusals stay recorded
+  (P1).
+- Writing all 91 would still leave check 1 failing on hand edits inside generated files at `80df704`, the same
+  blocker as D111:
+  - the `Input json.RawMessage` field marked as a custom modification (`message.go:1457-1458`,
+    `betamessage.go:1863-1864`), which hand-written `messageutil.go:48-51` reads as bytes;
+  - the hand-written `CalculateNonStreamingTimeout` (`client.go:134-159`) that `MessageService.New` calls.
+- **Owner:** phase 3, in `go-parity-expectations.ts`.
+
 ### D113 — Go leaves out a declared model no method reaches
 
 Decided by the user on 2026-12-06.
@@ -317,7 +388,7 @@ Decided by the user on 2026-12-06.
 - `force_generation: true` keeps such a model. The config reference describes the key as generating a model even when
   no endpoint uses it ([config reference, resources](../03-stainless-reference/config-reference-resources.md)).
 - **UNCONFIRMED:** one pin, plus that wording. No other pinned SDK with a committed config and spec declares an
-  unreached model ([Go output observed, part 21](../03-stainless-reference/go-output-observed-v1-21.md), section 2).
+  unreached model ([Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 2).
 - TypeScript keeps writing such models, as hypeman-ts does (src/resources/builds.ts:157@22f83f9). Python is unchanged.
 - The SDK model records the fact as `IModelDefinition.isMethodReached`, beside `wireUse`.
 - **Owner:** a phase 3 re-check against more Go pins.

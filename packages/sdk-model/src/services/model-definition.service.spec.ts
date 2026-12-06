@@ -9,6 +9,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
 import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
@@ -97,12 +98,15 @@ afterAll(() => {
  * @param modelLines - the `models:` entries of an `accounts` resource, already indented.
  * @param specPath - the spec to resolve against; the acme M0 spec by default.
  * @param otherResourceLines - further resources after `accounts`, already indented.
+ * @param isReferenceNamed - whether a `$ref` to a declared model names it, as the builder's context
+ *   does; by default every `$ref` is expanded.
  * @returns the declared models, their definitions and every diagnostic raised.
  */
 async function resolveModels(
   modelLines: string,
   specPath = acmeSpecPath,
   otherResourceLines = '',
+  isReferenceNamed = false,
 ): Promise<IResolveOutcome> {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(
@@ -139,8 +143,17 @@ async function resolveModels(
   const declaredModels = modelDeclarationService.resolveDeclaredModels(declarationContext);
   const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, {
     ...declarationContext,
-    modelNamesByReference: new Map<string, string>(),
+    modelNamesByReference: new Map<string, string>(
+      isReferenceNamed
+        ? declaredModels.flatMap(({ name, reference }) =>
+            reference === null ? [] : [[reference, name] as const],
+          )
+        : [],
+    ),
     modelNamesByDuplicatePointer: new Map<string, string>(),
+    propertyOnlyNullableReferences: isReferenceNamed
+      ? listPropertyOnlyNullableReferences(spec)
+      : new Set<string>(),
     isVariantTitleFirst: false,
     namingOverrideCarriers: new Map(),
     sharedTypes: null,
@@ -175,6 +188,7 @@ const accountAliasDefinition: IModelDefinition = {
   namingOverrides: [],
   wireUse: ModelWireUse.response,
   isMethodReached: false,
+  isForcedReached: false,
   properties: [
     {
       wireName: 'id',
@@ -584,5 +598,210 @@ describe('ModelDefinitionService', () => {
     const { definitions } = await resolveModels('      {}\n', specPath);
 
     expect(definitions.map(({ name }) => name)).toEqual(['Second', 'First']);
+  });
+});
+
+describe('ModelDefinitionService: nullable components (M7 parity round 5)', () => {
+  it('task ants5: a nullable component used only as properties is declared without null, and each property takes it', async () => {
+    const specPath = join(temporaryDirectory, 'nullable-components.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    IterationsUsage:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    GpuStatus:',
+        '      type: object',
+        '      nullable: true',
+        '      properties: { mode: { type: string } }',
+        '    Usage:',
+        '      type: object',
+        '      required: [iterations]',
+        '      properties:',
+        "        iterations: { $ref: '#/components/schemas/IterationsUsage' }",
+        "        gpu: { $ref: '#/components/schemas/GpuStatus' }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      iterations_usage: IterationsUsage\n      gpu_status: GpuStatus\n      usage: Usage\n',
+      specPath,
+      '',
+      true,
+    );
+
+    const byName = new Map(definitions.map((definition) => [definition.name, definition]));
+    expect(byName.get('IterationsUsage')?.nonObjectType).toMatchObject({
+      kind: TypeReferenceKind.array,
+      isNullable: false,
+    });
+    expect(byName.get('Usage')?.properties.map(({ wireName, type }) => [wireName, type])).toEqual([
+      [
+        'iterations',
+        {
+          kind: TypeReferenceKind.model,
+          name: 'IterationsUsage',
+          isNullable: true,
+          isEmptyObject: false,
+        },
+      ],
+      [
+        'gpu',
+        {
+          kind: TypeReferenceKind.model,
+          name: 'GPUStatus',
+          isNullable: true,
+          isEmptyObject: false,
+        },
+      ],
+    ]);
+  });
+  it('fix round 2: a nullable component with any use other than a property keeps its null on the declaration, and its property does not double it', async () => {
+    const specPath = join(temporaryDirectory, 'mixed-nullable-component.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Tags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Record:',
+        '      type: object',
+        '      properties:',
+        "        tags: { $ref: '#/components/schemas/Tags' }",
+        "        history: { type: array, items: { $ref: '#/components/schemas/Tags' } }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      tags: Tags\n      record: Record\n',
+      specPath,
+      '',
+      true,
+    );
+
+    const byName = new Map(definitions.map((definition) => [definition.name, definition]));
+    expect(byName.get('Tags')?.nonObjectType).toMatchObject({
+      kind: TypeReferenceKind.array,
+      isNullable: true,
+    });
+    expect(byName.get('Record')?.properties.map(({ wireName, type }) => [wireName, type])).toEqual([
+      [
+        'tags',
+        { kind: TypeReferenceKind.model, name: 'Tags', isNullable: false, isEmptyObject: false },
+      ],
+      [
+        'history',
+        expect.objectContaining({
+          kind: TypeReferenceKind.array,
+          items: {
+            kind: TypeReferenceKind.model,
+            name: 'Tags',
+            isNullable: false,
+            isEmptyObject: false,
+          },
+        }),
+      ],
+    ]);
+  });
+  it('fix round 3: a property or a component named properties does not make its items a property use', async () => {
+    const specPath = join(temporaryDirectory, 'properties-named-properties.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Tags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Labels:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Foo:',
+        '      type: object',
+        '      properties:',
+        "        properties: { type: array, items: { $ref: '#/components/schemas/Tags' } }",
+        '    properties:',
+        '      type: array',
+        "      items: { $ref: '#/components/schemas/Labels' }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      tags: Tags\n      labels: Labels\n      foo: Foo\n',
+      specPath,
+      '',
+      true,
+    );
+
+    const byName = new Map(definitions.map((definition) => [definition.name, definition]));
+    expect(byName.get('Tags')?.nonObjectType).toMatchObject({ isNullable: true });
+    expect(byName.get('Labels')?.nonObjectType).toMatchObject({ isNullable: true });
+    expect(byName.get('Foo')?.properties[0]?.type).toMatchObject({
+      kind: TypeReferenceKind.array,
+      items: { kind: TypeReferenceKind.model, name: 'Tags', isNullable: false },
+    });
+  });
+  it('fix round 3: a nullable model that also covers deduplicate entries keeps its null on the declaration', async () => {
+    const specPath = join(temporaryDirectory, 'deduplicated-nullable-component.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Tags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    LegacyTags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Foo:',
+        '      type: object',
+        '      properties:',
+        "        tags: { $ref: '#/components/schemas/Tags' }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      tags: { openapi_uri: Tags, deduplicate: [LegacyTags] }\n      foo: Foo\n',
+      specPath,
+      '',
+      true,
+    );
+
+    expect(definitions.find(({ name }) => name === 'Tags')?.nonObjectType).toMatchObject({
+      isNullable: true,
+    });
   });
 });

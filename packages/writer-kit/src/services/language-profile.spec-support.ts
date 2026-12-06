@@ -40,6 +40,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     apiMdTypesLabel: 'Types:',
     hasApiMdTitle: true,
     listsModelOnlyGroupsInResourceOrder: false,
+    apiMdSharedGroupHeading: null,
     nullLiteral: 'null',
     renderArrayLiteral: (itemSources) => `[${itemSources.join(', ')}]`,
     renderObjectLiteral: (fields) =>

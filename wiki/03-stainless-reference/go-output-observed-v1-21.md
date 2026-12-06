@@ -1,115 +1,49 @@
 ---
 title: Go output observed in public Stainless SDKs (v1, part 21)
 sources:
-  - https://github.com/kernel/hypeman-go/tree/8dd4897
-  - https://github.com/kernel/hypeman-ts/tree/22f83f9
-  - https://github.com/kernel/hypeman/tree/ebac695
-  - https://github.com/knocklabs/knock-go/tree/4b86a0d
-  - https://github.com/knocklabs/docs/tree/7f0146c
-  - https://github.com/OneBusAway/go-sdk/tree/f279718
-  - https://github.com/anthropics/anthropic-sdk-go/tree/80df704
-  - https://github.com/openai/openai-go/tree/e75e3aa
-  - https://github.com/lithic-com/lithic-go/tree/008aeaf
+  - https://github.com/kernel/hypeman-go/tree/8dd4897f39b16acbdbbfe1d72bfcd15a467719c8
+  - https://github.com/OneBusAway/go-sdk/tree/f279718bf2808d8b49ca2d25869fc4aa97094c5a
+  - https://github.com/knocklabs/knock-go/tree/4b86a0d68f0ac65c1b1ccca2cca5b4893ee572ac
 retrieved: 2026-12-06
 ---
 
-# Go output observed (v1, part 21): Go keeps a declared model's name beside a resource class; Go leaves out a declared model no method reaches
+# Go output observed (v1, part 21): the Go SDK's `ci.yml`
 
 This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
-[20](go-output-observed-v1-20.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
-O (OneBusAway go-sdk) and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is
-paraphrased, and nothing from the repositories was executed. The sources were read in stainlex's pinned reference cache
-(`test/reference/.cache`) and the committed real configs (`test/fixtures/config/real`). Task 639's Go part 4d (M7
-parity round 4) acts on section 1, and its fix round 1 on section 2 (D113).
+[20](go-output-observed-v1-20.md). The keys H (hypeman-go), O (OneBusAway go-sdk) and K (knock-go), the citation form and
+the provenance rule of part 1 apply. Everything is paraphrased, and nothing was executed. The three files are read in
+stainlex's pinned reference cache: `test/reference/.cache/{hypeman-go-0.21.0,onebusaway-go-1.16.0,knock-go-1.5.0}-source/.github/workflows/ci.yml`,
+pinned in each fixture's `reference.json` (include rule `^[.]github/workflows/ci[.]yml$`) by `pnpm reference:fetch`
+(M5b task 466, fix round 1). It corrects the recon summary of part 1 ("CI"), whose cited line ranges were not the
+files'.
 
-## 1. Go never takes the class-clash rename of a declared model
+**Provenance, 2026-12-06.** The first draft of this page read the three files directly through the GitHub API, outside
+the pinned-fetch route. That read is replaced by the pinned fetch of the same date: the three fixtures were re-pinned
+with the new include rule, no existing file's SHA-256 moved, and the cached bytes are identical to the bytes first read,
+so no citation and no output changed.
 
-**What stainlex did.** The SDK model renames a declared model whose name is also a resource's class name
-(`ModelDeclarationService.renameClassClashes`, M5c task 494; stainlex-own, UNCONFIRMED, D38). TypeScript needs that
-rename, because a parent namespace would export the name twice. TypeScript round 4b (task 639) exempts only a model
-named like its own top-level resource's class, so part 20 section 3 left three hypeman-go rows: `SnapshotSchedule2`
-and the two `InstanceSnapshotScheduleService` signatures that return it.
+## 1. What the three files hold
 
-**What the Go pins show.** A Go service is always `<Name>Service`, so a model never shares a resource's Go name. The
-pins keep the model's name in both shapes the rename covers:
-- A model declared on a resource and named like that resource's sub-resource class. H declares
-  `instances.models.snapshot_schedule` beside the sub-resource `instances.subresources.snapshot_schedule`
-  (hypeman stainless.yml:86, 125@ebac695). H writes `type SnapshotSchedule struct` (instance.go:1184@8dd4897) beside
-  `type InstanceSnapshotScheduleService struct` (instancesnapshotschedule.go:24@8dd4897).
-- A model declared on a sub-resource and named like that sub-resource's own class. knock's config declares
-  `recipients.subresources.channel_data.models.channel_data` (knocklabs/docs data/specs/api/stainless.yml@7f0146c, and
-  @a8ce496 alike). K writes `type ChannelData struct` (recipientchanneldata.go:34@4b86a0d) beside
-  `type RecipientChannelDataService struct` (recipientchanneldata.go:20@4b86a0d). This is supporting evidence only:
-  K's config hash is not matched to either committed config.
-- No Go pin (A, H, K, L, O, P) writes a type `<X>2` beside a service `…<X>Service`.
+H and O are the same 82-line file but for the hosted repository's name and the quote style of the branch filters
+(H single quotes, O double). K is an older 43-line form.
 
-O's and H's other declared models clash with no resource class. A, L and P have no committed config, so only their
-output was searched.
+| Shape | H and O | K |
+|---|---|---|
+| Triggers | `push` on every branch but a list of excluded generator branches (`integrated/**`, `stl-preview-head/**`, `stl-preview-base/**`, `generated`, `codegen/**`, with `codegen/stl/**` re-included), and `pull_request` with `branches-ignore` of the two preview branches (O `:2-15@f279718`) | `push` with `branches-ignore` of `generated`, `codegen/**`, `integrated/**` and the two preview branches; no `pull_request` (K `:2-9@4b86a0d`) |
+| `build` job | uploads a tarball to the hosted package service with an OIDC token, only in the hosted generator's own repository (O `:18-48`) | none |
+| `lint` job | `timeout-minutes: 10`, `name: lint`, a runner that is a hosted runner in the hosted generator's repositories and `ubuntu-latest` elsewhere, and `if: github.event_name == 'push' \|\| github.event.pull_request.head.repo.fork`; then checkout, a step named `Setup go` on `actions/setup-go` with `go-version-file: ./go.mod`, and `Run lints` running `./scripts/lint` (O `:49-64`) | the same job with no `if:` (K `:12-26`) |
+| `test` job | the same head, then checkout, `Setup go`, `Bootstrap` running `./scripts/bootstrap` and `Run tests` running `./scripts/test` (O `:65-82`) | the same with no `if:` (K `:27-43`) |
+| Action references | pinned by commit: `actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2`, `actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0` (O `:56,59`) | tags: `actions/checkout@v4`, `actions/setup-go@v5` (K `:18,21`) |
 
-**Controller ruling (2026-12-06).** Go keeps the original name where the Go pins show it; TypeScript keeps its rename.
+All three agree on the two jobs' names, `timeout-minutes: 10`, the `Setup go` step on Go read from `go.mod`, the step
+names and the scripts each step runs. None has a version matrix.
 
-**What stainlex does now (task 639 Go 4d).**
-- The SDK model records the name a model had before the rename, `IModelDefinition.nameBeforeClassRename` (`null` when
-  it was not renamed). Its `name` and TypeScript's and Python's output are unchanged.
-- The Go target renames each such model back everywhere the model is named
-  (`GoNamingService.restoreClassClashNames`, through writer-kit's `ModelRenameService`). That covers references,
-  aliases, `param_model` links, compositions, union variants and nested-name roots. The writer, the shape finder, the
-  language profile (`applyNamingOverrides`, so `api.md` agrees) and the conformance driver all read the renamed model.
-- The SDK model's `Name/Collision` warning for the rename is still raised on a Go-only build. It is right for
-  TypeScript, and the SDK model is shared.
-- Only declared models are restored. An inferred method type name or a normalizer V2 shared name numbered against a
-  resource class (F7, M5c task 494) keeps its number in Go too. No pin shows either case, so it is unmeasured.
+## 2. What the Go target writes from it
 
-## 2. Declared models no method reaches: one pin, adopted for Go (D113)
-
-**What H shows.** hypeman's config declares `builds.models.build_policy` and `instances.models.port_mapping`
-(stainless.yml:196, 90@ebac695), so they are not spec-only schemas. No `$ref` from any configured method reaches
-either schema (hypeman openapi.yml@ebac695). H writes neither model nor its enum. stainlex writes both, which makes 8
-check-2 rows.
-
-**The search for a second source (2026-12-06).** For each pin with a committed config and a pinned spec, the configured
-methods' `$ref` closure was compared with the declared models:
-
-| Pin | Declared models | Unreached | Unreached written? |
-|---|---|---|---|
-| H (Go), config and spec `ebac695` | 48 | `BuildPolicy`, `PortMapping` | no |
-| hypeman-ts (TypeScript), config and spec `9f6b1712` | 40 | the same two | **yes** (src/resources/builds.ts:157; src/client.ts:102@22f83f9) |
-| O (Go) and onebusaway-python | 2 | none | — |
-| isaacus TypeScript and Python | 19 | none | — |
-| grid-js-sdk (TypeScript) | 58 | none | — |
-| honcho-python | 12 | none | — |
-| lumaai-python | 1 | none | — |
-
-- K is tier D: its spec is not pinned, so reachability cannot be read.
-- A's compile config is derived from its TypeScript `api.md` (its header says so), so it is no evidence.
-- L and P have no committed config.
-- No `force_generation` is set on either hypeman model.
-
-The config reference describes `resources.*.models.*.force_generation` as generating a model even when no endpoint uses
-it ([config reference, resources](config-reference-resources.md)), which implies that some target leaves such a model
-out by default. hypeman-ts writes both models anyway, so the default is not the same in every target.
-
-**Status.** "Go leaves out a declared model no method reaches" rests on two models of one pin, so it is UNCONFIRMED.
-
-**Ruled and built (2026-12-06, [D113](../06-decisions/decision-log-phase-2.md), task 639 Go 4d fix round 1).** The user
-adopted the rule for Go, with a phase 3 re-check against more Go pins.
-- **The fact.** The SDK model records `IModelDefinition.isMethodReached` beside `wireUse`
-  (`ModelWireUseService.recordWireUse`). A model is reached when any of these holds:
-  - a request or response type of some method names it, at any depth;
-  - a request names it before its `param_model` swap;
-  - it is a method's body model, flattened or not, which keeps H's `StandbyInstanceRequestParam`;
-  - it is the event of a `text/event-stream` response no `streaming` block configures, which keeps H's `BuildEvent`
-    (build.go:83, 165@8dd4897);
-  - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias).
-- **Go.** The writer drops a declared model that is neither reached nor `force_generation: true` (`isWrittenModel`)
-  before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
-  same rule, so `api.md` agrees.
-- **`force_generation`.** It was already read (`IModelDefinition.isForced`, an honoured key) and changed no output.
-  Go now honours it: a forced model is written though unreached.
-- **Other targets.** TypeScript and Python read neither fact and write every model, as hypeman-ts does.
-- **Result.** hypeman-go's check 2 goes from 8 to 0.
-- **A side effect on anthropic-sdk-go, which stays refused.** stainlex's derived anthropic config links no
-  `stream_event_model`, so `MessageStreamEvent`, its six member events, and the deltas only they reach are unreached
-  and left out. Their 10 refusals go (91 to 81). A writes those types (for example `type MessageStreamEventUnion`).
-  Its real config is not published, so whether it links them is unknown. If the derived config is ever built for
-  parity, it would need a `stream_event_model` taken from evidence, or those types would be missing.
+- **Written as H and O have it:** the `lint` and `test` jobs with `timeout-minutes: 10`, the fork `if:`, the
+  commit-pinned actions with their tag comments, the step names, and `ubuntu-latest`.
+- **Not written (P8):** the `build` job, its OIDC token and upload, and the hosted runner choice.
+- **Stainlex's own (UNCONFIRMED):** the branch filters. The excluded branches are the hosted generator's own working
+  branches; H and O exclude them and K excludes a subset. The Go target writes `push` on every branch and a bare
+  `pull_request`, as the Python target's `ci.yml` does (F22), so a customer branch named like one of them is still
+  tested. The alternatives are O's exact lists or K's `branches-ignore`.

@@ -152,6 +152,7 @@ async function buildClient(
       modelNamesByReference: new Map(),
       modelNamesByLink: new Map(),
       modelNamesByDuplicatePointer: new Map(),
+      propertyOnlyNullableReferences: new Set<string>(),
       isVariantTitleFirst: false,
       namingOverrideCarriers: new Map(),
       sharedTypes: null,

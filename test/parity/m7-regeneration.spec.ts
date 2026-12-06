@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { releaseManagedPaths } from '@stainlex/repo';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isScalar, isSeq, parseDocument } from 'yaml';
@@ -18,10 +19,12 @@ import {
   readPinnedInputs,
 } from './adoption-regeneration-repository.js';
 import { applySpecPatches, listSpecPatchFiles } from './adoption-spec-patches.js';
+import { stubCheckerVenv, stubSeededPyright } from './adoption-python-toolchain.js';
 import { AdoptionBaseline } from './enums/adoption-baseline.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import type { IAdoptionCliRun } from './interfaces/i-adoption-cli-run.js';
 import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
+import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regeneration-fixture.js';
 import type { IFixtureConflictMeasurement } from './interfaces/i-fixture-conflict-measurement.js';
 import type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
 import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
@@ -56,9 +59,6 @@ const customCodeChangedCode = 'Repo/CustomCodeChanged';
 /** The code that fails a merge the vet found breaking the build, and the one that notes the machine's unresolved modules. */
 const mergeVetFailedCode = 'Repo/MergeVetFailed';
 const mergeVetEnvironmentCode = 'Repo/MergeVetEnvironment';
-
-/** The packages the adopted SDK's custom code imports and the vet's `tsc` cannot resolve. */
-const unresolvedPackages = ['ws', 'dockerode', 'tar-stream'];
 
 /** The branch a conflict review's pull request comes from (F37). */
 const reviewHead = 'generated--merge-conflict';
@@ -96,6 +96,8 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     api = await startScriptedGithubApi();
     vi.stubEnv('GITHUB_API_URL', api.origin);
     vi.stubEnv('GITHUB_TOKEN', 'token');
+    stubSeededPyright();
+    await stubCheckerVenv(join(scratchRoot, 'checker'), fixture.checkerPythonMinor);
     repository = await AdoptionRegenerationRepository.create(
       join(scratchRoot, 'constructed'),
       fixture,
@@ -110,10 +112,20 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     for (let index = 1; index <= listSpecPatchFiles().length; index += 1) {
       regenerations.push(await regenerate(index, applySpecPatches(pinned, index)));
       if (index === 1) {
-        pingFiles = repository.gitMirror(['grep', '-l', 'adoptionPing', 'generated', '--', 'src']);
+        pingFiles = repository.gitMirror([
+          'grep',
+          '-l',
+          '/adoption/ping',
+          'generated',
+          '--',
+          'src',
+        ]);
       }
     }
-    recordConflictMeasurement(fixture.fixtureId, regenerations);
+    recordConflictMeasurement(
+      fixture.fixtureId,
+      regenerations.filter(({ index }) => isBuilt(fixture, index)),
+    );
   }, fixtureTimeoutMs);
 
   afterAll(async () => {
@@ -131,20 +143,12 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     expect(g1Parent).toBe(g0);
     expect(nextAtAdoption).toBe(n0);
     const c0Paths = c0.map(({ path }) => path);
-    for (const path of [
-      'README.md',
-      'src/lib/cp.ts',
-      'src/lib/push.ts',
-      'src/lib/index.ts',
-      'src/lib/adoption-greeting.ts',
-    ]) {
+    for (const path of fixture.expectedCustomPaths) {
       expect(c0Paths).toContain(path);
     }
-    // The overlay's two generated-line edits: two changed generated files under src/resources.
+    // The overlay's two generated-line edits: two changed generated files under src/.
     expect(
-      c0.filter(
-        ({ path, removedLines }) => path.startsWith('src/resources/') && removedLines.length === 1,
-      ),
+      c0.filter(({ path, removedLines }) => path.startsWith('src/') && removedLines.length === 1),
     ).toHaveLength(2);
     expect(adoptedLostLines).toBe(0);
   });
@@ -166,24 +170,37 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     for (const regeneration of regenerations) {
       const label = `regeneration ${String(regeneration.index)}`;
       expect(regeneration.customCode, label).toEqual(regeneration.expectedCustomCode);
-      expect(regeneration.changedPaths, label).not.toEqual([]);
       expect(regeneration.isFastForward, label).toBe(true);
-      expect(regeneration.isNextAdvanced, label).toBe(true);
-      expect(regeneration.nextTrailer, label).toBe(regeneration.generatedTip);
       expect(regeneration.codes, label).not.toContain(customCodeChangedCode);
       expect(regeneration.codes, label).not.toContain(mergeVetFailedCode);
+      if (!isBuilt(fixture, regeneration.index)) {
+        // A refused build writes nothing: neither branch moves.
+        expect(countCodes(regeneration.errorCodes), label).toEqual(
+          fixture.regenerationRefusal?.codes,
+        );
+        expect(regeneration.changedPaths, label).toEqual([]);
+        expect(regeneration.isNextAdvanced, label).toBe(false);
+        continue;
+      }
+      expect(regeneration.errorCodes, label).toEqual([]);
+      expect(regeneration.changedPaths, label).not.toEqual([]);
+      expect(regeneration.isNextAdvanced, label).toBe(true);
+      expect(regeneration.nextTrailer, label).toBe(regeneration.generatedTip);
       // A git conflict opens its review before any pick is vetted, so only the others carry the note.
-      for (const unresolvedPackage of regeneration.isConflicted ? [] : unresolvedPackages) {
+      for (const unresolvedPackage of regeneration.isConflicted ? [] : fixture.unresolvedPackages) {
         expect(regeneration.environmentNotes.join('\n'), label).toContain(unresolvedPackage);
       }
     }
     expect(pingFiles).not.toBe('');
+    expect(
+      regenerations.filter(({ isConflicted }) => isConflicted).map(({ index }) => index),
+    ).toEqual(fixture.conflictedRegenerations);
   });
 
-  it('opens a PR for every conflict', () => {
+  // A fixture none of whose regenerations conflicts shows this as skipped, not as an empty pass.
+  it.skipIf(fixture.conflictedRegenerations.length === 0)('opens a PR for every conflict', () => {
     const conflicts = regenerations.filter(({ isConflicted }) => isConflicted);
     const reviews = repository.listPulls().filter(({ head }) => head.ref === reviewHead);
-    expect(conflicts.length).toBeGreaterThan(0);
     for (const conflict of conflicts) {
       const label = `regeneration ${String(conflict.index)}`;
       expect(conflict.isReviewOpened, label).toBe(true);
@@ -212,7 +229,9 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     const resolvedPaths = regenerations.flatMap(
       ({ resolution }) => resolution?.resolvedPaths ?? [],
     );
-    expect(measurement?.regenerations).toBe(10);
+    expect(measurement?.regenerations).toBe(
+      regenerations.filter(({ index }) => isBuilt(fixture, index)).length,
+    );
     expect(measurement?.conflictedPaths.map(({ path }) => path).sort()).toEqual(
       [...resolvedPaths].sort(),
     );
@@ -222,26 +241,31 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     expect(measurement?.conflictedRegenerations).toEqual(
       regenerations.filter(({ isConflicted }) => isConflicted).map(({ index }) => index),
     );
-    // hypeman-ts conflicts once, by design (the synthetic overlay): the measurement says it is thin.
-    expect(measurement?.verdict).toBe('thin');
+    // Each fixture conflicts where its synthetic overlay was laid to: the measurement says how much.
+    expect(measurement?.verdict).toBe(fixture.conflictVerdict);
   });
 
-  it('merges patches 04, 08 and 10 cleanly beside the custom edits', () => {
-    const editedFiles = c0
-      .filter(({ path, removedLines }) => path.startsWith('src/') && removedLines.length > 0)
-      .map(({ path }) => path);
-    const [patch04, patch08, patch10] = [4, 8, 10].map((index) => regenerations[index - 1]);
-    for (const regeneration of [patch04, patch08, patch10]) {
-      expect(regeneration?.isConflicted, String(regeneration?.index)).toBe(false);
-    }
-    // 04 (a response field) and 10 (a deprecation) change a file that carries a custom edit, away
-    // from the edited line; the pick merges and the custom line survives (the invariant above).
-    expect(patch04?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
-    expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
-    // 08 changes the anchor operation's description, which the TypeScript writer does not write
-    // (observed: no SDK source file changes), so it merges with nothing beside it.
-    expect(patch08?.changedPaths.filter((path) => path.startsWith('src/'))).toEqual([]);
-  });
+  it.skipIf(![4, 8, 10].every((index) => isBuilt(fixture, index)))(
+    'merges patches 04, 08 and 10 cleanly beside the custom edits',
+    () => {
+      const editedFiles = c0
+        .filter(({ path, removedLines }) => path.startsWith('src/') && removedLines.length > 0)
+        .map(({ path }) => path);
+      const [patch04, patch08, patch10] = [4, 8, 10].map((index) => regenerations[index - 1]);
+      for (const regeneration of [patch04, patch08, patch10]) {
+        expect(regeneration?.isConflicted, String(regeneration?.index)).toBe(false);
+      }
+      // 04 (a response field) and 10 (a deprecation) change a file that carries a custom edit, away
+      // from the edited line; the pick merges and the custom line survives (the invariant above).
+      expect(patch04?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+      expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+      // 08 changes the anchor operation's description: where the writer writes it, a source file
+      // changes and still merges; where it does not (TypeScript, observed), no source file changes.
+      expect(patch08?.changedPaths.some((path) => path.startsWith('src/'))).toBe(
+        fixture.isOperationDescriptionWritten,
+      );
+    },
+  );
 
   /**
    * Setup step: runs `stainlex adopt --push`, records it, and merges the adoption pull request.
@@ -288,6 +312,9 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     const outcome = await repository.integrate(inputs);
     const after = readTips(repository);
     const codes = outcome.diagnostics.map(({ code }) => code);
+    const errorCodes = outcome.diagnostics
+      .filter(({ severity }) => isFailing(severity))
+      .map(({ code }) => code);
     const isConflicted = codes.includes(conflictOpenedCode);
     const isReviewOpened = repository.hasReviewBranches();
     const hasForgePullRequest = repository
@@ -299,6 +326,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     return {
       index,
       codes,
+      errorCodes,
       environmentNotes: [outcome, landing]
         .flatMap((build) => build?.diagnostics ?? [])
         .filter(({ code }) => code === mergeVetEnvironmentCode)
@@ -418,6 +446,11 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0',
       const api = await startScriptedGithubApi();
       vi.stubEnv('GITHUB_API_URL', api.origin);
       vi.stubEnv('GITHUB_TOKEN', 'token');
+      stubSeededPyright();
+      await stubCheckerVenv(
+        join(repositoryRoot, 'test/parity/.tmp/m7-regeneration', fixture.fixtureId, 'checker'),
+        fixture.checkerPythonMinor,
+      );
       try {
         const real = await AdoptionRegenerationRepository.create(
           join(
@@ -452,15 +485,15 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0',
 });
 
 describe('the adoption fixtures', () => {
-  it('lists every matrix row marked adopt, and lumaai, as regenerated or not, with a reason', () => {
+  it('lists every matrix row marked adopt as regenerated or not, with a reason', () => {
     const listed = [
       ...adoptionRegenerationFixtures.map(({ fixtureId }) => fixtureId),
       ...unadoptedFixtures.map(({ fixtureId }) => fixtureId),
     ].sort();
-    const expected = [
-      ...fixtureMatrix.filter(({ adopt }) => adopt).map(({ id }) => id),
-      'lumaai-python-6360134a',
-    ].sort();
+    const expected = fixtureMatrix
+      .filter(({ adopt }) => adopt)
+      .map(({ id }) => id)
+      .sort();
     expect(listed).toEqual(expected);
     expect(unadoptedFixtures.every(({ reason, owner }) => reason !== '' && owner !== '')).toBe(
       true,
@@ -485,6 +518,29 @@ function recordConflictMeasurement(
     join(d15ResultsDirectory, 'd15-conflicts.json'),
     buildConflictMeasurement(conflictMeasurements, unadoptedFixtures),
   );
+}
+
+/**
+ * Tells whether a fixture's regeneration builds: it comes before the first one the writer refuses.
+ *
+ * @param fixture - the fixture.
+ * @param index - the regeneration's number.
+ * @returns whether it builds.
+ */
+function isBuilt(fixture: IAdoptionRegenerationFixture, index: number): boolean {
+  return (
+    fixture.regenerationRefusal === null || index < fixture.regenerationRefusal.fromRegeneration
+  );
+}
+
+/**
+ * Tells whether a diagnostic's severity fails a build that fails on an Error.
+ *
+ * @param severity - the severity.
+ * @returns whether it is an Error or a Fatal.
+ */
+function isFailing(severity: DiagnosticSeverity): boolean {
+  return severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal;
 }
 
 /**

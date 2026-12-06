@@ -254,8 +254,9 @@ export class BuildService {
    */
   private async runStages(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
     const { collector, lastStage } = run;
-    const sources = await this.parts.buildSourceService.loadSources(request, run);
-    if (sources === null) {
+    const { buildSourceService, targetBuildService } = this.parts;
+    const loadedSources = await buildSourceService.loadSources(request, run);
+    if (loadedSources === null) {
       const outcome = this.parts.buildOutcomeService.toOutcome(
         request,
         run,
@@ -266,7 +267,7 @@ export class BuildService {
       // `--fail-on never` cannot turn it into a success (ruling G45).
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
-    const { targetBuildService } = this.parts;
+    const sources = buildSourceService.selectTargets(loadedSources, request.selectedTargets);
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
     run.model = model;

@@ -17,7 +17,6 @@ import {
 } from '../constants/go-streaming.constant.js';
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import {
-  isWrittenModel,
   listWholeBodyModelNames,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -31,14 +30,16 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  * (task 455).
  *
  * @remarks
- * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per written resource, sub-resources included (on v2
+ * - It writes `go.mod`, the scripts and the CI file (task 466), `internal/version.go`, `aliases.go`,
+ *   one file per written resource, sub-resources included (on v2
  *   with `shared/constant/constants.go` after them, task 448), and
  *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
  *   the SDK. On v1 each resource file holds its service, its methods, then its types and params,
  *   and `shared/union.go` follows them when a union has a primitive variant. `shared/shared.go`
  *   holds the `$shared` models on both surfaces (task 636 B3-v1 for v1). The stream runtime's
  *   loops take the SDK's `on_event` handlers (task 456), and `packages/jsonl` ships only beside a
- *   JSON Lines method.
+ *   JSON Lines method. The generated tests come last (task 466): a `<resource>_test.go` per written
+ *   resource, `client_test.go` and `usage_test.go`.
  * - Its source is gofmt-canonical as written: no formatter runs (the gofmt check in the specs
  *   proves it, task 322).
  * - `inspect` is `GoUnwritableShapeFinder`'s (task 460): it refuses every shape the writer does not
@@ -78,9 +79,34 @@ export class GoWriter implements ITargetWriter {
     return this.parts.goLanguageProfile;
   }
 
-  /** {@inheritDoc ITargetWriter.inspect} */
+  /**
+   * {@inheritDoc ITargetWriter.inspect}
+   *
+   * @remarks
+   * With no shape refused, the generated tests' findings follow the finder's: what the endpoint and
+   * usage tests leave out (`Test/ValueOmitted`) and each test file not written (`Test/NotWritten`).
+   * A refused model writes no SDK, so it has no tests to report on. A test value no value satisfies is
+   * a shape (`listUnwritableShapes`), as for the other targets.
+   */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.goUnwritableShapeFinder.inspect(this.toWrittenModel(model));
+    const v2Model = this.toWrittenModel(model);
+    const inspection = this.parts.goUnwritableShapeFinder.inspect(v2Model);
+    if (inspection.shapes.length > 0) {
+      return inspection;
+    }
+    const sdk = this.buildSdkContext(v2Model, '');
+    const testShapes = this.parts.goTestFileService.listUnwritableShapes(sdk);
+    if (testShapes.length > 0) {
+      return { ...inspection, shapes: testShapes };
+    }
+    return {
+      ...inspection,
+      warnings: [
+        ...inspection.warnings,
+        ...this.parts.goTestFileService.listFindings(sdk),
+        ...this.parts.goExampleTestService.listFindings(sdk),
+      ],
+    };
   }
 
   /**
@@ -104,7 +130,7 @@ export class GoWriter implements ITargetWriter {
         : this.listV2TypeFiles(sdk);
     const streamSlots = this.parts.goStreamHandlerRenderer.buildSlots(model.streamingHandlers);
     return Promise.resolve([
-      goClientFileService.buildGoModFile(sdk),
+      ...this.parts.goPackageFilesService.listFiles(sdk),
       goClientFileService.buildVersionFile(sdk),
       goClientFileService.buildAliasesFile(sdk, sharedAliases),
       ...typeFiles,
@@ -122,6 +148,8 @@ export class GoWriter implements ITargetWriter {
         sdk,
         new Map([...goClientFileService.buildSlots(sdk), ...streamSlots]),
       ),
+      ...this.parts.goTestFileService.listFiles(sdk),
+      ...this.parts.goExampleTestService.listFiles(sdk),
     ]);
   }
 
@@ -143,14 +171,12 @@ export class GoWriter implements ITargetWriter {
   }
 
   /**
-   * Turns the SDK model into the one the writer and the shape finder read: each model under the name
-   * Go keeps (the profile's `applyNamingOverrides`, `GoNamingService.restoreClassClashNames`),
-   * without the declared models Go does not write (`isWrittenModel`, D113), then read as the surface
-   * writes it.
+   * Turns the SDK model into the one the writer and the shape finder read: the model as Go writes
+   * it (the profile's `applyNamingOverrides`: Go's model names, without the declared models Go does
+   * not write, D113), then read as the surface writes it.
    */
   private toWrittenModel(model: ISdkModel): ISdkModel {
-    const named = this.parts.goLanguageProfile.applyNamingOverrides(model);
-    return this.toV2Model({ ...named, models: named.models.filter(isWrittenModel) });
+    return this.toV2Model(this.parts.goLanguageProfile.applyNamingOverrides(model));
   }
 
   /**

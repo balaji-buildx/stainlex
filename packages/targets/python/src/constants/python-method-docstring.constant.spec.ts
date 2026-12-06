@@ -1,3 +1,4 @@
+import { ParameterLocation } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -38,7 +39,6 @@ function toParts(description: string | null): IResourceMethodParts {
     path: { text: '"/things"', imports: [] },
     keywordArguments: [],
     headerArguments: [],
-    paramsLocation: null,
     paramsModuleImport: null,
     paramsTypeName: null,
     response: { text: 'Thing', imports: [] },
@@ -61,7 +61,13 @@ function toParts(description: string | null): IResourceMethodParts {
  * @returns the argument.
  */
 function toArgument(name: string, description: string | null): IPythonArgument {
-  return { name, annotation: { text: 'str', imports: [] }, isRequired: false, description };
+  return {
+    name,
+    annotation: { text: 'str', imports: [] },
+    isRequired: false,
+    location: ParameterLocation.query,
+    description,
+  };
 }
 
 describe('renderMethodDocstring (task 432-M)', () => {

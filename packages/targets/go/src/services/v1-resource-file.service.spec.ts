@@ -7,7 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -200,6 +200,91 @@ func TestUnionsDecodeAndParamsEncode(t *testing.T) {
 `;
 
 /**
+ * A spec with lists of inline string enums (457-E): two in a JSON body (`event_types`, documented, and
+ * `status`, whose singular is itself, K:message.go:1389@4b86a0d) and one in a request-only model's
+ * params form (`days`, K:schedule.go:247@4b86a0d).
+ */
+const enumListsSpec = `openapi: 3.0.3
+info: { title: Hooks API, version: 1.0.0 }
+paths:
+  /subscriptions:
+    post:
+      operationId: createSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string }
+                event_types:
+                  type: array
+                  description: Event types to send.
+                  items: { type: string, enum: [card.created, card.updated] }
+                status: { type: array, items: { type: string, enum: [active, paused] } }
+                schedule: { $ref: '#/components/schemas/Schedule' }
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+components:
+  schemas:
+    Subscription:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+    Schedule:
+      type: object
+      properties:
+        days: { type: array, items: { type: string, enum: [monday, tuesday] } }
+`;
+
+/** The enum lists spec's config, on v1. */
+const enumListsConfig = `organization: { name: hookco }
+environments:
+  production: https://api.hooks.invalid
+resources:
+  subscriptions:
+    models: { subscription: Subscription, schedule: Schedule }
+    methods:
+      create: post /subscriptions
+targets:
+  go: { package_name: hookco, options: { go_module_path_override: example.invalid/hookco-go } }
+`;
+
+/** A Go test, written beside the enum lists SDK, that encodes each list of enums. */
+const enumListsGoTest = `package hookco_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"example.invalid/hookco-go"
+)
+
+func TestEnumListsEncode(t *testing.T) {
+	params := hookco.SubscriptionNewParams{
+		URL:        hookco.F("u"),
+		EventTypes: hookco.F([]hookco.SubscriptionNewParamsEventType{hookco.SubscriptionNewParamsEventTypeCardCreated}),
+		Status:     hookco.F([]hookco.SubscriptionNewParamsStatus{hookco.SubscriptionNewParamsStatusPaused}),
+		Schedule: hookco.F(hookco.ScheduleParam{
+			Days: hookco.F([]hookco.ScheduleDay{hookco.ScheduleDayMonday, hookco.ScheduleDayTuesday}),
+		}),
+	}
+	encoded, err := json.Marshal(params)
+	want := \`{"event_types":["card.created"],"schedule":{"days":["monday","tuesday"]},"status":["paused"],"url":"u"}\`
+	if err != nil || string(encoded) != want {
+		t.Fatalf("params %s %v", encoded, err)
+	}
+}
+`;
+
+/**
  * Builds the model of an inline spec and config.
  *
  * @param root - a scratch directory.
@@ -303,6 +388,95 @@ describe('the v1 types and params (M5b task 454)', () => {
       await expect(runGoOffline(directory, ['test', '-count=1', '.'])).resolves.toBeTypeOf(
         'string',
       );
+    },
+  );
+
+  it(
+    'writes lists of enums in a JSON body and a params form as L and K do, and they encode (457-E)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildInlineModel(root, enumListsSpec, enumListsConfig);
+      const files = await goWriter.write(model, context);
+      const subscriptionFile = files.find(({ path }) => path === 'subscription.go')?.content;
+      const directory = join(root, 'enum-lists-v1');
+      writeTree(directory, files);
+      writeFileSync(join(directory, 'enum_lists_test.go'), enumListsGoTest);
+
+      expect(goWriter.inspect(model).shapes).toEqual([]);
+      expect(subscriptionFile).toMatchSnapshot('subscription.go');
+      // L:eventsubscription.go:234-236,243,371@008aeaf: the field keeps its description; the
+      // items' enum is `<Params><Singular>`, declared after `MarshalJSON`.
+      expect(subscriptionFile).toContain(
+        '\t// Event types to send.\n\tEventTypes param.Field[[]SubscriptionNewParamsEventType] `json:"event_types"`\n',
+      );
+      expect(subscriptionFile).toContain('\ntype SubscriptionNewParamsEventType string\n');
+      expect(subscriptionFile).toMatch(
+        /\tStatus +param\.Field\[\[\]SubscriptionNewParamsStatus\] +`json:"status"`\n/,
+      );
+      expect(subscriptionFile).toContain('\tDays param.Field[[]ScheduleDay] `json:"days"`\n');
+      await expectBuilds(directory);
+      await expect(runGoOffline(directory, ['test', '-count=1', '.'])).resolves.toBeTypeOf(
+        'string',
+      );
+    },
+  );
+
+  it('refuses a list of nullable enums, and an enum list whose item is named like another inline enum (457-E)', async () => {
+    const refusedSpec = enumListsSpec
+      .replace(
+        '                url: { type: string }\n',
+        [
+          '                url: { type: string }',
+          '                kind: { type: string, enum: [push, pull] }',
+          '                kinds: { type: array, items: { type: string, enum: [push, pull] } }',
+          '                tags: { type: array, items: { type: string, enum: [a, b], nullable: true } }',
+          '',
+        ].join('\n'),
+      )
+      .replace(
+        '        days: { type: array',
+        '        day: { type: string, enum: [monday, tuesday] }\n        days: { type: array',
+      );
+    const model = await buildInlineModel(root, refusedSpec, enumListsConfig);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'method subscriptions.create: body parameter tags',
+      'the name SubscriptionNewParamsKind in the root package, declared by method subscriptions.create and method subscriptions.create',
+      'the name ScheduleDay in the root package, declared by model Schedule and model Schedule',
+    ]);
+  });
+
+  it.each([
+    ['an inline enum', 'mode: { type: string, writeOnly: true, enum: [a, b] }'],
+    [
+      'a list of inline enums',
+      'modes: { type: array, writeOnly: true, items: { type: string, enum: [a, b] } }',
+    ],
+  ])(
+    'refuses %s only the params form of a model used on both sides declares, which vet rejected as undefined (457-E fix round 1)',
+    async (_shape, propertyLine) => {
+      const spec = enumListsSpec
+        .replace(
+          "                schedule: { $ref: '#/components/schemas/Schedule' }\n",
+          "                schedule: { $ref: '#/components/schemas/Schedule' }\n                sub: { $ref: '#/components/schemas/Subscription' }\n",
+        )
+        .replace(
+          '        id: { type: string }\n    Schedule:',
+          `        id: { type: string }\n        ${propertyLine}\n    Schedule:`,
+        );
+      const model = await buildInlineModel(root, spec, enumListsConfig);
+      const wireName = propertyLine.slice(0, propertyLine.indexOf(':'));
+
+      expect(goWriter.inspect(model).shapes).toEqual([
+        {
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: '/components/schemas/Subscription',
+          configKeyPath: null,
+          owner: 'F23 (M5)',
+          description: `model Subscription: property ${wireName}: an inline enum only its params form declares`,
+        },
+      ]);
     },
   );
 

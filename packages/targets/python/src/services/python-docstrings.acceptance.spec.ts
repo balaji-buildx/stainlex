@@ -28,11 +28,10 @@ const differenceLedger = JSON.parse(
 /**
  * The method and wrapper-property docstrings each fixture's written `resources/` modules and the
  * pinned ones do not share, member by member, as the text, the spacing or the `Args:` entry that
- * differs, by fixture name (F22, task 432-M notes). The entries are compared as a set
+ * differs, by fixture name (F22, task 432-M notes; empty since 432-D). The entries are compared as a set
  * (`diffMemberDocstrings`): they follow the signature's order, which `python-wire-names.spec.ts`
  * compares with O's (M7 parity round 1), while I keeps spec order under its unread
- * `settings.sort_schema_properties: false`. I's rows are its `dimensions` and `top_n` entries,
- * documented by their variant (432-D).
+ * `settings.sort_schema_properties: false`.
  */
 const methodDifferenceLedger = JSON.parse(
   readFileSync(
@@ -217,8 +216,8 @@ function listMemberDocstrings(content: string): IMemberDocstring[] {
     className = classLine.exec(line)?.[1] ?? className;
     const definedMember = memberLine.exec(line)?.[1];
     if (definedMember !== undefined) {
-      // The class lower-cased, as stainlex's acronym casing is not O's (`RouteIdsForAgencyResource`,
-      // `RouteIDsForAgencyResource`; follow-up 481-T).
+      // The class lower-cased, as the ledger keys it (written before 481-T, when stainlex wrote
+      // `RouteIdsForAgencyResource` for O's `RouteIDsForAgencyResource`).
       memberName = `${className.toLowerCase()}.${definedMember}`;
       definitionCounts.set(memberName, (definitionCounts.get(memberName) ?? 0) + 1);
     }

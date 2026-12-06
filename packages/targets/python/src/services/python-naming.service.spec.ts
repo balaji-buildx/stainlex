@@ -162,6 +162,90 @@ describe('PythonNamingService (M5a task 408)', () => {
     });
   });
 
+  describe('writes an id word after another word as ID, and its plural as IDs (481-T)', () => {
+    it.each([
+      ['route_ids_for_agency', 'RouteIDsForAgency', 'O api.md:151@b90fe1f'],
+      ['stop_ids_for_agency', 'StopIDsForAgency', 'O api.md:115@b90fe1f'],
+    ])('a type named %s is %s (%s)', (name, typeName) => {
+      expect(pythonNamingService.toTypeName(name, casing)).toBe(typeName);
+    });
+
+    it('names the resource classes of route_ids_for_agency (O resources/route_ids_for_agency.py:23@b90fe1f, _client.py:92@b90fe1f)', () => {
+      expect(pythonNamingService.toResourceClassNames('route_ids_for_agency', casing)).toEqual({
+        sync: 'RouteIDsForAgencyResource',
+        async: 'AsyncRouteIDsForAgencyResource',
+        rawResponse: 'RouteIDsForAgencyResourceWithRawResponse',
+        asyncRawResponse: 'AsyncRouteIDsForAgencyResourceWithRawResponse',
+        streamingResponse: 'RouteIDsForAgencyResourceWithStreamingResponse',
+        asyncStreamingResponse: 'AsyncRouteIDsForAgencyResourceWithStreamingResponse',
+      });
+    });
+
+    it.each([
+      [
+        'RouteIdsForAgencyListResponse',
+        'RouteIDsForAgencyListResponse',
+        'O types/route_ids_for_agency_list_response.py:22@b90fe1f',
+      ],
+      [
+        'ArrivalsAndDeparturesForLocationListResponseDataEntryNearbyStopId',
+        'ArrivalsAndDeparturesForLocationListResponseDataEntryNearbyStopID',
+        'O types/arrivals_and_departures_for_location_list_response.py:277@b90fe1f, a camelCase wire word',
+      ],
+    ])('respells %s as %s (%s)', (typeName, respelled) => {
+      expect(pythonNamingService.respellIdWords(typeName, casing)).toBe(respelled);
+    });
+
+    it.each([
+      ['Ids', 'a bare ids word: no pin, UNCONFIRMED'],
+      ['IdsList', 'a leading ids word: no pin, UNCONFIRMED'],
+      ['Idaho', 'no id word'],
+      ['TripIdentity', 'no id word'],
+      ['StopIDs', 'already respelled'],
+    ])('keeps %s (%s)', (typeName) => {
+      expect(pythonNamingService.respellIdWords(typeName, casing)).toBe(typeName);
+    });
+
+    it('keeps the SDK casing when the config takes id out of the initialisms (custom_casings)', () => {
+      const withoutId: ICasingModel = {
+        initialisms: defaultInitialisms.filter((word) => word !== 'id'),
+        overrides: [],
+      };
+
+      expect(pythonNamingService.toTypeName('route_ids_for_agency', withoutId)).toBe(
+        'RouteIdsForAgency',
+      );
+      expect(pythonNamingService.respellIdWords('TripId', withoutId)).toBe('TripId');
+    });
+
+    it('keeps the SDK casing when the config spells id or ids in PascalCase itself (custom_casings)', () => {
+      const withIdsOverride: ICasingModel = {
+        initialisms: defaultInitialisms,
+        overrides: [
+          {
+            word: 'ids',
+            snake: null,
+            pascal: 'Ids',
+            capital: null,
+            camel: null,
+            singular: null,
+            plural: null,
+          },
+        ],
+      };
+
+      expect(pythonNamingService.toTypeName('route_ids_for_agency', withIdsOverride)).toBe(
+        'RouteIdsForAgency',
+      );
+    });
+
+    it('keeps the module name: the plural stays one snake_case word (O types/route_ids_for_agency_list_response.py@b90fe1f)', () => {
+      expect(pythonNamingService.toModuleName('RouteIDsForAgencyListResponse', casing)).toBe(
+        'route_ids_for_agency_list_response',
+      );
+    });
+  });
+
   it('refuses a page alias, which the skeleton never writes', () => {
     expect(() => pythonNamingService.toPageAliasName('Card')).toThrow(UnwritableSdkModelException);
   });

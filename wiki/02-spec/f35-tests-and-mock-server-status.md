@@ -372,3 +372,21 @@ serves must fail, so the suite proves it reaches Prism through that variable and
   property type it was derived from, by identity; Python's `rewordCause` rewords only the constraints and emptied
   unions its type reader built, so a spec's own undeclared required name keeps the deriver's words. A TypeScript spec
   proves the plain-call keyword block: a `minProperties` field with only an ambiguous `oneOf` value skips the test.
+
+**2026-12-06 (M5b task 466): the generated Go tests.** The Go writer writes `<resource>_test.go`, `client_test.go` and
+`usage_test.go` ([F23](f23-go-status.md)); `test/e2e/m5-go-generated-tests.e2e.spec.ts` runs them against Prism.
+- **Values** come from the writer-kit deriver for untagged scalar fields only, a divergence from H's and A's fully filled
+  literals. Any other value is left out or skips the test (`Test/ValueOmitted`), and a value no value satisfies is a
+  `testValue` shape, as for the other targets.
+- **`Test/NotWritten`** (Note, new, name to confirm) marks a test or test file left out. It covers `client_test.go` or
+  `usage_test.go` whose README example is unset (located at `readme.example_requests`), names a method the tests cannot
+  call (at the slot), or gives a path param no text (at the param). It also covers the two streaming client tests of a
+  streaming SDK, and an endpoint test whose path argument has no value (at the method's spec node).
+- **Mock skips in process specs.** The Go process specs' `runGoOffline` sets `SKIP_MOCK_TESTS=true` by default, so a
+  generated mock test skips there with no mock running. A spec that must see one pass sets it to `false`, as the e2e
+  does.
+
+**2026-12-06 (M5b task 469): the Go runtime's own unit tests are not written.** The pinned Go SDKs ship tests for
+their runtime packages (`internal/apijson/*_test.go`, `packages/param/*_test.go` and others; 11 in H `8dd4897`, 5 in
+O `f279718`, listed in the [F23](f23-go-status.md) checklist fixtures). stainlex writes none. Owner: **phase 3**
+(controller ruling), as they change neither the SDK's surface nor its behaviour.

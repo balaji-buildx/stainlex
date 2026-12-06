@@ -5,6 +5,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
@@ -148,7 +149,7 @@ export class SdkModelBuilderService {
     context: ISdkModelBuildContext,
   ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
     const models = this.parts.modelWireUseService.recordWireUse(tree, [
-      ...declaredDefinitions,
+      ...this.parts.modelWireUseService.recordSpecReach(tree, declaredDefinitions, context.spec),
       ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
     ]);
     const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
@@ -246,6 +247,7 @@ export class SdkModelBuilderService {
           ]),
         ),
       ),
+      propertyOnlyNullableReferences: listPropertyOnlyNullableReferences(source.spec),
       ownModelPointer: null,
       direction: null,
       isMultipartBody: false,

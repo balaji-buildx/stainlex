@@ -304,6 +304,7 @@ reports proposed and nobody has confirmed, so the user can settle them in one pa
 | `hostedReferenceCode`, `scannedWorkflowDirectory`, `hostedReferenceFix`, `redactedPathSegment` (`<hosted name>`) | constants | 625 | none | Scan settings; the placeholder for a hosted name in a printed path (follow-up `3908c972`) |
 | `GitCloneService.listAddedLines`, `IAddedLine`, private `readWhole`, `readAddedLines`, `hunkNewStartPattern`, `plainDiffOptions` | method, interface, private | 625 | none | The lines a commit adds, with their line numbers |
 | private `namesHostedIdentifier`, `redactPath` | methods | 625 | none | Redact hosted names in a printed path (follow-up `3908c972`) |
+| `build --target <target>`, `IBuildCommandOptions.target`, `IBuildRequest.selectedTargets`, `BuildSourceService.selectTargets`, private `describeUnbuildableTarget`, `IAdoptionRegenerationFixture.selectedTargets` (test) | CLI flag, fields, methods | D110 | `--only`, `targetSelection` | Build, and with `--integrate` integrate, only the named targets |
 
 ## Diagnostic and error codes
 
@@ -360,5 +361,9 @@ These are user-facing: they appear in `lint` and `build` output and exit codes. 
 | `toOptionsMergeLine` | constant | 463 | none | the Go method line merging the service's options, a method's `default_request_options` and the call's |
 | `--build-variant`, `IConformanceRequest.buildVariant`, `selectBuildVariants`, `ConformanceCommandService` | CLI flag, field, method, service | 463 | none | run one driver build variant, such as Go's `v2`; the `conformance` command moved out of `CommandRegistrationService` |
 | `conformanceBuildVariantUnknown` (exit 2), `ConformanceBuildVariantUnknownException` | exception code, class | 463 | none | `--build-variant` names a variant the driver lacks |
+| `targetSelectionInvalid` (exit 2), `TargetSelectionInvalidException` | exception code, class | D110 | `targetNotSelectable` | `--target` names a target the config does not list, skips, or stainlex has no writer for |
 | `listClientBehaviourRefusals`, `prependResourceHeaders`, `clientCoreRefusedKeys` (test) | constants | 463 | none | the client behaviours Go refuses (D105); a resource's default headers prepended per method; the client-core keys the specs expect refused |
 | `Config/KeyNotApplicable` (M1a option) | diagnostic | M1a | `Config/InapplicableKey` | Listed on the M1a page, not repeated here |
+| `Test/NotWritten` | Note | 466 | none | A target writer leaves out a generated test or test file because no pin lets it derive what it calls (Go's `client_test.go`, `usage_test.go`, the streaming client tests, an endpoint test with a path argument that has no value) |
+| `Unsupported/ReadmeBlockOmitted` | Note | 467 | none | A README writer leaves out the code examples of sections that call an SDK method, because no pinned README states which method the example calls (owner F34) |
+| `Test/ValueOmitted` (reuse by Go) | Warning | 466 | none | Go raises the existing F35 code for a test value it does not write, with its F35 meaning; the user is asked to confirm the reuse, not a new name |

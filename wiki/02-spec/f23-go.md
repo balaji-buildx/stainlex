@@ -6,6 +6,19 @@ area: target
 phase: 2
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
 stainless_keys: [targets.go, targets.go.package_name, targets.go.module_path, targets.go.options.go_module_path_override, targets.go.options.option_package_name, targets.go.options.client_name, targets.go.options.go_language_version, targets.go.options.code_style, targets.go.options.enable_v2, targets.go.options.union_property_getters, targets.go.options.subtle_union_naming, targets.go.options.remove_params_suffix, targets.go.options.path_param_encoding, targets.go.options.escape_html_in_json, targets.go.options.nullable_map_items, targets.go.options.back_compat_options_field_name, x-stainless-go-rename-response-model, x-stainless-nominal]
+open_in_later_phase:
+  - criterion: Webhooks and WebSockets, client option `default` or `server_variable`, `omit_stainless_headers`, v1 SSE and JSON Lines
+    owner: phase 3
+    reason: re-check on new evidence (the F23 status note, 2026-11-28 (tasks 456 and 463))
+  - criterion: `code_style` including `v2_migration`, `option_package_name`, `back_compat_options_field_name` and `nullable_map_items`
+    owner: phase 3
+    reason: re-check on new evidence (the F23 status note, follow-up 460-K, 2026-12-06)
+  - criterion: NDJSON bodies, path-parameter escaping and digit-leading enum values
+    owner: phase 3
+    reason: re-check on new evidence (the F23 status note, 2026-11-28)
+  - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
+    owner: phase 3
+    reason: re-check on new evidence (D108, 2026-12-06)
 ---
 
 # F23 — Go target
@@ -339,52 +352,7 @@ The 447 review's minors are done:
   overflow.
 - The provenance entries for `indent.go` and `shims/shims.go` carry a note.
 
-## Update, 2026-11-15: the v2 runtime (M5 task 446)
-
-The v2 runtime (`runtime/v2/`) was the skeleton's copy of H. It is now written fresh to H (hypeman-go `8dd4897`):
-`field.go`, `packages/{param,respjson,ssestream}`, `internal/paramutil` and the v2 `apijson`, `apiquery` and
-`apiform`. `internal/encoding/json` (task 447) and `internal/apierror` are unchanged.
-
-**Evidence.** Each file's citation and admission clause is its entry in the provenance manifest:
-- Where A and H are identical, clause (a) applies: most files.
-- H's deltas are clause (b): the `typ` field rename in the encoders and the decoder, and `WithSkipCompaction`
-  (`H packages/param/encoder.go:69,99@8dd4897`).
-- Not shipped:
-  - A's custom-decoder hook (`A internal/apijson/decoder.go:174-190@80df704`), which is A's own;
-  - A's SSE event switch (`A packages/ssestream/ssestream.go:153-175@80df704`), which is single-source. Task 456
-    writes the switch to F14.
-
-  `ssestream.go` is H's: it decodes every event's data (`H packages/ssestream/ssestream.go:152-158@8dd4897`). It keeps
-  H's banner, so it ships with the stainlex header.
-
-**Kept exactly as H has them:**
-- every exported name and signature;
-- the error and panic strings, including the build-time panic on the `indices` query format
-  (`H internal/apiquery/encoder.go:305-306@8dd4897`);
-- the tag options (`omitzero`, `default`, `inline`, `extrafields`);
-- the `respjson.Field` statuses. An undeclared property is recorded with its raw JSON, but is not valid;
-- `guardUnknown`'s constant check (`H internal/apijson/decoder.go:685-687@8dd4897`). It never fires:
-  `reflect.Value.Equal` compares the named constant type with a plain `string`, and values of different types are
-  never equal;
-- the content-type lookup. `ssestream.NewDecoder` looks up the `content-type` header exactly as sent, while
-  `RegisterDecoder` lowercases its key (`H packages/ssestream/ssestream.go:21-42@8dd4897`). A registered decoder is
-  therefore found only when the header is already lowercase;
-- extra fields applied in map order (`H packages/param/encoder.go:51-64@8dd4897`), so two new keys can come out in
-  either order. This is runtime fidelity to H: [P3](../01-principles/principles.md) covers generated files, not
-  request order at run time.
-
-**Written fresh (G20).** The structure is new: one channel stand-in per cache, table-driven primitive decoders, a
-struct-decoder plan, union decoder types, and `reflect.TypeFor` in place of H's `typeFor` shim.
-
-There are two internal differences, neither visible to callers: embedded-field index paths are copied, and struct
-fields are ordered with a stable sort.
-
-**Tests.** Go tests in the runtime tree, which never ship, cover:
-- the `param.Opt` round trip and skip-compaction;
-- `respjson` metadata on a struct shaped like task 448's output;
-- `paramutil` and `ssestream`.
-
-H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
+Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 
 **Note, 2026-12-04 (M7 task 635).** The Go writer has no `checkCommands` yet. The parity proof's preview build refuses any `go`/`gofmt` it starts (`test/parity/preview-build-pipeline.ts`), so when this page adds them, first route them through the seeded offline Go environment (`tools/seeds/go-environment.json`, `GOENV=off`).
 

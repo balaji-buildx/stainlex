@@ -89,6 +89,9 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.listsModelOnlyGroupsInResourceOrder} Go lists no models-only group. */
   readonly listsModelOnlyGroupsInResourceOrder = false;
 
+  /** {@inheritDoc ILanguageProfile.apiMdSharedGroupHeading} Go keeps its own `$shared` heading; no override. */
+  readonly apiMdSharedGroupHeading = null;
+
   /** {@inheritDoc ILanguageProfile.nullLiteral} Go has none: the surface picks `param.Null` or a zero value. */
   readonly nullLiteral = 'nil';
 
@@ -279,12 +282,14 @@ export class GoLanguageProfile implements ILanguageProfile {
    * {@inheritDoc ILanguageProfile.applyNamingOverrides}
    *
    * @remarks
-   * Go: the writer's one rename, each model under the name Go keeps
-   * (`GoNamingService.restoreClassClashNames`); the Go writer refuses a naming override on a model
-   * instead of honouring it.
+   * Go: the model as Go writes it, which the writer reads too: each model under the name Go keeps
+   * (`GoNamingService.restoreClassClashNames`), and without the declared models Go does not write
+   * (`isWrittenModel`, D113). The Go writer refuses a naming override on a model instead of
+   * honouring it.
    */
   applyNamingOverrides(model: ISdkModel): ISdkModel {
-    return this.goNamingService.restoreClassClashNames(model);
+    const named = this.goNamingService.restoreClassClashNames(model);
+    return { ...named, models: named.models.filter(isWrittenModel) };
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenModels} */

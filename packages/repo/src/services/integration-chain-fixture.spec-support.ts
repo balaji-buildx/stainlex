@@ -97,6 +97,8 @@ export class PassingTreeCheck implements IIntegratedTreeCheck {
       flaggedPaths: [],
       errors: [],
       unresolvedModuleErrors: [],
+      isUnresolvedImportCascading: false,
+      treeModuleNames: [],
     });
   }
 }

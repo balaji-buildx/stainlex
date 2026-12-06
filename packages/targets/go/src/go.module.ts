@@ -1,5 +1,4 @@
 import { type ModelNamingService, ModelWireUseService } from '@stainlex/sdk-model';
-import { ModelRenameService } from '@stainlex/writer-kit';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
 import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
@@ -30,6 +29,7 @@ import { GoConformanceDriver } from './services/go.conformance-driver.js';
 import { GoDriverCallService } from './services/go-driver-call.service.js';
 import { GoDriverFileService } from './services/go-driver-file.service.js';
 import { createGoLanguageProfile } from './go-documentation.module.js';
+import { createGoTestServices } from './go-test.module.js';
 import { GoWriter } from './services/go.writer.js';
 import { V1ResourceFileService } from './services/v1-resource-file.service.js';
 import { V1StructService } from './services/v1-struct.service.js';
@@ -87,6 +87,7 @@ export function createGoModule(
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
     goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService),
+    ...createGoTestServices(shared),
   });
   return {
     goWriter,
@@ -147,7 +148,7 @@ function createUnwritableShapeFinder(
  * @returns the shared services.
  */
 function createSharedServices(modelNamingService: ModelNamingService): IGoSharedServices {
-  const goNamingService = new GoNamingService(modelNamingService, new ModelRenameService());
+  const goNamingService = new GoNamingService(modelNamingService);
   const goTypeService = new GoTypeService(goNamingService);
   const goSourceService = new GoSourceService();
   const goSourceRenderer = new GoSourceRenderer(goSourceService);

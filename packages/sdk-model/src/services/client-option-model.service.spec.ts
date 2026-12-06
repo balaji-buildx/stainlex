@@ -108,6 +108,7 @@ async function buildClientOptions(lines: readonly string[]): Promise<IBuiltClien
     modelNamesByReference: new Map(),
     modelNamesByLink: new Map(),
     modelNamesByDuplicatePointer: new Map(),
+    propertyOnlyNullableReferences: new Set<string>(),
     isVariantTitleFirst: false,
     namingOverrideCarriers: new Map(),
     sharedTypes: null,

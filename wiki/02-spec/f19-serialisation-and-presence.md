@@ -6,6 +6,10 @@ area: runtime
 phase: 1
 depends_on: [F1, F7, F8, F16]
 stainless_keys: [query_settings, query_settings.nested_format, query_settings.array_format, multipart_settings, multipart_settings.array_format, x-stainless-empty-object, x-stainless-useDefault]
+open_in_later_phase:
+  - criterion: Path, header and cookie parameters (`pathParameterType`, `contentSerialisedParameter`, `headerParameterType`) and the `+json` request media type, still refused
+    owner: phase 3
+    reason: re-check on new evidence (the M5c task 490 note, 2026-11-10; the M4 task 308 note on F19 names M5a and M5b as the owners of its style and explode item, so it has no entry)
 ---
 
 # F19 — Serialisation and field presence

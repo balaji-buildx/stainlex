@@ -128,3 +128,18 @@ Both now read the build variants each target's driver builds.
   a selected run's ids match a full run's.
 - A name the driver lacks exits `2` (`conformanceBuildVariantUnknown`), and nothing is built.
 - The Go gates run one surface each: 463 runs `v2` and 464 runs `v1`.
+
+## Update, 2026-12-06: the Go divergence rows (M5b task 462, closed by task 471)
+
+Two rows on the divergence table above are the Go ones task 462 pinned in the shipped scenarios (decision 4 of
+[M5 design](../07-implementation/phase-2/m5-design-v1.md) §6). Both are `divergence`, reproduced, under all four Go
+editions.
+- **`Retry-After` is uncapped.** `retries/f12-acceptance-3` has a `go` divergence whose second 429 carries
+  `retry-after: 61` and whose expected gaps are 1 500 ms and a directed 61 000 ms (band 60 975 to 61 250 ms), with
+  `timeoutMs` 90 000 so the runner's 60 s kill does not fire. K caps the value below one minute, H and O do not
+  ([F23](f23-go-status.md), the 2026-12-06 corrections).
+- **No logger.** `escapeHatches/f18-acceptance-4`, `f18-log-query-api-key` and `f18-log-oauth-token-request` carry a `go`
+  divergence with `absent` log expectations only. The driver drops `log_level` as an option with no Go equivalent.
+- **The Go divergences in all.** Acceptance 1 counts 14 on v2 and 11 on v1 (the v1 count is the v2 one less the three
+  whose scenarios are `notWritten` on v1), each pinned in its scenario file
+  ([F23 status](f23-go-status.md), tasks 463 and 464, which names all 14).

@@ -16,12 +16,28 @@ export {
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {
   observedCheckoutActionReference,
+  observedCiCheckoutActionReference,
+  observedCiSetupGoActionReference,
+  observedSetupGoActionReference,
   observedSetupNodeActionReference,
   pinnedCheckoutActionReference,
   pinnedSetupNodeActionReference,
   pinnedSetupUvActionReference,
 } from './constants/github-action-references.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
+export {
+  brewBootstrapLines,
+  buildShellScript,
+  scriptOpeningLines,
+  stampScriptFileHeader,
+} from './constants/shell-script.constant.js';
+export {
+  renderMockScriptLines,
+  renderMockTestPreludeLines,
+  renderValidatorFlags,
+  steadyCommand,
+  steadyPackage,
+} from './constants/steady-mock-scripts.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
 export {
   describeUndeclaredRequired,

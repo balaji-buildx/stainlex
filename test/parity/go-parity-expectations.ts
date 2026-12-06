@@ -1,14 +1,7 @@
 import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { phase3Owner, wireReownedReason } from './parity-run-support.js';
-
-/** The owner of the Go writer's open rows: the Go target feature and the rounds that fix its rows. */
-const goWriterOwner = 'F23 (M5), parity fix rounds';
-
-/** Why `goWriterOwner` owns them (task 639 controller ruling, 2026-12-05). */
-const goWriterReason =
-  'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
+import { anthropicGoReownedReason, phase3Owner, wireReownedReason } from './parity-run-support.js';
 
 /**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
@@ -132,7 +125,7 @@ const runtimeSpellingReason =
  * keeps its rename). The Go target writes each model under `nameBeforeClassRename`
  * (`GoNamingService.restoreClassClashNames`), so hypeman-go loses `SnapshotSchedule2` and the two
  * `InstanceSnapshotScheduleService` signatures (check 2, 11 to 8). The 8 left are the declared models
- * no method reaches (go-output-observed-v1-21 section 2).
+ * no method reaches (go-output-observed-v1-23 section 2).
  *
  * Fix round 4d, fix round 1 (task 639, 2026-12-06): the user's D113 has Go leave out a declared
  * model no method reaches unless `force_generation` keeps it (`IModelDefinition.isMethodReached`,
@@ -141,6 +134,8 @@ const runtimeSpellingReason =
  * anthropic's refusals fall from 91 to 81: its derived config links no `stream_event_model`, so the
  * stream event models (`MessageStreamEvent` and its members) and the deltas only they reach are
  * unreached and left out, though A writes them (its real config is not published).
+ * Parity round 5, fix round 1 (2026-12-06): by user decision D112, anthropic-go is owned by phase 3. Its 91 refusals
+ * stay recorded; writing them would still leave check 1 failing on hand edits inside generated files.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -148,8 +143,8 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 81 }],
     checkStatuses: [],
     differenceCounts: [],
-    owner: goWriterOwner,
-    ownerReason: goWriterReason,
+    owner: phase3Owner,
+    ownerReason: anthropicGoReownedReason,
     checkOwners: [],
   },
   {

@@ -267,6 +267,19 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     },
   );
 
+  it('parity round 5 fix round 1: still flattens a union whose variant is a nullable component', async () => {
+    const nullableVariantSpec = shapesSpec.replace(
+      '    CardPaused:\n      type: object\n',
+      '    CardPaused:\n      type: object\n      nullable: true\n',
+    );
+    expect(nullableVariantSpec).not.toBe(shapesSpec);
+    const model = await buildInlineModel(root, nullableVariantSpec, shapesConfig);
+    const card = (await goWriter.write(model, context)).find(({ path }) => path === 'card.go');
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(card?.content).toContain('func (u EventUnion) AsAny() anyEvent {');
+  });
+
   it('writes client-core with the constant package and no constant (H ships it empty)', async () => {
     const model = await buildClientCoreModel(repositoryRoot, GoSurface.v2);
     const files = await goWriter.write(model, context);

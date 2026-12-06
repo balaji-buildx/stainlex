@@ -9,7 +9,7 @@ import {
   type ModelNamingService,
   defaultInitialisms,
 } from '@stainlex/sdk-model';
-import type { ModelRenameService } from '@stainlex/writer-kit';
+import { ModelRenameService } from '@stainlex/writer-kit';
 
 import {
   goCasingOverridesBySurface,
@@ -79,11 +79,12 @@ const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
 export class GoNamingService {
   /**
    * @param modelNamingService - the SDK model's namer, which owns casing and singularising.
-   * @param modelRenameService - renames declared models everywhere the SDK model names them.
+   * @param modelRenameService - renames declared models everywhere the SDK model names them;
+   *   stateless, so one of its own by default.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
-    private readonly modelRenameService: ModelRenameService,
+    private readonly modelRenameService: ModelRenameService = new ModelRenameService(),
   ) {}
 
   /**

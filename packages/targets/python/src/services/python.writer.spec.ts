@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel } from '@stainlex/sdk-model';
@@ -8,6 +11,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
 
+/** Declared models whose schema is another declared model; `PrimaryCard`, nullable, is a response. */
+const modelAliasesFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/model-aliases/', import.meta.url),
+);
 /** The conformance fixture whose schemes the pagination specs write. */
 const paginationFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
@@ -20,7 +27,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, `x` when it is executable, a NUL, in
  * path order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '4554bc6f595e9aab6e303cc337958c6e2c81344e186d5edcf592e1c2a36dbff1';
+const pinnedOutputSha256 = 'd9c33d00a07181c27932399e4ec1a1d8e62221d8c88e0ec425f1999744d4d715';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -262,6 +269,26 @@ describe('PythonWriter', () => {
         UnwritableSdkModelException,
       );
     });
+  });
+
+  it('parity round 5 fix round 1: a nullable component used as a method response still builds', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-python-aliases-'));
+    try {
+      copyFileSync(
+        join(modelAliasesFixtureDirectory, 'openapi.yml'),
+        join(directory, 'openapi.yml'),
+      );
+      const config = readFileSync(join(modelAliasesFixtureDirectory, 'stainless.yml'), 'utf8');
+      writeFileSync(
+        join(directory, 'stainless.yml'),
+        config.replace('targets:\n', 'targets:\n  python: { package_name: aliases }\n'),
+      );
+      const aliasModel = await buildFixtureModel(directory, ['python']);
+
+      expect(pythonWriter.inspect(aliasModel).shapes).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('refuses to write a model with a shape inspect lists, as an internal guard', async () => {

@@ -79,12 +79,13 @@ export class PythonWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.inspectWritten(
-      this.parts.pythonNamingOverrideService.applyTypeNameOverrides(model),
-    );
+    return this.inspectWritten(this.parts.pythonNamingOverrideService.applyNamingOverrides(model));
   }
 
-  /** Inspects the model the writer writes: the one a `python` `type_name` has renamed. */
+  /**
+   * Inspects the model the writer writes: the one a `python` `type_name` has renamed, its type
+   * names respelled as Python writes them.
+   */
   private inspectWritten(model: ISdkModel): ITargetInspection {
     const inspection = this.parts.pythonUnwritableShapeFinder.inspect(model);
     if (inspection.shapes.length > 0) {
@@ -98,14 +99,15 @@ export class PythonWriter implements ITargetWriter {
    * Writes the SDK's files.
    *
    * @param sdkModel - the SDK model, with no shape `inspect` lists; the writer writes it with the
-   *   declared models a `python` `type_name` renames renamed.
+   *   declared models a `python` `type_name` renames renamed and its type names respelled as Python
+   *   writes them.
    * @param context - the generator version, stamped into every generated file's header.
    * @returns the files, formatted.
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape `inspect`
    *   lists, which core never writes.
    */
   async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const model = this.parts.pythonNamingOverrideService.applyTypeNameOverrides(sdkModel);
+    const model = this.parts.pythonNamingOverrideService.applyNamingOverrides(sdkModel);
     const [unwritableShape] = this.inspectWritten(model).shapes;
     if (unwritableShape !== undefined) {
       throw new UnwritableSdkModelException(

@@ -443,4 +443,61 @@ describe('stainlex build --integrate', () => {
     expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'outputPathNotOwned' } });
     expect(git(clone, ['rev-parse', 'HEAD'])).toBe(git(clone, ['rev-parse', 'main']));
   });
+
+  describe('--target, with a second enabled target that has no output path (D110)', () => {
+    beforeEach(() => {
+      const configPath = join(workspace, 'stainless.yml');
+      writeFileSync(
+        configPath,
+        replaceOnce(
+          readFileSync(configPath, 'utf8'),
+          'typescript: { package_name: acme, production_repo: acme/acme-sdk#main }',
+          'typescript: { package_name: acme, production_repo: acme/acme-sdk#main }\n  python: { package_name: acme }',
+        ),
+      );
+    });
+
+    it('integrates only the selected target: --target typescript commits it while python is unmapped', async () => {
+      const generatedBefore = git(clone, ['rev-parse', 'generated']);
+
+      const run = await runCli(['build', '--integrate', '--target', 'typescript', '--skip-tests']);
+
+      expect(JSON.parse(run.stdout)).toMatchObject({
+        isFailing: false,
+        error: null,
+        writtenTargets: [{ target: 'typescript', committedBranch: 'generated' }],
+        failedTargets: [],
+      });
+      expect(run.exitCode).toBe(ExitCode.success);
+      expect(git(clone, ['rev-list', '--count', `${generatedBefore}..generated`])).toBe('1');
+    });
+
+    it('keeps the every-target rule without --target: the unmapped python target refuses the run', async () => {
+      const generatedBefore = git(clone, ['rev-parse', 'generated']);
+
+      const run = await runCli(['build', '--integrate', '--skip-tests']);
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(JSON.parse(run.stdout)).toMatchObject({
+        writtenTargets: [],
+        error: { code: 'missingOutputPath', exitCode: 2 },
+      });
+      expect(run.stdout).toContain('The python target has no output path');
+      expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
+    });
+
+    it('refuses an unknown target as a usage error naming it, before anything is built', async () => {
+      const generatedBefore = git(clone, ['rev-parse', 'generated']);
+
+      const run = await runCli(['build', '--integrate', '--target', 'kotlin', '--skip-tests']);
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(JSON.parse(run.stdout)).toMatchObject({
+        writtenTargets: [],
+        error: { code: 'targetSelectionInvalid', exitCode: 2 },
+      });
+      expect(run.stdout).toContain('The kotlin target cannot be built');
+      expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
+    });
+  });
 });

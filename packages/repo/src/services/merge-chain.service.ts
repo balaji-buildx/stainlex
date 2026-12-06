@@ -9,6 +9,7 @@ import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
 import type { IQueueRun } from '../interfaces/i-queue-run.js';
 import type { GitRepositoryService } from './git-repository.service.js';
+import { MergeVetComparisonService } from './merge-vet-comparison.service.js';
 import { PickVetService } from './pick-vet.service.js';
 
 /**
@@ -30,7 +31,7 @@ export class MergeChainService {
    * @param git - reads the branches and makes the cherry-pick.
    */
   constructor(private readonly git: GitRepositoryService) {
-    this.vetting = new PickVetService(git);
+    this.vetting = new PickVetService(git, new MergeVetComparisonService());
   }
 
   /**
@@ -87,7 +88,7 @@ export class MergeChainService {
   ): Promise<readonly string[] | null> {
     const judgement = await this.vetting.judge(vetting, scope, picked, `${picked}^`);
     if (judgement.verdict === MergeVetVerdict.failed) {
-      vetting.collector.add(this.vetting.describeFailure(vetting, scope, judgement.merged, false));
+      vetting.collector.add(this.vetting.describeFailure(vetting, scope, judgement, false));
       return judgement.merged.flaggedPaths;
     }
     if (judgement.verdict !== MergeVetVerdict.passed) {

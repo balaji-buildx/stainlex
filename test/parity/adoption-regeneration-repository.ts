@@ -106,18 +106,16 @@ export class AdoptionRegenerationRepository {
    * @param root - the fixture's scratch directory.
    * @param fixture - the fixture.
    * @param api - the scripted GitHub API, the forge.
-   * @param overlayAnchors - the anchor texts the overlay's generated-line edits find.
    */
   private constructor(
     private readonly root: string,
     private readonly fixture: IAdoptionRegenerationFixture,
     private readonly api: IScriptedGithubApi,
-    overlayAnchors: Pick<ICustomCodeSource, 'anchorDescription' | 'anchorOperationPath'>,
   ) {
     [this.owner = '', this.repo = ''] = fixture.productionRepo.split('/');
     this.workingPath = join(root, this.owner, this.repo);
     this.mirrorPath = join(root, 'remotes', this.owner, `${this.repo}.git`);
-    this.overlayAnchors = overlayAnchors;
+    this.overlayAnchors = readOverlayAnchors(readPinnedInputs(fixture));
   }
 
   /**
@@ -141,26 +139,27 @@ export class AdoptionRegenerationRepository {
     const pinnedTree = join(repositoryRoot, fixture.pinnedTree);
     let g0Tree = pinnedTree;
     if (baseline === AdoptionBaseline.constructed) {
-      g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture.target);
-      writeReleasedVersion(g0Tree, readManifestVersion(pinnedTree));
+      g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture);
+      writeReleasedVersion(
+        join(g0Tree, fixture.implicitVersionFile),
+        readManifestVersion(pinnedTree),
+      );
     }
-    const repository = new AdoptionRegenerationRepository(
-      root,
-      fixture,
-      api,
-      readOverlayAnchors(inputs),
-    );
+    const repository = new AdoptionRegenerationRepository(root, fixture, api);
     repository.writeBranches(g0Tree);
     api.trackBranchTips((branch) => repository.readMirrorTip(branch) ?? '0'.repeat(40));
     return repository;
   }
 
   /**
-   * Runs `stainlex adopt <clone> --push` for real with the pinned spec and config.
+   * Runs `stainlex adopt <clone> --push` for real with the pinned spec and the pinned config's own
+   * bytes, whichever G0 is: adopt builds every enabled target in scratch and takes as T1 the one
+   * whose `production_repo` is this repository.
    *
    * @returns the run.
    */
   adopt(): Promise<IAdoptionCliRun> {
+    const configPath = join(repositoryRoot, this.fixture.configPath);
     return this.runCli(join(this.root, 'start'), [
       'adopt',
       this.workingPath,
@@ -169,7 +168,7 @@ export class AdoptionRegenerationRepository {
       '--spec',
       join(repositoryRoot, this.fixture.specPath),
       '--config',
-      join(repositoryRoot, this.fixture.configPath),
+      configPath,
       '--bot-identity',
       botIdentity,
       '--push',
@@ -253,7 +252,9 @@ export class AdoptionRegenerationRepository {
    * `build` mode (586-F): the same integrate chain the CLI runs, with the GitHub review host at the
    * target's repository, so a conflict review is a pull request on the scripted API. The CLI's own
    * `build --integrate` reviews on `LocalGitHost` (branches only, no forge request). The SDK's tests
-   * are skipped, as `--skip-tests` does; the type-check vet still runs.
+   * are skipped, as `--skip-tests` does; the type-check vet still runs. The fixture's
+   * `selectedTargets` are passed as `--target` is (D110), so a config whose other targets this
+   * workspace does not map integrates this repository's target alone.
    *
    * @param inputs - the spec and config the build reads.
    * @returns the build's diagnostics and its failure, if any.
@@ -282,7 +283,12 @@ export class AdoptionRegenerationRepository {
       random: { nextFloat: () => 0.5 },
     });
     const testsSkipped: Pick<IStainlexCore, 'build'> = {
-      build: (request) => core.build({ ...request, isTestStepSkipped: true }),
+      build: (request) =>
+        core.build({
+          ...request,
+          isTestStepSkipped: true,
+          selectedTargets: this.fixture.selectedTargets,
+        }),
     };
     const outcome = await new BuildModeService(
       testsSkipped,
@@ -575,7 +581,8 @@ ${reporter.stderr}`,
 }
 
 /**
- * Reads a fixture's pinned spec and config.
+ * Reads a fixture's pinned spec and config, both their own bytes: what G0, adopt, the rebuild and
+ * every regeneration are built from.
  *
  * @param fixture - the fixture.
  * @returns their texts.
@@ -609,15 +616,16 @@ function readManifestVersion(tree: string): string {
  *
  * @param directory - where the export and the build go.
  * @param inputs - the pinned spec and config.
- * @param target - the target to write.
+ * @param fixture - the target to write, and the `--target` selection the build takes (D110).
  * @returns the built tree.
  * @throws Error when the build wrote no tree for the target.
  */
 async function buildBaseline(
   directory: string,
   inputs: IAdoptionInputs,
-  target: string,
+  fixture: Pick<IAdoptionRegenerationFixture, 'target' | 'selectedTargets'>,
 ): Promise<string> {
+  const { target } = fixture;
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'openapi.yml'), inputs.specText);
   writeFileSync(join(directory, 'stainless.yml'), inputs.configText);
@@ -637,6 +645,7 @@ async function buildBaseline(
     isPushing: false,
     isResuming: false,
     scratchOutputRoot: outputRoot,
+    selectedTargets: fixture.selectedTargets,
   });
   if (!outcome.writtenTargets.some((written) => written.target === target)) {
     throw new Error(`the baseline build wrote no ${target} SDK`);
@@ -645,20 +654,21 @@ async function buildBaseline(
 }
 
 /**
- * Writes the released version into G0's package manifest, where T1 writes the manifest's version
- * too. Other files that carry stainlex's first version keep it, as T1's do: their extra-files entries
- * have no version marker (`Release/ExtraFileNotUpdated`, observed on the first adoption run).
+ * Writes the released version into G0's package manifest (`package.json`, `pyproject.toml`), where
+ * T1 writes the manifest's version too: its `version` key's value, `"version": "…"` or
+ * `version = "…"`. Other files that carry stainlex's first version keep it, as T1's do: their
+ * extra-files entries have no version marker (`Release/ExtraFileNotUpdated`, observed on the first
+ * adoption run).
  *
- * @param tree - the tree.
+ * @param manifestPath - the package manifest in G0's tree.
  * @param version - the released version.
+ * @throws Error when the manifest's `version` key does not hold stainlex's first version.
  */
-function writeReleasedVersion(tree: string, version: string): void {
-  const manifestPath = join(tree, 'package.json');
-  writeFileSync(
-    manifestPath,
-    readFileSync(manifestPath, 'utf8').replace(
-      `"version": "${firstVersion}"`,
-      `"version": "${version}"`,
-    ),
-  );
+function writeReleasedVersion(manifestPath: string, version: string): void {
+  const manifest = readFileSync(manifestPath, 'utf8');
+  const versionKey = /("?version"?\s*[=:]\s*)"([^"]*)"/u;
+  if (versionKey.exec(manifest)?.[2] !== firstVersion) {
+    throw new Error(`${manifestPath} has no version key holding ${firstVersion}`);
+  }
+  writeFileSync(manifestPath, manifest.replace(versionKey, `$1"${version}"`));
 }

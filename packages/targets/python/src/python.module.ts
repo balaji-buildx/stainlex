@@ -214,6 +214,7 @@ function createRuntimeParts(
         testValueModule.parts.testValueFindingService,
       ),
       modelNamingService,
+      pythonNamingService: parts.pythonNamingService,
     }),
   };
 }

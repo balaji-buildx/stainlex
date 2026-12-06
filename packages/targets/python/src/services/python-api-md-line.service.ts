@@ -58,10 +58,10 @@ export class PythonApiMdLineService {
   ) {}
 
   /**
-   * Lists the resources other than `$shared` that declare written models but are no written
-   * resource, such as I's `ilgs.v1`, whose models `api.md` lists in a group of its own
-   * (`I api.md:65-88@12b6674`, task 481). `$shared` is left out: O titles its group `Shared Types`
-   * with no `Types:` label (`O api.md:1-5@b90fe1f`), which is not written yet.
+   * Lists the resources that declare written models but are no written resource, such as I's
+   * `ilgs.v1`, whose models `api.md` lists in a group of its own (`I api.md:65-88@12b6674`, task 481),
+   * and `$shared`, which O titles `Shared Types` with no `Types:` label
+   * (`O api.md:1-5@b90fe1f`, follow-up 481-S; `PythonLanguageProfile.apiMdSharedGroupHeading`).
    *
    * @param model - the SDK model.
    * @returns the resource paths, in the order their first model comes.
@@ -73,7 +73,7 @@ export class PythonApiMdLineService {
     const paths = new Map<string, readonly string[]>();
     for (const { resourcePath } of this.pythonLayoutService.listWrittenModels(model)) {
       const key = resourcePath.join('.');
-      if (resourcePath[0] !== sharedResourceName && !writtenPaths.has(key) && !paths.has(key)) {
+      if (!writtenPaths.has(key) && !paths.has(key)) {
         paths.set(key, resourcePath);
       }
     }
@@ -161,8 +161,9 @@ export class PythonApiMdLineService {
 
   /**
    * Finds the `types/` package of the written resource a file holds (`PythonLayoutService`), or of
-   * the models-only resource it names: the package its first model is written in. Python lists no
-   * client method, no `$shared` group and no webhook-unwrap method in `api.md`.
+   * the models-only resource it names: the package its first model is written in, or `types` for
+   * `$shared`, whose models `types/__init__.py` re-exports (`from onebusaway.types import References`,
+   * `O api.md:3-5@b90fe1f`). Python lists no client method and no webhook-unwrap method in `api.md`.
    *
    * @param filePath - the resource's file.
    * @param model - the SDK model.
@@ -179,6 +180,9 @@ export class PythonApiMdLineService {
     const modelOnly = this.pythonLayoutService
       .listWrittenModels(model)
       .find(({ resourcePath }) => this.toModelOnlyFilePath(resourcePath) === filePath);
+    if (modelOnly?.resourcePath[0] === sharedResourceName) {
+      return ['types'];
+    }
     if (modelOnly !== undefined) {
       return this.pythonLayoutService.toModelModulePath(modelOnly, model.casing).slice(0, -1);
     }

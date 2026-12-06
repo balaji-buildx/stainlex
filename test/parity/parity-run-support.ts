@@ -64,6 +64,20 @@ export const phase3Reason =
 export const wireReownedReason =
   "The baseline's tests send no request (hypeman's mock tests are disabled upstream), so the wire check's rows are re-owned to phase 3 by user decision D108 (2026-12-05).";
 
+/**
+ * Why phase 3 owns anthropic-ts's open rows: its check 1 cannot be cleared by a stainlex fix, so user
+ * decision D111 (2026-12-06) re-owns it, and check 3 cannot run without it.
+ */
+export const anthropicTypescriptReownedReason =
+  "Check 1's 39 rows are 28 hand edits inside generated files and the implicit-any rows they cause, 8 names only Anthropic's private config gives, and 3 nock rows (nock is not seeded), so no stainlex fix clears them and check 3 cannot run; re-owned to phase 3 by user decision D111 (2026-12-06). hypeman-ts stays the tier A TypeScript fixture.";
+
+/**
+ * Why phase 3 owns anthropic-go's refusals: writing them all would still leave check 1 failing on
+ * hand edits inside generated files, so user decision D112 (2026-12-06) re-owns the fixture.
+ */
+export const anthropicGoReownedReason =
+  'Its 91 refusals stay recorded; writing them all would still leave check 1 failing on hand edits inside generated files (`Input json.RawMessage`, `CalculateNonStreamingTimeout`), the same blocker as D111; re-owned to phase 3 by user decision D112 (2026-12-06).';
+
 /** The severities that refuse a build. */
 const refusingSeverities: readonly string[] = ['error', 'fatal'];
 

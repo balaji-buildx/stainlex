@@ -26,6 +26,15 @@ export interface ISchemaContext extends ISpecContext {
    */
   modelNamesByDuplicatePointer: ReadonlyMap<string, string>;
   /**
+   * The references, as written, of the nullable component schemas used only as object properties
+   * (`listPropertyOnlyNullableReferences`): each such model is declared without `null`, and each
+   * property that uses it takes the `null` (parity round 5).
+   *
+   * @remarks
+   * A lookup only, never iterated, so its insertion order cannot reach the output (P3).
+   */
+  propertyOnlyNullableReferences: ReadonlySet<string>;
+  /**
    * Whether a union variant's `title` names it before its ref name: edition `2026-02-23`'s
    * `unionVariantNameFromTitle` switch, after `prefer_title_over_refnames` (F3, F7).
    */
