@@ -2,6 +2,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, defaultInitialisms, type ICasingModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { ModelRenameService } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -13,7 +14,7 @@ const { modelNamingService } = createSdkModelModule(
   createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
   createConfigModule(yamlSourceService),
 );
-const goNamingService = new GoNamingService(modelNamingService);
+const goNamingService = new GoNamingService(modelNamingService, new ModelRenameService());
 const defaultCasing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
 const v2Context: IGoNamingContext = { casing: defaultCasing, surface: GoSurface.v2 };
 const v1Context: IGoNamingContext = { casing: defaultCasing, surface: GoSurface.v1 };

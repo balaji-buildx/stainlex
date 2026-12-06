@@ -274,6 +274,76 @@ func TestSubResources(t *testing.T) {
 `;
 
 /**
+ * H's shape (task 639 Go 4d): a model declared on `instances` and named like its sub-resource's
+ * class, as `instances.snapshot_schedule` beside the sub-resource `snapshot_schedule`
+ * (H:instance.go:1184, instancesnapshotschedule.go:24@8dd4897), on v2.
+ */
+const parentClassNamedConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.invalid
+resources:
+  instances:
+    models: { instance: Instance, volume_tag: VolumeTag }
+    methods:
+      retrieve: get /instances/{id}
+    subresources:
+      volume_tag:
+        methods:
+          retrieve: get /tags/{tag}
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go, enable_v2: true } }
+`;
+
+/**
+ * K's shape (task 639 Go 4d): a sub-resource declaring a model named like its own class, as
+ * `recipients.channel_data.channel_data` (K:recipientchanneldata.go:20, 34@4b86a0d), on v1.
+ */
+const ownClassNamedConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.invalid
+resources:
+  instances:
+    models: { instance: Instance }
+    methods:
+      retrieve: get /instances/{id}
+    subresources:
+      volume_tag:
+        models: { volume_tag: VolumeTag }
+        methods:
+          retrieve: get /tags/{tag}
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go } }
+`;
+
+/** The Go test of both shapes: the sub-resource's method returns the model under its own name. */
+const classNamedGoTest = `package hostco_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.invalid/hostco-go"
+	"example.invalid/hostco-go/option"
+)
+
+func TestClassNamedModel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(\`{"tag":"t1"}\`))
+	}))
+	defer server.Close()
+	client := hostco.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	var tag *hostco.VolumeTag
+	tag, err := client.Instances.VolumeTag.Get(context.Background(), "t1")
+	if err != nil || tag.Tag != "t1" {
+		t.Fatalf("tag %#v %v", tag, err)
+	}
+}
+`;
+
+/**
  * A spec with A's skill-version shape (task 636 B2): a sub-resource method with a path field and a
  * header field and nothing else (A:betaskillversion.go:62-78, 334-341@80df704).
  */
@@ -467,6 +537,28 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
       const instance = files.find(({ path }) => path === 'instance.go')?.content ?? '';
       expect(instance).toContain('\tr.VolumeTags = NewInstanceVolumeTagService(opts...)\n');
       expect(files.map(({ path }) => path)).toContain('instancevolumetag.go');
+    },
+  );
+
+  it.each([
+    ['declared on the parent, as H writes it (v2)', 'parent-class-named', parentClassNamedConfig],
+    ['declared on the sub-resource, as K writes it (v1)', 'own-class-named', ownClassNamedConfig],
+  ])(
+    'keeps the name of a model named like a sub-resource class, %s (task 639 Go 4d)',
+    { timeout: goColdBuildTimeoutMs },
+    async (_shape, name, configYaml) => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(v1Spec, configYaml);
+
+      const files = await writeAndRun(model, name, classNamedGoTest);
+
+      expect(model.models.map((definition) => definition.name)).toContain('VolumeTag2');
+      const sources = files.map(({ content }) => content).join('\n');
+      expect(sources).toContain('type VolumeTag struct {');
+      expect(sources).toMatch(
+        /\) Get\(ctx context\.Context, tag string, opts \.\.\.option\.RequestOption\) \(res \*VolumeTag, err error\) \{/,
+      );
+      expect(sources).not.toContain('VolumeTag2');
     },
   );
 

@@ -79,7 +79,7 @@ export class GoWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.goUnwritableShapeFinder.inspect(this.toV2Model(model));
+    return this.parts.goUnwritableShapeFinder.inspect(this.toWrittenModel(model));
   }
 
   /**
@@ -89,7 +89,7 @@ export class GoWriter implements ITargetWriter {
    *   `inspect` reports first.
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const sdk = this.buildSdkContext(this.toV2Model(model), context.generatorVersion);
+    const sdk = this.buildSdkContext(this.toWrittenModel(model), context.generatorVersion);
     const { goClientFileService, goRuntimeFilesService, sharedFileService } = this.parts;
     const isV2 = sdk.namingContext.surface === GoSurface.v2;
     const sharedAliases = sharedFileService.listAliasDeclarations(sdk);
@@ -139,6 +139,15 @@ export class GoWriter implements ITargetWriter {
       ),
       constantFileService.buildFile(constantFileService.listConstants(sdk), sdk),
     ];
+  }
+
+  /**
+   * Turns the SDK model into the one the writer and the shape finder read: each model under the name
+   * Go keeps (the profile's `applyNamingOverrides`, `GoNamingService.restoreClassClashNames`), then
+   * read as the surface writes it.
+   */
+  private toWrittenModel(model: ISdkModel): ISdkModel {
+    return this.toV2Model(this.parts.goLanguageProfile.applyNamingOverrides(model));
   }
 
   /**

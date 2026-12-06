@@ -278,10 +278,12 @@ export class GoLanguageProfile implements ILanguageProfile {
    * {@inheritDoc ILanguageProfile.applyNamingOverrides}
    *
    * @remarks
-   * Go: none; the Go writer refuses a naming override on a model instead of honouring it.
+   * Go: the writer's one rename, each model under the name Go keeps
+   * (`GoNamingService.restoreClassClashNames`); the Go writer refuses a naming override on a model
+   * instead of honouring it.
    */
   applyNamingOverrides(model: ISdkModel): ISdkModel {
-    return model;
+    return this.goNamingService.restoreClassClashNames(model);
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenModels} */

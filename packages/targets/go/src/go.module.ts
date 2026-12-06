@@ -1,4 +1,5 @@
 import { type ModelNamingService, ModelWireUseService } from '@stainlex/sdk-model';
+import { ModelRenameService } from '@stainlex/writer-kit';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
 import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js';
@@ -146,7 +147,7 @@ function createUnwritableShapeFinder(
  * @returns the shared services.
  */
 function createSharedServices(modelNamingService: ModelNamingService): IGoSharedServices {
-  const goNamingService = new GoNamingService(modelNamingService);
+  const goNamingService = new GoNamingService(modelNamingService, new ModelRenameService());
   const goTypeService = new GoTypeService(goNamingService);
   const goSourceService = new GoSourceService();
   const goSourceRenderer = new GoSourceRenderer(goSourceService);

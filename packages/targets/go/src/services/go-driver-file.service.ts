@@ -42,13 +42,14 @@ export class GoDriverFileService {
   /**
    * Writes `calls.go`.
    *
-   * @param model - the SDK model of the fixture's SDK.
+   * @param model - the SDK model of the fixture's SDK, read with the model names Go keeps
+   *   (`GoNamingService.restoreClassClashNames`), as the writer reads it.
    * @param modulePath - the SDK's module path, which the driver imports as `sdk`.
    * @returns the file's content.
    */
   buildCallsFile(model: ISdkModel, modulePath: string): string {
     const context: IGoTypeContext = {
-      model,
+      model: this.parts.goNamingService.restoreClassClashNames(model),
       namingContext: this.parts.surfaceSelectionService.resolveNamingContext(model),
     };
     const callCases = this.goDriverCallService.buildCallCases(context);
