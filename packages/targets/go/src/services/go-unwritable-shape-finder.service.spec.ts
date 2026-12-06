@@ -214,7 +214,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       const model = await buildGadgetsModel(
         spec,
         options,
-        '    models: { gadget: Gadget, gadget_kind: GadgetKind }\n',
+        '    models: { gadget: Gadget, gadget_kind: { openapi_uri: GadgetKind, force_generation: true } }\n',
       );
       const { shapes, warnings } = goWriter.inspect(model);
 
@@ -288,6 +288,41 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       ]);
     },
   );
+
+  it('raises Go/NameNotAllowed for a v1 list of enums with a digit-leading value, named for its singular, beside its refusal owned by phase 3 (457-E)', async () => {
+    const spec = gadgetsSpec.replace(
+      '                name: { type: string }\n',
+      '                name: { type: string }\n                intervals: { type: array, items: { type: string, enum: [5m, 1h] } }\n',
+    );
+    const { shapes, warnings } = goWriter.inspect(await buildGadgetsModel(spec, ''));
+
+    expect(shapes.map(({ owner, description }) => [owner, description])).toEqual([
+      ['phase 3, re-check on new evidence', 'method gadgets.create: body parameter intervals'],
+    ]);
+    expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
+      {
+        code: 'Go/NameNotAllowed',
+        severity: DiagnosticSeverity.note,
+        specPointer:
+          '/paths/~1gadgets/post/requestBody/content/application~1json/schema/properties/intervals',
+        description:
+          "enum GadgetNewParamsInterval: the value '5m' has no Go name a pinned SDK shows (ON-50)",
+      },
+    ]);
+  });
+
+  it('writes a v2 JSON list of enums as []string, unchanged: no refusal and no Go/NameNotAllowed (457-E)', async () => {
+    const spec = gadgetsSpec.replace(
+      '                name: { type: string }\n',
+      '                name: { type: string }\n                intervals: { type: array, items: { type: string, enum: [5m, 1h] } }\n',
+    );
+    const { shapes, warnings } = goWriter.inspect(
+      await buildGadgetsModel(spec, ', enable_v2: true'),
+    );
+
+    expect(shapes).toEqual([]);
+    expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([]);
+  });
 
   it('refuses a client_name that is no exported Go identifier', async () => {
     const { shapes } = goWriter.inspect(

@@ -209,3 +209,51 @@ as far as a pin shows it.
   - Go took a one-word override from one constant (`pdfs`). Python has no seam to do the same: the names in
     question are the SDK model's inferred names (`responseTypeName`, `paramsTypeName`, the resource prefix). A
     Python-local fix would need a model-wide rename pass. The shared `toPascalCase` is not changed.
+
+**Note, 2026-12-06 (M7 follow-up 481-T, Python).** Read from the pinned caches; the observations are recorded in
+[Python output observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md). Supersedes the 481-T item
+of the round 3 note above.
+- **Python writes an `id` word after another word of a type name as `ID`, and its plural as `IDs`.** The SDK model's
+  shared casing gives `Id` and `Ids` there; Python respells them.
+  - The plural, in O: `RouteIDsForAgencyResource` (`O resources/route_ids_for_agency.py:23@b90fe1f`),
+    `RouteIDsForAgencyListResponse` and its `RouteIDsForAgencyListResponseData`
+    (`O types/route_ids_for_agency_list_response.py:11,14,22@b90fe1f`), `StopIDsForAgencyResource`
+    (`O resources/stop_ids_for_agency.py:23@b90fe1f`), the `types/__init__` exports (`O types/__init__.py:36,38`),
+    the `# StopIDsForAgency` and `# RouteIDsForAgency` headings (`O api.md:115,151`), the client's imports
+    (`O _client.py:90,92`) and the test classes `TestRouteIDsForAgency` and `TestAsyncRouteIDsForAgency`
+    (`O tests/api_resources/test_route_ids_for_agency.py:17,59`).
+  - The singular inside a camelCase wire word: O names the item of `nearbyStopIds`
+    `ArrivalsAndDeparturesForLocationListResponseDataEntryNearbyStopID`
+    (`O types/arrivals_and_departures_for_location_list_response.py:277@b90fe1f`). The shared casing splits words
+    at underscores only, so it gave `NearbyStopId`.
+  - No Python pin has a class name with an `Id` or `Ids` word after another word: A (`@40155da`), I (`@12b6674`),
+    O, lithic (`@a345491`), lumaai (`@6360134`) and H (`@9be4f056`), their whole `src/` trees. openai-python
+    2.54.0 writes `…ID` too, but it is a lead, not evidence (ON-66), so it is not cited.
+  - The module names do not move. `route_ids_for_agency_list_response.py` keeps `ids` as one word
+    (`toSnakeCaseByInitialisms`), so a name that differs only by this respelling is a module clash, refused
+    (`Python/DuplicateDeclaration`), never merged.
+- **Where it is done.** The writer's `applyNamingOverrides` (`PythonNamingOverrideService`), which `inspect`, `write`
+  and `api.md` all read, first applies the `python` `type_name` renames, then respells every type name the SDK model
+  holds through writer-kit's `ModelRenameService.respellTypeNames`:
+  - declared models;
+  - each method's params, params base and response type names;
+  - each part of a nested name.
+
+  `PythonNamingService.toTypeName` respells the names Python cases itself: resource classes, page classes, test
+  classes and `type_name` overrides. TypeScript and Go never call `respellTypeNames`, and `renameModels` still leaves
+  every inferred name as it is. TypeScript writes `RouteIdsForAgencyListResponse` as before. The shared
+  `toPascalCase` is not changed.
+- **As wide as the pins, no wider.**
+  - A config that takes `id` out of its initialisms, or spells `id` or `ids` in PascalCase itself (`custom_casings`),
+    keeps its own spelling (P1).
+  - UNCONFIRMED and not written:
+    - a leading or bare `Ids` (no pin; it stays `Ids`, as Go's plural rule leaves it);
+    - any other plural initialism (`URLs`, `APIs`; no pin either way).
+  - A's `JSON`, `MCP` and `PDF` come from its config's `custom_casings`, not from a Python rule.
+- **Parity.** onebusaway-python `[4, 36, 0]` → `[0, 0, 0]`: checks 1 and 2 pass, and check 3 is not run (tier C).
+  - All 40 rows were this respelling: the 4 compile rows of `RouteIDs…`/`StopIDs…ListResponse`, 28 rows on the two
+    response types, and 8 client property and method rows.
+  - anthropic-py (`[48, 1102, 0]`) and lumaai-python (`[0, 10, 0]`) do not move. None of their rows is a type-name
+    casing difference: A's are the trimmed config's absent models, lumaai's the runtime vintage.
+  - The TypeScript and Go rows match their recorded counts. The 33 fixtures `tools/hash-build-output.mjs` builds,
+    `readme` among them, hash byte-identical before and after the change.

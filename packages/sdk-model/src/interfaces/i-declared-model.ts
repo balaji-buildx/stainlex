@@ -10,6 +10,8 @@ import type { IDeprecationModel } from './i-deprecation-model.js';
 export interface IDeclaredModel {
   /** The type name, PascalCase, for example `Account`. */
   name: string;
+  /** As `IModelDefinition.nameBeforeClassRename`. */
+  nameBeforeClassRename: string | null;
   /** The snake_case name it is declared under, for example `account`. */
   configName: string;
   /** As `IModelDefinition.resourcePath`, for example `['accounts']` or `['$shared']`. */

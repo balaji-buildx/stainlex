@@ -7,7 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, ModelRenameService } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -267,6 +267,19 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     },
   );
 
+  it('parity round 5 fix round 1: still flattens a union whose variant is a nullable component', async () => {
+    const nullableVariantSpec = shapesSpec.replace(
+      '    CardPaused:\n      type: object\n',
+      '    CardPaused:\n      type: object\n      nullable: true\n',
+    );
+    expect(nullableVariantSpec).not.toBe(shapesSpec);
+    const model = await buildInlineModel(root, nullableVariantSpec, shapesConfig);
+    const card = (await goWriter.write(model, context)).find(({ path }) => path === 'card.go');
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(card?.content).toContain('func (u EventUnion) AsAny() anyEvent {');
+  });
+
   it('writes client-core with the constant package and no constant (H ships it empty)', async () => {
     const model = await buildClientCoreModel(repositoryRoot, GoSurface.v2);
     const files = await goWriter.write(model, context);
@@ -287,7 +300,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
       readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
       config,
     );
-    const goNamingService = new GoNamingService(modelNamingService);
+    const goNamingService = new GoNamingService(modelNamingService, new ModelRenameService());
     const goTypeService = new GoTypeService(goNamingService);
     const goSourceService = new GoSourceService();
     const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
@@ -387,7 +400,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
         ),
       config: shapesConfig.replace(
         '      limits: Limits\n',
-        '      limits: Limits\n      limits_param: LimitsParam\n',
+        '      limits: Limits\n      limits_param: { openapi_uri: LimitsParam, force_generation: true }\n',
       ),
       name: 'the name LimitsParam in the root package',
     },
@@ -425,7 +438,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
         ),
       config: shapesConfig.replace(
         '      event: Event\n',
-        '      event: Event\n      event_union: EventUnion\n',
+        '      event: Event\n      event_union: { openapi_uri: EventUnion, force_generation: true }\n',
       ),
       name: 'the name EventUnion in the root package',
     },

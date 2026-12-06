@@ -216,8 +216,8 @@ function listMemberDocstrings(content: string): IMemberDocstring[] {
     className = classLine.exec(line)?.[1] ?? className;
     const definedMember = memberLine.exec(line)?.[1];
     if (definedMember !== undefined) {
-      // The class lower-cased, as stainlex's acronym casing is not O's (`RouteIdsForAgencyResource`,
-      // `RouteIDsForAgencyResource`; follow-up 481-T).
+      // The class lower-cased, as the ledger keys it (written before 481-T, when stainlex wrote
+      // `RouteIdsForAgencyResource` for O's `RouteIDsForAgencyResource`).
       memberName = `${className.toLowerCase()}.${definedMember}`;
       definitionCounts.set(memberName, (definitionCounts.get(memberName) ?? 0) + 1);
     }

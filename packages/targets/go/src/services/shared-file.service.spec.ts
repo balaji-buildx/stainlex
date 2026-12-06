@@ -252,7 +252,7 @@ describe('shared/shared.go on v2 (M5b task 451)', () => {
   it('refuses a shared model that uses a model of a resource, naming it', async () => {
     const config = sharedConfig.replace(
       '      money: Money\n',
-      '      money: Money\n      tag: Tag\n',
+      '      money: Money\n      tag: { openapi_uri: Tag, force_generation: true }\n',
     );
     const model = await buildSharedModel(root, config);
 
@@ -274,7 +274,7 @@ describe('shared/shared.go on v2 (M5b task 451)', () => {
       root,
       sharedConfig.replace(
         '      account: Account\n',
-        '      account: Account\n      tier: Tier\n',
+        '      account: Account\n      tier: { openapi_uri: Tier, force_generation: true }\n',
       ),
       sharedSpec.replace('    Tag:\n', tierSchema),
     );

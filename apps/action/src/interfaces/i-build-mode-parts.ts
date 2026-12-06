@@ -1,0 +1,23 @@
+import type { IStainlexCore } from '@stainlex/core';
+import type { GitRepositoryService } from '@stainlex/repo';
+
+import type { ActionInputService } from '../services/action-input.service.js';
+import type { ComputedCommitMessageService } from '../services/computed-commit-message.service.js';
+
+/**
+ * What the `build` mode runs on (F40; M6 design §3.2.9).
+ */
+export interface IBuildModeParts {
+  /** Builds with `--integrate --push`. */
+  stainlexCore: Pick<IStainlexCore, 'build'>;
+  /** Raises the Notes for set inputs build mode does not use, and connects to the forge. */
+  actionInputService: ActionInputService;
+  /** Computes each generated commit's message from the SDK-model diff (F38, task 574). */
+  computedCommitMessageService: Pick<ComputedCommitMessageService, 'writeMessages'>;
+  /** Finds the checkout's repository root, which the shallow check runs in. */
+  gitRepositoryService: Pick<GitRepositoryService, 'resolveTopLevel'>;
+  /** Tells a shallow checkout, whose first parent was not fetched, from a first commit. */
+  gitHistoryService: Pick<GitRepositoryService['history'], 'isShallow'>;
+  /** The checkout the run starts in; the config and spec are found from it. */
+  startDirectory: string;
+}

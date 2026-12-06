@@ -453,6 +453,9 @@ describe('EndpointTestFileService', () => {
   it('fills a referenced model from its properties and stops at a model that contains itself', () => {
     const node: IModelDefinition = {
       name: 'Node',
+      nameBeforeClassRename: null,
+      isMethodReached: true,
+      isForcedReached: false,
       specPointer: '',
       resourcePath: ['thing_items'],
       isStandaloneApi: false,

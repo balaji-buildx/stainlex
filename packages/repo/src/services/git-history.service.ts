@@ -196,6 +196,23 @@ export class GitHistoryService {
   }
 
   /**
+   * Tells whether the repository is a shallow clone, whose oldest commits have parents it does not
+   * hold (`git rev-parse --is-shallow-repository`), so a missing parent can be told apart from a
+   * first commit, which has none.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @returns `true` for a shallow clone, `false` for a full one.
+   * @throws GitCommandFailedException when git cannot run or `repositoryPath` is not a repository.
+   */
+  async isShallow(repositoryPath: string): Promise<boolean> {
+    const printed = await this.commands.readSucceeding(repositoryPath, [
+      'rev-parse',
+      '--is-shallow-repository',
+    ]);
+    return printed === 'true';
+  }
+
+  /**
    * Lists the names of the repository's tags.
    *
    * @param repositoryPath - the repository's working directory (a bare mirror's directory works).

@@ -2,7 +2,8 @@ import type { ITargetOutputPath } from '@stainlex/config';
 
 /**
  * Supplies the subject and body of each target's generated commit under `build --integrate`, once
- * the targets are built and before any is committed (the action's `merge` mode, F40, M6 task 590).
+ * the targets are built and before any is committed (the action's `merge` mode, F40, M6 task 590,
+ * and its `build` mode, which computes them from the SDK-model diff, F38).
  */
 export interface ICommitMessageSource {
   /**

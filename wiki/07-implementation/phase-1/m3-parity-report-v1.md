@@ -355,3 +355,7 @@ match rows, and seven could not be measured.
 **The Anthropic Python and Go rows are counted, not claimed.** The rules read TypeScript surfaces. Anthropic
 Python's check 2 on the derived config has 1102 differences, Anthropic Go's build is refused (150
 `Unsupported/NotYetWritten`), and neither is claimed as 0.
+
+## 11. Pointer (2026-12-06, M7 task 655)
+
+The M7 close continues this report for all three languages in the [parity report v2](../phase-2/parity-report-v2.md). Its text above is unchanged.

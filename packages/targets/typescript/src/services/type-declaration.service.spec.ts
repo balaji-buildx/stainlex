@@ -111,6 +111,9 @@ function buildStringEnum(values: readonly string[], isNullable: boolean): IEnumT
 function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinition {
   return {
     name,
+    nameBeforeClassRename: null,
+    isMethodReached: true,
+    isForcedReached: false,
     specPointer: '',
     resourcePath: ['things'],
     isStandaloneApi: false,

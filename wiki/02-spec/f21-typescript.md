@@ -11,11 +11,17 @@ open_in_later_phase:
     owner: phase 2
     reason: Node 20 runs 118 of 120 and Deno 119 of 120 (2026-11-10, M5c task 499; the Deno driver now starts: it was a missing permission, not module resolution). The gaps are the two browser WebSocket scenarios on Node 20 (no global WebSocket before Node 22) and `f14-websocket-browser-reconnect` on Deno (cause not found, UNCONFIRMED); Bun was not installed locally and is recorded only from CI run 4 (120 of 120); D72, D96
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
-    owner: phase 2
-    reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86
+    owner: phase 3
+    reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
   - criterion: Must-do, NDJSON request bodies
     owner: phase 2
     reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody); evidence found (R5 §1), so it is the M5c TypeScript build row (M4 task 308)
+  - criterion: `nullable-model-alias` (3): one instance, no rule
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `resource-namespace-omits-model` (2): observed with no rule
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F21 — TypeScript target
@@ -160,7 +166,7 @@ implementation of the [target contract](f20-target-contract.md).
 **2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
 
 - `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and `per-endpoint-base-url` (3): EVIDENCE FOUND (R4 §6). The runtime files carry the Stainless banner in AN (43686025, 2026-04-07), LI (a443d3c3, 2026-06-23) and OA v7.0.0 (cf810ed5, 2026-07-27), all before Castiron (banners checked 2026-11-10). Citations: `core/error.ts:11,61-63`, `core/api-promise.ts:33,87,93`, `core/pagination.ts:148,230,295`, `client.ts:784-790`, `internal/request-options.ts:77`, `client.ts:522-524`, bot commit 9be46a80. Of the five own-member rows, `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint security (OA only). The per-endpoint trigger (config `servers`) is unobserved. Owner: M5c build rows.
-- `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3.
+- `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3. **2026-12-06 (M7 parity round 5): EVIDENCE FOUND for property uses, fixed there.** Four pins agree: a component that is itself nullable is declared without `null` and each object property that `$ref`s it takes it (AN; hypeman-ts `resources.ts:88,299@22f83f9d`; anthropic-sdk-python `beta_iterations_usage.py:16`, `beta_usage.py:30@40155dac`; hypeman-go `resource.go:358@8dd4897f`). The shared model now writes it ([typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 9); the rule and its 3 rows leave the M3 list. Only a component used solely as properties takes the rule. One with any other use (response, request body, union variant, array item) keeps the pre-round-5 form, its declaration nullable, because no pin shows a mixed use (fix round 2; UNCONFIRMED, owner phase 3).
 - `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
 - `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
 - NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md).

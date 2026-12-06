@@ -35,11 +35,12 @@ import {
 import { YamlSourceService } from '@stainlex/source-positions';
 
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
-import type { IMergeModeParts } from './interfaces/i-merge-mode-parts.js';
 import type { IReleaseModeParts } from './interfaces/i-release-mode-parts.js';
 import type { ActionInputService } from './services/action-input.service.js';
 import { ArtefactPackService } from './services/artefact-pack.service.js';
+import { BuildModeService } from './services/build-mode.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
+import { ComputedCommitMessageService } from './services/computed-commit-message.service.js';
 import { GitlabPreviewNoteService } from './services/gitlab-preview-note.service.js';
 import { MergeModeService } from './services/merge-mode.service.js';
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
@@ -135,6 +136,55 @@ export function createReleaseModeParts(
 }
 
 /**
+ * Wires the commit messages `build --integrate` computes from the SDK-model diff (F38, task 574),
+ * which the `build` and `merge` modes share.
+ *
+ * @param stainlexCore - the pipeline, which diffs.
+ * @returns the service.
+ */
+function createComputedCommitMessageService(
+  stainlexCore: Pick<IStainlexCore, 'diff'>,
+): ComputedCommitMessageService {
+  const { diagnosticJsonService } = createDiagnosticsModule();
+  return new ComputedCommitMessageService(
+    stainlexCore,
+    new PreviewCommentService(
+      new DiagnosticsDeltaService(diagnosticJsonService),
+      new DiffReportService(diagnosticJsonService),
+      new CommitMessageService(),
+    ),
+  );
+}
+
+/**
+ * Wires the `build` mode (F40; M6 design §3.2.9), whose generated commit carries the message computed
+ * from the SDK-model diff.
+ *
+ * @param stainlexCore - the pipeline, which builds with `--integrate --push` and diffs for the
+ *   commit message.
+ * @param actionInputService - raises the Notes for set inputs the mode does not use.
+ * @param startDirectory - the checkout the run starts in.
+ * @param childProcessService - runs git, for the shallow-checkout check.
+ * @returns the mode, which runs standalone and as push mode's fallback.
+ */
+export function createBuildModeRunner(
+  stainlexCore: Pick<IStainlexCore, 'build' | 'diff'>,
+  actionInputService: ActionInputService,
+  startDirectory: string,
+  childProcessService: ChildProcessService,
+): BuildModeService {
+  const gitRepositoryService = new GitRepositoryService(childProcessService, gitExecutable);
+  return new BuildModeService({
+    stainlexCore,
+    actionInputService,
+    computedCommitMessageService: createComputedCommitMessageService(stainlexCore),
+    gitRepositoryService,
+    gitHistoryService: gitRepositoryService.history,
+    startDirectory,
+  });
+}
+
+/**
  * Wires the `merge` mode (F40, M6 task 590).
  *
  * @param stainlexCore - the pipeline, which lists the targets, diffs for a computed message and
@@ -145,20 +195,15 @@ export function createReleaseModeParts(
  * @returns the mode, which runs standalone and takes push mode's hand-off.
  */
 export function createMergeModeRunner(
-  stainlexCore: IMergeModeParts['stainlexCore'],
+  stainlexCore: Pick<IStainlexCore, 'build' | 'diff'>,
   actionInputService: ActionInputService,
   startDirectory: string,
 ): MergeModeService {
-  const { diagnosticJsonService } = createDiagnosticsModule();
   return new MergeModeService({
     stainlexCore,
     actionInputService,
     commitMessageBlockService: new CommitMessageBlockService(),
-    previewCommentService: new PreviewCommentService(
-      new DiagnosticsDeltaService(diagnosticJsonService),
-      new DiffReportService(diagnosticJsonService),
-      new CommitMessageService(),
-    ),
+    computedCommitMessageService: createComputedCommitMessageService(stainlexCore),
     startDirectory,
   });
 }

@@ -13,11 +13,34 @@ export const eventPathVariable = 'GITHUB_EVENT_PATH';
 export const sdkRepoConcurrencyGroupPrefix = 'stainlex-sdk-repo';
 
 /**
+ * The checkout's commit in git's revision syntax. Build mode diffs from its first parent to the
+ * checkout for its computed commit message (F38). On a merge commit that parent is the base branch
+ * before the merge, so the whole pull request is described; on a direct push of several commits it
+ * is the tip's own parent, so only the tip's change is (a known limitation, a stainlex choice).
+ */
+export const checkoutRevision = 'HEAD';
+
+/**
+ * The fix the `Action/CommitMessageNotComputed` Warning names when the parent side of build mode's
+ * diff does not build: the guards on an understated release are F41's break detection and the
+ * release PR's title (F38 acceptance 2).
+ */
+export const commitMessageNotComputedFix =
+  'The commit message could not be derived from the SDK model diff, so the release type may be understated: a feature or a breaking change can be released as a patch. Turn on `codeflow.detect_breaking_changes` (F41) so the release pull request detects breaking changes, and check its title before merging it.';
+
+/**
  * The inputs build mode uses beyond `sharedModeInputs`; every other honoured input that is set
  * raises `Action/InputNotUsed` (L1, P1). `github_token` opens the conflict review's pull request
  * (task 586-F); the push itself uses the checkout's own git credentials.
+ * `multiple_commit_messages` says whether a computed message is the target's own or the one every
+ * SDK shares, as it does for `merge`.
  */
-export const buildModeInputs: readonly string[] = ['config_path', 'oas_path', 'github_token'];
+export const buildModeInputs: readonly string[] = [
+  'config_path',
+  'oas_path',
+  'github_token',
+  'multiple_commit_messages',
+];
 
 /**
  * The inputs build mode uses under GitLab CI: `github_token` is not one, because the merge request

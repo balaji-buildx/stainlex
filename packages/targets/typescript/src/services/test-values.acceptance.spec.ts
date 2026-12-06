@@ -223,7 +223,7 @@ describe('keywords beside a lone allOf or a union of shared types, under normali
 
 describe('a declared model that is a lone allOf of another model with a required beside it (D2 N1)', () => {
   it.each(['alias-required-v1', 'alias-required-v2'])(
-    '%s: stays the alias D56 writes, nullable when the schema is, and its test value fills the required names',
+    '%s: stays the alias D56 writes, its use nullable when the schema is, and its test value fills the required names',
     async (directory) => {
       const { unwritableShapes, files } = await buildFixture(directory);
       const resource = files.find((file) => file.path === 'src/resources/posts.ts')?.content;
@@ -231,7 +231,9 @@ describe('a declared model that is a lone allOf of another model with a required
 
       expect(unwritableShapes).toEqual([]);
       expect(resource).toContain('export type CreatePost = Post;');
-      expect(resource).toContain('export type NullablePost = Post | null;');
+      // Task ants5: a nullable component is declared without null, and its use takes it (AN, H).
+      expect(resource).toContain('export type NullablePost = Post;');
+      expect(resource).toContain('maybe: NullablePost | null;');
       expect(test).toContain(
         "await client.posts.create({ post: { title: 'title' }, maybe: { note: 'note' } });",
       );

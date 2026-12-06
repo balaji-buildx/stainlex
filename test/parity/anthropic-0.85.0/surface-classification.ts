@@ -444,16 +444,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       /^Anthropic\.(Beta\.)?(Messages\.)?(Beta)?(CodeExecutionTool|MemoryTool|ServerToolCaller|ToolSearchToolRegex|WebFetchTool|WebSearchTool)\d+$/,
   },
   {
-    id: 'nullable-model-alias',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "BetaIterationsUsage, a component that is itself nullable (anyOf array or null), is written type BetaIterationsUsage = Array<…> | null, so its uses (BetaUsage#iterations, BetaMessageDeltaUsage#iterations) are not nullable; the reference writes the alias without null and puts | null at each use. No recorded decision covers a component that is itself nullable (D56 covers only a collapsing allOf alias); where Stainless puts the null is UNCONFIRMED beyond this one model, and changing the type writer moves other SDKs' output. Re-owned (ruling OM-13). measured on 2026-11-10 (Task 223d).",
-    owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.type, SurfaceDifferenceAspect.memberNullable],
-    symbolPattern:
-      /^Anthropic\.Beta\.(Messages\.BetaIterationsUsage|Beta(MessageDelta)?Usage#iterations)$/,
-  },
-  {
     id: 'input-schema-required-readonly',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:

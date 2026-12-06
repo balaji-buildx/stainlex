@@ -252,6 +252,11 @@ The Go profile writes the README and `api.md` (`artefactSupport` now lists both)
 - **Not written (UNCONFIRMED).** Code blocks that call an SDK method, the Usage program, the version pin, the
   Contributing and Development sections, the `$shared` api.md group, and a stream-only method's entry.
 
+## Update, 2026-12-06: model names, unreached models and acceptance 3 (task 639 Go 4d)
+
+Moved to [F23 dated notes](f23-go-notes.md) for the page budget: Go keeps a declared model's name beside a resource
+class, leaves out a declared model no method reaches (D113), and the dated acceptance 3 note (closed under D108 and D113).
+
 ## Update, 2026-12-06: the generated tests, scripts and CI file (M5b task 466)
 
 The Go writer now writes, after the runtime:

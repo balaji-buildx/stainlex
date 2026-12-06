@@ -262,7 +262,10 @@ describe('the v2 services (M5b task 450)', () => {
     const model = await buildInlineModel(
       root,
       notesSpec.replace('    Note:\n', `${tierSchema}    Note:\n`),
-      notesConfig.replace('      feature: Feature\n', '      feature: Feature\n      tier: Tier\n'),
+      notesConfig.replace(
+        '      feature: Feature\n',
+        '      feature: Feature\n      tier: { openapi_uri: Tier, force_generation: true }\n',
+      ),
     );
     const files = await goWriter.write(model, context);
     const directory = join(root, 'open-enums-v2');

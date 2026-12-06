@@ -124,7 +124,7 @@ describe.skipIf(missingCacheReason !== null)(
       }, legTimeoutMs);
 
       it('npm fake serves the new version', () => {
-        expectReleased(release, '0.2.2', '0.2.3');
+        expectReleased(release, '0.2.2', '0.3.0');
         expect(publication.exitCode, publication.output).toBe(0);
         expect(publication.name).toBe('@onkernel/hypeman');
         expect(publication.releasedVersion).toBe(release.version);
@@ -145,7 +145,7 @@ describe.skipIf(missingCacheReason !== null)(
       }, legTimeoutMs);
 
       it('PyPI index lists the new file', () => {
-        expectReleased(release, '1.18.2', '1.18.3');
+        expectReleased(release, '1.18.2', '1.19.0');
         expect(publication.exitCode, publication.output).toBe(0);
         expect(publication.name).toBe('lumaai');
         expect(publication.releasedVersion).toBe(release.version);

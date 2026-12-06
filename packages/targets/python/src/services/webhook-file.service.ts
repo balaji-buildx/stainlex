@@ -262,6 +262,7 @@ export class WebhookFileService {
   ): IModelDefinition {
     return {
       name,
+      nameBeforeClassRename: null,
       specPointer: null,
       resourcePath: [resourceName],
       isStandaloneApi: false,
@@ -282,6 +283,8 @@ export class WebhookFileService {
       keepsGoParamsName: false,
       namingOverrides: event.namingOverrides,
       wireUse: ModelWireUse.response,
+      isMethodReached: true,
+      isForcedReached: false,
     };
   }
 

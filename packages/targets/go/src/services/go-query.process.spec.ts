@@ -37,6 +37,7 @@ paths:
       parameters:
         - { name: ids, in: query, schema: { type: array, items: { type: string } } }
         - { name: status, in: query, schema: { type: string, enum: [active, closed] } }
+        - { name: kinds, in: query, schema: { type: array, items: { type: string, enum: [small, large] } } }
         - { name: active, in: query, schema: { type: boolean } }
         - { name: since, in: query, schema: { type: string, format: date-time } }
         - { name: limit, in: query, required: true, schema: { type: integer } }
@@ -181,6 +182,7 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
             args: {
               ids: ['a', 'b'],
               status: 'active',
+              kinds: ['small', 'large'],
               active: true,
               since: '2026-01-02T03:04:05Z',
               limit: 2,
@@ -208,8 +210,16 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
       const directory = join(root, 'items-v1');
       writeTree(directory, files);
 
+      const itemFile = files.find(({ path }) => path === 'item.go')?.content;
+
       expect(goWriter.inspect(model).shapes).toEqual([]);
-      expect(files.find(({ path }) => path === 'item.go')?.content).toMatchSnapshot('item.go');
+      expect(itemFile).toMatchSnapshot('item.go');
+      // A list of enums is `[]<Params><Singular>`, its enum declared undocumented after `URLQuery`
+      // (L:event.go:776,922@008aeaf; K:message.go:1389,1454@4b86a0d).
+      expect(itemFile).toMatch(
+        /\tKinds +param\.Field\[\[\]ItemListParamsKind\] +`query:"kinds"`\n/,
+      );
+      expect(itemFile).toContain('\t})\n}\n\ntype ItemListParamsKind string\n');
       expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
       await expect(runGoOffline(directory, ['vet', './...'])).resolves.toBeTypeOf('string');
     },
@@ -226,7 +236,7 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
         [],
         outcomes,
         [
-          '/items?active=true&ids=a%2Cb&limit=2&since=2026-01-02T03%3A04%3A05Z&status=active',
+          '/items?active=true&ids=a%2Cb&kinds=small%2Clarge&limit=2&since=2026-01-02T03%3A04%3A05Z&status=active',
           '/items/i1?expand=owner',
         ],
       ]);
@@ -234,20 +244,19 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
         [],
         outcomes,
         [
-          '/items?active=true&ids=a&ids=b&limit=2&since=2026-01-02T03%3A04%3A05Z&status=active',
+          '/items?active=true&ids=a&ids=b&kinds=small&kinds=large&limit=2&since=2026-01-02T03%3A04%3A05Z&status=active',
           '/items/i1?expand=owner',
         ],
       ]);
     },
   );
 
-  it('refuses on v1 a list of enums, a query object, a nullable query field, a sent default and a query beside a body', async () => {
+  it('refuses on v1 a query object, a nullable query field, a sent default and a query beside a body', async () => {
     const spec = itemsSpec
       .replace(
         '        - { name: limit, in: query, required: true, schema: { type: integer } }\n',
         [
           '        - { name: limit, in: query, required: true, schema: { type: integer } }',
-          '        - { name: kinds, in: query, schema: { type: array, items: { type: string, enum: [small, large] } } }',
           '        - { name: filter, in: query, schema: { type: object, properties: { status: { type: string } } } }',
           '        - { name: cursor, in: query, schema: { type: string, nullable: true } }',
           '        - { name: page, in: query, x-stainless-useDefault: true, schema: { type: integer, default: 10 } }',
@@ -265,7 +274,6 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
     const model = await buildModel(spec, config);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method items.list: query parameter kinds',
       'method items.list: query parameter filter',
       'method items.list: query parameter cursor',
       'method items.list: query parameter page',

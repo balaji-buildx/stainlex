@@ -66,8 +66,16 @@ const buildRoute =
  * custom code over generated code (P5): 633's carried ruling. `src/lib` is where Stainless tells
  * users to put custom code (repo-and-release, "Guidance from [CC]"); that `src/helpers` and
  * `src/_vendor` are hand-written rather than generated is the ruling's reading, UNCONFIRMED.
+ * `src/tools` joins them in parity round 5 (task ants5, 2026-12-06): AN 0.85.0's one file there,
+ * `src/tools/memory/node.ts`, carries no generated-file banner (D103 item 2), and the M3 rationale
+ * table already classes `src/tools` hand-written (`hand-written-modules`).
  */
-export const customCodeDirectories: readonly string[] = ['src/lib', 'src/helpers', 'src/_vendor'];
+export const customCodeDirectories: readonly string[] = [
+  'src/lib',
+  'src/helpers',
+  'src/_vendor',
+  'src/tools',
+];
 
 /**
  * Lays the baseline's custom code over the new SDK, never over a file the new SDK already has.

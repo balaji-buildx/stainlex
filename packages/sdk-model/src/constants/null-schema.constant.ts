@@ -50,3 +50,26 @@ export const findNullableReference = (schema: IOpenApiSchema): string | null => 
   const [reference] = references;
   return entries.length === 2 && nullCount === 1 && reference !== undefined ? reference : null;
 };
+
+/**
+ * Tells whether a schema is itself nullable: `nullable: true`, a 3.1 `type` list holding `'null'`,
+ * or a `oneOf` or `anyOf` with a null entry.
+ *
+ * @param schema - the schema, as the spec writes it.
+ * @returns `true` for a nullable schema.
+ * @remarks
+ * A component that is itself nullable, and used only as object properties, is declared without
+ * `null`, and each property takes it (parity round 5, task ants5; `nullable-component.constant.ts`): AN 0.85.0 writes `type BetaIterationsUsage = Array<…>` with
+ * `iterations: BetaIterationsUsage | null` (`src/resources/beta/messages/messages.ts:1163,1572`),
+ * hypeman-ts `interface GPUResourceStatus` with `gpu?: GPUResourceStatus | null`
+ * (`src/resources/resources.ts:88,299`), anthropic-sdk-python 0.90.0 `BetaIterationsUsage =
+ * List[…]` with `Optional[BetaIterationsUsage]`, and hypeman-go `api:"nullable"` at the use.
+ */
+export const isNullableSchema = (schema: IOpenApiSchema): boolean => {
+  const { type } = schema;
+  return (
+    schema.nullable === true ||
+    (Array.isArray(type) && type.includes('null')) ||
+    [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])].some(isNullSchema)
+  );
+};

@@ -6,6 +6,10 @@ area: artefact
 phase: 1
 depends_on: [F6, F10, F20, F21]
 stainless_keys: [client_settings.default_client_example_name, readme, readme.example_requests, readme.example_requests.default, readme.example_requests.headline, readme.example_requests.pagination, readme.example_requests.errors, readme.example_requests.retries, readme.example_requests.nested_params, readme.example_requests.http_agent, readme.example_requests.raw_response, readme.example_requests.timeouts, readme.example_requests.default_headers, readme.example_requests.streaming, readme.example_requests.file_uploads, "readme.example_requests.*.type", "readme.example_requests.*.endpoint", "readme.example_requests.*.params", "readme.example_requests.*.response_property", "readme.example_requests.*.assign_to", readme.example_types, readme.include_stainless_attribution, "targets.*.readme_title", "targets.*.screencast", settings.license, settings.license.name, settings.license.contents, settings.license.extension, settings.file_header, organization.contact, organization.docs, organization.security_contact, organization.security_policy_url, organization.security_policy_terms, "resources.*.methods.*.docs.response_property", codeflow.code_owners, readme.example_requests.errors.example_properties, readme.example_requests.file_uploads.file_param, readme.example_requests.file_uploads.file_path, readme.example_types.object, readme.example_types.nullable, readme.example_types.enum, readme.example_types.union, readme.example_types.intersection, "readme.example_types.*.type", "readme.example_types.*.model", "readme.example_types.*.property", "readme.example_types.*.option", "resources.*.document", "resources.*.methods.*.document"]
+open_in_later_phase:
+  - criterion: `readme.example_types`: no source for the rendering, the key stays `Config/NotYetHonoured`
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F34 — README, `api.md` and repo scaffolding

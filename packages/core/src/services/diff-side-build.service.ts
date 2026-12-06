@@ -9,6 +9,7 @@ import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IDiffRequest } from '../interfaces/i-diff-request.js';
 import type { IDiffSide } from '../interfaces/i-diff-side.js';
 import type { BuildService } from './build.service.js';
+import type { WorkspaceRelativePathService } from './workspace-relative-path.service.js';
 
 /**
  * Builds one side of a diff into a scratch directory (F41, M6 design §3.1 item 6).
@@ -30,10 +31,13 @@ export class DiffSideBuildService {
   /**
    * @param buildService - runs the pipeline.
    * @param git - writes a revision's tree.
+   * @param workspaceRelativePathService - makes a failed side's diagnostics' paths relative to its
+   *   workspace root, so a caller can point at the spot in the revision that broke.
    */
   constructor(
     private readonly buildService: BuildService,
     private readonly git: GitRepositoryService,
+    private readonly workspaceRelativePathService: WorkspaceRelativePathService,
   ) {}
 
   /**
@@ -75,12 +79,13 @@ export class DiffSideBuildService {
       throw new DiffBuildFailedException(
         side,
         revision,
-        outcome.diagnostics
-          .filter(
+        this.workspaceRelativePathService.toRelativeDiagnostics(
+          outcome.diagnostics.filter(
             ({ severity }) =>
               severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
-          )
-          .map(({ message }) => message),
+          ),
+          pathScope,
+        ),
       );
     }
     return {
