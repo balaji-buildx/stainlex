@@ -17,10 +17,11 @@ import { GoSurface } from '../enums/go-surface.enum.js';
  *   anthropic-sdk-go-1.31.0-source/message.go:3271-3272); v1 writes `Json` (`JsonContent` from
  *   `json_content`; knock-go-1.5.0-source/message.go:1045), so the v1 list leaves it out.
  * - `gpu`, `gb`, `cpu`: seen on v2 only (hypeman-go). `pdf`, `mcp`: seen on v2 only (anthropic-sdk-go).
- * - `mb`: seen on v2 only, `MemoryMB` for `memory_mb` (H:build.go:267@8dd4897) and `FramebufferMB` for
- *   `framebuffer_mb` (H:resource.go:89@8dd4897); A, L and O name no `mb` word (task 639).
  *   `sms`, `html`: seen on v1 only (knock-go message.go:770-781). Each is upper-cased on both surfaces
  *   here, UNCONFIRMED on the surface that does not show it.
+ * - `mb`: seen on v2 only, `MemoryMB` for `memory_mb` (H:build.go:267@8dd4897) and `FramebufferMB` for
+ *   `framebuffer_mb` (H:resource.go:89@8dd4897); A, L and O name no `mb` word (task 639). It too is
+ *   upper-cased on both surfaces, UNCONFIRMED on v1.
  * The list is UNCONFIRMED in full: it comes from a grep over a few repositories.
  */
 export const goInitialismsBySurface: ReadonlyMap<GoSurface, readonly string[]> = new Map([

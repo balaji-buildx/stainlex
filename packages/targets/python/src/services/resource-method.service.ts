@@ -1,6 +1,7 @@
-import { type IHeaderEntryModel, type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
+import type { IHeaderEntryModel, IMethodModel } from '@stainlex/sdk-model';
 
 import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
+import { renderParamsTransforms } from '../constants/params-transform.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { renderMethodDocstring } from '../constants/python-method-docstring.constant.js';
 import { orderStreamArguments } from '../constants/stream-arguments.constant.js';
@@ -38,7 +39,10 @@ import type { UploadBodyService } from './upload-body.service.js';
  * - the call `self._<verb>(path, [body=<transform>,] options=make_request_options(..., [query=<transform>]),
  *   cast_to=Model)`, the transform `maybe_transform({...}, x_params.XParams)`, or
  *   `await async_maybe_transform(...)` in the async twin (`O resources/arrival_and_departure.py:78-97,203-210@b90fe1f`,
- *   `I resources/embeddings.py:101-117,196@12b6674`);
+ *   `I resources/embeddings.py:101-117,196@12b6674`); a method that sends both has both transforms,
+ *   over its one params type (`H resources/workspaces/sessions/messages.py:229-243@9be4f05`), which
+ *   for a call that is not paginated is that form composed with the plain ones above (UNCONFIRMED:
+ *   H's are paginated);
  * - a method a param switches to streaming: three `@overload` signatures, `Literal[False] | Omit`
  *   in place returning the model, `Literal[True]` and then `bool` after the required arguments
  *   returning `Stream[Event]` and the union, then the `@required_args` implementation, which picks the
@@ -137,8 +141,8 @@ export class ResourceMethodService {
     parts: IResourceMethodParts,
     defaults: IPythonCodeBlock,
   ): IPythonCodeBlock {
-    const transform = this.toTransform(parts, null);
-    const call = this.toCall(parts, transform, parts.isJsonLinesStream ? ['stream=True'] : []);
+    const transforms = renderParamsTransforms(parts, null, this.isAwaited(parts));
+    const call = this.toCall(parts, transforms, parts.isJsonLinesStream ? ['stream=True'] : []);
     return {
       lines: [
         ...this.renderSignature(
@@ -154,7 +158,7 @@ export class ResourceMethodService {
       ],
       imports: [
         ...this.listCommonImports(parts),
-        ...transform.imports,
+        ...transforms.flatMap(({ imports }) => imports),
         ...this.uploadBodyService.listImports(parts),
         ...defaults.imports,
       ],
@@ -195,8 +199,8 @@ export class ResourceMethodService {
     const streamText = `${streamClass}[${stream.event.text}]`;
     const unionText = `${parts.response.text} | ${streamText}`;
     const overloads = this.listStreamOverloads(parts.response.text, streamText, unionText);
-    const transform = this.toTransform(parts, stream);
-    const call = this.toCall(parts, transform, [
+    const transforms = renderParamsTransforms(parts, stream, this.isAwaited(parts));
+    const call = this.toCall(parts, transforms, [
       `stream=${stream.discriminator} or False`,
       `stream_cls=${streamText}`,
     ]);
@@ -236,7 +240,7 @@ export class ResourceMethodService {
       ],
       imports: [
         ...this.listCommonImports(parts),
-        ...transform.imports,
+        ...transforms.flatMap(({ imports }) => imports),
         ...defaults.imports,
         pythonImports.overload,
         pythonImports.literal,
@@ -330,54 +334,18 @@ export class ResourceMethodService {
     ]);
   }
 
-  /**
-   * The params transform: `maybe_transform({...}, x_params.XParams)`, awaited through
-   * `async_maybe_transform` in the async twin; for a streaming method, the type picked by the
-   * discriminator. Empty when the method has no keyword arguments.
-   */
-  private toTransform(
-    parts: IResourceMethodParts,
-    stream: IResourceStreamParts | null,
-  ): IPythonAnnotation {
-    const { paramsModuleImport, paramsTypeName, keywordArguments } = parts;
-    const isAsync = this.isAwaited(parts);
-    if (keywordArguments.length === 0 || paramsModuleImport === null || paramsTypeName === null) {
-      return { text: '', imports: [] };
-    }
-    const entries = keywordArguments
-      .filter(({ name }) => !parts.pathTemplateNames.includes(name))
-      .map(({ name }) => `${JSON.stringify(name)}: ${name}`)
-      .join(', ');
-    const transformed = parts.upload === null ? `{${entries}}` : 'body';
-    const paramsType =
-      stream === null
-        ? `${paramsModuleImport.name}.${paramsTypeName}`
-        : `${paramsModuleImport.name}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${paramsModuleImport.name}.${stream.nonStreamingParamsTypeName}`;
-    const transformName = isAsync ? 'await async_maybe_transform' : 'maybe_transform';
-    return {
-      text: `${transformName}(${transformed}, ${paramsType})`,
-      imports: [
-        isAsync ? pythonImports.asyncMaybeTransform : pythonImports.maybeTransform,
-        paramsModuleImport,
-      ],
-    };
-  }
-
   /** The call: `self._<verb>(...)`, awaited in the async twin, on one line for the formatter to wrap. */
   private toCall(
     parts: IResourceMethodParts,
-    transform: IPythonAnnotation,
+    [body, query]: readonly [IPythonAnnotation, IPythonAnnotation],
     streamArguments: readonly string[],
   ): string {
-    const hasTransform = transform.text !== '';
-    const isBody = hasTransform && parts.paramsLocation === ParameterLocation.body;
-    const isQuery = hasTransform && parts.paramsLocation === ParameterLocation.query;
-    const options = this.toOptions(parts, isQuery ? transform.text : null);
+    const options = this.toOptions(parts, query.text === '' ? null : query.text);
     const { page } = parts;
     const callArguments = [
       parts.path.text,
       ...(page === null ? [] : [`page=${page.page.text}`]),
-      ...(isBody ? [`body=${transform.text}`] : []),
+      ...(body.text === '' ? [] : [`body=${body.text}`]),
       ...this.uploadBodyService.listCallArguments(parts),
       `options=${options}`,
       ...(page === null ? [`cast_to=${parts.castTo.text}`] : this.listPageArguments(parts, page)),

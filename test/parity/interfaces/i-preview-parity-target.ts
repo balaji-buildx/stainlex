@@ -21,6 +21,19 @@ export interface IPreviewParityTarget {
    */
   customCodeDirectories: readonly string[];
   /**
+   * Carries into the new SDK's manifest the baseline manifest lines its laid custom code builds
+   * with, as `adopt`'s merge keeps a user's own manifest edits (P5), after the custom code is laid.
+   *
+   * @param baselineDirectory - the baseline repository.
+   * @param headDirectory - the new SDK, with the custom code laid.
+   * @returns the lines carried, in the baseline's order; empty when it carries none. Absent for a
+   *   target that lays no custom code (`customCodeDirectories` empty), which carries nothing.
+   */
+  carryCustomCodeRequirements?(
+    baselineDirectory: string,
+    headDirectory: string,
+  ): Promise<readonly string[]>;
+  /**
    * Creates the parity runner the target's checks and suites run on.
    *
    * @returns the runner.

@@ -242,6 +242,7 @@ export class PythonClassService {
         wireName: property.wireName,
         type: property.type,
         isRequired: property.isRequired && !(isModelSide && property.isWriteOnly),
+        location: null,
         description: property.description,
       }));
   }

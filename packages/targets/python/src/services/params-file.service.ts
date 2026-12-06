@@ -103,11 +103,12 @@ export class ParamsFileService {
     const typeName = this.requireParamsTypeName(method, scope);
     const fields = method.parameters
       .filter((parameter) => this.isParamsField(parameter, scope))
-      .map(({ name, wireName, type, isRequired, description }) => ({
+      .map(({ name, wireName, type, isRequired, location, description }) => ({
         name,
         wireName,
         type,
         isRequired,
+        location,
         description,
       }));
     const discriminator = method.streaming?.paramDiscriminator ?? null;

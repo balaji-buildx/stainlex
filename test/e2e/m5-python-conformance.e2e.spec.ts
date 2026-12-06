@@ -35,7 +35,8 @@ import {
  *   then rises by exactly the listed rows". The scenarios are a fixed set, so by the controller's
  *   ruling on gate 425 (fix round 1) the floor is every written scenario covered: per variant,
  *   `pass + divergence` is exactly the {@link scenarioCount} scenarios less the `notWritten` and
- *   `notApplicable` ones (81 on `sync`, 82 on `async`), and every variant has a result for each.
+ *   `notApplicable` ones (82 on `sync`, 83 on `async`; `f19-query-and-body` joined in task
+ *   py-writer-gaps, 2026-12-06), and every variant has a result for each.
  * - `notApplicable` is the 4 browser-only scenarios, and `errors/f16-acceptance-4` for `sync` only:
  *   the sync client has no cancellation surface (dated ruling of 2026-11-14 on task 425).
  * - A full run takes about two minutes on Windows, so the suite has its own limit.
@@ -45,7 +46,7 @@ import {
 const conformanceTimeoutMs = 900_000;
 
 /** The shipped scenarios, each with one result per run variant. */
-const scenarioCount = 121;
+const scenarioCount = 122;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [
