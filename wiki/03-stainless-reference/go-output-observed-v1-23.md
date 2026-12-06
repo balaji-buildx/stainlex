@@ -100,8 +100,13 @@ adopted the rule for Go, with a phase 3 re-check against more Go pins.
   - it is a method's body model, flattened or not, which keeps H's `StandbyInstanceRequestParam`;
   - it is the event of a `text/event-stream` response no `streaming` block configures, which keeps H's `BuildEvent`
     (build.go:83, 165@8dd4897);
-  - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias).
-- **Go.** The writer drops a declared model that is neither reached nor `force_generation: true` (`isWrittenModel`)
+  - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias);
+  - a bound operation names it anywhere in the spec, an error response or an envelope `unwrap_response_fields` removes
+    included (fix round 2 ruling, conservative: no pin shows either case, so Go writes such a model as before D113;
+    UNCONFIRMED, for the phase 3 re-check).
+- **Forced closure (fix round 2).** `isForcedReached` is the same closure from each `force_generation: true` model, so
+  a model only a forced model names is written with it, as before D113.
+- **Go.** The writer drops a declared model that neither a method nor a forced model reaches (`isWrittenModel`)
   before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
   same rule, so `api.md` agrees.
 - **`force_generation`.** It was already read (`IModelDefinition.isForced`, an honoured key) and changed no output.
@@ -112,4 +117,5 @@ adopted the rule for Go, with a phase 3 re-check against more Go pins.
   `stream_event_model`, so `MessageStreamEvent`, its six member events, and the deltas only they reach are unreached
   and left out. Their 10 refusals go (91 to 81). A writes those types (for example `type MessageStreamEventUnion`).
   Its real config is not published, so whether it links them is unknown. If the derived config is ever built for
-  parity, it would need a `stream_event_model` taken from evidence, or those types would be missing.
+  parity, it would need a `stream_event_model` taken from evidence, or those types would be missing. **Owner:** phase 3,
+  re-checked with D113 against the real config if it is ever published (anthropic-go is phase 3's under D112).
