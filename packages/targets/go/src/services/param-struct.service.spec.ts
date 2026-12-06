@@ -502,7 +502,7 @@ describe('the v2 params (M5b task 449)', () => {
       ),
       paramsConfig.replace(
         '      tier: Tier\n',
-        '      tier: Tier\n      item_new_params_kind: ItemNewParamsKind\n',
+        '      tier: Tier\n      item_new_params_kind: { openapi_uri: ItemNewParamsKind, force_generation: true }\n',
       ),
     );
 

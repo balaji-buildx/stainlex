@@ -143,7 +143,7 @@ resources:
     methods:
       create: post /cards
   pings:
-    models: { status: Status }
+    models: { status: { openapi_uri: Status, force_generation: true } }
     methods:
       get: get /status
 targets:

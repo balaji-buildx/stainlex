@@ -387,7 +387,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
         ),
       config: shapesConfig.replace(
         '      limits: Limits\n',
-        '      limits: Limits\n      limits_param: LimitsParam\n',
+        '      limits: Limits\n      limits_param: { openapi_uri: LimitsParam, force_generation: true }\n',
       ),
       name: 'the name LimitsParam in the root package',
     },
@@ -425,7 +425,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
         ),
       config: shapesConfig.replace(
         '      event: Event\n',
-        '      event: Event\n      event_union: EventUnion\n',
+        '      event: Event\n      event_union: { openapi_uri: EventUnion, force_generation: true }\n',
       ),
       name: 'the name EventUnion in the root package',
     },
