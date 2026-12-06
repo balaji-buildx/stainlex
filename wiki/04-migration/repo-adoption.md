@@ -306,8 +306,8 @@ This happens after adoption is verified. Freezing the bot (§2, precondition 1) 
   - **G1 and the fast-forward deviation.** ON-13 item 2 chose the scratch clone and accepted one deviation: `--push`
     writes G1 to `generated` as a fast-forward, as the bot did, and only N1 is proposed as a pull request
     (`stainlex/adopt` into the integrated branch). A PR merge would make G1 a merge commit and break "G1 is a child of
-    G0". It is built as accepted (task 626). ON-13 was a controller decision on the user's overnight delegation, and
-    no later user ratification of this item is recorded in the sources read.
+    G0". It is built (task 626) and is controller-accepted under ON-13, pending the user's review: ON-13 was a controller
+    decision on the user's overnight delegation, and no user ratification of this item is recorded in the sources read.
   - **G1's trailers.** G1 is one commit whose only parent is G0 and whose tree is T1, titled `chore(internal): adopt
     stainlex generator`, with three trailers: `Stainlex-Generator`, `Stainlex-Spec-Hash` and `Stainlex-Config-Hash`
     (the raw-byte MD5s rung 2 compares). N1, the cherry-pick of G1 onto the integrated branch, keeps that message

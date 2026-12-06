@@ -58,8 +58,8 @@ The **transformed spec is never an input**. Stainlex always reads the original s
 `openapi.transforms` itself ([F5](../02-spec/f05-openapi-transforms.md)). The transformed spec exported
 from Stainless is used only as a check during migration ([overview](overview.md)).
 
-**Note (2026-12-06, M7 task 646): the discovery steps as built** (`WorkspaceDiscoveryService`, task 611). The config
-file is found in five steps, each a `ConfigDiscoveryStep` reported as a `Config/DiscoveryStep` Note under `--verbose`:
+**Note (2026-12-06, M7 task 646): the discovery steps as coded** (`WorkspaceDiscoveryService`, task 611). The config
+file is found in five steps, each a `ConfigDiscoveryStep` (the workspace-file walk order is as coded in `workspaceFileNames`, not separately tested) reported as a `Config/DiscoveryStep` Note under `--verbose`:
 1. `--config`.
 2. The workspace file's `stainless_config`, resolved against the workspace file's directory. The workspace file is
    found by walking up, in the order `.stainlex/workspace.json`, `.stainless/workspace.json`, then the legacy

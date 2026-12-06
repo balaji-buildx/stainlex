@@ -14,16 +14,16 @@ open_in_later_phase:
     owner: phase 3
     reason: D107; the refusals are kept (P1) and acceptance closes on the fixtures that build
   - criterion: Release continuation (acceptance 4) from lumaai-python's 1.18.2
-    owner: M7, in-progress (the lumaai release-continuation task)
+    owner: task 642 follow-up, in-progress (F46 open row dated 2026-12-06)
     reason: task 642's spec walks a 0.x manifest only; lumaai is at 1.18.2 with release-please versioning prerelease; onebusaway-python holds no release files (a re-pin)
   - criterion: build --integrate needs a mapped clone for every enabled target
-    owner: M7, open (a product choice for the M7 close)
+    owner: M7 close, product decision pending with the user (F46 open row dated 2026-12-06)
     reason: a config driving two repositories cannot integrate either alone; the regeneration spec works around it with targets.node.skip true
   - criterion: Adoption and 10 regenerations on Python and Go fixtures
     owner: Python, F22 (M5 writer gaps); Go, task 472 then 520
     reason: lumaai builds 1 of 10 regenerations (query and body together, a header parameter); the Go writer is preview
   - criterion: Acceptance 3 on the Go fixtures and on the tier B TypeScript baseline
-    owner: Go round 4d, in-progress (hypeman-go check 2 rows); anthropic-ts round, in-progress; anthropic-go refuses 91
+    owner: task 639 (M7 parity fix rounds), in-progress (Go round 4d on hypeman-go's 11 check 2 rows; the anthropic-ts round); anthropic-go refuses 91
     reason: check 2 differences remain on each; see output parity section 8 continuation
 ---
 
