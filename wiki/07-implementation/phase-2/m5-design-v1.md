@@ -327,11 +327,11 @@ and the mock, README and `api.md`** are specified in [appendix](m5-design-append
 | F22-2 | A structural checklist **retargeted** to the pinned fixtures, because lithic-python is not pinned: anthropic v0.90.0, isaacus and OneBusAway module names, `Client`/`AsyncClient`, `<PREFIX>_API_KEY`, the exception names, auto-paging, the wrappers, `with_options` and `extra_*`. F22's text is corrected | 428, 432. Met: [M5a proof](m5a-proof-v1.md) |
 | F22-4 | The emitted script and `pyproject.toml` text is Rye with no edition and uv under `python.2025-11-20` (Rye is not installed or seeded, so the text is asserted, not run) | 429. Met: [M5a proof](m5a-proof-v1.md) |
 | F22-5 | pyright 1.1.399 strict and mypy 1.17 report 0 errors on every fixture SDK and on the Anthropic-spec SDK | 427. Open until the user runs the pyright and nox seeds: [M5a proof](m5a-proof-v1.md) |
-| F23-1 | 0 fail on v1 and v2, at Go 1.22 (the seeded toolchain) and 1.27.3 | 463–465 |
-| F23-2 | A checklist retargeted from lithic-go and openai-go (unpinned, or Castiron) to hypeman-go and anthropic-go (v2), and OneBusAway and knock (v1) | 469, 471 |
-| F23-4 | `go vet ./...` and `go build ./...` clean, and `gofmt -l` empty, on every fixture SDK on both surfaces | 468 |
-| F23-5 | `Go/ModulePathConflict` names both keys | 443 |
-| F20-4 | An edition-overlay unit test builds the `client-core` Go SDK under each of the four Go editions and asserts no default timeout is set; `timeouts/f12-acceptance-6` runs unchanged for Go (its per-method timeout fires, and `cards.retrieve` survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned (decision 5) | 470 |
+| F23-1 | 0 fail on v1 and v2, at Go 1.22 (the seeded toolchain) and 1.27.3 | 463–465. Met: [M5b proof](m5b-proof-v1.md) |
+| F23-2 | A checklist retargeted from lithic-go and openai-go (unpinned, or Castiron) to hypeman-go and anthropic-go (v2), and OneBusAway and knock (v1) | 469, 471. Met: [M5b proof](m5b-proof-v1.md) |
+| F23-4 | `go vet ./...` and `go build ./...` clean, and `gofmt -l` empty, on every fixture SDK on both surfaces | 468. Met: [M5b proof](m5b-proof-v1.md) |
+| F23-5 | `Go/ModulePathConflict` names both keys | 443. Met: [M5b proof](m5b-proof-v1.md) |
+| F20-4 | An edition-overlay unit test builds the `client-core` Go SDK under each of the four Go editions and asserts no default timeout is set; `timeouts/f12-acceptance-6` runs unchanged for Go (its per-method timeout fires, and `cards.retrieve` survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned (decision 5) | 470. Met: [M5b proof](m5b-proof-v1.md) |
 | M5c | Every row of §3.3 is built, or re-owned on its F-page with a reason. The Cloudflare benchmark and TS parity gate are unchanged except for the measured 492 delta. Met 2026-11-14: [M5c proof](m5c-proof-v1.md) | 490–517 |
 | M5 gate | `pnpm check` green on Windows; `check:matrix` recorded; `verify-wiki` and `check-phase-gate`; one manual ubuntu CI run, asked first; the proof and names pages | 520 |
 
