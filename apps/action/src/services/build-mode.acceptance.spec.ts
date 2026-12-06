@@ -5,12 +5,23 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  ChildProcessService,
+  childProcessKillGraceMs,
   createStainlexCore,
   EnvService,
   type IBuildOutcome,
   type IBuildRequest,
+  type IDiffOutcome,
+  type IDiffRequest,
 } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import {
+  ConventionalCommitService,
+  observedChangelogCommitTypes,
+  VersioningStrategy,
+  VersionRulesService,
+} from '@stainlex/release';
+import { GitCommitReaderService } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
@@ -28,10 +39,10 @@ import {
 } from '../constants/sync-mode.constant.js';
 import { ActionExitCode } from '../enums/action-exit-code.enum.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
+import { createBuildModeRunner } from '../action.module.js';
 import { ActionInputService } from './action-input.service.js';
 import { ActionProgramService } from './action-program.service.js';
 import { CapturingActionReporter } from './action-reporter.spec-support.js';
-import { BuildModeService } from './build-mode.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -39,12 +50,16 @@ const fixtureDirectory = fileURLToPath(
 
 const buildEntry = join('/action', 'dist', ActionMode.build, 'index.mjs');
 
+/** The method the pushed commit adds, as the SDK-model diff names it. */
+const addedMethodKey = 'accounts.delete';
+
 /**
  * The real pipeline with the SDK's test step skipped (as the CLI's own integrate spec does), which
- * counts how many builds it was asked for.
+ * counts how many builds and diffs it was asked for.
  */
 class CountingCore {
   builds = 0;
+  diffs = 0;
 
   private readonly core = createStainlexCore({
     clock: { now: () => new Date(0) },
@@ -55,12 +70,18 @@ class CountingCore {
     this.builds += 1;
     return this.core.build({ ...request, isTestStepSkipped: true });
   }
+
+  diff(request: IDiffRequest): Promise<IDiffOutcome> {
+    this.diffs += 1;
+    return this.core.diff(request);
+  }
 }
 
 /**
- * The action's build mode through the real pipeline: the acme fixture, whose TypeScript output path
- * is a local clone of a local bare repository. Every repository is temporary. One build runs
- * `tsc`, so the file is a `unit-process` spec.
+ * The action's build mode through the real pipeline: the acme fixture as the API repository, its
+ * base commit then a pushed commit that adds `accounts.delete`, and its TypeScript output path a
+ * local clone of a local bare repository. Every repository is temporary. One build runs `tsc`, so
+ * the file is a `unit-process` spec.
  */
 describe('the action build mode', () => {
   let root: string;
@@ -85,6 +106,45 @@ describe('the action build mode', () => {
     return child.stdout.trim();
   }
 
+  /**
+   * Commits the fixture as the API repository's base, then a pushed commit on top that adds
+   * `accounts.delete`, so the build diffs from the base to the checkout.
+   */
+  function commitApiHistory(): void {
+    writeFileSync(join(workspace, '.gitignore'), 'out/\n');
+    git(workspace, ['init', '--quiet', '--initial-branch=main']);
+    git(workspace, ['add', '--all']);
+    git(workspace, ['commit', '--quiet', '-m', 'base']);
+    const specPath = join(workspace, 'openapi.yml');
+    const deleteOperation = [
+      '    delete:',
+      '      operationId: deleteAccount',
+      '      parameters:',
+      '        - { name: account_id, in: path, required: true, schema: { type: string } }',
+      '      responses:',
+      "        '200':",
+      '          description: The deleted account.',
+      '          content:',
+      '            application/json:',
+      "              schema: { $ref: '#/components/schemas/Account' }",
+      '  /accounts:',
+    ].join('\n');
+    writeFileSync(
+      specPath,
+      replaceOnce(readFileSync(specPath, 'utf8'), '  /accounts:\n', `${deleteOperation}\n`),
+    );
+    const configPath = join(workspace, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      replaceOnce(
+        readFileSync(configPath, 'utf8'),
+        '      create: post /accounts\n',
+        '      create: post /accounts\n      delete: delete /accounts/{account_id}\n',
+      ),
+    );
+    git(workspace, ['commit', '--quiet', '--all', '-m', 'Add accounts.delete']);
+  }
+
   /** Runs the action once, as a push whose head commit has this message started it. */
   async function runPush(
     message: string,
@@ -98,7 +158,7 @@ describe('the action build mode', () => {
       diagnosticsModule,
       new CapturingActionReporter(),
       new Map([
-        [ActionMode.build, new BuildModeService(core, workspace, new ActionInputService())],
+        [ActionMode.build, createBuildModeRunner(core, new ActionInputService(), workspace)],
       ]),
     );
     return program.run(buildEntry, { [eventPathVariable]: eventPath, ...forgeEnvironment });
@@ -117,6 +177,7 @@ describe('the action build mode', () => {
         'typescript: { package_name: acme, production_repo: acme/acme-sdk#main }',
       ),
     );
+    commitApiHistory();
     remote = join(root, 'remotes', 'acme', 'acme-sdk.git');
     mkdirSync(remote, { recursive: true });
     git(remote, ['init', '--quiet', '--bare', '--initial-branch=main']);
@@ -159,6 +220,40 @@ describe('the action build mode', () => {
 
     expect(core.builds).toBe(1);
     expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
+  });
+
+  it('commits the push that adds an endpoint as feat, computed from the SDK-model diff, so the release PR plans a minor', async () => {
+    expect(await runPush('Add accounts.delete')).toBe(ActionExitCode.success);
+
+    const message = git(remote, ['log', '-1', '--format=%B', 'generated']);
+    expect(message.split('\n\n').slice(0, 2)).toEqual([
+      'feat(api): api update',
+      `Added methods:\n- ${addedMethodKey}`,
+    ]);
+    expect(message).not.toContain('chore: update generated SDK');
+    expect(core.diffs).toBe(1);
+    // F38: the release PR plans from the commits' types. A feat at 0.2.2 is a minor; the fixed
+    // chore text this replaced released the patch 0.2.3. The rules are the observed Stainless ones.
+    const commit = new ConventionalCommitService(
+      new GitCommitReaderService(
+        new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+        'git',
+      ),
+    ).parseMessage(message);
+    expect(commit?.type).toBe('feat');
+    const nextVersion = new VersionRulesService().resolveNextVersion(
+      '0.2.2',
+      commit === null ? [] : [commit],
+      {
+        versioning: VersioningStrategy.prerelease,
+        prerelease: true,
+        prereleaseType: null,
+        bumpMinorPreMajor: true,
+        bumpPatchForMinorPreMajor: false,
+        changelogCommitTypes: observedChangelogCommitTypes,
+      },
+    );
+    expect(nextVersion).toBe('0.3.0');
   });
 
   /** Lands a `package.json` on `next` that the generator's own add conflicts with. */

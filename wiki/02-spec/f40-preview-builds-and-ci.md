@@ -182,6 +182,11 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - **Conflict reviews on a forge.** `build` mode opens the conflict review on GitHub, or on GitLab under GitLab CI (586-F, `f7e586a7`). `merge` mode reads edited commit messages only from the preview comment the action's own login wrote.
 - **Open.** The `stainlex init` fallback (task 585, owner M7); config branches (569-W); Python and Go end to end (task 520). Task 596 left three items for the next action-template task: two toolchain install paths (the action's own `npm ci` and the generated workflows' fast path), the wording of a comment at `release-action.yml:21`, and a temporary-directory race shared by the install paths.
 
+**Note (2026-12-06, M7 follow-up: F40 build-mode CommitMessageService wiring).** Task 644's review (finding 3) recorded that `build` committed every generated change as the fixed `chore: update generated SDK`, so a push with no previewed pull request (the `push` flow's `build` path) released a patch for an added endpoint ([F38](f38-versioning-and-release.md), note of 2026-12-06). `build` now computes each generated commit's message from the SDK-model diff between the checkout's first parent and the checkout, with the same `ComputedCommitMessageService` `merge` uses for a target with no edited block.
+- `build` reads `multiple_commit_messages`, as `merge` does; it no longer raises `Action/InputNotUsed` for it.
+- The checkout must hold the first parent. The generated push workflow's `fetch-depth: 2` and the GitLab template's `GIT_DEPTH: "0"` already do; a hand-written `build` workflow on a depth-1 checkout fails with `buildBaseMissing` (exit 2) naming `fetch-depth: 2`. A full checkout of the repository's first commit, and a diff with a side that does not build, commit with the fixed text and the `Action/CommitMessageNotComputed` Note. `merge` still fails on a diff that does not build, as before.
+- Acceptance 5 is unchanged: the messages people edit in the preview comment reach `generated` and `next` through `merge`. `build` has no comment to read.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),

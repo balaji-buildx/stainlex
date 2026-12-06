@@ -2,24 +2,45 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
-import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
+import {
+  DiagnosticsDeltaService,
+  DiffBuildFailedException,
+  DiffReportService,
+  type IBuildOutcome,
+  type IBuildRequest,
+  type IDiffOutcome,
+  type IDiffRequest,
+  type ISdkModelDiff,
+  type ITargetOutputPath,
+} from '@stainlex/core';
+import {
+  createDiagnosticsModule,
+  DiagnosticSeverity,
+  DomainException,
+  FailOnThreshold,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { CommitMessageService } from '@stainlex/release';
 import {
   configHashTrailerKey,
   generatorTrailerKey,
   GithubGitHost,
   GitlabReviewRequestHost,
+  RevisionNotFoundException,
   specHashTrailerKey,
 } from '@stainlex/repo';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
+import { BuildBaseMissingException } from '../exceptions/build-base-missing.exception.js';
 import { BuildSettingMissingException } from '../exceptions/build-setting-missing.exception.js';
 import { ActionInputInvalidException } from '../exceptions/action-input-invalid.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
 import { BuildModeService } from './build-mode.service.js';
+import { ComputedCommitMessageService } from './computed-commit-message.service.js';
+import { PreviewCommentService } from './preview-comment.service.js';
 
 const emptyOutcome: IBuildOutcome = {
   diagnostics: [],
@@ -29,16 +50,118 @@ const emptyOutcome: IBuildOutcome = {
   error: null,
 };
 
-/** A core whose `build` records its requests instead of running a pipeline. */
+const emptyModelDiff: ISdkModelDiff = {
+  addedMethods: [],
+  removedMethods: [],
+  changedMethods: [],
+  changedDefaults: [],
+};
+
+/**
+ * A core whose `build` records its requests instead of running a pipeline. Like the integration, it
+ * asks the commit-message source about the targets it "built" and turns a deliberate failure into
+ * the outcome's `error`; its `diff` records its requests and answers with `modelDiff`.
+ */
 class RecordingCore {
   readonly requests: IBuildRequest[] = [];
+  readonly diffRequests: IDiffRequest[] = [];
 
   outcome: IBuildOutcome = emptyOutcome;
 
-  build(request: IBuildRequest): Promise<IBuildOutcome> {
+  /** The targets the build reports as built, with their clones. */
+  builtTargets: ITargetOutputPath[] = ['typescript', 'python'].map((target) => ({
+    target,
+    outputPath: `/sdks/${target}`,
+  }));
+
+  /** The messages the source gave the build. */
+  messages: ReadonlyMap<string, string> = new Map();
+
+  /** The SDK-model diff the diff answers with. */
+  modelDiff: ISdkModelDiff = emptyModelDiff;
+
+  /** What the diff throws, when set. */
+  diffFailure: DomainException | null = null;
+
+  async build(request: IBuildRequest): Promise<IBuildOutcome> {
     this.requests.push(request);
-    return Promise.resolve(this.outcome);
+    try {
+      this.messages =
+        (await request.commitMessageSource?.resolveMessages(this.builtTargets)) ?? new Map();
+    } catch (failure) {
+      if (!(failure instanceof DomainException)) {
+        throw failure;
+      }
+      return { ...this.outcome, error: failure, isFailing: true };
+    }
+    return this.outcome;
   }
+
+  diff(request: IDiffRequest): Promise<IDiffOutcome> {
+    this.diffRequests.push(request);
+    if (this.diffFailure !== null) {
+      return Promise.reject(this.diffFailure);
+    }
+    return Promise.resolve({
+      base: request.base,
+      head: request.head,
+      targets: [],
+      modelDiff: this.modelDiff,
+      baselines: [],
+      diagnostics: [],
+      acknowledged: [],
+      isFailing: false,
+      baseBuildDiagnostics: [],
+      headBuildDiagnostics: [],
+    });
+  }
+}
+
+/** The comment service, recording which target each computed message was written for. */
+class RecordingPreviewCommentService extends PreviewCommentService {
+  readonly messageTargets: Array<string | null> = [];
+
+  override writeCommitMessage(outcome: IDiffOutcome, target: string | null): string {
+    this.messageTargets.push(target);
+    return super.writeCommitMessage(outcome, target);
+  }
+}
+
+/** A git that answers whether the checkout is shallow, and records the directory it was asked about. */
+class StubGitRepository {
+  isShallowClone = true;
+  readonly askedPaths: string[] = [];
+
+  isShallow(repositoryPath: string): Promise<boolean> {
+    this.askedPaths.push(repositoryPath);
+    return Promise.resolve(this.isShallowClone);
+  }
+
+  resolveTopLevel(directory: string): Promise<string> {
+    return Promise.resolve(`${directory}-top`);
+  }
+}
+
+let previewCommentService: RecordingPreviewCommentService;
+let gitRepository: StubGitRepository;
+
+/** Builds the mode over a core, with the real 574 message writer. */
+function createService(core: RecordingCore): BuildModeService {
+  const { diagnosticJsonService } = createDiagnosticsModule();
+  previewCommentService = new RecordingPreviewCommentService(
+    new DiagnosticsDeltaService(diagnosticJsonService),
+    new DiffReportService(diagnosticJsonService),
+    new CommitMessageService(),
+  );
+  gitRepository = new StubGitRepository();
+  return new BuildModeService({
+    stainlexCore: core,
+    actionInputService: new ActionInputService(),
+    computedCommitMessageService: new ComputedCommitMessageService(core, previewCommentService),
+    gitRepositoryService: gitRepository,
+    gitHistoryService: gitRepository,
+    startDirectory: '/checkout',
+  });
 }
 
 function createInputs(values: Record<string, string> = {}): IActionInputs {
@@ -84,7 +207,7 @@ describe('BuildModeService', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-build-mode-spec-'));
     core = new RecordingCore();
-    service = new BuildModeService(core, '/checkout', new ActionInputService());
+    service = createService(core);
   });
 
   afterEach(() => {
@@ -268,5 +391,146 @@ describe('BuildModeService', () => {
     const outcome = await service.run(createInputs(), {});
 
     expect(outcome).toEqual({ diagnostics: [noteOfBuild], error: failure });
+  });
+});
+
+describe('BuildModeService: the commit message (F38)', () => {
+  let core: RecordingCore;
+  let service: BuildModeService;
+
+  beforeEach(() => {
+    core = new RecordingCore();
+    service = createService(core);
+  });
+
+  it('commits an added endpoint as feat, computed from the SDK-model diff between the checkout first parent and the checkout', async () => {
+    core.modelDiff = {
+      ...emptyModelDiff,
+      addedMethods: [
+        { methodKey: 'cards.delete', configKeyPath: 'resources.cards.methods.delete' },
+      ],
+    };
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome.error).toBeNull();
+    expect(core.diffRequests).toEqual([
+      expect.objectContaining({
+        startDirectory: '/checkout',
+        base: 'HEAD^1',
+        head: null,
+        isBreaking: true,
+        sdkRepository: null,
+        sdkRepositoryByTarget: new Map([
+          ['typescript', '/sdks/typescript'],
+          ['python', '/sdks/python'],
+        ]),
+      }),
+    ]);
+    const added = 'feat(api): api update\n\nAdded methods:\n- cards.delete';
+    expect(Object.fromEntries(core.messages)).toEqual({ typescript: added, python: added });
+  });
+
+  it('commits a build with no public change as feat(api): api update, 574’s message for an empty diff', async () => {
+    await service.run(createInputs(), {});
+
+    expect(Object.fromEntries(core.messages)).toEqual({
+      typescript: 'feat(api): api update',
+      python: 'feat(api): api update',
+    });
+  });
+
+  it('commits a removed method as fix, never the fixed chore text', async () => {
+    core.modelDiff = {
+      ...emptyModelDiff,
+      removedMethods: [{ methodKey: 'cards.list', configKeyPath: null }],
+    };
+
+    await service.run(createInputs(), {});
+
+    expect(core.messages.get('typescript')).toBe(
+      'fix(api): api update\n\nRemoved methods:\n- cards.list',
+    );
+    expect(JSON.stringify(Object.fromEntries(core.messages))).not.toContain('chore');
+  });
+
+  it('diffs once for every built target, and never when the loop guard skips the run', async () => {
+    await service.run(createInputs(), {});
+    const skipped = join(mkdtempSync(join(tmpdir(), 'stainlex-build-mode-spec-')), 'event.json');
+    writeFileSync(skipped, JSON.stringify({ head_commit: { message: generatedMessage } }));
+    await service.run(createInputs(), { [eventPathVariable]: skipped });
+
+    expect(core.diffRequests).toHaveLength(1);
+    rmSync(join(skipped, '..'), { recursive: true, force: true });
+  });
+
+  it('honours multiple_commit_messages: false, one shared message computed for every target', async () => {
+    const outcome = await service.run(
+      { ...createInputs({ multiple_commit_messages: 'false' }), multipleCommitMessages: false },
+      {},
+    );
+
+    expect(outcome.diagnostics).toEqual([]);
+    expect(previewCommentService.messageTargets).toEqual([null, null]);
+  });
+
+  it('computes each target its own message by default', async () => {
+    await service.run(createInputs(), {});
+
+    expect(previewCommentService.messageTargets).toEqual(['typescript', 'python']);
+  });
+
+  it('raises BuildBaseMissingException naming fetch-depth when the first parent is not checked out, committing nothing', async () => {
+    core.diffFailure = new RevisionNotFoundException('/checkout', 'HEAD^1');
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome.error).toBeInstanceOf(BuildBaseMissingException);
+    expect(outcome.error?.message).toContain('fetch-depth: 2');
+    expect(core.messages).toEqual(new Map());
+  });
+
+  it('on a full checkout of the first commit keeps the fixed text and raises the CommitMessageNotComputed Note', async () => {
+    core.diffFailure = new RevisionNotFoundException('/checkout', 'HEAD^1');
+    gitRepository.isShallowClone = false;
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome.error).toBeNull();
+    expect(core.messages).toEqual(new Map());
+    expect(gitRepository.askedPaths).toEqual(['/checkout-top']);
+    expect(outcome.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Action/CommitMessageNotComputed', DiagnosticSeverity.note],
+    ]);
+  });
+
+  it('diffs nothing when no target was built, as when the build blocked every target', async () => {
+    core.builtTargets = [];
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(core.diffRequests).toEqual([]);
+    expect(core.messages).toEqual(new Map());
+  });
+
+  it('keeps the fixed text with the CommitMessageNotComputed Note when a side of the diff does not build, and still commits', async () => {
+    core.diffFailure = new DiffBuildFailedException('base', 'HEAD^1', ['python is not built']);
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome.error).toBeNull();
+    expect(core.messages).toEqual(new Map());
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual([
+      'Action/CommitMessageNotComputed',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('python is not built');
+  });
+
+  it('passes on a revision error about any other revision unchanged', async () => {
+    const failure = new RevisionNotFoundException('/checkout', 'elsewhere');
+    core.diffFailure = failure;
+
+    expect((await service.run(createInputs(), {})).error).toBe(failure);
   });
 });

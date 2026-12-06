@@ -13,6 +13,7 @@ import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { SpecBranchService } from '@stainlex/repo';
 
 import {
+  createBuildModeRunner,
   createMergeModeRunner,
   createPreviewModeRunner,
   createReleaseModeParts,
@@ -23,7 +24,6 @@ import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import { ActionInputService } from './services/action-input.service.js';
 import { ActionProgramService } from './services/action-program.service.js';
 import { ActionReporterService } from './services/action-reporter.service.js';
-import { BuildModeService } from './services/build-mode.service.js';
 import { CheckToolchainInstallService } from './services/check-toolchain-install.service.js';
 import { CommentModeService } from './services/comment-mode.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
@@ -42,7 +42,7 @@ const diagnosticsModule = createDiagnosticsModule();
 const envService = new EnvService();
 const stainlexCore = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
 const actionInputService = new ActionInputService();
-const buildModeService = new BuildModeService(stainlexCore, process.cwd(), actionInputService);
+const buildModeService = createBuildModeRunner(stainlexCore, actionInputService, process.cwd());
 // `push` hands a merged, previewed pull request to the same `merge` the standalone sub-action runs.
 const mergeModeService = createMergeModeRunner(stainlexCore, actionInputService, process.cwd());
 const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs);

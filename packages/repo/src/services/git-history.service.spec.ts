@@ -112,6 +112,21 @@ describe('GitHistoryService reads for the export check', () => {
     );
   });
 
+  it('tells a shallow clone from a full repository', async () => {
+    const shallowPath = join(scratchDirectory, 'shallow');
+    git(scratchDirectory, [
+      'clone',
+      '--quiet',
+      '--depth=1',
+      '--branch=generated',
+      `file://${repositoryPath.replaceAll('\\', '/')}`,
+      shallowPath,
+    ]);
+
+    await expect(history.isShallow(shallowPath)).resolves.toBe(true);
+    await expect(history.isShallow(repositoryPath)).resolves.toBe(false);
+  });
+
   it('reads a bare mirror', async () => {
     const mirrorPath = join(scratchDirectory, 'mirror.git');
     git(scratchDirectory, ['clone', '--quiet', '--mirror', repositoryPath, mirrorPath]);

@@ -1,18 +1,20 @@
 import { readFile } from 'node:fs/promises';
 
-import type { IStainlexCore } from '@stainlex/core';
-import type { IDiagnostic } from '@stainlex/diagnostics';
+import { DiffBuildFailedException, type IBuildRequest } from '@stainlex/core';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import {
   configHashTrailerKey,
   GithubGitHost,
   GitlabReviewRequestHost,
   generatorTrailerKey,
   type IReviewRequestHost,
+  RevisionNotFoundException,
   specHashTrailerKey,
 } from '@stainlex/repo';
 
 import {
   buildModeInputs,
+  checkoutRevision,
   eventPathVariable,
   gitlabBuildModeInputs,
   gitlabBuildUnusedInputReasons,
@@ -21,14 +23,17 @@ import {
   gitlabCommitMessageVariable,
   gitlabProjectPathVariable,
 } from '../constants/gitlab-ci.constant.js';
+import { firstParentSuffix } from '../constants/merge-mode.constant.js';
 import { repositoryVariable } from '../constants/sync-mode.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
+import { BuildBaseMissingException } from '../exceptions/build-base-missing.exception.js';
 import { BuildSettingMissingException } from '../exceptions/build-setting-missing.exception.js';
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js';
 import type { IActionModeRunner } from '../interfaces/i-action-mode-runner.js';
+import type { IBuildModeParts } from '../interfaces/i-build-mode-parts.js';
+import type { IComputedCommitMessageBasis } from '../interfaces/i-computed-commit-message-basis.js';
 import type { IPushEvent } from '../interfaces/i-push-event.js';
-import type { ActionInputService } from './action-input.service.js';
 
 /** The three trailers that mark a commit as stainlex's own output (M6 decision 4). */
 const generatedCommitTrailerKeys = [generatorTrailerKey, specHashTrailerKey, configHashTrailerKey];
@@ -37,27 +42,30 @@ const generatedCommitTrailerKeys = [generatorTrailerKey, specHashTrailerKey, con
  * The action's `build` mode (F40; M6 design §3.2.9): on a push, runs `stainlex build --integrate
  * --push`, so the build is committed onto `generated`, integrated and pushed. A conflict opens its
  * review request on the forge the job runs in: GitHub, or GitLab under GitLab CI (task 586-F).
+ *
+ * @remarks
+ * Each generated commit carries the message computed from the SDK-model diff between the checkout's
+ * first parent and the checkout (F38; task 574), as `merge` computes it for a target with no edited
+ * block, so an added method releases a minor and not the patch the fixed `chore: update generated
+ * SDK` would. There is no preview comment to edit here: F40's editable messages reach `generated`
+ * and `next` through `merge`. The checkout must hold the first parent (`fetch-depth: 2`); the
+ * repository's first commit, which has none, keeps the fixed text and raises a Note.
  */
 export class BuildModeService implements IActionModeRunner {
   /**
-   * @param stainlexCore - the pipeline; only its `build` is used.
-   * @param startDirectory - the checkout the run starts in; the config and spec are found from it.
-   * @param actionInputService - raises the Notes for set inputs the mode does not use.
+   * @param parts - the pipeline, the input and computed-message services, git and the checkout.
    */
-  constructor(
-    private readonly stainlexCore: Pick<IStainlexCore, 'build'>,
-    private readonly startDirectory: string,
-    private readonly actionInputService: ActionInputService,
-  ) {}
+  constructor(private readonly parts: IBuildModeParts) {}
 
   /**
    * Builds, unless the push is the generator's own commit.
    *
-   * @param inputs - the action's inputs; `config_path`, `oas_path` and `fail_on` are used.
+   * @param inputs - the action's inputs; `config_path`, `oas_path`, `fail_on` and
+   *   `multiple_commit_messages` are used.
    * @param environment - the process environment, which names the event file.
    * @returns the build's diagnostics, with one `Action/InputNotUsed` Note per set input the build
-   *   does not use, and the build's own failure when it stopped on one. A run the loop guard skipped
-   *   has neither.
+   *   does not use, the `Action/CommitMessageNotComputed` Note on a first commit, and the build's own
+   *   failure when it stopped on one. A run the loop guard skipped has neither.
    * @remarks
    * The loop guard: a push whose head commit message carries the `Stainlex-Generator`,
    * `Stainlex-Spec-Hash` and `Stainlex-Config-Hash` trailers is skipped, because the action's own
@@ -72,8 +80,119 @@ export class BuildModeService implements IActionModeRunner {
       return { diagnostics: [], error: null };
     }
     const reviewHost = this.resolveReviewHost(inputs, environment);
-    const outcome = await this.stainlexCore.build({
-      startDirectory: this.startDirectory,
+    const request = this.createRequest(inputs);
+    const isPerTarget = inputs.multipleCommitMessages ?? true;
+    const base = `${checkoutRevision}${firstParentSuffix}`;
+    const notes: IDiagnostic[] = [];
+    const outcome = await this.parts.stainlexCore.build({
+      ...request,
+      ...(reviewHost === undefined ? {} : { reviewHost }),
+      commitMessageSource: {
+        resolveMessages: (targets) =>
+          this.computeMessages({ request, targets, base, isPerTarget }, notes),
+      },
+    });
+    return {
+      diagnostics: [
+        ...this.toUnusedInputNotes(inputs, environment),
+        ...notes,
+        ...outcome.diagnostics,
+      ],
+      error: outcome.error,
+    };
+  }
+
+  /**
+   * Computes the message of each target the build is about to commit, from the SDK-model diff
+   * between the checkout's first parent and the checkout. The pipeline asks once the targets are
+   * built, so a run that builds nothing never diffs.
+   *
+   * @param basis - the request, the built targets, the first parent and whether a message is the
+   *   target's own.
+   * @param notes - where the `Action/CommitMessageNotComputed` Note goes.
+   * @returns the message of every built target, by target; none, so each takes the pipeline's
+   *   fixed text, on a first commit or when a side of the diff does not build.
+   * @throws BuildBaseMissingException when a shallow checkout lacks the first parent, in place of
+   *   the pipeline's own revision error, so the fix is named.
+   * @remarks A side of the diff that does not build (`DiffBuildFailedException`: a target either
+   *   side refuses, such as a sibling the build blocked, fails the whole diff) keeps the fixed text
+   *   with the Note rather than failing a build that commits: a blocked push could not be recovered
+   *   without a spec change, while an under-versioned release can be renamed in its pull request
+   *   (F38). A stainlex choice, UNCONFIRMED.
+   */
+  private async computeMessages(
+    basis: IComputedCommitMessageBasis,
+    notes: IDiagnostic[],
+  ): Promise<ReadonlyMap<string, string>> {
+    try {
+      return await this.parts.computedCommitMessageService.writeMessages(basis);
+    } catch (error) {
+      if (error instanceof RevisionNotFoundException && error.revision === basis.base) {
+        return this.resolveMissingBase(basis.base, notes);
+      }
+      if (error instanceof DiffBuildFailedException) {
+        notes.push(this.toMessageNotComputedNote(error.message));
+        return new Map();
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Tells a first commit, which has no parent and so nothing to diff from, from a shallow checkout
+   * that did not fetch the parent.
+   *
+   * @param base - the first parent as the diff named it.
+   * @param notes - where the first commit's Note goes.
+   * @returns no messages, so each target takes the pipeline's fixed text, with the Note raised.
+   * @throws BuildBaseMissingException when the checkout is shallow.
+   * @remarks Building the first commit with the fixed text is a stainlex choice, UNCONFIRMED: no
+   *   base exists for a diff, and the SDK's first release takes its first version whatever the
+   *   commit type (F38).
+   */
+  private async resolveMissingBase(
+    base: string,
+    notes: IDiagnostic[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const repositoryPath = await this.parts.gitRepositoryService.resolveTopLevel(
+      this.parts.startDirectory,
+    );
+    if (await this.parts.gitHistoryService.isShallow(repositoryPath)) {
+      throw new BuildBaseMissingException(base);
+    }
+    notes.push(
+      this.toMessageNotComputedNote(
+        "The checkout is the repository's first commit, so there is no parent to diff from.",
+      ),
+    );
+    return new Map();
+  }
+
+  /**
+   * The Note that each generated commit carries the pipeline's fixed message.
+   *
+   * @param reason - why the message could not be computed.
+   * @returns the `Action/CommitMessageNotComputed` Note.
+   */
+  private toMessageNotComputedNote(reason: string): IDiagnostic {
+    return {
+      code: 'Action/CommitMessageNotComputed',
+      severity: DiagnosticSeverity.note,
+      message: `${reason} Each generated commit carries the fixed message instead of the one computed from the SDK model diff.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    };
+  }
+
+  /**
+   * The request the build and its diff share: `build --integrate --push` from the checkout.
+   *
+   * @returns the request, with no review host and no commit messages yet.
+   */
+  private createRequest(inputs: IActionInputs): IBuildRequest {
+    return {
+      startDirectory: this.parts.startDirectory,
       configOverride: inputs.values.get('config_path') ?? null,
       specOverrides: this.resolveSpecOverrides(inputs),
       isVerbose: false,
@@ -83,11 +202,6 @@ export class BuildModeService implements IActionModeRunner {
       isIntegrating: true,
       isPushing: true,
       isResuming: false,
-      ...(reviewHost === undefined ? {} : { reviewHost }),
-    });
-    return {
-      diagnostics: [...this.toUnusedInputNotes(inputs, environment), ...outcome.diagnostics],
-      error: outcome.error,
     };
   }
 
@@ -102,26 +216,26 @@ export class BuildModeService implements IActionModeRunner {
     inputs: IActionInputs,
     environment: NodeJS.ProcessEnv,
   ): IReviewRequestHost | undefined {
-    if (this.actionInputService.isGitlabCi(environment)) {
+    if (this.parts.actionInputService.isGitlabCi(environment)) {
       const projectPath = environment[gitlabProjectPathVariable] ?? '';
       if (projectPath === '') {
         throw new BuildSettingMissingException(gitlabProjectPathVariable);
       }
       return new GitlabReviewRequestHost(
-        this.actionInputService.toGitlabHostSettings(projectPath, environment),
+        this.parts.actionInputService.toGitlabHostSettings(projectPath, environment),
       );
     }
     const repository = environment[repositoryVariable] ?? '';
     return repository === ''
       ? undefined
       : new GithubGitHost(
-          this.actionInputService.toGithubHostSettings(repository, inputs, environment),
+          this.parts.actionInputService.toGithubHostSettings(repository, inputs, environment),
         );
   }
 
   private toUnusedInputNotes(inputs: IActionInputs, environment: NodeJS.ProcessEnv): IDiagnostic[] {
-    const isGitlab = this.actionInputService.isGitlabCi(environment);
-    return this.actionInputService.toUnusedInputNotes(
+    const isGitlab = this.parts.actionInputService.isGitlabCi(environment);
+    return this.parts.actionInputService.toUnusedInputNotes(
       inputs,
       ActionMode.build,
       isGitlab ? gitlabBuildModeInputs : buildModeInputs,
@@ -143,7 +257,7 @@ export class BuildModeService implements IActionModeRunner {
   private async readHeadCommitMessage(environment: NodeJS.ProcessEnv): Promise<string | null> {
     const eventPath = environment[eventPathVariable] ?? '';
     if (eventPath === '') {
-      if (!this.actionInputService.isGitlabCi(environment)) {
+      if (!this.parts.actionInputService.isGitlabCi(environment)) {
         return null;
       }
       const commitMessage = environment[gitlabCommitMessageVariable] ?? '';

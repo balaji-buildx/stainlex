@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
@@ -12,10 +12,10 @@ import {
   repositoryVariable,
   tokenVariable,
 } from '../../apps/action/src/constants/sync-mode.constant.js';
+import { createBuildModeRunner } from '../../apps/action/src/action.module.js';
 import type { IActionInputs } from '../../apps/action/src/interfaces/i-action-inputs.js';
 import type { IActionModeOutcome } from '../../apps/action/src/interfaces/i-action-mode-outcome.js';
 import { ActionInputService } from '../../apps/action/src/services/action-input.service.js';
-import { BuildModeService } from '../../apps/action/src/services/build-mode.service.js';
 import type { IAdoptJsonReport } from '../../apps/cli/src/interfaces/i-adopt-json-report.js';
 import { adoptResultSchema } from '../../apps/cli/src/schemas/adopt-result.schema.js';
 import { CliProgramService } from '../../apps/cli/src/services/cli-program.service.js';
@@ -265,6 +265,44 @@ export class AdoptionRegenerationRepository {
    */
   async integrate(inputs: IAdoptionInputs): Promise<IActionModeOutcome> {
     const workspace = join(this.root, 'workspace');
+    if (!existsSync(join(workspace, '.git'))) {
+      // The build diffs from the checkout's first parent for its commit message (F38), so the
+      // workspace's history starts at the pinned inputs G0 was built from.
+      this.writeWorkspace(workspace, readPinnedInputs(this.fixture));
+      this.git(workspace, ['init', '--quiet', '--initial-branch=main']);
+      this.commitWorkspace(workspace, 'the pinned inputs');
+    }
+    this.writeWorkspace(workspace, inputs);
+    this.commitWorkspace(workspace, `the inputs of run ${String(this.runCount + 1)}`);
+    const core = createStainlexCore({
+      clock: { now: () => new Date(0) },
+      random: { nextFloat: () => 0.5 },
+    });
+    const testsSkipped: Pick<IStainlexCore, 'build' | 'diff'> = {
+      build: (request) => core.build({ ...request, isTestStepSkipped: true }),
+      diff: (request) => core.diff(request),
+    };
+    const buildMode = createBuildModeRunner(testsSkipped, new ActionInputService(), workspace);
+    const outcome = await buildMode.run(buildModeInputs, {
+      [repositoryVariable]: this.fixture.productionRepo,
+      [apiUrlVariable]: this.api.origin,
+      [tokenVariable]: 'token',
+    });
+    this.runCount += 1;
+    writeFileSync(
+      join(this.root, `run-${String(this.runCount).padStart(2, '0')}-build.json`),
+      `${JSON.stringify({ error: outcome.error?.message ?? null, diagnostics: outcome.diagnostics }, null, 2)}\n`,
+    );
+    return outcome;
+  }
+
+  /**
+   * Writes a spec, a config and the workspace file that points the target at the working clone.
+   *
+   * @param workspace - the API repository's checkout.
+   * @param inputs - the spec and config.
+   */
+  private writeWorkspace(workspace: string, inputs: IAdoptionInputs): void {
     mkdirSync(join(workspace, '.stainless'), { recursive: true });
     writeFileSync(join(workspace, 'openapi.yml'), inputs.specText);
     writeFileSync(join(workspace, 'stainless.yml'), inputs.configText);
@@ -282,28 +320,18 @@ export class AdoptionRegenerationRepository {
         2,
       )}\n`,
     );
-    const core = createStainlexCore({
-      clock: { now: () => new Date(0) },
-      random: { nextFloat: () => 0.5 },
-    });
-    const testsSkipped: Pick<IStainlexCore, 'build'> = {
-      build: (request) => core.build({ ...request, isTestStepSkipped: true }),
-    };
-    const outcome = await new BuildModeService(
-      testsSkipped,
-      workspace,
-      new ActionInputService(),
-    ).run(buildModeInputs, {
-      [repositoryVariable]: this.fixture.productionRepo,
-      [apiUrlVariable]: this.api.origin,
-      [tokenVariable]: 'token',
-    });
-    this.runCount += 1;
-    writeFileSync(
-      join(this.root, `run-${String(this.runCount).padStart(2, '0')}-build.json`),
-      `${JSON.stringify({ error: outcome.error?.message ?? null, diagnostics: outcome.diagnostics }, null, 2)}\n`,
-    );
-    return outcome;
+  }
+
+  /**
+   * Commits the API repository's checkout as the customer, an empty commit when nothing changed, so
+   * every build has a first parent to diff from.
+   *
+   * @param workspace - the API repository's checkout.
+   * @param message - the commit message.
+   */
+  private commitWorkspace(workspace: string, message: string): void {
+    this.git(workspace, ['add', '--all']);
+    this.git(workspace, ['commit', '--quiet', '--allow-empty', '-m', message]);
   }
 
   /**
