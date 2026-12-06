@@ -310,3 +310,59 @@ against the pin.
   `openapi_spec_hash` (tier D, [reference SDKs v2](../03-stainless-reference/reference-sdks-v2.md) §4). This is an
   evidence gap, not a later-phase key, so D107 does not apply. Owner: phase 3, re-check on new evidence. K's cited
   lines are checked against the pin.
+
+## Update, 2026-12-06: corrections after the M5b build (M5b task 471)
+
+This collects what the build changed against the main page and the plan. The text above and on the
+[main page](f23-go.md) is left as written; where a line there is out of date, this section says which.
+- **Surface selection is a rule, and both surfaces are written.** The main page's "exact interaction is not documented;
+  the mapping is inferred" is settled by task 444: `enable_v2: true` selects v2 and anything else selects v1, and
+  `code_style` selects nothing (main page, "Written (M5b task 444)"). The line "the v1 surface until its writer lands" is
+  out of date: v1 is written (tasks 453-455, 464-P above).
+- **The 1.22 default holds.** The v2 default `go` directive stays `1.22`. Task 468 showed that v2 builds on Go 1.22.12 and
+  that acceptance 1 gives the same counts there as on 1.27.3, so design decision 7's fallback was not needed.
+  This supersedes "a run on a real Go 1.22 toolchain waits for task 465's toolchain seed" in the task 453 update. That
+  Stainless has no documented default stays UNCONFIRMED.
+- **`Retry-After` is uncapped, and that is a declared divergence.** H and O honour any value floored at 0; K caps it
+  below one minute (main page, "Retry values"; `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`,
+  `K :363@4b86a0d`). Task 462 pins it in `retries/f12-acceptance-3`: a `go` divergence under all four Go editions whose
+  second 429 carries `retry-after: 61`, with a directed gap of 61 000 ms (band 60 975 to 61 250) and `timeoutMs`
+  90 000 (`scenario-go-divergences.spec.ts`). The row is on [F20](f20-target-contract.md).
+- **Go has no logger.** The observed output has no `logLevel` or `logger` option (observed absence), so the three F18
+  logging scenarios (`f18-acceptance-4`, `f18-log-query-api-key`, `f18-log-oauth-token-request`) are `go` divergences
+  under all four editions with `absent` log expectations only, and the conformance driver drops `log_level` (plan
+  correction 6). The row is on [F20](f20-target-contract.md).
+- **The `"window"` OS comparison stays as observed.** On Windows `X-Stainless-OS` is `Other:windows`, as in A, H and O
+  (main page, task 445 update). Nothing here changes it.
+- **The checklist targets are the pinned SDKs that build.** Acceptance 2 runs on hypeman-go (H) and anthropic-go (A) for
+  v2 and OneBusAway (O) and knock (K) for v1, not lithic-go and openai-go, which pin no spec and config (task 469 above).
+  Five of six items hold on H and O. `ListAutoPaging` is met through synthetic APIs in A's shape (`A model.go:89`) and
+  K's (`K user.go:81`), not on a built pinned SDK: neither H nor O has a paged method.
+  - **A** is refused at 39 shapes (at `ffb2ba51`) and is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).
+  - **K** is not built, because no spec revision reproduces its `openapi_spec_hash`. Owner: phase 3, re-check on new evidence.
+  - **The runtime packages' own `_test.go` files** (11 in H, 5 in O) are not written. Owner: phase 3.
+- **The v1 floor is the evidence ceiling, not 87.** Plan correction 3 held 87 only once the controller confirmed it, and
+  D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
+  divergence` = 42); Go 1.22.12 gives the same counts (task 468).
+- **Eight catalogued `Go/*` codes are not raised.** The Go writer raises `Go/NameNotAllowed` (a Note),
+  `Go/ModulePathConflict` and `Go/ConflictingSurfaceOptions` and no other (as of `41a53f72`). Of the rest,
+  `Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` have a recorded reason (task 460 above). The others,
+  `Go/DuplicateVariantNameForUnion`, `Go/SnippetNotValid`, `Go/SchemaVariantRequiresDiscriminator`,
+  `Go/MultipleFormatsInUnion`, `Go/DuplicateVariantDeserializationConditions` and `Go/SchemaUnionDiscriminatorMissing`,
+  are catalogued with owner F23 and have no recorded trigger or reason here. Raising any would invent its trigger.
+- **Design §5, where each Go item stands:**
+
+  | Item | Now | Owner |
+  |---|---|---|
+  | Webhooks and WebSockets | 11 + 4 `notWritten` scenarios (task 463 above) | Phase 3 |
+  | A client option's `default` or `server_variable`, `omit_stainless_headers` | Refused `Unsupported/NotYetWritten` (task 463 above) | Phase 3 |
+  | v1 SSE and JSON Lines | Refused on v1; 14 scenarios `notWritten` (task 456 above) | Phase 3 |
+  | `code_style: v2_migration` | Selects nothing, `Unsupported/NotYetWritten` (main page) | Phase 3 (design §5) |
+  | The six `NotYetHonoured` options | `code_style`, `option_package_name`, `back_compat_options_field_name`, `nullable_map_items` re-owned (460-K above); the two spec extensions refused per the 460 rule | Phase 3, re-check on new evidence; F23 (M5) where a refusal names an M5 cause |
+  | `escape_html_in_json` | Task 457's slot ([part 9](../03-stainless-reference/go-output-observed-v1-9.md)) | F23 (M5) |
+  | NDJSON bodies, path-parameter escaping | No page here records a change; `path_param_encoding` reports once set off `true` (460 above) | Phase 3 (design §5) |
+  | Digit-leading enum values | `Go/NameNotAllowed` Note and the shape refused (plan correction 5; 450-N, 460 above) | Phase 3 |
+  | The 40 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
+
+  v1 enum lists (task 457-E) and Go round 4d (D113, unreached declared models omitted, in the phase 2 decision log) are
+  in progress on other branches and are not claimed here.
