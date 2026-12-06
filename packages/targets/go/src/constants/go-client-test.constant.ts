@@ -240,7 +240,7 @@ const renderDeadlineTest = (parts: IGoClientTestParts): string[] => [
  * @remarks
  * The attempt counts are the call's retries plus one, which the pins write as `3` for the default two.
  * H's and A's two streaming deadline tests are not written: which streaming method they call is a rule
- * no pin states (`Test/NotWritten`).
+ * no pin states. `GoExampleTestService` raises the Note `Test/NotWritten` for them on a streaming SDK.
  *
  * @param parts - the package, the client, its options and the call.
  * @returns the declarations, each rendered.

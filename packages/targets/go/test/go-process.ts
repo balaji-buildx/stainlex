@@ -21,7 +21,9 @@ const execFileText = promisify(execFile);
  * Skips the SDK's generated mock tests (task 466) when nothing serves the mock: the process specs run
  * `go test` on a written SDK for their own support tests, with no mock server, and the generated
  * `testutil.CheckTestServer` skips a mock test only under `SKIP_MOCK_TESTS=true`. The generated-tests
- * e2e runs them against Prism instead.
+ * e2e runs them against Prism instead. So a generated mock test here SKIPS, and a skip is not a pass: a
+ * spec that must see one pass sets `SKIP_MOCK_TESTS` to `false` in `overrides` and serves a mock, as the e2e
+ * does (task 466 fix round 1: the default is kept and documented here, not made opt-in per spec).
  */
 const skipMockTests: ISeedEnvironment = { SKIP_MOCK_TESTS: 'true' };
 

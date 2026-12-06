@@ -238,3 +238,22 @@ The Go profile writes the README and `api.md` (`artefactSupport` now lists both)
   four pins. `GoServiceRenderer.toMethodArguments` is public so the line declares the arguments the method does.
 - **Not written (UNCONFIRMED).** Code blocks that call an SDK method, the Usage program, the version pin, the
   Contributing and Development sections, the `$shared` api.md group, and a stream-only method's entry.
+
+## Update, 2026-12-06: the generated tests, scripts and CI file (M5b task 466)
+
+The Go writer now writes, after the runtime:
+- **Package files.** `go.mod` (moved to `GoPackageFilesService`, the same bytes), no `go.sum`, the scripts
+  `scripts/{bootstrap,format,lint,mock,test}` from O's, and `.github/workflows/ci.yml` from H's and O's
+  ([part 21](../03-stainless-reference/go-output-observed-v1-21.md)) with no hosted job and stainlex's own triggers.
+- **Tests.** One `<resource>_test.go` per written resource, `client_test.go` from the `readme.example_requests.default`
+  example and `usage_test.go` from the `headline` one ([F35](f35-tests-and-mock-server-status.md)).
+- **Divergence from H and A: scalar-only values.** A test fills only untagged scalar fields (and a v2 file). An enum, an
+  object, a list or a union, which H and A fill in full (`H:instance_test.go:31-128@8dd4897`) and K writes in its usage
+  test (union and map values, `K usage_test.go@4b86a0d`), is left out of the test with optional params, or skips the
+  test when required, with `Test/ValueOmitted`. An endpoint test whose path argument has no value is left out with
+  `Test/NotWritten`. Owner: F23 (M5), a Go type reader for request positions.
+- **Dropped: the streaming client tests.** H's and A's `TestContextDeadlineStreaming` and
+  `TestContextDeadlineStreamingWithRequestTimeout` (`H:client_test.go:246-351@8dd4897`) are not written, because no pin
+  states which streaming method they call; a streaming SDK gets the Note `Test/NotWritten` at its first streaming method.
+- **e2e.** `m5-go-generated-tests` runs `go test ./...` of `client-core-static` (the writer refuses `client-core` whole)
+  against Prism on both surfaces.

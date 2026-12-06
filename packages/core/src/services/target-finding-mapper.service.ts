@@ -39,7 +39,11 @@ export class TargetFindingMapperService {
         warning.specPointer === null
           ? {
               spec: null,
-              config: configDocument.positions.positionOf(`targets.${target}`),
+              config:
+                (warning.configKeyPath === undefined || warning.configKeyPath === null
+                  ? null
+                  : configDocument.positions.positionOf(warning.configKeyPath)) ??
+                configDocument.positions.positionOf(`targets.${target}`),
               surface: null,
             }
           : this.specPointerService.locateNode(spec.positions, warning.specPointer),

@@ -7,12 +7,12 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { TestValueKind } from '@stainlex/writer-kit';
+import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
-import { resolveGoClientName } from '../constants/go-target.constant.js';
+import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import {
   goTestScalarTypes,
   isOfGoTestType,
@@ -99,7 +99,7 @@ export class GoTestCallService {
     source: IGoTestValueSource,
   ): IGoTestCall {
     const { namingContext, packageName } = context;
-    const omissions: IGoTestOmissions = { leftOut: [], blocking: [] };
+    const omissions: IGoTestOmissions = { leftOut: [], blocking: [], unfilledArguments: [] };
     const positionalArguments = this.buildPositionalArguments(method, context, source, omissions);
     const rawBody = findRawBody(method, namingContext.surface);
     const fieldArguments = this.listFields(method, context, source, omissions);
@@ -163,6 +163,8 @@ export class GoTestCallService {
    * @param contextExpression - the context it takes, for example `context.TODO()`.
    * @param indent - the indent of its first line.
    * @returns its lines.
+   * @throws UnwritableSdkModelException for a call with an unfilled path argument, which no caller
+   *   writes (a missed check).
    */
   renderCallLines(
     call: IGoTestCall,
@@ -170,6 +172,13 @@ export class GoTestCallService {
     contextExpression: string,
     indent: string,
   ): string[] {
+    if (call.unfilledArguments.length > 0) {
+      throw new UnwritableSdkModelException(
+        goTarget,
+        `the test call of ${call.callee}`,
+        'a path argument with no value, whose test the writer leaves out first',
+      );
+    }
     const head = `${indent}${prefix}${call.callee}(`;
     const leading = [contextExpression, ...call.positionalArguments];
     if (call.paramsType === null) {
@@ -197,20 +206,20 @@ export class GoTestCallService {
     return [head, ...leading.map((argument) => `${indent}\t${argument},`), ...struct, `${indent})`];
   }
 
-  /** The path arguments, each a string; one the source cannot give skips the test. */
+  /** The path arguments, each a string; one the source cannot give is recorded as unfilled. */
   private buildPositionalArguments(
     method: IMethodModel,
     context: IGoSdkContext,
     source: IGoTestValueSource,
     omissions: IGoTestOmissions,
   ): string[] {
-    return listPathArguments(method).map((parameter) => {
+    return listPathArguments(method).flatMap((parameter) => {
       const argument = this.renderScalar(parameter, context, source, true);
       if ('reason' in argument) {
-        omissions.blocking.push(argument);
-        return '""';
+        omissions.unfilledArguments.push(argument);
+        return [];
       }
-      return argument.expression;
+      return [argument.expression];
     });
   }
 
@@ -298,7 +307,9 @@ export class GoTestCallService {
     if (typeof goType !== 'string') {
       return goType;
     }
-    const scalar = this.resolveScalar(parameter, source, goType);
+    const scalar = isPositional
+      ? this.resolvePathText(parameter, source)
+      : this.resolveScalar(parameter, source, goType);
     if (typeof scalar === 'object') {
       return scalar;
     }
@@ -330,6 +341,27 @@ export class GoTestCallService {
       return this.toOmission(parameter, `a value the test has none of type ${goType} for`);
     }
     return scalar;
+  }
+
+  /**
+   * The text of a path argument: a string as it is, a number or a boolean as the text the request's
+   * path carries, since every Go path argument is a `string` (`K:client_test.go:41@4b86a0d` passes
+   * the `default` example's `"dnedry"`). A README example may give a path param as a number, which no
+   * pin shows (UNCONFIRMED); its text is what the SDK would send. Anything else has no text.
+   */
+  private resolvePathText(
+    parameter: IParameterModel,
+    source: IGoTestValueSource,
+  ): string | IGoTestOmission {
+    const value = source.resolveValue(parameter);
+    if (value?.kind === TestValueKind.omitted) {
+      return this.toOmission(parameter, value.reason);
+    }
+    const scalar = value?.kind === TestValueKind.scalar ? value.value : null;
+    if (scalar === null) {
+      return this.toOmission(parameter, 'a value the test has no path text for');
+    }
+    return String(scalar);
   }
 
   /** Whether a v2 field is a file, which the test fills with its example reader. */

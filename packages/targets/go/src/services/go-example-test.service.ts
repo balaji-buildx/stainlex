@@ -63,7 +63,8 @@ const defaultResultName = 'response';
  *   their configs do not set, follow no rule a pin states (UNCONFIRMED).
  * - On v1 a failed usage call is `t.Error` then `return` (O:usage_test.go:28-31@f279718, K); on v2
  *   `t.Fatalf` (H:usage_test.go:29-31@8dd4897, A), a vintage difference read as the surface's.
- * - An example value the test cannot write is the Warning `Test/ValueOmitted`, as an endpoint test's.
+ * - An example value the test cannot write is the Warning `Test/ValueOmitted`, as an endpoint test's; a
+ *   path argument with no text leaves the file out with `Test/NotWritten`, never an empty argument.
  */
 export class GoExampleTestService {
   /**
@@ -72,14 +73,15 @@ export class GoExampleTestService {
   constructor(private readonly parts: IGoExampleTestParts) {}
 
   /**
-   * Writes `client_test.go` and `usage_test.go`, each when its example names a method they can call.
+   * Writes `client_test.go` and `usage_test.go`, each when its example names a method they can call
+   * with every path argument filled.
    *
    * @param context - the SDK.
    * @returns the files.
    */
   listFiles(context: IGoSdkContext): IOutputFile[] {
-    const clientTarget = this.findTarget(clientTestSlot.slot, context);
-    const usageTarget = this.findTarget(usageTestSlot.slot, context);
+    const clientTarget = this.findCallableTarget(clientTestSlot.slot, context);
+    const usageTarget = this.findCallableTarget(usageTestSlot.slot, context);
     return [
       ...(clientTarget === null ? [] : [this.buildClientTestFile(clientTarget, context)]),
       ...(usageTarget === null ? [] : [this.buildUsageTestFile(usageTarget, context)]),
@@ -87,38 +89,89 @@ export class GoExampleTestService {
   }
 
   /**
-   * Lists the Note `Test/NotWritten` for each file not written, and the usage test's
-   * `Test/ValueOmitted` Warnings.
+   * Lists the Note `Test/NotWritten` for each file not written and for the streaming client tests left
+   * out, and the usage test's `Test/ValueOmitted` Warnings.
    *
    * @param context - the SDK.
    * @returns the findings.
    */
   listFindings(context: IGoSdkContext): ITargetWarning[] {
-    const notes = [clientTestSlot, usageTestSlot].flatMap(({ slot, path, subject }) => {
-      if (this.findTarget(slot, context) !== null) {
-        return [];
-      }
+    return [
+      ...[clientTestSlot, usageTestSlot].flatMap((slot) => this.listSlotNotes(slot, context)),
+      ...this.listStreamingNotes(context),
+      ...this.listUsageWarnings(context),
+    ];
+  }
+
+  /**
+   * The Note for a file not written: its slot is not set (at `readme.example_requests`), names a
+   * method the tests cannot call (at the slot), or gives a path argument no text (at that param).
+   */
+  private listSlotNotes(
+    { slot, path, subject }: IGoExampleTestSlot,
+    context: IGoSdkContext,
+  ): ITargetWarning[] {
+    const slotKey = `readme.example_requests.${slot}`;
+    const head = `${path} is not written: ${subject} the ${slotKey} example`;
+    const target = this.findTarget(slot, context);
+    if (target === null) {
       const isSet = context.model.readmeExamples.some(({ name }) => name === slot);
-      const cause = isSet
-        ? 'whose method the Go tests do not call'
-        : 'which the config does not set';
       return [
-        {
-          code: testNotWrittenCode,
-          severity: DiagnosticSeverity.note,
-          specPointer: null,
-          description: `${path} is not written: ${subject} the readme.example_requests.${slot} example, ${cause}`,
-        },
+        this.toNote(
+          isSet
+            ? `${head}, whose method the Go tests do not call`
+            : `${head}, which the config does not set`,
+          isSet ? slotKey : 'readme.example_requests',
+        ),
       ];
-    });
-    const usageTarget = this.findTarget(usageTestSlot.slot, context);
+    }
+    const [unfilled] = this.buildCall(target, context).unfilledArguments;
+    if (unfilled === undefined) {
+      return [];
+    }
+    return [
+      this.toNote(
+        `${head}, whose ${unfilled.wireName} is ${unfilled.reason}`,
+        `${slotKey}.params.${unfilled.wireName}`,
+      ),
+    ];
+  }
+
+  /**
+   * The Note for H's and A's two streaming deadline tests, which `client_test.go` leaves out of a
+   * streaming SDK (H:client_test.go:246-351@8dd4897): which streaming method they call is a rule no pin
+   * states. It is located at the first streaming method.
+   */
+  private listStreamingNotes(context: IGoSdkContext): ITargetWarning[] {
+    if (this.findCallableTarget(clientTestSlot.slot, context) === null) {
+      return [];
+    }
+    const streamingMethod = listWrittenResources(context.model.resources)
+      .flatMap(({ methods }) => listWrittenMethods(methods))
+      .find(({ streaming }) => streaming !== null);
+    if (streamingMethod === undefined) {
+      return [];
+    }
+    return [
+      {
+        ...this.toNote(
+          `${clientTestSlot.path} leaves out TestContextDeadlineStreaming and TestContextDeadlineStreamingWithRequestTimeout: which streaming method they call is a rule no pinned Go SDK states`,
+          null,
+        ),
+        specPointer: streamingMethod.specPointer,
+      },
+    ];
+  }
+
+  /** The usage test's `Test/ValueOmitted` Warnings: each value left out, and a skip. */
+  private listUsageWarnings(context: IGoSdkContext): ITargetWarning[] {
+    const usageTarget = this.findCallableTarget(usageTestSlot.slot, context);
     if (usageTarget === null) {
-      return notes;
+      return [];
     }
     const call = this.buildCall(usageTarget, context);
     const subject = usageTestSlot.path;
     return [
-      ...notes,
       ...call.leftOut.map(({ wireName, reason }) => ({
         code: testValueOmittedCode,
         specPointer: usageTarget.method.specPointer,
@@ -130,6 +183,26 @@ export class GoExampleTestService {
         description: `${subject}: the test is generated as skipped: ${wireName} is ${reason}`,
       })),
     ];
+  }
+
+  /** A `Test/NotWritten` Note located at a config key, or at `targets.go` with none. */
+  private toNote(description: string, configKeyPath: string | null): ITargetWarning {
+    return {
+      code: testNotWrittenCode,
+      severity: DiagnosticSeverity.note,
+      specPointer: null,
+      configKeyPath,
+      description,
+    };
+  }
+
+  /** The slot's target when its call fills every path argument, else `null`. */
+  private findCallableTarget(slot: string, context: IGoSdkContext): IGoExampleTestTarget | null {
+    const target = this.findTarget(slot, context);
+    if (target === null || this.buildCall(target, context).unfilledArguments.length > 0) {
+      return null;
+    }
+    return target;
   }
 
   /**

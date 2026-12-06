@@ -21,4 +21,9 @@ export interface IGoTestCall {
   leftOut: readonly IGoTestOmission[];
   /** The required values not written, which skip the test, in argument order. */
   blocking: readonly IGoTestOmission[];
+  /**
+   * The path arguments with no value, in path order. A call with any is never written: an empty
+   * argument would fail the SDK's own check before the request, so the test is left out instead.
+   */
+  unfilledArguments: readonly IGoTestOmission[];
 }

@@ -24,6 +24,12 @@ export interface ITargetWarning {
   severity?: DiagnosticSeverity;
   /** The JSON pointer of the spec node it comes from, which locates the finding, or `null`. */
   specPointer: string | null;
+  /**
+   * The config key it comes from, which locates it when it has no spec node, for example
+   * `readme.example_requests.default`; absent or `null` for none, when it is located at
+   * `targets.<target>`. A key the config does not hold falls back the same way.
+   */
+  configKeyPath?: string | null;
   /** What happened, naming its subject, for example `method pets.create: tag … is left out`. */
   description: string;
 }

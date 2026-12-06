@@ -1,6 +1,6 @@
 import {
-  observedCheckoutActionReference,
-  observedSetupGoActionReference,
+  observedCiCheckoutActionReference,
+  observedCiSetupGoActionReference,
 } from '@stainlex/writer-kit';
 
 /**
@@ -37,38 +37,54 @@ export const goLintLines: readonly string[] = [
 export const goTestRunLines: readonly string[] = ['echo "==> Running tests"', 'go test ./... "$@"'];
 
 /**
- * One job's head: its name, its runner and the setup every job shares, Go from `go.mod`.
+ * The condition every job runs under: on a push, and on a pull request only from a fork, so a branch
+ * pushed to the repository is not tested twice (`O .github/workflows/ci.yml:53,69@f279718`, the same
+ * in H@8dd4897).
+ */
+const jobConditionLine = `    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork`;
+
+/**
+ * One job's head and its first two steps: checkout, then `Setup go` on Go read from `go.mod`
+ * (`O .github/workflows/ci.yml:50-61@f279718`). O leaves a blank line after the `lint` job's `if:`
+ * and none after the `test` job's (`:53-55`, `:69-70`), which is kept.
  *
  * @param name - the job's name.
+ * @param isSpaced - whether a blank line follows the condition.
  * @returns the lines.
  */
-const renderJobHead = (name: string): string[] => [
+const renderJobHead = (name: string, isSpaced: boolean): string[] => [
   `  ${name}:`,
+  '    timeout-minutes: 10',
   `    name: ${name}`,
   '    runs-on: ubuntu-latest',
+  jobConditionLine,
+  ...(isSpaced ? [''] : []),
   '    steps:',
-  `      - uses: ${observedCheckoutActionReference}`,
-  `      - uses: ${observedSetupGoActionReference}`,
+  `      - uses: ${observedCiCheckoutActionReference}`,
+  '',
+  '      - name: Setup go',
+  `        uses: ${observedCiSetupGoActionReference}`,
   '        with:',
   '          go-version-file: ./go.mod',
   '',
 ];
 
 /**
- * Renders `.github/workflows/ci.yml`: a `lint` job that runs `./scripts/lint`, and a `test` job that runs
- * `./scripts/bootstrap` then `./scripts/test`, each on Go read from `go.mod` with no version matrix
- * (go-output-observed-v1, "CI": H `.github/workflows/ci.yml:1-90@8dd4897`, K `ci.yml:14-42@4b86a0d`, read
- * in the M4 recon; no pinned cache holds the file).
+ * Renders `.github/workflows/ci.yml` from the H and O file (`O .github/workflows/ci.yml:1-82@f279718`,
+ * the same in H `ci.yml@8dd4897` but for the hosted repository's name; go-output-observed-v1-21): a `lint`
+ * job that runs `./scripts/lint`, and a `test` job that runs `./scripts/bootstrap` then `./scripts/test`,
+ * each with a 10-minute timeout and no version matrix.
  *
  * @remarks
- * - No hosted job is written (P8): not the `build` job, which runs only in the hosted generator's
- *   repositories and uploads a tarball with an OIDC token (`scripts/utils/upload-artifact.sh`), and not
- *   the hosted runner it picks there. `ubuntu-latest` is the runner the observed file picks elsewhere.
- * - UNCONFIRMED, stainlex's own, as the recon recorded only the jobs, the setup and the steps: the
- *   triggers, the step names, and the action references, which are the tags the pinned Go
- *   breaking-change workflow carries (`an-go .github/workflows/detect-breaking-changes.yml:18,24-26@80df704`),
- *   where the newer `ci.yml` template pins each action by a SHA the recon did not record.
- * - The scripts are called directly, as the observed file does: they are written executable.
+ * - No hosted piece is written (P8): not the `build` job (`:18-48`), which uploads a tarball with an
+ *   OIDC token in the hosted generator's own repository, and not the hosted runner each job picks
+ *   there; `ubuntu-latest` is the runner the file picks elsewhere.
+ * - UNCONFIRMED, stainlex's own: the triggers. H and O run on a push to every branch but the hosted
+ *   generator's working branches, and on a pull request outside its preview branches (`:2-15`); K
+ *   ignores a subset on push and has no pull-request trigger (`K ci.yml:2-9@4b86a0d`). The Go target
+ *   writes a push to every branch and a bare pull request, as the Python target's `ci.yml` does.
+ * - K, the older vintage, tags its actions (`@v4`, `@v5`, `K ci.yml:18,21`); H and O, the newer, pin
+ *   them by commit, which is written.
  *
  * @returns the lines.
  */
@@ -76,14 +92,15 @@ export const renderGoCiWorkflowLines = (): string[] => [
   'name: CI',
   'on:',
   '  push:',
+  '    branches:',
+  "      - '**'",
   '  pull_request:',
   '',
   'jobs:',
-  ...renderJobHead('lint'),
+  ...renderJobHead('lint', true),
   '      - name: Run lints',
   '        run: ./scripts/lint',
-  '',
-  ...renderJobHead('test'),
+  ...renderJobHead('test', false),
   '      - name: Bootstrap',
   '        run: ./scripts/bootstrap',
   '',

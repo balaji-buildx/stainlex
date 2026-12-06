@@ -101,7 +101,10 @@ export const listMockTestImports = (modulePath: string): string[] => [
 ];
 
 /**
- * The catalogued code of a generated test or test file the Go writer does not write because no pin
- * lets it derive what the test calls (`Test/NotWritten`, Note, F35; M5b task 466, name to confirm).
+ * The catalogued code of a generated test or test file the Go writer leaves out (`Test/NotWritten`,
+ * Note, F35; M5b task 466, name to confirm): `client_test.go` or `usage_test.go` whose README example
+ * is not set, names a method the tests cannot call, or gives a path argument no text; the two
+ * streaming client tests of a streaming SDK; and an endpoint test whose path argument has no value.
+ * Each is located at its config key or its method's spec node.
  */
 export const testNotWrittenCode = 'Test/NotWritten';

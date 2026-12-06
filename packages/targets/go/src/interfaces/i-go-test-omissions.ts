@@ -6,4 +6,6 @@ export interface IGoTestOmissions {
   leftOut: IGoTestOmission[];
   /** The required values not written, which skip the test, in the order met. */
   blocking: IGoTestOmission[];
+  /** The path arguments with no value, which leave the test out: a call is never written without one. */
+  unfilledArguments: IGoTestOmission[];
 }

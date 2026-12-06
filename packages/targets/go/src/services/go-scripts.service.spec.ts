@@ -89,12 +89,48 @@ describe('GoScriptsService (M5b task 466): scripts and the CI file', () => {
     const jobs = ci.split('\njobs:\n')[1] ?? '';
 
     expect([...jobs.matchAll(/^ {2}(\w+):$/gmu)].map(([, job]) => job)).toEqual(['lint', 'test']);
-    expect(
-      ci.match(/uses: actions\/setup-go@v5\n {8}with:\n {10}go-version-file: \.\/go\.mod/gu),
-    ).toHaveLength(2);
-    expect(ci).toContain('        run: ./scripts/lint\n');
-    expect(ci).toContain('        run: ./scripts/bootstrap\n');
-    expect(ci).toContain('        run: ./scripts/test\n');
-    expect(ci).not.toMatch(/upload-artifact|depot|id-token|matrix/u);
+    expect(ci).not.toMatch(/upload-artifact|depot|id-token|matrix|stainless/iu);
+  });
+
+  it("writes the lint and test jobs as H's and O's ci.yml has them, less the hosted runner (O ci.yml:49-82@f279718)", () => {
+    const steps = (name: string, spaced: boolean): string[] => [
+      `  ${name}:`,
+      '    timeout-minutes: 10',
+      `    name: ${name}`,
+      '    runs-on: ubuntu-latest',
+      "    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork",
+      ...(spaced ? [''] : []),
+      '    steps:',
+      '      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2',
+      '',
+      '      - name: Setup go',
+      '        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0',
+      '        with:',
+      '          go-version-file: ./go.mod',
+      '',
+    ];
+
+    expect(read('.github/workflows/ci.yml')).toBe(
+      [
+        'name: CI',
+        'on:',
+        '  push:',
+        '    branches:',
+        "      - '**'",
+        '  pull_request:',
+        '',
+        'jobs:',
+        ...steps('lint', true),
+        '      - name: Run lints',
+        '        run: ./scripts/lint',
+        ...steps('test', false),
+        '      - name: Bootstrap',
+        '        run: ./scripts/bootstrap',
+        '',
+        '      - name: Run tests',
+        '        run: ./scripts/test',
+        '',
+      ].join('\n'),
+    );
   });
 });

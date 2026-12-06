@@ -28,10 +28,24 @@ export const observedSetupNodeActionReference = 'actions/setup-node@v3';
 /**
  * `actions/setup-go` at tag `v5`, reading Go from `go.mod`, as the Go breaking-change workflow is
  * observed (`an-go .github/workflows/detect-breaking-changes.yml:24-26@80df704`, task 531). The Go
- * SDK's own `ci.yml` uses the same setup (go-output-observed-v1, "CI"); its tag there is UNCONFIRMED,
- * as no pinned cache holds that file.
+ * SDK's own `ci.yml` pins the action by commit instead ({@link observedCiSetupGoActionReference}).
  */
 export const observedSetupGoActionReference = 'actions/setup-go@v5';
+
+/**
+ * `actions/checkout` pinned by commit, tag `v6.0.2`, as the SDKs' own `ci.yml` files carry it: Python's
+ * (`L .github/workflows/ci.yml:24@a345491`) and Go's (`O .github/workflows/ci.yml:56@f279718`,
+ * the same in H@8dd4897; go-output-observed-v1-21).
+ */
+export const observedCiCheckoutActionReference =
+  'actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2';
+
+/**
+ * `actions/setup-go` pinned by commit, tag `v5.6.0`, as the Go SDK's own `ci.yml` carries it
+ * (`O .github/workflows/ci.yml:59@f279718`, the same in H@8dd4897; go-output-observed-v1-21).
+ */
+export const observedCiSetupGoActionReference =
+  'actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0';
 
 /**
  * `actions/checkout`, pinned by the commit tag `v6` resolved to on 2026-11-11 (release workflow

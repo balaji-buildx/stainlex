@@ -1,5 +1,6 @@
 import { type IMethodModel, type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
 import {
+  DiagnosticSeverity,
   type IOutputFile,
   type ITargetWarning,
   type ITestValueContext,
@@ -15,6 +16,7 @@ import {
   listSkipLines,
   renderEndpointErrorLines,
   renderMockClientLines,
+  testNotWrittenCode,
 } from '../constants/go-test-text.constant.js';
 import {
   listParamsFields,
@@ -63,10 +65,9 @@ export class GoTestFileService {
    */
   listFiles(context: IGoSdkContext): IOutputFile[] {
     return listWrittenResources(context.model.resources).flatMap((resource) => {
-      const tests = this.listTestedMethods(resource).map((method) => ({
-        method,
-        call: this.buildCall(resource, method, context),
-      }));
+      const tests = this.listTestedMethods(resource)
+        .map((method) => ({ method, call: this.buildCall(resource, method, context) }))
+        .filter(({ call }) => call.unfilledArguments.length === 0);
       if (tests.length === 0) {
         return [];
       }
@@ -94,7 +95,9 @@ export class GoTestFileService {
 
   /**
    * Lists what the endpoint tests leave out, as the Warning `Test/ValueOmitted` (F35, D4): each optional
-   * value left out of a test, and each test generated as skipped.
+   * value left out of a test, and each test generated as skipped; and, as the Note `Test/NotWritten`,
+   * each test left out because a path argument has no value (an enum path parameter, which the writer
+   * does not write yet), at its method's spec node.
    *
    * @param context - the SDK.
    * @returns the warnings, method by method.
@@ -104,6 +107,17 @@ export class GoTestFileService {
       this.listTestedMethods(resource).flatMap((method) => {
         const call = this.buildCall(resource, method, context);
         const subject = `method ${[...resource.resourcePath, method.name].join('.')}`;
+        const [unfilled] = call.unfilledArguments;
+        if (unfilled !== undefined) {
+          return [
+            {
+              code: testNotWrittenCode,
+              severity: DiagnosticSeverity.note,
+              specPointer: method.specPointer,
+              description: `${subject}: the test is not written: ${unfilled.wireName} is ${unfilled.reason}`,
+            },
+          ];
+        }
         return [
           ...call.leftOut.map(({ wireName, reason }) => ({
             code: testValueOmittedCode,

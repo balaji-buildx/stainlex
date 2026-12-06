@@ -16,6 +16,8 @@ export {
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {
   observedCheckoutActionReference,
+  observedCiCheckoutActionReference,
+  observedCiSetupGoActionReference,
   observedSetupGoActionReference,
   observedSetupNodeActionReference,
   pinnedCheckoutActionReference,

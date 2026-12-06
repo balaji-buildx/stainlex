@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -382,19 +382,94 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
       goWriter
         .inspect(model)
         .warnings.filter(({ code }) => code === 'Test/NotWritten')
-        .map(({ severity, description }) => ({ severity, description })),
+        .map(({ severity, description, configKeyPath }) => ({
+          severity,
+          description,
+          configKeyPath,
+        })),
     ).toEqual([
       {
         severity: DiagnosticSeverity.note,
         description:
           'client_test.go is not written: its tests call the readme.example_requests.default example, which the config does not set',
+        configKeyPath: 'readme.example_requests',
       },
       {
         severity: DiagnosticSeverity.note,
         description:
           'usage_test.go is not written: its test calls the readme.example_requests.headline example, which the config does not set',
+        configKeyPath: 'readme.example_requests',
       },
     ]);
+  });
+
+  it('writes a number the default example gives a path param as its text, never an empty argument (review finding 1)', async () => {
+    const model = await buildModel(
+      cardsConfig('', readmeExamples.replace('card_id: card_1', 'card_id: 123')),
+    );
+    const clientTests = (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).find(
+      ({ path }) => path === 'client_test.go',
+    );
+
+    expect(clientTests?.content).toContain(
+      '\t_, _ = client.Cards.Get(context.Background(), "123")\n',
+    );
+    expect(clientTests?.content).not.toContain('context.Background(), "")');
+    expect(
+      goWriter.inspect(model).warnings.filter(({ code }) => code === 'Test/NotWritten'),
+    ).toEqual([]);
+  });
+
+  it('leaves client_test.go out, with a Note at the param, when the default example gives a path param no text', async () => {
+    const model = await buildModel(
+      cardsConfig('', readmeExamples.replace('card_id: card_1', 'card_id: [card_1]')),
+    );
+    const paths = (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).map(
+      ({ path }) => path,
+    );
+
+    expect(paths).not.toContain('client_test.go');
+    expect(paths).toContain('usage_test.go');
+    expect(
+      goWriter
+        .inspect(model)
+        .warnings.filter(({ code }) => code === 'Test/NotWritten')
+        .map(({ description, configKeyPath }) => ({ description, configKeyPath })),
+    ).toEqual([
+      {
+        description:
+          'client_test.go is not written: its tests call the readme.example_requests.default example, whose card_id is a value the test has no path text for',
+        configKeyPath: 'readme.example_requests.default.params.card_id',
+      },
+    ]);
+  });
+
+  it('raises Test/NotWritten for the streaming client tests it leaves out, at the streaming method', async () => {
+    const fixture = join(repositoryRoot, 'packages/conformance/fixtures/streaming');
+    const config = readFileSync(join(fixture, 'stainless.yml'), 'utf8').replace(
+      /typescript: \{[^}]*\}/u,
+      'go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go, enable_v2: true } }',
+    );
+    const model = await buildModel(
+      `${config}readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: post /messages
+      params: { model: m_1 }
+`,
+      readFileSync(join(fixture, 'openapi.yml'), 'utf8'),
+    );
+    const notes = goWriter
+      .inspect(model)
+      .warnings.filter(({ code }) => code === 'Test/NotWritten')
+      .map(({ description, specPointer }) => ({ description, specPointer }));
+
+    expect(notes).toContainEqual({
+      description:
+        'client_test.go leaves out TestContextDeadlineStreaming and TestContextDeadlineStreamingWithRequestTimeout: which streaming method they call is a rule no pinned Go SDK states',
+      specPointer: '/paths/~1messages/post',
+    });
   });
 
   it('refuses a test value no value satisfies as a shape, rather than failing the build', async () => {
