@@ -10,16 +10,20 @@ import {
 } from '@stainlex/diagnostics';
 
 import { integratedConflictBranch } from '../constants/conflict-review.constant.js';
+import { mergeVetFailureReasons } from '../constants/merge-vet-failure-reason.constant.js';
+import { MergeVetFailureReason } from '../enums/merge-vet-failure-reason.enum.js';
 import { MergeVetVerdict } from '../enums/merge-vet-verdict.enum.js';
 import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import type { IMergeVetFailure } from '../interfaces/i-merge-vet-failure.js';
 import type { IMergeVetJudgement } from '../interfaces/i-merge-vet-judgement.js';
 import type { IPickVetLog } from '../interfaces/i-pick-vet-log.js';
 import type { IPickVetScope } from '../interfaces/i-pick-vet-scope.js';
 import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
 import type { IVettedTree } from '../interfaces/i-vetted-tree.js';
 import type { GitRepositoryService } from './git-repository.service.js';
+import type { MergeVetComparisonService } from './merge-vet-comparison.service.js';
 
 /**
  * Post-merge vetting's judgement (F37, M6b task 570-V; controller ruling of 2026-11-21): whether a
@@ -37,11 +41,13 @@ import type { GitRepositoryService } from './git-repository.service.js';
  * `failed` too, never the parent's failure; with only unresolved-module errors, the flagged files
  * are compared instead.
  * Unresolved-module errors (an SDK whose dependencies the machine lacks) are left out of that
- * comparison and raised once per run as `Repo/MergeVetEnvironment`. When the tree before it passes
- * or is empty, in order:
- * 1. a file the merged check flags that the generated tree lacks (custom code): the merge broke
- *    custom code (`failed`), whatever else fails;
- * 2. the generated tree passes: the merge broke the build (`failed`);
+ * comparison and raised once per run as `Repo/MergeVetEnvironment`. So is a new error that follows
+ * from an unresolved third-party import in its own file, of an unknown or untyped kind, where the
+ * checker's unresolved imports cascade (Python; G2 round 2, fix round 1).
+ * When the tree before it passes or is empty, in order:
+ * 1. the generated tree passes: the merge broke the build (`failed`);
+ * 2. a file the merged check flags that the generated tree lacks (custom code): the merge broke
+ *    custom code (`failed`), though the generated tree fails too;
  * 3. otherwise the errors are confined to generated files that fail without custom code too
  *    (`inconclusive`), and the pick lands.
  * A run's `alreadyFailing` and `inconclusive` picks raise one Warning of each kind, not one per pick.
@@ -49,8 +55,12 @@ import type { GitRepositoryService } from './git-repository.service.js';
 export class PickVetService {
   /**
    * @param git - writes each tree out of the object store.
+   * @param comparison - compares a failing merged tree's errors with its failing parent's.
    */
-  constructor(private readonly git: GitRepositoryService) {}
+  constructor(
+    private readonly git: GitRepositoryService,
+    private readonly comparison: MergeVetComparisonService,
+  ) {}
 
   /**
    * Judges a merged tree.
@@ -85,19 +95,20 @@ export class PickVetService {
       scope.generatedCommit,
       mergedCheck.flaggedPaths,
     );
-    return { verdict: this.decide(generated), merged: mergedCheck };
+    return this.decide(generated, mergedCheck);
   }
 
   /**
    * Judges a failing merged tree whose parent fails too (G2, controller ruling of 2026-12-05): by
    * the errors only the merged tree prints. One the parent did not print is merge-induced
-   * (`failed`); the rest were there before (`alreadyFailing`). Unresolved-module errors belong to
-   * the machine, so they are left out of the comparison and recorded once in the run's log.
+   * (`failed`) unless it follows from an unresolved third-party import (fix round 1); the rest were
+   * there before (`alreadyFailing`). Unresolved-module errors and follow-ons belong to the machine,
+   * so they are recorded once in the run's log, with the command for its note.
    *
-   * @param vetting - the run's vetting, whose log receives the unresolved-module errors.
+   * @param vetting - the run's vetting, whose log receives the environment's errors.
    * @param merged - the merged tree's check.
    * @param parentCheck - the check of the tree the merge was made on, which fails.
-   * @returns the verdict and the merged tree's check.
+   * @returns the verdict and the merged tree's check, with the reason when it failed.
    */
   private compareWithParent(
     vetting: IQueuePickVetting,
@@ -107,44 +118,43 @@ export class PickVetService {
     for (const error of merged.unresolvedModuleErrors) {
       vetting.log.environmentErrors.add(error);
     }
-    return {
-      verdict: this.isMergeInduced(merged, parentCheck)
-        ? MergeVetVerdict.failed
-        : MergeVetVerdict.alreadyFailing,
-      merged,
-    };
+    vetting.log.command = merged.command;
+    const failureReason =
+      merged.errors.length === 0
+        ? this.comparison.findUnreadFailure(merged, parentCheck)
+        : this.findNewErrorFailure(vetting, merged, parentCheck);
+    return failureReason === null
+      ? { verdict: MergeVetVerdict.alreadyFailing, merged }
+      : { verdict: MergeVetVerdict.failed, merged, failureReason };
   }
 
   /**
-   * Tells whether a failing merged tree fails by something its failing parent does not.
-   * Errors are compared as multisets, so a second identical error is new. A merged tree whose
-   * output holds no error line at all (a crash, an unreadable output) is never taken for its
-   * parent's failure. With only unresolved-module errors, the files the check flagged stand in for
-   * the errors.
+   * Tells whether a failing merged tree prints errors its failing parent does not, as multisets, so
+   * a second identical error is new. A new error that follows from an unresolved third-party import
+   * (`MergeVetComparisonService.isFollowOnError`) goes to the run's log instead; when every new
+   * error is one, the merge did not cause them.
    *
+   * @param vetting - the run's vetting, whose log receives the follow-on errors.
    * @param merged - the merged tree's check, which fails.
    * @param parentCheck - the parent's check, which fails.
-   * @returns whether the failure is the merge's.
+   * @returns `newErrors`, or `null` when every error is the parent's or such a follow-on.
    */
-  private isMergeInduced(
+  private findNewErrorFailure(
+    vetting: IQueuePickVetting,
     merged: IIntegratedTreeCheckOutcome,
     parentCheck: IIntegratedTreeCheckOutcome,
-  ): boolean {
-    if (merged.errors.length === 0) {
-      const isReadable = merged.unresolvedModuleErrors.length > 0;
-      return (
-        !isReadable || merged.flaggedPaths.some((path) => !parentCheck.flaggedPaths.includes(path))
-      );
+  ): MergeVetFailureReason | null {
+    const newErrors = this.comparison.listExcessErrors(merged.errors, parentCheck.errors);
+    const followOns = newErrors.filter((error) =>
+      this.comparison.isFollowOnError(error, merged, parentCheck),
+    );
+    if (followOns.length < newErrors.length) {
+      return MergeVetFailureReason.newErrors;
     }
-    const parentCounts = new Map<string, number>();
-    for (const error of parentCheck.errors) {
-      parentCounts.set(error, (parentCounts.get(error) ?? 0) + 1);
+    for (const error of followOns) {
+      vetting.log.followOnErrors.add(error);
     }
-    return merged.errors.some((error) => {
-      const remaining = parentCounts.get(error) ?? 0;
-      parentCounts.set(error, remaining - 1);
-      return remaining <= 0;
-    });
+    return null;
   }
 
   /**
@@ -167,14 +177,18 @@ export class PickVetService {
    *
    * @param generated - the generated tree's check, with the merged check's flagged files it lacks:
    *   custom files, which the tree before cannot have flagged, as it passes or holds no SDK.
-   * @returns `failed` for a failure in custom code, else `failed` when the generated tree passes,
-   *   else `inconclusive`.
+   * @param merged - the merged tree's check.
+   * @returns `failed` when the generated tree passes, else `failed` for a failure in custom code,
+   *   each with its reason, else `inconclusive`.
    */
-  private decide(generated: IVettedTree): MergeVetVerdict {
-    if (generated.absentPaths.length > 0 || generated.outcome.isPassed) {
-      return MergeVetVerdict.failed;
+  private decide(generated: IVettedTree, merged: IIntegratedTreeCheckOutcome): IMergeVetJudgement {
+    if (generated.outcome.isPassed || generated.absentPaths.length > 0) {
+      const failureReason = generated.outcome.isPassed
+        ? MergeVetFailureReason.generatedCodePasses
+        : MergeVetFailureReason.customFilesBroken;
+      return { verdict: MergeVetVerdict.failed, merged, failureReason };
     }
-    return MergeVetVerdict.inconclusive;
+    return { verdict: MergeVetVerdict.inconclusive, merged };
   }
 
   /**
@@ -197,6 +211,7 @@ export class PickVetService {
       alreadyFailingCommits: [],
       inconclusiveCommits: [],
       environmentErrors: new Set<string>(),
+      followOnErrors: new Set<string>(),
       command: '',
     };
     return { check: request.treeCheck, target: request.target, collector, log, isOpeningReview };
@@ -252,7 +267,7 @@ export class PickVetService {
   ): Promise<boolean> {
     const judgement = await this.judge(vetting, scope, resolution, base);
     if (judgement.verdict === MergeVetVerdict.failed) {
-      vetting.collector.add(this.describeFailure(vetting, scope, judgement.merged, true));
+      vetting.collector.add(this.describeFailure(vetting, scope, judgement, true));
       return false;
     }
     if (judgement.verdict !== MergeVetVerdict.passed) {
@@ -314,18 +329,42 @@ export class PickVetService {
     }
     log.inconclusiveCommits.splice(0);
     if (log.environmentErrors.size > 0) {
-      vetting.collector.add(
-        this.toNote(
-          vetting,
-          'Repo/MergeVetEnvironment',
-          `The ${vetting.target} type check (${command}) cannot resolve modules on this machine, ` +
-            `so these errors were left out of vetting ${where}'s picks:\n${[...log.environmentErrors].sort().join('\n')}`,
-          `Install the SDK's dependencies where the ${vetting.target} type check runs so the next ` +
-            'build vets code that imports them.',
-        ),
-      );
+      vetting.collector.add(this.describeEnvironment(vetting, log, where));
     }
     log.environmentErrors.clear();
+    log.followOnErrors.clear();
+  }
+
+  /**
+   * Builds `Repo/MergeVetEnvironment`: the unresolved-module errors left out of vetting, then the
+   * unknown or untyped errors in files whose third-party import is unresolved (G2 round 2, fix
+   * round 2).
+   *
+   * @param vetting - the target.
+   * @param log - the run's log, with the command the errors were printed by.
+   * @param where - the integrated branch, quoted.
+   * @returns the Note.
+   */
+  private describeEnvironment(
+    vetting: IQueuePickVetting,
+    log: IPickVetLog,
+    where: string,
+  ): IDiagnostic {
+    const followOn =
+      log.followOnErrors.size === 0
+        ? ''
+        : '\nThese errors, of an unknown or untyped kind, are in files whose third-party import ' +
+          `is unresolved, so they follow from it and were left out too:\n${[...log.followOnErrors].sort().join('\n')}`;
+    return this.toNote(
+      vetting,
+      'Repo/MergeVetEnvironment',
+      `The ${vetting.target} type check (${log.command}) cannot resolve modules on this machine, ` +
+        `so these errors were left out of vetting ${where}'s picks:\n` +
+        `${[...log.environmentErrors].sort().join('\n')}${followOn}`,
+      `Install the SDK's dependencies where the ${vetting.target} type check resolves them (for ` +
+        'Python, in the interpreter its command names) so the next build vets code that imports ' +
+        'them.',
+    );
   }
 
   /**
@@ -335,27 +374,24 @@ export class PickVetService {
    *
    * @param vetting - the target, and whether a failing pick opens a review.
    * @param scope - the integrated branch and the generated commit.
-   * @param merged - the merged tree's check, whose command, files and output the message quotes.
+   * @param judgement - the `failed` judgement: the merged tree's check, whose command, files and
+   *   output the message quotes, and why it failed, which the message words (G2 round 2).
    * @param isResolution - whether the merged tree is a review's resolution rather than a pick.
    * @returns the Warning.
    */
   describeFailure(
     vetting: IQueuePickVetting,
     scope: IPickVetScope,
-    merged: IIntegratedTreeCheckOutcome,
+    judgement: IMergeVetFailure,
     isResolution: boolean,
   ): IDiagnostic {
+    const { merged, failureReason } = judgement;
     const { generatedCommit, integratedBranch } = scope;
-    const isUnread = merged.errors.length === 0 && merged.unresolvedModuleErrors.length === 0;
-    const files = merged.flaggedPaths.length === 0 ? '' : ` in ${merged.flaggedPaths.join(', ')}`;
-    const unread = isUnread ? ' (no error could be read from its output)' : '';
     const subject = isResolution
       ? `The merged review of generated commit ${generatedCommit} still fails`
       : `Generated commit ${generatedCommit} merges cleanly onto '${integratedBranch}', but the ` +
         'merged code fails';
-    const reason =
-      ', which the code before it and the generated code alone pass, so custom code no longer ' +
-      'compiles against it';
+    const reason = mergeVetFailureReasons[failureReason];
     let outcome = `${reason} and the commit goes to a conflict review instead of landing.`;
     if (isResolution) {
       outcome = `, so '${integratedBranch}' does not move and the review stays open.`;
@@ -373,9 +409,22 @@ export class PickVetService {
     return this.toWarning(
       vetting,
       'Repo/MergeVetFailed',
-      `${subject} the ${vetting.target} type check (${merged.command})${files}${unread}${outcome}\n${merged.outputExcerpt}`,
+      `${subject} the ${vetting.target} type check (${merged.command})${this.describeFlagged(merged)}${outcome}\n${merged.outputExcerpt}`,
       fix,
     );
+  }
+
+  /**
+   * Names the files a failing check flagged, and says when no error could be read from its output.
+   *
+   * @param merged - the merged tree's check.
+   * @returns ` in <files>`, then ` (no error could be read from its output)` when none was; empty
+   *   when neither applies.
+   */
+  private describeFlagged(merged: IIntegratedTreeCheckOutcome): string {
+    const isUnread = merged.errors.length === 0 && merged.unresolvedModuleErrors.length === 0;
+    const files = merged.flaggedPaths.length === 0 ? '' : ` in ${merged.flaggedPaths.join(', ')}`;
+    return isUnread ? `${files} (no error could be read from its output)` : files;
   }
 
   /**

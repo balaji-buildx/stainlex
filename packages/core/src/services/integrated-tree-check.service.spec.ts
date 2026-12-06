@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -124,6 +124,8 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       flaggedPaths: [],
       errors: [],
       unresolvedModuleErrors: [],
+      isUnresolvedImportCascading: false,
+      treeModuleNames: [],
     });
     const [request] = children.requests;
     expect(request).toMatchObject({
@@ -147,6 +149,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     });
 
     expect(outcome.command).toBe('typescript/bin/tsc --noEmit -p tsconfig.json');
+    expect(outcome.isUnresolvedImportCascading).toBe(false);
     const [request] = children.requests;
     expect(request?.command).toBe(process.execPath);
     expect(request?.args.slice(1)).toEqual(['--noEmit', '-p', 'tsconfig.json']);
@@ -154,16 +157,50 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     expect(existsSync(request?.cwd ?? treeDirectory)).toBe(false);
   });
 
-  it('vets Python with pyright when it is seeded, else with mypy', async () => {
-    await createService(toolchainWithout()).check(model, { target: 'python', treeDirectory });
-    await createService(toolchainWithout(ToolchainKind.pyright)).check(model, {
+  it("vets Python with pyright on the toolchain's Python when it is seeded, else with mypy", async () => {
+    const pyright = await createService(toolchainWithout()).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+    const mypy = await createService(toolchainWithout(ToolchainKind.pyright)).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
+
+    expect(children.requests.map(({ command, args }) => [command, ...args])).toEqual([
+      ['/opt/pyright/bin/pyright', '--pythonpath', '/opt/python/bin/python'],
+      ['/opt/python/bin/python', '-m', 'mypy', '.'],
+    ]);
+    expect(pyright.command).toBe('pyright --pythonpath /opt/python/bin/python');
+    expect([pyright.isUnresolvedImportCascading, mypy.isUnresolvedImportCascading]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it("lists a Python tree's top-level modules, at its root and under src/, and none for Go (fix round 1)", async () => {
+    mkdirSync(join(treeDirectory, 'src', 'acme'), { recursive: true });
+    mkdirSync(join(treeDirectory, 'tests'));
+    writeFileSync(join(treeDirectory, 'src', 'acme', '__init__.py'), '');
+    writeFileSync(join(treeDirectory, 'noxfile.py'), '');
+    writeFileSync(join(treeDirectory, 'README.md'), '');
+    const service = createService(toolchainWithout());
+
+    const python = await service.check(model, { target: 'python', treeDirectory });
+    const go = await service.check(model, { target: 'go', treeDirectory });
+
+    expect(python.treeModuleNames).toEqual(['acme', 'noxfile', 'src', 'tests']);
+    expect(go.treeModuleNames).toEqual([]);
+  });
+
+  it('runs pyright without --pythonpath when no Python toolchain resolves (G2 round 2)', async () => {
+    await createService(toolchainWithout(ToolchainKind.python)).check(model, {
       target: 'python',
       treeDirectory,
     });
 
     expect(children.requests.map(({ command, args }) => [command, ...args])).toEqual([
       ['/opt/pyright/bin/pyright'],
-      ['/opt/python/bin/python', '-m', 'mypy', '.'],
     ]);
   });
 
@@ -177,7 +214,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
 
     expect(children.requests[0]).toMatchObject({
       command: process.execPath,
-      args: ['/seed/pyright/index.js'],
+      args: ['/seed/pyright/index.js', '--pythonpath', process.execPath],
     });
   });
 
@@ -274,6 +311,8 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       flaggedPaths: ['client.go'],
       errors: ['client.go: undefined: listAccounts'],
       unresolvedModuleErrors: [],
+      isUnresolvedImportCascading: false,
+      treeModuleNames: [],
     });
     children.ending = { exitCode: null, timedOut: true };
     await expect(service.check(model, { target: 'go', treeDirectory })).rejects.toThrow(

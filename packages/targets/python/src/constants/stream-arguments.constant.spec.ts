@@ -1,3 +1,4 @@
+import { ParameterLocation } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -12,7 +13,13 @@ import { orderStreamArguments } from './stream-arguments.constant.js';
  * @returns the argument.
  */
 function toArgument(name: string, isRequired: boolean): IPythonArgument {
-  return { name, annotation: { text: 'str', imports: [] }, isRequired, description: null };
+  return {
+    name,
+    annotation: { text: 'str', imports: [] },
+    isRequired,
+    location: ParameterLocation.body,
+    description: null,
+  };
 }
 
 /** A stream switched on by `stream`; only the discriminator is read. */

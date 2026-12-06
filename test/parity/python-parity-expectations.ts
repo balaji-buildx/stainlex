@@ -40,6 +40,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [48, 1102, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
@@ -48,6 +49,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'onebusaway-python-1.31.0',
@@ -60,6 +62,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [4, 36, 0],
     owner: null,
     ownerReason: null,
+    checkOwners: [],
   },
   {
     fixtureId: 'honcho-python-core-9be4f056',
@@ -67,13 +70,16 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       { code: 'Config/NotYetHonoured', count: 3 },
       // Task 636: 29 → 10. Its 23 keyword path parameters are written now (beside sent ones as
       // H writes them, fix round 1); the methods they hid show 3 more bodies sent whole and 2 with
-      // query and body parameters together.
+      // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and
+      // body together is written now, and those two methods (peers.sessions.list,
+      // sessions.messages.list) refuse instead as a body sent whole (8 such rows in all).
       { code: 'Unsupported/NotYetWritten', count: 10 },
     ],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
+    checkOwners: [],
   },
   {
     fixtureId: 'lumaai-python-6360134a',
@@ -89,5 +95,6 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     owner: phase3Owner,
     ownerReason:
       "D109 (user, 2026-12-06): check 2's 10 rows are a measured runtime-version difference, additive optional keyword arguments (client post/put/patch/delete `content`, Stream `options`) that the pinned anthropic-sdk-python changelog dates to 0.76.0 (2026-01-13) and 0.84.0 (2026-02-25), after lumaai 1.18.2 (2025-12-19); F22 acceptance 3 closes on lumaai, with a phase 3 re-check.",
+    checkOwners: [],
   },
 ];

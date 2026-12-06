@@ -9,5 +9,6 @@ resources:
       count: get /items/count
       retrieve: get /items/{item_id}
       update: patch /items/{item_id}
+      tag: post /items/{item_id}/tags
 targets:
   typescript: { package_name: conformance-serialisation-plain }
