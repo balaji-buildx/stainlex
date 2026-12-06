@@ -1,3 +1,5 @@
+import type { IPackageJson } from './i-package-json.js';
+
 /**
  * The shapes of success criterion 7 against the fakes on adopted fixtures (M7 task 644).
  */
@@ -56,7 +58,11 @@ export interface IM7Publication {
 
 /** The packument's versions, as the fake npm registry serves them. */
 export interface IM7ServedPackument {
-  readonly versions: Readonly<Record<string, object>>;
+  /**
+   * Each version's manifest, keyed by version. A `Record` of a typed interface: the project's lint
+   * (`consistent-indexed-object-style`) refuses an index signature, and the values are typed.
+   */
+  readonly versions: Readonly<Record<string, IPackageJson>>;
 }
 
 /** The fields of `go mod download -json` the Go leg reads. */

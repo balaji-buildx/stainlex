@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { FailOnThreshold } from '@stainlex/diagnostics';
+import { Ajv, type JSONSchemaType, type ValidateFunction } from 'ajv';
 
 import { EnvService, ToolchainService } from '../../packages/core/src/index.js';
 import { ToolchainKind } from '../../packages/writer-kit/src/index.js';
@@ -25,6 +26,55 @@ import { specChangePath } from './m7-releases-flow-support.js';
 import { runPublishScriptAgainstFake } from './m6-f39-publishing-support.js';
 
 const toolchain = new ToolchainService(new EnvService());
+
+/** Validates the JSON each leg reads back, so it is typed without a cast. */
+const ajv = new Ajv({ allErrors: true });
+
+/** The released tree's `package.json`: its name and version. */
+const packageJsonSchema: JSONSchemaType<IPackageJson> = {
+  type: 'object',
+  properties: { name: { type: 'string' }, version: { type: 'string' } },
+  required: ['name', 'version'],
+};
+const isPackageJson = ajv.compile(packageJsonSchema);
+
+/** The packument the fake npm registry serves: its versions, keyed by version. */
+const servedPackumentSchema: JSONSchemaType<IM7ServedPackument> = {
+  type: 'object',
+  properties: {
+    versions: {
+      type: 'object',
+      required: [],
+      additionalProperties: packageJsonSchema,
+    },
+  },
+  required: ['versions'],
+};
+const isServedPackument = ajv.compile(servedPackumentSchema);
+
+/** What `go mod download -json` prints: the module path and version it resolved. */
+const goDownloadSchema: JSONSchemaType<IM7GoDownload> = {
+  type: 'object',
+  properties: { Path: { type: 'string' }, Version: { type: 'string' } },
+  required: ['Path', 'Version'],
+};
+const isGoDownload = ajv.compile(goDownloadSchema);
+
+/**
+ * Parses JSON and checks it against a compiled schema.
+ *
+ * @param text - the JSON text.
+ * @param validate - the schema's compiled validator, a type guard.
+ * @returns the typed value.
+ * @throws Error naming the schema errors when the value does not match.
+ */
+function parseJson<T>(text: string, validate: ValidateFunction<T>): T {
+  const value: unknown = JSON.parse(text);
+  if (!validate(value)) {
+    throw new Error(`unexpected JSON: ${ajv.errorsText(validate.errors)}`);
+  }
+  return value;
+}
 
 /** The PyPI index `bin/publish-pypi` asks about files already uploaded (`pypiCheckUrl`). */
 const pypiCheckUrl = 'https://pypi.org/simple/';
@@ -70,9 +120,10 @@ function writeScript(path: string, lines: readonly string[]): string {
 export async function publishToNpmFake(releasedTree: string): Promise<IM7Publication> {
   const registry = await startFakeNpmRegistry();
   try {
-    const packageJson = JSON.parse(
+    const packageJson = parseJson(
       readFileSync(join(releasedTree, 'package.json'), 'utf8'),
-    ) as IPackageJson;
+      isPackageJson,
+    );
     const script = readFileSync(join(releasedTree, 'bin/publish-npm'), 'utf8');
     const run = await runPublishScriptAgainstFake(
       script,
@@ -83,7 +134,7 @@ export async function publishToNpmFake(releasedTree: string): Promise<IM7Publica
     const response = await fetch(`${registry.origin}/${encodeURIComponent(packageJson.name)}`);
     const served =
       response.status === 200
-        ? Object.keys((JSON.parse(await response.text()) as IM7ServedPackument).versions)
+        ? Object.keys(parseJson(await response.text(), isServedPackument).versions)
         : [];
     return {
       name: packageJson.name,
@@ -254,7 +305,7 @@ export async function publishToGoProxyFake(
         },
       },
     );
-    const resolved = JSON.parse(download.stdout) as IM7GoDownload;
+    const resolved = parseJson(download.stdout, isGoDownload);
     return {
       name: modulePath,
       releasedVersion: tag,

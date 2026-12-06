@@ -47,3 +47,11 @@ export interface IEgressSentinel {
 export interface IClientSocketMessage {
   readonly socket: Socket;
 }
+
+/** What the sentinel has seen so far: its attempts beyond loopback and its loopback count. */
+export interface IEgressRecord {
+  /** Every attempt beyond loopback, in the order seen. */
+  readonly attempts: IEgressAttempt[];
+  /** How many loopback connections the test process made. */
+  loopbackConnectionCount: number;
+}

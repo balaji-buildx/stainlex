@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { connect } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -28,7 +29,9 @@ import { createCheckerVenv } from './python-typecheck-support.js';
  * Success criterion 7 against the fakes, on adopted fixtures (M7 task 644): one fixture per registry
  * takes a spec change to its registry fake through the customer's CI, with the scripted GitHub API
  * (task 567) as the forge and M6's registry fakes (task 583) as the registries. Nothing is published
- * for real (P8) and no request leaves localhost, which the last test asserts.
+ * for real (P8). The last test asserts that no request beyond localhost was seen from the test
+ * process or from the children that inherit the proxy environment (npm, uv, go); the isolated git
+ * and checker children (local paths, a local bare mirror, tsc, pyright) are not watched.
  *
  * - **npm: hypeman-ts-22f83f9d**, the adopted TypeScript fixture (task 641's constructed layout), not
  *   M6's 597 dry-run fixture.
@@ -40,11 +43,12 @@ import { createCheckerVenv } from './python-typecheck-support.js';
  *   release), then the released tree's own generated publish script (`bin/publish-npm`,
  *   `bin/publish-pypi`, written by `IRegistryPublisher`) run by M6's harness against the fake.
  * - **Go: hypeman-go-0.21.0, on the closest honest path (labelled).** The Go writer is still preview
- *   (task 472), so `adopt` writes no T1 and the `build` mode writes no Go tree, and the pin carries no
- *   release-please state, so no release PR can plan a version. The leg builds hypeman-go at the same
- *   spec change through the preview route the Go parity proof uses, tags it `v0.21.1` (constructed:
- *   the next patch after the pinned CHANGELOG's 0.21.0; Go publishes by tag, F39), and runs M6's Go
- *   publish (`addGoModuleFromTag`, served by `startFakeGoProxy`) with the real `go mod download`.
+ *   (task 472), so `adopt` writes no T1 and the `build` mode writes no Go tree, and no release PR can
+ *   follow (the pin's release files, manifest 0.21.0, are in place since M6 task 551). The leg builds
+ *   hypeman-go at the same spec change through the preview route the Go parity proof uses, tags it
+ *   `v0.21.1` (constructed: the next patch after the manifest's 0.21.0, since no release PR ran; Go
+ *   publishes by tag, F39), and runs M6's Go publish (`addGoModuleFromTag`, served over loopback
+ *   HTTP by `startFakeGoProxy`) with the real `go mod download`.
  *
  * Determinism: every core run has a fixed clock, the changelog a fixed date, adopt a fixed
  * `--frozen-at`. UNCONFIRMED, and so not asserted: that GitHub, npm, PyPI and the Go proxy behave as
@@ -57,6 +61,9 @@ const legTimeoutMs = 1_800_000;
 
 /** hypeman-go's constructed release tag (see the file's comment). */
 const goTag = 'v0.21.1';
+
+/** The host the process-watch control names; its lookup is answered locally, never by DNS. */
+const controlHost = 'egress-control.invalid';
 
 /** hypeman-go's module path, from its pinned `go.mod`. */
 const goModule = 'github.com/kernel/hypeman-go';
@@ -87,7 +94,7 @@ describe.skipIf(missingCacheReason !== null)(
       for (const [name, value] of Object.entries(sentinel.environment)) {
         vi.stubEnv(name, value);
       }
-      controlAttempts = await runProxyControl(sentinel);
+      controlAttempts = await runEgressControl(sentinel);
       sentinel.clear();
       api = await startScriptedGithubApi();
       assertLoopbackBaseUrl(api.origin);
@@ -169,7 +176,11 @@ describe.skipIf(missingCacheReason !== null)(
     describe('egress', () => {
       it('sends no request beyond localhost', () => {
         // The control proves the proxy sees a child's request; each fake saw its leg's requests.
-        expect(controlAttempts).toEqual([{ source: 'proxy', target: 'example.invalid:443' }]);
+        expect(controlAttempts).toEqual([
+          { source: 'proxy', target: 'example.invalid:443' },
+          { source: 'process', target: controlHost },
+          { source: 'process', target: '0.0.0.0' },
+        ]);
         expect(sentinel.loopbackConnectionCount).toBeGreaterThan(0);
         expect(publications).toHaveLength(3);
         for (const publication of publications) {
@@ -220,17 +231,34 @@ function findFixture(fixtureId: string): IAdoptionRegenerationFixture {
 }
 
 /**
- * The positive control: a child Node, told to use the proxy environment, fetches a `.invalid` host
- * (which never resolves). The sentinel must record the attempt, and nothing is sent.
+ * The positive controls, which send nothing beyond this machine:
+ * - the proxy: a child Node, told to use the proxy environment, fetches a `.invalid` host; the proxy
+ *   records the `CONNECT` and refuses it;
+ * - the process watch: a socket of this process names {@link controlHost}, whose lookup is answered
+ *   locally with `0.0.0.0`, so the watch must record the non-loopback host and address; the connect
+ *   fails on this machine (refused) and no DNS query is made.
  *
  * @param sentinel - the started sentinel, whose environment the process already carries.
  * @returns what the sentinel recorded.
  */
-async function runProxyControl(sentinel: IEgressSentinel): Promise<IEgressAttempt[]> {
+async function runEgressControl(sentinel: IEgressSentinel): Promise<IEgressAttempt[]> {
   const script = "fetch('https://example.invalid/').then(() => 0, () => process.exit(1))";
   await promisify(execFile)(process.execPath, ['-e', script], {
     env: new EnvService().resolveChildEnvironment({ NODE_USE_ENV_PROXY: '1' }),
   }).catch(() => null);
+  const socket = connect({
+    host: controlHost,
+    port: 9,
+    autoSelectFamily: false,
+    lookup: (_host, _options, callback) => {
+      callback(null, '0.0.0.0', 4);
+    },
+  });
+  await new Promise<void>((resolve) => {
+    socket.once('error', () => resolve());
+    socket.once('connect', () => resolve());
+  });
+  socket.destroy();
   return [...sentinel.attempts];
 }
 
