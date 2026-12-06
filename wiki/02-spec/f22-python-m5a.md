@@ -94,14 +94,19 @@ and laid out by `renderFieldDocstring` and `renderClassDocstring` (`python-docst
   byte-identical.
 - **The check.** `python-docstrings.acceptance.spec.ts` builds I and O whole and compares every class and field
   docstring of each written `types/` module with the pinned one. Every docstring of O's written modules matches, 472 of its 476 (the other 4 are in its
-  stale modules, which no config writes); all 178 of I's are compared. The spec asserts both counts. I matches but for 21 pairs in a
-  ledger (`test/fixtures/target-python/surface/docstring-differences.json`), each a description the SDK model reads
-  from elsewhere (below). A is laid out by the same rules, but its derived, trimmed config files its classes in other
+  stale modules, which no config writes); all 178 of I's are compared. The spec asserts both counts. I matches too (its ledger,
+  `test/fixtures/target-python/surface/docstring-differences.json`, has been empty since follow-up 432-D, 2026-12-06; it held 21 pairs of a description the SDK model read from elsewhere). A is laid out by the same rules, but its derived, trimmed config files its classes in other
   modules, so its layouts are pinned in the unit spec instead.
-- **A nullable field documented by its variant (follow-up 432-D).** For `oneOf: [X, null]` beside a
+- **A nullable field documented by its variant (follow-up 432-D, done 2026-12-06).** For `oneOf: [X, null]` beside a
   description of its own, I writes X's description, in Python and TypeScript alike
-  (`I types/reranking_create_params.py:72-73`; `isaacus-typescript src/resources/rerankings.ts:140-143@3c85fd30`).
-  The SDK model reads the field's own. Changing that moves the TypeScript output, so it needs its own task.
+  (`I types/reranking_create_params.py:72-73`; `isaacus-typescript src/resources/rerankings.ts:140-143@3c85fd30`),
+  as Anthropic 0.85.0 does for a nullable `$ref` (`genericMetadataWins`). `NormalizerService.resolvePropertyDescription`
+  now applies that rule to an inline variant under normalizer V1, with the same `Schema/NormalizerV1Difference` Warning.
+  **Moves TypeScript output**: a V1 TypeScript build documents such a property with its variant's description. Only I's
+  spec has the form (a scan of the pinned anthropic, hypeman, grid, honcho, lumaai, onebusaway specs finds none), and I's TypeScript
+  parity row is refused by phase 3, so no parity count moves (hypeman-ts stays `[0, 80, 1]`). UNCONFIRMED: V2 keeping the property's
+  own (no V2 pin has the form), and a variant's description over a property with none of its own (no pin has it, so
+  the property stays undocumented).
 - **UNCONFIRMED:** the cases listed at the foot of the layout record, among them a fence's code, which A reformats and
   stainlex keeps as written, and the escapes, made in one left-to-right pass: a backslash that starts a Python escape
   is kept, any other backslash (and `\N` always) is doubled, a `"` that another `"` follows is escaped, and on the
@@ -110,7 +115,7 @@ and laid out by `renderFieldDocstring` and `renderClassDocstring` (`python-docst
   `python-docstring-escapes.process.spec.ts` checks with the seeded CPython (task 432, fix round 1).
 - **Loaded, not only compared (2026-11-28, throwaway, not committed).** A, I and O written whole and run through
   `RuffFormatter`: formatting is idempotent and changes no docstring line, and the formatted I and O docstrings compare
-  as before (O exact, I the 21 ledger pairs). CPython 3.14.3 `-I -W error -m compileall` passes on all three, and every
+  as before (O and I exact). CPython 3.14.3 `-I -W error -m compileall` passes on all three, and every
   `types` module of each imports with httpx and pydantic 2 under `PYTHONWARNINGS=error`. No conformance or
   determinism fixture holds a model description, so those runs do not exercise the docstrings.
 
@@ -130,7 +135,7 @@ Design §5's Python items, and what the M5a tasks left refused or unwritten, eac
 | Acronym type names, the `$shared` group of `api.md`, TS `# ILGS` placement | Open | Follow-ups 481-T, 481-S, 481-U |
 | The method docstrings and the wrappers' property docstrings | Written since 2026-11-28 ([432-M](#432-m-the-method-and-wrapper-property-docstrings-2026-11-28)) | Done (follow-up 432-M) |
 | `README.md` beside: organisation files, `MIGRATION.md`, `scripts/mock-spec.json` | Core raises `Unsupported/BehaviourNotWritten` for each, owner "phase 3, re-check on new evidence" (re-owned by task 433: A, I and O pin no content for them) | Phase 3 ([M5a proof](../07-implementation/phase-2/m5a-proof-v1.md)) |
-| A nullable field documented by its variant | Writes the field's own description | Follow-up 432-D |
+| A nullable field documented by its variant | Written with the variant's description under normalizer V1 (2026-12-06) | Done (follow-up 432-D) |
 
 ### 432-M: the method and wrapper-property docstrings (2026-11-28)
 
@@ -178,9 +183,9 @@ docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
   wrapper-property docstring of each written `resources/` module with the pinned one: I's 38 and O's 176, async twins
   included, member by member (class lower-cased, as follow-up 481-T leaves acronym casing apart). The text is compared
   as written, the spacing of the entries exactly, and the `Args:` entries as a set, each entry's whole text, since
-  stainlex's keyword order is not O's in nine methods (the ordering gap task 634 owns). All match but for a ledger
-  (`test/fixtures/target-python/surface/method-docstring-differences.json`) of I's `dimensions` and `top_n` entries
-  (follow-up 432-D, the field documented by its variant), one row per differing entry (fix round 1, 2026-11-28).
+  stainlex's keyword order is not O's in nine methods (the ordering gap task 634 owns). All match; the ledger
+  (`test/fixtures/target-python/surface/method-docstring-differences.json`) held I's `dimensions` and `top_n` entries
+  (follow-up 432-D, the field documented by its variant) until 2026-12-06 and is empty.
 
 ### 432-C: the two codes raised (2026-11-28)
 
