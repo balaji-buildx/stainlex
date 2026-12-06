@@ -127,7 +127,8 @@ Design §5's Python items, and what the M5a tasks left refused or unwritten, eac
 | WebSockets | Refused whole (task 416) | Phase 3 (§5) |
 | Server variables and option default values | Refused (task 435), so `client-core` is written from its reduction | Phase 3, re-check on new evidence |
 | The five reasons of task 480 and the date shapes of task 477 | Refused; no checklist config meets them | Phase 3 ([surface](f22-python-surface.md)) |
-| Acronym type names, the `$shared` group of `api.md`, TS `# ILGS` placement | Open | Follow-ups 481-T, 481-S, 481-U |
+| Acronym type names | Written since 2026-12-06: an `id` word after another word is `ID`, its plural `IDs` ([F22 surface notes](f22-python-surface-2.md)) | Done (follow-up 481-T) |
+| The `$shared` group of `api.md`, TS `# ILGS` placement | Open | Follow-ups 481-S, 481-U |
 | The method docstrings and the wrappers' property docstrings | Written since 2026-11-28 ([432-M](#432-m-the-method-and-wrapper-property-docstrings-2026-11-28)) | Done (follow-up 432-M) |
 | `README.md` beside: organisation files, `MIGRATION.md`, `scripts/mock-spec.json` | Core raises `Unsupported/BehaviourNotWritten` for each, owner "phase 3, re-check on new evidence" (re-owned by task 433: A, I and O pin no content for them) | Phase 3 ([M5a proof](../07-implementation/phase-2/m5a-proof-v1.md)) |
 | A nullable field documented by its variant | Writes the field's own description | Follow-up 432-D |

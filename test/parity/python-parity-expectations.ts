@@ -15,8 +15,8 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
 
 /**
  * The Python parity proof's verdicts (task 634, 2026-11-28; fix round 1, task 636, round 2, task
- * 637, and round 3, task 638, 2026-12-05), one per checked Python row of the fixture matrix, in its
- * order. A refusing code or a failing check is a
+ * 637, round 3, task 638, 2026-12-05, and follow-up 481-T, 2026-12-06), one per checked Python
+ * row of the fixture matrix, in its order. A refusing code or a failing check is a
  * fix row for the M7 fix rounds (tasks 636–639); a round, or a seeded tool, that changes a verdict
  * updates its entry here. The per-code messages are in
  * `test/parity/results/python/<fixture>/build-refusal.json`, the differences in its
@@ -54,12 +54,15 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'onebusaway-python-1.31.0',
     refusingCodes: [],
-    checkStatuses: compileFailedStatuses,
+    // Follow-up 481-T (2026-12-06): checks 1 and 2 pass; check 3 is not run (tier C).
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.passed, ParityCheckStatus.notRun],
     // Task 637: check 2 55 → 52, the package root's three rows. Task 638: check 2 52 → 36, the nine
     // `*Error#request_id` rows, `RequestOptions#security` and the six `types.References` rows
-    // (`Agency`, not `ReferencesAgency`); none joins. Check 1's four rows are the acronym type names
-    // (`RouteIDs…`, `StopIDs…`, follow-up 481-T), left UNCONFIRMED (F22 surface notes, round 3).
-    differenceCounts: [4, 36, 0],
+    // (`Agency`, not `ReferencesAgency`); none joins. Follow-up 481-T (2026-12-06): check 1 4 → 0 and
+    // check 2 36 → 0, every row the plural `IDs` of `route_ids_for_agency` and `stop_ids_for_agency`
+    // (the four compile rows of `RouteIDs…`/`StopIDs…ListResponse`, 28 rows of the two response
+    // types, 8 client property and method rows); none joins (F22 surface notes, 481-T).
+    differenceCounts: [0, 0, 0],
     owner: null,
     ownerReason: null,
     checkOwners: [],
