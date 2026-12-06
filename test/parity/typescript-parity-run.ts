@@ -160,7 +160,7 @@ export class TypescriptParityRun {
     const { configPath, refusal } = await this.buildNewSdk(specPath);
     if (refusal !== null) {
       writeResultFile(join(this.resultsDirectory, 'build-refusal.json'), refusal);
-      return { refusal, result: null, parityCodes: [] };
+      return { refusal, result: null, parityCodes: [], pairingProbe: null };
     }
     const repositoryPath = this.writeBaselineRepository();
     const headDirectory = this.newSdkDirectory;
@@ -241,7 +241,12 @@ export class TypescriptParityRun {
       collector,
     });
     noteParityResult(resultPath, result, this.input.baselineNote);
-    return { refusal: null, result, parityCodes: collector.list().map(({ code }) => code) };
+    return {
+      refusal: null,
+      result,
+      parityCodes: collector.list().map(({ code }) => code),
+      pairingProbe: null,
+    };
   }
 
   /** The build's project directory. */

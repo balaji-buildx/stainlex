@@ -4,10 +4,12 @@ import { basename, join, relative } from 'node:path';
 import { DiagnosticCollector, diagnosticCatalogue, FailOnThreshold } from '@stainlex/diagnostics';
 
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
-import type { FixtureCheck } from './enums/fixture-check.enum.js';
+import { FixtureTier } from './enums/fixture-tier.enum.js';
 import { restrictToFixtureChecks } from './fixture-check-scope.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
+import type { IPairingProbeOutcome } from './interfaces/i-pairing-probe-outcome.js';
+import type { IParityFixture } from './interfaces/i-parity-fixture.js';
 import type { ILaidCustomCode } from './interfaces/i-laid-custom-code.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
@@ -24,6 +26,7 @@ import {
   toSingleTargetConfig,
   writeResultFile,
 } from './parity-run-support.js';
+import { probePairing, readPairingSurface } from './pairing-probe.js';
 import { createPreviewBuildService } from './preview-build-pipeline.js';
 import { overlayCustomCode } from './typescript-parity-run.js';
 
@@ -79,13 +82,14 @@ export class PreviewParityRun {
     const refusal = await this.build();
     if (refusal !== null) {
       writeResultFile(join(this.resultsDirectory, 'build-refusal.json'), refusal);
-      return { refusal, result: null, parityCodes: [] };
+      return { refusal, result: null, parityCodes: [], pairingProbe: null };
     }
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const resultPath = join(this.resultsDirectory, 'parity-result.json');
     const parityRunner = await this.target.createParityRunner();
     const repositoryPath = this.writeBaselineRepository();
     const headDirectory = join(this.projectDirectory, 'out');
+    const pairingProbe = this.probeTierCPairing(repositoryPath, headDirectory);
     await this.layCustomCode(repositoryPath, headDirectory);
     const result = await parityRunner.run({
       fixture: this.input.fixtureId,
@@ -103,10 +107,35 @@ export class PreviewParityRun {
     const outcome = restrictToFixtureChecks(
       result,
       collector.list().map(({ code }) => code),
-      this.requireRowChecks(),
+      this.requireRow().checks,
     );
     noteParityResult(resultPath, outcome.result ?? result, this.input.baselineNote);
-    return outcome;
+    return { ...outcome, pairingProbe };
+  }
+
+  /**
+   * Runs the tier C pairing probe (M7 design section 3.4) on a tier C row, reading the `api.md` of the
+   * baseline (R0) and the one the writer wrote, and records the outcome in `pairing-probe.json`.
+   *
+   * @param repositoryPath - the baseline repository.
+   * @param headDirectory - the new SDK.
+   * @returns the probe's outcome, or `null` when the row is not tier C.
+   */
+  private probeTierCPairing(
+    repositoryPath: string,
+    headDirectory: string,
+  ): IPairingProbeOutcome | null {
+    const row = this.requireRow();
+    if (row.tier !== FixtureTier.c) {
+      return null;
+    }
+    const pairingProbe = probePairing(
+      row,
+      readPairingSurface(readFileSync(join(headDirectory, 'api.md'), 'utf8')),
+      readPairingSurface(readFileSync(join(repositoryPath, 'api.md'), 'utf8')),
+    );
+    writeResultFile(join(this.resultsDirectory, 'pairing-probe.json'), pairingProbe);
+    return pairingProbe;
   }
 
   /**
@@ -131,17 +160,17 @@ export class PreviewParityRun {
   }
 
   /**
-   * Reads the checks the fixture's matrix row runs, the one source of each tier's checks.
+   * Reads the fixture's matrix row, the one source of its tier and checks.
    *
-   * @returns the row's checks.
+   * @returns the row.
    * @throws Error when the matrix has no row for the fixture.
    */
-  private requireRowChecks(): readonly FixtureCheck[] {
+  private requireRow(): IParityFixture {
     const row = fixtureMatrix.find(({ id }) => id === this.input.fixtureId);
     if (row === undefined) {
       throw new Error(`the fixture matrix has no row ${this.input.fixtureId}`);
     }
-    return row.checks;
+    return row;
   }
 
   /** The build's project directory. */

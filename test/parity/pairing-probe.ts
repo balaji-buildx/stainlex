@@ -2,6 +2,25 @@ import type { IPairingProbeOutcome } from './interfaces/i-pairing-probe-outcome.
 import type { IPairingSurface } from './interfaces/i-pairing-surface.js';
 import type { IParityFixture } from './interfaces/i-parity-fixture.js';
 
+/** One method line of `api.md`: the resource path after `client.`, then the linked method name. */
+const apiMdMethodLine =
+  /^- <code title="[^"]*">client\.([^<]*?)\.<a href="[^"]*">([^<]+)<\/a>\(/gmu;
+
+/**
+ * Reads the surface the pairing probe compares from an `api.md`: one `resource.method` entry per method
+ * line, so the endpoint count is the number of those lines.
+ *
+ * @param apiMd - the text of `api.md`, in the Python or Go layout (both write `client.<resource>.<method>(`
+ *   in a `<code title="<verb> <path>">` span).
+ * @returns the surface, with the entries in file order.
+ */
+export function readPairingSurface(apiMd: string): IPairingSurface {
+  const resourceMethods = [...apiMd.matchAll(apiMdMethodLine)].map(
+    ([, resource, method]) => `${resource ?? ''}.${method ?? ''}`,
+  );
+  return { endpointCount: resourceMethods.length, resourceMethods };
+}
+
 /**
  * Lists the entries of one method set that the other lacks.
  *
