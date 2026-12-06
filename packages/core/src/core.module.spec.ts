@@ -624,6 +624,12 @@ describe('createStainlexCore().build --target (D110)', () => {
       'typescript: { package_name: acme }\n  ruby: { gem_name: acme }',
       'stainlex has no writer for it yet',
     ],
+    [
+      'node, which the config names and the loader reads as typescript',
+      'node',
+      'node: { package_name: acme }',
+      'targets.node is built as the typescript target; pass --target typescript',
+    ],
   ])(
     'refuses %s as a usage error naming it, and writes nothing',
     async (_name, target, blocks, reason) => {

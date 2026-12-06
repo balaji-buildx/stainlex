@@ -6,6 +6,7 @@ import {
   type ISkippableTargetConfig,
   type IStainlessConfig,
   type IWorkspace,
+  nodeTargetSynonyms,
   SpecFileNotFoundException,
   toPosixPath,
 } from '@stainlex/config';
@@ -113,13 +114,19 @@ export class BuildSourceService {
   }
 
   /**
-   * Says why a selected target cannot be built, for {@link selectTargets}.
+   * Says why a selected target cannot be built, for {@link selectTargets}. A synonym such as `node`
+   * is never selectable, because the loader reads `targets.node` as `targets.typescript`: the reason
+   * names the target to pass instead (no alias, D110).
    *
    * @param sources - the validated inputs, with every enabled target.
    * @param target - the target named.
    * @returns the reason, ending without a full stop.
    */
   private describeUnbuildableTarget(sources: IBuildSources, target: string): string {
+    const synonymTarget = nodeTargetSynonyms[target];
+    if (synonymTarget !== undefined) {
+      return `targets.${target} is built as the ${synonymTarget} target; pass --target ${synonymTarget}`;
+    }
     if (!Object.hasOwn(sources.modelSource.config.targets ?? {}, target)) {
       return `no targets.${target} in the config`;
     }
