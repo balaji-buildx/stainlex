@@ -69,6 +69,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   readonly listsModelOnlyGroupsInResourceOrder = true;
 
+  /** {@inheritDoc ILanguageProfile.apiMdSharedGroupHeading} TypeScript: `# Shared`, as any group. */
+  readonly apiMdSharedGroupHeading = null;
+
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'null';
 

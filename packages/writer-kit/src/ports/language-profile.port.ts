@@ -243,6 +243,12 @@ export interface ILanguageProfile {
    * resources with `$shared` (F34).
    */
   readonly listsModelOnlyGroupsInResourceOrder: boolean;
+  /**
+   * The heading of the `$shared` group in `api.md` when the target titles it other than by its
+   * resource name, and lists its types with no `Types:` label (Python: `# Shared Types`,
+   * `O api.md:1-5@b90fe1f`); `null` for a target that titles it `Shared`, labelled like any group.
+   */
+  readonly apiMdSharedGroupHeading: string | null;
   /** The literal for `null` in an example's value: `null` or `None`. */
   readonly nullLiteral: string;
   /**

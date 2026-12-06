@@ -79,6 +79,13 @@ export class PythonLanguageProfile implements ILanguageProfile {
    */
   readonly listsModelOnlyGroupsInResourceOrder = true;
 
+  /**
+   * {@inheritDoc ILanguageProfile.apiMdSharedGroupHeading} Python: O, A, L and the OpenAI SDKs title
+   * it `# Shared Types` and list its types in one fenced import, with no label
+   * (`O api.md:1-5@b90fe1f`, follow-up 481-S).
+   */
+  readonly apiMdSharedGroupHeading = 'Shared Types';
+
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'None';
 

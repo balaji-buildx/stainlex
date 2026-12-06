@@ -147,7 +147,7 @@ conformance fixtures (task 425), `pnpm seed:pyright` and `STAINLEX_TOOLCHAIN_PYR
 - ~~F22 acceptance 5~~ is met on `p2-427-gate` once the branch merges (2026-12-05: both seeds have run and the gate is green; see the dated note above).
 - **Follow-ups named in the ledgers:** ~~432-D~~ (a nullable field documented by its variant; done 2026-12-06),
   432-M (method and wrapper-property docstrings), 432-C (raise `Python/PackageNameNotAllowed` and
-  `Python/DuplicateDeclaration` beside their refusals), 481-T, 481-S and ~~481-U~~ (done 2026-12-06). (2026-11-28: 432-M and 432-C are
+  `Python/DuplicateDeclaration` beside their refusals), 481-T, ~~481-S~~ and ~~481-U~~ (481-S and 481-U done 2026-12-06). (2026-11-28: 432-M and 432-C are
   built; see the [F22 notes](../../02-spec/f22-python-m5a.md).)
 - **The generated CI `test` job** is red until the customer adds `openapi_spec_url` to `.stats.yml` or sets
   `TEST_API_BASE_URL` ([scripts notes](../../02-spec/f22-python-scripts.md)).

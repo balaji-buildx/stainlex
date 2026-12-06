@@ -74,8 +74,12 @@ and, since follow-up 481-U (2026-12-06), for TypeScript: TS I places `# ILGS` th
 (`isaacus-typescript api.md:55-57@3c85fd30`). Go lists no models-only group, so its `api.md` is unchanged. No other
 pinned TypeScript SDK has a models-only group beside its resources (anthropic, hypeman, believe, finch, grid, chunkify
 and keycard `api.md` each list `Shared` first or none), so no TypeScript parity count moves.
-Python still lists no `$shared` group: O titles it `# Shared Types` with no `Types:` label (`O api.md:1-5`), a shape
-not written yet (follow-up 481-S).
+Python lists a `$shared` group since follow-up 481-S (2026-12-06): O titles it `# Shared Types` with no `Types:` label
+and one fenced import from the package's `types` (`O api.md:1-5`; A, L and the OpenAI SDKs show the same, `A api.md:1`,
+`L api.md:1`, `openai-python api.md:1`). A new port member, `ILanguageProfile.apiMdSharedGroupHeading` (`Shared Types`
+for Python, `null` for TypeScript and Go), carries the heading and drops the label. The names are listed in the same
+order as every Python group (by name), which the pinned lists follow. Only O's group is compared (`python-api-md-model-only.spec.ts`):
+A's derived config declares no `$shared` model, and the order of a longer list is the one point no stainlex build checks.
 
 ## The `anthropic_beta` ruling (controller, owed since task 478)
 
