@@ -17,7 +17,6 @@ import { assertLoopbackBaseUrl, startScriptedGithubApi } from '../support/script
 import { repositoryRoot, resolveSuiteScratchRoot } from './e2e-support.js';
 import type { IM7AdoptedRelease, IM7Publication } from './interfaces/i-m7-releases-flow.js';
 import {
-  buildHypemanGo,
   publishToGoProxyFake,
   publishToNpmFake,
   publishToPypiFake,
@@ -37,20 +36,16 @@ import { createCheckerVenv } from './python-typecheck-support.js';
  *   M6's 597 dry-run fixture.
  * - **PyPI: lumaai-python-6360134a**, adopted under D109 with its release files re-pinned (isaacus-python
  *   is phase 3, D107).
- *   For both: `stainlex adopt --push`, the adoption PR's merge, the spec change (synthetic patch 01:
- *   one new endpoint) through the action's `build` mode (`generated`, then `next`), the `release`
+ * - **Go: hypeman-go-0.21.0**, the adopted Go fixture (task 641's constructed layout, since task
+ *   go-regens, 2026-12-06).
+ *   For all three: `stainlex adopt --push`, the adoption PR's merge, the spec change (synthetic patch
+ *   01: one new endpoint) through the action's `build` mode (`generated`, then `next`), the `release`
  *   mode's release PR on the push to `next`, its merge, the `release` mode on the merged PR (tag and
- *   release), then the released tree's own generated publish script (`bin/publish-npm`,
- *   `bin/publish-pypi`, written by `IRegistryPublisher`) run by M6's harness against the fake.
- * - **Go: hypeman-go-0.21.0, on the closest honest path (labelled).** The Go writer is shipped (task
- *   520-G), but hypeman-go is not an adoption fixture yet: task 641's suite and overlay assume a `src/`
- *   source root and a leading-slash path string, and G0's version rule a `version` key, none of which
- *   a Go module has (its reason in `adoption-regeneration-fixtures.ts`; a probe of 2026-12-06 reached
- *   the tag `v0.21.1` through adopt, the `build` mode and the release PR once those were bridged). The
- *   leg builds hypeman-go at the same spec change through the route the Go parity proof uses, tags it
- *   `v0.21.1` (constructed: the next patch after the manifest's 0.21.0, since no release PR ran here;
- *   Go publishes by tag, F39), and runs M6's Go publish (`addGoModuleFromTag`, served over loopback
- *   HTTP by `startFakeGoProxy`) with the real `go mod download`.
+ *   release), then the publish step against the fake: for npm and PyPI the released tree's own
+ *   generated publish script (`bin/publish-npm`, `bin/publish-pypi`, written by `IRegistryPublisher`)
+ *   run by M6's harness; for Go, which publishes by tag (F39), the release tag of the released clone
+ *   put into M6's Go proxy directory (`addGoModuleFromTag`, served over loopback HTTP by
+ *   `startFakeGoProxy`) and resolved with the real `go mod download`.
  *
  * Determinism: every core run has a fixed clock, the changelog a fixed date, adopt a fixed
  * `--frozen-at`. UNCONFIRMED, and so not asserted: that GitHub, npm, PyPI and the Go proxy behave as
@@ -58,11 +53,8 @@ import { createCheckerVenv } from './python-typecheck-support.js';
  */
 const scratchRoot = resolveSuiteScratchRoot('m7-releases-flow');
 
-/** Two real adopts with full TypeScript and Python builds, then the publish steps. */
+/** Three real adopts with full TypeScript, Python and Go builds, then the publish steps. */
 const legTimeoutMs = 1_800_000;
-
-/** hypeman-go's constructed release tag (see the file's comment). */
-const goTag = 'v0.21.1';
 
 /** The host the process-watch control names; its lookup is answered locally, never by DNS. */
 const controlHost = 'egress-control.invalid';
@@ -72,9 +64,10 @@ const goModule = 'github.com/kernel/hypeman-go';
 
 const npmFixture = findFixture('hypeman-ts-22f83f9d');
 const pypiFixture = findFixture('lumaai-python-6360134a');
+const goFixture = findFixture('hypeman-go-0.21.0');
 
 /** Why the suite cannot run on this machine: the fetched pinned trees are missing. */
-const missingCacheReason = [npmFixture, pypiFixture].some(
+const missingCacheReason = [npmFixture, pypiFixture, goFixture].some(
   ({ pinnedTree }) =>
     !existsSync(join(repositoryRoot, pinnedTree, '.release-please-manifest.json')),
 )
@@ -157,20 +150,22 @@ describe.skipIf(missingCacheReason !== null)(
       });
     });
 
-    describe('Go: hypeman-go-0.21.0 (preview build route, constructed tag; labelled)', () => {
+    describe(`Go: ${goFixture.fixtureId} (adopted, constructed layout)`, () => {
+      let release: IM7AdoptedRelease;
       let publication: IM7Publication;
 
       beforeAll(async () => {
         const root = join(scratchRoot, 'go');
-        mkdirSync(root, { recursive: true });
-        publication = await publishToGoProxyFake(await buildHypemanGo(root), goTag, root);
+        release = await releaseAdoptedFixture(root, goFixture, api);
+        publication = await publishToGoProxyFake(release.releasedTree, `v${release.version}`, root);
         publications.push(publication);
       }, legTimeoutMs);
 
-      it(`GOPROXY resolves ${goModule}@${goTag}`, () => {
+      it('GOPROXY resolves the released version', () => {
+        expectReleased(release, '0.21.0', '0.22.0');
         expect(publication.exitCode, publication.output).toBe(0);
         expect(publication.name).toBe(goModule);
-        expect(publication.served).toEqual([`${goModule}@${goTag}`]);
+        expect(publication.served).toEqual([`${goModule}@v${release.version}`]);
         expect(publication.changedFiles.length, specChangePath).toBeGreaterThan(0);
       });
     });
