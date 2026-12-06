@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ChangelogWriterService } from '../../packages/release/src/services/changelog-writer.service.js';
@@ -43,7 +43,21 @@ const adoptedTimeoutMs = 1_800_000;
 const releaseDate = new Date('2026-12-05T00:00:00.000Z');
 const pushToNext: IReleaseEvent = { ref: 'refs/heads/next' };
 
-describe.each(adoptionRegenerationFixtures)('$fixtureId: release continuation', (fixture) => {
+/**
+ * The adopted fixtures this script fits: the scenario walks a release from a 0.x manifest to 1.0.0.
+ * lumaai-python (adopted by task py-adopt, manifest 1.18.2 with release-please `versioning:
+ * prerelease`) is not a 0.x release, so its continuation is not covered here (an open item for the
+ * M7 close, reported with task py-adopt's fix round 1).
+ */
+const preOneFixtures = adoptionRegenerationFixtures.filter(({ pinnedTree }) =>
+  String(
+    parseDocument(
+      readFileSync(join(repositoryRoot, pinnedTree, '.release-please-manifest.json'), 'utf8'),
+    ).get('.'),
+  ).startsWith('0.'),
+);
+
+describe.each(preOneFixtures)('$fixtureId: release continuation', (fixture) => {
   const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-release', fixture.fixtureId);
   const stages = new Map<string, IReleaseContinuationStage>();
   let api: IScriptedGithubApi;

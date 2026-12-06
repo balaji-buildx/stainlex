@@ -140,8 +140,16 @@ no recent history with `main`, so only tree equality and date proximity are evid
 | knock-go `4b86a0d6` | 5 within 3 days; no common ancestor with the pin | pin is a `next` commit | Public pair, but `generated` is unrelated history |
 | OneBusAway python-sdk `b90fe1f1` | branch exists, 0 commits within 3 days | exists, 0 within 3 days | **Not public at the pin**: layout constructed (ON-13 item 3) |
 | OneBusAway go-sdk `f279718b` | exists, 0 within 3 days | 9 within 3 days; none with the pin's tree; pin is 3 commits ahead of `next` | **Not public at the pin**: layout constructed |
+| lumaai-python `6360134a` (added 2026-12-06) | public, head `0fbb20a3` | public, head `23f1a89b` | **Public pair**; whether the pin lies on either branch is UNCONFIRMED: layout constructed (ON-13 item 3) |
 
 The Anthropic parity fixtures were not checked: they are not adoption fixtures.
+
+*Note (2026-12-06, task py-adopt fix round 1).* The lumaai row comes from one read-only `git ls-remote` of
+`lumalabs/lumaai-python`, approved by the user and run by the controller (retrieved 2026-12-06T01:52:36Z). It lists the
+branches `generated` (`0fbb20a3`), `next` (`23f1a89b`), `main` (`a58d384e`, also tag `v1.21.0`) and
+`release-please--branches--main--changes--next` (`937bd8eb`), and the tag `v1.18.2` at `899e6f9c`. The pin `6360134a`
+is no branch head. Whether it is an ancestor of `next` or `generated`, and how it relates to `v1.18.2`, was not checked,
+because that needs a fetch, which was not approved. Unlike the rows above, no commit counts within three days were read.
 
 ## 5. The real `kernel/hypeman` revisions after `ebac6953`
 
@@ -217,3 +225,24 @@ config bytes are identical at `5b1e6b17` (task 600's pairing) and `5834633b`; th
 spec are at one commit. The SDK repositories are Apache-2.0 (GitHub licence API), which permits pinning their files
 (hashes of them) and reading them as data; the config repositories stay licence-undeclared, which is why their bytes
 are fetch-only. The unconfirmed item in §7 about an unstated licence is unchanged.
+
+## 9. Append 2026-12-06: lumaai-python as an adoption fixture (M7, task py-adopt)
+
+**The inputs are the pinned SDK commit's.** All read from the pinned caches, no network beyond `pnpm reference:fetch`:
+
+| Evidence | Value | Equals |
+|---|---|---|
+| MD5 of the pinned spec `lumaai-api@5834633b` `openapi.yaml` | `0d7c51a7879bd64af744873592265d4b` | `openapi_spec_hash` in `.stats.yml@6360134a` |
+| MD5 of the pinned config `lumaai-api@5834633b` `openapi.stainless.yml` | `8017bd140eecc6eedb1d788d7b0edb3b` | `config_hash` in `.stats.yml@6360134a` |
+| SHA-256 of the pinned spec | `d1f79351570e22aabbc239b2ae4a855aef2695fdeae5c07275219399d28e446f` | the hash in `.stats.yml@6360134a`'s `openapi_spec_url` file name |
+| stainlex's own build of the two (`StatsFileService`) | `.stats.yml` with `configured_endpoints: 13`, the same two hashes | `.stats.yml@6360134a` line for line |
+| `stainlex adopt` of the pinned tree with the pinned config's own bytes, rungs 1 to 3 | rung 2 `pinned` (both MD5s equal, and the `openapi_spec_url` SHA-256 matches), rung 3 `passed` (13 endpoints) | — |
+
+The matrix row is set `adopt: true`, on the hash pairing above and the public pair of §4 (the lumaai row, filled by
+fix round 1). Whether the pin lies on `generated` or `next` is UNCONFIRMED, so the adoption layout is constructed
+(ON-13 item 3).
+
+**Release files re-pinned at the same commit.** `reference.json` now includes `.release-please-manifest.json` (root
+package `1.18.2`), `release-please-config.json` (`release-type: python`, `extra-files: ["src/lumaai/_version.py"]`)
+and `CHANGELOG.md` (newest entry `1.18.2 (2025-12-19)`). The re-pin listed the commit's tree afresh: the 90 earlier
+SHA-256s did not move, and 3 files were added (93 in all).
