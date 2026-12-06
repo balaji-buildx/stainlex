@@ -24,8 +24,10 @@ import type { PythonNamingService } from './python-naming.service.js';
  */
 export class PythonNamingOverrideService {
   /**
-   * @param pythonNamingService - cases a `type_name` with the SDK's casing.
-   * @param modelRenameService - renames the models everywhere they are named.
+   * @param pythonNamingService - cases a `type_name` with the SDK's casing, and respells a type
+   *   name as Python writes it.
+   * @param modelRenameService - renames the models everywhere they are named, and respells every
+   *   type name.
    */
   constructor(
     private readonly pythonNamingService: PythonNamingService,
@@ -33,12 +35,20 @@ export class PythonNamingOverrideService {
   ) {}
 
   /**
-   * Renames each declared model that has a `python` `type_name`, everywhere it is named.
+   * Renames each declared model that has a `python` `type_name`, everywhere it is named, then
+   * respells every type name the SDK model holds as Python writes it: each `Id` or `Ids` word after
+   * another word as `ID` or `IDs` (`PythonNamingService.respellIdWords`, 481-T), the inferred
+   * names of methods and nested objects included (`RouteIDsForAgencyListResponse`,
+   * `O types/route_ids_for_agency_list_response.py:22@b90fe1f`).
+   *
+   * @remarks
+   * The TypeScript writer keeps the SDK model's spelling (`RouteIdsForAgencyListResponse`): only
+   * Python respells, so TypeScript's output does not move.
    *
    * @param model - the SDK model.
-   * @returns the model the writer writes: the same model when nothing is renamed.
+   * @returns the model the writer writes.
    */
-  applyTypeNameOverrides(model: ISdkModel): ISdkModel {
+  applyNamingOverrides(model: ISdkModel): ISdkModel {
     const renames = new Map(
       model.models.flatMap(({ name, namingOverrides }): Array<[string, string]> => {
         const override = namingOverrides.find(
@@ -51,6 +61,9 @@ export class PythonNamingOverrideService {
         return typeName === name ? [] : [[name, typeName]];
       }),
     );
-    return this.modelRenameService.renameModels(model, renames);
+    return this.modelRenameService.respellTypeNames(
+      this.modelRenameService.renameModels(model, renames),
+      (typeName) => this.pythonNamingService.respellIdWords(typeName, model.casing),
+    );
   }
 }

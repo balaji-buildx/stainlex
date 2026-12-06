@@ -151,7 +151,7 @@ export class PythonTestFileService {
       return null;
     }
     const packageName = this.parts.pythonLayoutService.requirePackageName(model);
-    const className = this.parts.modelNamingService.toPascalCase(
+    const className = this.parts.pythonNamingService.toTypeName(
       location.propertyPath.at(-1) ?? '',
       model.casing,
     );

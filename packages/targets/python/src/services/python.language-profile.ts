@@ -194,9 +194,12 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return [];
   }
 
-  /** The `python` `type_name` renames, as the writer applies them. */
+  /**
+   * The `python` `type_name` renames and Python's respelling of type names (481-T), as the writer
+   * applies them (`PythonNamingOverrideService.applyNamingOverrides`).
+   */
   applyNamingOverrides(model: ISdkModel): ISdkModel {
-    return this.parts.pythonNamingOverrideService.applyTypeNameOverrides(model);
+    return this.parts.pythonNamingOverrideService.applyNamingOverrides(model);
   }
 
   /**

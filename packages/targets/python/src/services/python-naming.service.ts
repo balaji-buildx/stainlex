@@ -20,6 +20,28 @@ import type { IStreamingSplitNames } from '../interfaces/i-streaming-split-names
 /** The catalogued code of a name Python does not allow (`diagnostics-catalogue.md`, Note). */
 const nameNotAllowedCode = 'Python/NameNotAllowed';
 
+/** The initialism whose words {@link idWordPattern} respells. */
+const idInitialism = 'id';
+
+/**
+ * An `Id` or `Ids` word after another word of a PascalCase type name, not followed by a lower-case
+ * letter: the word Python writes as `ID` and `IDs` where the SDK model's casing leaves `Id` (481-T).
+ *
+ * @remarks
+ * - The plural: O writes `route_ids_for_agency` as `RouteIDsForAgencyResource` and
+ *   `RouteIDsForAgencyListResponse` (`O resources/route_ids_for_agency.py:23`,
+ *   `types/route_ids_for_agency_list_response.py:14,22`, `api.md:151,161@b90fe1f`), and the same for
+ *   `stop_ids_for_agency` (`O resources/stop_ids_for_agency.py:23`, `api.md:115,125@b90fe1f`).
+ * - A camelCase wire word: O names the item of `nearbyStopIds` `…DataEntryNearbyStopID`
+ *   (`O types/arrivals_and_departures_for_location_list_response.py:277@b90fe1f`), where the SDK
+ *   model's casing, which splits words at underscores only, gives `NearbyStopId`.
+ * - No Python pin (A, I, O, lithic, lumaai, H) has a class name with an `Id` or `Ids` word after
+ *   another word, so nothing contradicts it. A leading or bare `Ids` has no pin and stays (UNCONFIRMED),
+ *   as Go's plural rule leaves it (`go-naming.service.ts`). Other plural initialisms (`URLs`,
+ *   `APIs`) have no pin either way and are not respelled (UNCONFIRMED).
+ */
+const idWordPattern = /(?<=.)Id(?=s?(?![a-z]))/g;
+
 /**
  * Names everything the Python writer declares (resource classes, members, types and the modules
  * their files take), so each is spelled once, for the writer, the profile and the layout alike.
@@ -161,7 +183,32 @@ export class PythonNamingService {
    * @returns the PascalCase name, `CardDetail`.
    */
   toTypeName(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toPascalCase(name, casing);
+    return this.respellIdWords(this.modelNamingService.toPascalCase(name, casing), casing);
+  }
+
+  /**
+   * Respells each `Id` or `Ids` word after another word of a type name as `ID` or `IDs`, as Python
+   * writes them (`RouteIDsForAgencyListResponse`, `…NearbyStopID`; {@link idWordPattern}), while
+   * `id` is one of the casing's initialisms.
+   *
+   * @remarks
+   * - The writer respells every type name the SDK model holds with it
+   *   (`PythonNamingOverrideService.applyNamingOverrides`), and every name it cases itself through
+   *   {@link toTypeName}.
+   * - A config that takes `id` out of the initialisms (`custom_casings`) keeps `Id`, so the config
+   *   still decides the casing.
+   * - The module name does not move: `toSnakeCaseByInitialisms` writes `IDs` and `Ids` alike as
+   *   `ids`. So two names that differ only here are refused as a module clash
+   *   (`PythonModelShapeFinder`), never merged.
+   *
+   * @param typeName - a PascalCase type name, such as `RouteIdsForAgencyListResponse`.
+   * @param casing - the SDK model's casing.
+   * @returns the name as Python writes it, such as `RouteIDsForAgencyListResponse`.
+   */
+  respellIdWords(typeName: string, casing: ICasingModel): string {
+    return casing.initialisms.includes(idInitialism)
+      ? typeName.replace(idWordPattern, 'ID')
+      : typeName;
   }
 
   /**
