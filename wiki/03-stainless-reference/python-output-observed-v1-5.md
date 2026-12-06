@@ -40,8 +40,7 @@ search was mechanical:
 - `workspaces.sessions.list` (`resources/workspaces/sessions/sessions.py:131`);
 - the async twins of all five.
 
-A, I, O, L and the cached lithic file show none. openai-python v2.54.0 shows the same shape on a plain `_post`
-(`resources/conversations/items.py:83-94`), but it is Castiron output, a lead only.
+A, I, O, L and the cached lithic file show none.
 
 **The rules H shows.**
 - **Signature.** Every argument is keyword-only, after `*`.
@@ -80,8 +79,7 @@ A, I, O, L and the cached lithic file show none. openai-python v2.54.0 shows the
 - **A call that is not paginated.** No Stainless pin shows one. Stainless writes `self._post(path, body=...,
   options=make_request_options(..., query=...), cast_to=...)`, with `await async_maybe_transform` in the awaited async
   twin. That is H's pairing composed with the single-location forms already cited
-  (`O resources/arrival_and_departure.py:78-97`, `I resources/embeddings.py:101-117,194-196`). The Castiron lead
-  above shows the same composition.
+  (`O resources/arrival_and_departure.py:78-97`, `I resources/embeddings.py:101-117,194-196`).
 - **A required body field beside a required query field.** H's methods have neither, only a required keyword path
   parameter. The body-last split is therefore applied within each group.
 - **Still refused.** Query and body together beside a stream, or beside a body that is not JSON. No pin shows either
