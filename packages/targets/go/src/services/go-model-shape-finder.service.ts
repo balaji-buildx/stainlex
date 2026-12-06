@@ -16,6 +16,8 @@ import { goTarget } from '../constants/go-target.constant.js';
 import {
   goPhase3Owner,
   goShapeOwner,
+  listRequestProperties,
+  listResponseProperties,
   listWrittenMethods,
   listWrittenResources,
   toGoNotYetWrittenShape,
@@ -59,7 +61,9 @@ const paramFormProblem = 'its params form';
  *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeOwner`). Only a
  *   refusal that names the subject alone is re-owned: exactly `property <wire name>`, a refusal of
  *   the model's own type, or exactly `<location> parameter <wire name>`. A refusal that names an
- *   M5 cause (the params form, a query parameter beside a body, a list of enums) stays F23's.
+ *   M5 cause (the params form, a query parameter beside a body) stays F23's. A list of enums is
+ *   written on v1 since 457-E; refused for a value with no Go name, its refusal names the subject
+ *   alone, so it is phase 3's through its items (`listInlineTypes`), beside its `Go/NameNotAllowed`.
  */
 export class GoModelShapeFinder {
   /**
@@ -278,7 +282,8 @@ export class GoModelShapeFinder {
 
   /**
    * What v1 cannot write of a model: anything but a plain object of written types, a string enum,
-   * or a union `V1TypeService` writes.
+   * or a union `V1TypeService` writes; and an object's request-only inline enums beside a response
+   * form (`listParamsOnlyEnumProperties`).
    */
   private listUnwrittenV1ModelParts(
     definition: IModelDefinition,
@@ -292,10 +297,45 @@ export class GoModelShapeFinder {
           : 'not a plain object, a string enum or a union of primitives and models',
       ];
     }
-    return kind === GoModelKind.object
-      ? this.parts.v1TypeService
-          .listUnwrittenProperties(definition, typeContext)
-          .map((wireName) => `property ${wireName}`)
-      : [];
+    if (kind !== GoModelKind.object) {
+      return [];
+    }
+    const unwritten = this.parts.v1TypeService.listUnwrittenProperties(definition, typeContext);
+    return [
+      ...unwritten.map((wireName) => `property ${wireName}`),
+      ...this.listParamsOnlyEnumProperties(definition, typeContext)
+        .filter((wireName) => !unwritten.includes(wireName))
+        .map((wireName) => `property ${wireName}: an inline enum only its params form declares`),
+    ];
+  }
+
+  /**
+   * The request-only (`writeOnly`) properties of a model used on both sides of the wire that declare
+   * an inline enum, the property's own or its list's items (`V1InlineEnumService`, 457-E fix round
+   * 1). Its `<Model>Param` names the enum, but only the response struct declares a model's inline
+   * enums (`V1ResourceFileService.renderObjectModel`), and the response struct leaves the property
+   * out, so the SDK would not compile. No v1 pin shows a request-only property on a model of both
+   * sides (a census of every `<Model>Param` of L@008aeaf, K@4b86a0d and O@f279718 against its
+   * response struct finds none), so the shape is refused, never guessed.
+   */
+  private listParamsOnlyEnumProperties(
+    definition: IModelDefinition,
+    typeContext: IGoTypeContext,
+  ): string[] {
+    if (definition.wireUse !== ModelWireUse.both) {
+      return [];
+    }
+    const responseProperties = listResponseProperties(definition.properties);
+    return listRequestProperties(definition.properties)
+      .filter(
+        (property) =>
+          !responseProperties.includes(property) &&
+          this.parts.v1TypeService.v1InlineEnumService.listEnumNames(
+            [property],
+            definition.name,
+            typeContext,
+          ).length > 0,
+      )
+      .map(({ wireName }) => wireName);
   }
 }

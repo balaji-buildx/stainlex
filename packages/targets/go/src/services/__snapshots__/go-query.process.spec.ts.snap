@@ -94,6 +94,7 @@ type ItemListParams struct {
 	Limit  param.Field[int64]                \`query:"limit" api:"required"\`
 	Active param.Field[bool]                 \`query:"active"\`
 	Ids    param.Field[[]string]             \`query:"ids"\`
+	Kinds  param.Field[[]ItemListParamsKind] \`query:"kinds"\`
 	Since  param.Field[time.Time]            \`query:"since" format:"date-time"\`
 	Status param.Field[ItemListParamsStatus] \`query:"status"\`
 }
@@ -104,6 +105,21 @@ func (r ItemListParams) URLQuery() (v url.Values) {
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
+}
+
+type ItemListParamsKind string
+
+const (
+	ItemListParamsKindSmall ItemListParamsKind = "small"
+	ItemListParamsKindLarge ItemListParamsKind = "large"
+)
+
+func (r ItemListParamsKind) IsKnown() bool {
+	switch r {
+	case ItemListParamsKindSmall, ItemListParamsKindLarge:
+		return true
+	}
+	return false
 }
 
 type ItemListParamsStatus string
