@@ -1,9 +1,9 @@
 ---
 title: Go output observed in public Stainless SDKs (v1, part 21)
 sources:
-  - https://github.com/kernel/hypeman-go/blob/8dd4897f39b16acbdbbfe1d72bfcd15a467719c8/.github/workflows/ci.yml
-  - https://github.com/OneBusAway/go-sdk/blob/f279718bf2808d8b49ca2d25869fc4aa97094c5a/.github/workflows/ci.yml
-  - https://github.com/knocklabs/knock-go/blob/4b86a0d68f0ac65c1b1ccca2cca5b4893ee572ac/.github/workflows/ci.yml
+  - https://github.com/kernel/hypeman-go/tree/8dd4897f39b16acbdbbfe1d72bfcd15a467719c8
+  - https://github.com/OneBusAway/go-sdk/tree/f279718bf2808d8b49ca2d25869fc4aa97094c5a
+  - https://github.com/knocklabs/knock-go/tree/4b86a0d68f0ac65c1b1ccca2cca5b4893ee572ac
 retrieved: 2026-12-06
 ---
 
@@ -11,10 +11,16 @@ retrieved: 2026-12-06
 
 This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
 [20](go-output-observed-v1-20.md). The keys H (hypeman-go), O (OneBusAway go-sdk) and K (knock-go), the citation form and
-the provenance rule of part 1 apply. Everything is paraphrased, and nothing was executed. The pinned reference cache does
-not hold `.github/` (its `reference.json` include patterns leave it out), so the three files were read once at their
-pinned SHAs through the GitHub API on the date above (M5b task 466, fix round 1). It corrects the recon summary of part 1
-("CI"), whose cited line ranges were not the files'.
+the provenance rule of part 1 apply. Everything is paraphrased, and nothing was executed. The three files are read in
+stainlex's pinned reference cache: `test/reference/.cache/{hypeman-go-0.21.0,onebusaway-go-1.16.0,knock-go-1.5.0}-source/.github/workflows/ci.yml`,
+pinned in each fixture's `reference.json` (include rule `^[.]github/workflows/ci[.]yml$`) by `pnpm reference:fetch`
+(M5b task 466, fix round 1). It corrects the recon summary of part 1 ("CI"), whose cited line ranges were not the
+files'.
+
+**Provenance, 2026-12-06.** The first draft of this page read the three files directly through the GitHub API, outside
+the pinned-fetch route. That read is replaced by the pinned fetch of the same date: the three fixtures were re-pinned
+with the new include rule, no existing file's SHA-256 moved, and the cached bytes are identical to the bytes first read,
+so no citation and no output changed.
 
 ## 1. What the three files hold
 
