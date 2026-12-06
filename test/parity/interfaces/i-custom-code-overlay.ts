@@ -1,6 +1,6 @@
 /**
- * What the TypeScript parity run laid over the new SDK from the baseline's custom-code directories
- * (633's carried ruling, P5), written to `custom-code.json` beside the result.
+ * What a parity run laid over the new SDK from the baseline's custom-code directories (633's carried
+ * ruling for TypeScript, task 639's for Go; P5), written to `custom-code.json` beside the result.
  */
 export interface ICustomCodeOverlay {
   /** The baseline directories read, relative to the SDK's root. */

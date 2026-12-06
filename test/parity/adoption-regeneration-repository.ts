@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createStainlexCore, EnvService, type IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
-import { parseDocument } from 'yaml';
+import { isMap, parseDocument } from 'yaml';
 
 import {
   apiUrlVariable,
@@ -142,7 +142,10 @@ export class AdoptionRegenerationRepository {
     let g0Tree = pinnedTree;
     if (baseline === AdoptionBaseline.constructed) {
       g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture.target);
-      writeReleasedVersion(join(g0Tree, fixture.versionManifest), readManifestVersion(pinnedTree));
+      writeReleasedVersion(
+        join(g0Tree, fixture.implicitVersionFile),
+        readManifestVersion(pinnedTree),
+      );
     }
     const repository = new AdoptionRegenerationRepository(root, fixture, api, baseline);
     repository.writeBranches(g0Tree);
@@ -196,6 +199,58 @@ export class AdoptionRegenerationRepository {
     for (const branch of ['generated', 'next']) {
       this.gitWorking(['branch', '--force', branch, `origin/${branch}`]);
     }
+  }
+
+  /**
+   * Makes the release branch the customer's repository already has: `main` at the release commit N0
+   * (tagged with the manifest's version), where the release PR lands. The pinned trees carry no
+   * branches, so this is part of the constructed layout.
+   *
+   * @param branch - the release branch.
+   */
+  createReleaseBranch(branch: string): void {
+    this.gitMirror(['update-ref', `refs/heads/${branch}`, this.before[1]]);
+    this.gitWorking(['fetch', '--quiet', 'origin']);
+  }
+
+  /**
+   * Commits an empty commit as the customer on `next` and pushes it fast-forward, as a merged
+   * change does; the release PR reads only its message.
+   *
+   * @param message - the Conventional Commit message.
+   */
+  commitToNext(message: string): void {
+    this.gitWorking(['checkout', '--quiet', 'next']);
+    this.commitAll(message);
+    this.gitWorking(['push', '--quiet', 'origin', 'next']);
+    this.gitWorking(['checkout', '--quiet', '--detach']);
+  }
+
+  /**
+   * Merges a release PR's head into the release branch with a merge commit, as GitHub's merge
+   * button does, marks its pull request merged on the forge, and deletes its head branch, as
+   * GitHub's auto-delete does.
+   *
+   * @param head - the release PR's head branch.
+   * @param releaseBranch - the branch it merges into.
+   * @returns the merge commit.
+   * @throws Error when the forge holds no open pull request from `head`.
+   */
+  mergeReleasePull(head: string, releaseBranch: string): string {
+    const pull = this.listPulls().find((each) => each.state === 'open' && each.head.ref === head);
+    if (pull === undefined) {
+      throw new Error(`no open pull request from ${head}`);
+    }
+    this.gitWorking(['fetch', '--quiet', 'origin']);
+    this.gitWorking(['checkout', '--quiet', '-B', releaseBranch, `origin/${releaseBranch}`]);
+    this.gitWorking(['merge', '--quiet', '--no-ff', '-m', 'Merge release', `origin/${head}`]);
+    this.gitWorking(['push', '--quiet', 'origin', releaseBranch]);
+    const merge = this.gitWorking(['rev-parse', 'HEAD']);
+    this.gitWorking(['checkout', '--quiet', '--detach']);
+    this.api.mergePull(this.owner, this.repo, pull.number, merge);
+    this.gitMirror(['update-ref', '-d', `refs/heads/${head}`]);
+    this.gitWorking(['fetch', '--quiet', '--prune', 'origin']);
+    return merge;
   }
 
   /**
@@ -542,21 +597,30 @@ export function readPinnedInputs(fixture: IAdoptionRegenerationFixture): IAdopti
 }
 
 /**
- * Marks targets `skip: true` in a config, so a build writes none of them.
+ * Marks targets `skip: true` in a config, so a build writes none of them. Each `skip: true` line is
+ * inserted as the target block's first key, at its keys' indentation; every other byte of the config
+ * is kept as it was.
  *
  * @param configText - the config.
  * @param targets - the targets to skip.
  * @returns the config with each one skipped; the config itself when there are none.
+ * @throws Error when a target is not a block map in the config's `targets`.
  */
 function skipTargets(configText: string, targets: readonly string[]): string {
-  if (targets.length === 0) {
-    return configText;
-  }
   const config = parseDocument(configText);
-  for (const target of targets) {
-    config.setIn(['targets', target, 'skip'], true);
+  const offsets = targets.map((target) => {
+    const block = config.getIn(['targets', target], true);
+    if (!isMap(block) || block.flow === true || block.range === undefined || block.range === null) {
+      throw new Error(`targets.${target} is no block map in the config`);
+    }
+    return block.range[0];
+  });
+  let text = configText;
+  for (const offset of [...offsets].sort((left, right) => right - left)) {
+    const indentation = ' '.repeat(offset - text.lastIndexOf('\n', offset - 1) - 1);
+    text = `${text.slice(0, offset)}skip: true\n${indentation}${text.slice(offset)}`;
   }
-  return config.toString();
+  return text;
 }
 
 /**
@@ -618,16 +682,20 @@ async function buildBaseline(
 
 /**
  * Writes the released version into G0's package manifest (`package.json`, `pyproject.toml`), where
- * T1 writes the manifest's version too. Other files that carry stainlex's first version keep it, as
- * T1's do: their extra-files entries have no version marker (`Release/ExtraFileNotUpdated`, observed
- * on the first adoption run).
+ * T1 writes the manifest's version too: its `version` key's value, `"version": "…"` or
+ * `version = "…"`. Other files that carry stainlex's first version keep it, as T1's do: their
+ * extra-files entries have no version marker (`Release/ExtraFileNotUpdated`, observed on the first
+ * adoption run).
  *
  * @param manifestPath - the package manifest in G0's tree.
  * @param version - the released version.
+ * @throws Error when the manifest's `version` key does not hold stainlex's first version.
  */
 function writeReleasedVersion(manifestPath: string, version: string): void {
-  writeFileSync(
-    manifestPath,
-    readFileSync(manifestPath, 'utf8').replace(`"${firstVersion}"`, `"${version}"`),
-  );
+  const manifest = readFileSync(manifestPath, 'utf8');
+  const versionKey = /("?version"?\s*[=:]\s*)"([^"]*)"/u;
+  if (versionKey.exec(manifest)?.[2] !== firstVersion) {
+    throw new Error(`${manifestPath} has no version key holding ${firstVersion}`);
+  }
+  writeFileSync(manifestPath, manifest.replace(versionKey, `$1"${version}"`));
 }

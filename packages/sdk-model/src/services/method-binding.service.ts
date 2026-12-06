@@ -1,5 +1,3 @@
-import type { IOpenApiSchema } from '@stainlex/openapi';
-
 import {
   fieldRequestEncodings,
   readRequestBodyEncoding,
@@ -10,12 +8,17 @@ import { configAttributeDefaults } from '../constants/method-config-defaults.con
 import { readOperationText } from '../constants/operation-text.constant.js';
 import { toRootNestedName } from '../constants/root-nested-name.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
-import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
+import { isSchemaMaybeString } from '../constants/schema-shape.constant.js';
+import {
+  findEmptyWholeBody,
+  isWholeBodySpread,
+} from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
+import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
@@ -81,7 +84,6 @@ export class MethodBindingService {
       return null;
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { bodyParameterName, composedModels } = methodParameters;
     const envelope = responseEnvelopeService.buildResponseType(source, endpoint, context);
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } = envelope;
     const paramsRoot = this.claimParamsRoot(source, endpoint, methodParameters, context);
@@ -97,10 +99,11 @@ export class MethodBindingService {
       path: endpoint.path,
       parameters,
       paramsTypeName: paramsRoot.name,
-      paramsComposedModels: composedModels,
+      paramsComposedModels: methodParameters.composedModels,
+      bodyModelName: methodParameters.bodyModelName,
       paramsObjectConstraints: methodParameters.objectConstraints,
-      bodyParameterName,
-      isBodySpread: isWholeBodySpread(parameters, bodyParameterName, streaming),
+      bodyParameterName: methodParameters.bodyParameterName,
+      isBodySpread: isWholeBodySpread(parameters, methodParameters.bodyParameterName, streaming),
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
@@ -114,19 +117,35 @@ export class MethodBindingService {
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
       streaming,
+      unconfiguredEventStream: this.buildEventStream(source, endpoint, context),
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
-      deprecation: this.methodParts.schemaExtensionService.readDeprecation(
-        endpoint.operation,
-        endpoint.specPointer,
-        context,
-      ),
+      deprecation: this.readDeprecation(endpoint, context),
       ...readOperationText(endpoint.operation),
       pagination: null,
       requestDefaults: this.buildRequestDefaults(source, context),
       ...configAttributeDefaults,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /** Models a stream the method has no block for (`StreamingModelService.buildUnconfiguredEventStream`). */
+  private buildEventStream(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IMethodStreamingModel | null {
+    const { streamingModelService } = this.methodParts;
+    return streamingModelService.buildUnconfiguredEventStream(source, endpoint, context);
+  }
+
+  /** Reads the operation's deprecation (`SchemaExtensionService.readDeprecation`). */
+  private readDeprecation(
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IDeprecationModel | null {
+    const { operation, specPointer } = endpoint;
+    return this.methodParts.schemaExtensionService.readDeprecation(operation, specPointer, context);
   }
 
   /**
@@ -198,26 +217,8 @@ export class MethodBindingService {
         source.declaration.streaming !== undefined,
       ),
       isRequestBodyRequired: endpoint.requestBody?.isRequired === true,
-      isResponseSchemaMaybeString: this.isSchemaMaybeString(
-        endpoint.successResponse?.schema ?? null,
-      ),
+      isResponseSchemaMaybeString: isSchemaMaybeString(endpoint.successResponse?.schema ?? null),
     };
-  }
-
-  /**
-   * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaMaybeString` says: it
-   * states `type: string`, or is a `$ref` or a composition, which is not followed.
-   *
-   * @param schema - the success response's schema, or `null` when it has none.
-   */
-  private isSchemaMaybeString(schema: IOpenApiSchema | null): boolean {
-    if (schema === null) {
-      return false;
-    }
-    const isUnfollowed = [schema.$ref, schema.allOf, schema.anyOf, schema.oneOf].some(
-      (part) => part !== undefined,
-    );
-    return isUnfollowed || [schema.type ?? []].flat().includes('string');
   }
 
   /**
@@ -304,7 +305,7 @@ export class MethodBindingService {
     const isComponentRoot = methodTypeNamingService.isRequestBodyComponent(endpoint);
     const isNamed =
       this.hasParamsObject(methodParameters) ||
-      this.findEmptyWholeBody(methodParameters.parameters) !== undefined;
+      findEmptyWholeBody(methodParameters.parameters) !== undefined;
     if (!isNamed) {
       this.reportUnusedParamsName(endpoint, context);
       return { name: null, isComponentRoot };
@@ -316,20 +317,6 @@ export class MethodBindingService {
   /** Whether a method has a params object: a params field, or a composed model its body inherits. */
   private hasParamsObject({ parameters, composedModels }: IMethodParameters): boolean {
     return composedModels.length > 0 || parameters.some(isParamsField);
-  }
-
-  /**
-   * Finds the positional parameter holding a body sent whole that is an empty object
-   * (`x-stainless-empty-object`, or closed by `additionalProperties: false`).
-   */
-  private findEmptyWholeBody(parameters: readonly IParameterModel[]): IParameterModel | undefined {
-    return parameters.find(
-      ({ isPositional, location, type }) =>
-        isPositional &&
-        location === ParameterLocation.body &&
-        type.kind === TypeReferenceKind.object &&
-        type.isEmptyObject,
-    );
   }
 
   /**
@@ -350,7 +337,7 @@ export class MethodBindingService {
       source,
       context,
     );
-    const emptyBody = this.findEmptyWholeBody(named);
+    const emptyBody = findEmptyWholeBody(named);
     if (paramsRoot.name === null || this.hasParamsObject(methodParameters)) {
       return named;
     }

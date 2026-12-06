@@ -17,6 +17,8 @@ import { GoSurface } from '../enums/go-surface.enum.js';
  *   anthropic-sdk-go-1.31.0-source/message.go:3271-3272); v1 writes `Json` (`JsonContent` from
  *   `json_content`; knock-go-1.5.0-source/message.go:1045), so the v1 list leaves it out.
  * - `gpu`, `gb`, `cpu`: seen on v2 only (hypeman-go). `pdf`, `mcp`: seen on v2 only (anthropic-sdk-go).
+ * - `mb`: seen on v2 only, `MemoryMB` for `memory_mb` (H:build.go:267@8dd4897) and `FramebufferMB` for
+ *   `framebuffer_mb` (H:resource.go:89@8dd4897); A, L and O name no `mb` word (task 639).
  *   `sms`, `html`: seen on v1 only (knock-go message.go:770-781). Each is upper-cased on both surfaces
  *   here, UNCONFIRMED on the surface that does not show it.
  * The list is UNCONFIRMED in full: it comes from a grep over a few repositories.
@@ -24,13 +26,61 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 export const goInitialismsBySurface: ReadonlyMap<GoSurface, readonly string[]> = new Map([
   [
     GoSurface.v1,
-    ['id', 'url', 'api', 'http', 'ip', 'gpu', 'cpu', 'sms', 'pdf', 'html', 'gb', 'mcp'],
+    ['id', 'url', 'api', 'http', 'ip', 'gpu', 'cpu', 'sms', 'pdf', 'html', 'gb', 'mb', 'mcp'],
   ],
   [
     GoSurface.v2,
-    ['id', 'url', 'api', 'http', 'json', 'ip', 'gpu', 'cpu', 'sms', 'pdf', 'html', 'gb', 'mcp'],
+    [
+      'id',
+      'url',
+      'api',
+      'http',
+      'json',
+      'ip',
+      'gpu',
+      'cpu',
+      'sms',
+      'pdf',
+      'html',
+      'gb',
+      'mb',
+      'mcp',
+    ],
   ],
 ]);
+
+/**
+ * Builds the casing overrides of whole words spelled in a fixed mixed case.
+ *
+ * @param spellings - each lower-case word and its PascalCase spelling.
+ * @returns the overrides, which change only the PascalCase spelling.
+ */
+const toPascalOverrides = (
+  spellings: ReadonlyArray<readonly [string, string]>,
+): ICustomCasingModel[] =>
+  spellings.map(([word, pascal]) => ({
+    word,
+    snake: null,
+    pascal,
+    capital: null,
+    camel: null,
+    singular: null,
+    plural: null,
+  }));
+
+/**
+ * The words any exported name spells in a fixed mixed case, by surface: `cpus` is `CPUs`
+ * (`BuildNewParams.CPUs` for `cpus`, H:build.go:253@8dd4897), while `vcpus` stays one word, `Vcpus`
+ * (H:instance.go:715, 903@8dd4897). Seen on v2 only (hypeman-go; A, L and O name no `cpus` word) and
+ * written on both surfaces, UNCONFIRMED on v1, as `goInitialismsBySurface`'s v2-only words are. A
+ * closed word list, not a plural-initialism rule: the plural `ids` rule (`pluralIdsWordPattern`) still
+ * leaves a bare `ids` as `Ids`, which no pin shows otherwise.
+ */
+export const goCasingOverridesBySurface: ReadonlyMap<GoSurface, readonly ICustomCasingModel[]> =
+  new Map([
+    [GoSurface.v1, toPascalOverrides([['cpus', 'CPUs']])],
+    [GoSurface.v2, toPascalOverrides([['cpus', 'CPUs']])],
+  ]);
 
 /**
  * The words an enum constant's value adds to `goInitialismsBySurface`, by surface.
@@ -63,17 +113,9 @@ export const goEnumValueCasingOverridesBySurface: ReadonlyMap<
   [GoSurface.v1, []],
   [
     GoSurface.v2,
-    [
-      { word: 'pdfs', pascal: 'PDFs' },
-      { word: 'webp', pascal: 'WebP' },
-    ].map(({ word, pascal }) => ({
-      word,
-      snake: null,
-      pascal,
-      capital: null,
-      camel: null,
-      singular: null,
-      plural: null,
-    })),
+    toPascalOverrides([
+      ['pdfs', 'PDFs'],
+      ['webp', 'WebP'],
+    ]),
   ],
 ]);

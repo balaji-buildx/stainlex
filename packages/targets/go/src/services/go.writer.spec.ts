@@ -169,7 +169,11 @@ describe('GoWriter on client-core (M4 task 326)', () => {
         owner: 'phase 3, re-check on new evidence',
       })),
     );
-    expect(warnings.map(({ code, description }) => ({ code, description }))).toEqual(
+    expect(
+      warnings
+        .filter(({ code }) => code === 'Unsupported/BehaviourNotWritten')
+        .map(({ code, description }) => ({ code, description })),
+    ).toEqual(
       [
         'client: option acme_version sent in the header',
         'client: environment regional server variable',

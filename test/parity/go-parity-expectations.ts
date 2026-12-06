@@ -1,6 +1,36 @@
 import { ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
+import { phase3Owner } from './parity-run-support.js';
+
+/** The owner of the Go writer's open rows: the Go target feature and the rounds that fix its rows. */
+const goWriterOwner = 'F23 (M5), parity fix rounds';
+
+/** Why `goWriterOwner` owns them (task 639 controller ruling, 2026-12-05). */
+const goWriterReason =
+  'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
+
+/**
+ * Why `goWriterOwner` owns hypeman's rows, naming its two rows that are no writer shape: check 1's one
+ * row is the laid custom code (`lib/`) failing to resolve the modules its imports need under the new
+ * SDK's `go.mod`, which awaits a controller ruling on carrying the custom code's `go.mod`
+ * requirements; and check 2's `packages.param.EscapeSJSONKey` is a runtime difference.
+ */
+const hypemanReason = `${goWriterReason} Two rows are no writer shape: check 1's "the baseline check" (the laid lib/ cannot resolve its modules under the new go.mod; awaits a controller ruling on carrying the custom code's go.mod requirements) and check 2's packages.param.EscapeSJSONKey (a runtime difference).`;
+
+/**
+ * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
+ * writer row. Every pinned v1 runtime spells the empty interface `interface{}` in the client's request
+ * methods and `option.WithJSONSet` (O client.go:153, option/requestoption.go:171@f279718, `go 1.22`;
+ * L client.go:171, option/requestoption.go:171@008aeaf, `go 1.22`; K client.go:111,
+ * option/requestoption.go:170@4b86a0d, `go 1.21`), and every pinned v2 runtime spells it `any`
+ * (H client.go:113, option/requestoption.go:171@8dd4897, `go 1.24.0`; A client.go:101,
+ * option/requestoption.go:171@80df704, `go 1.23.0`). stainlex's common runtime keeps `any` on both
+ * surfaces, one type (`goSurfaceTemplateSlots`). The split follows the runtime generation, not the
+ * release date: O (2026-08-23) is later than H (2026-07-28).
+ */
+const runtimeSpellingReason =
+  "A measured runtime-generation difference: the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
 
 /**
  * The Go parity proof's verdicts (task 635, 2026-12-04), one per checked Go row of the fixture matrix,
@@ -55,6 +85,36 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
  * header, or the API key's header) is no params field, as in A, so anthropic's 33 `anthropic-version`
  * and 22 `x-api-key` refusals go, and with them the 4 `anthropic-beta` "second header" refusals
  * (150 to 91). No new refusal surfaced; anthropic still refuses, so no check runs on it.
+ *
+ * Fix round 4, Go 4b custom code (task 639, 2026-12-05): the Go route lays the baseline's `lib/` over
+ * the new SDK as the TypeScript route lays its custom code (P5), so hypeman's 10 `lib/cp_test.go`
+ * check-1 rows and its 45 `lib` surface rows go (check 2: 104 to 59). The laid `lib/` imports modules
+ * the new SDK's `go.mod` does not require (go-containerregistry, gorilla/websocket); `-mod=mod` resolves
+ * them at their own minimum versions, not at H's `go.mod` pins and `replace`, and two of those versions
+ * are not in the seeded module cache, so check 1 gains one row, "the baseline check" (20 to 11).
+ *
+ * Fix round 4, Go 4b casing (task 639, 2026-12-05): `mb` is a Go initialism and `cpus` is `CPUs`
+ * (H:build.go:253, 267, resource.go:89@8dd4897), so check 1 loses `CPUs`, `MemoryMB` and
+ * `resource_test.go`'s "too many errors" (11 to 8) and check 2 `BuildNewParams`' four casing rows and
+ * `GPUProfile`'s `FramebufferMB` rename and JSON change (59 to 53).
+ *
+ * Fix round 4, Go 4b whole bodies (task 639, 2026-12-05): a JSON body that is a `$ref` to a model the
+ * config declares is held whole, as H's `InstanceStandbyParams.StandbyInstanceRequest`
+ * (`findWholeBodyModelName`), and its model is written in its params form only. Hypeman's three
+ * such bodies (`StandbyInstanceRequest`, `SetSnapshotScheduleRequest`, `MemoryReclaimRequest`) take
+ * check 1 from 8 to 2 rows (`LogsStreaming` and "the baseline check" are left) and check 2 from 53
+ * to 18.
+ *
+ * Fix round 4, Go 4b unconfigured streams (task 639, 2026-12-05): a `text/event-stream` response
+ * with no `streaming` block streams on v2 (`IMethodModel.unconfiguredEventStream`), as H's
+ * `LogsStreaming` (a `string` event) and `EventsStreaming` do, so check 1 loses `LogsStreaming`
+ * (2 to 1) and check 2 the four `Logs` / `Events` rows (18 to 14). Check 1's one row left is the
+ * custom code's modules ("the baseline check"), so check 3 still does not run.
+ *
+ * Fix round 4b, TypeScript (task 639, 2026-12-05): the shared model keeps the name of a model named like
+ * its own resource's class (F7, H-M7 7), as hypeman-go `resource.go:349` does, so hypeman-go loses its
+ * two `Resources2` rows (check 2, 14 to 12 once merged after Go 4b, 2026-12-06). Re-recorded with the
+ * TypeScript round that moved it.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -62,17 +122,17 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
     checkStatuses: [],
     differenceCounts: [],
-    owner: null,
-    ownerReason: null,
+    owner: goWriterOwner,
+    ownerReason: goWriterReason,
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [20, 104, 0],
-    owner: null,
-    ownerReason: null,
+    differenceCounts: [1, 12, 0],
+    owner: goWriterOwner,
+    ownerReason: hypemanReason,
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
@@ -82,7 +142,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     // `option.WithJSONSet`). Tier C: no check 3.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
     differenceCounts: [0, 7, 0],
-    owner: null,
-    ownerReason: null,
+    owner: phase3Owner,
+    ownerReason: runtimeSpellingReason,
   },
 ];

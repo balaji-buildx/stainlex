@@ -96,5 +96,6 @@ export const pythonParityTarget: IPreviewParityTarget = {
   resultsDirectory: join(repositoryRoot, 'test/parity/results/python'),
   scratchRoot,
   excludedBaselineNames: ['__pycache__'],
+  customCodeDirectories: [],
   createParityRunner: createPythonParityRunner,
 };

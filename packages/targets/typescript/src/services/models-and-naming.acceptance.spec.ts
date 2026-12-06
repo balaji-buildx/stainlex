@@ -324,7 +324,7 @@ describe('models and naming (F7)', () => {
 
     expect(model.models.map(({ name }) => name)).toContain('ACMEClient');
     expect(contentOf(files, 'src/resources/shared.ts')).toContain('export interface ACMEClient {');
-    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME extends BaseACME {');
+    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME {');
   });
 
   it("f7-acceptance-5: the synthetic fixture's exported type names equal the committed list, each name derived from an F7 rule", async () => {

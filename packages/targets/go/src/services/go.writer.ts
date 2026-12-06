@@ -11,8 +11,15 @@ import {
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
+import {
+  streamUnconfiguredEventStream,
+  streamUnconfiguredEventStreams,
+} from '../constants/go-streaming.constant.js';
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
-import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import {
+  listWholeBodyModelNames,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
@@ -72,7 +79,7 @@ export class GoWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.goUnwritableShapeFinder.inspect(model);
+    return this.parts.goUnwritableShapeFinder.inspect(this.toV2Model(model));
   }
 
   /**
@@ -82,7 +89,7 @@ export class GoWriter implements ITargetWriter {
    *   `inspect` reports first.
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const sdk = this.buildSdkContext(model, context.generatorVersion);
+    const sdk = this.buildSdkContext(this.toV2Model(model), context.generatorVersion);
     const { goClientFileService, goRuntimeFilesService, sharedFileService } = this.parts;
     const isV2 = sdk.namingContext.surface === GoSurface.v2;
     const sharedAliases = sharedFileService.listAliasDeclarations(sdk);
@@ -106,7 +113,7 @@ export class GoWriter implements ITargetWriter {
         sdk,
         [
           ...goClientFileService.listOptionalFilePaths(sdk),
-          ...this.parts.goStreamingMethodService.listOptionalFilePaths(model),
+          ...this.parts.goStreamingMethodService.listOptionalFilePaths(sdk.model),
         ],
         new Map([...goClientFileService.buildOptionalSlots(sdk), ...streamSlots]),
       ),
@@ -132,6 +139,36 @@ export class GoWriter implements ITargetWriter {
       ),
       constantFileService.buildFile(constantFileService.listConstants(sdk), sdk),
     ];
+  }
+
+  /**
+   * Reads the SDK model as v2 writes it (task 639); v1 reads it unchanged:
+   * - each `text/event-stream` response with no `streaming` block streams
+   *   (`streamUnconfiguredEventStreams`), as H writes `LogsStreaming`;
+   * - each model v2 holds a method's body whole as (`findWholeBodyModelName`) is request-used, which
+   *   the SDK model does not count, since it flattens the body (`ModelWireUseService`): so its params
+   *   form is written and, when nothing else reaches it, no response struct, as H writes
+   *   `StandbyInstanceRequestParam` and no `StandbyInstanceRequest` (H:instance.go:1281@8dd4897).
+   *
+   * @param model - the SDK model.
+   * @returns the model the writer and the shape finder read.
+   */
+  private toV2Model(model: ISdkModel): ISdkModel {
+    if (this.parts.surfaceSelectionService.resolveNamingContext(model).surface !== GoSurface.v2) {
+      return model;
+    }
+    const resources = streamUnconfiguredEventStreams(model.resources);
+    const client = {
+      ...model.client,
+      methods: model.client.methods.map(streamUnconfiguredEventStream),
+    };
+    const names = listWholeBodyModelNames(client, resources);
+    const tree = { resources, clientMethods: client.methods };
+    const models =
+      names.length === 0
+        ? model.models
+        : this.parts.modelWireUseService.recordWireUse(tree, model.models, names);
+    return { ...model, client, resources, models };
   }
 
   /**

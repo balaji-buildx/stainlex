@@ -148,7 +148,10 @@ function createWriterParts(
       resourceServices,
     ),
     endpointTestFileService,
-    clientNamespaceService: new ClientNamespaceService(sourceFileRendererService),
+    clientNamespaceService: new ClientNamespaceService(
+      sourceFileRendererService,
+      typeScriptNamingService,
+    ),
     paginationFileService: createPaginationFileService(
       typeScriptNamingService,
       sourceFileRendererService,

@@ -121,7 +121,7 @@ func TestFormats(t *testing.T) {
 	if disk.SizeBytes != 9007199254740993 || disk.Ratio != 0.5 || !disk.CreatedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) || disk.Data != "aGk=" {
 		t.Fatalf("disk %#v", disk)
 	}
-	encoded, err := json.Marshal(diskco.DiskNewParams{ReclaimBytes: 5, Data: "aGk=", Cpus: diskco.Int(2)})
+	encoded, err := json.Marshal(diskco.DiskNewParams{ReclaimBytes: 5, Data: "aGk=", CPUs: diskco.Int(2)})
 	if err != nil || string(encoded) != \`{"data":"aGk=","reclaim_bytes":5,"cpus":2}\` {
 		t.Fatalf("params %s %v", encoded, err)
 	}
@@ -382,7 +382,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         /EndedAt +time\.Time +`json:"ended_at" api:"nullable" format:"date-time"`/,
         /Data +string +`json:"data" api:"required" format:"byte"`/,
         /ReclaimBytes +int64 +`json:"reclaim_bytes" api:"required"`/,
-        /Cpus +param\.Opt\[int64\] +`json:"cpus,omitzero"`/,
+        /CPUs +param\.Opt\[int64\] +`json:"cpus,omitzero"`/,
         /Lat +float64 +`query:"lat" api:"required" json:"-"`/,
         /Time +param\.Opt\[int64\] +`query:"time,omitzero" json:"-"`/,
       ]) {

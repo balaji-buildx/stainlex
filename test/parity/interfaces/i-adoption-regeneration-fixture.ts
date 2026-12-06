@@ -25,18 +25,14 @@ export interface IAdoptionRegenerationFixture {
   /** The synthetic overlay's language directory. */
   overlayLanguage: string;
   /**
-   * The config's other targets, marked `skip: true` in the config G0, adopt and every build read:
+   * The config's other targets, marked `skip: true` (one inserted line each, every other byte kept)
+   * in the derived config G0, adopt and every build read; never cited toward F46 acceptance 1:
    * the workspace holds this repository's clone only, and `build --integrate` refuses an enabled
    * target with no output path (F42). The pinned-tree adoption reads the pinned config's own bytes.
    */
   skippedTargets: string[];
   /** The release files the pinned tree holds, which N0 carries as the customer's release state. */
   releaseFiles: string[];
-  /**
-   * The package manifest of G0 whose quoted first version is replaced by the released one, where T1
-   * writes the manifest's version too (`package.json`, `pyproject.toml`).
-   */
-  versionManifest: string;
   /** Paths C0 must hold after the layout is laid: the real custom code and the overlay's files. */
   expectedCustomPaths: string[];
   /**
@@ -65,6 +61,11 @@ export interface IAdoptionRegenerationFixture {
    * its count: the public drift the writers have not closed yet.
    */
   pinnedTreeRefusals: IExpectedRefusingCode[];
+  /**
+   * The file the release type bumps with no `extra-files` entry (task 597-Q), carrying `version`: the
+   * package manifest (`package.json`, `pyproject.toml`), where G0 and T1 carry the manifest's version.
+   */
+  implicitVersionFile: string;
   /** How the layout was built, as the report labels it. */
   layoutNote: string;
 }

@@ -390,7 +390,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expectCompiles(files);
   });
 
-  it('a scheme and an option both named api_key write apiKeyAuth beside the apiKey field, and the SDK compiles', async () => {
+  it('a scheme and an option both named api_key send the header inline beside the apiKey field (one scheme, H-M7 9), and the SDK compiles', async () => {
     const { files } = await buildSdk({
       schemes: ['    api_key:', '      type: apiKey', '      in: header', '      name: X-Api-Key'],
       options: ['    api_key: { type: string, auth: { security_scheme: api_key } }'],
@@ -398,7 +398,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     const client = contentOf(files, 'src/client.ts');
     expect(client).toContain('apiKey: string;');
-    expect(client).toContain('return buildHeaders([await this.apiKeyAuth(opts)]);');
+    expect(client).toContain("return buildHeaders([{ 'X-Api-Key': this.apiKey }]);");
     expect(await sendHeaders(files, { apiKey: 'k' })).toEqual({ 'x-api-key': 'k' });
     expectCompiles(files);
   });

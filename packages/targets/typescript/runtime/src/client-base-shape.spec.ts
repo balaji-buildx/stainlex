@@ -61,6 +61,27 @@ function readParameterNames(methodName: string): string[] {
   return names;
 }
 
+/**
+ * Reads the first statement of a method of the client base template, as written.
+ *
+ * @param methodName - the method.
+ * @returns the statement's text, or `undefined` when the method has no body.
+ */
+function readFirstStatement(methodName: string): string | undefined {
+  const path = fileURLToPath(new URL('./client-base.ts', import.meta.url));
+  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  let statement: string | undefined;
+  const visit = (node: ts.Node): void => {
+    if (ts.isMethodDeclaration(node) && node.name.getText(source) === methodName) {
+      statement = node.body?.statements[0]?.getText(source);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return statement;
+}
+
 describe('BaseStainlexClient, the published hook parameter names', () => {
   it.each([
     ['buildRequest', ['inputOptions', '{ retryCount = 0 }']],
@@ -73,4 +94,10 @@ describe('BaseStainlexClient, the published hook parameter names', () => {
       expect(readParameterNames(methodName)).toEqual(expected);
     },
   );
+});
+
+describe('BaseStainlexClient, the published buildRequest body', () => {
+  it('hypeman-ts-22f83f9d review low 1: buildRequest works on a copy of its input options, as H:677 and AN:932 do', () => {
+    expect(readFirstStatement('buildRequest')).toBe('const options = { ...inputOptions };');
+  });
 });

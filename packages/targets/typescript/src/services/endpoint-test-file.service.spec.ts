@@ -174,6 +174,8 @@ function buildMethod(
     requestMediaTypes: [],
     responseMediaTypes: [],
     paramsComposedModels: [],
+    bodyModelName: null,
+    unconfiguredEventStream: null,
     paramsObjectConstraints: null,
     pagination: null,
     requestDefaults: null,

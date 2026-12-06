@@ -10,14 +10,16 @@ import {
 } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
+  type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
   type IWrittenResource,
-  type ReadmeSectionKind,
+  ReadmeSectionKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
@@ -25,8 +27,11 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
+import type { GoApiMdService } from './go-api-md.service.js';
 import type { GoNamingService } from './go-naming.service.js';
+import type { GoReadmeService } from './go-readme.service.js';
 import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /** A field name a Go composite literal writes unquoted. */
@@ -39,8 +44,8 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
 ]);
 
 /**
- * The Go target's language profile: every answer is the one the Go skeleton writer gives, so a
- * README or `api.md` line never names a member the SDK lacks.
+ * The Go target's language profile: every answer is the one the Go writer gives, so a README or
+ * `api.md` line never names a member the SDK lacks.
  *
  * @remarks
  * What the skeleton refuses (pagination, webhooks, WebSockets, v1 streaming, models outside a written
@@ -53,20 +58,32 @@ export class GoLanguageProfile implements ILanguageProfile {
   readonly clientMethodsFilePath = 'client.go';
 
   /**
-   * The skeleton is given only the artefacts whose text does not depend on the language, the licence
-   * and `.stats.yml`; every other artefact raises its `Unsupported/BehaviourNotWritten` Warning,
-   * owned by F23's M5 lane (ruling ON-25).
+   * The licence and `.stats.yml`, whose text does not depend on the language, and the README and
+   * `api.md`, which this profile writes (task 467); every other artefact raises its
+   * `Unsupported/BehaviourNotWritten` Warning, owned by F23's M5 lane (ruling ON-25).
    */
   readonly artefactSupport: IArtefactSupport = {
-    writtenArtefacts: [ArtefactKind.license, ArtefactKind.stats],
+    writtenArtefacts: [
+      ArtefactKind.license,
+      ArtefactKind.readme,
+      ArtefactKind.apiMd,
+      ArtefactKind.stats,
+    ],
     owner: goShapeOwner,
   };
 
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'go';
 
-  /** {@inheritDoc ILanguageProfile.hasApiMdTitle} */
-  readonly hasApiMdTitle = true;
+  /**
+   * {@inheritDoc ILanguageProfile.hasApiMdTitle}
+   * Go: none, `api.md` starts at its first group (`K api.md:1@4b86a0d`, `H api.md:1@8dd4897`,
+   * `O api.md:1@f279718`, `A api.md:1@80df704`).
+   */
+  readonly hasApiMdTitle = false;
+
+  /** {@inheritDoc ILanguageProfile.apiMdTypesLabel} Go: `renderApiMdTypes` writes `Params Types:` and `Response Types:` itself. */
+  readonly apiMdTypesLabel = null;
 
   /** {@inheritDoc ILanguageProfile.listsModelOnlyGroupsInResourceOrder} Go lists no models-only group. */
   readonly listsModelOnlyGroupsInResourceOrder = false;
@@ -74,24 +91,52 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.nullLiteral} Go has none: the surface picks `param.Null` or a zero value. */
   readonly nullLiteral = 'nil';
 
-  /** None: the README is not written for Go yet (`artefactSupport`), so no section is planned. */
-  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [];
+  /**
+   * The sections of the Go README, in the order of the template H, K and O share
+   * (`K README.md:1-399@4b86a0d`, `H README.md:1-517@8dd4897`): the unions are v2's alone
+   * (`H README.md:128,219@8dd4897`), so `renderReadmeSection` leaves them out on v1. The Contributing
+   * section is not planned: it links a `CONTRIBUTING.md` this target does not write yet.
+   */
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [
+    ReadmeSectionKind.introduction,
+    ReadmeSectionKind.attribution,
+    ReadmeSectionKind.installation,
+    ReadmeSectionKind.requirements,
+    ReadmeSectionKind.usage,
+    ReadmeSectionKind.requestFields,
+    ReadmeSectionKind.requestUnions,
+    ReadmeSectionKind.responseObjects,
+    ReadmeSectionKind.responseUnions,
+    ReadmeSectionKind.requestOptions,
+    ReadmeSectionKind.pagination,
+    ReadmeSectionKind.errors,
+    ReadmeSectionKind.timeouts,
+    ReadmeSectionKind.fileUploads,
+    ReadmeSectionKind.retries,
+    ReadmeSectionKind.rawResponses,
+    ReadmeSectionKind.undocumentedRequests,
+    ReadmeSectionKind.middleware,
+    ReadmeSectionKind.versioning,
+  ];
 
   /**
    * @param goNamingService - names everything as the writer does.
    * @param surfaceSelectionService - selects the surface names are written for, as the writer does.
+   * @param goReadmeService - writes the README's sections.
+   * @param goApiMdService - writes `api.md`'s types and method entries.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly surfaceSelectionService: SurfaceSelectionService,
+    private readonly goReadmeService: GoReadmeService,
+    private readonly goApiMdService: GoApiMdService,
   ) {}
 
   /**
    * Resolves the naming context of a profile call that is given only a casing, not the model: the
-   * casing and the surface a Go target with no surface option selects, v1. The README and `api.md`
-   * names that reach it are not written for Go yet (`artefactSupport`), and `init`, its other caller,
-   * names a new SDK, which has no `enable_v2`. A call with the model resolves its own surface
-   * (`listWrittenResources`).
+   * casing and the surface a Go target with no surface option selects, v1. `init` and the README's
+   * option names reach it, and name a new SDK, which has no `enable_v2`. A call with the model
+   * resolves its own surface (`listWrittenResources`).
    */
   private toNamingContext(casing: ICasingModel): IGoNamingContext {
     return { casing, surface: this.surfaceSelectionService.selectSurface(null) };
@@ -172,23 +217,56 @@ export class GoLanguageProfile implements ILanguageProfile {
     return method.streaming;
   }
 
-  /** {@inheritDoc ILanguageProfile.listWrittenResources} */
+  /**
+   * {@inheritDoc ILanguageProfile.listWrittenResources}
+   *
+   * @remarks
+   * Go: a resource whose written methods are all stream-only, with no model of its own, has nothing
+   * to list in `api.md` (`listWrittenMethods`), so it is left out rather than written as a bare
+   * heading; its sub-resources keep theirs.
+   */
   listWrittenResources(model: ISdkModel): IWrittenResource[] {
     const namingContext = this.surfaceSelectionService.resolveNamingContext(model);
-    return listWrittenResources(model.resources).map((resource) => ({
-      resource,
-      names: resource.resourcePath,
-      className: this.goNamingService.toServiceName(resource.resourcePath, namingContext),
-      propertyPath: resource.resourcePath.map((name) =>
-        this.goNamingService.toExportedName(name, namingContext),
-      ),
-      filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
-    }));
+    return listWrittenResources(model.resources)
+      .filter((resource) => !this.isStreamOnlyWithoutModels(resource, model))
+      .map((resource) => ({
+        resource,
+        names: resource.resourcePath,
+        className: this.goNamingService.toServiceName(resource.resourcePath, namingContext),
+        propertyPath: resource.resourcePath.map((name) =>
+          this.goNamingService.toExportedName(name, namingContext),
+        ),
+        filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
+      }));
   }
 
-  /** {@inheritDoc ILanguageProfile.listWrittenMethods} */
+  /**
+   * Whether a resource has methods, all of them written only as streams, and no model: nothing of it
+   * is listed in `api.md`.
+   *
+   * @param resource - a written resource.
+   * @param model - the SDK model.
+   * @returns whether its `api.md` group would be a bare heading.
+   */
+  private isStreamOnlyWithoutModels(resource: IGoWrittenResource, model: ISdkModel): boolean {
+    const written = listWrittenMethods(resource.methods);
+    return (
+      written.length > 0 &&
+      written.every((method) => isStreamOnly(method)) &&
+      this.listWrittenModels(resource.resourcePath, model).length === 0
+    );
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.listWrittenMethods}
+   *
+   * @remarks
+   * Go: a stream-only method is written as its `<Method>Streaming` twin alone, whose `api.md` entry
+   * no pin shows (H's `Logs` is a method that also reads whole, `H api.md:76@8dd4897`), so it is not
+   * listed (UNCONFIRMED).
+   */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
-    return listWrittenMethods(methods);
+    return listWrittenMethods(methods).filter((method) => !isStreamOnly(method));
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenWebhookMethods} */
@@ -244,13 +322,13 @@ export class GoLanguageProfile implements ILanguageProfile {
    *
    * @remarks
    * Refused: the Go form needs the module's import alias and the surface's option constructors, which
-   * the port does not give, and no README is written for Go yet.
+   * the port does not give, and the Go README writes no call.
    */
   renderClientConstruction(variableName: string, clientClassName: string): string {
     throw this.refuseRendering(`the construction of ${variableName} (${clientClassName})`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: no README is written for Go yet. */
+  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: the Go README writes no call. */
   renderEnvironmentRead(variable: string): string {
     throw this.refuseRendering(`the read of ${variable}`);
   }
@@ -276,7 +354,7 @@ export class GoLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering(`an object of ${fields.length} fields`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: no README is written for Go yet. */
+  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: the Go README writes no call. */
   renderIteration(itemName: string): string {
     throw this.refuseRendering(`the loop over ${itemName}`);
   }
@@ -292,14 +370,58 @@ export class GoLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering(`the async loop over ${itemName}`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderApiMdTypes} Refused: no `api.md` is written for Go yet. */
-  renderApiMdTypes(filePath: string): string[] {
-    throw this.refuseRendering(`the types of ${filePath}`);
+  /**
+   * {@inheritDoc ILanguageProfile.renderReadmeSection}
+   *
+   * @remarks
+   * Go: `GoReadmeService`'s, because the text names the module and holds the surface's own forms.
+   */
+  renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
+    return this.goReadmeService.renderSection(kind, model);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} Refused: no `api.md` is written for Go yet. */
-  renderApiMdMethodLine(method: IMethodModel): string {
-    throw this.refuseRendering(`method ${method.name}`);
+  /**
+   * {@inheritDoc ILanguageProfile.renderApiMdTypes}
+   *
+   * @remarks
+   * Go: the lists are the Go writer's own types, not `typeNames`, which core derives from the
+   * TypeScript form (`GoApiMdService.renderTypes`).
+   */
+  renderApiMdTypes(filePath: string, _typeNames: readonly string[], model: ISdkModel): string[] {
+    const location = this.requireWrittenResource(filePath, model);
+    return this.goApiMdService.renderTypes(
+      location,
+      this.listWrittenModels(location.names, model),
+      model,
+    );
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
+  renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
+    return this.goApiMdService.renderMethodLine(
+      method,
+      this.requireWrittenResource(owner.filePath, model),
+      owner.clientPath,
+      model,
+    );
+  }
+
+  /**
+   * Finds the written resource a file holds, which `api.md` names by file.
+   *
+   * @param filePath - the resource's file, `image.go`.
+   * @param model - the SDK model.
+   * @returns the resource.
+   * @throws UnwritableSdkModelException, as an internal guard, for a file no written resource has.
+   */
+  private requireWrittenResource(filePath: string, model: ISdkModel): IWrittenResource {
+    const location = this.listWrittenResources(model).find(
+      (candidate) => candidate.filePath === filePath,
+    );
+    if (location === undefined) {
+      throw this.refuseRendering(`the entries of ${filePath}`);
+    }
+    return location;
   }
 
   /**

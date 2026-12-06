@@ -37,6 +37,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     isStreamedResponseKind: () => false,
     findResponseBodyTypeName: () => null,
     codeFenceLanguage: 'text',
+    apiMdTypesLabel: 'Types:',
     hasApiMdTitle: true,
     listsModelOnlyGroupsInResourceOrder: false,
     nullLiteral: 'null',

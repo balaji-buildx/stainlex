@@ -18,6 +18,12 @@ const topLevelNamePattern =
 /** The line that opens a `const (` or `var (` block. */
 const blockOpenPattern = /^(?:const|var) \($/;
 
+/**
+ * The SDK package imported under a name of its own: the runtime's `internal/encoding/json`, as
+ * `shimjson` (H:instance.go:17@8dd4897), so it never shadows the standard `encoding/json`.
+ */
+const shimJsonImportSuffix = '/internal/encoding/json';
+
 /** A standard-library import path has no dot in its first element (`net/http`, never `github.com/x`). */
 const standardLibraryPattern = /^[^./]+(?:\/|$)/;
 
@@ -143,7 +149,8 @@ export class GoSourceService {
 
   /**
    * Writes an import declaration: the standard library first, then every other path, each group
-   * sorted by path, as `gofmt` sorts them.
+   * sorted by path, as `gofmt` sorts them; the runtime's `internal/encoding/json` is named
+   * `shimjson`.
    *
    * @param paths - the imported paths, each once.
    * @returns the declaration and one blank line, or `''` when nothing is imported.
@@ -157,7 +164,9 @@ export class GoSourceService {
       sorted.filter((path) => standardLibraryPattern.test(path)),
       sorted.filter((path) => !standardLibraryPattern.test(path)),
     ].filter((group) => group.length > 0);
-    const body = groups.map((group) => group.map((path) => `\t"${path}"`).join('\n')).join('\n\n');
+    const toLine = (path: string): string =>
+      path.endsWith(shimJsonImportSuffix) ? `\tshimjson "${path}"` : `\t"${path}"`;
+    const body = groups.map((group) => group.map(toLine).join('\n')).join('\n\n');
     return `import (\n${body}\n)\n\n`;
   }
 

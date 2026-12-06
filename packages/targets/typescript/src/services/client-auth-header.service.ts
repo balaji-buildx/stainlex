@@ -145,14 +145,22 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     const schemes = client.securitySchemes.filter(({ kind }) => kind !== SecuritySchemeKind.digest);
     const headerSchemes = schemes.filter((scheme) => !this.isQueryScheme(scheme));
     const querySchemes = schemes.filter((scheme) => this.isQueryScheme(scheme));
+    const [inlineScheme] = headerSchemes;
+    const isHeaderInline =
+      schemes.length === 1 &&
+      inlineScheme !== undefined &&
+      !isClientCredentialsScheme(inlineScheme) &&
+      !isSecuritySelectionWritten(client);
     return [
       validateHeadersMember,
-      this.buildAuthHeadersMember(client, headerSchemes, casing),
+      isHeaderInline
+        ? this.buildInlineAuthHeadersMember(client, inlineScheme, casing)
+        : this.buildAuthHeadersMember(client, headerSchemes, casing),
       ...(querySchemes.length === 0
         ? []
         : [this.buildAuthQueryMember(client, querySchemes, casing)]),
       ...headerSchemes
-        .filter((scheme) => !isClientCredentialsScheme(scheme))
+        .filter((scheme) => !isHeaderInline && !isClientCredentialsScheme(scheme))
         .map((scheme) => this.buildSchemeMember(client, scheme, casing)),
       ...this.oAuthClientCredentialsService.renderMembers(client, casing),
       ...(isSecuritySelectionWritten(client)
@@ -203,6 +211,30 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       : helperNames.map((helper) => `await this.${helper}(opts)`);
     const selection = this.renderSelection(client, helperNames.length > 0);
     return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\n${selection}return buildHeaders([${helperCalls.join(', ')}]);\n}`;
+  }
+
+  /**
+   * Writes `authHeaders` for a client with one security scheme, which sends a header: it returns that
+   * header itself, and no per-scheme helper is written (H `src/client.ts:299-301`, I
+   * `src/client.ts:213-215`, B `src/client.ts:359-361@e335bef`; with two or more schemes AN, G, K, C
+   * and F write a helper per scheme, H-M7 9). Under `disable_base64` its doc comment says how an
+   * unencoded basic pair fails, as the merging form's does.
+   *
+   * @param client - the client model, whose options supply the credential.
+   * @param scheme - the one scheme.
+   * @param casing - the SDK model's casing.
+   * @returns the member.
+   */
+  private buildInlineAuthHeadersMember(
+    client: IClientModel,
+    scheme: ISecuritySchemeModel,
+    casing: ICasingModel,
+  ): string {
+    const docComment =
+      scheme.kind === SecuritySchemeKind.basic && scheme.isBase64Disabled
+        ? unencodedBasicDocComment
+        : authHeadersDocComment;
+    return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\nreturn buildHeaders([{ ${this.renderAuthHeader(client, scheme, casing)} }]);\n}`;
   }
 
   /**

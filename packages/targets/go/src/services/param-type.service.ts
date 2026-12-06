@@ -4,7 +4,6 @@ import {
   type IParameterModel,
   ParameterLocation,
   PrimitiveKind,
-  RequestEncoding,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -13,6 +12,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
   describePathFieldScope,
+  isFieldOfScope,
   isWrittenPathFieldScope,
   toMethodScope,
   toParamFormScope,
@@ -252,31 +252,8 @@ export class ParamTypeService {
             this.toParamsFieldType(parameter, scope, context) === 'string';
     }
     return (
-      this.isFieldOfScope(parameter, method, scope) &&
+      isFieldOfScope(parameter, method, scope) &&
       this.toParamsFieldType(parameter, scope, context) !== null
-    );
-  }
-
-  /**
-   * Whether a parameter is a field of the struct: a header field, a JSON or multipart body field,
-   * or a query field of a query struct.
-   */
-  private isFieldOfScope(
-    parameter: IParameterModel,
-    method: IMethodModel,
-    scope: IGoParamsScope,
-  ): boolean {
-    if (parameter.location === ParameterLocation.header) {
-      return true;
-    }
-    if (parameter.location === ParameterLocation.query) {
-      return scope.encoding === GoParamsEncoding.query;
-    }
-    const isWrittenEncoding =
-      method.requestEncoding === RequestEncoding.json ||
-      method.requestEncoding === RequestEncoding.multipart;
-    return (
-      parameter.location === ParameterLocation.body && !parameter.isPositional && isWrittenEncoding
     );
   }
 

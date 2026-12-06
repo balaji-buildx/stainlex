@@ -38,6 +38,7 @@ import type { IGoMethodArguments } from '../interfaces/i-go-method-arguments.js'
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoServiceRendererParts } from '../interfaces/i-go-service-renderer-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /**
@@ -272,11 +273,18 @@ export class GoServiceRenderer {
     ].join('\n');
   }
 
-  /** A method's arguments before its options: the context, the path arguments and the params. */
-  private toMethodArguments(
+  /**
+   * A method's arguments before its options: the context, the path arguments and the params.
+   *
+   * @param resource - the resource that holds the method.
+   * @param method - a written method.
+   * @param context - the SDK model and its naming, which names the arguments.
+   * @returns the arguments, as `api.md` and the method's declaration spell them.
+   */
+  toMethodArguments(
     resource: IGoWrittenResource,
     method: IMethodModel,
-    context: IGoSdkContext,
+    context: IGoTypeContext,
   ): IGoMethodArguments {
     const { namingContext } = context;
     const argumentNames = listPathArguments(method).map(({ name }) =>

@@ -67,12 +67,21 @@ const goParityRunner = createParityRunner(
 
 /**
  * The Go parity proof's target (M7 task 635): results in `test/parity/results/go/`, the pinned tree
- * taken whole as the baseline, and the runner on the offline Go environment.
+ * taken whole as the baseline, its `lib/` laid over the new SDK as custom code, and the runner on
+ * the offline Go environment.
+ *
+ * @remarks
+ * `lib/` is the directory the generator never modifies (K's CONTRIBUTING.md@4b86a0d,
+ * go-output-observed-v1, "Generator-immune directories"); hypeman-go's is hand-written (H:lib/cp.go
+ * @8dd4897), so the parity route lays it over the new SDK as `adopt` keeps custom code (P5; task 639's
+ * ruling, mirroring 633's TypeScript route). K's other such directory, `examples/`, is in no Go
+ * baseline the proof copies (each takes only the paths its `reference.json` pins).
  */
 export const goParityTarget: IPreviewParityTarget = {
   targetKey: 'go',
   resultsDirectory: join(repositoryRoot, 'test/parity/results/go'),
   scratchRoot: join(repositoryRoot, 'test/parity/.tmp/m7-go'),
   excludedBaselineNames: [],
+  customCodeDirectories: ['lib'],
   createParityRunner: (): Promise<ParityRunnerService> => Promise.resolve(goParityRunner),
 };
