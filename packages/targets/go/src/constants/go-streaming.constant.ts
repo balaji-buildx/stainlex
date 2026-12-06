@@ -5,6 +5,8 @@ import {
   StreamFormat,
 } from '@stainlex/sdk-model';
 
+import { isBarePrimitive } from './go-params-scope.constant.js';
+
 /**
  * What a streaming method's Go name adds to its method's: `NewStreaming` beside `New` for a stream a
  * param switches on (A:message.go:81@80df704), and `EventsStreaming` for one that always streams
@@ -91,7 +93,8 @@ export const isStreamOnly = ({ streaming }: IMethodModel): boolean =>
  * (`isStreamSwitch`).
  *
  * @param streamSwitch - the method's `param_discriminator`, or `null` when it always streams.
- * @param eventTypeName - the event's Go type, named in package `sdk`.
+ * @param eventTypeName - the event's Go type: a model, named in package `sdk`, or a predeclared
+ *   type such as `string` (H:instance.go:129@8dd4897), named as it is.
  * @param streamCall - the call of `<Method>Streaming`.
  * @param awaitLines - the awaited method's return, used only when a param switches it.
  * @returns the lines.
@@ -102,9 +105,10 @@ export const toDriverStreamLines = (
   streamCall: string,
   awaitLines: readonly string[],
 ): string[] => {
+  const eventType = isBarePrimitive(eventTypeName) ? eventTypeName : `sdk.${eventTypeName}`;
   const streamLines = [
     '\t\treturn &preparedCall{consumeStream: func(ctx context.Context, opts []option.RequestOption, breakAfter int) callOutcome {',
-    `\t\t\treturn streamResult[sdk.${eventTypeName}](${streamCall}, breakAfter)`,
+    `\t\t\treturn streamResult[${eventType}](${streamCall}, breakAfter)`,
     '\t\t}}, nil',
   ];
   if (streamSwitch === null) {
