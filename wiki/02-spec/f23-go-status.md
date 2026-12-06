@@ -269,3 +269,37 @@ The Go writer now writes, after the runtime:
   states which streaming method they call; a streaming SDK gets the Note `Test/NotWritten` at its first streaming method.
 - **e2e.** `m5-go-generated-tests` runs `go test ./...` of `client-core-static` (the writer refuses `client-core` whole)
   against Prism on both surfaces.
+
+## Update, 2026-12-06: acceptance 2, the structural checklists (M5b task 469)
+
+The gate is `packages/targets/go/src/services/go-surface.acceptance.spec.ts`, describe `F23 acceptance 2`. It is retargeted
+as M5 design §4 says: lithic-go and openai-go pin no spec and config to build from, so v2 is checked against hypeman-go
+(H) and anthropic-go (A), and v1 against OneBusAway (O) and knock (K). Each SDK is built offline from its committed
+config and pinned spec, whose SHA-256 is checked. Every checklist line is cited as `path:line@sha` and first checked
+against the pin.
+- **H (v2) and O (v1) are met.** Each is written whole with no refusal, and every item holds:
+  - **Package layout.** The written `.go` files are exactly the pin's, apart from `lib/` (custom code) and the runtime
+    packages' own unit tests, which are listed one by one (11 for H, 5 for O). `go.mod` line 1 and the package
+    clause match, and the v2 build writes `packages/param` while the v1 build writes `internal/param`.
+  - **`NewClient`.** `DefaultClientOptions`, its `<PREFIX>_API_KEY` lookup and `NewClient` (H `client.go:34,39,57`,
+    O `client.go:54,59,77`).
+  - **`*Error`.** `type Error = apierror.Error`, and `DumpRequest` and `DumpResponse` in
+    `internal/apierror/apierror.go`.
+  - **`option.WithResponseInto`.** `option/requestoption.go:225`.
+  - **Per-call options.** Every root-package file takes `opts ...option.RequestOption` exactly as often as the pin
+    does (14 files for H, 30 for O).
+- **`ListAutoPaging` holds only as absent.** Neither H nor O has a paged method. Neither pin nor stainlex writes an
+  auto-pager or `packages/pagination`, so absence is all that can be checked. No buildable pin shows the item written.
+  A (`model.go:89`) and K (`user.go:81`) show it, but neither builds here. v1's K page forms are covered by
+  task 464-P's Go test.
+- **A is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).** The input is
+  the brief's: `test/parity/anthropic-0.85.0/stainless.yml` on spec `04225437`, with the `go` block task 629 cited from
+  A (in `compile.stainless.yml`, which sets `enable_v2: true`).
+  - At `ffb2ba51` it refuses 39 shapes. D112's 91 are the full compile config's.
+  - Even with `messages` and `beta` left out, `models.list` and `models.retrieve` are refused on their
+    `anthropic-beta` header, so no reduced build writes the item.
+  - A's cited lines are still checked against the pin.
+- **K is not built: it has no pinned spec.** Its config matches its `config_hash`, but no spec revision reproduces its
+  `openapi_spec_hash` (tier D, [reference SDKs v2](../03-stainless-reference/reference-sdks-v2.md) §4). This is an
+  evidence gap, not a later-phase key, so D107 does not apply. Owner: phase 3, re-check on new evidence. K's cited
+  lines are checked against the pin.
