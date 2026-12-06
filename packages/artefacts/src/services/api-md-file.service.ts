@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IResourceModel,
   type ISdkModel,
+  sharedResourceName,
 } from '@stainlex/sdk-model';
 import type { ILanguageProfile, IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
@@ -14,6 +15,9 @@ const apiMdFilePath = 'api.md';
 
 /** The marker that starts the name of a models-only resource, `$shared`. */
 const modelOnlyPrefix = '$';
+
+/** Whether a group is the `$shared` one. */
+const isSharedGroupPath = (path: readonly string[]): boolean => path[0] === sharedResourceName;
 
 /**
  * Writes `api.md`, the SDK's reference of what it exports and which calls it offers (F34).
@@ -27,7 +31,8 @@ const modelOnlyPrefix = '$';
  * 0.85.0, pinned in the parity cache; everything it shows no example of is UNCONFIRMED:
  * - the methods that sit on the client are listed first, under no heading;
  * - a models-only resource such as `$shared` comes before the resources, titled by its name (AN
- *   places `# Shared` first, so this one is confirmed);
+ *   places `# Shared` first, so this one is confirmed); a profile may title it otherwise and list its
+ *   types with no label (`ILanguageProfile.apiMdSharedGroupHeading`, Python's `# Shared Types`);
  * - `document: false` on a resource removes it and all its sub-resources (controller ruling, so no
  *   undocumented endpoint leaks), and removes a method's own response type with the method;
  * - a WebSocket method is not listed;
@@ -161,7 +166,7 @@ export class ApiMdFileService {
       const name = (resourcePath.at(-1) ?? '').replace(modelOnlyPrefix, '');
       return {
         path: resourcePath,
-        heading: this.languageProfile.toTypeName(name, model.casing),
+        heading: this.findModelOnlyHeading(resourcePath, name, model),
         depth: resourcePath.length,
         typeLines: this.languageProfile.renderApiMdTypes(
           filePath,
@@ -173,6 +178,26 @@ export class ApiMdFileService {
         methodLines: [],
       };
     });
+  }
+
+  /**
+   * Titles a models-only group: `$shared` by the profile's own heading where it has one, every
+   * other group by its resource's name.
+   *
+   * @param resourcePath - the group's resource path.
+   * @param name - the resource's name without its `$`.
+   * @param model - the SDK model.
+   * @returns the heading's text.
+   */
+  private findModelOnlyHeading(
+    resourcePath: readonly string[],
+    name: string,
+    model: ISdkModel,
+  ): string {
+    return (
+      (isSharedGroupPath(resourcePath) ? this.languageProfile.apiMdSharedGroupHeading : null) ??
+      this.languageProfile.toTypeName(name, model.casing)
+    );
   }
 
   /**
@@ -287,11 +312,25 @@ export class ApiMdFileService {
   private renderGroup(group: IApiMdGroup): string {
     return [
       `${'#'.repeat(group.depth)} ${group.heading}`,
-      ...(group.typeLines.length === 0
-        ? []
-        : [this.renderList(this.languageProfile.apiMdTypesLabel, group.typeLines)]),
+      ...(group.typeLines.length === 0 ? [] : [this.renderTypeList(group)]),
       ...(group.methodLines.length === 0 ? [] : [this.renderList('Methods:', group.methodLines)]),
     ].join('\n\n');
+  }
+
+  /**
+   * Renders a group's types: with the profile's label, or with none for a `$shared` group the
+   * profile titles itself (`apiMdSharedGroupHeading`).
+   *
+   * @param group - the group.
+   * @returns the list's text.
+   */
+  private renderTypeList(group: IApiMdGroup): string {
+    const hasOwnHeading =
+      isSharedGroupPath(group.path) && this.languageProfile.apiMdSharedGroupHeading !== null;
+    return this.renderList(
+      hasOwnHeading ? null : this.languageProfile.apiMdTypesLabel,
+      group.typeLines,
+    );
   }
 
   /**

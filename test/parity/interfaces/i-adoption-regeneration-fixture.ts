@@ -25,12 +25,12 @@ export interface IAdoptionRegenerationFixture {
   /** The synthetic overlay's language directory. */
   overlayLanguage: string;
   /**
-   * The config's other targets, marked `skip: true` (one inserted line each, every other byte kept)
-   * in the derived config G0, adopt and every build read; never cited toward F46 acceptance 1:
-   * the workspace holds this repository's clone only, and `build --integrate` refuses an enabled
-   * target with no output path (F42). The pinned-tree adoption reads the pinned config's own bytes.
+   * The `--target` selection G0's build and every `build --integrate` take (D110), for a config
+   * whose other targets this workspace does not map: the workspace holds this repository's clone
+   * only, and without a selection `build --integrate` refuses an enabled target with no output path
+   * (F42). Absent, every enabled target is built. The config is always read as its own bytes.
    */
-  skippedTargets: string[];
+  selectedTargets?: string[];
   /** The release files the pinned tree holds, which N0 carries as the customer's release state. */
   releaseFiles: string[];
   /** Paths C0 must hold after the layout is laid: the real custom code and the overlay's files. */

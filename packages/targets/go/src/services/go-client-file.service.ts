@@ -1,6 +1,5 @@
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
 import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
 import {
   goOptionsMemberName,
@@ -35,7 +34,7 @@ const fixedCloneFields: ReadonlyArray<readonly string[]> = [
 const defaultClientOptionsName = 'DefaultClientOptions';
 
 /**
- * Writes the client's files and the client parts of the runtime templates: `go.mod`,
+ * Writes the client's files and the client parts of the runtime templates:
  * `internal/version.go`, `aliases.go`, and the `client.go`, `requestconfig.go` and
  * `requestoption.go` slots, each in the v2 shape of the reference SDK (H, hypeman-go v0.21.0,
  * `8dd4897`), and on v1 in O's (OneBusAway go-sdk v1.16.0, `f279718`), which differs only in
@@ -63,27 +62,6 @@ export class GoClientFileService {
     private readonly goSourceRenderer: GoSourceRenderer,
     private readonly goClientOptionsService: GoClientOptionsService,
   ) {}
-
-  /**
-   * Writes `go.mod`: the module path, the `go` directive, and the runtime's requirements in two
-   * blocks, direct then indirect, as H's is laid out (H:go.mod@8dd4897).
-   *
-   * @param context - the SDK.
-   * @returns the file.
-   */
-  buildGoModFile(context: IGoSdkContext): IOutputFile {
-    const blocks = [false, true].map((isIndirect) =>
-      goModuleRequirements
-        .filter((requirement) => requirement.isIndirect === isIndirect)
-        .map(({ path, version }) => `\t${path} ${version}${isIndirect ? ' // indirect' : ''}`)
-        .join('\n'),
-    );
-    const requires = blocks.map((block) => `require (\n${block}\n)\n`).join('\n');
-    return {
-      path: 'go.mod',
-      content: `module ${context.modulePath}\n\ngo ${context.goVersion}\n\n${requires}`,
-    };
-  }
 
   /**
    * Writes `internal/version.go`, the version the `User-Agent` and the platform headers send

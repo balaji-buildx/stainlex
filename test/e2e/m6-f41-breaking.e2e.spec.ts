@@ -7,7 +7,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../../apps/cli/src/enums/exit-code.enum.js';
 import type { IDiffJsonReport } from '../../packages/core/src/index.js';
-import { addOptionalParameter, renameModel } from '../support/spec-edits.mjs';
+import {
+  addOptionalParameter,
+  renameMethodByExtension,
+  renameModel,
+  unbindRetrieveMethod,
+} from '../support/spec-edits.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -66,6 +71,7 @@ describe('F41 acceptance on TypeScript', () => {
   let renameAgainRun: IDiffRun;
   let optionalParameterRun: IDiffRun;
   let acknowledgedRun: IDiffRun;
+  let methodRenameRun: IDiffRun;
   let counter = 0;
 
   /**
@@ -151,7 +157,11 @@ describe('F41 acceptance on TypeScript', () => {
       { 'stainless.yml': (text) => `${renameModel(text)}${acknowledgeRename}` },
       'acknowledged',
     );
-  }, testTimeoutMs * 4);
+    methodRenameRun = await runDiff(
+      { 'stainless.yml': unbindRetrieveMethod, 'openapi.yml': renameMethodByExtension },
+      'method-rename',
+    );
+  }, testTimeoutMs * 5);
 
   afterAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true });
@@ -183,6 +193,43 @@ describe('F41 acceptance on TypeScript', () => {
     );
     expect(report.baselines.map(({ checkedFiles }) => checkedFiles)).toEqual([
       ['tests/models.test.ts'],
+    ]);
+  });
+
+  it('output-parity-criterion-2: a method renamed through x-stainless-method is caught by the surface diff', () => {
+    const { report } = methodRenameRun;
+
+    expect(methodRenameRun.exitCode).toBe(ExitCode.failed);
+    expect(report.isFailing).toBe(true);
+    expect(report.targets[0]?.changes).toEqual([
+      {
+        kind: 'renamed',
+        path: 'Acme.Accounts#fetch',
+        renamedFrom: 'Acme.Accounts#retrieve',
+        verdict: 'breaking',
+      },
+      {
+        kind: 'renamed',
+        path: 'Acme.accounts.fetch',
+        renamedFrom: 'Acme.accounts.retrieve',
+        verdict: 'breaking',
+      },
+    ]);
+    expect(report.modelDiff.addedMethods).toEqual([
+      { methodKey: 'accounts.fetch', configKeyPath: null },
+    ]);
+    expect(report.modelDiff.removedMethods).toEqual([
+      { methodKey: 'accounts.retrieve', configKeyPath: 'resources.accounts.methods.retrieve' },
+    ]);
+    expect(report.diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'Breaking/SurfaceChanged',
+        "The typescript SDK's Acme.Accounts#retrieve was renamed to Acme.Accounts#fetch, which breaks code written against the baseline.",
+      ],
+      [
+        'Breaking/SurfaceChanged',
+        "The typescript SDK's Acme.accounts.retrieve was renamed to Acme.accounts.fetch, which breaks code written against the baseline.",
+      ],
     ]);
   });
 

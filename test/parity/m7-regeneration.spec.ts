@@ -1,14 +1,11 @@
-import { mkdirSync, rmSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { EnvService } from '@stainlex/core';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { releaseManagedPaths } from '@stainlex/repo';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isScalar, isSeq, parseDocument } from 'yaml';
 
-import { planPyrightSeed } from '../../tools/seed-pyright.mjs';
-import { createCheckerVenv } from '../e2e/python-typecheck-support.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../support/scripted-github-api.mjs';
 import { buildConflictMeasurement, measureFixtureConflicts } from './d15-conflict-measurement.js';
@@ -22,6 +19,7 @@ import {
   readPinnedInputs,
 } from './adoption-regeneration-repository.js';
 import { applySpecPatches, listSpecPatchFiles } from './adoption-spec-patches.js';
+import { stubCheckerVenv, stubSeededPyright } from './adoption-python-toolchain.js';
 import { AdoptionBaseline } from './enums/adoption-baseline.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import type { IAdoptionCliRun } from './interfaces/i-adoption-cli-run.js';
@@ -543,37 +541,6 @@ function isBuilt(fixture: IAdoptionRegenerationFixture, index: number): boolean 
  */
 function isFailing(severity: DiagnosticSeverity): boolean {
   return severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal;
-}
-
-/**
- * Points `STAINLEX_TOOLCHAIN_PYRIGHT` at the seeded pyright (`pnpm seed:pyright`) unless the caller
- * set its own: a Python adoption reads the surface, and each Python build vets merges, with pyright.
- */
-function stubSeededPyright(): void {
-  if (new EnvService().resolveProcessEnvironment().STAINLEX_TOOLCHAIN_PYRIGHT === undefined) {
-    vi.stubEnv('STAINLEX_TOOLCHAIN_PYRIGHT', planPyrightSeed(repositoryRoot).entryPath);
-  }
-}
-
-/**
- * Puts an offline venv of the seeded wheelhouse first on `PATH`, so pyright and pytest resolve the
- * SDK's dependencies through it (pyright reads the `python` on `PATH`), as the vet's
- * `Repo/MergeVetEnvironment` fix asks. Without it pyright on this machine cannot resolve `pytest`,
- * `respx`, `nox` or `httpx_aiohttp`, and the errors that follow from them in a regeneration's new
- * tests are counted as merge-induced (observed on lumaai, 2026-12-06).
- *
- * @param directory - the venv's scratch directory, recreated.
- * @param pythonMinor - the venv's Python minor; `null` puts no venv on `PATH`.
- */
-async function stubCheckerVenv(directory: string, pythonMinor: string | null): Promise<void> {
-  if (pythonMinor === null) {
-    return;
-  }
-  rmSync(directory, { recursive: true, force: true });
-  mkdirSync(directory, { recursive: true });
-  const python = await createCheckerVenv(directory, pythonMinor);
-  const path = new EnvService().resolveProcessEnvironment().PATH ?? '';
-  vi.stubEnv('PATH', `${dirname(python)}${delimiter}${path}`);
 }
 
 /**

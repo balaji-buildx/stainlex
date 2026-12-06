@@ -32,6 +32,15 @@ export interface IBuildRequest {
    */
   scratchOutputRoot?: string;
   /**
+   * `build --target <t>...` (D110): the only enabled targets the build writes, or, with
+   * `isIntegrating`, integrates; absent for every enabled target. A name the config does not list,
+   * lists with `skip: true`, or that stainlex has no writer for, is refused with
+   * `targetSelectionInvalid` before anything is built. The SDK model is still built for every
+   * enabled target, so a selected target's output is what a build of every target writes for it.
+   * Read by `build` only; `lint` and every other command leave it absent.
+   */
+  selectedTargets?: readonly string[];
+  /**
    * Whether `build --integrate` is on: each target is built in a scratch directory and committed
    * onto its clone's `generated` branch, instead of replacing its output path (F37). Read by the
    * write-targets stage only; `lint` and every other command pass `false`.

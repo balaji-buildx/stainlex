@@ -55,6 +55,12 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Plan'
             - type: 'null'
+        seats:
+          description: How many seats the customer has, or null for no limit.
+          oneOf:
+            - type: integer
+              description: A whole number of seats.
+            - type: 'null'
     Address:
       type: object
       description: A postal address.

@@ -1,4 +1,4 @@
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IBuildCommandOptions } from '../interfaces/i-build-command-options.js';
@@ -6,13 +6,15 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
 
 /**
- * Adds `stainlex build` to the program (F42, F37): builds every enabled target, and with
- * `--integrate` commits each onto the `generated` branch of the clone at its output path instead of
- * replacing that path.
+ * Adds `stainlex build` to the program (F42, F37): builds every enabled target, or the ones
+ * `--target` names, and with `--integrate` commits each onto the `generated` branch of the clone at
+ * its output path instead of replacing that path.
  */
 export class BuildCommandRegistrationService {
   /**
-   * Adds `build [--skip-tests] [--integrate [--push] [--resume] [--config-branch <name>]]`.
+   * Adds `build [--target <target>]... [--skip-tests] [--integrate [--push] [--resume]
+   * [--config-branch <name>]]`. `--target` is repeatable, as `--spec` is, and is honoured with or
+   * without `--integrate` (D110); none builds every enabled target.
    *
    * @param program - the program the command joins.
    * @param commandRun - the run whose pipeline the command calls.
@@ -23,6 +25,14 @@ export class BuildCommandRegistrationService {
     program
       .command('build')
       .description('Build every enabled target and run its checks.')
+      .addOption(
+        new Option(
+          '--target <target>',
+          'build only this enabled target, and with --integrate integrate only it; repeatable',
+        )
+          .argParser((target: string, targets: string[]) => [...targets, target])
+          .default([], 'every enabled target'),
+      )
       .option(
         '--skip-tests',
         "skip the SDK's tests after generation (the type-check still runs)",
@@ -52,6 +62,7 @@ export class BuildCommandRegistrationService {
         return runPipeline(command, (request) =>
           stainlexCore.build({
             ...request,
+            selectedTargets: options.target.length === 0 ? undefined : options.target,
             isTestStepSkipped: options.skipTests,
             isIntegrating: options.integrate,
             isPushing: options.push,

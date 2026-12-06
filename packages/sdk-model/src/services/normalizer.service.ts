@@ -2,7 +2,10 @@ import { EditionSwitch, type IResolvedEditions, type IStainlessConfig } from '@s
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
-import { isNullSchema } from '../constants/null-schema.constant.js';
+import {
+  findNullableReference,
+  readNullableVariantDescription,
+} from '../constants/null-schema.constant.js';
 import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
 import {
@@ -45,8 +48,12 @@ const useV2Fix =
  *   shared references"; UNCONFIRMED for a single use, D38).
  * - `genericMetadataWins`: V1 documents a property written `anyOf`/`oneOf` of one `$ref` and
  *   `{type: null}` with the referenced schema's description, as the Anthropic 0.85.0 SDK shows;
- *   V2 keeps the property's own. Otherwise a property's own description wins under both, and a
- *   property with none takes the referenced schema's (also from that SDK).
+ *   V2 keeps the property's own. The same holds for a property written `anyOf`/`oneOf` of one
+ *   inline schema and `{type: null}` where both carry a description: V1 documents it with the
+ *   variant's (the isaacus SDKs show it, `isaacus-typescript src/resources/rerankings.ts:140-143`;
+ *   V2 keeping the property's own is UNCONFIRMED there, as no V2 pin has the form, 432-D).
+ *   Otherwise a property's own description wins under both, and a property with none takes the
+ *   referenced schema's (also from that SDK).
  * - `inconsistentSimplification`: V1 merges the variants of a `$ref`'d union into the enclosing
  *   union, so `A | (B | C)` is written `A | B | C` as a union of three; V2 keeps the reference, one
  *   variant that is itself a union. Which simplifications V1 applies inconsistently is unknown, so
@@ -287,7 +294,8 @@ export class NormalizerService {
    * @param context - the schema context, with the shared types under V2.
    * @param jsonPointer - the property's pointer, which locates a V1 finding.
    * @returns under V1, the referenced schema's description for a nullable reference (`anyOf` or
-   *   `oneOf` of one `$ref` and `{type: null}`), raising `Schema/NormalizerV1Difference` when the
+   *   `oneOf` of one `$ref` and `{type: null}`), or the inline variant's for a nullable inline
+   *   schema beside a description of its own, raising `Schema/NormalizerV1Difference` when the
    *   property's own differs; otherwise the property's own description, else the referenced
    *   schema's, else `null`.
    */
@@ -299,7 +307,7 @@ export class NormalizerService {
     if (typeof node === 'boolean') {
       return null;
     }
-    const reference = node.$ref ?? this.findNullableReference(node);
+    const reference = node.$ref ?? findNullableReference(node);
     return (
       this.findGenericDescription(node, reference, context, jsonPointer) ??
       node.description ??
@@ -318,14 +326,15 @@ export class NormalizerService {
     context: ISchemaContext,
     jsonPointer: string,
   ): string | null {
-    const referenced = this.readReferencedDescription(reference, context);
+    const referenced =
+      this.readReferencedDescription(reference, context) ?? readNullableVariantDescription(schema);
     if (!this.isGenericFirst(schema, context) || referenced === null) {
       return null;
     }
     const ownDescription = schema.description ?? null;
     if (ownDescription !== null && ownDescription !== referenced) {
       this.reportV1Difference(context, jsonPointer, NormalizerDifferenceKind.genericMetadataWins, {
-        subject: `This property is documented with ${String(reference)}'s description, not its own`,
+        subject: `This property is documented with ${reference === null ? 'its variant' : String(reference)}'s description, not its own`,
         fix: useV2Fix,
       });
     }
@@ -345,10 +354,13 @@ export class NormalizerService {
 
   /**
    * Whether V1's `genericMetadataWins` bug applies: V1 is on and the property is a nullable
-   * reference, not a plain `$ref`.
+   * reference or a nullable inline schema whose variant is documented (432-D), not a plain `$ref`.
    */
   private isGenericFirst(schema: IOpenApiSchema, context: ISchemaContext): boolean {
-    return context.sharedTypes === null && this.findNullableReference(schema) !== null;
+    return (
+      context.sharedTypes === null &&
+      (findNullableReference(schema) !== null || readNullableVariantDescription(schema) !== null)
+    );
   }
 
   /**
@@ -406,20 +418,6 @@ export class NormalizerService {
       candidate = `${name}${String(suffix)}`;
     }
     return candidate;
-  }
-
-  /**
-   * The `$ref` of a nullable reference: an `anyOf` or `oneOf` of exactly one `$ref` and one null
-   * entry; `null` for any other schema.
-   */
-  private findNullableReference(schema: IOpenApiSchema): string | null {
-    const entries = schema.anyOf ?? schema.oneOf ?? [];
-    const references = entries.flatMap((entry) =>
-      typeof entry !== 'boolean' && entry.$ref !== undefined ? [entry.$ref] : [],
-    );
-    const nullCount = entries.filter((entry) => isNullSchema(entry)).length;
-    const [reference] = references;
-    return entries.length === 2 && nullCount === 1 && reference !== undefined ? reference : null;
   }
 
   /** Raises `Schema/NormalizerV1Difference` once at a schema, quoting the difference's summary. */

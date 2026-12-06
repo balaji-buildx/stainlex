@@ -26,6 +26,7 @@ import { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
+import { TargetSelectionInvalidException } from './exceptions/target-selection-invalid.exception.js';
 import { createConfigModule, SpecFileNotFoundException } from '@stainlex/config';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
@@ -532,6 +533,117 @@ ${text}`,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
+});
+
+describe('createStainlexCore().build --target (D110)', () => {
+  const core = createStainlexCore({
+    clock: { now: () => new Date(0) },
+    random: { nextFloat: () => 0.5 },
+  });
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-core-target-'));
+  let counter = 0;
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Copies the acme fixture with its `typescript` target block replaced.
+   *
+   * @param targetBlocks - the blocks under `targets`, in place of the fixture's one.
+   * @param isMapped - whether the workspace file keeps mapping typescript to an output path.
+   * @returns a build request for the copy, with nothing selected.
+   */
+  function prepareTargets(targetBlocks: string, isMapped: boolean): IBuildRequest {
+    counter += 1;
+    const directory = join(temporaryRoot, `run-${counter}`);
+    cpSync(fixtureDirectory, directory, { recursive: true });
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      replaceOnce(
+        readFileSync(configPath, 'utf8'),
+        'typescript: { package_name: acme }',
+        targetBlocks,
+      ),
+    );
+    if (!isMapped) {
+      writeFileSync(
+        join(directory, '.stainless/workspace.json'),
+        '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml"}\n',
+      );
+    }
+    return {
+      startDirectory: directory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn: FailOnThreshold.error,
+      isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
+    };
+  }
+
+  /** Two enabled targets, neither mapped: the build stops at the first one it would write. */
+  const twoTargets = 'typescript: { package_name: acme }\n  python: { package_name: acme }';
+
+  it.each([['typescript'], ['python']])(
+    'builds only the selected target: --target %s stops at that target alone',
+    async (target) => {
+      const outcome = await core.build({
+        ...prepareTargets(twoTargets, false),
+        selectedTargets: [target],
+      });
+
+      expect(outcome.error).toBeInstanceOf(MissingOutputPathException);
+      expect(outcome.error).toMatchObject({ target });
+    },
+  );
+
+  it('keeps every enabled target without --target: the first unmapped one stops the build', async () => {
+    const outcome = await core.build(prepareTargets(twoTargets, false));
+
+    expect(outcome.error).toBeInstanceOf(MissingOutputPathException);
+    expect(outcome.error).toMatchObject({ target: 'typescript' });
+  });
+
+  it.each([
+    ['an unknown target', 'kotlin', 'typescript: { package_name: acme }', 'no targets.kotlin'],
+    [
+      'a disabled target',
+      'python',
+      'typescript: { package_name: acme }\n  python: { package_name: acme, skip: true }',
+      'targets.python sets skip: true',
+    ],
+    [
+      'a target with no writer',
+      'ruby',
+      'typescript: { package_name: acme }\n  ruby: { gem_name: acme }',
+      'stainlex has no writer for it yet',
+    ],
+    [
+      'node, which the config names and the loader reads as typescript',
+      'node',
+      'node: { package_name: acme }',
+      'targets.node is built as the typescript target; pass --target typescript',
+    ],
+  ])(
+    'refuses %s as a usage error naming it, and writes nothing',
+    async (_name, target, blocks, reason) => {
+      const request = prepareTargets(blocks, true);
+
+      const outcome = await core.build({ ...request, selectedTargets: ['typescript', target] });
+
+      expect(outcome.error).toBeInstanceOf(TargetSelectionInvalidException);
+      expect(outcome.error).toMatchObject({ code: 'targetSelectionInvalid', exitCode: 2, target });
+      expect(outcome.error?.message).toContain(reason);
+      expect(outcome.writtenTargets).toEqual([]);
+      expect(existsSync(join(request.startDirectory, 'out/typescript'))).toBe(false);
+    },
+  );
 });
 
 describe('createStainlexCore().describeWorkspace', () => {
