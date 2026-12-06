@@ -93,7 +93,8 @@ function reexport(name: string): string {
  *
  * @remarks
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`):
- * - `_version.py` (topic 1): the title and the version, the first version of a new SDK (F38).
+ * - `_version.py` (topic 1): the title and the version, the first version of a new SDK (F38), with the
+ *   release-please marker comment.
  * - `_constants.py` (topic 4): the default timeout with the stock 5 s connect timeout, the retry
  *   count and delays, all from the SDK model, and the stock connection limits.
  * - The `__init__.py` files re-export with `X as X` (topic 1).
@@ -189,10 +190,14 @@ export class PackageFileService {
     ].join('\n');
   }
 
-  /** `_version.py`: the package's title and its version. */
+  /**
+   * `_version.py`: the package's title and its version, the version line carrying release-please's
+   * `x-release-please-version` marker (`I _version.py:3-4@12b6674`), so the release PR's
+   * `extra-files` entry for this file can bump it.
+   */
   private renderVersion(model: ISdkModel): string {
     const packageName = this.pythonLayoutService.requirePackageName(model);
-    return `__title__ = ${JSON.stringify(packageName)}\n__version__ = ${JSON.stringify(initialSdkVersion)}\n`;
+    return `__title__ = ${JSON.stringify(packageName)}\n__version__ = ${JSON.stringify(initialSdkVersion)}  # x-release-please-version\n`;
   }
 
   /**
