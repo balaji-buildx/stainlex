@@ -1,6 +1,8 @@
 import type { BaseStainlexClient } from '../client';
 import { APIUserAbortError } from '../core/error';
+// @stainlex-slot pageImport
 import type { AbstractPage } from '../core/pagination';
+// @stainlex-slot-end
 import { Stream } from '../core/streaming';
 import { requestIDHeader } from './headers';
 import type { FinalRequestOptions } from './request-options';
@@ -26,7 +28,9 @@ export type APIResponseProps = {
  */
 export type WithRequestID<T> =
   T extends object ?
+    // @stainlex-slot pageExclusion
     T extends readonly unknown[] | Response | AbstractPage<unknown> ?
+      // @stainlex-slot-end
       T
     : T & { _request_id?: string | null }
   : T;

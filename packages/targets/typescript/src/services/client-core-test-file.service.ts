@@ -73,7 +73,11 @@ export class ClientCoreTestFileService {
           return {
             path: `${sdkTestDirectory}${path}`,
             content: this.clientBaseTemplateService.fillTemplate(
-              this.runtimeFilesService.renamePlaceholders(template, model.client.className),
+              this.runtimeFilesService.renamePlaceholders(
+                template,
+                model.client.className,
+                model.client.isTreeShakable,
+              ),
               slots,
               fills.filter(({ slot }) => slots.includes(slot)),
             ),
@@ -144,7 +148,8 @@ export class ClientCoreTestFileService {
   }
 
   /**
-   * Lists the `IEnvironmentCase` objects of the environments whose URL needs no server variable.
+   * Lists the `IEnvironmentCase` objects of the environments whose URL needs no server variable. One
+   * environment has no `environment` option to select it (H-M7 10), so its case gives no options.
    *
    * @param client - the client model, whose first environment is its default.
    * @returns each case as an object literal.
@@ -154,7 +159,7 @@ export class ClientCoreTestFileService {
       baseUrl.includes(serverVariableMarker)
         ? []
         : [
-            `{ options: { environment: ${JSON.stringify(name)} }, baseURL: ${JSON.stringify(baseUrl)}, isDefault: ${String(index === 0)} }`,
+            `{ options: ${client.environments.length === 1 ? '{}' : `{ environment: ${JSON.stringify(name)} }`}, baseURL: ${JSON.stringify(baseUrl)}, isDefault: ${String(index === 0)} }`,
           ],
     );
   }

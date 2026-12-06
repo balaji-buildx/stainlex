@@ -23,7 +23,10 @@ import type { RequestInfo } from '../src/internal/builtin-types';
 
 type Options = NonNullable<ConstructorParameters<typeof StainlexClient>[0]>;
 
-/** One base URL an `environment` option selects, where its URL needs no server variable. */
+/**
+ * One base URL an `environment` option selects, where its URL needs no server variable; with one environment,
+ * the base URL a client gets with no options.
+ */
 interface IEnvironmentCase {
   options: Options;
   baseURL: string;
@@ -308,11 +311,14 @@ describe('instantiate client', () => {
         });
       }
 
-      test(`a base URL and environment ${JSON.stringify(options)} together are refused`, () => {
-        expect(() => new StainlexClient({ ...requiredOptions, ...options, baseURL: testBaseURL })).toThrow(
-          StainlexError,
-        );
-      });
+      // A client with one environment has no `environment` option, so nothing can be ambiguous.
+      if (Object.keys(options).length > 0) {
+        test(`a base URL and environment ${JSON.stringify(options)} together are refused`, () => {
+          expect(() => new StainlexClient({ ...requiredOptions, ...options, baseURL: testBaseURL })).toThrow(
+            StainlexError,
+          );
+        });
+      }
     }
   });
 

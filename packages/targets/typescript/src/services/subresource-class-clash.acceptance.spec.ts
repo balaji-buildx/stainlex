@@ -38,6 +38,29 @@ resources:
 targets:
   typescript: { package_name: acme }
 `;
+/**
+ * The acme config with a model `accounts` declared in the resource `accounts`, whose class is
+ * `Accounts`: hypeman's `Resources` beside the resource `resources` (H-M7 7).
+ */
+const ownClassConfig = clashConfig.replace(
+  `  accounts:
+    models: { cards: BankAccount }`,
+  `  accounts:
+    models: { accounts: BankAccount }`,
+);
+/**
+ * The acme config with a model `cards` declared in the sub-resource `accounts.cards`, whose class is
+ * `Cards`: a nested own-class clash, which no pin shows merged (task 639 TS round 4b, review finding 1).
+ */
+const nestedOwnClassConfig = clashConfig
+  .replace('    models: { cards: BankAccount }\n', '')
+  .replace(
+    `      cards:
+        methods:`,
+    `      cards:
+        models: { cards: BankAccount }
+        methods:`,
+  );
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -60,13 +83,14 @@ interface IClashBuild {
 }
 
 /**
- * Builds the clash fixture through the real pipeline and writes its TypeScript SDK.
+ * Builds a clash fixture through the real pipeline and writes its TypeScript SDK.
  *
+ * @param configText - the fixture's config; the sub-resource clash by default.
  * @returns the written files and the findings.
  */
-async function buildFixture(): Promise<IClashBuild> {
+async function buildFixture(configText = clashConfig): Promise<IClashBuild> {
   const configPath = join(temporaryDirectory, 'stainless.yml');
-  writeFileSync(configPath, clashConfig);
+  writeFileSync(configPath, configText);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -131,6 +155,30 @@ describe('a declared model named like a sub-resource class (F7, M5c task 494)', 
     );
     expect(contentOf(files, 'src/resources/accounts/cards.ts')).toMatch(
       /export class Cards extends/,
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('hypeman-ts-22f83f9d Resources2: a model named like its own resource class keeps its name; the class and the interface merge, and the class is not assigned to the client, as H does', async () => {
+    const { files, diagnostics } = await buildFixture(ownClassConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Name/Collision')).toEqual([]);
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
+    expect(accountsFile).toMatch(/^export class Accounts extends APIResource \{$/m);
+    expect(accountsFile).toMatch(/^export interface Accounts \{$/m);
+    const clientFile = contentOf(files, 'src/client.ts');
+    expect(clientFile).not.toContain('Acme.Accounts = API.Accounts;');
+    expect(clientFile).toContain('export import Accounts = API.Accounts;');
+    expect(contentOf(files, 'src/resources/index.ts')).not.toMatch(/\btype Accounts\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('task 639 TS round 4b fix 1: a model named like its own sub-resource class is renamed, so the SDK builds and compiles', async () => {
+    const { files, diagnostics } = await buildFixture(nestedOwnClassConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Name/Collision')).toHaveLength(1);
+    expect(contentOf(files, 'src/resources/accounts/cards.ts')).toMatch(
+      /^export interface Cards2 \{$/m,
     );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });

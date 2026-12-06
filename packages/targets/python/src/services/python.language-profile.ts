@@ -67,6 +67,9 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   readonly codeFenceLanguage = 'python';
 
+  /** {@inheritDoc ILanguageProfile.apiMdTypesLabel} */
+  readonly apiMdTypesLabel = 'Types:';
+
   /** {@inheritDoc ILanguageProfile.hasApiMdTitle} Python: none, `api.md` starts at its first group (`O api.md:1@b90fe1f`). */
   readonly hasApiMdTitle = false;
 

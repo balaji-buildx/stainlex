@@ -12,9 +12,9 @@ const goWriterReason =
 
 /**
  * Why `goWriterOwner` owns hypeman's check-2 rows: none is a writer shape yet, each is an SDK model
- * reading the pins contradict, recorded in go-output-observed-v1-19 section 3 (task 639 round 4c).
+ * reading the pins contradict, recorded in go-output-observed-v1-20 section 3 (task 639 round 4c).
  */
-const hypemanReason = `${goWriterReason} Hypeman's 13 check-2 rows come from the SDK model: the class-clash rename (Resources2, SnapshotSchedule2 and the three signatures naming them), which H and hypeman-ts both contradict and which needs a ruling, as it is shared with TypeScript; and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-19, section 3).`;
+const hypemanReason = `${goWriterReason} Hypeman's 13 check-2 rows come from the SDK model: the class-clash rename (Resources2, SnapshotSchedule2 and the three signatures naming them), which H and hypeman-ts both contradict and which needs a ruling, as it is shared with TypeScript; and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-20, section 3).`;
 
 /**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
@@ -111,8 +111,13 @@ const runtimeSpellingReason =
  * (2 to 1) and check 2 the four `Logs` / `Events` rows (18 to 14). Check 1's one row left is the
  * custom code's modules ("the baseline check"), so check 3 still does not run.
  *
+ * Fix round 4b, TypeScript (task 639, 2026-12-05): the shared model keeps the name of a model named like
+ * its own resource's class (F7, H-M7 7), as hypeman-go `resource.go:349` does, so hypeman-go loses its
+ * two `Resources2` rows (check 2, 14 to 12 once merged after Go 4b, 2026-12-06). Re-recorded with the
+ * TypeScript round that moved it.
+ *
  * Fix round 4, Go 4c (task 639, 2026-12-06): a user's `go.mod` lines survive regeneration (they are
- * merged, not overwritten; go-output-observed-v1-19 section 1), so the Go route carries into the new
+ * merged, not overwritten; go-output-observed-v1-20 section 1), so the Go route carries into the new
  * `go.mod` each baseline `require` and `replace` line it lacks once `lib/` is laid
  * (`carryGoModuleRequirements`). Go then selects H's pinned docker/cli v29.2.0 and otel v1.38.0,
  * already seeded (D106), so nothing is seeded and check 1 passes (1 to 0). Check 3 runs for the

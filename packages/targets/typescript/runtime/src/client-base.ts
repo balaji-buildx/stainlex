@@ -1,6 +1,8 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
+// @stainlex-slot paginationImport
 import { PagePromise, type AbstractPage } from './core/pagination';
+// @stainlex-slot-end
 import type { Fetch, RequestInfo } from './internal/builtin-types';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
@@ -218,10 +220,12 @@ const readServerDelayMs = (responseHeaders: Headers | undefined): number | undef
   return Number.isNaN(retryAt) ? undefined : retryAt - Date.now();
 };
 
+// @stainlex-slot clientClassDoc
 /**
  * The base class of the StainlexClient API client: its options, its credentials and the request loop.
  * The client class extends it with the API's resources.
  */
+// @stainlex-slot-end
 export class BaseStainlexClient {
   // @stainlex-slot statics
   static StainlexClient = this;
@@ -760,6 +764,7 @@ export class BaseStainlexClient {
     throw this.makeStatusError(response.status, errorObject as Object, message, response.headers);
   }
 
+  // @stainlex-slot listMethods
   getAPIList<Item, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
     path: string,
     Page: new (...args: any[]) => PageClass,
@@ -779,6 +784,7 @@ export class BaseStainlexClient {
   ): PagePromise<PageClass, Item> {
     return new PagePromise<PageClass, Item>(this, this.makeRequest(options, null), Page);
   }
+  // @stainlex-slot-end
 
   /**
    * Sends one attempt with `fetch`, bounded by a timer of `ms` milliseconds and by the caller's
@@ -876,7 +882,7 @@ export class BaseStainlexClient {
     inputOptions: FinalRequestOptions,
     { retryCount = 0 }: { retryCount?: number } = {},
   ): Promise<{ req: FinalizedRequestInit; url: string; timeout: number }> {
-    const options = inputOptions;
+    const options = { ...inputOptions };
     const url = this.buildURL(
       options.path,
       // @stainlex-slot authQuery
@@ -893,7 +899,9 @@ export class BaseStainlexClient {
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {
       method: options.method,
-      headers: await this.buildHeaders(options, bodyHeaders, retryCount),
+      // The caller's own options, as the reference SDK passes them, so the idempotency key written
+      // back on the first attempt is the one every retry sends.
+      headers: await this.buildHeaders(inputOptions, bodyHeaders, retryCount),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(body === undefined ? {} : { body }),
       // A stream body is sent while the response may already be arriving, which fetch must be told.
@@ -982,4 +990,6 @@ export class BaseStainlexClient {
     }
     return { bodyHeaders: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   }
+  // @stainlex-slot clientMembers
+  // @stainlex-slot-end
 }

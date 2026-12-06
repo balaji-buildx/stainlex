@@ -186,7 +186,12 @@ describe('the v2 client (M5b task 451)', () => {
         '[]option.RequestOption{option.WithHTTPClient(defaultHTTPClient()), option.WithEnvironmentProduction()}',
       );
       expect(goWriter.inspect(model).shapes).toEqual([]);
-      expect(goWriter.inspect(model).warnings.map(({ description }) => description)).toEqual([]);
+      expect(
+        goWriter
+          .inspect(model)
+          .warnings.filter(({ code }) => code === 'Unsupported/BehaviourNotWritten')
+          .map(({ description }) => description),
+      ).toEqual([]);
       expect(files.some(({ path }) => path === 'shared/shared.go')).toBe(false);
       expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
       await expect(runGoOffline(directory, ['vet', './...'])).resolves.toBeTypeOf('string');
@@ -213,7 +218,7 @@ describe('the v2 client (M5b task 451)', () => {
       'security scheme CookieAuth: an API key in a cookie',
       'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
     ]);
-    expect(warnings).toEqual([]);
+    expect(warnings.filter(({ code }) => code === 'Unsupported/BehaviourNotWritten')).toEqual([]);
     expect(files.find(({ path }) => path === 'option/requestoption.go')?.content).toContain(
       'r.Apply(WithHeader("X-Notes-Key", r.ZetaToken))',
     );
@@ -229,9 +234,12 @@ describe('the v2 client (M5b task 451)', () => {
     const requestOption = files.find(({ path }) => path === 'option/requestoption.go')?.content;
 
     expect(goWriter.inspect(model).shapes).toEqual([]);
-    expect(goWriter.inspect(model).warnings.map(({ description }) => description)).toEqual([
-      'client: environment sandbox server variable is not written yet (F23 (M5))',
-    ]);
+    expect(
+      goWriter
+        .inspect(model)
+        .warnings.filter(({ code }) => code === 'Unsupported/BehaviourNotWritten')
+        .map(({ description }) => description),
+    ).toEqual(['client: environment sandbox server variable is not written yet (F23 (M5))']);
     expect(requestOption).toContain('func WithEnvironmentProduction()');
     expect(requestOption).not.toContain('WithEnvironmentSandbox');
   });

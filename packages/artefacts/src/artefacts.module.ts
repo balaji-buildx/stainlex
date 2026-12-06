@@ -11,6 +11,7 @@ import { LicenseFileService } from './services/license-file.service.js';
 import { MigrationFileService } from './services/migration-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
+import { ProfileReadmeSectionService } from './services/profile-readme-section.service.js';
 import { PythonReadmeAdvancedSectionService } from './services/python-readme-advanced-section.service.js';
 import { PythonReadmeBehaviourSectionService } from './services/python-readme-behaviour-section.service.js';
 import { PythonReadmeIntroSectionService } from './services/python-readme-intro-section.service.js';
@@ -24,8 +25,9 @@ import { ReadmeStreamingUploadSectionService } from './services/readme-streaming
 import { StatsFileService } from './services/stats-file.service.js';
 
 /**
- * Builds the services that write the README's sections: Python's own, which write O's text, for the
- * Python target, and TypeScript's for any other.
+ * Builds the services that write the README's sections: the profile's own for a target whose
+ * profile writes its section text, Python's, which write O's text, for the Python target, and
+ * TypeScript's for any other.
  *
  * @param languageProfile - the writer's language profile.
  * @param readmeSnippetService - builds the code the sections hold.
@@ -42,6 +44,9 @@ function listReadmeSectionSources(
     readmeExampleCallService,
     languageProfile,
   );
+  if (languageProfile.renderReadmeSection !== undefined) {
+    return [new ProfileReadmeSectionService(languageProfile, readmeSectionService)];
+  }
   if (languageProfile.target === pythonReadmeTarget) {
     const pythonReadmeSnippetService = new PythonReadmeSnippetService(
       readmeSnippetService,

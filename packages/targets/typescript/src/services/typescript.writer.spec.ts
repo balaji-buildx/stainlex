@@ -222,8 +222,8 @@ function mapOf(valueType: TypeReference): TypeReference {
 }
 
 /**
- * Every path the writer gives the acme M0 fixture, sorted: src/client.ts, the runtime files with
- * core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, the resource
+ * Every path the writer gives the acme M0 fixture, sorted: src/client.ts, the runtime files without
+ * core/pagination.ts (no pagination) and neither client-base.ts nor client.d.ts, the root re-export modules, the resource
  * files and the tests.
  */
 const acmeOutputPaths: readonly string[] = [
@@ -231,7 +231,6 @@ const acmeOutputPaths: readonly string[] = [
   'src/client.ts',
   'src/core/api-promise.ts',
   'src/core/error.ts',
-  'src/core/pagination.ts',
   'src/core/resource.ts',
   'src/core/streaming.ts',
   'src/core/uploads.ts',
@@ -261,7 +260,6 @@ const acmeOutputPaths: readonly string[] = [
   'src/internal/utils/sleep.ts',
   'src/internal/utils/uuid.ts',
   'src/internal/utils/values.ts',
-  'src/pagination.ts',
   'src/resource.ts',
   'src/resources.ts',
   'src/resources/accounts.ts',
@@ -325,7 +323,7 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
+  it('writes exactly: src/client.ts, the runtime files without core/pagination.ts (no pagination, H-M7 11) and neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
     expect(
       listSourceFiles(model, files)
         .map((file) => file.path)
@@ -342,8 +340,8 @@ describe('TypeScriptWriter', () => {
   it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {
     const client = contentOf(files, 'src/client.ts');
 
-    expect(client).toContain('export class Acme extends BaseAcme {');
-    expect(client).toContain("production: 'https://api.acme.example'");
+    expect(client).toContain('export class Acme {');
+    expect(client).toContain("this.baseURL = baseURL || 'https://api.acme.example';");
     expect(client).toContain("readEnv('ACME_BASE_URL')");
   });
 
@@ -402,7 +400,7 @@ describe('TypeScriptWriter', () => {
   it('roots the error hierarchy at AcmeError and leaves no runtime placeholder behind', () => {
     expect(contentOf(files, 'src/core/error.ts')).toContain('export class AcmeError extends Error');
     expect(contentOf(files, 'src/core/resource.ts')).toContain(
-      "import type { BaseAcme } from '../client';",
+      "import type { Acme } from '../client';",
     );
     expect(contentOf(files, 'src/index.ts')).toContain('AcmeError,');
     expect(contentOf(files, 'src/index.ts')).toContain(
@@ -747,15 +745,14 @@ describe('TypeScriptWriter client base (D71)', () => {
     files = await typeScriptWriter.write(model, context);
   });
 
-  it('src/client.ts declares BaseAcme and Acme extends BaseAcme, in the pinned order', () => {
+  it('hypeman-ts-22f83f9d BaseHypeman: src/client.ts declares Acme alone, holding the request loop and its resources, in the pinned order', () => {
     const client = contentOf(files, 'src/client.ts');
     const landmarks = [
       "import * as Errors from './core/error';",
       "import * as API from './resources/index';",
-      'const environments = {',
       'export interface ClientOptions {',
-      'export class BaseAcme {',
-      'export class Acme extends BaseAcme {',
+      'export class Acme {',
+      'async buildRequest(',
       'accounts: API.Accounts = new API.Accounts(this);',
     ];
 
@@ -785,9 +782,9 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(client).toMatch(/@default 2\n\s*\*\/\n\s*maxRetries\?: number \| undefined;/);
   });
 
-  it('src/index.ts exports BaseAcme beside Acme, as the reference exports BaseAnthropic', () => {
+  it('src/index.ts exports Acme and no BaseAcme without enable_treeshaking (H-M7 13)', () => {
     expect(contentOf(files, 'src/index.ts')).toContain(
-      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+      "export { Acme, type ClientOptions } from './client';",
     );
   });
 
@@ -812,23 +809,20 @@ describe('TypeScriptWriter client base (D71)', () => {
     );
   });
 
-  it('BaseStainlexClient becomes BaseAcme in every copied file', () => {
-    for (const path of [
-      'src/core/api-promise.ts',
-      'src/core/pagination.ts',
-      'src/internal/parse.ts',
-    ]) {
-      expect(contentOf(files, path), path).toContain("import type { BaseAcme } from '../client';");
+  it('BaseStainlexClient becomes Acme in every copied file without enable_treeshaking (H-M7 13)', () => {
+    for (const path of ['src/core/api-promise.ts', 'src/internal/parse.ts']) {
+      expect(contentOf(files, path), path).toContain("import type { Acme } from '../client';");
     }
     for (const file of files) {
       expect(file.content, file.path).not.toContain('Stainlex');
     }
   });
 
-  it('an unpaginated SDK ships core/pagination.ts but does not export PagePromise', () => {
+  it('an unpaginated SDK ships no core/pagination.ts, does not export PagePromise, and leaves the page type out of WithRequestID (H-M7 11)', () => {
     expect(model.paginationSchemes).toEqual([]);
-    expect(contentOf(files, 'src/core/pagination.ts')).toContain('export class PagePromise');
+    expect(files.map(({ path }) => path)).not.toContain('src/core/pagination.ts');
     expect(contentOf(files, 'src/index.ts')).not.toContain('PagePromise');
+    expect(contentOf(files, 'src/internal/parse.ts')).not.toContain('AbstractPage');
   });
 
   it('a client with no OAuth2 client-credentials scheme writes none of the token replay (task 44 review I1)', () => {
@@ -842,15 +836,13 @@ describe('TypeScriptWriter client base (D71)', () => {
   });
 
   it('the members have the pinned modifiers', () => {
-    const members = listClassMembers(contentOf(files, 'src/client.ts'), 'BaseAcme');
+    const members = listClassMembers(contentOf(files, 'src/client.ts'), 'Acme');
 
     expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
       expect.arrayContaining([
         'withOptions',
         'buildURL',
         'request',
-        'getAPIList',
-        'requestAPIList',
         'fetchWithTimeout',
         'buildRequest',
         'get',
@@ -868,7 +860,6 @@ describe('TypeScriptWriter client base (D71)', () => {
     ).toEqual([
       '_options',
       'authHeaders',
-      'bearerAuth',
       'defaultIdempotencyKey',
       'defaultQuery',
       'idempotencyHeader',
@@ -896,7 +887,7 @@ describe('TypeScriptWriter client base (D71)', () => {
       'shouldRetry',
     ]);
     expect(members.filter(({ isAsync }) => isAsync).map(({ name }) => name)).toEqual(
-      expect.arrayContaining(['authHeaders', 'bearerAuth']),
+      expect.arrayContaining(['authHeaders']),
     );
   });
 
@@ -918,7 +909,7 @@ describe('TypeScriptWriter client base (D71)', () => {
 
     const clientBase = clientBaseTemplateService.buildClientBase(model, template);
 
-    expect(clientBase).toContain('export class BaseAcme {');
+    expect(clientBase).toContain('export class Acme {');
     expect(clientBase).toContain('// StainlexClient, as a user wrote it');
     expect(clientBase).not.toContain('BaseStainlexClient');
   });

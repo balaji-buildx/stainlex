@@ -71,7 +71,7 @@ Its tests and its surface then match. The laid `lib/` imports modules that the n
 and the modules they need in turn, at the versions their own `go.mod` files ask for. Two of those transitive versions
 are not in the seeded module cache: docker/cli v29.0.3 (H `replace`s it with v29.2.0, go.mod:59) and otel v1.36.0 (H
 pins v1.38.0). So check 1 reports one row, "the baseline check". How a Go adoption carries the custom code's `go.mod`
-requirements is answered in [part 19](go-output-observed-v1-19.md), section 1.
+requirements is answered in [part 20](go-output-observed-v1-20.md), section 1.
 
 ## 5. The runtime's empty interface
 

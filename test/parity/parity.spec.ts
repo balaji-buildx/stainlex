@@ -45,9 +45,17 @@ const referenceDirectory = fileURLToPath(new URL('./anthropic-0.85.0/', import.m
 /**
  * The SHA-256 of the M3 TS `surface-differences.json`, pinned before task 629 added the Python and
  * Go sections to the full derivation, so those sections provably leave the TS list unchanged.
+ *
+ * Re-pinned 2026-12-05 (task 639 TS round 4b; 1593 to 1614 rows, 29 added, 8 removed, none reclassed): the list
+ * gains AN's `BaseAnthropic` split, 28 rows classed as measured version differences (`client-base-split`,
+ * `client-base-split-heritage`, `client-base-split-references`; re-pinned 2026-12-06 when review fix 1 moved the
+ * `bases` row to its own rule), and
+ * `Anthropic#apiKeyAuth`, a config input (the derived config has one security scheme, so the client sends its
+ * header inline, H-M7 9); it loses `ClientOptions#environment` (one environment writes no option, H-M7 10) and
+ * the seven `BaseAnthropic#…` member rows the split carried.
  */
 const m3SurfaceDifferencesSha256 =
-  '31086b14c33c776cc25ca217d33489076255d53775e419c33aa5d9466cad1f89';
+  'af2d0e0d5f9afec92ab8dfe5a36ca2b797149f38f61cd392ac7275794a66fab4';
 
 /** The targets the full derivation configures, all enabled and all written. */
 const derivedTargets = ['typescript', 'python', 'go'];

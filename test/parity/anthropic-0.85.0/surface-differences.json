@@ -45,6 +45,15 @@
     "differenceClass": "phase2"
   },
   {
+    "symbol": "APIPromise#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic, Promise<APIResponseProps>, ?(BaseAnthropic, APIResponseProps) => PromiseOrValue<WithRequestID<T>>) => APIPromise<T>",
+    "generated": "(Anthropic, Promise<APIResponseProps>, ?(Anthropic, APIResponseProps) => PromiseOrValue<WithRequestID<T>>) => APIPromise<T>",
+    "module": "core/api-promise",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
     "symbol": "APIUserAbortError#type",
     "aspect": "member",
     "reference": "readonly property",
@@ -52,6 +61,15 @@
     "module": "core/error",
     "ruleId": "error-type-field",
     "differenceClass": "phase2"
+  },
+  {
+    "symbol": "Anthropic",
+    "aspect": "bases",
+    "reference": "BaseAnthropic",
+    "generated": "",
+    "module": "client",
+    "ruleId": "client-base-split-heritage",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic#_calculateNonstreamingTimeout",
@@ -67,6 +85,15 @@
     "aspect": "memberNullable",
     "reference": "null",
     "generated": "neither",
+    "module": "client",
+    "ruleId": "auth-headers",
+    "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic#apiKeyAuth",
+    "aspect": "member",
+    "reference": "protected method",
+    "generated": null,
     "module": "client",
     "ruleId": "auth-headers",
     "differenceClass": "configInput"
@@ -115,6 +142,15 @@
     "module": "client",
     "ruleId": "completions-without-heading",
     "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic#static Anthropic",
+    "aspect": "memberType",
+    "reference": "typeof BaseAnthropic",
+    "generated": "typeof Anthropic",
+    "module": "client",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic#static HUMAN_PROMPT",
@@ -232,6 +268,24 @@
     "module": "resources/messages/messages",
     "ruleId": "api-md-name-without-component",
     "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic.Beta#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/beta",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Beta",
+    "generated": "(Anthropic) => Beta",
+    "module": "resources/beta/beta",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic.Beta.BetaBase64PDFBlock",
@@ -2394,6 +2448,24 @@
     "differenceClass": "configInput"
   },
   {
+    "symbol": "Anthropic.Beta.Files#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/files",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Files#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Files",
+    "generated": "(Anthropic) => Files",
+    "module": "resources/beta/files",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
     "symbol": "Anthropic.Beta.Files#delete",
     "aspect": "memberSignatures",
     "reference": "(string, ?FileDeleteParams | null, ?RequestOptions) => APIPromise<DeletedFile>",
@@ -4518,6 +4590,24 @@
     "differenceClass": "configInput"
   },
   {
+    "symbol": "Anthropic.Beta.Messages#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/messages/messages",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Messages#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Messages",
+    "generated": "(Anthropic) => Messages",
+    "module": "resources/beta/messages/messages",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
     "symbol": "Anthropic.Beta.Messages#countTokens",
     "aspect": "memberSignatures",
     "reference": "(Anthropic.Beta.MessageCountTokensParams, ?RequestOptions) => APIPromise<BetaMessageTokensCount>",
@@ -5569,6 +5659,24 @@
     "module": "resources/beta/messages/batches",
     "ruleId": "response-model-name-uses",
     "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic.Beta.Messages.Batches#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/messages/batches",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Messages.Batches#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Batches",
+    "generated": "(Anthropic) => Batches",
+    "module": "resources/beta/messages/batches",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic.Beta.Messages.Batches#delete",
@@ -7180,6 +7288,60 @@
     "module": "lib/tools/ToolError",
     "ruleId": "hand-written-modules",
     "differenceClass": "phase2"
+  },
+  {
+    "symbol": "Anthropic.Beta.Models#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/models",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Models#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Models",
+    "generated": "(Anthropic) => Models",
+    "module": "resources/beta/models",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Skills#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/skills/skills",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Skills#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Skills",
+    "generated": "(Anthropic) => Skills",
+    "module": "resources/beta/skills/skills",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Skills.Versions#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/beta/skills/versions",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Beta.Skills.Versions#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Versions",
+    "generated": "(Anthropic) => Versions",
+    "module": "resources/beta/skills/versions",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic.BetaError",
@@ -10602,6 +10764,24 @@
     "differenceClass": "configInput"
   },
   {
+    "symbol": "Anthropic.Messages#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/messages/messages",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Messages#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Messages",
+    "generated": "(Anthropic) => Messages",
+    "module": "resources/messages/messages",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
     "symbol": "Anthropic.Messages#countTokens",
     "aspect": "memberSignatures",
     "reference": "(Anthropic.MessageCountTokensParams, ?RequestOptions) => APIPromise<MessageTokensCount>",
@@ -11635,6 +11815,24 @@
     "module": "resources/messages/batches",
     "ruleId": "response-model-name-uses",
     "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic.Messages.Batches#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/messages/batches",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Messages.Batches#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Batches",
+    "generated": "(Anthropic) => Batches",
+    "module": "resources/messages/batches",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic.Messages.Batches#delete",
@@ -12996,6 +13194,42 @@
     "differenceClass": "phase2"
   },
   {
+    "symbol": "Anthropic.Models#_client",
+    "aspect": "memberType",
+    "reference": "BaseAnthropic",
+    "generated": "Anthropic",
+    "module": "resources/models",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Models#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic) => Models",
+    "generated": "(Anthropic) => Models",
+    "module": "resources/models",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.Page#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic, Response, PageResponse<Item>, FinalRequestOptions) => Page<Item>",
+    "generated": "(Anthropic, Response, PageResponse<Item>, FinalRequestOptions) => Page<Item>",
+    "module": "core/pagination",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
+    "symbol": "Anthropic.PageCursor#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic, Response, PageCursorResponse<Item>, FinalRequestOptions) => PageCursor<Item>",
+    "generated": "(Anthropic, Response, PageCursorResponse<Item>, FinalRequestOptions) => PageCursor<Item>",
+    "module": "core/pagination",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
+  },
+  {
     "symbol": "Anthropic.PlainTextSourceParam",
     "aspect": "export",
     "reference": null,
@@ -13318,6 +13552,15 @@
     "module": "resources/messages/messages",
     "ruleId": "api-md-name-without-component",
     "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic.TokenPage#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic, Response, TokenPageResponse<Item>, FinalRequestOptions) => TokenPage<Item>",
+    "generated": "(Anthropic, Response, TokenPageResponse<Item>, FinalRequestOptions) => TokenPage<Item>",
+    "module": "core/pagination",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "Anthropic.ToolBash20250124",
@@ -13725,67 +13968,13 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "BaseAnthropic#_calculateNonstreamingTimeout",
-    "aspect": "member",
-    "reference": "method",
+    "symbol": "BaseAnthropic",
+    "aspect": "export",
+    "reference": "class",
     "generated": null,
     "module": "client",
-    "ruleId": "nonstreaming-timeout",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BaseAnthropic#apiKey",
-    "aspect": "memberNullable",
-    "reference": "null",
-    "generated": "neither",
-    "module": "client",
-    "ruleId": "auth-headers",
-    "differenceClass": "configInput"
-  },
-  {
-    "symbol": "BaseAnthropic#authToken",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "client",
-    "ruleId": "auth-headers",
-    "differenceClass": "configInput"
-  },
-  {
-    "symbol": "BaseAnthropic#bearerAuth",
-    "aspect": "member",
-    "reference": "protected method",
-    "generated": null,
-    "module": "client",
-    "ruleId": "auth-headers",
-    "differenceClass": "configInput"
-  },
-  {
-    "symbol": "BaseAnthropic#calculateNonstreamingTimeout",
-    "aspect": "member",
-    "reference": "method",
-    "generated": null,
-    "module": "client",
-    "ruleId": "nonstreaming-timeout",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BaseAnthropic#static AI_PROMPT",
-    "aspect": "member",
-    "reference": "static property",
-    "generated": null,
-    "module": "client",
-    "ruleId": "completions-without-heading",
-    "differenceClass": "configInput"
-  },
-  {
-    "symbol": "BaseAnthropic#static HUMAN_PROMPT",
-    "aspect": "member",
-    "reference": "static property",
-    "generated": null,
-    "module": "client",
-    "ruleId": "completions-without-heading",
-    "differenceClass": "configInput"
+    "ruleId": "client-base-split",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "ClientOptions#apiKey",
@@ -13812,15 +14001,6 @@
     "generated": null,
     "module": "client",
     "ruleId": "auth-headers",
-    "differenceClass": "configInput"
-  },
-  {
-    "symbol": "ClientOptions#environment",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "client",
-    "ruleId": "derived-environments",
     "differenceClass": "configInput"
   },
   {
@@ -13894,6 +14074,15 @@
     "module": "core/error",
     "ruleId": "error-type-field",
     "differenceClass": "phase2"
+  },
+  {
+    "symbol": "PagePromise#constructor",
+    "aspect": "memberSignatures",
+    "reference": "(BaseAnthropic, Promise<APIResponseProps>, new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass) => PagePromise<PageClass, Item>",
+    "generated": "(Anthropic, Promise<APIResponseProps>, new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass) => PagePromise<PageClass, Item>",
+    "module": "core/pagination",
+    "ruleId": "client-base-split-references",
+    "differenceClass": "versionDifference"
   },
   {
     "symbol": "ParseableMessageCreateParams",

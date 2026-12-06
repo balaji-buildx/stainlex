@@ -28,7 +28,7 @@ import { GoTypeService } from './services/go-type.service.js';
 import { GoConformanceDriver } from './services/go.conformance-driver.js';
 import { GoDriverCallService } from './services/go-driver-call.service.js';
 import { GoDriverFileService } from './services/go-driver-file.service.js';
-import { GoLanguageProfile } from './services/go.language-profile.js';
+import { createGoLanguageProfile } from './go-documentation.module.js';
 import { GoWriter } from './services/go.writer.js';
 import { V1ResourceFileService } from './services/v1-resource-file.service.js';
 import { V1StructService } from './services/v1-struct.service.js';
@@ -85,7 +85,7 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
-    goLanguageProfile: new GoLanguageProfile(shared.goNamingService, surfaceSelectionService),
+    goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService),
   });
   return {
     goWriter,
