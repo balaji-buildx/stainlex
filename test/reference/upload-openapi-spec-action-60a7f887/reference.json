@@ -1,0 +1,14 @@
+{
+  "tests": {
+    "repository": "stainless-api/upload-openapi-spec-action",
+    "commit": "60a7f887b8f4e4259edaa829551975a9f8ba217b",
+    "cacheDirectory": "upload-openapi-spec-action-60a7f887-source",
+    "include": ["^build/action[.]yml$"],
+    "files": [
+      {
+        "path": "build/action.yml",
+        "sha256": "31845ec8285ffc31d1ab29066ee2f7a4ca0a79d7b7285c26d5768cc37c36fe54"
+      }
+    ]
+  }
+}

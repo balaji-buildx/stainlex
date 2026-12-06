@@ -242,13 +242,18 @@ exist on npm.
 the guess and are not read again afterwards (config reference example). Stainlex's equivalent is
 [F9](../02-spec/f09-config-bootstrap.md).
 
-**`guess_config` input (read 2026-12-06 from the `build` sub-action's `action.yml`, [A]).** Description: "If true,
-update the existing Stainless config file based on the OpenAPI spec." It "cannot be specified if `config_path` is
-specified". `required: false`, `default: false`. The text was read through a page fetch, not a pinned copy, and the
-upstream README does not mention the input (it points to `action.yml`). The README summary lists it under `build`
-only, so whether the other sub-actions take it is UNCONFIRMED. Upstream's wording says it updates an existing config,
-which differs from [F40](../02-spec/f40-preview-builds-and-ci.md)'s fallback to `stainlex init`; what upstream does
-when no config exists is UNCONFIRMED.
+**`guess_config` input (pinned read, 2026-12-06).** Read from the `build` sub-action's `action.yml`, file `build/action.yml` of
+`stainless-api/upload-openapi-spec-action` at commit `60a7f887b8f4e4259edaa829551975a9f8ba217b` (SHA-256
+`31845ec8285ffc31d1ab29066ee2f7a4ca0a79d7b7285c26d5768cc37c36fe54`), pinned in
+`test/reference/upload-openapi-spec-action-60a7f887/reference.json` and fetched by `pnpm reference:fetch` into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/build/action.yml` (git-ignored). The input is
+`required: false`, `default: false`. Its description says it updates the existing Stainless config file from the
+spec and cannot be combined with `config_path`. The README does not mention the input (it points to `action.yml`),
+and the README summary [A] lists it under `build` only, so whether the other sub-actions take it is UNCONFIRMED.
+Upstream's wording says it updates an existing config, which differs from
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s fallback to `stainlex init`; what upstream does when no config
+exists is UNCONFIRMED. An earlier draft of this paragraph quoted the file from a direct page fetch; on 2026-12-06 that
+read was replaced by the pinned fetch above, and the bytes matched.
 
 ## Organisation management
 
