@@ -70,8 +70,10 @@ last (`I api.md:73-86`); O's two `$shared` models agree (`O api.md:4`). The orde
 UNCONFIRMED. The written `api.md` of I is now byte-identical to I's (`python-api-md-model-only.spec.ts`).
 
 The ordering is gated by a new port member, `ILanguageProfile.listsModelOnlyGroupsInResourceOrder`, true for Python
-only, so the TypeScript and Go `api.md` stay byte-identical. TS I places `# ILGS` the same way
-(`isaacus-typescript api.md:55-57@3c85fd30`), so the TypeScript side is a gap, owned by follow-up 481-U.
+and, since follow-up 481-U (2026-12-06), for TypeScript: TS I places `# ILGS` the same way
+(`isaacus-typescript api.md:55-57@3c85fd30`). Go lists no models-only group, so its `api.md` is unchanged. No other
+pinned TypeScript SDK has a models-only group beside its resources (anthropic, hypeman, believe, finch, grid, chunkify
+and keycard `api.md` each list `Shared` first or none), so no TypeScript parity count moves.
 Python still lists no `$shared` group: O titles it `# Shared Types` with no `Types:` label (`O api.md:1-5`), a shape
 not written yet (follow-up 481-S).
 

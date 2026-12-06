@@ -63,11 +63,11 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   readonly hasApiMdTitle = true;
 
   /**
-   * {@inheritDoc ILanguageProfile.listsModelOnlyGroupsInResourceOrder} Not yet: the TypeScript
-   * `api.md` keeps every models-only group first, though TS I also places `# ILGS` in resource
-   * order (`isaacus-typescript api.md:55-57@3c85fd30`): follow-up 481-U owns that gap.
+   * {@inheritDoc ILanguageProfile.listsModelOnlyGroupsInResourceOrder} TypeScript: I lists `# ILGS`,
+   * `## v1` after `# Enrichments`, as its config orders them (`isaacus-typescript api.md:55-57@3c85fd30`,
+   * follow-up 481-U).
    */
-  readonly listsModelOnlyGroupsInResourceOrder = false;
+  readonly listsModelOnlyGroupsInResourceOrder = true;
 
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'null';
