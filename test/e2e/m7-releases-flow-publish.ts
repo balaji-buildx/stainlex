@@ -1,0 +1,250 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { FailOnThreshold } from '@stainlex/diagnostics';
+
+import { EnvService, ToolchainService } from '../../packages/core/src/index.js';
+import { ToolchainKind } from '../../packages/writer-kit/src/index.js';
+import { resolvePythonEnvironment } from '../../tools/lib/python-environment.mjs';
+import { applySpecPatches } from '../parity/adoption-spec-patches.js';
+import { createPreviewBuildService } from '../parity/preview-build-pipeline.js';
+import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
+import { startFakePypiIndex } from '../support/fake-pypi-index.mts';
+import { addGoModuleFromTag, startFakeGoProxy } from '../support/go-proxy-from-tag.mts';
+import { runTool } from '../support/registry-tool-runner.mts';
+import { repositoryRoot } from './e2e-support.js';
+import type { IPackageJson } from './interfaces/i-package-json.js';
+import type {
+  IM7GoDownload,
+  IM7Publication,
+  IM7ServedPackument,
+} from './interfaces/i-m7-releases-flow.js';
+import { git } from './m6-f38-release-support.js';
+import { runPublishScriptAgainstFake } from './m6-f39-publishing-support.js';
+
+const toolchain = new ToolchainService(new EnvService());
+
+/** The PyPI index `bin/publish-pypi` asks about files already uploaded (`pypiCheckUrl`). */
+const pypiCheckUrl = 'https://pypi.org/simple/';
+
+/** The Python minor of the seeded interpreter the PyPI leg builds with. */
+const seededPythonMinor = '3.9';
+
+/** hypeman-go's pinned inputs: the committed real config and the spec that match the SDK by MD5. */
+const hypemanGoInputs = {
+  configPath: 'test/fixtures/config/real/kernel-hypeman-ebac6953/stainless.yml',
+  specPath: 'test/reference/.cache/hypeman-ebac6953-openapi.yml',
+};
+
+/** Writes a file and returns its path with forward slashes, as bash reads it on every platform. */
+function writeScript(path: string, lines: readonly string[]): string {
+  writeFileSync(path, `${lines.join('\n')}\n`, { mode: 0o755 });
+  return path.replaceAll('\\', '/');
+}
+
+/**
+ * Runs the released tree's own `bin/publish-npm` against the fake npm registry with M6's harness
+ * (`runPublishScriptAgainstFake`: the real npm CLI, `pnpm` and `jq` stubbed as task 579 stubs them),
+ * then reads the packument back over HTTP.
+ *
+ * @param releasedTree - the clone at the release tag.
+ * @returns what the fake served.
+ */
+export async function publishToNpmFake(releasedTree: string): Promise<IM7Publication> {
+  const registry = await startFakeNpmRegistry();
+  try {
+    const packageJson = JSON.parse(
+      readFileSync(join(releasedTree, 'package.json'), 'utf8'),
+    ) as IPackageJson;
+    const script = readFileSync(join(releasedTree, 'bin/publish-npm'), 'utf8');
+    const run = await runPublishScriptAgainstFake(
+      script,
+      packageJson.version,
+      registry,
+      releasedTree,
+    );
+    const response = await fetch(`${registry.origin}/${encodeURIComponent(packageJson.name)}`);
+    const served =
+      response.status === 200
+        ? Object.keys((JSON.parse(await response.text()) as IM7ServedPackument).versions)
+        : [];
+    return {
+      name: packageJson.name,
+      releasedVersion: packageJson.version,
+      exitCode: run.exitCode,
+      output: run.output,
+      served,
+      requestCount: registry.requests.length,
+    };
+  } finally {
+    await registry.stop();
+  }
+}
+
+/**
+ * Runs the released tree's own `bin/publish-pypi` against the fake PyPI index, then reads the
+ * project's PEP 503 page back over HTTP.
+ *
+ * @param releasedTree - the clone at the release tag.
+ * @param root - a scratch directory for the shim.
+ * @returns what the fake served: the file names its project page links.
+ * @remarks
+ * The script's bytes run unchanged. A `uv` shim first on `PATH` forwards to the real uv, swapping
+ * the script's hard-coded check index (`https://pypi.org/simple/`) for the fake's and adding the
+ * fake's upload URL to `uv publish` (which uv refuses in offline mode, so the shim lifts
+ * `UV_OFFLINE` for that one call), as M6's npm harness puts a shim in front of npm. uv runs offline
+ * from the seeded wheelhouse (`UV_OFFLINE`, `UV_NO_INDEX`, `UV_FIND_LINKS`), with `PYPI_TOKEN` set
+ * to a fake and no OIDC token. `UV_PYTHON` names the seeded 3.9 interpreter, because the tree's
+ * `.python-version` pins a patch release (3.9.18) the seeded cache does not hold and no download is
+ * allowed.
+ */
+export async function publishToPypiFake(
+  releasedTree: string,
+  root: string,
+): Promise<IM7Publication> {
+  const index = await startFakePypiIndex();
+  try {
+    const stubs = join(root, 'pypi-stubs');
+    mkdirSync(stubs, { recursive: true });
+    const uv = toolchain.resolve(ToolchainKind.uv).replaceAll('\\', '/');
+    writeScript(join(stubs, 'uv'), [
+      '#!/usr/bin/env bash',
+      'args=()',
+      `for arg in "$@"; do [[ "$arg" == '${pypiCheckUrl}' ]] && arg='${index.indexUrl}'; args+=("$arg"); done`,
+      // uv refuses to publish offline; the upload goes to the fake, the build stayed offline.
+      `[[ "$1" == publish ]] && { args+=(--publish-url '${index.publishUrl}'); unset UV_OFFLINE; }`,
+      `exec '${uv}' "\${args[@]}"`,
+    ]);
+    const launcher = writeScript(join(root, 'publish-pypi-launch'), [
+      'unset ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+      "export PYPI_TOKEN='fake'",
+      `stubs='${stubs.replaceAll('\\', '/')}'`,
+      'if command -v cygpath > /dev/null; then stubs="$(cygpath -u "$stubs")"; fi',
+      'PATH="$stubs:$PATH" exec bash ./bin/publish-pypi',
+    ]);
+    const run = await runTool('bash', [launcher], {
+      cwd: releasedTree,
+      environment: {
+        ...resolvePythonEnvironment(repositoryRoot),
+        UV_OFFLINE: '1',
+        UV_NO_INDEX: '1',
+        UV_FIND_LINKS: join(repositoryRoot, '.cache/wheelhouse'),
+        UV_PYTHON_DOWNLOADS: 'never',
+        // The tree's `.python-version` pins 3.9.18; the seeded interpreter is the same minor.
+        UV_PYTHON: seededPythonMinor,
+      },
+    });
+    const pyproject = readFileSync(join(releasedTree, 'pyproject.toml'), 'utf8');
+    const name = /^name\s*=\s*"(?<value>[^"]+)"/mu.exec(pyproject)?.groups?.value ?? '';
+    const page = await fetch(`${index.indexUrl}${name}/`);
+    return {
+      name,
+      releasedVersion: /^version\s*=\s*"(?<value>[^"]+)"/mu.exec(pyproject)?.groups?.value ?? '',
+      exitCode: run.exitCode,
+      output: run.output,
+      served: [...(await page.text()).matchAll(/>(?<file>[^<]+)<\/a>/gu)].map(
+        (match) => match.groups?.file ?? '',
+      ),
+      requestCount: index.requests.length,
+    };
+  } finally {
+    await index.stop();
+  }
+}
+
+/**
+ * Builds hypeman-go at the spec change through the preview route (`createPreviewBuildService`, the
+ * route the M7 Go parity proof builds with), because `stainlex adopt` and the action's `build` mode
+ * build only shipped writers and the Go writer is still preview (task 472).
+ *
+ * @param root - the scratch directory.
+ * @returns the built SDK's directory.
+ * @throws Error when the build fails or writes no Go SDK.
+ */
+export async function buildHypemanGo(root: string): Promise<string> {
+  const workspace = join(root, 'go-workspace');
+  mkdirSync(workspace, { recursive: true });
+  const inputs = applySpecPatches(
+    {
+      specText: readFileSync(join(repositoryRoot, hypemanGoInputs.specPath), 'utf8'),
+      configText: readFileSync(join(repositoryRoot, hypemanGoInputs.configPath), 'utf8'),
+    },
+    1,
+  );
+  writeFileSync(join(workspace, 'openapi.yml'), inputs.specText);
+  writeFileSync(join(workspace, 'stainless.yml'), inputs.configText);
+  const outputRoot = join(workspace, 'output');
+  const outcome = await createPreviewBuildService('go').build({
+    startDirectory: workspace,
+    configOverride: 'stainless.yml',
+    specOverrides: ['openapi.yml'],
+    isVerbose: false,
+    allowRemoteRefs: false,
+    failOn: FailOnThreshold.error,
+    isTestStepSkipped: true,
+    isIntegrating: false,
+    isPushing: false,
+    isResuming: false,
+    scratchOutputRoot: outputRoot,
+  });
+  if (outcome.isFailing || !outcome.writtenTargets.some(({ target }) => target === 'go')) {
+    const codes = outcome.diagnostics.map(({ code }) => code).join(', ');
+    throw new Error(`the hypeman-go build wrote no Go SDK: ${codes}`);
+  }
+  return join(outputRoot, 'go');
+}
+
+/**
+ * Commits a Go SDK, tags it, puts the tag into a Go proxy directory with M6's harness
+ * (`addGoModuleFromTag`), serves it on loopback (`startFakeGoProxy`) and resolves
+ * `<module>@<tag>` through it with the real `go mod download`, in a fresh module cache.
+ *
+ * @param sdkDirectory - the built SDK.
+ * @param tag - the tag.
+ * @param root - the scratch directory.
+ * @returns what the proxy served: the version `go mod download` resolved.
+ */
+export async function publishToGoProxyFake(
+  sdkDirectory: string,
+  tag: string,
+  root: string,
+): Promise<IM7Publication> {
+  git(sdkDirectory, ['init', '--quiet', '--initial-branch=main']);
+  git(sdkDirectory, ['add', '--all']);
+  git(sdkDirectory, ['commit', '--quiet', '-m', `release: ${tag.slice(1)}`]);
+  git(sdkDirectory, ['tag', tag]);
+  const goMod = readFileSync(join(sdkDirectory, 'go.mod'), 'utf8');
+  const modulePath = /^module\s+(?<value>\S+)/mu.exec(goMod)?.groups?.value ?? '';
+  const proxyRoot = join(root, 'go-proxy');
+  await addGoModuleFromTag(proxyRoot, { repositoryDirectory: sdkDirectory, modulePath, tag });
+  const proxy = await startFakeGoProxy(proxyRoot);
+  try {
+    const download = await runTool(
+      toolchain.resolve(ToolchainKind.go),
+      ['mod', 'download', '-json', `${modulePath}@${tag}`],
+      {
+        cwd: root,
+        environment: {
+          GOPROXY: proxy.proxyUrl,
+          GOSUMDB: 'off',
+          GONOSUMDB: '*',
+          GOFLAGS: '-mod=mod',
+          GOWORK: 'off',
+          GOMODCACHE: join(root, 'go-mod-cache'),
+          GOTOOLCHAIN: 'local',
+        },
+      },
+    );
+    const resolved = JSON.parse(download.stdout) as IM7GoDownload;
+    return {
+      name: modulePath,
+      releasedVersion: tag,
+      exitCode: download.exitCode,
+      output: download.output,
+      served: [`${resolved.Path}@${resolved.Version}`],
+      requestCount: proxy.requests.length,
+    };
+  } finally {
+    await proxy.stop();
+  }
+}
