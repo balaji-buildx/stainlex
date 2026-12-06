@@ -27,3 +27,33 @@ export function addOptionalParameter(text: string): string {
     '                nickname:\n                  type: string\n                note:\n                  type: string\n      responses:',
   );
 }
+
+/**
+ * The head's `stainless.yml` edit that unbinds the `accounts.retrieve` method from its config
+ * endpoint, so the `x-stainless-method` extension of `renameMethodByExtension` is the only binding
+ * left for `get /accounts/{account_id}`.
+ *
+ * @param text - the config's text.
+ * @returns the edited text.
+ * @throws Error when the edit does not apply exactly once.
+ */
+export function unbindRetrieveMethod(text: string): string {
+  return replaceOnce(text, '      retrieve: get /accounts/{account_id}\n', '');
+}
+
+/**
+ * The head's `openapi.yml` edit that binds the `getAccount` operation to `accounts.fetch` through
+ * `x-stainless-method`, which renames the baseline's `accounts.retrieve` method (pair it with
+ * `unbindRetrieveMethod`).
+ *
+ * @param text - the spec's text.
+ * @returns the edited text.
+ * @throws Error when the edit does not apply exactly once.
+ */
+export function renameMethodByExtension(text: string): string {
+  return replaceOnce(
+    text,
+    '      operationId: getAccount\n',
+    '      operationId: getAccount\n      x-stainless-method: accounts.fetch\n',
+  );
+}

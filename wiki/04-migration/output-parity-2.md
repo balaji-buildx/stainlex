@@ -35,13 +35,24 @@ So F22 acceptance 3 closes on lumaai-python under D109. F23 acceptance 3 is not 
 in-progress (Go round 4d, task 639) and its wire equality is re-owned to phase 3 under D108. F21 acceptance 4's wire part is re-owned the
 same way. The tier A rule's one exception, D109, is recorded in the section 7 note on the main page.
 
-**Criterion 2, a deliberate rename is caught: partly evidenced.** `f41-acceptance-1`
-(`test/e2e/m6-f41-breaking.e2e.spec.ts:160`) shows a renamed *model* caught by the surface diff and by the baseline
-compile check. It does not rename a *method* through `x-stainless-method`, so the section's literal wording is not
-proven. The gap stays open for the M7 close.
+**Criterion 2, a deliberate rename is caught: evidenced for a model and for a method, with one wording gap.**
+`f41-acceptance-1` (`test/e2e/m6-f41-breaking.e2e.spec.ts:160`) shows a renamed *model* caught by the surface diff and
+by the baseline compile check. `output-parity-criterion-2` in the same file renames a *method* through
+`x-stainless-method`: the acme fixture's `accounts.retrieve` is unbound from the config and `getAccount` is bound to
+`accounts.fetch` by the extension. `stainlex diff --breaking` fails, reports the two `renamed` / `breaking` changes
+(`Acme.Accounts#retrieve` to `#fetch`, `Acme.accounts.retrieve` to `.fetch`) and `modelDiff` lists the added
+`accounts.fetch` and removed `accounts.retrieve`. The gap: that is F41's `Breaking/SurfaceChanged`
+([F41](../02-spec/f41-breaking-change-detection.md)), two diagnostics, neither naming `x-stainless-method`; the section's
+literal "exactly one `Parity/PublicSurfaceChanged`, naming the extension" is not what the diff prints, and no
+spec asserts it. Only the wording gap stays open for the M7 close.
 
-**Criterion 3, a header change is caught: not measured here.** No spec removes `X-Stainless-Lang`, so it is not
-claimed. It stays open for the M7 close.
+**Criterion 3, a header change is caught: measured.** Check 3 is the wire recording ([§5](output-parity.md)), and
+`WireComparisonService` compares the baseline's and the new SDK's requests header by header; `X-Stainless-Lang` is
+not among §5's normalisations. `test/e2e/m7-wire-header.e2e.spec.ts` shows that removing `X-Stainless-Lang` from the new
+SDK is exactly one wire difference, for TypeScript (the token `js`, read from the shipped runtime's
+`getPlatformHeaders`), Python (`python`) and Go (`go`), and that an added header and a changed value are one
+difference each. The recordings are scripted, so the test shows the comparison catches it; it does not rebuild a
+writer without the header. Python's and Go's tokens come from the cited baselines (see the spec's header comment).
 
 **Where each count came from.** `m7-parity.spec.ts` runs the fixture matrix, and the three
 `*-parity-expectations.ts` files pin each verdict, so a count that moves fails the spec until the file is updated.
