@@ -1,15 +1,14 @@
 import type { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoPinnedReference } from './i-go-pinned-reference.js';
 import type { IGoSurfaceChecklistItem } from './i-go-surface-checklist-item.js';
 
 /**
  * One pinned Go SDK the F23 structural checklist is retargeted to (M5 design §4, F23-2; test
  * support, M5b task 469).
  */
-export interface IGoSurfaceFixture {
+export interface IGoSurfaceFixture extends IGoPinnedReference {
   /** The SDK's name in test titles, for example `hypeman-go`. */
   readonly name: string;
-  /** The pin's directory below `test/reference/`, holding its `reference.json`. */
-  readonly referenceDirectory: string;
   /** The surface the pinned SDK shows, and the one its build selects. */
   readonly surface: GoSurface;
   /**

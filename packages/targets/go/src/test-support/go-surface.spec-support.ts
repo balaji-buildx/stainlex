@@ -13,7 +13,9 @@ import type { IReferenceFixture } from '../../../../../test/reference/interfaces
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createGoModule } from '../go.module.js';
 import type { IGoSurfaceBuild } from '../interfaces/i-go-surface-build.js';
+import type { IGoPinnedReference } from '../interfaces/i-go-pinned-reference.js';
 import type { IGoSurfaceFixture } from '../interfaces/i-go-surface-fixture.js';
+import type { IGoSyntheticPagedFixture } from '../interfaces/i-go-synthetic-paged-fixture.js';
 import type { GoWriter } from '../services/go.writer.js';
 
 /** The repository root, which the fixtures' paths are relative to. */
@@ -25,21 +27,59 @@ const referenceCache = join(repositoryRoot, 'test', 'reference', '.cache');
 /** The generator version stamped into the written files' headers. */
 const generatorVersion = '0.0.0-spec';
 
+/** Each pin's parsed `reference.json`, by its directory: read once per run. */
+const references = new Map<string, IReferenceFixture>();
+
 /**
- * Reads a fixture's `reference.json`: the pinned spec, when there is one, and the pinned SDK commit.
+ * Says whether a value is an object whose named key is a string.
  *
- * @param fixture - the checklist SDK.
- * @returns the reference fixture.
+ * @param value - the value.
+ * @param key - the key.
+ * @returns `true` when the key holds a string.
  */
-export function readReference(fixture: IGoSurfaceFixture): IReferenceFixture {
-  const path = join(
-    repositoryRoot,
-    'test',
-    'reference',
-    fixture.referenceDirectory,
-    'reference.json',
+function hasString(value: unknown, key: string): boolean {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, key) === 'string';
+}
+
+/**
+ * Says whether a parsed `reference.json` has the fields this checklist reads: the pinned commit
+ * and cache directory, and the spec's cache file and SHA-256 as strings when present.
+ *
+ * @param value - the parsed JSON.
+ * @returns `true` when it is a reference fixture.
+ */
+function isReferenceFixture(value: unknown): value is IReferenceFixture {
+  if (typeof value !== 'object' || value === null || !('tests' in value)) {
+    return false;
+  }
+  const isOptionalString = (key: string): boolean => !(key in value) || hasString(value, key);
+  return (
+    hasString(value.tests, 'commit') &&
+    hasString(value.tests, 'cacheDirectory') &&
+    isOptionalString('specCacheFile') &&
+    isOptionalString('specSha256')
   );
-  return JSON.parse(readFileSync(path, 'utf8')) as IReferenceFixture;
+}
+
+/**
+ * Reads a pin's `reference.json` once: the pinned spec, when there is one, and the pinned SDK commit.
+ *
+ * @param pinned - the pinned SDK.
+ * @returns the reference fixture.
+ * @throws Error when the file lacks the fields the checklist reads.
+ */
+export function readReference({ referenceDirectory }: IGoPinnedReference): IReferenceFixture {
+  const cached = references.get(referenceDirectory);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const path = join(repositoryRoot, 'test', 'reference', referenceDirectory, 'reference.json');
+  const reference: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isReferenceFixture(reference)) {
+    throw new Error(`${path} is not a reference fixture`);
+  }
+  references.set(referenceDirectory, reference);
+  return reference;
 }
 
 /**
@@ -65,7 +105,7 @@ function requireCached(path: string): string {
  * @param fixture - the checklist SDK.
  * @returns the absolute directory.
  */
-function requirePinnedModule(fixture: IGoSurfaceFixture): string {
+function requirePinnedModule(fixture: IGoPinnedReference): string {
   return requireCached(readReference(fixture).tests.cacheDirectory);
 }
 
@@ -76,7 +116,7 @@ function requirePinnedModule(fixture: IGoSurfaceFixture): string {
  * @param path - the file's path from the module root.
  * @returns its text.
  */
-export function readPinnedFile(fixture: IGoSurfaceFixture, path: string): string {
+export function readPinnedFile(fixture: IGoPinnedReference, path: string): string {
   return readFileSync(join(requirePinnedModule(fixture), path), 'utf8');
 }
 
@@ -86,7 +126,7 @@ export function readPinnedFile(fixture: IGoSurfaceFixture, path: string): string
  * @param fixture - the checklist SDK.
  * @returns the paths.
  */
-export function listPinnedGoFiles(fixture: IGoSurfaceFixture): string[] {
+export function listPinnedGoFiles(fixture: IGoPinnedReference): string[] {
   const directory = requirePinnedModule(fixture);
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.go'))
@@ -144,21 +184,18 @@ function createGoWriter(): GoWriter {
 }
 
 /**
- * Builds a checklist SDK through the real pipeline and the Go writer: it inspects the model, and
- * writes it when nothing is refused. Nothing touches the network.
+ * Builds an SDK from a config and a spec through the real pipeline and the Go writer: it inspects
+ * the model, and writes it when nothing is refused. Nothing touches the network.
  *
- * @param fixture - a checklist SDK with a config and a pinned spec.
+ * @param config - the Stainless config's text.
+ * @param spec - the OpenAPI spec's text.
  * @returns the refusals and, when written, the files.
- * @throws Error when the fixture has no config to build.
  */
-export async function buildGoSurface(fixture: IGoSurfaceFixture): Promise<IGoSurfaceBuild> {
-  if (fixture.configPath === null) {
-    throw new Error(`${fixture.name} has no config to build`);
-  }
+async function buildFromTexts(config: string, spec: string): Promise<IGoSurfaceBuild> {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-go-surface-'));
   try {
-    writeFileSync(join(directory, 'stainless.yml'), buildConfigText(fixture, fixture.configPath));
-    writeFileSync(join(directory, 'openapi.yml'), readPinnedSpec(fixture));
+    writeFileSync(join(directory, 'stainless.yml'), config);
+    writeFileSync(join(directory, 'openapi.yml'), spec);
     const model = await buildFixtureModel(directory, ['go']);
     const goWriter = createGoWriter();
     const refusals = goWriter.inspect(model).shapes.map(({ description }) => description);
@@ -170,4 +207,28 @@ export async function buildGoSurface(fixture: IGoSurfaceFixture): Promise<IGoSur
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+/**
+ * Builds a checklist SDK from its committed config and its pinned spec, whose SHA-256 is checked.
+ *
+ * @param fixture - a checklist SDK with a config and a pinned spec.
+ * @returns the refusals and, when written, the files.
+ * @throws Error when the fixture has no config to build.
+ */
+export function buildGoSurface(fixture: IGoSurfaceFixture): Promise<IGoSurfaceBuild> {
+  if (fixture.configPath === null) {
+    throw new Error(`${fixture.name} has no config to build`);
+  }
+  return buildFromTexts(buildConfigText(fixture, fixture.configPath), readPinnedSpec(fixture));
+}
+
+/**
+ * Builds a synthetic paged SDK in a pinned SDK's shape.
+ *
+ * @param fixture - the synthetic paged API.
+ * @returns the refusals and, when written, the files.
+ */
+export function buildSyntheticSurface(fixture: IGoSyntheticPagedFixture): Promise<IGoSurfaceBuild> {
+  return buildFromTexts(fixture.config, fixture.spec);
 }

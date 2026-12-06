@@ -277,9 +277,11 @@ as M5 design §4 says: lithic-go and openai-go pin no spec and config to build f
 (H) and anthropic-go (A), and v1 against OneBusAway (O) and knock (K). Each SDK is built offline from its committed
 config and pinned spec, whose SHA-256 is checked. Every checklist line is cited as `path:line@sha` and first checked
 against the pin.
-- **H (v2) and O (v1) are met.** Each is written whole with no refusal, and every item holds:
+- **Five of six items hold on H (v2) and O (v1)**, each written whole with no refusal. `ListAutoPaging` is met through
+  the synthetic pinned-shape tests (below):
   - **Package layout.** The written `.go` files are exactly the pin's, apart from `lib/` (custom code) and the runtime
-    packages' own unit tests, which are listed one by one (11 for H, 5 for O). `go.mod` line 1 and the package
+    packages' own unit tests, which are listed one by one (11 for H, 5 for O). Those tests are owned by phase 3
+    (controller ruling): they change neither the SDK's surface nor its behaviour ([F35](f35-tests-and-mock-server-status.md)). `go.mod` line 1 and the package
     clause match, and the v2 build writes `packages/param` while the v1 build writes `internal/param`.
   - **`NewClient`.** `DefaultClientOptions`, its `<PREFIX>_API_KEY` lookup and `NewClient` (H `client.go:34,39,57`,
     O `client.go:54,59,77`).
@@ -288,10 +290,15 @@ against the pin.
   - **`option.WithResponseInto`.** `option/requestoption.go:225`.
   - **Per-call options.** Every root-package file takes `opts ...option.RequestOption` exactly as often as the pin
     does (14 files for H, 30 for O).
-- **`ListAutoPaging` holds only as absent.** Neither H nor O has a paged method. Neither pin nor stainlex writes an
-  auto-pager or `packages/pagination`, so absence is all that can be checked. No buildable pin shows the item written.
-  A (`model.go:89`) and K (`user.go:81`) show it, but neither builds here. v1's K page forms are covered by
-  task 464-P's Go test.
+- **`ListAutoPaging` is met through synthetic pinned-shape tests (fix round 1).** H and O have no paged method, so on
+  them it is checked as absent: neither pin nor stainlex writes an auto-pager or `packages/pagination`. A (`model.go:89`)
+  and K (`user.go:81`) show it but do not build here, so each has a synthetic API in its shape:
+  - **v2, A's `models.list`.** A's `page` scheme, `after_id`, `before_id`, `limit` and an `anthropic-beta` header listing
+    an open enum. The written `ListAutoPaging` and its body match A `model.go:89-90`, and
+    `type PageAutoPager[T any] struct {` matches A `packages/pagination/pagination.go:95`.
+  - **v1, K's `users.list`.** K's scheme name `entries_cursor` (K's config stainless.yml:346), with the cursor in
+    `page_info`. The page type is named from the scheme, so the written `ListAutoPaging` and its body match K
+    `user.go:81-82`, and `type EntriesCursorAutoPager[T any] struct {` matches K `packages/pagination/pagination.go:90`.
 - **A is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).** The input is
   the brief's: `test/parity/anthropic-0.85.0/stainless.yml` on spec `04225437`, with the `go` block task 629 cited from
   A (in `compile.stainless.yml`, which sets `enable_v2: true`).
