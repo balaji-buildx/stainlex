@@ -23,10 +23,11 @@ import { repositoryRoot } from './e2e-support.js';
  * - **The floor is the evidence ceiling (D105), not the planned 101.** Every scenario has a result.
  *   There are 0 `fail`, and `pass + divergence` is the 58 scenarios whose shape a pinned Stainless Go
  *   SDK shows on v2, or that the contract writes as private behaviour.
- * - **`notWritten` (59), each in its scenario file with its owner:**
+ * - **`notWritten` (60), each in its scenario file with its owner:**
  *   - the 11 webhook and 4 WebSocket scenarios (phase 3, task 459);
  *   - `f11-shared-header` (458-P concern 3);
- *   - the 40 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105);
+ *   - the 41 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105;
+ *     `f19-query-and-body` joined on its fixture's refusal in task py-writer-gaps, 2026-12-06);
  *   - the 3 client behaviours no pin shows (D105).
  * - **`divergence` (14):** each is pinned in its scenario file.
  * - **`notApplicable` (4):** the browser-only scenarios.
@@ -41,7 +42,7 @@ import { repositoryRoot } from './e2e-support.js';
 const conformanceTimeoutMs = 1_800_000;
 
 /** The shipped scenarios, each with one result on v2. */
-const scenarioCount = 121;
+const scenarioCount = 122;
 
 /** How many scenarios pass on v2 (D105). */
 const passCount = 44;
@@ -116,6 +117,7 @@ const reownedScenarioIds: readonly string[] = [
   'f19-acceptance-5',
   'f19-const-filled',
   'f19-header-parameter',
+  'f19-query-and-body',
   'f19-query-boolean-date',
   'f19-query-null-omitted',
   'f19-unknown-fields-kept',
@@ -289,8 +291,8 @@ describe('M5b gate 463: Go v2 conformance green', () => {
  * evidence ceiling (D105, amended by tasks 464 and 464-P): 31 pass and 11 divergence, 0 fail.
  *
  * @remarks
- * - **`notWritten` (75):** v2's 59 less `f13-acceptance-5`, plus the 14 streaming scenarios (no
- *   v1 pin streams) and the 3 `basic` casualties of `accounts.list`. On v1 the other 39 pagination,
+ * - **`notWritten` (76):** v2's 60 less `f13-acceptance-5`, plus the 14 streaming scenarios (no
+ *   v1 pin streams) and the 3 `basic` casualties of `accounts.list`. On v1 the other 40 pagination,
  *   serialisation and uploads scenarios carry their own `buildVariant: v1` reasons from the task 464
  *   v1 survey of K, L and O.
  * - **`f13-acceptance-5` passes:** task 464-P writes L's `cursor_id` page and K's next-cursor pages.

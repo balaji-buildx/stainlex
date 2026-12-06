@@ -58,6 +58,22 @@ The **transformed spec is never an input**. Stainlex always reads the original s
 `openapi.transforms` itself ([F5](../02-spec/f05-openapi-transforms.md)). The transformed spec exported
 from Stainless is used only as a check during migration ([overview](overview.md)).
 
+**Note (2026-12-06, M7 task 646): the discovery steps as coded** (`WorkspaceDiscoveryService`, task 611). The config
+file is found in five steps, each a `ConfigDiscoveryStep` (the workspace-file walk order is as coded in `workspaceFileNames`, not separately tested) reported as a `Config/DiscoveryStep` Note under `--verbose`:
+1. `--config`.
+2. The workspace file's `stainless_config`, resolved against the workspace file's directory. The workspace file is
+   found by walking up, in the order `.stainlex/workspace.json`, `.stainless/workspace.json`, then the legacy
+   `stainless-workspace.json`. Its `project` is recorded in the migration report.
+3. `stainlex.yml` in the current directory.
+4. `stainless.yml` in the current directory.
+5. The one `*.stainless.yml` in the current directory.
+
+Steps 3 to 5 are one rule (the table's rule 5). Any two candidates among `stainlex.yml`, `stainless.yml` and
+`*.stainless.yml` raise `Migration/AmbiguousConfigFile` (Fatal) naming all of them, so rules 3 and 4 never both
+match; there is no precedence of `stainlex.yml` over `stainless.yml` (ruling R18, 2026-11-12). With no candidate the run
+stops with a config-file-not-found error. The spec falls back to `openapi.yml`, then `openapi.json`, in the current
+directory, with no Note.
+
 ---
 
 ## 2. The `$schema` comment

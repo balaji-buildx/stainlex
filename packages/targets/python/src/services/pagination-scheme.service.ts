@@ -255,6 +255,7 @@ export class PaginationSchemeService {
       wireName: property.wireName,
       type: property.type,
       isRequired: property.isRequired,
+      location: null,
       description: null,
     };
   }
