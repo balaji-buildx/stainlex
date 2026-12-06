@@ -218,6 +218,27 @@ describe('PythonNamingService (M5a task 408)', () => {
       expect(pythonNamingService.respellIdWords('TripId', withoutId)).toBe('TripId');
     });
 
+    it('keeps the SDK casing when the config spells id or ids in PascalCase itself (custom_casings)', () => {
+      const withIdsOverride: ICasingModel = {
+        initialisms: defaultInitialisms,
+        overrides: [
+          {
+            word: 'ids',
+            snake: null,
+            pascal: 'Ids',
+            capital: null,
+            camel: null,
+            singular: null,
+            plural: null,
+          },
+        ],
+      };
+
+      expect(pythonNamingService.toTypeName('route_ids_for_agency', withIdsOverride)).toBe(
+        'RouteIdsForAgency',
+      );
+    });
+
     it('keeps the module name: the plural stays one snake_case word (O types/route_ids_for_agency_list_response.py@b90fe1f)', () => {
       expect(pythonNamingService.toModuleName('RouteIDsForAgencyListResponse', casing)).toBe(
         'route_ids_for_agency_list_response',

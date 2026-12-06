@@ -23,6 +23,9 @@ const nameNotAllowedCode = 'Python/NameNotAllowed';
 /** The initialism whose words {@link idWordPattern} respells. */
 const idInitialism = 'id';
 
+/** The words {@link idWordPattern} respells, whose `custom_casings` PascalCase spelling wins over it. */
+const idWords: readonly string[] = [idInitialism, 'ids'];
+
 /**
  * An `Id` or `Ids` word after another word of a PascalCase type name, not followed by a lower-case
  * letter: the word Python writes as `ID` and `IDs` where the SDK model's casing leaves `Id` (481-T).
@@ -195,8 +198,8 @@ export class PythonNamingService {
    * - The writer respells every type name the SDK model holds with it
    *   (`PythonNamingOverrideService.applyNamingOverrides`), and every name it cases itself through
    *   {@link toTypeName}.
-   * - A config that takes `id` out of the initialisms (`custom_casings`) keeps `Id`, so the config
-   *   still decides the casing.
+   * - A config that takes `id` out of the initialisms, or spells `id` or `ids` in PascalCase itself
+   *   (`custom_casings`), keeps its own spelling, so the config still decides the casing (P1).
    * - The module name does not move: `toSnakeCaseByInitialisms` writes `IDs` and `Ids` alike as
    *   `ids`. So two names that differ only here are refused as a module clash
    *   (`PythonModelShapeFinder`), never merged.
@@ -206,7 +209,10 @@ export class PythonNamingService {
    * @returns the name as Python writes it, such as `RouteIDsForAgencyListResponse`.
    */
   respellIdWords(typeName: string, casing: ICasingModel): string {
-    return casing.initialisms.includes(idInitialism)
+    const isConfigCased = casing.overrides.some(
+      ({ word, pascal }) => idWords.includes(word) && pascal !== null,
+    );
+    return casing.initialisms.includes(idInitialism) && !isConfigCased
       ? typeName.replace(idWordPattern, 'ID')
       : typeName;
   }

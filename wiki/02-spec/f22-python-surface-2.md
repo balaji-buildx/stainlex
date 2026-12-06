@@ -204,8 +204,9 @@ as far as a pin shows it.
     question are the SDK model's inferred names (`responseTypeName`, `paramsTypeName`, the resource prefix). A
     Python-local fix would need a model-wide rename pass. The shared `toPascalCase` is not changed.
 
-**Note, 2026-12-06 (M7 follow-up 481-T, Python).** Read from the pinned caches. Supersedes the 481-T item of the round 3
-note above.
+**Note, 2026-12-06 (M7 follow-up 481-T, Python).** Read from the pinned caches; the observations are recorded in
+[Python output observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md). Supersedes the 481-T item
+of the round 3 note above.
 - **Python writes an `id` word after another word of a type name as `ID`, and its plural as `IDs`.** The SDK model's
   shared casing gives `Id` and `Ids` there; Python respells them.
   - The plural, in O: `RouteIDsForAgencyResource` (`O resources/route_ids_for_agency.py:23@b90fe1f`),
@@ -237,7 +238,8 @@ note above.
   every inferred name as it is. TypeScript writes `RouteIdsForAgencyListResponse` as before. The shared
   `toPascalCase` is not changed.
 - **As wide as the pins, no wider.**
-  - A config that takes `id` out of its initialisms (`custom_casings`) keeps `Id`.
+  - A config that takes `id` out of its initialisms, or spells `id` or `ids` in PascalCase itself (`custom_casings`),
+    keeps its own spelling (P1).
   - UNCONFIRMED and not written:
     - a leading or bare `Ids` (no pin; it stays `Ids`, as Go's plural rule leaves it);
     - any other plural initialism (`URLs`, `APIs`; no pin either way).
