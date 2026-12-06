@@ -16,10 +16,8 @@ import { ReleaseModeService } from '../../apps/action/src/services/release-mode.
 import { inputsOf } from '../../apps/action/src/services/sync-mode.spec-support.js';
 import { ChangelogWriterService } from '../../packages/release/src/services/changelog-writer.service.js';
 import { applySpecPatches } from '../parity/adoption-spec-patches.js';
-import {
-  AdoptionRegenerationRepository,
-  readPinnedInputs,
-} from '../parity/adoption-regeneration-repository.js';
+import { readPinnedInputs } from '../parity/adoption-regeneration-baseline.js';
+import { AdoptionRegenerationRepository } from '../parity/adoption-regeneration-repository.js';
 import { AdoptionBaseline } from '../parity/enums/adoption-baseline.enum.js';
 import type { IAdoptionRegenerationFixture } from '../parity/interfaces/i-adoption-regeneration-fixture.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
