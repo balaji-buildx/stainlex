@@ -8,6 +8,7 @@ import type { IAdoptionAnchors } from './interfaces/i-adoption-anchors.js';
 import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
 import type { IBoundOperation } from './interfaces/i-bound-operation.js';
 import type { ICustomCodeSource } from './interfaces/i-custom-code-source.js';
+import type { ISpecPatchVariant } from './interfaces/i-spec-patch-variant.js';
 import { repositoryRoot } from './parity-run-support.js';
 
 /** The ten committed synthetic spec patches (task 641), applied in file-name order. */
@@ -33,17 +34,25 @@ export function listSpecPatchFiles(): string[] {
  *
  * @param inputs - the pinned spec and config.
  * @param count - how many patches, from 0 (the pinned inputs, unchanged) to 10.
+ * @param variants - the fixture's own versions of shared patches, each read in place of the file it
+ *   replaces (none by default).
  * @returns the patched texts; the pinned texts themselves when `count` is 0.
  * @throws Error when an anchor or a patch's shape is missing.
  */
-export function applySpecPatches(inputs: IAdoptionInputs, count: number): IAdoptionInputs {
+export function applySpecPatches(
+  inputs: IAdoptionInputs,
+  count: number,
+  variants: readonly ISpecPatchVariant[] = [],
+): IAdoptionInputs {
   if (count === 0) {
     return inputs;
   }
   const spec = parseDocument(inputs.specText);
   const config = parseDocument(inputs.configText);
   const anchors = resolveAnchors(spec, config);
-  for (const file of listSpecPatchFiles().slice(0, count)) {
+  for (const shared of listSpecPatchFiles().slice(0, count)) {
+    const file =
+      variants.find(({ replacedFile }) => replacedFile === shared)?.variantFile ?? shared;
     const patch = parseDocument(readFileSync(join(specPatchDirectory, file), 'utf8'));
     const edits = patch.get('edits');
     if (!isSeq(edits)) {
