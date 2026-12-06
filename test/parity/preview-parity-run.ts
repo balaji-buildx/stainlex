@@ -8,6 +8,7 @@ import type { FixtureCheck } from './enums/fixture-check.enum.js';
 import { restrictToFixtureChecks } from './fixture-check-scope.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
+import type { ILaidCustomCode } from './interfaces/i-laid-custom-code.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
 import type { IPreviewParityTarget } from './interfaces/i-preview-parity-target.js';
@@ -85,7 +86,7 @@ export class PreviewParityRun {
     const parityRunner = await this.target.createParityRunner();
     const repositoryPath = this.writeBaselineRepository();
     const headDirectory = join(this.projectDirectory, 'out');
-    this.layCustomCode(repositoryPath, headDirectory);
+    await this.layCustomCode(repositoryPath, headDirectory);
     const result = await parityRunner.run({
       fixture: this.input.fixtureId,
       target: this.target.targetKey,
@@ -110,19 +111,23 @@ export class PreviewParityRun {
 
   /**
    * Lays the baseline's custom code (`customCodeDirectories`) over the new SDK, as `adopt` keeps it
-   * (P5), and lists what was laid in `custom-code.json`; a target that names no directory lays
-   * nothing and writes no list.
+   * (P5), carries the baseline manifest lines it builds with (`carryCustomCodeRequirements`), and
+   * lists both in `custom-code.json`; a target that names no directory lays nothing, carries nothing
+   * and writes no list.
    *
    * @param repositoryPath - the baseline repository.
    * @param headDirectory - the new SDK.
    */
-  private layCustomCode(repositoryPath: string, headDirectory: string): void {
+  private async layCustomCode(repositoryPath: string, headDirectory: string): Promise<void> {
     const { customCodeDirectories } = this.target;
     if (customCodeDirectories.length === 0) {
       return;
     }
     const overlay = overlayCustomCode(repositoryPath, headDirectory, customCodeDirectories);
-    writeResultFile(join(this.resultsDirectory, 'custom-code.json'), overlay);
+    const carriedRequirements =
+      (await this.target.carryCustomCodeRequirements?.(repositoryPath, headDirectory)) ?? [];
+    const laidCustomCode: ILaidCustomCode = { ...overlay, carriedRequirements };
+    writeResultFile(join(this.resultsDirectory, 'custom-code.json'), laidCustomCode);
   }
 
   /**

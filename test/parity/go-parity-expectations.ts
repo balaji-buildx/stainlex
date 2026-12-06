@@ -1,7 +1,7 @@
-import { ParityCheckStatus } from '@stainlex/migrate';
+import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { phase3Owner } from './parity-run-support.js';
+import { phase3Owner, wireReownedReason } from './parity-run-support.js';
 
 /** The owner of the Go writer's open rows: the Go target feature and the rounds that fix its rows. */
 const goWriterOwner = 'F23 (M5), parity fix rounds';
@@ -11,12 +11,10 @@ const goWriterReason =
   'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
 
 /**
- * Why `goWriterOwner` owns hypeman's rows, naming its two rows that are no writer shape: check 1's one
- * row is the laid custom code (`lib/`) failing to resolve the modules its imports need under the new
- * SDK's `go.mod`, which awaits a controller ruling on carrying the custom code's `go.mod`
- * requirements; and check 2's `packages.param.EscapeSJSONKey` is a runtime difference.
+ * Why `goWriterOwner` owns hypeman's check-2 rows: none is a writer shape yet, each is an SDK model
+ * reading the pins contradict, recorded in go-output-observed-v1-20 section 3 (task 639 round 4c).
  */
-const hypemanReason = `${goWriterReason} Two rows are no writer shape: check 1's "the baseline check" (the laid lib/ cannot resolve its modules under the new go.mod; awaits a controller ruling on carrying the custom code's go.mod requirements) and check 2's packages.param.EscapeSJSONKey (a runtime difference).`;
+const hypemanReason = `${goWriterReason} Hypeman's check-2 rows come from the SDK model, not the Go writer: a model named like a sub-resource class of its own resource is still renamed (SnapshotSchedule2 and the signatures naming it), which H keeps and TypeScript cannot yet write (task 639 TS round 4b); and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-20, section 3).`;
 
 /**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
@@ -30,7 +28,7 @@ const hypemanReason = `${goWriterReason} Two rows are no writer shape: check 1's
  * release date: O (2026-08-23) is later than H (2026-07-28).
  */
 const runtimeSpellingReason =
-  "A measured runtime-generation difference: the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
+  "A measured runtime-generation difference: in the client's request methods and `option.WithJSONSet`, the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
 
 /**
  * The Go parity proof's verdicts (task 635, 2026-12-04), one per checked Go row of the fixture matrix,
@@ -90,8 +88,10 @@ const runtimeSpellingReason =
  * the new SDK as the TypeScript route lays its custom code (P5), so hypeman's 10 `lib/cp_test.go`
  * check-1 rows and its 45 `lib` surface rows go (check 2: 104 to 59). The laid `lib/` imports modules
  * the new SDK's `go.mod` does not require (go-containerregistry, gorilla/websocket); `-mod=mod` resolves
- * them at their own minimum versions, not at H's `go.mod` pins and `replace`, and two of those versions
- * are not in the seeded module cache, so check 1 gains one row, "the baseline check" (20 to 11).
+ * them, and the modules they need in turn, at the versions their own `go.mod` files ask for, not at H's
+ * `go.mod` pins and `replace`. Two of those transitive versions are not in the seeded module cache:
+ * docker/cli v29.0.3 (H `replace`s it with v29.2.0, go.mod:59@8dd4897) and otel v1.36.0 (H pins
+ * v1.38.0). So check 1 gains one row, "the baseline check" (20 to 11).
  *
  * Fix round 4, Go 4b casing (task 639, 2026-12-05): `mb` is a Go initialism and `cpus` is `CPUs`
  * (H:build.go:253, 267, resource.go:89@8dd4897), so check 1 loses `CPUs`, `MemoryMB` and
@@ -115,6 +115,22 @@ const runtimeSpellingReason =
  * its own resource's class (F7, H-M7 7), as hypeman-go `resource.go:349` does, so hypeman-go loses its
  * two `Resources2` rows (check 2, 14 to 12 once merged after Go 4b, 2026-12-06). Re-recorded with the
  * TypeScript round that moved it.
+ *
+ * Fix round 4, Go 4c (task 639, 2026-12-06): a user's `go.mod` lines survive regeneration (they are
+ * merged, not overwritten; go-output-observed-v1-20 section 1), so the Go route carries into the new
+ * `go.mod` each baseline `require` and `replace` line it lacks once `lib/` is laid
+ * (`carryGoModuleRequirements`). Go then selects H's pinned docker/cli v29.2.0 and otel v1.38.0,
+ * already seeded (D106), so nothing is seeded and check 1 passes (1 to 0). Check 3 runs for the
+ * first time and finds one row, the empty baseline recording that D108 gives to phase 3 (0 to 1).
+ * `packages/param.EscapeSJSONKey` is spelled on one line as A, H and P spell it (encoder.go:20 at
+ * their pins), so check 2 loses it (14 to 13).
+ *
+ * Fix round 4c, fix round 1 (task 639, 2026-12-06), re-measured after merging p2-integration
+ * `3f9eb705`, which brings TS 4b's rule that a model named like its own top-level resource's class
+ * keeps its name: hypeman-go's `Resources2` and `ResourceService#Get` rows go, so check 2 is 11 (the
+ * 13 of round 4c less those two). Measured side effects of the carry under `-mod=mod`, which no check
+ * compares: Go raises the head's `go` line from 1.22 to 1.24.0, and the 41 carried requirements H
+ * marks `// indirect` lose that marker (go-output-observed-v1-20 section 1).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -124,15 +140,20 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: goWriterOwner,
     ownerReason: goWriterReason,
+    checkOwners: [],
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
     refusingCodes: [],
-    // Builds since task 639 (2026-12-05). Check 3 does not run: check 1's compile step failed.
-    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [1, 12, 0],
+    // Builds since task 639 (2026-12-05). Check 1 passes and check 3 runs since round 4c
+    // (2026-12-06); check 3's one row is the empty baseline recording, phase 3's under D108.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [0, 11, 1],
     owner: goWriterOwner,
     ownerReason: hypemanReason,
+    checkOwners: [
+      { check: ParityCheckKind.wire, owner: phase3Owner, ownerReason: wireReownedReason },
+    ],
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
@@ -144,5 +165,6 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 7, 0],
     owner: phase3Owner,
     ownerReason: runtimeSpellingReason,
+    checkOwners: [],
   },
 ];
