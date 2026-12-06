@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ModelNamingService, type IMethodModel, type ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
+import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
 
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
@@ -25,6 +25,10 @@ import { PythonNamingService } from './python-naming.service.js';
 const resourceFileService = createTestResourceFileService();
 const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
 const pythonNamingService = new PythonNamingService(new ModelNamingService());
+/** An operation shaped like honcho's message lists: optional query parameters beside a body field. */
+const queryAndBodyFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/target-python/query-and-body/', import.meta.url),
+);
 /** The conformance suite's F19 scenarios. */
 const scenarioDirectory = fileURLToPath(
   new URL('../../../../conformance/scenarios/serialisation/', import.meta.url),
@@ -276,5 +280,128 @@ describe('the Python query order in the F19 scenarios (M7 parity round 1)', () =
     expect(
       scenarios.map((text) => /- target: python[\s\S]*?rawQuery: '([^']+)'/.exec(text)?.[1]),
     ).toEqual(['filter%5Bstatus%5D=open&ids=a%2Cb', 'filter.status=open&ids=a&ids=b']);
+  });
+});
+
+/**
+ * Collapses Python source to compare call shapes whatever the formatter's wrapping: every whitespace
+ * run and every trailing comma before a closing bracket removed.
+ *
+ * @param lines - the source lines.
+ * @returns the collapsed text.
+ */
+function collapsePython(lines: readonly string[]): string {
+  return lines
+    .join('')
+    .replace(/\s+/g, '')
+    .replace(/,([)}\]])/g, '$1');
+}
+
+describe('query and body parameters together (F22, py-writer-gaps)', () => {
+  let shaped: ISdkModel;
+  let conformance: ISdkModel;
+
+  beforeAll(async () => {
+    [shaped, conformance] = await Promise.all([
+      buildFixtureModel(queryAndBodyFixtureDirectory, ['python']),
+      buildConformanceFixtureModel('serialisation-plain').then((model) =>
+        withPythonPackage(model, 'conformance'),
+      ),
+    ]);
+  });
+
+  it('writes the query arguments, each group sorted, before the body argument that sorts first (H resources/workspaces/sessions/messages.py:457-461@9be4f05)', async () => {
+    const written = await writeResourceLines(
+      shaped,
+      requireResource(shaped, ['messages'], 'search'),
+    );
+
+    expect(written.join('\n')).toContain(
+      [
+        'session_id: str,',
+        '*,',
+        'page: int | Omit = omit,',
+        'reverse: bool | Omit = omit,',
+        'size: int | Omit = omit,',
+        'filters: Dict[str, object] | Omit = omit,',
+      ].join('\n'),
+    );
+  });
+
+  it('sends the body fields as body= and the query fields as the last request option, both through the one params type (H resources/workspaces/sessions/messages.py:229-243@9be4f05)', async () => {
+    const written = await writeResourceLines(
+      shaped,
+      requireResource(shaped, ['messages'], 'search'),
+    );
+    const transform = (name: string): string =>
+      `${name}({"filters": filters}, message_search_params.MessageSearchParams)`;
+    const query = (name: string): string =>
+      `${name}({"page": page, "reverse": reverse, "size": size}, message_search_params.MessageSearchParams)`;
+    const options =
+      'options=make_request_options(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout,';
+
+    expect(collapsePython(written)).toContain(
+      collapsePython([
+        `body=${transform('maybe_transform')},`,
+        options,
+        `query=${query('maybe_transform')},`,
+        '),',
+        'cast_to=Message,',
+        ')',
+      ]),
+    );
+    expect(collapsePython(written)).toContain(
+      collapsePython([
+        `body=${transform('await async_maybe_transform')},`,
+        options,
+        `query=${query('await async_maybe_transform')},`,
+        '),',
+        'cast_to=Message,',
+        ')',
+      ]),
+    );
+  });
+
+  it('orders the params TypedDict the same way (H types/workspaces/sessions/message_list_params.py:11-23@9be4f05)', async () => {
+    const location = requireResource(shaped, ['messages'], 'search');
+    const params = await formatTypeModule(
+      paramsFileService.buildParamsModule(
+        requireOnlyMethod(location),
+        location.typesDirectory,
+        modelFileService.mapModelsByName(shaped),
+        shaped.casing,
+      ),
+    );
+
+    expect([...params.matchAll(/^ {4}(\w+): /gm)].map(([, name]) => name)).toEqual([
+      'page',
+      'reverse',
+      'size',
+      'filters',
+    ]);
+  });
+
+  it('serialisation-plain items.tag: the required body field first, then the optional query one; a plain _post, awaited with async_maybe_transform in the async twin', async () => {
+    const written = await writeResourceLines(
+      conformance,
+      requireResource(conformance, ['items'], 'tag'),
+    );
+    const collapsed = collapsePython(written);
+    const call = (prefix: string, transform: string): string =>
+      collapsePython([
+        `return ${prefix}self._post(`,
+        'path_template("/items/{item_id}/tags", item_id=item_id),',
+        `body=${transform}({"label": label}, item_tag_params.ItemTagParams),`,
+        'options=make_request_options(',
+        'extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout,',
+        `query=${transform}({"source": source}, item_tag_params.ItemTagParams),`,
+        '),',
+        'cast_to=Item,',
+        ')',
+      ]);
+
+    expect(written.join('\n')).toContain(['label: str,', 'source: str | Omit = omit,'].join('\n'));
+    expect(collapsed).toContain(call('', 'maybe_transform'));
+    expect(collapsed).toContain(call('await ', 'await async_maybe_transform'));
   });
 });

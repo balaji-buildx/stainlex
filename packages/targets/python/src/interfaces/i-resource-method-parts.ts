@@ -1,5 +1,3 @@
-import type { ParameterLocation } from '@stainlex/sdk-model';
-
 import type { IPythonAnnotation } from './i-python-annotation.js';
 import type { IBodyResponseParts } from './i-body-response-parts.js';
 import type { IPythonArgument } from './i-python-argument.js';
@@ -34,15 +32,16 @@ export interface IResourceMethodParts {
   pathTemplateNames: readonly string[];
   /** The path as the call passes it: a string literal, or a `path_template(...)` call. */
   path: IPythonAnnotation;
-  /** The keyword-only arguments, in request order (`orderRequestFields`), a keyword path one among them. */
+  /**
+   * The keyword-only arguments, in request order (`orderRequestFields`), a keyword path one among
+   * them; each travels in the query or the body by its `location`.
+   */
   keywordArguments: readonly IPythonArgument[];
   /**
    * The keyword-only arguments sent as headers, after the others in the signature
    * (`A resources/models.py:48,95@40155da`) and merged into `extra_headers` before the call.
    */
   headerArguments: readonly IPythonHeaderArgument[];
-  /** Where the keyword arguments travel, the body or the query; `null` when there are none. */
-  paramsLocation: ParameterLocation | null;
   /**
    * The params module, imported by name from its package, such as `card_create_params` from
    * `types`; `null` without params.

@@ -140,6 +140,7 @@ export class UploadBodyService {
         name: bodyParameter.name,
         annotation,
         isRequired: true,
+        location: bodyParameter.location,
         description: bodyParameter.description,
       },
       filePaths: [],

@@ -1,4 +1,4 @@
-import type { TypeReference } from '@stainlex/sdk-model';
+import type { ParameterLocation, TypeReference } from '@stainlex/sdk-model';
 
 /**
  * One field of a generated class: a model's or an inline object's property, or one of a method's
@@ -13,6 +13,11 @@ export interface IPythonField {
   type: TypeReference;
   /** Whether the class requires it. */
   isRequired: boolean;
+  /**
+   * Where a method's param travels, which orders a params class that holds both query and body
+   * fields (`orderRequestFields`); `null` for a property.
+   */
+  location: ParameterLocation | null;
   /** Its docstring's text: the property's or param's description, or `null` for none. */
   description: string | null;
 }

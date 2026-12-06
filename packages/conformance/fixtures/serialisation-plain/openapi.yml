@@ -104,6 +104,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Item'
+  /items/{item_id}/tags:
+    post:
+      operationId: tagItem
+      parameters:
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: source
+          in: query
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - label
+              properties:
+                label:
+                  type: string
+      responses:
+        '200':
+          description: The tagged item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
 components:
   schemas:
     Item:

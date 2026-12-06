@@ -70,7 +70,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       { code: 'Config/NotYetHonoured', count: 3 },
       // Task 636: 29 → 10. Its 23 keyword path parameters are written now (beside sent ones as
       // H writes them, fix round 1); the methods they hid show 3 more bodies sent whole and 2 with
-      // query and body parameters together.
+      // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and
+      // body together is written now, and those two methods (peers.sessions.list,
+      // sessions.messages.list) refuse instead as a body sent whole (8 such rows in all).
       { code: 'Unsupported/NotYetWritten', count: 10 },
     ],
     checkStatuses: [],

@@ -78,3 +78,21 @@ task 425).
 
 Specs: `model-file.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
 `python-responses.process.spec.ts` (on the wire, both Pydantic majors).
+
+**Update 2026-12-06 (task py-writer-gaps).** Two refusals that stopped lumaai's regenerations 2 to 10
+(`test/parity/m7-regeneration.spec.ts`) were checked against the pins
+([observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md)).
+
+- **Query and body parameters together: written.**
+  - H shows the shape. The query arguments come before the body ones, each group sorted (`orderRequestFields`).
+  - The body fields are the call's `body=`. The query fields are the last argument of `make_request_options(...)`.
+    Both go through the one params type (`renderParamsTransforms`).
+  - The plain call that is not paginated is that form composed with the single-location forms (UNCONFIRMED: H's
+    calls are all paginated).
+  - Still refused: the pair beside a stream or an upload.
+  - H's own five such methods stay refused, as `a body sent whole`.
+  - Specs: `python-request-shapes.spec.ts` (fixture `test/fixtures/target-python/query-and-body`). Conformance:
+    `serialisation/f19-query-and-body`, on `serialisation-plain`'s new `items.tag`.
+- **A scalar header parameter: still refused** (`a header parameter`, UNCONFIRMED). No pin shows one. A's joined
+  `betas` list is the only header form, and it is already written. Lumaai's patch 07 header therefore stops
+  regenerations 7 to 10.

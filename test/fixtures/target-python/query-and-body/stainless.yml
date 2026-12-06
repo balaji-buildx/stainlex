@@ -1,0 +1,13 @@
+# One operation shaped like honcho's paginated message lists (H resources/workspaces/sessions/messages.py:185-245@9be4f05):
+# optional query parameters page, reverse and size beside an optional body field filters, which sorted as one list
+# would come first. Not paginated, so the call is a plain _post.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+resources:
+  messages:
+    models: { message: Message }
+    methods:
+      search: post /sessions/{session_id}/messages/search
+targets:
+  python: { package_name: acme }

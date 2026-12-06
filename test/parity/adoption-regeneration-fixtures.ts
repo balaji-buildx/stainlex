@@ -92,13 +92,14 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // resolution can never land (observed 2026-12-06).
     checkerPythonMinor: '3.9',
     isOperationDescriptionWritten: null,
-    // Observed 2026-12-06: from patch 02 the Python writer refuses the anchor operation
-    // (generations.create and generations.video.create, both POST /generations/video):
-    // "query and body parameters together" for 02 to 06, then "a header parameter" from 07, each
-    // F22 (M5). The patches are cumulative, so regenerations 2 to 10 build nothing and patch 09's
-    // conflict is never reached.
+    // Observed 2026-12-06 (task py-adopt): from patch 02 the Python writer refused the anchor
+    // operation (generations.create and generations.video.create, both POST /generations/video),
+    // "query and body parameters together". Task py-writer-gaps (2026-12-06) writes that shape, so
+    // regenerations 1 to 6 build; from patch 07 the scalar header X-Adoption-Trace is still refused
+    // ("a header parameter", F22, UNCONFIRMED: no pin shows one). The patches are cumulative, so
+    // regenerations 7 to 10 build nothing and patch 09's conflict is still never reached.
     regenerationRefusal: {
-      fromRegeneration: 2,
+      fromRegeneration: 7,
       codes: [{ code: 'Unsupported/NotYetWritten', count: 2 }],
     },
     conflictedRegenerations: [],
