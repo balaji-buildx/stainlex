@@ -145,7 +145,9 @@ export class PickVetService {
     parentCheck: IIntegratedTreeCheckOutcome,
   ): MergeVetFailureReason | null {
     const newErrors = this.comparison.listExcessErrors(merged.errors, parentCheck.errors);
-    const followOns = newErrors.filter((error) => this.comparison.isFollowOnError(error, merged));
+    const followOns = newErrors.filter((error) =>
+      this.comparison.isFollowOnError(error, merged, parentCheck),
+    );
     if (followOns.length < newErrors.length) {
       return MergeVetFailureReason.newErrors;
     }
@@ -334,8 +336,9 @@ export class PickVetService {
   }
 
   /**
-   * Builds `Repo/MergeVetEnvironment`: the unresolved-module errors left out of vetting, then any
-   * errors that may follow from them (G2 round 2).
+   * Builds `Repo/MergeVetEnvironment`: the unresolved-module errors left out of vetting, then the
+   * unknown or untyped errors in files whose third-party import is unresolved (G2 round 2, fix
+   * round 2).
    *
    * @param vetting - the target.
    * @param log - the run's log, with the command the errors were printed by.
@@ -350,8 +353,8 @@ export class PickVetService {
     const followOn =
       log.followOnErrors.size === 0
         ? ''
-        : '\nThese errors, which the generated code alone prints too, may follow from those ' +
-          `modules, so they were left out too:\n${[...log.followOnErrors].sort().join('\n')}`;
+        : '\nThese errors, of an unknown or untyped kind, are in files whose third-party import ' +
+          `is unresolved, so they follow from it and were left out too:\n${[...log.followOnErrors].sort().join('\n')}`;
     return this.toNote(
       vetting,
       'Repo/MergeVetEnvironment',

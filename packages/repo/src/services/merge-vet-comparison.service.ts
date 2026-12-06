@@ -60,22 +60,29 @@ export class MergeVetComparisonService {
    * - the checker's unresolved imports cascade (Python);
    * - its rule is an unknown or untyped kind ({@link followOnRulePattern}), read from the rule the
    *   checker names, not the message;
-   * - its file also prints an unresolved-import error whose top-level module is no module the tree
-   *   holds, so a removed local module is never the machine's.
+   * - its file also prints an unresolved-import error whose top-level module neither the merged tree
+   *   nor the tree before it holds, so a local module or package the merge removed or renamed is
+   *   never the machine's (fix round 2).
    *
    * @param error - a new error, as `path: message`.
    * @param merged - the merged tree's check, with its unresolved-module errors and its modules.
+   * @param parentCheck - the check of the tree before the merge, with its modules.
    * @returns whether the error is such a follow-on.
    */
-  isFollowOnError(error: string, merged: IIntegratedTreeCheckOutcome): boolean {
+  isFollowOnError(
+    error: string,
+    merged: IIntegratedTreeCheckOutcome,
+    parentCheck: IIntegratedTreeCheckOutcome,
+  ): boolean {
     if (!merged.isUnresolvedImportCascading || !followOnRulePattern.test(error)) {
       return false;
     }
     const filePrefix = `${error.slice(0, error.indexOf(': '))}: `;
+    const localModules = [...merged.treeModuleNames, ...parentCheck.treeModuleNames];
     return merged.unresolvedModuleErrors.some((unresolved) => {
       const [, module = ''] = unresolvedImportModulePattern.exec(unresolved) ?? [];
       const [topLevel = ''] = module.split('.');
-      const isThirdParty = topLevel !== '' && !merged.treeModuleNames.includes(topLevel);
+      const isThirdParty = topLevel !== '' && !localModules.includes(topLevel);
       return unresolved.startsWith(filePrefix) && isThirdParty;
     });
   }

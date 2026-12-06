@@ -388,6 +388,10 @@ No status change.
   - `merge-chain.python-vetting.spec.ts`: a generator type error in `src/` under a missing pytest fails, and so does a regeneration that removes a local module a test imports; lumaai's repro still lands, now with 2 trees checked.
   - `integrated-tree-check.pyright.spec.ts` runs the seeded pyright on the seeded CPython 3.14: a missing pytest gives the cascade flag, `treeModuleNames` and the real follow-on lines.
   - `merge-chain.vetting.spec.ts` pins the `newlyFlaggedFiles` and `unreadOutput` wording.
+- **Fix round 2 (2026-12-06).**
+  - **Removed or renamed packages.** A top-level module counts as local when the merged tree *or* the tree before the merge holds it. Taking the list only from the merged tree let a regeneration that removes or renames a top-level package (`sdk` to `acme`) pass its importers' follow-ons off as third-party.
+  - **The note's wording.** `Repo/MergeVetEnvironment` now introduces the follow-ons as errors of an unknown or untyped kind, in files whose third-party import is unresolved. It no longer says the generated code alone prints them, which is not checked since fix round 1.
+  - **Tested.** In `merge-chain.python-vetting.spec.ts`, a regeneration that renames `src/oldname` to `src/newname`, while a test still imports `oldname`, fails, and the lumaai repro's note text is pinned.
 - **Tested.** `merge-chain.python-vetting.spec.ts` (an offline scripted pyright on a repository whose Python lacks pytest): a regeneration whose only new errors follow from the missing pytest lands with `AlreadyFailing` and the note; one that breaks custom code still fails, worded for a failing parent, and the note names the command; a merged review's resolution with only follow-on errors lets integration resume. `merge-chain.vetting.spec.ts`: TypeScript still fails a new generated-file error with two trees checked, and each `MergeVetFailed` case is worded for what was checked. `integrated-tree-check.service.spec.ts`: pyright's `--pythonpath`, and the cascade flag per checker.
 No status change.
 

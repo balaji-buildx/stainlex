@@ -64,6 +64,22 @@ const missingLegacy = 'error: Import "sdk._legacy" could not be resolved (report
 /** The follow-on of the missing local module, of the same unknown kind as pytest's. */
 const legacyFollowOn = 'error: Type of "legacy_name" is unknown (reportUnknownVariableType)';
 
+/** A top-level local package a generated test imports, which a regeneration may rename. */
+const renamedPackagePath = 'src/oldname/__init__.py';
+
+/** The generated test that imports {@link renamedPackagePath}'s package. */
+const renamedPackageTestPath = 'tests/test_oldname.py';
+
+/** What pyright prints for that test once the package is gone: unresolved, then a follow-on. */
+const missingOldname = 'error: Import "oldname" could not be resolved (reportMissingImports)';
+
+/** The follow-on of the missing local package. */
+const oldnameFollowOn = 'error: Type of "thing" is unknown (reportUnknownVariableType)';
+
+/** How the environment note introduces the follow-on errors it left out. */
+const followOnIntroduction =
+  'These errors, of an unknown or untyped kind, are in files whose third-party import is unresolved';
+
 /** A real type error a generator regression prints in the generated client. */
 const clientTypeError =
   'error: Argument of type "int" cannot be assigned to parameter "x" of type "str" (reportArgumentType)';
@@ -100,6 +116,10 @@ class ScriptedPyrightCheck implements IIntegratedTreeCheck {
       unresolvedModuleErrors.push(`tests/${file}: ${missingLegacy}`);
       errors.push(`tests/${file}: ${legacyFollowOn}`);
     }
+    if (text.includes('from oldname') && !existsSync(join(treeDirectory, 'src', 'oldname'))) {
+      unresolvedModuleErrors.push(`tests/${file}: ${missingOldname}`);
+      errors.push(`tests/${file}: ${oldnameFollowOn}`);
+    }
     for (let use = 1; use < text.split('@pytest.mark').length; use += 1) {
       errors.push(...followOnErrors.map((error) => `tests/${file}: ${error}`));
     }
@@ -132,9 +152,25 @@ class ScriptedPyrightCheck implements IIntegratedTreeCheck {
       errors: errors.sort(),
       unresolvedModuleErrors: unresolvedModuleErrors.sort(),
       isUnresolvedImportCascading: true,
-      treeModuleNames: ['sdk', 'tests'],
+      treeModuleNames: listTreeModuleNames(treeDirectory),
     });
   }
+}
+
+/**
+ * Lists a tree's top-level Python modules as the real check does: each directory and `.py` file at
+ * its root and under `src/`.
+ *
+ * @param treeDirectory - the tree.
+ * @returns the names without extension, sorted.
+ */
+function listTreeModuleNames(treeDirectory: string): string[] {
+  const names = [treeDirectory, join(treeDirectory, 'src')]
+    .filter((root) => existsSync(root))
+    .flatMap((root) => readdirSync(root, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() || entry.name.endsWith('.py'))
+    .map((entry) => entry.name.replace(/\.py$/u, ''));
+  return [...new Set(names)].sort();
 }
 
 let scratchDirectory: string;
@@ -226,6 +262,8 @@ describe('MergeChainService post-merge vetting of a Python SDK whose dependencie
       [testPath, testModule],
       [legacyPath, 'def legacy_name() -> None:\n    pass\n'],
       [legacyTestPath, 'from sdk._legacy import legacy_name\n\nlegacy_name()\n'],
+      [renamedPackagePath, 'def thing() -> None:\n    pass\n'],
+      [renamedPackageTestPath, 'from oldname import thing\n\nthing()\n'],
     ]);
     const root = git(repositoryPath, ['rev-parse', 'HEAD']);
     git(repositoryPath, ['branch', 'generated']);
@@ -261,6 +299,8 @@ describe('MergeChainService post-merge vetting of a Python SDK whose dependencie
     expect(note?.message).toContain(`type check (${command})`);
     expect(note?.message).toContain(`${newTestPath}: ${missingPytest}`);
     expect(note?.message).toContain(`${newTestPath}: ${followOnErrors[0] ?? ''}`);
+    expect(note?.message).toContain(followOnIntroduction);
+    expect(note?.message).not.toContain('generated code alone');
   });
 
   it('still fails a regeneration that breaks custom code under the same missing pytest, saying the code before it fails too', async () => {
@@ -309,6 +349,22 @@ describe('MergeChainService post-merge vetting of a Python SDK whose dependencie
     expect(outcome.landed).toEqual([]);
     expect(outcome.conflict).toMatchObject({
       conflictingCommit: removing,
+      isMergeVetFailure: true,
+    });
+    expect(listRaised()[0]).toEqual(['Repo/MergeVetFailed', 'warning']);
+  });
+
+  it('fails a regeneration that renames a top-level local package a test still imports (fix round 2)', async () => {
+    git(repositoryPath, ['checkout', '--quiet', 'generated']);
+    git(repositoryPath, ['mv', 'src/oldname', 'src/newname']);
+    const renaming = commitFiles(repositoryPath, [], 'chore: update generated SDK');
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+
+    const outcome = await pickVetted();
+
+    expect(outcome.landed).toEqual([]);
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: renaming,
       isMergeVetFailure: true,
     });
     expect(listRaised()[0]).toEqual(['Repo/MergeVetFailed', 'warning']);
