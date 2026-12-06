@@ -286,3 +286,33 @@ describe('ApiMdFileService, models-only groups in resource order (task 481)', ()
     );
   });
 });
+
+describe('ApiMdFileService, TypeScript models-only groups in resource order (follow-up 481-U)', () => {
+  it('lists a models-only sub-resource where its resource stands, `$shared` still first (isaacus-typescript api.md:55-57@3c85fd30)', () => {
+    const models = { ...modelsResource, name: 'models' };
+    const ilgs: IResourceModel = {
+      ...modelsResource,
+      name: 'ilgs',
+      methods: [],
+      subresources: [{ ...modelsResource, name: 'v1', methods: [], subresources: [] }],
+    };
+    const shared: IModelDefinition = {
+      ...acmeAccountModel,
+      name: 'Shared',
+      resourcePath: ['$shared'],
+    };
+    const document: IModelDefinition = {
+      ...acmeAccountModel,
+      name: 'Document',
+      resourcePath: ['ilgs', 'v1'],
+    };
+    const { content } = apiMdFileService.build({
+      ...acmeFixture.model,
+      resources: [models, ilgs],
+      models: [{ ...acmeAccountModel, resourcePath: ['models'] }, shared, document],
+    });
+
+    const headings = content.split('\n').filter((line) => line.startsWith('#'));
+    expect(headings).toEqual(['# Acme', '# Shared', '# Models', '# Ilgs', '## V1']);
+  });
+});

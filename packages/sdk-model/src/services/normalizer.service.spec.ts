@@ -406,6 +406,21 @@ describe('genericMetadataWins', () => {
     );
   });
 
+  it('v1 keeps the inline variant’s description at a nullable inline schema and warns; v2 keeps the site’s (432-D)', async () => {
+    const v1 = await buildFixture('normalizer-v1.stainless.yml');
+    const v2 = await buildFixture('normalizer-v2.stainless.yml');
+
+    expect(findProperty(findModel(v1.model, 'Customer'), 'seats').description).toBe(
+      'A whole number of seats.',
+    );
+    expect(listDifferencePointers(v1.diagnostics)).toContain(
+      '/components/schemas/Customer/properties/seats',
+    );
+    expect(findProperty(findModel(v2.model, 'Customer'), 'seats').description).toBe(
+      'How many seats the customer has, or null for no limit.',
+    );
+  });
+
   it('a reference with no description of its own takes the referenced one under both', async () => {
     const v1 = await buildFixture('normalizer-v1.stainless.yml');
     const v2 = await buildFixture('normalizer-v2.stainless.yml');

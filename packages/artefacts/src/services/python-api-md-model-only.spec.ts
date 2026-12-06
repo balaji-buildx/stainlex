@@ -3,7 +3,10 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestPythonModule } from '../../../targets/python/src/test-support/readme-pipeline.spec-support.js';
-import { isaacusSurface } from '../../../targets/python/src/test-support/python-surface-fixtures.spec-support.js';
+import {
+  isaacusSurface,
+  oneBusAwaySurface,
+} from '../../../targets/python/src/test-support/python-surface-fixtures.spec-support.js';
 import {
   buildSurfaceModel,
   readPinnedFile,
@@ -43,5 +46,32 @@ describe("Python api.md: a models-only sub-resource's group, in resource order (
     expect(apiMdFileService.build(isaacus).content).toBe(
       readPinnedFile(isaacusSurface, '../../api.md'),
     );
+  });
+});
+
+describe('Python api.md: the `Shared Types` group (follow-up 481-S)', () => {
+  const { pythonWriter } = createTestPythonModule();
+  const { apiMdFileService } = createArtefactsModule(
+    pythonWriter.languageProfile,
+    new SpecPointerService(),
+  );
+  let oneBusAway: ISdkModel;
+
+  beforeAll(async () => {
+    oneBusAway = await buildSurfaceModel(oneBusAwaySurface, false);
+  }, 60_000);
+
+  it("opens api.md with O's `# Shared Types` fence, no `Types:` label (O api.md:1-5@b90fe1f)", () => {
+    const pinned = readPinnedFile(oneBusAwaySurface, '../../api.md').split('\n');
+    const written = apiMdFileService.build(oneBusAway).content.split('\n');
+
+    expect(pinned.slice(0, 5)).toEqual([
+      '# Shared Types',
+      '',
+      '```python',
+      'from onebusaway.types import References, ResponseWrapper',
+      '```',
+    ]);
+    expect(written.slice(0, 5)).toEqual(pinned.slice(0, 5));
   });
 });
