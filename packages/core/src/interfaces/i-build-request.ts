@@ -82,4 +82,14 @@ export interface IBuildRequest {
    * integrated branch.
    */
   configBranch?: string;
+  /**
+   * Under `--integrate`, a config branch `<B>` to merge into each target's integrated branch once
+   * the build has been integrated onto it: the action's `merge` mode passes its `merge_branch` input
+   * (F37 and F40, the config branch's merge into its parent). `<B>`'s own custom code is copied with
+   * `ConfigBranchService.mergeIntoParent`, vetted with the target's type check before the
+   * integrated branch moves, and pushed with it under `isPushing`. A copy that conflicts or fails
+   * the check stops the run with `configBranchConflict` and opens no review (ON-61). Not read with
+   * `configBranch`, whose run does not touch the integrated branch. No CLI flag sets it.
+   */
+  mergedConfigBranch?: string;
 }

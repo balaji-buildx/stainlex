@@ -367,6 +367,26 @@ describe('MergeModeService: the run', () => {
     ]);
   });
 
+  it('merges the merge_branch config branch into each integrated branch, raising no Note for it (F37, F40)', async () => {
+    const outcome = await runMerge({ github_token: 't', merge_branch: 'preview/feature-x' });
+
+    expect(core.buildRequests).toEqual([
+      expect.objectContaining({
+        isIntegrating: true,
+        isPushing: true,
+        mergedConfigBranch: 'preview/feature-x',
+      }),
+    ]);
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('merges no config branch when merge_branch is unset', async () => {
+    await runMerge();
+
+    expect(core.buildRequests).toHaveLength(1);
+    expect(core.buildRequests[0]).not.toHaveProperty('mergedConfigBranch');
+  });
+
   it('refuses a run that no pull_request event started, building nothing', async () => {
     writeEvent(null);
 

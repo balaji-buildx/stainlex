@@ -3,7 +3,8 @@
  * raises `Action/InputNotUsed` (P1). `github_token` reads the preview comment, `preview_comment_author`
  * names the login whose marked comment counts (push mode hands both on, task 589), and
  * `multiple_commit_messages` says whether a computed message is the target's own or the one every
- * SDK shares, as it did for the preview.
+ * SDK shares, as it did for the preview. `merge_branch` names the config branch merged into each
+ * integrated branch after the build is integrated.
  */
 export const mergeModeInputs: readonly string[] = [
   'config_path',
@@ -11,6 +12,7 @@ export const mergeModeInputs: readonly string[] = [
   'github_token',
   'preview_comment_author',
   'multiple_commit_messages',
+  'merge_branch',
 ];
 
 /**

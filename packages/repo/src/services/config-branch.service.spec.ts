@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigBranchConflictException } from '../exceptions/config-branch-conflict.exception.js';
 import { ConfigBranchRefusedException } from '../exceptions/config-branch-refused.exception.js';
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
+import type { IConfigBranchMergeOptions } from '../interfaces/i-config-branch-merge-options.js';
 import type { IConfigBranchRequest } from '../interfaces/i-config-branch-request.js';
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IIntegratedTreeCheckRequest } from '../interfaces/i-integrated-tree-check-request.js';
@@ -38,6 +39,9 @@ import { MergeChainService } from './merge-chain.service.js';
 
 /** The type check most builds pass, so post-merge vetting lands every merged pick. */
 const passingCheck = new PassingTreeCheck();
+
+/** A merge into the parent that passes the type check and pushes nothing. */
+const unpushedMerge: IConfigBranchMergeOptions = { treeCheck: passingCheck, isPushing: false };
 
 /**
  * A type check that flags the inherited custom file once the generated API's last line is
@@ -122,7 +126,7 @@ function runOn(branch: string, ...commands: string[][]): void {
 async function mergeOnceThenDropOnNext(): Promise<string> {
   await buildFeature([apiFile('v0', 'feature')]);
   commitOn('feature-x', [featureFile], 'feature custom code');
-  await service.mergeIntoParent(featureRequest(), collector);
+  await service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
   runOn(
     'next',
     ['rm', '--quiet', featureFile[0]],
@@ -142,7 +146,7 @@ async function mergeOnceThenDropOnNext(): Promise<string> {
 async function mergeOnceThenRelandAs(relandedMessage: (record: string) => string): Promise<string> {
   await buildFeature([apiFile('v0', 'feature')]);
   commitOn('feature-x', [featureFile], 'feature custom code');
-  await service.mergeIntoParent(featureRequest(), collector);
+  await service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
   const record = `feature-x ${tipOf('feature-x')}`;
   const relanded = git(repositoryPath, [
     'commit-tree',
@@ -287,7 +291,7 @@ describe('ConfigBranchService', () => {
     await buildFeature([apiFile('v0', 'feature')]);
     commitOn('feature-x', [featureFile], 'feature custom code');
 
-    expect(await service.mergeIntoParent(featureRequest(), collector)).toBe(true);
+    expect(await service.mergeIntoParent(featureRequest(), unpushedMerge, collector)).toBe(true);
 
     expect(git(repositoryPath, ['show', 'next:src/lib/feature.ts'])).toBe(featureFile[1].trim());
     expect(git(repositoryPath, ['show', 'next:src/api.ts'])).toBe(
@@ -315,11 +319,11 @@ describe('ConfigBranchService', () => {
   it('Q: a second merge of feature-x is refused, leaving next alone (ON-64)', async () => {
     await buildFeature([apiFile('v0', 'feature')]);
     commitOn('feature-x', [featureFile], 'feature custom code');
-    await service.mergeIntoParent(featureRequest(), collector);
+    await service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
     commitOn('feature-x', [laterFile], 'later');
     const nextAfterFirst = tipOf('next');
 
-    const merge = service.mergeIntoParent(featureRequest(), collector);
+    const merge = service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
 
     await expect(merge).rejects.toBeInstanceOf(ConfigBranchRefusedException);
     await expect(merge).rejects.toThrow('a config branch merges once');
@@ -330,9 +334,9 @@ describe('ConfigBranchService', () => {
   it('P0: after next deletes a copied file, a second merge is refused and the file stays deleted', async () => {
     const nextBefore = await mergeOnceThenDropOnNext();
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
     expect(listFiles('next')).not.toContain(featureFile[0]);
   });
@@ -342,9 +346,9 @@ describe('ConfigBranchService', () => {
     runOn('integrated/feature-x', ['merge', '--quiet', '--no-edit', 'next']);
     runOn('feature-x', ['merge', '--quiet', '--no-edit', 'integrated/feature-x']);
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      ConfigBranchRefusedException,
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow(ConfigBranchRefusedException);
     expect(tipOf('next')).toBe(nextBefore);
   });
 
@@ -354,16 +358,16 @@ describe('ConfigBranchService', () => {
     await service.prepare(featureRequest());
     runOn('feature-x', ['merge', '--quiet', '--no-edit', 'integrated/feature-x']);
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
   });
 
   it('Q3: refuses a re-merge when the copy reached next through a second parent', async () => {
     await buildFeature([apiFile('v0', 'feature')]);
     commitOn('feature-x', [featureFile], 'feature custom code');
-    await service.mergeIntoParent(featureRequest(), collector);
+    await service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
     git(repositoryPath, ['branch', 'side', 'next~1']);
     commitOn('side', [['src/lib/side.ts', 'export const side = 1;\n']], 'side work');
     runOn('side', ['merge', '--quiet', '--no-edit', 'next']);
@@ -371,9 +375,9 @@ describe('ConfigBranchService', () => {
     commitOn('feature-x', [laterFile], 'later');
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
   });
 
@@ -394,24 +398,24 @@ describe('ConfigBranchService', () => {
     ]);
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
   });
 
   it('Q7: refuses a re-merge after an older copy is cherry-picked back onto next', async () => {
     await buildFeature([apiFile('v0', 'feature')]);
     commitOn('feature-x', [featureFile], 'feature custom code');
-    await service.mergeIntoParent(featureRequest(), collector);
+    await service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
     const firstCopy = tipOf('next');
     runOn('next', ['cherry-pick', '--allow-empty', '--keep-redundant-commits', firstCopy]);
     commitOn('feature-x', [laterFile], 'later');
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
   });
 
@@ -431,7 +435,7 @@ describe('ConfigBranchService', () => {
       },
     );
 
-    expect(await service.mergeIntoParent(featureRequest(), collector)).toBe(false);
+    expect(await service.mergeIntoParent(featureRequest(), unpushedMerge, collector)).toBe(false);
 
     expect(listCodes()).toEqual(['Repo/CustomCodeChanged']);
     expect(tipOf('next')).toBe(nextBefore);
@@ -450,7 +454,7 @@ describe('ConfigBranchService', () => {
       },
     );
 
-    expect(await service.mergeIntoParent(featureRequest(), collector)).toBe(false);
+    expect(await service.mergeIntoParent(featureRequest(), unpushedMerge, collector)).toBe(false);
 
     expect(listCodes()).toEqual(['Repo/CustomCodeChanged']);
     expect(collector.list()[0]?.message).toContain('src/lib/custom.ts');
@@ -465,7 +469,7 @@ describe('ConfigBranchService', () => {
     git(repositoryPath, ['commit', '--quiet', '-m', 'feature code, amended']);
     git(repositoryPath, ['checkout', '--quiet', 'main']);
 
-    const merge = service.mergeIntoParent(featureRequest(), collector);
+    const merge = service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
 
     await expect(merge).rejects.toBeInstanceOf(ConfigBranchRefusedException);
     await expect(merge).rejects.toThrow('rewritten, amended or rebased');
@@ -475,7 +479,7 @@ describe('ConfigBranchService', () => {
   it('P1: refuses a merge of a feature-x that merged next in, leaving next alone', async () => {
     await buildFeature([apiFile('v0', 'feature')]);
     commitOn('feature-x', [featureFile], 'feature custom code');
-    await service.mergeIntoParent(featureRequest(), collector);
+    await service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
     runOn('feature-x', ['merge', '--quiet', '--no-edit', 'next']);
     runOn(
       'next',
@@ -485,7 +489,7 @@ describe('ConfigBranchService', () => {
     commitOn('feature-x', [laterFile], 'later');
     const nextBefore = tipOf('next');
 
-    const merge = service.mergeIntoParent(featureRequest(), collector);
+    const merge = service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
 
     await expect(merge).rejects.toBeInstanceOf(ConfigBranchRefusedException);
     await expect(merge).rejects.toThrow('a config branch merges once');
@@ -495,13 +499,17 @@ describe('ConfigBranchService', () => {
   it('P2: refuses a merge of a feature-x that merged a copied feature-y in, leaving next alone', async () => {
     await mergeOnceThenDropOnNext();
     await buildFeatureY();
-    await service.mergeIntoParent({ ...featureRequest(), configBranch: 'feature-y' }, collector);
+    await service.mergeIntoParent(
+      { ...featureRequest(), configBranch: 'feature-y' },
+      unpushedMerge,
+      collector,
+    );
     runOn('feature-x', ['merge', '--quiet', '--no-edit', '-X', 'ours', 'feature-y']);
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
   });
 
@@ -512,9 +520,9 @@ describe('ConfigBranchService', () => {
     runOn('feature-x', ['merge', '--quiet', '--no-edit', '-X', 'ours', 'feature-y']);
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      ConfigBranchRefusedException,
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow(ConfigBranchRefusedException);
     expect(tipOf('next')).toBe(nextBefore);
     expect(listFiles('next')).not.toContain('src/ygen.ts');
   });
@@ -525,7 +533,7 @@ describe('ConfigBranchService', () => {
     await buildFeature([apiFile('v0', 'feature-2')]);
     runOn('feature-x', ['merge', '--quiet', '--no-edit', 'integrated/feature-x']);
 
-    expect(await service.mergeIntoParent(featureRequest(), collector)).toBe(true);
+    expect(await service.mergeIntoParent(featureRequest(), unpushedMerge, collector)).toBe(true);
     expect(listFiles('next')).toContain(featureFile[0]);
   });
 
@@ -543,9 +551,9 @@ describe('ConfigBranchService', () => {
     ]);
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'no commit stainlex can find',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('no commit stainlex can find');
     expect(tipOf('next')).toBe(nextBefore);
   });
 
@@ -555,9 +563,9 @@ describe('ConfigBranchService', () => {
     git(repositoryPath, ['update-ref', 'refs/heads/feature-x', 'next']);
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toBeInstanceOf(
-      ConfigBranchRefusedException,
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toBeInstanceOf(ConfigBranchRefusedException);
     expect(tipOf('next')).toBe(nextBefore);
   });
 
@@ -572,9 +580,9 @@ describe('ConfigBranchService', () => {
       isMergeVetFailure: false,
     });
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toBeInstanceOf(
-      ConfigBranchRefusedException,
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toBeInstanceOf(ConfigBranchRefusedException);
   });
 
   it('a conflicting merge into next moves nothing and names the paths', async () => {
@@ -583,7 +591,7 @@ describe('ConfigBranchService', () => {
     commitOn('next', [apiFile('next-edit', 'v0')], 'next edits line 1');
     const nextBefore = tipOf('next');
 
-    const merge = service.mergeIntoParent(featureRequest(), collector);
+    const merge = service.mergeIntoParent(featureRequest(), unpushedMerge, collector);
 
     await expect(merge).rejects.toBeInstanceOf(ConfigBranchConflictException);
     await expect(merge).rejects.toMatchObject({ conflictingPaths: ['src/api.ts'] });
@@ -757,9 +765,9 @@ describe('ConfigBranchService copy records', () => {
     async (_shape, relandedMessage) => {
       const nextBefore = await mergeOnceThenRelandAs(relandedMessage);
 
-      await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-        'a config branch merges once',
-      );
+      await expect(
+        service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+      ).rejects.toThrow('a config branch merges once');
       expect(tipOf('next')).toBe(nextBefore);
       expect(listFiles('next')).not.toContain(featureFile[0]);
     },
@@ -785,7 +793,7 @@ describe('ConfigBranchService copy records', () => {
       await buildFeature([apiFile('v0', 'feature')]);
       commitOn('feature-x', [featureFile], 'feature custom code');
 
-      expect(await service.mergeIntoParent(featureRequest(), collector)).toBe(true);
+      expect(await service.mergeIntoParent(featureRequest(), unpushedMerge, collector)).toBe(true);
 
       expect(listFiles('next')).toContain(featureFile[0]);
       const warnings = collector
@@ -804,9 +812,9 @@ describe('ConfigBranchService copy records', () => {
     git(repositoryPath, ['config', key, value]);
     const nextBefore = await mergeOnceThenDropOnNext();
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
     expect(listFiles('next')).not.toContain(featureFile[0]);
   });
@@ -816,9 +824,9 @@ describe('ConfigBranchService copy records', () => {
     await buildFeature([apiFile('v0', 'feature-2')]);
     const nextBefore = tipOf('next');
 
-    await expect(service.mergeIntoParent(featureRequest(), collector)).rejects.toThrow(
-      'a config branch merges once',
-    );
+    await expect(
+      service.mergeIntoParent(featureRequest(), unpushedMerge, collector),
+    ).rejects.toThrow('a config branch merges once');
     expect(tipOf('next')).toBe(nextBefore);
   });
 });
