@@ -49,6 +49,7 @@ const model = (name: string, paramsModelName: string | null): IModelDefinition =
   isClosed: false,
   namingOverrides: [],
   name,
+  nameBeforeClassRename: null,
   specPointer: null,
   resourcePath: [],
   isStandaloneApi: false,

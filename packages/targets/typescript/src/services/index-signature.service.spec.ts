@@ -160,6 +160,7 @@ describe('IndexSignatureService', () => {
   it('declares a map model as an interface with one index signature', () => {
     const model: IModelDefinition = {
       name: 'Tags',
+      nameBeforeClassRename: null,
       specPointer: '',
       resourcePath: ['things'],
       isStandaloneApi: false,

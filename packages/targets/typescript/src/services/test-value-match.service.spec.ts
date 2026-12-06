@@ -331,6 +331,7 @@ describe('TestValueMatchService (T8b)', () => {
     const definition: IModelDefinition = {
       ...objectOf([property('id', true)]),
       name: 'Thing',
+      nameBeforeClassRename: null,
       specPointer: null,
       resourcePath: [],
       isStandaloneApi: false,

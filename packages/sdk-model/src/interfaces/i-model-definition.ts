@@ -14,6 +14,13 @@ export interface IModelDefinition {
   /** The type name, PascalCase: `account` in the config becomes `Account`. */
   name: string;
   /**
+   * The type name the model had before the SDK model renamed it for sharing a resource class's name
+   * (`ModelDeclarationService.renameClassClashes`), for example `SnapshotSchedule` for a `name` of
+   * `SnapshotSchedule2`; `null` when it was not renamed. Read by a target whose resource classes
+   * never take a model's name, so it writes the model under this name (Go, task 639 Go 4d).
+   */
+  nameBeforeClassRename: string | null;
+  /**
    * The JSON pointer of its schema, which locates findings about it, for example
    * `/components/schemas/Account`; `null` for an alias model, which has no schema of its own and so
    * no spec location. The SDK model's own findings about an alias sit at its declaration.

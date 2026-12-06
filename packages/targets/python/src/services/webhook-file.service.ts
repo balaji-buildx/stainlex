@@ -262,6 +262,7 @@ export class WebhookFileService {
   ): IModelDefinition {
     return {
       name,
+      nameBeforeClassRename: null,
       specPointer: null,
       resourcePath: [resourceName],
       isStandaloneApi: false,

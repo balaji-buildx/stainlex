@@ -74,6 +74,7 @@ export class ModelDefinitionService {
         {
           ...this.buildFields(declaredModel, context),
           name: declaredModel.name,
+          nameBeforeClassRename: declaredModel.nameBeforeClassRename,
           specPointer: declaredModel.reference?.slice('#'.length) ?? null,
           resourcePath: declaredModel.resourcePath,
           isStandaloneApi: declaredModel.isStandaloneApi,

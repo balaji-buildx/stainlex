@@ -86,6 +86,7 @@ function buildModel(
 ): IModelDefinition {
   return {
     name,
+    nameBeforeClassRename: null,
     specPointer: '',
     resourcePath: ['cards'],
     isStandaloneApi: false,

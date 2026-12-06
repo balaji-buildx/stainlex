@@ -102,6 +102,9 @@ describe('resource class names in the type-name scope (F7, M5c task 494)', () =>
 
     expect(listModelNames(model)).toEqual(['Cards2']);
     expect(model.resources[0]?.subresources.map(({ name }) => name)).toEqual(['cards']);
+    expect(model.models.map(({ nameBeforeClassRename }) => nameBeforeClassRename)).toEqual([
+      'Cards',
+    ]);
     expect(listCollisions(diagnostics)).toEqual([
       'The model accounts.cards would be named Cards, which is also the class name of a resource under accounts, so it is named Cards2.',
     ]);
@@ -118,6 +121,7 @@ describe('resource class names in the type-name scope (F7, M5c task 494)', () =>
     );
 
     expect(listModelNames(model)).toEqual(['Accounts']);
+    expect(model.models[0]?.nameBeforeClassRename).toBeNull();
     expect(listCollisions(diagnostics)).toEqual([]);
   });
 
