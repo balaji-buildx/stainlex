@@ -274,6 +274,126 @@ func TestSubResources(t *testing.T) {
 `;
 
 /**
+ * H's shape (task 639 Go 4d): a model declared on `instances` and named like its sub-resource's
+ * class, as `instances.snapshot_schedule` beside the sub-resource `snapshot_schedule`
+ * (H:instance.go:1184, instancesnapshotschedule.go:24@8dd4897), on v2.
+ */
+const parentClassNamedConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.invalid
+resources:
+  instances:
+    models: { instance: Instance, volume_tag: VolumeTag }
+    methods:
+      retrieve: get /instances/{id}
+    subresources:
+      volume_tag:
+        methods:
+          retrieve: get /tags/{tag}
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go, enable_v2: true } }
+`;
+
+/**
+ * K's shape (task 639 Go 4d): a sub-resource declaring a model named like its own class, as
+ * `recipients.channel_data.channel_data` (K:recipientchanneldata.go:20, 34@4b86a0d), on v1.
+ */
+const ownClassNamedConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.invalid
+resources:
+  instances:
+    models: { instance: Instance }
+    methods:
+      retrieve: get /instances/{id}
+    subresources:
+      volume_tag:
+        models: { volume_tag: VolumeTag }
+        methods:
+          retrieve: get /tags/{tag}
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go } }
+`;
+
+/** The Go test of both shapes: the sub-resource's method returns the model under its own name. */
+const classNamedGoTest = `package hostco_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.invalid/hostco-go"
+	"example.invalid/hostco-go/option"
+)
+
+func TestClassNamedModel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(\`{"tag":"t1"}\`))
+	}))
+	defer server.Close()
+	client := hostco.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	var tag *hostco.VolumeTag
+	tag, err := client.Instances.VolumeTag.Get(context.Background(), "t1")
+	if err != nil || tag.Tag != "t1" {
+		t.Fatalf("tag %#v %v", tag, err)
+	}
+}
+`;
+
+/**
+ * H's shape (D113): `instances` declares `port_mapping`, whose schema no method reaches
+ * (H stainless.yml:90@ebac695, openapi.yml@ebac695), on v2.
+ */
+const unreachedSpec = v1Spec.replace(
+  '    VolumeTag:\n',
+  '    PortMapping:\n      type: object\n      required: [port]\n      properties:\n        port: { type: integer }\n    VolumeTag:\n',
+);
+
+/** The unreached model's config, on v2; `{forced}` is replaced by its `force_generation` entry. */
+const unreachedConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.invalid
+resources:
+  instances:
+    models: { instance: Instance, volume_tag: VolumeTag, port_mapping: {forced} }
+    methods:
+      retrieve: get /instances/{id}
+      tag: get /tags/{tag}
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go, enable_v2: true } }
+`;
+
+/** The unreached model's Go test: the instance is still read. */
+const unreachedGoTest = `package hostco_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.invalid/hostco-go"
+	"example.invalid/hostco-go/option"
+)
+
+func TestUnreachedModel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(\`{"id":"i1"}\`))
+	}))
+	defer server.Close()
+	client := hostco.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	instance, err := client.Instances.Get(context.Background(), "i1")
+	if err != nil || instance.ID != "i1" {
+		t.Fatalf("instance %#v %v", instance, err)
+	}
+}
+`;
+
+/**
  * A spec with A's skill-version shape (task 636 B2): a sub-resource method with a path field and a
  * header field and nothing else (A:betaskillversion.go:62-78, 334-341@80df704).
  */
@@ -467,6 +587,95 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
       const instance = files.find(({ path }) => path === 'instance.go')?.content ?? '';
       expect(instance).toContain('\tr.VolumeTags = NewInstanceVolumeTagService(opts...)\n');
       expect(files.map(({ path }) => path)).toContain('instancevolumetag.go');
+    },
+  );
+
+  it.each([
+    ['declared on the parent, as H writes it (v2)', 'parent-class-named', parentClassNamedConfig],
+    ['declared on the sub-resource, as K writes it (v1)', 'own-class-named', ownClassNamedConfig],
+  ])(
+    'keeps the name of a model named like a sub-resource class, %s (task 639 Go 4d)',
+    { timeout: goColdBuildTimeoutMs },
+    async (_shape, name, configYaml) => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(v1Spec, configYaml);
+
+      const files = await writeAndRun(model, name, classNamedGoTest);
+
+      expect(model.models.map((definition) => definition.name)).toContain('VolumeTag2');
+      const sources = files.map(({ content }) => content).join('\n');
+      expect(sources).toContain('type VolumeTag struct {');
+      expect(sources).toMatch(
+        /\) Get\(ctx context\.Context, tag string, opts \.\.\.option\.RequestOption\) \(res \*VolumeTag, err error\) \{/,
+      );
+      expect(sources).not.toContain('VolumeTag2');
+    },
+  );
+
+  it.each([
+    ['leaves out a declared model no method reaches, as H does', 'unreached', 'PortMapping', false],
+    [
+      'writes it when force_generation keeps it',
+      'forced',
+      '{ openapi_uri: PortMapping, force_generation: true }',
+      true,
+    ],
+  ])(
+    'D113: %s (v2)',
+    { timeout: goColdBuildTimeoutMs },
+    async (_rule, name, portMappingEntry, isWritten) => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(
+        unreachedSpec,
+        unreachedConfig.replace('{forced}', portMappingEntry),
+      );
+
+      const files = await writeAndRun(model, name, unreachedGoTest);
+
+      expect(model.models.find(({ name: modelName }) => modelName === 'PortMapping')).toMatchObject(
+        {
+          isMethodReached: false,
+          isForcedReached: isWritten,
+          isForced: isWritten,
+        },
+      );
+      const sources = files.map(({ content }) => content).join('\n');
+      expect(sources.includes('type PortMapping struct {')).toBe(isWritten);
+      expect(sources).toContain('type VolumeTag struct {');
+      expect(
+        goWriter.languageProfile
+          .listWrittenModels(['instances'], model)
+          .map(({ name: modelName }) => modelName),
+      ).toEqual(isWritten ? ['Instance', 'VolumeTag', 'PortMapping'] : ['Instance', 'VolumeTag']);
+    },
+  );
+
+  it(
+    'D113: writes what a forced model names, though no method reaches it (v2, fix round 2)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(
+        unreachedSpec.replace(
+          '        port: { type: integer }\n',
+          "        port: { type: integer }\n        protocol: { $ref: '#/components/schemas/Protocol' }\n    Protocol: { type: string, enum: [tcp, udp] }\n",
+        ),
+        unreachedConfig.replace(
+          'port_mapping: {forced} }',
+          'port_mapping: { openapi_uri: PortMapping, force_generation: true }, protocol: Protocol }',
+        ),
+      );
+
+      const files = await writeAndRun(model, 'forced-closure', unreachedGoTest);
+
+      expect(model.models.find(({ name }) => name === 'Protocol')).toMatchObject({
+        isMethodReached: false,
+        isForcedReached: true,
+        isForced: false,
+      });
+      const sources = files.map(({ content }) => content).join('\n');
+      expect(sources).toContain('type PortMapping struct {');
+      expect(sources).toContain('type Protocol string');
     },
   );
 

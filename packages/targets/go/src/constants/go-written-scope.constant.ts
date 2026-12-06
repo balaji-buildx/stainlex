@@ -549,6 +549,23 @@ export const isSharedModel = ({
   !excludedTargets.includes(goTarget);
 
 /**
+ * Whether Go writes a declared model at all: a method reaches it, or a `force_generation: true` model
+ * reaches it (itself included), the config reference saying the key generates a model even when no
+ * endpoint uses it (config-reference-resources.md, `resources.*.models.*.force_generation`,
+ * retrieved 2026-11-10). hypeman's config declares `BuildPolicy` and `PortMapping`, which no method
+ * reaches, and H writes neither (H stainless.yml:90, 196@ebac695). One pin, so UNCONFIRMED (D113);
+ * TypeScript writes such a model (hypeman-ts builds.ts:157@22f83f9).
+ *
+ * @param definition - a declared model.
+ * @returns whether Go writes it.
+ */
+export const isWrittenModel = ({
+  isMethodReached,
+  isForcedReached,
+}: Pick<IModelDefinition, 'isMethodReached' | 'isForcedReached'>): boolean =>
+  isMethodReached || isForcedReached;
+
+/**
  * The type of the parameter a method's refusal names alone, exactly `<location> parameter <wire
  * name>` as both surfaces describe one, so its owner follows its type; none for a refusal that
  * names a further cause (`, <reason>`, `beside a body`), which stays F23's (`GoUnwritableShapeFinder`;

@@ -24,6 +24,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
   goShapeOwner,
+  isWrittenModel,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -281,10 +282,14 @@ export class GoLanguageProfile implements ILanguageProfile {
    * {@inheritDoc ILanguageProfile.applyNamingOverrides}
    *
    * @remarks
-   * Go: none; the Go writer refuses a naming override on a model instead of honouring it.
+   * Go: the model as Go writes it, which the writer reads too: each model under the name Go keeps
+   * (`GoNamingService.restoreClassClashNames`), and without the declared models Go does not write
+   * (`isWrittenModel`, D113). The Go writer refuses a naming override on a model instead of
+   * honouring it.
    */
   applyNamingOverrides(model: ISdkModel): ISdkModel {
-    return model;
+    const named = this.goNamingService.restoreClassClashNames(model);
+    return { ...named, models: named.models.filter(isWrittenModel) };
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenModels} */
@@ -292,6 +297,7 @@ export class GoLanguageProfile implements ILanguageProfile {
     return model.models.filter(
       (definition) =>
         !definition.excludedTargets.includes(goTarget) &&
+        isWrittenModel(definition) &&
         definition.resourcePath.join('.') === resourcePath.join('.'),
     );
   }

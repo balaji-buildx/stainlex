@@ -164,6 +164,56 @@ async function resolveModels(
   return { declaredModels, definitions, diagnostics: collector.list() };
 }
 
+/** The definition of `AccountAlias`, a declared model whose schema is a bare `$ref` chain. */
+const accountAliasDefinition: IModelDefinition = {
+  name: 'AccountAlias',
+  nameBeforeClassRename: null,
+  specPointer: '/components/schemas/AccountAlias',
+  resourcePath: ['accounts'],
+  isStandaloneApi: false,
+  description: null,
+  additionalProperties: null,
+  isClosed: false,
+  composedModels: [],
+  unmergedTypes: [],
+  objectConstraints: null,
+  nonObjectType: null,
+  aliasOf: null,
+  deprecation: null,
+  paramsModelName: null,
+  excludedTargets: [],
+  isForced: false,
+  isParamsForced: false,
+  keepsGoParamsName: false,
+  namingOverrides: [],
+  wireUse: ModelWireUse.response,
+  isMethodReached: false,
+  isForcedReached: false,
+  properties: [
+    {
+      wireName: 'id',
+      specPointer: '/components/schemas/AccountAlias/properties/id',
+      type: {
+        kind: TypeReferenceKind.primitive,
+        primitive: PrimitiveKind.string,
+        format: null,
+        constraints: null,
+        isNullable: false,
+        isRecursionCut: false,
+      },
+      isRequired: true,
+      description: null,
+      paginationPurpose: null,
+      excludedTargets: [],
+      example: null,
+      deprecation: null,
+      terraform: null,
+      isReadOnly: false,
+      isWriteOnly: false,
+    },
+  ],
+};
+
 describe('ModelDefinitionService', () => {
   it('reads a bare name and a full reference alike, naming each model in PascalCase', async () => {
     const { declaredModels, diagnostics } = await resolveModels(
@@ -393,53 +443,7 @@ describe('ModelDefinitionService', () => {
     );
 
     expect(diagnostics).toEqual([]);
-    expect(definitions).toEqual([
-      {
-        name: 'AccountAlias',
-        specPointer: '/components/schemas/AccountAlias',
-        resourcePath: ['accounts'],
-        isStandaloneApi: false,
-        description: null,
-        additionalProperties: null,
-        isClosed: false,
-        composedModels: [],
-        unmergedTypes: [],
-        objectConstraints: null,
-        nonObjectType: null,
-        aliasOf: null,
-        deprecation: null,
-        paramsModelName: null,
-        excludedTargets: [],
-        isForced: false,
-        isParamsForced: false,
-        keepsGoParamsName: false,
-        namingOverrides: [],
-        wireUse: ModelWireUse.response,
-        properties: [
-          {
-            wireName: 'id',
-            specPointer: '/components/schemas/AccountAlias/properties/id',
-            type: {
-              kind: TypeReferenceKind.primitive,
-              primitive: PrimitiveKind.string,
-              format: null,
-              constraints: null,
-              isNullable: false,
-              isRecursionCut: false,
-            },
-            isRequired: true,
-            description: null,
-            paginationPurpose: null,
-            excludedTargets: [],
-            example: null,
-            deprecation: null,
-            terraform: null,
-            isReadOnly: false,
-            isWriteOnly: false,
-          },
-        ],
-      },
-    ]);
+    expect(definitions).toEqual([accountAliasDefinition]);
   });
 
   it('records the resource that declares each model', async () => {

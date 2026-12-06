@@ -7,7 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, ModelRenameService } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -281,7 +281,7 @@ describe('the v2 params (M5b task 449)', () => {
       readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
       config,
     );
-    const goNamingService = new GoNamingService(modelNamingService);
+    const goNamingService = new GoNamingService(modelNamingService, new ModelRenameService());
     const goTypeService = new GoTypeService(goNamingService);
     const goSourceService = new GoSourceService();
     const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
@@ -502,7 +502,7 @@ describe('the v2 params (M5b task 449)', () => {
       ),
       paramsConfig.replace(
         '      tier: Tier\n',
-        '      tier: Tier\n      item_new_params_kind: ItemNewParamsKind\n',
+        '      tier: Tier\n      item_new_params_kind: { openapi_uri: ItemNewParamsKind, force_generation: true }\n',
       ),
     );
 

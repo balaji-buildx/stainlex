@@ -74,6 +74,7 @@ export class ModelDefinitionService {
         {
           ...this.buildFields(declaredModel, context),
           name: declaredModel.name,
+          nameBeforeClassRename: declaredModel.nameBeforeClassRename,
           specPointer: declaredModel.reference?.slice('#'.length) ?? null,
           resourcePath: declaredModel.resourcePath,
           isStandaloneApi: declaredModel.isStandaloneApi,
@@ -90,8 +91,10 @@ export class ModelDefinitionService {
           isForced: declaredModel.isForced,
           isParamsForced: declaredModel.isParamsForced,
           ...this.readCarriedExtensions(declaredModel, context),
-          // A placeholder until `ModelWireUseService.recordWireUse` walks the built methods.
+          // Placeholders until `ModelWireUseService.recordWireUse` walks the built methods.
           wireUse: ModelWireUse.response,
+          isMethodReached: false,
+          isForcedReached: false,
         },
       ];
     });

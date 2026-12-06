@@ -392,6 +392,7 @@ export class NormalizerService {
     registry.typeNames.add(uniqueName);
     registry.models.push({
       name: uniqueName,
+      nameBeforeClassRename: null,
       configName: componentName,
       resourcePath: [sharedResourceName],
       isStandaloneApi: false,

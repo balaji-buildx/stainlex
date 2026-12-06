@@ -17,7 +17,11 @@
  * Warning since task 636's Python part, so nothing refuses OneBusAway's build. Since task 639 (fix
  * round 4, B5) v2 writes an enum inside a body object, maps and lists of inline objects and a raw
  * body beside query params, so nothing refuses hypeman's build either. Since its B4 headers part, a
- * header the client sends itself is no params field, so anthropic's header refusals go.
+ * header the client sends itself is no params field, so anthropic's header refusals go. Since task
+ * 639 Go 4d fix round 1 (D113), Go leaves out a declared model no method reaches: the derived
+ * anthropic config links no `stream_event_model`, so its stream event models (`MessageStreamEvent`,
+ * its six members) and the deltas only they reach (`CitationsDelta`, `BetaCitationsDelta`,
+ * `BetaMessageDeltaUsage`) are unreached, and their 10 refusals go (91 to 81).
  */
 export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -70,7 +74,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write model Base64ImageSource: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaBase64ImageSource: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaCacheControlEphemeral: its params form yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model BetaCitationsDelta: property citation yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaContainerParams: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaContentBlock: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaContentBlockSource: its params form yet (F23 (M5)), so go is not built.',
@@ -81,7 +84,6 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write model BetaMessage: property content yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessage: property context_management yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaMessageBatchIndividualResponse: property result yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model BetaMessageDeltaUsage: property iterations yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaOutputConfig: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaRequestDocumentBlock: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaRequestMCPServerToolConfiguration: its params form yet (F23 (M5)), so go is not built.',
@@ -94,20 +96,12 @@ export const goParityRefusals: ReadonlyMap<string, readonly string[]> = new Map(
       'The go target cannot write model BetaToolChoice: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
       'The go target cannot write model BetaUsage: property iterations yet (F23 (M5)), so go is not built.',
       'The go target cannot write model CacheControlEphemeral: its params form yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model CitationsDelta: property citation yet (F23 (M5)), so go is not built.',
       'The go target cannot write model ContentBlock: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model ContentBlockDeltaEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
       'The go target cannot write model ContentBlockSource: its params form yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model ContentBlockStartEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model ContentBlockStopEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
       'The go target cannot write model ErrorResponse: property error yet (F23 (M5)), so go is not built.',
       'The go target cannot write model JSONOutputFormat: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model Message: property content yet (F23 (M5)), so go is not built.',
       'The go target cannot write model MessageBatchIndividualResponse: property result yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model MessageDeltaEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model MessageStartEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model MessageStopEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
-      'The go target cannot write model MessageStreamEvent: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses yet (F23 (M5)), so go is not built.',
       'The go target cannot write model OutputConfig: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model ThinkingConfigAdaptive: its params form yet (F23 (M5)), so go is not built.',
       'The go target cannot write model ThinkingConfigEnabled: its params form yet (F23 (M5)), so go is not built.',

@@ -195,6 +195,7 @@ export class ModelDeclarationService {
       ...this.readAttributes(source, target.schema, target.reference, context),
       ...target,
       name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
+      nameBeforeClassRename: null,
       configName: source.configName,
       resourcePath: source.resourcePath,
       isStandaloneApi: this.isStandaloneResource(source.resourcePath, context),
@@ -289,7 +290,8 @@ export class ModelDeclarationService {
    * resource's parent's and its resource's own, `ModelNamingService.resolveTypeNameFamilies`): a
    * TypeScript parent namespace and index export both, so the build would fail at `tsc` (M5c task
    * 494). The model takes the next free `<name><n>` from 2 and raises `Name/Collision` (Warning),
-   * as a nested type does; the class keeps its name, which the config's resource key gives.
+   * as a nested type does; the class keeps its name, which the config's resource key gives. The
+   * name it had is kept as `nameBeforeClassRename`, for a target whose classes never clash.
    * Renaming the model, not the class, is stainlex-own: UNCONFIRMED (D38). A model named like its own
    * resource's class keeps its name, as the pins do (`isNameKeptBesideClass`, H-M7 7).
    *
@@ -338,7 +340,7 @@ export class ModelDeclarationService {
         target: null,
         fix: 'Give the model another name, or rename the resource.',
       });
-      return { ...model, name };
+      return { ...model, name, nameBeforeClassRename: model.name };
     });
   }
 

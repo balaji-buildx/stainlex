@@ -5,9 +5,11 @@ import {
   type ICustomCasingModel,
   type IEnvironmentModel,
   type IMethodModel,
+  type ISdkModel,
   type ModelNamingService,
   defaultInitialisms,
 } from '@stainlex/sdk-model';
+import { ModelRenameService } from '@stainlex/writer-kit';
 
 import {
   goCasingOverridesBySurface,
@@ -77,8 +79,44 @@ const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
 export class GoNamingService {
   /**
    * @param modelNamingService - the SDK model's namer, which owns casing and singularising.
+   * @param modelRenameService - renames declared models everywhere the SDK model names them;
+   *   stateless, so one of its own by default.
    */
-  constructor(private readonly modelNamingService: ModelNamingService) {}
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly modelRenameService: ModelRenameService = new ModelRenameService(),
+  ) {}
+
+  /**
+   * Gives back each declared model the name the SDK model's class-clash rename took from it
+   * (`IModelDefinition.nameBeforeClassRename`), everywhere the model is named, so Go writes
+   * `SnapshotSchedule` where TypeScript writes `SnapshotSchedule2`.
+   *
+   * @remarks
+   * A Go service is always `<Name>Service`, so a model never shares a resource's Go name, and the
+   * Go pins keep the name in both shapes the rename covers (task 639 Go 4d):
+   * - a model declared on a resource and named like its sub-resource's class:
+   *   `type SnapshotSchedule struct` beside `InstanceSnapshotScheduleService`
+   *   (H:instance.go:1184, instancesnapshotschedule.go:24@8dd4897);
+   * - a model declared on a sub-resource and named like its own class: `type ChannelData struct`
+   *   beside `RecipientChannelDataService` (K:recipientchanneldata.go:20, 34@4b86a0d).
+   * The SDK model's `Name/Collision` warning for the rename is still raised: it is right for
+   * TypeScript, and the SDK model is shared. Only declared models are restored: an inferred method
+   * type name or a V2 shared name numbered against a class keeps its number (no pin shows either).
+   *
+   * @param model - the SDK model.
+   * @returns the model as Go names it: the same model when nothing was renamed.
+   */
+  restoreClassClashNames(model: ISdkModel): ISdkModel {
+    return this.modelRenameService.renameModels(
+      model,
+      new Map(
+        model.models.flatMap(({ name, nameBeforeClassRename }): Array<[string, string]> =>
+          nameBeforeClassRename === null ? [] : [[name, nameBeforeClassRename]],
+        ),
+      ),
+    );
+  }
 
   /**
    * Names an exported identifier: a field, a type or an option.

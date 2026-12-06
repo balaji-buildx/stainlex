@@ -214,7 +214,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       const model = await buildGadgetsModel(
         spec,
         options,
-        '    models: { gadget: Gadget, gadget_kind: GadgetKind }\n',
+        '    models: { gadget: Gadget, gadget_kind: { openapi_uri: GadgetKind, force_generation: true } }\n',
       );
       const { shapes, warnings } = goWriter.inspect(model);
 

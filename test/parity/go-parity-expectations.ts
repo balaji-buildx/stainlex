@@ -3,19 +3,6 @@ import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { anthropicGoReownedReason, phase3Owner, wireReownedReason } from './parity-run-support.js';
 
-/** The owner of the Go writer's open rows: the Go target feature and the rounds that fix its rows. */
-const goWriterOwner = 'F23 (M5), parity fix rounds';
-
-/** Why `goWriterOwner` owns them (task 639 controller ruling, 2026-12-05). */
-const goWriterReason =
-  'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
-
-/**
- * Why `goWriterOwner` owns hypeman's check-2 rows: none is a writer shape yet, each is an SDK model
- * reading the pins contradict, recorded in go-output-observed-v1-20 section 3 (task 639 round 4c).
- */
-const hypemanReason = `${goWriterReason} Hypeman's check-2 rows come from the SDK model, not the Go writer: a model named like a sub-resource class of its own resource is still renamed (SnapshotSchedule2 and the signatures naming it), which H keeps and TypeScript cannot yet write (task 639 TS round 4b); and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-20, section 3).`;
-
 /**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
  * writer row. Every pinned v1 runtime spells the empty interface `interface{}` in the client's request
@@ -132,13 +119,28 @@ const runtimeSpellingReason =
  * compares: Go raises the head's `go` line from 1.22 to 1.24.0, and the 41 carried requirements H
  * marks `// indirect` lose that marker (go-output-observed-v1-20 section 1).
  *
+ * Fix round 4d, Go (task 639, 2026-12-06): Go never takes the SDK model's class-clash rename, as
+ * H's `SnapshotSchedule` (instance.go:1184@8dd4897) and K's `ChannelData`
+ * (recipientchanneldata.go:34@4b86a0d) show beside their `…Service` (controller ruling; TypeScript
+ * keeps its rename). The Go target writes each model under `nameBeforeClassRename`
+ * (`GoNamingService.restoreClassClashNames`), so hypeman-go loses `SnapshotSchedule2` and the two
+ * `InstanceSnapshotScheduleService` signatures (check 2, 11 to 8). The 8 left are the declared models
+ * no method reaches (go-output-observed-v1-23 section 2).
+ *
+ * Fix round 4d, fix round 1 (task 639, 2026-12-06): the user's D113 has Go leave out a declared
+ * model no method reaches unless `force_generation` keeps it (`IModelDefinition.isMethodReached`,
+ * `isWrittenModel`), as H leaves out `BuildPolicy` and `PortMapping` (H stainless.yml:90,
+ * 196@ebac695). Check 2 loses their 8 rows (8 to 0) and passes, so only check 3's D108 row is left.
+ * anthropic's refusals fall from 91 to 81: its derived config links no `stream_event_model`, so the
+ * stream event models (`MessageStreamEvent` and its members) and the deltas only they reach are
+ * unreached and left out, though A writes them (its real config is not published).
  * Parity round 5, fix round 1 (2026-12-06): by user decision D112, anthropic-go is owned by phase 3. Its 91 refusals
  * stay recorded; writing them would still leave check 1 failing on hand edits inside generated files.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 81 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
@@ -149,11 +151,12 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'hypeman-go-0.21.0',
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 1 passes and check 3 runs since round 4c
-    // (2026-12-06); check 3's one row is the empty baseline recording, phase 3's under D108.
-    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 11, 1],
-    owner: goWriterOwner,
-    ownerReason: hypemanReason,
+    // (2026-12-06); check 2 passes since round 4d fix round 1 (D113, 2026-12-06); check 3's one
+    // row is the empty baseline recording, phase 3's under D108.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.passed, ParityCheckStatus.failed],
+    differenceCounts: [0, 0, 1],
+    owner: null,
+    ownerReason: null,
     checkOwners: [
       { check: ParityCheckKind.wire, owner: phase3Owner, ownerReason: wireReownedReason },
     ],
