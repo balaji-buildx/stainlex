@@ -11,12 +11,6 @@ const goWriterReason =
   'Shapes the Go writer does not yet write as the pin does (refusals, or written rows that differ); each row is a Go writer fix for the parity fix rounds (task 639 controller ruling, 2026-12-05).';
 
 /**
- * Why `goWriterOwner` owns hypeman's check-2 rows: none is a writer shape yet, each is an SDK model
- * reading the pins contradict, recorded in go-output-observed-v1-20 section 3 (task 639 round 4c).
- */
-const hypemanReason = `${goWriterReason} Hypeman's check-2 rows come from the SDK model, not the Go writer: the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out; one pin, so the rule is UNCONFIRMED and not implemented (go-output-observed-v1-21, section 2).`;
-
-/**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
  * writer row. Every pinned v1 runtime spells the empty interface `interface{}` in the client's request
  * methods and `option.WithJSONSet` (O client.go:153, option/requestoption.go:171@f279718, `go 1.22`;
@@ -139,11 +133,19 @@ const runtimeSpellingReason =
  * (`GoNamingService.restoreClassClashNames`), so hypeman-go loses `SnapshotSchedule2` and the two
  * `InstanceSnapshotScheduleService` signatures (check 2, 11 to 8). The 8 left are the declared models
  * no method reaches (go-output-observed-v1-21 section 2).
+ *
+ * Fix round 4d, fix round 1 (task 639, 2026-12-06): the user's D113 has Go leave out a declared
+ * model no method reaches unless `force_generation` keeps it (`IModelDefinition.isMethodReached`,
+ * `isWrittenModel`), as H leaves out `BuildPolicy` and `PortMapping` (H stainless.yml:90,
+ * 196@ebac695). Check 2 loses their 8 rows (8 to 0) and passes, so only check 3's D108 row is left.
+ * anthropic's refusals fall from 91 to 81: its derived config links no `stream_event_model`, so the
+ * stream event models (`MessageStreamEvent` and its members) and the deltas only they reach are
+ * unreached and left out, though A writes them (its real config is not published).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 81 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: goWriterOwner,
@@ -154,11 +156,12 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'hypeman-go-0.21.0',
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 1 passes and check 3 runs since round 4c
-    // (2026-12-06); check 3's one row is the empty baseline recording, phase 3's under D108.
-    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 8, 1],
-    owner: goWriterOwner,
-    ownerReason: hypemanReason,
+    // (2026-12-06); check 2 passes since round 4d fix round 1 (D113, 2026-12-06); check 3's one
+    // row is the empty baseline recording, phase 3's under D108.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.passed, ParityCheckStatus.failed],
+    differenceCounts: [0, 0, 1],
+    owner: null,
+    ownerReason: null,
     checkOwners: [
       { check: ParityCheckKind.wire, owner: phase3Owner, ownerReason: wireReownedReason },
     ],

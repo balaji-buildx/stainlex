@@ -13,14 +13,14 @@ sources:
 retrieved: 2026-12-06
 ---
 
-# Go output observed (v1, part 21): Go keeps a declared model's name beside a resource class; declared models no method reaches
+# Go output observed (v1, part 21): Go keeps a declared model's name beside a resource class; Go leaves out a declared model no method reaches
 
 This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
 [20](go-output-observed-v1-20.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
 O (OneBusAway go-sdk) and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is
 paraphrased, and nothing from the repositories was executed. The sources were read in stainlex's pinned reference cache
 (`test/reference/.cache`) and the committed real configs (`test/fixtures/config/real`). Task 639's Go part 4d (M7
-parity round 4) acts on section 1. Section 2 is recorded, not acted on.
+parity round 4) acts on section 1, and its fix round 1 on section 2 (D113).
 
 ## 1. Go never takes the class-clash rename of a declared model
 
@@ -60,7 +60,7 @@ output was searched.
 - Only declared models are restored. An inferred method type name or a normalizer V2 shared name numbered against a
   resource class (F7, M5c task 494) keeps its number in Go too. No pin shows either case, so it is unmeasured.
 
-## 2. Declared models no method reaches: one pin, not confirmed
+## 2. Declared models no method reaches: one pin, adopted for Go (D113)
 
 **What H shows.** hypeman's config declares `builds.models.build_policy` and `instances.models.port_mapping`
 (stainless.yml:196, 90@ebac695), so they are not spec-only schemas. No `$ref` from any configured method reaches
@@ -89,5 +89,27 @@ The config reference describes `resources.*.models.*.force_generation` as genera
 it ([config reference, resources](config-reference-resources.md)), which implies that some target leaves such a model
 out by default. hypeman-ts writes both models anyway, so the default is not the same in every target.
 
-**Status.** "Go leaves out a declared model no method reaches" rests on two models of one pin. It stays UNCONFIRMED and
-is not implemented. Whether to adopt it is for the user. Owner: F23 (M5), parity fix rounds.
+**Status.** "Go leaves out a declared model no method reaches" rests on two models of one pin, so it is UNCONFIRMED.
+
+**Ruled and built (2026-12-06, [D113](../06-decisions/decision-log-phase-2.md), task 639 Go 4d fix round 1).** The user
+adopted the rule for Go, with a phase 3 re-check against more Go pins.
+- **The fact.** The SDK model records `IModelDefinition.isMethodReached` beside `wireUse`
+  (`ModelWireUseService.recordWireUse`). A model is reached when any of these holds:
+  - a request or response type of some method names it, at any depth;
+  - a request names it before its `param_model` swap;
+  - it is a method's body model, flattened or not, which keeps H's `StandbyInstanceRequestParam`;
+  - it is the event of a `text/event-stream` response no `streaming` block configures, which keeps H's `BuildEvent`
+    (build.go:83, 165@8dd4897);
+  - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias).
+- **Go.** The writer drops a declared model that is neither reached nor `force_generation: true` (`isWrittenModel`)
+  before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
+  same rule, so `api.md` agrees.
+- **`force_generation`.** It was already read (`IModelDefinition.isForced`, an honoured key) and changed no output.
+  Go now honours it: a forced model is written though unreached.
+- **Other targets.** TypeScript and Python read neither fact and write every model, as hypeman-ts does.
+- **Result.** hypeman-go's check 2 goes from 8 to 0.
+- **A side effect on anthropic-sdk-go, which stays refused.** stainlex's derived anthropic config links no
+  `stream_event_model`, so `MessageStreamEvent`, its six member events, and the deltas only they reach are unreached
+  and left out. Their 10 refusals go (91 to 81). A writes those types (for example `type MessageStreamEventUnion`).
+  Its real config is not published, so whether it links them is unknown. If the derived config is ever built for
+  parity, it would need a `stream_event_model` taken from evidence, or those types would be missing.

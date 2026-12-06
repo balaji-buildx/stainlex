@@ -238,3 +238,19 @@ The Go profile writes the README and `api.md` (`artefactSupport` now lists both)
   four pins. `GoServiceRenderer.toMethodArguments` is public so the line declares the arguments the method does.
 - **Not written (UNCONFIRMED).** Code blocks that call an SDK method, the Usage program, the version pin, the
   Contributing and Development sections, the `$shared` api.md group, and a stream-only method's entry.
+
+## Update, 2026-12-06: Go keeps a declared model's name, and leaves out one no method reaches (task 639 Go 4d)
+
+- **Class-clash names.** The Go target writes a declared model under the name it had before the SDK model's class-clash
+  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.restoreClassClashNames`), as H's
+  `SnapshotSchedule` and K's `ChannelData` are written beside their `…Service`. TypeScript keeps its rename (controller
+  ruling; [Go output observed, part 21](../03-stainless-reference/go-output-observed-v1-21.md), section 1).
+- **Unreached declared models (D113, UNCONFIRMED).** Go leaves out a declared model no method reaches unless
+  `force_generation: true` keeps it (`IModelDefinition.isMethodReached`, `isWrittenModel`), as H leaves out
+  `BuildPolicy` and `PortMapping`. TypeScript and Python still write every model (part 21, section 2).
+- **hypeman-go 0.21.0** measures checks 1 / 2 / 3 at passed 0 / passed 0 / failed 1. Check 3's one row is the empty
+  baseline recording, which D108 gives to phase 3.
+
+**Acceptance 3, dated note (2026-12-06).** Acceptance 3 is closed under D108 and D113: hypeman-go, the migrated Go SDK
+the parity check runs against, passes checks 1 and 2 with 0 differences, and its wire-equality part is phase 3's
+(D108). The check-2 result rests on D113, an UNCONFIRMED one-pin rule that phase 3 re-checks against more Go pins.

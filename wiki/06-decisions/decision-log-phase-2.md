@@ -15,6 +15,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
 - **D105** sets the Go v2 conformance floor to the evidence ceiling (2026-11-28). D104 is left free, because the M4 plan's task 330 reserves it for the M4 sign-off.
 - **D106** approves one online seed of the baseline test toolchains, and **D107** re-owns the fixtures refused by later-phase keys to phase 3 (2026-12-04).
+- **D113** has Go leave out a declared model no method reaches, unless `force_generation` keeps it (2026-12-06, UNCONFIRMED).
 
 ---
 
@@ -306,3 +307,17 @@ Decided by the user on 2026-12-04.
 2. Their refusals are kept as recorded ([P1](../01-principles/principles.md)). No key is silently dropped to make a
    fixture build.
 3. M7's acceptance closes on the fixtures that build, where possible.
+
+### D113 — Go leaves out a declared model no method reaches
+
+Decided by the user on 2026-12-06.
+- The Go target does not write a model the config declares when no method reaches it, as hypeman-go shows: hypeman's
+  config declares `build_policy` and `port_mapping` (stainless.yml:90, 196@ebac695), no method's types reach either
+  schema, and hypeman-go 0.21.0 writes neither (`8dd4897`).
+- `force_generation: true` keeps such a model. The config reference describes the key as generating a model even when
+  no endpoint uses it ([config reference, resources](../03-stainless-reference/config-reference-resources.md)).
+- **UNCONFIRMED:** one pin, plus that wording. No other pinned SDK with a committed config and spec declares an
+  unreached model ([Go output observed, part 21](../03-stainless-reference/go-output-observed-v1-21.md), section 2).
+- TypeScript keeps writing such models, as hypeman-ts does (src/resources/builds.ts:157@22f83f9). Python is unchanged.
+- The SDK model records the fact as `IModelDefinition.isMethodReached`, beside `wireUse`.
+- **Owner:** a phase 3 re-check against more Go pins.
