@@ -132,7 +132,7 @@ describe('InitCommandService', () => {
     ).toEqual([]);
   });
 
-  it('writes only the TypeScript target, though Python is shipped (520-P, allow-list)', async () => {
+  it('writes only the TypeScript target, though Python and Go are shipped (520-P, 520-G, allow-list)', async () => {
     const directory = createPetstoreDirectory('petstore-targets');
 
     await createCore().init(requestFor(directory));
@@ -140,6 +140,7 @@ describe('InitCommandService', () => {
     const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
     expect(config).toMatch(/^ {2}typescript:/mu);
     expect(config).not.toMatch(/^ {2}python:/mu);
+    expect(config).not.toMatch(/^ {2}go:/mu);
   });
 
   it('gives byte-identical files in two directories', async () => {

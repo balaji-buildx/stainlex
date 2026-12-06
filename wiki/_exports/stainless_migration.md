@@ -43,6 +43,7 @@ The feature that ties these together is [F46](../02-spec/f46-stainless-migration
 | [Compatibility mode](compatibility-mode.md) | How stainlex reads `stainless.yml` as-is: file discovery, schema URL, editions, unknown keys, and the migration report. |
 | [Repo adoption](repo-adoption.md) | Taking over a production repo: detecting the Stainless layout, rebuilding the `generated` baseline so `generated..next` is exactly the custom code, and carrying release-please state across. |
 | [Output parity](output-parity.md) | Proving the regenerated public surface matches the last Stainless build: the public-API compile test, surface diffing, and what counts as acceptable drift. |
+| ↳ [Output parity, 2](output-parity-2.md) | Continuation of the page above: which fixtures meet its §8 acceptance criteria, as measured in M7. |
 | [Publishing handover](publishing-handover.md) | Replacing every hosted Stainless piece: the GitHub App and bot, staging repos, OIDC trusted publishers, secrets, preview packages, docs hosting and MCP hosting. |
 | [Runbook](runbook.md) | The step-by-step checklist for one customer, from export to first stainlex release. |
 
@@ -96,6 +97,22 @@ stainlex raises `Migration/AmbiguousConfigFile` (Fatal). The message lists every
 The **transformed spec is never an input**. Stainlex always reads the original spec and applies
 `openapi.transforms` itself ([F5](../02-spec/f05-openapi-transforms.md)). The transformed spec exported
 from Stainless is used only as a check during migration ([overview](overview.md)).
+
+**Note (2026-12-06, M7 task 646): the discovery steps as coded** (`WorkspaceDiscoveryService`, task 611). The config
+file is found in five steps, each a `ConfigDiscoveryStep` (the workspace-file walk order is as coded in `workspaceFileNames`, not separately tested) reported as a `Config/DiscoveryStep` Note under `--verbose`:
+1. `--config`.
+2. The workspace file's `stainless_config`, resolved against the workspace file's directory. The workspace file is
+   found by walking up, in the order `.stainlex/workspace.json`, `.stainless/workspace.json`, then the legacy
+   `stainless-workspace.json`. Its `project` is recorded in the migration report.
+3. `stainlex.yml` in the current directory.
+4. `stainless.yml` in the current directory.
+5. The one `*.stainless.yml` in the current directory.
+
+Steps 3 to 5 are one rule (the table's rule 5). Any two candidates among `stainlex.yml`, `stainless.yml` and
+`*.stainless.yml` raise `Migration/AmbiguousConfigFile` (Fatal) naming all of them, so rules 3 and 4 never both
+match; there is no precedence of `stainlex.yml` over `stainless.yml` (ruling R18, 2026-11-12). With no candidate the run
+stops with a config-file-not-found error. The spec falls back to `openapi.yml`, then `openapi.json`, in the current
+directory, with no Note.
 
 ---
 
@@ -1295,6 +1312,60 @@ They therefore have no row in the map, but each still needs a replacement. These
   [config reference](../03-stainless-reference/config-reference.md) and
   [OpenAPI extensions](../03-stainless-reference/openapi-extensions.md) pages appears on these pages.
 
+<!-- source: 04-migration/output-parity-2.md -->
+
+## Output parity, 2 — acceptance as measured in M7
+
+This is the continuation of [output parity](output-parity.md), whose page budget is full. It holds the dated appends
+to that page's §8 (Acceptance). The criteria are unchanged. Differences are written `[check 1, check 2, check 3]`,
+a count of failures per check. Everything here is as of e05a2e37 (2026-12-06), from
+`test/parity/*-parity-expectations.ts`.
+
+---
+
+### Note (2026-12-06, M7 task 646): the criteria against the fixtures
+
+**Criterion 1, v1 reference SDKs (metric M4): not met, and not claimed.** No v1 language has three fixtures at
+checks 1 to 3 with zero failures. What is closed, and what is not:
+
+| Language | Fixture (tier) | Verdict at e05a2e37 | Status |
+|---|---|---|---|
+| TypeScript | hypeman-ts (A) | `[0, 80, 1]`. Check 1 passes. Check 3's one difference is the baseline's tests sending no request (H6) | Wire part owned by phase 3 ([D108](../06-decisions/decision-log-phase-2.md)); check 2's 80 rows in-progress, task 639 (M7 parity fix rounds) |
+| TypeScript | anthropic-ts (B) | `[41, 1963, 0]`, a round in flight | in-progress, task 639 (M7 parity fix rounds) |
+| TypeScript | isaacus-ts, grid | build refused by keys a later phase owns | Phase 3 ([D107](../06-decisions/decision-log-phase-2.md)); refusals kept (P1) |
+| Python | lumaai-python (A) | `[0, 10, 0]`. Checks 1 and 3 pass; check 2's 10 rows are a measured runtime-version difference | **Closed for F22 acceptance 3** ([D109](../06-decisions/decision-log-phase-2.md)); phase 3 re-check |
+| Python | anthropic-py (B), onebusaway-python (C) | `[48, 1102, 0]` and `[4, 36, 0]` | Differences remain; not closed |
+| Python | isaacus-py, honcho | build refused by later-phase keys | Phase 3 (D107) |
+| Go | hypeman-go (A) | `[0, 11, 1]` (`go-parity-expectations.ts`). Check 1 passes. Check 3's one row is the empty baseline recording | Check 3 phase 3 (D108); the 11 check 2 rows in-progress, Go round 4d (task 639, M7 parity fix rounds) |
+| Go | anthropic-go (B) | build refuses, 91 `Unsupported/NotYetWritten` | Not closed |
+| Go | onebusaway-go (C) | `[0, 7, 0]`, check 3 not run (tier C). The 7 rows are the v1 runtime's `interface{}` against `any` | Measured version difference; phase 3 re-check |
+
+So F22 acceptance 3 closes on lumaai-python under D109. F23 acceptance 3 is not closed: hypeman-go's 11 check 2 rows are
+in-progress (Go round 4d, task 639) and its wire equality is re-owned to phase 3 under D108. F21 acceptance 4's wire part is re-owned the
+same way. The tier A rule's one exception, D109, is recorded in the section 7 note on the main page.
+
+**Criterion 2, a deliberate rename is caught: evidenced for a model and for a method, with one wording gap.**
+`f41-acceptance-1` (`test/e2e/m6-f41-breaking.e2e.spec.ts:160`) shows a renamed *model* caught by the surface diff and
+by the baseline compile check. `output-parity-criterion-2` in the same file renames a *method* through
+`x-stainless-method`: the acme fixture's `accounts.retrieve` is unbound from the config and `getAccount` is bound to
+`accounts.fetch` by the extension. `stainlex diff --breaking` fails, reports the two `renamed` / `breaking` changes
+(`Acme.Accounts#retrieve` to `#fetch`, `Acme.accounts.retrieve` to `.fetch`) and `modelDiff` lists the added
+`accounts.fetch` and removed `accounts.retrieve`. The gap: that is F41's `Breaking/SurfaceChanged`
+([F41](../02-spec/f41-breaking-change-detection.md)), two diagnostics, neither naming `x-stainless-method`; the section's
+literal "exactly one `Parity/PublicSurfaceChanged`, naming the extension" is not what the diff prints, and no
+spec asserts it. Only the wording gap stays open for the M7 close.
+
+**Criterion 3, a header change is caught: measured.** Check 3 is the wire recording ([§5](output-parity.md)), and
+`WireComparisonService` compares the baseline's and the new SDK's requests header by header; `X-Stainless-Lang` is
+not among §5's normalisations. `test/e2e/m7-wire-header.e2e.spec.ts` shows that removing `X-Stainless-Lang` from the new
+SDK is exactly one wire difference, for TypeScript (the token `js`, read from the shipped runtime's
+`getPlatformHeaders`), Python (`python`) and Go (`go`), and that an added header and a changed value are one
+difference each. The recordings are scripted, so the test shows the comparison catches it; it does not rebuild a
+writer without the header. Python's and Go's tokens come from the cited baselines (see the spec's header comment).
+
+**Where each count came from.** `m7-parity.spec.ts` runs the fixture matrix, and the three
+`*-parity-expectations.ts` files pin each verdict, so a count that moves fails the spec until the file is updated.
+
 <!-- source: 04-migration/output-parity.md -->
 
 ## Output parity — proving the public surface did not change
@@ -1419,6 +1490,34 @@ stainlex SDK, and records every request: method, path, query, headers and body.
 This check covers the wire-behaviour row in §1, including the retry schedule, which the mock server
 exercises with `429` and `5xx` responses.
 
+**Note, 2026-11-28 (M7, task 630).** Check 3 now lives in `@stainlex/migrate`.
+`WireRecordingService` runs a Python or Go baseline's suite through the recording proxy against the
+mock. It runs once per SDK tree, sending `TEST_API_BASE_URL` to the proxy. `WireComparisonService`
+compares the recordings.
+
+**Two further normalisations (coordinator ruling).** Without them, the check reports differences
+that are not real:
+
+- **The multipart boundary token**, in the `content-type` header and in a body recorded as text. A
+  parsed multipart body is compared by its parts. Each SDK picks a random boundary, so without this
+  even a baseline compared with itself differs.
+- **The package version at the end of a Python or Go `user-agent`**, compared by presence only, as
+  TS ruling N4 ([phase 1, M2](../06-decisions/decision-log-phase-1-m2.md)) did for `/JS `. The
+  baselines send `{ClientClass}/Python {version}` (anthropic-sdk-python 0.90.0,
+  `src/anthropic/_base_client.py:714@40155da`) and `Anthropic/Go {version}` (anthropic-sdk-go
+  1.31.0, `internal/requestconfig/requestconfig.go:29@80df704`).
+
+**A stainlex rule, not a Stainless one.** An empty baseline recording counts as one difference,
+because comparing two empty recordings proves nothing. This generalises the TS parity run's
+`expectRealRequests`.
+
+**Two accepted deviations from the M7 close plan:**
+
+- `test/parity/wire-runner.ts` stays in `test/parity`, because it calls the real
+  `@anthropic-ai/sdk` and vitest, which product code cannot import.
+- `test/parity` re-imports the moved recording proxy and its types, not the two services. The TS
+  parity cases keep their own aspect comparison, so their results do not move.
+
 ---
 
 ### 6. Acceptable and unacceptable drift
@@ -1442,6 +1541,186 @@ still drift: it appears in the adoption report, and it is never introduced silen
 Parity failures raise `Parity/PublicSurfaceChanged` (Error) for each item, giving the baseline symbol,
 the new symbol, and the key or extension responsible. If a baseline cannot be built at all (the old tests
 or the release tag are missing), stainlex raises `Parity/BaselineMissing` (Error).
+
+**Note, 2026-11-28 (M7, task 631).** `ParityRunnerService` in `@stainlex/migrate` runs checks 1–3 for a
+fixture against a full baseline ref (R0's tag, or G0's branch). It raises `Parity/PublicSurfaceChanged`
+once per difference, from any check, and writes `parity-result.json`. It also implements `adopt`'s
+`IParityCheck`, which raises nothing itself. Four stainlex rules, none of them Stainless's:
+
+- **A failed compile stops checks 1 and 3.** When a baseline test no longer compiles, its run on the
+  mock and check 3 are recorded as not run. Otherwise they would only repeat the compile failure.
+- **One suite run serves both checks.** The run on the mock in check 1 is also the new SDK's
+  recording for check 3.
+- **A broken baseline suite stops the run.** It is never compared as an empty recording. That covers
+  pytest exit codes 2–5, and a Go package reported `[build failed]` or `[setup failed]`.
+- **A check that did not run proves nothing.** For `adopt`, each one becomes a difference. Today
+  that means every check 1 and 3 for TypeScript, which has no product suite.
+
+**Fix round 1 (controller rulings, same date).** Three more stainlex rules:
+
+- **Each Python tree runs its own SDK.** Its suite gets `PYTHONPATH` with the tree's import root
+  first. That root is `src` for a src layout, as in every pinned baseline, or else the tree itself.
+  An import guard then refuses any package that resolves outside the tree, as a start-up failure.
+- **A test that fails on both SDKs is no regression.** It is listed in `parity-result.json` as
+  `failingOnBaseline`, never as a difference.
+- **No fixed ports.** The mock and the proxy each take a free ephemeral port, so two runs never
+  collide. The tests learn the proxy's real origin from `TEST_API_BASE_URL`.
+
+**Fix round 2 (review, same date).**
+
+- **An import guard failure on the new SDK's tree is check 1's finding.** It is not raised. A
+  baseline guard failure still stops the run, and its message names the baseline tree.
+- **A run that fails naming no test is summarised, never quoted.** The summary gives the exit code
+  with pytest's meaning, or Go's `[build failed]` or `[setup failed]` marker. Output carries timings
+  and scratch paths, so the same run always writes the same `parity-result.json`.
+- **Deferred: naming the responsible key or extension in each diagnostic.** This section asks for
+  it, but the runner has no SDK model, so it cannot trace a symbol back to the key or extension that
+  produced it. Each `Parity/PublicSurfaceChanged` therefore names the check, the subject and the
+  difference only. The attribution is owned by the M7 fix rounds, tasks 636–639, which resolve each
+  failing row against its config.
+
+**Note, 2026-11-28 (M7, task 633).** TypeScript now has check 1's compile step. Its rules are
+stainlex's, not Stainless's. *The second and third bullets are superseded by the note of
+2026-12-05 below: TypeScript now has a suite, and its baselines' test toolchains are pinned and
+seeded offline (D106). The first bullet stands.*
+
+- **The compile step uses the writer's type-check.** The caller passes the new SDK's TypeScript
+  writer check, `writerCheck`: the lint step `tsc --noEmit -p tsconfig.json`, plus the check-only
+  configs built from the SDK model the SDK was written from. M6's `diff` gives its baseline check
+  the same pair. With no writer check, checks 1 and 3 still do not run. Today `adopt` passes none,
+  because it carries no SDK model.
+- **A passing compile step is not a passing check 1.** Stainlex has no suite that runs a
+  TypeScript baseline's own tests on the mock. When the compile step passes, checks 1 and 3 are both
+  recorded as not run, with that reason. A compile failure is check 1's finding, as it is for
+  Python and Go.
+- **The baseline's test runner is not installed.** Running a TypeScript baseline's tests needs
+  that baseline's jest config and devDependencies at its lockfile versions. For the pinned TS
+  fixtures, none of these is pinned or available offline.
+
+**Note, 2026-12-04 (M7, task 635, controller ruling).** One more stainlex rule:
+
+- **A baseline suite that skipped every test leaves check 3 not run.** This needs positive
+  evidence (fix round 1). The baseline's suite exits `0`, sends no request, and its runner reports
+  every collected test skipped:
+  - **Go:** `go test -v` prints a `--- SKIP:` line for every leaf test. A parent whose subtests
+    all skip prints `--- PASS`, so only leaves count.
+  - **pytest:** the summary line counts skipped tests and no passed, failed, error, xfailed or
+    xpassed tests.
+
+  Check 3 is then recorded as not run, "the baseline suite skipped every test". It is never a
+  pass. A silent suite whose tests ran keeps §5's empty-recording difference. So does one whose
+  output was cut, or one that exited non-zero. For `adopt` the not-run check is a difference, as
+  any other is.
+  - **hypeman-go 0.21.0** does not meet this. Its mock tests skip (`build_test.go:19@8dd4897`),
+    but `client_test.go` and its `internal/` tests run and pass without the mock.
+
+**Note, 2026-12-05 (M7, the TypeScript suite route).** TypeScript now has a suite: jest, as a
+Stainless-generated TypeScript SDK's `scripts/test` runs it. These rules are stainlex's, not
+Stainless's:
+
+- **The baseline's own test toolchain and jest config run both trees.** The question is whether the
+  baseline's tests pass against the new code, so the new SDK never runs on its own suite
+  configuration (controller ruling, fix round 1). Its scratch tree gets the baseline's tests, the
+  baseline's `jest.config.*` and every other file under the baseline's `tests/` (fixtures, `.txt`,
+  `.json`), each in place of the new SDK's own. The caller passes `testToolchain`, which installs the
+  baseline's jest toolchain into a scratch copy of each tree, then lays the tree in. The parity
+  harness installs offline from the store `pnpm seed:baseline-tests` seeded, at the baseline's
+  pinned lockfile versions (D106). With no toolchain, check 1 stops after its compile step and
+  checks 1 and 3 are not run, as before; `adopt` passes none.
+- **Running fewer tests is a difference, even on exit `0`.** For each baseline test file, jest's
+  report on the new SDK must collect as many tests and skip no more than on the baseline (fix round
+  1); otherwise check 1 names the file and both counts.
+- **Check 1 is the compile step, then the run on the mock.** The compile step is still the writer's
+  type-check, and a failed compile still stops checks 1 and 3. Otherwise jest runs one file at a time
+  (`--runInBand`), its JSON report written to a file in the tree, through the recording proxy
+  (`TEST_API_BASE_URL`, read by every pinned TypeScript baseline's tests). A failing test is named
+  `<file> › <describe titles> › <title>`; a test file that fails to run is named by its file.
+- **A broken baseline jest run stops the run.** That covers no report (jest could not start, or its
+  config did not load), a test file that failed to run (a missing module), and no test found.
+- **Skip evidence is jest's own counts.** The baseline exited `0`, sent no request, and its report
+  counts tests, every one skipped or todo. hypeman-ts `22f83f9d` does not meet this: its mock tests
+  skip, but its client and runtime tests run and pass without the mock.
+- **The user agent's `/JS ` version is compared by presence**, as TS ruling N4 did in the M3
+  parity check.
+- **Two of 633's carried rulings shape the TypeScript proof's inputs, not the runner.** The
+  baseline's own test toolchain resolves first in check 1's compile step, so a devDependency only the
+  baseline's tests import is environment, not a generator difference. The baseline's `src/lib`,
+  `src/helpers` and `src/_vendor` are laid over the new SDK as custom code (P5), never over a file the
+  new SDK has.
+
+**Note, 2026-12-05 (M7, task 637, controller ruling).** One more stainlex rule:
+
+- **Python's compile step judges only the baseline's tests.** pyright is given the baseline test
+  files that were laid over the new SDK as file arguments. It still reads the SDK those tests
+  import, but it reports errors only in the files it is given. An error in any other file is not a
+  check 1 failure. That covers the new SDK's own `noxfile.py` (it imports `nox`, which is not
+  seeded), its runtime modules and a test only the new SDK has. An error in a baseline test still
+  fails check 1, as before. Nothing is filtered out of pyright's report afterwards.
+  - **Evidence for pyright's behaviour.** On the seeded pyright 1.1.399, file arguments replace
+    the config's `include`, and the project's `[tool.pyright]` settings, `strict` among them, still
+    apply. No generated `pyproject.toml` sets `ignore`, so no baseline-test error can be hidden.
+  - **TypeScript and Go do not scope this way.** The TypeScript compile step runs the SDK's own
+    `tsconfig.json`, whose `include` covers `src` as well as `tests`, and `go vet ./...` checks the
+    whole module. Their compile steps keep the earlier rule: a non-zero exit with no failing
+    baseline test is one difference. With pyright scoped, Python meets that rule only on a crash or
+    a config error.
+  - **lumaai-python 6360134a:** check 1 passes and its suite runs; check 3 passes with no difference.
+
+**Note, 2026-12-05 (M7, task 638, parity round 3).** A baseline with no test file stops Python's compile
+step with `wireRecordingUnavailable`. pyright given no file would check the whole project, which the
+rule above forbids. The round's Python rulings (nested class names, `request_id`,
+`RequestOptions.security`, 481-T) are in the [F22 surface notes](../02-spec/f22-python-surface-2.md).
+
+**Note, 2026-12-05 (M7, parity round 3, task 638, controller ruling).** One more stainless rule, for
+Go and Python:
+
+- **A baseline test that fails its own compile step is no regression.** When check 1's compile step
+  finds an error in a baseline test file, it repeats the same step with the baseline SDK as the SDK
+  under test. An error of the same file, symbol and message that the baseline has too is not a
+  difference; the file is listed in `parity-result.json` as `failingOnBaseline`, as a test failing
+  on both SDKs is. An error with no file (a crash, a config error) is never excused, and the repeat runs
+  only when the new SDK's step found an error. OneBusAway's `internal/apijson/json_test.go` fails
+  `go vet` ("struct field JSON repeats json tag") against its own baseline, and is the case.
+  - **TypeScript is not repeated.** Its check-only configs are built from the new SDK's model, which
+    a baseline tree has none of, so its compile step has no baseline form.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1, TypeScript).** The rows 633 filed as "runtime vintage"
+(hypeman H1, anthropic A3) were a stainlex bug by step 1 below: AN 0.85.0, the runtime's own cited
+edition, has every member the tests use, and hypeman-ts `22f83f9d` is a day younger, so no version
+difference explains them ([observed, AN-M7 rows](../03-stainless-reference/typescript-output-observed-2.md)).
+The runtime now follows them. The only TypeScript runtime row left is hypeman's `tests/qs/*` (9 compile
+differences): the vendored neoqs that M2-Q38 chose not to write. Reversing that decision, or keeping it and
+recording the files as a measured departure, is a ruling, not a fix round's choice.
+
+**Note, 2026-12-05 (M7 parity round 2, TypeScript).** The ruling vendors qs for an SDK with a non-primitive query
+parameter ([F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md); trigger UNCONFIRMED). The verdicts it
+gives are in `test/parity/typescript-parity-expectations.ts`. With qs present, hypeman's compile step reached a
+stainlex runtime bug every SDK carried: `internal/detect-platform.ts` and `internal/ws/browser-socket.ts` read the
+browser globals through `typeof globalThis`, which fails under Node 20's `@types/node` (no global `navigator` or
+`WebSocket`), the declared Node floor (D96). Both now declare those globals at module level, as AN 0.85.0 declares
+`navigator` (`src/internal/detect-platform.ts:123`), and `test/parity/runtime-type-floor.spec.ts` type-checks the
+runtime against the pinned `@types/node` 20. AN's own `isRunningInBrowser` uses `@ts-ignore` instead, which the
+runtime's lint forbids (`ban-ts-comment`). Hypeman's check 1 now passes, and check 3 runs: its one difference (the
+baseline's tests send no request, H6) is owned by phase 3 ([D108](../06-decisions/decision-log-phase-2.md)). *2026-12-06, the tier A rule's one exception:* checks 1 to 3 at 0 failures, or a fix row, except that user decision [D109](../06-decisions/decision-log-phase-2.md) accepts lumaai-python's 10 check 2 rows for F22 acceptance 3 as a measured runtime-version difference (additive optional keyword arguments dated after the pin); §7 gains no rung, and no other row may use D109.
+
+**Note, 2026-12-05 (M7 task 639, parity round 4, TypeScript).** Hypeman's check 2 falls from 140 to 124 and
+anthropic's from 1897 to 1889, by step 1 (stainlex bugs): the client hooks' parameter names and a camelCase path
+parameter's initialisms ([observed, H-M7 1 and 2](../03-stainless-reference/typescript-output-observed-2.md)). The
+other 124 are not fixed this round, and each is listed there with its evidence:
+- **A reader artifact, kept:** the `toFile` static (H-M7 3) is the same type either way; dropping stainlex's
+  annotation clears the row here but adds one to the M2 check, which reads the published declarations.
+- **Pinned, but the fix moves shared SDK model output** (so Python and Go output with it, which this round may not
+  change): a model named like a resource class keeps its name (H-M7 7, against F7's task-494 rename, 25 rows);
+  an inline object in a map's values is named (H-M7 6, 11 rows); a `text/event-stream` response with no
+  `streaming` block streams (H-M7 5, against MB-2, 6 rows).
+- **Pinned and TypeScript-only, not reached this round:** one environment writes no `environment` option
+  (H-M7 10), one security scheme has no helper (H-M7 9), no pagination writes no `getAPIList`/`requestAPIList`
+  (H-M7 11). The raw binary body type (H-M7 4) also needs a ruling: the pin's own example passes a value its type
+  refuses, and F15 types the body `Uploadable`.
+- **A conflict between pins, so a ruling, not a fix:** the `Base<Client>` split (H-M7 13), `requestID` and
+  `WithRequestID` (H-M7 14), the `…Param` pairs of TS-2 (H-M7 8, CF against every other pin) and `private
+  _options` (H-M7 12). Following hypeman on any of them adds rows to anthropic (tier B) or breaks the CF pin; the
+  trigger that separates the pins is UNCONFIRMED.
 
 Work through the fixes in this order, and stop at the first that works:
 
@@ -1475,6 +1754,7 @@ Work through the fixes in this order, and stop at the first that works:
 - **A deliberate rename is caught.** Renaming a single method through `x-stainless-method` in a test
   fixture produces exactly one `Parity/PublicSurfaceChanged`, naming the extension.
 - **A header change is caught.** Removing `X-Stainless-Lang` from the TypeScript target writer fails check 3.
+- **Note (2026-12-06, M7 task 646).** Which fixtures meet these criteria is in [output parity, 2](output-parity-2.md).
 
 <!-- source: 04-migration/overview.md -->
 
@@ -2037,6 +2317,8 @@ release-please files as its state. It neither resets them nor regenerates them.
 - **Tags and releases.** Existing tags and GitHub Releases are left untouched. The first stainlex
   release's tag continues the same sequence.
 
+*Note (2026-12-04, M7 task 628, fix round 1).* The sentence "The adoption commit is `chore`, so on its own it does not bump the version" does not hold for the observed configs. Their `changelog-sections` list `chore` (Chores) without `hidden` (release workflow observed §2, `an-py release-please-config.json:14-61@40155da`, "identical in all eight"). In release-please, a release exists when the changelog would not be empty (`strategies/base.ts:331@ea20bc26`), and any non-feature, non-breaking type bumps patch (`versioning-strategies/default.ts:70-105@ea20bc26`, [F38 note](../02-spec/f38-versioning-and-release.md)). Reading "would not be empty" as "a commit of a visible type is present" is stainlex's inference and is UNCONFIRMED, because the preset that renders the changelog is not pinned. So with such a config, stainlex's planner plans the adoption commit alone as a patch release (`1.4.0` → `1.4.1`), listed under Chores. `adopt`'s acceptance spec asserts this, beside the `fix` case. The version files are still untouched by adoption itself. Only the next release PR includes the commit. The text above is kept.
+
 #### Open PRs at adoption time
 
 | PR state | Action |
@@ -2094,6 +2376,31 @@ This happens after adoption is verified. Freezing the bot (§2, precondition 1) 
 - **Foreign generator refused.** Adopting `openai/openai-python` stops with `Adoption/ForeignGenerator`.
 - **Next release is not a major.** After adoption, the next release PR proposes the manifest version
   bumped only by the Conventional Commits that followed it.
+
+- **Note (2026-12-06, M7 task 646): what was built, and what differs from this page.** Sources: the F46 notes of
+  tasks 619 to 626 and 641, and [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md).
+  - **Rung 4 (§3).** It runs only for a repo whose `.stats.yml` has neither hash, given `--config-repo`. It reads the
+    config repository's `stainless/workspace.json`, else `.stainless/workspace.json` (stainlex's choice from two
+    observations, UNCONFIRMED), and takes the commits that change `stainless_config` or `openapi_spec` after G0's
+    first parent and up to G0 by committer time, inclusive. Exactly one is **date-paired**, and only when rung 3
+    passed and that commit's blobs are the candidate's; zero or several fail the rung. Without `--spec` and
+    `--config` that one commit is measured as its own candidate inside the scratch clone. `Adoption/InputsUnpinned`
+    stays raised until a `diagnostics.ignored` entry with a `reason` suppresses it, and T1 is never built from
+    unconfirmed inputs.
+  - **The scratch clone (§4).** `adopt` works in `.stainlex/adopt/<repo-name>/` under where stainlex ran: `git init`,
+    one fetch of every ref, no remote, so nothing can push back. It is refused (exit 2) when it already exists or
+    when stainlex runs inside the adopted repository. It is kept only when T1 was written; deleting it is the
+    rollback before `--push`.
+  - **G1 and the fast-forward deviation.** ON-13 item 2 chose the scratch clone and accepted one deviation: `--push`
+    writes G1 to `generated` as a fast-forward, as the bot did, and only N1 is proposed as a pull request
+    (`stainlex/adopt` into the integrated branch). A PR merge would make G1 a merge commit and break "G1 is a child of
+    G0". It is built (task 626) and is controller-accepted under ON-13, pending the user's review: ON-13 was a controller
+    decision on the user's overnight delegation, and no user ratification of this item is recorded in the sources read.
+  - **G1's trailers.** G1 is one commit whose only parent is G0 and whose tree is T1, titled `chore(internal): adopt
+    stainlex generator`, with three trailers: `Stainlex-Generator`, `Stainlex-Spec-Hash` and `Stainlex-Config-Hash`
+    (the raw-byte MD5s rung 2 compares). N1, the cherry-pick of G1 onto the integrated branch, keeps that message
+    and adds `Stainlex-Generated-Commit: <G1>`.
+  - **A run that writes no T1** raises `Adoption/NoRegeneratedTree` (Error) and exits 1, instead of reporting success.
 
 <!-- source: 04-migration/runbook.md -->
 
@@ -2207,6 +2514,25 @@ store its key as a CI secret.
 - one adoption commit on `generated` whose parent is G0;
 - the integrated branch advanced by exactly the drift.
 
+*Added 2026-11-28:* today the command is `stainlex adopt <repo> --frozen-at <time> --spec <spec> --config <config>`
+(`--frozen-at` is an ISO 8601 time such as `2026-11-13T09:00:00Z`; `--spec` and `--config` go together).
+The report's **Hosted services** section marks H5 *verified* only when the publish workflow file names under
+`.github/workflows/` (`publish-npm.yml`, `publish-pypi.yml`) are the same before and after adoption, and
+*failed* when one is renamed or gone. Names for other registries are UNCONFIRMED. H12 is marked *verified* only
+when `detect-breaking-changes.yml` is already in the repository; otherwise it stays *manual* (UNCONFIRMED). H1
+and H8 to H11 are always *manual*: adopt checks none of them.
+
+*Note (2026-12-04, task 628-W):* the adoption report is wired into the command. `stainlex adopt` runs every
+step: it prints the report as Markdown, or with `--format json` as a document with `schemaVersion`
+(`stainlex schema --result` publishes its schema). Add `--bot-identity '<name> <email>'` (the codegen bot of
+step 14) to commit the adoption commit G1 and integrate the drift; without it the run stops after classifying
+the drift. Add `--push` to push G1 to `generated` and N1 to `stainlex/adopt`, and to open the adoption PR on
+GitHub at the target's `production_repo`, with the token in `GITHUB_TOKEN` (`GITHUB_API_URL` for another API
+host). If the forge fails after the push, or the adoption conflict review of step 16 has merged, run
+`stainlex adopt <repo> --resume --push` from the same directory. `stainlex adopt <repo> --rollback` undoes the
+adoption (M7 appendix §C). UNCONFIRMED, stainlex's own choices: the three flags' names, GitHub as the only
+forge, and reading open release PRs only under `--push`.
+
 **16. Review the adoption conflict PR, if one was opened.** Resolve it once, keeping the customer's
 intent.
 *Verify:* after the merge, the interdiff between `diff(G0, N0)` and `diff(G1, N1)`, excluding
@@ -2223,6 +2549,10 @@ release-managed paths, is empty apart from the resolved hunks ([repo adoption §
 workflow file name, and an environment equal to `codeflow.release_environment`. Confirm each token
 secret is still present.
 *Verify:* `bin/check-release-environment` passes on a draft release PR.
+
+*Added 2026-11-28:* the adoption report's H5 row covers the workflow file name only. The environment and the
+token secrets are not read, so check them by hand as above. Check by hand, too, that the Stainless GitHub App
+is gone from the repository's installed apps and from every bypass list (H1): `stainlex adopt` cannot see it.
 
 **19. Replace spec sync with stainlex CI.** Add the stainlex CI action to the API repo for previews and
 integration. If the spec lives only at a URL, add a scheduled poll instead

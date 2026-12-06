@@ -20,8 +20,8 @@ open_in_later_phase:
     owner: M7 close, product decision pending with the user (F46 open row dated 2026-12-06)
     reason: a config driving two repositories cannot integrate either alone; the regeneration spec works around it with targets.node.skip true
   - criterion: Adoption and 10 regenerations on Python and Go fixtures
-    owner: Python, F22 (M5 writer gaps); Go, task 472 then 520
-    reason: lumaai builds 6 of 10 regenerations (a scalar header parameter, which no Python pin shows); the Go writer is preview
+    owner: Python, F22 (M5 writer gaps); Go, a follow-up task after 520-G (the Go adoption fixture)
+    reason: lumaai builds 6 of 10 regenerations (a scalar header parameter, which no Python pin shows); the Go writer is shipped (520-G), but hypeman-go is not measured, since the suite assumes a src/ root and a leading-slash path string (the fixture's reason in adoption-regeneration-fixtures.ts)
   - criterion: Acceptance 3 on the Go fixtures and on the tier B TypeScript baseline
     owner: task 639 (M7 parity fix rounds), in-progress (Go round 4d on hypeman-go's 11 check 2 rows; the anthropic-ts round); anthropic-go refuses 91
     reason: check 2 differences remain on each; see output parity section 8 continuation
@@ -217,3 +217,5 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 5. **Acceptance 5.** The hosted-reference check runs over N1 in the adopt acceptance spec (tasks 625 and 628).
 
 **Note (2026-12-06, M7 task 644, fix round 1): success criterion 7's Go leg.** `test/e2e/m7-releases-flow.e2e.spec.ts` takes a spec change on hypeman-ts (npm) and lumaai-python (PyPI) through `adopt --push`, the `build` mode and the release PR to the registry fakes ([F39](f39-publishing.md) update of 2026-12-06). The Go leg on hypeman-go-0.21.0 runs a labelled stand-in: the preview build route, a constructed tag `v0.21.1` and M6's Go proxy fake. **Open (owner: task 472, promote the Go writer):** the full Go path. The Go writer is still `preview`, so `adopt` writes no T1 (`Adoption/NoRegeneratedTree`) and the `build` mode writes no Go tree. That is the only blocker: hypeman-go's release files (manifest 0.21.0, config, CHANGELOG) are already pinned (M6 task 551). Once 472 lands, the leg moves to the adopted-fixture flow.
+
+**Note (2026-12-06, task 520-G): the Go writer is shipped.** `adopt` and `build --integrate` now build Go, so the "Go writer is still `preview`" reason of the task 644 note above no longer holds. A probe on hypeman-go-0.21.0 took the constructed layout through `adopt` (exit 0), the `build` mode, the release PR (`release: 0.21.1`), its merge and the tag `v0.21.1`, once the probe bridged three things the task 641 suite does not yet do for Go: a source root other than `src/`, a Go path string (`path := "health"`, no leading `/`) for the overlay's anchor, and G0's released version in `internal/version.go`'s `PackageVersion`. Until a follow-up task makes those part of the suite and measures the 10 regenerations, success criterion 7's Go leg stays the labelled stand-in (owner: that follow-up task, F46). hypeman-ts's fixture now takes `--target typescript`, as lumaai's takes `--target python`, because its config's `go` target has no output path in this workspace.

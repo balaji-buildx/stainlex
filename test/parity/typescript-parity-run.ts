@@ -53,8 +53,13 @@ export const typescriptResultsDirectory = join(repositoryRoot, 'test/parity/resu
 /** The scratch directory the builds and baseline repositories are made in (git-ignored). */
 const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-typescript');
 
-/** What the refusal records as the build's route. */
-const buildRoute = 'stainlex build --format json --skip-tests, with the built CLI';
+/**
+ * What the refusal records as the build's route. It builds the TypeScript target only (D110): a config
+ * whose other targets have no output path here, such as hypeman's `go` since the Go writer shipped
+ * (520-G), would otherwise refuse the run.
+ */
+const buildRoute =
+  'stainlex build --format json --skip-tests --target typescript, with the built CLI';
 
 /**
  * The baseline directories whose files are laid over the new SDK as custom code, as `adopt` keeps
@@ -283,7 +288,7 @@ export class TypescriptParityRun {
   private async build(): Promise<IBuildRefusal | null> {
     const run = await childProcessService.run({
       command: process.execPath,
-      args: [cliPath, 'build', '--format', 'json', '--skip-tests'],
+      args: [cliPath, 'build', '--format', 'json', '--skip-tests', '--target', 'typescript'],
       cwd: this.projectDirectory,
       environment: {},
       timeoutMs: childTimeoutMs,

@@ -42,12 +42,14 @@ import { createCheckerVenv } from './python-typecheck-support.js';
  *   mode's release PR on the push to `next`, its merge, the `release` mode on the merged PR (tag and
  *   release), then the released tree's own generated publish script (`bin/publish-npm`,
  *   `bin/publish-pypi`, written by `IRegistryPublisher`) run by M6's harness against the fake.
- * - **Go: hypeman-go-0.21.0, on the closest honest path (labelled).** The Go writer is still preview
- *   (task 472), so `adopt` writes no T1 and the `build` mode writes no Go tree, and no release PR can
- *   follow (the pin's release files, manifest 0.21.0, are in place since M6 task 551). The leg builds
- *   hypeman-go at the same spec change through the preview route the Go parity proof uses, tags it
- *   `v0.21.1` (constructed: the next patch after the manifest's 0.21.0, since no release PR ran; Go
- *   publishes by tag, F39), and runs M6's Go publish (`addGoModuleFromTag`, served over loopback
+ * - **Go: hypeman-go-0.21.0, on the closest honest path (labelled).** The Go writer is shipped (task
+ *   520-G), but hypeman-go is not an adoption fixture yet: task 641's suite and overlay assume a `src/`
+ *   source root and a leading-slash path string, and G0's version rule a `version` key, none of which
+ *   a Go module has (its reason in `adoption-regeneration-fixtures.ts`; a probe of 2026-12-06 reached
+ *   the tag `v0.21.1` through adopt, the `build` mode and the release PR once those were bridged). The
+ *   leg builds hypeman-go at the same spec change through the route the Go parity proof uses, tags it
+ *   `v0.21.1` (constructed: the next patch after the manifest's 0.21.0, since no release PR ran here;
+ *   Go publishes by tag, F39), and runs M6's Go publish (`addGoModuleFromTag`, served over loopback
  *   HTTP by `startFakeGoProxy`) with the real `go mod download`.
  *
  * Determinism: every core run has a fixed clock, the changelog a fixed date, adopt a fixed
