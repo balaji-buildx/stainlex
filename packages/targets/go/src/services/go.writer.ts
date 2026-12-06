@@ -17,6 +17,7 @@ import {
 } from '../constants/go-streaming.constant.js';
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import {
+  isWrittenModel,
   listWholeBodyModelNames,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -143,11 +144,13 @@ export class GoWriter implements ITargetWriter {
 
   /**
    * Turns the SDK model into the one the writer and the shape finder read: each model under the name
-   * Go keeps (the profile's `applyNamingOverrides`, `GoNamingService.restoreClassClashNames`), then
-   * read as the surface writes it.
+   * Go keeps (the profile's `applyNamingOverrides`, `GoNamingService.restoreClassClashNames`),
+   * without the declared models Go does not write (`isWrittenModel`, D113), then read as the surface
+   * writes it.
    */
   private toWrittenModel(model: ISdkModel): ISdkModel {
-    return this.toV2Model(this.parts.goLanguageProfile.applyNamingOverrides(model));
+    const named = this.parts.goLanguageProfile.applyNamingOverrides(model);
+    return this.toV2Model({ ...named, models: named.models.filter(isWrittenModel) });
   }
 
   /**

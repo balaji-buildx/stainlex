@@ -24,6 +24,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
   goShapeOwner,
+  isWrittenModel,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -291,6 +292,7 @@ export class GoLanguageProfile implements ILanguageProfile {
     return model.models.filter(
       (definition) =>
         !definition.excludedTargets.includes(goTarget) &&
+        isWrittenModel(definition) &&
         definition.resourcePath.join('.') === resourcePath.join('.'),
     );
   }
