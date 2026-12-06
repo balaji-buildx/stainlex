@@ -25,4 +25,17 @@ export interface IIntegratedTreeCheckOutcome {
    * records it once per run (G2).
    */
   readonly unresolvedModuleErrors: readonly string[];
+  /**
+   * Whether the checker prints follow-on errors for an unresolved import, such as pyright's
+   * `Type of "mark" is unknown` for `@pytest.mark` without pytest: `true` for Python's pyright and
+   * mypy, `false` for tsc and go vet (G2 round 2). Only then may vetting take a new error for a
+   * follow-on of an unresolved third-party import.
+   */
+  readonly isUnresolvedImportCascading: boolean;
+  /**
+   * The top-level Python modules the tree holds (each directory and `.py`/`.pyi` file at its root and
+   * under `src/`), sorted, for a checker whose unresolved imports cascade; empty otherwise. An
+   * unresolved import of one of these is local, so its follow-on errors are the code's (fix round 1).
+   */
+  readonly treeModuleNames: readonly string[];
 }
