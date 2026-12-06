@@ -65,6 +65,7 @@ audit passes for `go`. Commit: `feat(target-go): webhooks, WebSockets and enviro
 
 ### Task 460: the unwritable-shape finder (M)
 - **Dated 2026-11-28 (controller, from the 460 review).** Follow-up **460-K**: the design §3.2 keys that nothing writes yet stay `Config/NotYetHonoured` until each is written: `code_style`, `option_package_name`, `back_compat_options_field_name`, `nullable_map_items`, and `escape_html_in_json` until 457 writes it. 460 honours `client_name`.
+- **Dated 2026-12-06 (follow-up 460-K closed as re-owned).** Each of the four keys needs output no pinned source shows (`code_style` is UNCONFIRMED; no Go pin uses `option_package_name` or `back_compat_options_field_name`; no pin shows a nullable item). They stay `Config/NotYetHonoured`, owner phase 3 (re-check on new evidence); the per-key reasons are on `wiki/02-spec/f23-go-status.md`.
 *Depends on:* 450, 455.
 `go-unwritable-shape-finder.service.ts` (`GoUnwritableShapeFinder`) replaces the skeleton's scope check (as task 326
 landed it). Raise, where the catalogue documents a trigger: `Go/AddedParamsSuffix` (Warning: a model's param type

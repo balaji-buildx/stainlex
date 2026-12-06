@@ -55,6 +55,18 @@ The declared-model half sits in `GoModelShapeFinder`.
   - `nullable_map_items`: nullable items are refused on both surfaces;
   - `escape_html_in_json`: task 457 owns it.
 
+## Update, 2026-12-06: follow-up 460-K re-owned
+
+Follow-up 460-K asked for the four keys above to be written. None can be written from the pinned sources, so each
+stays `Config/NotYetHonoured` with its own reason and owner (no key is silently ignored, P1; nothing is invented):
+
+| Key | Why it cannot be written now | Owner |
+|---|---|---|
+| `code_style` | The config reference calls it undocumented and its meaning UNCONFIRMED; no pinned SDK carries a `stainless.yml` that sets it ([go-output-observed-v1-3](../03-stainless-reference/go-output-observed-v1-3.md) item 6). | Phase 3, re-check on new evidence |
+| `option_package_name` | The reference gives only "name of the options package". Whether it renames the directory, the package clause or both is not shown: no pinned Go SDK uses a name other than `option`. | Phase 3, re-check on new evidence |
+| `back_compat_options_field_name` | The reference says `false` makes the `Options` field private, not what it is spelled. No pin shows the private form. | Phase 3, re-check on new evidence |
+| `nullable_map_items` | The reference says only "pointer element types for nullable map and array items (V2 only)". No pinned Go SDK shows a nullable item ([go-output-observed-v1-11](../03-stainless-reference/go-output-observed-v1-11.md): "Still refused (no pin)"), so its output is unobserved, and a nullable item is refused on both surfaces today. | Phase 3 (§5), with nullable values |
+
 ## Update, 2026-11-28: streaming (M5 task 456)
 
 Go writes streaming on v2 and refuses it on v1.
