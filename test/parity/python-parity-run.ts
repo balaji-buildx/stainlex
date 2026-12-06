@@ -97,6 +97,5 @@ export const pythonParityTarget: IPreviewParityTarget = {
   scratchRoot,
   excludedBaselineNames: ['__pycache__'],
   customCodeDirectories: [],
-  carryCustomCodeRequirements: (): Promise<readonly string[]> => Promise.resolve([]),
   createParityRunner: createPythonParityRunner,
 };

@@ -102,7 +102,27 @@ async function runGoModuleEdit(moduleDirectory: string, flags: readonly string[]
  * @returns its `require` and `replace` lines.
  */
 async function readGoModule(moduleDirectory: string): Promise<IGoModuleFile> {
-  return JSON.parse(await runGoModuleEdit(moduleDirectory, ['-json'])) as IGoModuleFile;
+  const goModule: unknown = JSON.parse(await runGoModuleEdit(moduleDirectory, ['-json']));
+  if (!isGoModuleFile(goModule)) {
+    throw new Error(`go mod edit -json printed no go.mod in ${moduleDirectory}`);
+  }
+  return goModule;
+}
+
+/**
+ * Says whether a parsed value is a `go.mod` as `go mod edit -json` prints it: an object whose
+ * `Require` and `Replace`, when present, are lists.
+ *
+ * @param value - the parsed output.
+ * @returns `true` when it is one.
+ */
+function isGoModuleFile(value: unknown): value is IGoModuleFile {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (!('Require' in value) || Array.isArray(value.Require)) &&
+    (!('Replace' in value) || Array.isArray(value.Replace))
+  );
 }
 
 /**
@@ -121,19 +141,23 @@ function toModuleArgument({ Path, Version }: IGoModuleVersion): string {
  * as the custom code laid in `lib/` builds with them.
  *
  * @remarks
- * - Stainless merges a user's own `go.mod` edits rather than overwriting them: its custom-code merge
- *   runs over every file the user edited (repo-and-release, "Custom-code merge algorithm" [CC]), the
- *   Go page names a user's `replace` in `go.mod` that survives (targets/go.md, [CC]), `go.mod` is no
- *   generator-immune path (K's CONTRIBUTING.md, go-output-observed-v1 part 1), and only the pins
- *   with their own hand-written code require modules no spec implies (H: go-containerregistry,
- *   gorilla/websocket and a `replace` of docker/cli, H go.mod@8dd4897; A and P their cloud SDKs; K,
- *   L and O none). So this is the parity route's model of `adopt`'s merge, not a generator rule: the
- *   writer never adds these lines.
+ * - Stainless merges a user's own `go.mod` edits rather than overwriting them: it cherry-picks each
+ *   generated commit onto the integrated branch with git, falling back to an AST merge (raw 03
+ *   section 3), so a human's edit to any file stays unless the generated change conflicts with it;
+ *   `go.mod` is no generator-immune path (K's CONTRIBUTING.md, go-output-observed-v1 part 1), so the
+ *   generator writes it and the merge keeps the user's lines; and only the pins with their own
+ *   hand-written code require modules no spec implies (H: go-containerregistry, gorilla/websocket
+ *   and a `replace` of docker/cli, H go.mod@8dd4897; A and P their cloud SDKs; L's one serves its
+ *   generated `webhook.go`; K and O none). So this is the parity route's model of `adopt`'s merge,
+ *   not a generator rule: the writer never adds these lines.
  * - Which baseline lines a user wrote cannot be told without the generated `go.mod` they were made
  *   against, which no pin holds, so every line the new `go.mod` lacks is carried; that reading is
  *   UNCONFIRMED against a real three-way merge. A module both files require keeps the new
  *   `go.mod`'s version: the generator owns it.
- * - `go mod edit -require` writes no `// indirect` marker; Go reads the version the same either way.
+ * - Measured side effects under `-mod=mod`, which no parity check compares: `go mod edit -require`
+ *   writes no `// indirect` marker (41 dropped for H; Go selects the same versions), and Go raises
+ *   the `go` line to what the carried modules require (H: 1.22 to 1.24.0), so the custom code's
+ *   checks compile at that version, not the writer's floor (go-output-observed-v1-20 section 1).
  * - Nothing is edited when nothing is missing (O's `go.mod` requires nothing the new one lacks).
  *
  * @param baselineDirectory - the baseline repository.

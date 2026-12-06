@@ -124,10 +124,8 @@ export class PreviewParityRun {
       return;
     }
     const overlay = overlayCustomCode(repositoryPath, headDirectory, customCodeDirectories);
-    const carriedRequirements = await this.target.carryCustomCodeRequirements(
-      repositoryPath,
-      headDirectory,
-    );
+    const carriedRequirements =
+      (await this.target.carryCustomCodeRequirements?.(repositoryPath, headDirectory)) ?? [];
     const laidCustomCode: ILaidCustomCode = { ...overlay, carriedRequirements };
     writeResultFile(join(this.resultsDirectory, 'custom-code.json'), laidCustomCode);
   }
