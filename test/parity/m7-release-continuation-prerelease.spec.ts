@@ -144,7 +144,7 @@ describe(`${fixture.fixtureId}: release continuation (versioning: prerelease)`, 
   it('bumps the manifest, pyproject.toml and the extra-files _version.py with the release PR', () => {
     for (const [label, recorded] of scenario.stages) {
       expect(recorded.headManifestVersion, label).toBe(recorded.version);
-      expect(recorded.headImplicitVersion, label).toBe(recorded.version);
+      expect(recorded.headStaleVersionPaths, label).toEqual([]);
     }
     for (const [label, headVersion] of headVersionFileVersions) {
       expect(headVersion, label).toBe(scenario.read(label).version);

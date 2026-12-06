@@ -1,0 +1,20 @@
+# The synthetic custom-code overlay for a Go adoption fixture (hypeman-go). Every file beside this one is
+# copied into N0 at its path (the one `lib/` file, in the real `lib` package). A Go module sits at the
+# repository's root, so both generated-line edits search the root (the `.git` directory is never read).
+# Three edits change generated files:
+# - `generatedLine` appends its suffix to the first line, in sorted path order under `directory`, that
+#   holds the anchor property's description (the line spec patch 09 changes, so regeneration 9 conflicts);
+#   the suffix is a trailing Go comment, so the description's comment line stays one comment;
+# - `operationFileLine` appends its suffix to the first line (the generated-file comment) of the first
+#   file under `directory` whose text holds `pathPattern`. Go writes an operation's path without its
+#   leading `/` (`path := "health"`), so the pattern takes `{relativePath}`, the anchor operation's path
+#   less that slash, where the TypeScript and Python overlays take `{path}`;
+# - `readmeLine` is appended to README.md.
+generatedLine:
+  directory: .
+  suffix: " (as the support team words it)"
+operationFileLine:
+  directory: .
+  pathPattern: 'path := "{relativePath}"'
+  suffix: " Reviewed by the SDK team."
+readmeLine: "Support: ask in the SDK team's own channel."

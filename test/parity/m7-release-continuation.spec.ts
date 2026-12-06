@@ -18,8 +18,10 @@ import { ReleaseContinuationScenario, releaseBranch } from './release-continuati
  * manifest's version: a lone adoption commit is a patch (repo adoption section 5, note of
  * 2026-12-04), a `fix` stays a patch, a `feat` is a minor before 1.0.0, a `!` commit never leaves
  * the minor before 1.0.0, and after a person graduates the release to 1.0.0 a `fix` is a patch, a
- * `feat` a minor and only a `!` commit a major. The manifest and the implicit version file move
- * with the PR (task 597-Q). The releases run through the action's `release` mode.
+ * `feat` a minor and only a `!` commit a major. The manifest and every path G0 carries the version
+ * in (the implicit version file, task 597-Q, and the marked `extra-files`, read from the pinned
+ * release config) move with the PR. The releases run through the action's `release` mode. hypeman-go
+ * (manifest 0.21.0) joins hypeman-ts (0.2.2) here since task go-regens (2026-12-06).
  *
  * The layout is the constructed one of task 641 (the pinned trees carry no branches), plus a
  * `main` release branch at the release commit N0, the manifest's version tagged.
@@ -33,15 +35,18 @@ const adoptedTimeoutMs = 1_800_000;
  * `m7-release-continuation-prerelease.spec.ts` covers it.
  */
 const preOneFixtures = adoptionRegenerationFixtures.filter(({ pinnedTree }) =>
-  String(
-    parseDocument(
-      readFileSync(join(repositoryRoot, pinnedTree, '.release-please-manifest.json'), 'utf8'),
-    ).get('.'),
-  ).startsWith('0.'),
+  readPinnedManifestVersion(pinnedTree).startsWith('0.'),
 );
 
 describe.each(preOneFixtures)('$fixtureId: release continuation', (fixture) => {
   const scratchRoot = join(repositoryRoot, 'test/parity/.tmp/m7-release', fixture.fixtureId);
+  // The versions follow from the manifest's by the release-please rules above: a patch adds 1 to
+  // the patch number; a feat before 1.0.0 (bump-minor-pre-major) adds 1 to the minor.
+  const manifestVersion = readPinnedManifestVersion(fixture.pinnedTree);
+  const [major = 0, minor = 0, patch = 0] = manifestVersion.split('.').map(Number);
+  const patchRelease = `${String(major)}.${String(minor)}.${String(patch + 1)}`;
+  const minorRelease = `${String(major)}.${String(minor + 1)}.0`;
+  const patchAfterMinor = `${String(major)}.${String(minor + 1)}.1`;
   let api: IScriptedGithubApi;
   let scenario: ReleaseContinuationScenario;
   let manifestAtAdoption = '';
@@ -70,10 +75,10 @@ describe.each(preOneFixtures)('$fixtureId: release continuation', (fixture) => {
     await scenario.change('fix: a bug fix', 'a fix');
     await scenario.change('feat: a feature', 'a feat');
     await scenario.change('feat!: a breaking feature', 'a feat!');
-    await scenario.merge('v0.3.0');
+    await scenario.merge(`v${minorRelease}`);
     tagsAfterFirstMerge = scenario.listTags();
     releasesAfterFirstMerge = scenario.listReleases().map(({ tag_name: tag }) => tag);
-    await scenario.change('fix: a later bug fix', 'a fix after 0.3.0');
+    await scenario.change('fix: a later bug fix', `a fix after ${minorRelease}`);
     await scenario.graduate('release: 1.0.0');
     await scenario.merge('v1.0.0');
     tagsAfterGraduation = scenario.listTags();
@@ -89,37 +94,38 @@ describe.each(preOneFixtures)('$fixtureId: release continuation', (fixture) => {
 
   it(`continues ${fixture.fixtureId} from its manifest version`, () => {
     expect(adoptionExitCode).toBe(0);
-    expect(manifestAtAdoption).toBe('0.2.2');
+    expect(manifestAtAdoption).toBe(manifestVersion);
     for (const [label, recorded] of scenario.stages) {
       expect(recorded.errorMessage, label).toBeNull();
       expect(recorded.openPullTitles, label).toHaveLength(1);
     }
-    // F46 acceptance 4: a lone adoption commit and then a fix plan a patch from the manifest's 0.2.2,
-    // never 0.1.0-alpha.1; the release branch's manifest stays at 0.2.2 until the PR merges.
-    expect(scenario.read('adoption alone').version).toBe('0.2.3');
-    expect(scenario.read('a fix').version).toBe('0.2.3');
-    expect(scenario.read('a fix').releaseBranchManifestVersion).toBe('0.2.2');
+    // F46 acceptance 4: a lone adoption commit and then a fix plan a patch from the manifest's
+    // version, never 0.1.0-alpha.1; the release branch's manifest stays there until the PR merges.
+    expect(scenario.read('adoption alone').version).toBe(patchRelease);
+    expect(scenario.read('a fix').version).toBe(patchRelease);
+    expect(scenario.read('a fix').releaseBranchManifestVersion).toBe(manifestVersion);
   });
 
-  it('bumps the manifest and the implicit version file with the release PR', () => {
+  it('bumps the manifest and the version files with the release PR', () => {
     for (const label of [...scenario.stages.keys()]) {
       const recorded = scenario.read(label);
       expect(recorded.headManifestVersion, label).toBe(recorded.version);
-      expect(recorded.headImplicitVersion, label).toBe(recorded.version);
+      expect(recorded.headStaleVersionPaths, label).toEqual([]);
     }
   });
 
   it('is a minor on a feat before 1.0.0, and a breaking commit never makes it a major', () => {
-    expect(scenario.read('a feat').version).toBe('0.3.0');
-    expect(scenario.read('a feat!').version).toBe('0.3.0');
+    expect(scenario.read('a feat').version).toBe(minorRelease);
+    expect(scenario.read('a feat!').version).toBe(minorRelease);
     expect(Number(scenario.read('a feat!').version?.split('.')[0])).toBe(0);
   });
 
   it('continues from the merged release: the next fix is a patch from the new manifest', () => {
-    expect(tagsAfterFirstMerge).toContain('v0.3.0');
-    expect(releasesAfterFirstMerge).toEqual(['v0.3.0']);
-    expect(scenario.read('a fix after 0.3.0').releaseBranchManifestVersion).toBe('0.3.0');
-    expect(scenario.read('a fix after 0.3.0').version).toBe('0.3.1');
+    const fixAfterMinor = scenario.read(`a fix after ${minorRelease}`);
+    expect(tagsAfterFirstMerge).toContain(`v${minorRelease}`);
+    expect(releasesAfterFirstMerge).toEqual([`v${minorRelease}`]);
+    expect(fixAfterMinor.releaseBranchManifestVersion).toBe(minorRelease);
+    expect(fixAfterMinor.version).toBe(patchAfterMinor);
   });
 
   it('keeps a person graduating the release to 1.0.0, then bumps from 1.0.0 by the commit types', () => {
@@ -142,3 +148,17 @@ describe.each(preOneFixtures)('$fixtureId: release continuation', (fixture) => {
     expect(majors.map(([label]) => label)).toEqual(['a feat! after 1.0.0']);
   });
 });
+
+/**
+ * Reads the root version of a pinned tree's `.release-please-manifest.json`.
+ *
+ * @param pinnedTree - the pinned tree, relative to the repository's root.
+ * @returns the version.
+ */
+function readPinnedManifestVersion(pinnedTree: string): string {
+  return String(
+    parseDocument(
+      readFileSync(join(repositoryRoot, pinnedTree, '.release-please-manifest.json'), 'utf8'),
+    ).get('.'),
+  );
+}

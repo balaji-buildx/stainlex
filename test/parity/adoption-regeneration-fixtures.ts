@@ -18,7 +18,8 @@ const releaseStateOwner =
 
 /**
  * The adoption fixtures task 641 adopts and regenerates 10 times: every matrix row marked `adopt`
- * whose target `stainlex adopt` builds today (lumaai since task py-adopt, 2026-12-06).
+ * whose target `stainlex adopt` builds today (lumaai since task py-adopt, hypeman-go since task
+ * go-regens, both 2026-12-06).
  *
  * @remarks
  * hypeman-ts's real C0 is `src/lib/` (`cp.ts`, `push.ts`, `index.ts`, laid from the pin); the TypeScript
@@ -38,6 +39,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'kernel/hypeman-ts',
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
+    sourcePathPattern: /^src\//u,
     // Its config also has a `go` target (kernel/hypeman-go), which this repository does not hold and
     // which `build --integrate` builds since the Go writer shipped (520-G).
     selectedTargets: ['typescript'],
@@ -57,7 +59,6 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // Patch 09 changes the line the overlay edited, by design.
     conflictedRegenerations: [9],
     conflictVerdict: ConflictMeasurementVerdict.thin,
-    implicitVersionFile: 'package.json',
     // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1); 82 → 81
     // (parity round 5, `Resources#gpu`).
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 81 }],
@@ -73,6 +74,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'lumalabs/lumaai-python',
     realCustomDirectories: ['src/lumaai/lib', 'src/luma_ai/lib'],
     overlayLanguage: 'python',
+    sourcePathPattern: /^src\//u,
     // Its config also has a `node` target (lumalabs/lumaai-node), which this repository does not hold.
     selectedTargets: ['python'],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
@@ -102,9 +104,51 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictVerdict: ConflictMeasurementVerdict.noConflicts,
     // Observed 2026-12-06 with the checker venv: exactly check 2's 10 runtime vintage rows.
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 10 }],
-    implicitVersionFile: 'pyproject.toml',
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and the pinned config's own bytes with --target python (D110: the workspace holds only this clone), at the manifest version 1.18.2; N0 is G0 plus the real lib/ directories (only their .keep files) and the synthetic Python overlay, then the pinned release files, tagged v1.18.2. Adopt and every regeneration read the same bytes, the regenerations with --target python",
+  },
+  {
+    fixtureId: 'hypeman-go-0.21.0',
+    // The spec and config that match the pin by MD5 (the Go parity proof's inputs).
+    specPath: `${referenceCache}/hypeman-ebac6953-openapi.yml`,
+    configPath: 'test/fixtures/config/real/kernel-hypeman-ebac6953/stainless.yml',
+    pinnedTree: `${referenceCache}/hypeman-go-0.21.0-source`,
+    target: 'go',
+    productionRepo: 'kernel/hypeman-go',
+    realCustomDirectories: ['lib'],
+    overlayLanguage: 'go',
+    // A Go module's source sits at the repository's root: every .go file.
+    sourcePathPattern: /\.go$/u,
+    // Its config also has a `typescript` target (kernel/hypeman-ts), which this workspace does not map.
+    selectedTargets: ['go'],
+    releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
+    expectedCustomPaths: ['README.md', 'lib/cp.go', 'lib/push.go', 'lib/adoption_greeting.go'],
+    // Observed 2026-12-06 (task go-regens): the merge vet raises no Repo/MergeVetEnvironment. Every
+    // vetted pick (regenerations 1 to 6) is Repo/MergeVetAlreadyFailing instead: the real lib/
+    // imports gorilla/websocket and go-containerregistry, which G0's go.mod does not require, so
+    // `go vet ./...` on next fails before each pick with go's offline "cannot find module providing
+    // package …: module lookup disabled by GOPROXY=off", a message the integrated-tree check's
+    // unresolved-module list does not hold; the picks land unvetted.
+    unresolvedPackages: [],
+    checkerPythonMinor: null,
+    // Patch 08 never lands (regeneration 8 is refused), so it is unobserved.
+    isOperationDescriptionWritten: null,
+    // Observed 2026-12-06 (task go-regens): from patch 07 the Go writer refuses the anchor operation
+    // health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer does. The
+    // patches are cumulative, so regenerations 7 to 10 build nothing and the overlay's patch 09 edit
+    // (the Image description line in image.go) is laid but never reached.
+    regenerationRefusal: {
+      fromRegeneration: 7,
+      codes: [{ code: 'Unsupported/NotYetWritten', count: 1 }],
+    },
+    conflictedRegenerations: [],
+    conflictVerdict: ConflictMeasurementVerdict.noConflicts,
+    // Observed 2026-12-06: 45 are lib's public items (the pinned tree as G0 carries the custom lib/,
+    // which T1 lacks); 2 are check 1's compile errors (missing go.sum entries for tidwall/gjson and
+    // tidwall/sjson against the new SDK).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 47 }],
+    layoutNote:
+      "constructed: G0 is stainlex's own build of the pinned spec and config with --target go, at the manifest version 0.21.0 (written where the pinned release config puts it: internal/version.go and README.md, its extra-files); N0 is G0 plus the real lib/ and the synthetic Go overlay, then the pinned release files, tagged v0.21.0",
   },
 ];
 
@@ -122,13 +166,6 @@ export const unadoptedFixtures: IUnadoptedFixture[] = [
     fixtureId: 'onebusaway-go-1.16.0',
     reason: noReleaseStateReason,
     owner: releaseStateOwner,
-  },
-  {
-    fixtureId: 'hypeman-go-0.21.0',
-    reason:
-      'The Go writer is shipped (520-G), and a probe on 2026-12-06 took the constructed layout through adopt (exit 0), the build mode, the release PR (release: 0.21.1), its merge and the tag v0.21.1. It is not measured here: this suite and the custom-code overlay assume a src/ source root and a leading-slash path string, where a Go module sits at its root and writes path := "health"; the released version is written into G0 only at a `version` key, where Go keeps it as PackageVersion in internal/version.go (an extra-file, not an implicit version file); and its real regenerations.json revisions are hashes whose specs are not cached.',
-    owner:
-      'A follow-up task (owner F46): generalise the source root, the overlay path placeholder and the version-file rule, measure the 10 regenerations, then add it here and run the success criterion 7 Go leg on it',
   },
   {
     fixtureId: 'isaacus-python-12b6674c',

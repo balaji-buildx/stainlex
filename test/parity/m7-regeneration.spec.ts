@@ -90,7 +90,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
   let rebuildTips: string[][] = [];
   let rebuildErrors: string[] = [];
   let rebuildPullCount = -1;
-  let pingFiles = '';
+  let pingFiles: string[] = [];
 
   beforeAll(async () => {
     api = await startScriptedGithubApi();
@@ -112,14 +112,12 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     for (let index = 1; index <= listSpecPatchFiles().length; index += 1) {
       regenerations.push(await regenerate(index, applySpecPatches(pinned, index)));
       if (index === 1) {
-        pingFiles = repository.gitMirror([
-          'grep',
-          '-l',
-          '/adoption/ping',
-          'generated',
-          '--',
-          'src',
-        ]);
+        // Go writes the path without its leading `/`, so the path text is matched without it.
+        pingFiles = repository
+          .gitMirror(['grep', '-l', 'adoption/ping', 'generated', '--'])
+          .split('\n')
+          .map((line) => line.replace(/^generated:/u, ''))
+          .filter((path) => fixture.sourcePathPattern.test(path));
       }
     }
     recordConflictMeasurement(
@@ -146,9 +144,12 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     for (const path of fixture.expectedCustomPaths) {
       expect(c0Paths).toContain(path);
     }
-    // The overlay's two generated-line edits: two changed generated files under src/.
+    // The overlay's two generated-line edits: two changed generated source files.
     expect(
-      c0.filter(({ path, removedLines }) => path.startsWith('src/') && removedLines.length === 1),
+      c0.filter(
+        ({ path, removedLines }) =>
+          fixture.sourcePathPattern.test(path) && removedLines.length === 1,
+      ),
     ).toHaveLength(2);
     expect(adoptedLostLines).toBe(0);
   });
@@ -191,7 +192,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
         expect(regeneration.environmentNotes.join('\n'), label).toContain(unresolvedPackage);
       }
     }
-    expect(pingFiles).not.toBe('');
+    expect(pingFiles).not.toEqual([]);
     expect(
       regenerations.filter(({ isConflicted }) => isConflicted).map(({ index }) => index),
     ).toEqual(fixture.conflictedRegenerations);
@@ -249,7 +250,10 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     'merges patches 04, 08 and 10 cleanly beside the custom edits',
     () => {
       const editedFiles = c0
-        .filter(({ path, removedLines }) => path.startsWith('src/') && removedLines.length > 0)
+        .filter(
+          ({ path, removedLines }) =>
+            fixture.sourcePathPattern.test(path) && removedLines.length > 0,
+        )
         .map(({ path }) => path);
       const [patch04, patch08, patch10] = [4, 8, 10].map((index) => regenerations[index - 1]);
       for (const regeneration of [patch04, patch08, patch10]) {
@@ -261,7 +265,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
       // 08 changes the anchor operation's description: where the writer writes it, a source file
       // changes and still merges; where it does not (TypeScript, observed), no source file changes.
-      expect(patch08?.changedPaths.some((path) => path.startsWith('src/'))).toBe(
+      expect(patch08?.changedPaths.some((path) => fixture.sourcePathPattern.test(path))).toBe(
         fixture.isOperationDescriptionWritten,
       );
     },
