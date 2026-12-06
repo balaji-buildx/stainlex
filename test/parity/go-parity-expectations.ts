@@ -14,7 +14,7 @@ const goWriterReason =
  * Why `goWriterOwner` owns hypeman's check-2 rows: none is a writer shape yet, each is an SDK model
  * reading the pins contradict, recorded in go-output-observed-v1-20 section 3 (task 639 round 4c).
  */
-const hypemanReason = `${goWriterReason} Hypeman's check-2 rows come from the SDK model, not the Go writer: a model named like a sub-resource class of its own resource is still renamed (SnapshotSchedule2 and the signatures naming it), which H keeps and TypeScript cannot yet write (task 639 TS round 4b); and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-20, section 3).`;
+const hypemanReason = `${goWriterReason} Hypeman's check-2 rows come from the SDK model, not the Go writer: the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out; one pin, so the rule is UNCONFIRMED and not implemented (go-output-observed-v1-21, section 2).`;
 
 /**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
@@ -131,6 +131,14 @@ const runtimeSpellingReason =
  * 13 of round 4c less those two). Measured side effects of the carry under `-mod=mod`, which no check
  * compares: Go raises the head's `go` line from 1.22 to 1.24.0, and the 41 carried requirements H
  * marks `// indirect` lose that marker (go-output-observed-v1-20 section 1).
+ *
+ * Fix round 4d, Go (task 639, 2026-12-06): Go never takes the SDK model's class-clash rename, as
+ * H's `SnapshotSchedule` (instance.go:1184@8dd4897) and K's `ChannelData`
+ * (recipientchanneldata.go:34@4b86a0d) show beside their `…Service` (controller ruling; TypeScript
+ * keeps its rename). The Go target writes each model under `nameBeforeClassRename`
+ * (`GoNamingService.restoreClassClashNames`), so hypeman-go loses `SnapshotSchedule2` and the two
+ * `InstanceSnapshotScheduleService` signatures (check 2, 11 to 8). The 8 left are the declared models
+ * no method reaches (go-output-observed-v1-21 section 2).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -148,7 +156,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     // Builds since task 639 (2026-12-05). Check 1 passes and check 3 runs since round 4c
     // (2026-12-06); check 3's one row is the empty baseline recording, phase 3's under D108.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 11, 1],
+    differenceCounts: [0, 8, 1],
     owner: goWriterOwner,
     ownerReason: hypemanReason,
     checkOwners: [
