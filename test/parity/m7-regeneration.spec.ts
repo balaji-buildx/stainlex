@@ -14,10 +14,8 @@ import {
   adoptionRegenerationFixtures,
   unadoptedFixtures,
 } from './adoption-regeneration-fixtures.js';
-import {
-  AdoptionRegenerationRepository,
-  readPinnedInputs,
-} from './adoption-regeneration-repository.js';
+import { readPinnedInputs } from './adoption-regeneration-baseline.js';
+import { AdoptionRegenerationRepository } from './adoption-regeneration-repository.js';
 import { applySpecPatches, listSpecPatchFiles } from './adoption-spec-patches.js';
 import { stubCheckerVenv, stubSeededPyright } from './adoption-python-toolchain.js';
 import { AdoptionBaseline } from './enums/adoption-baseline.enum.js';
