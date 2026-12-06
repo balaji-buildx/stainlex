@@ -59,7 +59,9 @@ const paramFormProblem = 'its params form';
  *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeOwner`). Only a
  *   refusal that names the subject alone is re-owned: exactly `property <wire name>`, a refusal of
  *   the model's own type, or exactly `<location> parameter <wire name>`. A refusal that names an
- *   M5 cause (the params form, a query parameter beside a body, a list of enums) stays F23's.
+ *   M5 cause (the params form, a query parameter beside a body) stays F23's. A list of enums is
+ *   written on v1 since 457-E; refused for a value with no Go name, its refusal names the subject
+ *   alone, so it is phase 3's through its items (`listInlineTypes`), beside its `Go/NameNotAllowed`.
  */
 export class GoModelShapeFinder {
   /**

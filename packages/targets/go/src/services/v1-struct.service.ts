@@ -126,7 +126,7 @@ export class V1StructService {
 
   /**
    * Writes a params struct, its `MarshalJSON` or `URLQuery`, then its inline enums when it declares
-   * them.
+   * them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E).
    *
    * @param struct - the struct's name, description, fields and enum owner.
    * @param context - the SDK model and its naming.
@@ -139,17 +139,11 @@ export class V1StructService {
       this.toParamsField(field, enumOwnerName, encoding, context),
     );
     const inlineEnums = struct.declaresInlineEnums
-      ? ordered.flatMap((field) => {
-          const { type, description } = field;
-          const enumName = this.v1TypeService.toInlineTypeName(
-            enumOwnerName,
-            this.toSnakeName(field),
-            context,
-          );
-          return type.kind === TypeReferenceKind.enum
-            ? [this.renderEnum(enumName, description, type, context)]
-            : [];
-        })
+      ? this.v1TypeService.v1InlineEnumService
+          .listInlineEnums(ordered, enumOwnerName, context)
+          .map(({ enumName, description, type }) =>
+            this.renderEnum(enumName, description, type, context),
+          )
       : [];
     return [
       this.goSourceRenderer.renderStruct({

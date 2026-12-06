@@ -148,6 +148,8 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
   query string and a multipart body. *Dated 2026-12-04 (task 636):* v2 params now write maps (JSON body and query
   string) and the formats `int64`, `double` and a required JSON `byte` string; `time.Time` params, other tagged formats
   and inline objects stay refused ([part 11](go-output-observed-v1-11.md)).
+  *Dated 2026-12-06 (457-E):* v1 writes a list of inline enums in the query string and a JSON body as
+  `[]<Owner><Singular>` ([part 5](go-output-observed-v1-5.md#what-stays-refused)); v2 is unchanged.
 - **An optional constant** (no pin shows one), and an optional single file (no pin; A's optional list of files,
   `Files []io.Reader`, A betaskill.go:298, is not written yet).
 - **In a multipart body**, anything but primitives and a required file.

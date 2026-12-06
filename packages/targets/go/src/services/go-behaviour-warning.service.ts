@@ -3,13 +3,13 @@ import {
   type IClientOptionModel,
   type IEnumTypeReference,
   type IModelDefinition,
+  type IParameterModel,
   type IPropertyModel,
   type ISdkModel,
   ModelWireUse,
   PrimitiveKind,
   retryDefaults,
   timeoutDefaultMs,
-  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
@@ -18,10 +18,10 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { goReadmeSectionsWithoutCode } from '../constants/go-shared-readme-text.constant.js';
 import {
   goShapeOwner,
-  listBodyFields,
   listParamsFields,
   listRequestProperties,
   listResponseProperties,
+  listV1ParamsFields,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -95,9 +95,12 @@ export class GoBehaviourWarningService {
    * Lists the `Go/NameNotAllowed` findings: one per string enum the SDK would write with a value no
    * pin names (`findNameNote`), whose shape the shape finder refuses beside it (Go
    * plan correction 5), on both surfaces (task 460; v2's are 450-N's refused TTL values). The enums
-   * are each written model's own and its properties', then each written method's fields': its body
-   * fields on v1, its params struct's fields on v2. An inline enum is `<Owner><Field>` on both
-   * surfaces (`V1TypeService.toInlineTypeName`, `ParamTypeService`).
+   * are each written model's own and its properties', then each written method's fields': its params
+   * struct's fields on both surfaces (`listV1ParamsFields` on v1, its body or else its query fields,
+   * 457-E). An inline enum is `<Owner><Field>` on both surfaces (`V1TypeService.toInlineTypeName`,
+   * `ParamTypeService`); on v1 a list's items are an enum too, `<Owner><Singular>`
+   * (`V1InlineEnumService`, 457-E), while v2 writes such a list as `[]string` and declares no enum
+   * (A:message.go:1039-1040@80df704).
    *
    * @param model - the SDK model.
    * @returns the findings.
@@ -106,7 +109,7 @@ export class GoBehaviourWarningService {
    */
   listNameNotes(model: ISdkModel): ITargetWarning[] {
     const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
-    const listFields = surface === GoSurface.v1 ? listBodyFields : listParamsFields;
+    const listFields = surface === GoSurface.v1 ? listV1ParamsFields : listParamsFields;
     const context: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
     const bodyUses = listWrittenResources(model.resources).flatMap((resource) =>
       listWrittenMethods(resource.methods).flatMap((method) => {
@@ -115,13 +118,7 @@ export class GoBehaviourWarningService {
           method.name,
           context.namingContext,
         );
-        return listFields(method).flatMap(({ type, name, specPointer }) =>
-          this.toEnumUses(
-            type,
-            this.parts.v1TypeService.toInlineTypeName(owner, name, context),
-            specPointer,
-          ),
-        );
+        return this.listFieldEnumUses(listFields(method), owner, context);
       }),
     );
     const modelUses = model.models
@@ -137,17 +134,29 @@ export class GoBehaviourWarningService {
   private listModelEnumUses(definition: IModelDefinition, context: IGoTypeContext): IGoV1EnumUse[] {
     const { name, nonObjectType, properties, specPointer, wireUse } = definition;
     return [
-      ...this.toEnumUses(nonObjectType, name, specPointer),
-      ...properties
-        .filter((property) => this.isWrittenProperty(property, wireUse))
-        .flatMap((property) =>
-          this.toEnumUses(
-            property.type,
-            this.parts.v1TypeService.toInlineTypeName(name, property.wireName, context),
-            property.specPointer,
-          ),
-        ),
+      ...(nonObjectType?.kind === TypeReferenceKind.enum
+        ? [{ type: nonObjectType, enumName: name, specPointer, description: null }]
+        : []),
+      ...this.listFieldEnumUses(
+        properties.filter((property) => this.isWrittenProperty(property, wireUse)),
+        name,
+        context,
+      ),
     ];
+  }
+
+  /** The inline enums of fields (`V1InlineEnumService.listInlineEnums`), but a list's on v2. */
+  private listFieldEnumUses(
+    fields: ReadonlyArray<IParameterModel | IPropertyModel>,
+    ownerName: string,
+    context: IGoTypeContext,
+  ): IGoV1EnumUse[] {
+    const isV1 = context.namingContext.surface === GoSurface.v1;
+    return this.parts.v1TypeService.v1InlineEnumService.listInlineEnums(
+      fields.filter(({ type }) => isV1 || type.kind === TypeReferenceKind.enum),
+      ownerName,
+      context,
+    );
   }
 
   /**
@@ -159,15 +168,6 @@ export class GoBehaviourWarningService {
       (wireUse !== ModelWireUse.request && listResponseProperties([property]).length > 0) ||
       (wireUse !== ModelWireUse.response && listRequestProperties([property]).length > 0)
     );
-  }
-
-  /** An enum use, when the type is an enum. */
-  private toEnumUses(
-    type: TypeReference | null,
-    enumName: string,
-    specPointer: string | null,
-  ): IGoV1EnumUse[] {
-    return type?.kind === TypeReferenceKind.enum ? [{ type, enumName, specPointer }] : [];
   }
 
   /** The client's options, environments, headers and request policy. */

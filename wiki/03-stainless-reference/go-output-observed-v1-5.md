@@ -101,6 +101,20 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
   UNCONFIRMED, so each is refused, never renamed.
 - **A non-string, nullable or nominal constant, and one whose value has no Go name** (digit-leading, ON-50).
 - **Arrays of enums, and arrays of inline unions.** The doc form and the singular name are not shown.
+  *Update, 2026-12-06 (457-E):* v1 shows both for a list of inline string enums, and v1 writes it now. The type is
+  `[]<Owner><Singular>`, the item named after the field's singular, in a query (`EventTypes
+  param.Field[[]EventListParamsEventType]` tagged `query:"event_types"`, L event.go:776@008aeaf) and in a JSON body
+  (`[]EventSubscriptionNewParamsEventType`, L eventsubscription.go:236@008aeaf). A census of the v1 pins finds 22
+  such params fields (L 11, K 11, O none), all named this way; `status` keeps its form (`MessageListParamsStatus`, K message.go:1389,
+  1454@4b86a0d), and a params form names it under the model (`ScheduleRepeatRuleDay`, K schedule.go:247@4b86a0d).
+  The response side names it the same way (`StatusReasons []AccountHolderStatusReason`, L accountholder.go:287@008aeaf)
+  but stays refused. The field keeps its own description. The enum takes the items' description (L event.go:775,
+  794-922@008aeaf) or has none (K message.go:1388, 1454@4b86a0d). The SDK model carries no items' description, so
+  stainlex writes the enum undocumented, which differs from L's documented items. A query list is sent in the query
+  settings' array format (L event.go:786-792@008aeaf). Still refused: a list of nullable enums (no pin), and a field
+  whose list item takes the name of another inline enum of its struct (`kind` beside `kinds`). Two known gaps:
+  stainlex's shared singular rule gives `statuses` → `statuse`, while L writes `IncludeStatus` (L authrulev2.go:6888,
+  6287@008aeaf); and on v2, such a list stays `[]string` (part 6).
 - **An enum or union as a whole method response.**
 
 ## Related

@@ -14,6 +14,7 @@ import {
   isDeclaredInResource,
   listParamsFields,
   listPathArguments,
+  listRequestProperties,
   listV1ParamsFields,
   listWrittenChildResources,
   listWrittenMethods,
@@ -67,14 +68,15 @@ export class NameCollisionService {
    * `DefaultClientOptions` and `New<Name>` (`client_name`, task 460) against the runtime's root
    * names, each service and its constructor, each method's params struct and each declared model's
    * top-level types, a `$shared` model's in package `shared` and as its root alias, each method's own
-   * response struct with its inline objects (task 636 B3-v1);
+   * response struct with its inline objects (task 636 B3-v1), each params struct's inline enums,
+   * a list's items' too, which can coincide (`kind` and `kinds` both give `…Kind`; 457-E);
    * and 450's member clashes, which v1 carries too: `Client`'s `Options`, runtime
    * methods and resource fields (O:client.go:16-50, 146-182@f279718), and each service's `Options`
    * field against its methods.
    *
    * @remarks
-   * v1 writes its types through `V1ResourceFileService`, whose other names (enum constants, inline
-   * types, struct fields) v2's lists do not describe, so they are not checked here.
+   * v1 writes its types through `V1ResourceFileService`, whose other names (enum constants, response
+   * inline enums and unions, struct fields) v2's lists do not describe, so they are not checked here.
    *
    * @param context - the SDK model and its naming, on v1.
    * @returns one description per clashing name, in first-declaration order.
@@ -89,8 +91,10 @@ export class NameCollisionService {
           method.name,
           context.namingContext,
         );
+        const fields = listV1ParamsFields(method);
         return [
-          ...(listV1ParamsFields(method).length > 0 ? [paramsName] : []),
+          ...(fields.length > 0 ? [paramsName] : []),
+          ...v1TypeService.v1InlineEnumService.listEnumNames(fields, paramsName, context),
           ...v1TypeService.v1InlineObjectService.listMethodResponseTypeNames(method, context),
         ].map((name) => ({
           scope: goRootPackageScope,
@@ -167,7 +171,8 @@ export class NameCollisionService {
    * A declared model's top-level v1 types, by what v1 writes it as (`V1ResourceFileService`): an
    * enum's type; an object's response struct and `<Model>Param` form, or a union's two forms, by the
    * sides of the wire that use it (L:authrulev2.go:238,444,4519,4558@008aeaf), and its response inline
-   * objects' structs (task 636 B3-v1); none for a model v1 does not write.
+   * objects' structs (task 636 B3-v1), or a request-only model's params form's inline enums (457-E);
+   * none for a model v1 does not write.
    */
   private listV1ModelNames(
     definition: IModelDefinition,
@@ -183,12 +188,18 @@ export class NameCollisionService {
       ...(wireUse === ModelWireUse.request ? [] : [false]),
       ...(wireUse === ModelWireUse.response || kind === GoModelKind.enum ? [] : [true]),
     ];
-    const inlineObjects = sides.includes(false)
-      ? v1TypeService.v1InlineObjectService.listInlineObjects(definition.properties, name, context)
-      : [];
+    const inlineNames = sides.includes(false)
+      ? v1TypeService.v1InlineObjectService
+          .listInlineObjects(definition.properties, name, context)
+          .map((inlineObject) => inlineObject.name)
+      : v1TypeService.v1InlineEnumService.listEnumNames(
+          listRequestProperties(definition.properties),
+          name,
+          context,
+        );
     return [
       ...sides.map((isParams) => v1TypeService.toSideName(name, kind, isParams)),
-      ...inlineObjects.map((inlineObject) => inlineObject.name),
+      ...inlineNames,
     ].map((typeName) => ({ scope: goRootPackageScope, name: typeName, source: `model ${name}` }));
   }
 

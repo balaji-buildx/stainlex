@@ -483,3 +483,132 @@ func (UnionFloat) ImplementsAmountUnionParam() {}
 func (UnionFloat) ImplementsAmountUnion()      {}
 "
 `;
+
+exports[`the v1 types and params (M5b task 454) > writes lists of enums in a JSON body and a params form as L and K do, and they encode (457-E) > subscription.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package hookco
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/hookco-go/internal/apijson"
+	"example.invalid/hookco-go/internal/param"
+	"example.invalid/hookco-go/internal/requestconfig"
+	"example.invalid/hookco-go/option"
+)
+
+// SubscriptionService contains methods and other services that help with
+// interacting with the hookco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSubscriptionService] method instead.
+type SubscriptionService struct {
+	Options []option.RequestOption
+}
+
+// NewSubscriptionService generates a new service that applies the given options to
+// each request. These options are applied after the parent client's options (if
+// there is one), and before any request-specific options.
+func NewSubscriptionService(opts ...option.RequestOption) (r *SubscriptionService) {
+	r = &SubscriptionService{}
+	r.Options = opts
+	return
+}
+
+func (r *SubscriptionService) New(ctx context.Context, body SubscriptionNewParams, opts ...option.RequestOption) (res *Subscription, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "subscriptions"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Subscription struct {
+	ID   string           \`json:"id" api:"required"\`
+	JSON subscriptionJSON \`json:"-"\`
+}
+
+// subscriptionJSON contains the JSON metadata for the struct [Subscription]
+type subscriptionJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Subscription) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r subscriptionJSON) RawJSON() string {
+	return r.raw
+}
+
+type ScheduleParam struct {
+	Days param.Field[[]ScheduleDay] \`json:"days"\`
+}
+
+func (r ScheduleParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type ScheduleDay string
+
+const (
+	ScheduleDayMonday  ScheduleDay = "monday"
+	ScheduleDayTuesday ScheduleDay = "tuesday"
+)
+
+func (r ScheduleDay) IsKnown() bool {
+	switch r {
+	case ScheduleDayMonday, ScheduleDayTuesday:
+		return true
+	}
+	return false
+}
+
+type SubscriptionNewParams struct {
+	URL param.Field[string] \`json:"url" api:"required"\`
+	// Event types to send.
+	EventTypes param.Field[[]SubscriptionNewParamsEventType] \`json:"event_types"\`
+	Schedule   param.Field[ScheduleParam]                    \`json:"schedule"\`
+	Status     param.Field[[]SubscriptionNewParamsStatus]    \`json:"status"\`
+}
+
+func (r SubscriptionNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type SubscriptionNewParamsEventType string
+
+const (
+	SubscriptionNewParamsEventTypeCardCreated SubscriptionNewParamsEventType = "card.created"
+	SubscriptionNewParamsEventTypeCardUpdated SubscriptionNewParamsEventType = "card.updated"
+)
+
+func (r SubscriptionNewParamsEventType) IsKnown() bool {
+	switch r {
+	case SubscriptionNewParamsEventTypeCardCreated, SubscriptionNewParamsEventTypeCardUpdated:
+		return true
+	}
+	return false
+}
+
+type SubscriptionNewParamsStatus string
+
+const (
+	SubscriptionNewParamsStatusActive SubscriptionNewParamsStatus = "active"
+	SubscriptionNewParamsStatusPaused SubscriptionNewParamsStatus = "paused"
+)
+
+func (r SubscriptionNewParamsStatus) IsKnown() bool {
+	switch r {
+	case SubscriptionNewParamsStatusActive, SubscriptionNewParamsStatusPaused:
+		return true
+	}
+	return false
+}
+"
+`;

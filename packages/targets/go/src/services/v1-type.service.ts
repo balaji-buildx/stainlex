@@ -26,6 +26,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { V1InlineEnumService } from './v1-inline-enum.service.js';
 import { V1InlineObjectService } from './v1-inline-object.service.js';
 
 /** What a response union's interface name ends with (L:card.go:971@008aeaf). */
@@ -47,7 +48,8 @@ const paramUnionSuffix = 'UnionParam';
  *   string enum (`<Owner><Property>`, O:reportproblemwithstop.go:74@f279718) and an inline union
  *   (`<Owner><Property>Union`, L:card.go:971@008aeaf).
  * - **Params.** Every field is `param.Field[T]` (L:card.go:1197-1325@008aeaf): T is a primitive, a
- *   list of primitives, an inline string enum, a declared enum model (`param.Field[EventStream]`,
+ *   list of primitives, an inline string enum or a list of them (`V1InlineEnumService`, 457-E), a
+ *   declared enum model (`param.Field[EventStream]`,
  *   L:authrulev2.go:9916@008aeaf) or a declared union model's `…UnionParam`
  *   (L:authrulev2.go:1186@008aeaf), or a declared object model's params form, `<Model>Param`
  *   (`param.Field[AddressUpdateParam]`, L:accountholder.go:2950@008aeaf). A model in the
@@ -64,6 +66,9 @@ export class V1TypeService {
   /** Writes a response's inline objects as structs (task 636 B3-v1), built on this service. */
   readonly v1InlineObjectService: V1InlineObjectService;
 
+  /** Names and types a params field's inline enums, lists of them too (457-E), built on this service. */
+  readonly v1InlineEnumService: V1InlineEnumService;
+
   /**
    * @param goNamingService - names enum types, their constants and inline type names.
    * @param goTypeService - writes the primitives, the same on both surfaces.
@@ -73,6 +78,7 @@ export class V1TypeService {
     private readonly goTypeService: GoTypeService,
   ) {
     this.v1InlineObjectService = new V1InlineObjectService(this, goNamingService, goTypeService);
+    this.v1InlineEnumService = new V1InlineEnumService(this, goNamingService);
   }
 
   /**
@@ -91,8 +97,7 @@ export class V1TypeService {
     context: IGoTypeContext,
   ): string | null {
     if (type.kind === TypeReferenceKind.enum) {
-      const enumName = this.toInlineTypeName(ownerName, propertyName, context);
-      return this.toEnumConstantNames(type, enumName, context) === null ? null : enumName;
+      return this.v1InlineEnumService.toEnumType(type, ownerName, propertyName, context);
     }
     if (type.kind === TypeReferenceKind.union) {
       return this.isWrittenResponseUnion(type, context)
@@ -112,7 +117,9 @@ export class V1TypeService {
   }
 
   /**
-   * Writes the type of a method's params field: `param.Field[T]`, required or not.
+   * Writes the type of a method's params field: `param.Field[T]`, required or not. An inline enum,
+   * or a list of them, is `V1InlineEnumService.toEnumType`'s; any other type falls to
+   * `toElementType`, which writes no enum, so a refused enum stays refused.
    *
    * @param type - the field's type.
    * @param ownerName - the params type, which names an inline enum.
@@ -130,9 +137,8 @@ export class V1TypeService {
       return null;
     }
     const valueType =
-      type.kind === TypeReferenceKind.enum
-        ? this.toResponseType(type, ownerName, propertyName, context)
-        : this.toElementType(type, true, context);
+      this.v1InlineEnumService.toEnumType(type, ownerName, propertyName, context) ??
+      this.toElementType(type, true, context);
     return valueType === null ? null : `param.Field[${valueType}]`;
   }
 
@@ -144,8 +150,8 @@ export class V1TypeService {
    * `EventStream`, L:authrulev2.go:10516@008aeaf), or a list of primitives (`[]string`,
    * L:externalbankaccount.go:1623@008aeaf), through `toParamsFieldType`. A nested object is pinned in
    * a query (K:message.go:1380,1434-1452@4b86a0d) but not written yet: no conformance fixture builds
-   * on v1 by it alone (task 464); a model has no v1 pin in a query. A list of enums is pinned (`[]EventListParamsEventType`,
-   * L:event.go:776@008aeaf) but `toParamsFieldType` refuses it, as in a JSON body; it stays refused.
+   * on v1 by it alone (task 464); a model has no v1 pin in a query. A list of inline enums is
+   * `[]EventListParamsEventType` (L:event.go:776@008aeaf), written since 457-E.
    *
    * @param method - the written method.
    * @param parameter - its query parameter.
