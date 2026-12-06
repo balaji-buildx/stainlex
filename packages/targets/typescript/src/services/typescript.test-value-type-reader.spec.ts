@@ -51,6 +51,7 @@ const model = (name: string, paramsModelName: string | null): IModelDefinition =
   name,
   nameBeforeClassRename: null,
   isMethodReached: true,
+  isForcedReached: false,
   specPointer: null,
   resourcePath: [],
   isStandaloneApi: false,

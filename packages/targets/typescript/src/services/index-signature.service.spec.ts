@@ -162,6 +162,7 @@ describe('IndexSignatureService', () => {
       name: 'Tags',
       nameBeforeClassRename: null,
       isMethodReached: true,
+      isForcedReached: false,
       specPointer: '',
       resourcePath: ['things'],
       isStandaloneApi: false,

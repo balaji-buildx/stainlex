@@ -635,6 +635,7 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
       expect(model.models.find(({ name: modelName }) => modelName === 'PortMapping')).toMatchObject(
         {
           isMethodReached: false,
+          isForcedReached: isWritten,
           isForced: isWritten,
         },
       );
@@ -646,6 +647,35 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
           .listWrittenModels(['instances'], model)
           .map(({ name: modelName }) => modelName),
       ).toEqual(isWritten ? ['Instance', 'VolumeTag', 'PortMapping'] : ['Instance', 'VolumeTag']);
+    },
+  );
+
+  it(
+    'D113: writes what a forced model names, though no method reaches it (v2, fix round 2)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const model = await buildModel(
+        unreachedSpec.replace(
+          '        port: { type: integer }\n',
+          "        port: { type: integer }\n        protocol: { $ref: '#/components/schemas/Protocol' }\n    Protocol: { type: string, enum: [tcp, udp] }\n",
+        ),
+        unreachedConfig.replace(
+          'port_mapping: {forced} }',
+          'port_mapping: { openapi_uri: PortMapping, force_generation: true }, protocol: Protocol }',
+        ),
+      );
+
+      const files = await writeAndRun(model, 'forced-closure', unreachedGoTest);
+
+      expect(model.models.find(({ name }) => name === 'Protocol')).toMatchObject({
+        isMethodReached: false,
+        isForcedReached: true,
+        isForced: false,
+      });
+      const sources = files.map(({ content }) => content).join('\n');
+      expect(sources).toContain('type PortMapping struct {');
+      expect(sources).toContain('type Protocol string');
     },
   );
 

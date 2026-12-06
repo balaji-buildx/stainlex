@@ -149,6 +149,61 @@ resources:
 `;
 
 /** One build of the wire-use spec, shared by every test: each reads its own models' uses. */
+/**
+ * A spec for D113's fix round 2: an envelope `unwrap_response_fields` removes, a model only an error
+ * response names, a model nothing names, and a forced model that names another unreached one.
+ */
+const reachSpecYaml = `openapi: 3.1.0
+info: { title: Reach API, version: 1.0.0 }
+paths:
+  /things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The thing.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThingEnvelope' }
+        '404':
+          description: No thing.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+components:
+  schemas:
+    Thing: { type: object, properties: { id: { type: string } } }
+    ThingEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/Thing' } }
+    Problem: { type: object, properties: { message: { type: string } } }
+    Orphan: { type: object, properties: { note: { type: string } } }
+    Forced: { type: object, properties: { leaf: { $ref: '#/components/schemas/Leaf' } } }
+    Leaf: { type: object, properties: { size: { type: integer } } }
+`;
+
+/** The config of `reachSpecYaml`, unwrapping `data` and forcing `Forced`. */
+const reachConfigYaml = `organization: { name: acme }
+environments: { production: https://api.acme.example }
+settings: { unwrap_response_fields: [data] }
+targets:
+  typescript: { package_name: acme }
+resources:
+  things:
+    models:
+      thing: Thing
+      thing_envelope: ThingEnvelope
+      problem: Problem
+      orphan: Orphan
+      forced: { openapi_uri: Forced, force_generation: true }
+      leaf: Leaf
+    methods:
+      retrieve: get /things/{id}
+`;
+
 const wireUseBuild = buildInlineSdkModel(wireUseSpecYaml, wireUseConfigYaml);
 
 /**
@@ -259,6 +314,23 @@ describe('ModelWireUseService', () => {
       true,
       true,
       true,
+    ]);
+  });
+
+  it('D113 fix round 2: an unwrapped envelope and an error-only model are reached; a forced model reaches its references', async () => {
+    const { model } = await buildInlineSdkModel(reachSpecYaml, reachConfigYaml);
+    const facts = ['Thing', 'ThingEnvelope', 'Problem', 'Orphan', 'Forced', 'Leaf'].map((name) => {
+      const definition = model.models.find((candidate) => candidate.name === name);
+      return [name, definition?.isMethodReached, definition?.isForcedReached];
+    });
+
+    expect(facts).toEqual([
+      ['Thing', true, false],
+      ['ThingEnvelope', true, false],
+      ['Problem', true, false],
+      ['Orphan', false, false],
+      ['Forced', false, true],
+      ['Leaf', false, true],
     ]);
   });
 

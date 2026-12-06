@@ -284,6 +284,7 @@ export class WebhookFileService {
       namingOverrides: event.namingOverrides,
       wireUse: ModelWireUse.response,
       isMethodReached: true,
+      isForcedReached: false,
     };
   }
 

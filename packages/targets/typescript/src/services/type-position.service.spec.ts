@@ -88,6 +88,7 @@ function buildModel(
     name,
     nameBeforeClassRename: null,
     isMethodReached: true,
+    isForcedReached: false,
     specPointer: '',
     resourcePath: ['cards'],
     isStandaloneApi: false,

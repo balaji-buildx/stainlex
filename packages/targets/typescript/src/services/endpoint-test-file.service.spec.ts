@@ -455,6 +455,7 @@ describe('EndpointTestFileService', () => {
       name: 'Node',
       nameBeforeClassRename: null,
       isMethodReached: true,
+      isForcedReached: false,
       specPointer: '',
       resourcePath: ['thing_items'],
       isStandaloneApi: false,

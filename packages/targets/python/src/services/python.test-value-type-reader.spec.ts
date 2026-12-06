@@ -51,6 +51,7 @@ const card: IModelDefinition = {
   name: 'Card',
   nameBeforeClassRename: null,
   isMethodReached: true,
+  isForcedReached: false,
   specPointer: null,
   resourcePath: [],
   isStandaloneApi: false,

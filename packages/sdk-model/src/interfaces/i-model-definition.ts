@@ -112,9 +112,16 @@ export interface IModelDefinition {
   wireUse: ModelWireUse;
   /**
    * Whether a method reaches the model: a request or response type of some method names it, at any
-   * depth, as `wireUse` walks them, or, for an alias, its target is reached. Recorded with `wireUse`
+   * depth, as `wireUse` walks them, or a bound operation names it in the spec (an error response
+   * or an unwrapped envelope included), or, for an alias, its target is reached. Recorded with `wireUse`
    * (`ModelWireUseService.recordWireUse`). Read by a target that leaves out a declared model no
    * method reaches unless `force_generation` keeps it (Go, D113); the others write every model.
    */
   isMethodReached: boolean;
+  /**
+   * Whether a `force_generation` model reaches it: it is forced, or a forced model names it at any
+   * depth, or, for an alias, its target is so reached. Recorded with `isMethodReached`; Go writes a
+   * model either reaches (D113, fix round 2).
+   */
+  isForcedReached: boolean;
 }

@@ -333,6 +333,7 @@ describe('TestValueMatchService (T8b)', () => {
       name: 'Thing',
       nameBeforeClassRename: null,
       isMethodReached: true,
+      isForcedReached: false,
       specPointer: null,
       resourcePath: [],
       isStandaloneApi: false,

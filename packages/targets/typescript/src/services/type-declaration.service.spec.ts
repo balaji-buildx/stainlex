@@ -113,6 +113,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
     name,
     nameBeforeClassRename: null,
     isMethodReached: true,
+    isForcedReached: false,
     specPointer: '',
     resourcePath: ['things'],
     isStandaloneApi: false,
