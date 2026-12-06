@@ -32,3 +32,9 @@ These notes continue the [F23 status page](f23-go-status.md), which is at its pa
 **Acceptance 3, dated note (2026-12-06).** Acceptance 3 is closed under D108 and D113: hypeman-go, the migrated Go SDK
 the parity check runs against, passes checks 1 and 2 with 0 differences, and its wire-equality part is phase 3's
 (D108). The check-2 result rests on D113, an UNCONFIRMED one-pin rule that phase 3 re-checks against more Go pins.
+
+## Update, 2026-12-06: the Go writer is shipped (task 520-G)
+
+`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go`
+(before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the
+[F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.

@@ -399,6 +399,4 @@ This collects what the build changed against the main page and the plan. The tex
 
 ## Update, 2026-12-06: the Go writer is shipped (task 520-G)
 
-`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go`
-(before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the
-[F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-06-the-go-writer-is-shipped-task-520-g) to keep this page under its budget.
