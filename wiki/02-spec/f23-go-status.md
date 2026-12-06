@@ -363,10 +363,7 @@ This collects what the build changed against the main page and the plan. The tex
   - **A** is refused at 39 shapes (at `ffb2ba51`) and is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).
   - **K** is not built, because no spec revision reproduces its `openapi_spec_hash`. Owner: phase 3, re-check on new evidence.
   - **The runtime packages' own `_test.go` files** (11 in H, 5 in O) are not written. Owner: phase 3.
-- **The scenario count is 122 (2026-12-06, task 520-G).** `f19-query-and-body` joined on its fixture's refusal, so each
-  surface now has 122 results: v2 44 pass, 14 divergence, 4 notApplicable, 60 notWritten; v1 31 pass, 11 divergence,
-  4 notApplicable, 76 notWritten (the constants of `test/e2e/m5-go-conformance.e2e.spec.ts`). The task 464 table above
-  (121 results, 30 pass) and the task 464-P line (75 notWritten) are as written at their dates.
+- **The scenario count is 122 (2026-12-06, task 520-G).** `f19-query-and-body` joined on its fixture's refusal, so each surface now has 122 results: v2 44 pass, 14 divergence, 4 notApplicable, 60 notWritten; v1 31 pass, 11 divergence, 4 notApplicable, 76 notWritten (the constants of `test/e2e/m5-go-conformance.e2e.spec.ts`). The task 464 table above (121 results, 30 pass) and the task 464-P line (75 notWritten) are as written at their dates.
 - **The v1 floor is the evidence ceiling, not 87.** Plan correction 3 held 87 only once the controller confirmed it, and
   D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
   divergence` = 42); Go 1.22.12 gives the same counts (task 468).
@@ -399,6 +396,4 @@ This collects what the build changed against the main page and the plan. The tex
 
 ## Update, 2026-12-06: the Go writer is shipped (task 520-G)
 
-`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go`
-(before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the
-[F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.
+`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go` (before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the [F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.
