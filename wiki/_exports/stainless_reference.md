@@ -1709,6 +1709,703 @@ The MCP server has no editions of its own: it follows the TypeScript target's ed
   `UnionVariant0`, so the numbering is 0-based. Its TypeScript example re-cases the title `CustomerPOBox`
   as `Address.CustomerPoBox`.
 
+<!-- source: 03-stainless-reference/go-output-observed-v1-10.md -->
+
+## Go output observed (v1, part 10): v1 pages
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[9](go-output-observed-v1-9.md). The keys L and K, the citation form and the provenance rule of part 1 apply.
+Everything is paraphrased, and nothing from these repositories was executed.
+
+Task 464-P writes the three v1 page forms that a pinned v1 SDK shows whole, and refuses every other form.
+
+### What the pins show
+
+| Shape | Citation |
+|---|---|
+| L's `cursor_id` page: `Data []T` and `HasMore bool` (`api:"required"`), `JSON` with its `cursorPageJSON` metadata, private `cfg` and `res`, `UnmarshalJSON` and `RawJSON` | L packages/pagination/pagination.go:14-35@008aeaf |
+| Its `GetNextPage`: stop on an empty page, then on a present, false `HasMore`, then send the last item's id, read by reflection on its field, as `starting_after` | L packages/pagination/pagination.go:37-69@008aeaf |
+| `SetPageConfig`, and the auto-pager with `page`, `cur`, `idx`, `run` and `err`, `New<Page>AutoPager`, `Next`, `Current`, `Err` and `Index` | L packages/pagination/pagination.go:71-121@008aeaf |
+| K's top-level next-cursor page: `NextCursor string` and the items, no `has_more`; `GetNextPage` stops on an empty cursor, else sends it in the query. K's parameter is nested, sent as the dotted key `query_options.cursor`, while the method's own param is the object `query_options` | K packages/pagination/pagination.go:255-354, 289@4b86a0d; K providerslack.go:214@4b86a0d |
+| K's nested next-cursor page: the cursor in a `page_info` struct field typed `<Page>PageInfo`, a v1 response struct with its own metadata, declared before the page; `GetNextPage` reads `r.PageInfo.After` | K packages/pagination/pagination.go:13-133@4b86a0d |
+| A v1 paged method: `var raw`, the options merged, `WithResponseInto(&raw)` prepended, `NewRequestConfig`, `Execute`, then `SetPageConfig`; `<Method>AutoPaging` wraps it in the page's auto-pager | L card.go:92-112@008aeaf; K providerslack.go:52-76@4b86a0d |
+
+### What is written, and its basis
+
+- **The three forms**, each in the query, with no `continue_on_empty_items`, no header and no top-level array:
+  - a `cursor_id` scheme whose request is only `next_cursor_id_param` and whose response is only the items,
+    `has_next_page` and `cursor_item_id` (L's page);
+  - a `cursor` scheme whose request is only a top-level `next_cursor_param` and whose response is only the items and a
+    top-level `next_cursor_field` (K's top-level page);
+  - the same with the cursor inside a top-level object field that holds nothing else (K's nested page).
+- **The fields** are written in config order. `api:"required"` comes from the pagination block's `required`. That
+  this is where L's tag comes from is **UNCONFIRMED**, because lithic's config is not pinned.
+- **The page's name** is the scheme's name in PascalCase, as on v2, and the struct holder is the page's name plus its
+  field's (`EntriesCursorPageInfo`). Both are **UNCONFIRMED**: the naming rule is config-driven.
+- **The paged method** is the shared one: v1 merges with L's `slices.Concat` (task 455). K's older
+  `append(r.Options[:], opts...)` is a vintage difference, not written.
+
+### What stays refused (phase 3)
+
+- A next cursor with `has_next_page` (`basic`'s `cursor_page`): K shows a next cursor only without `has_more`, and L
+  shows `has_more` only with `cursor_id`.
+- **A nested request parameter (K's `query_options.cursor`).** K sends it as the dotted key, but its method's own
+  param is the object `query_options`, a query object v1 does not write. The SDK model pages a method only when the
+  method's own param has the leaf's name. So the dotted key would follow a first request that sent `cursor`, which is
+  a form no pin shows.
+- A request or response field no form names (no purpose), and an item id nested in the item.
+- A backward `cursor_id` cursor (`ending_before`), a body-located cursor, cursor_url, offset, page_number, a
+  top-level-array fake_page and `continue_on_empty_items`: no v1 pin shows any of them.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [9](go-output-observed-v1-9.md).
+- [F13](../02-spec/f13-pagination.md), [F23](../02-spec/f23-go.md) and the
+  [M5 Go plan, tasks 2](../07-implementation/phase-2/m5-go-plan-tasks-2-v1.md) (task 464-P).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-11.md -->
+
+## Go output observed (v1, part 11): formats and maps
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[10](go-output-observed-v1-10.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), K (knock-go) and
+O (OneBusAway go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from these repositories was executed. Each spec line cited is in the pinned spec the SDK was generated from
+(`hypeman-ebac6953`, `anthropic-04225437`, `onebusaway-c42d3d0a`).
+
+Task 636 (M7 fix round 1, Go part A) writes the formats and maps the three Go parity fixtures use, read from the
+lines below. The rule is `goFormats` (`packages/targets/go/src/constants/go-formats.constant.ts`) and
+`GoTypeService.toMapType`.
+
+### Formats
+
+| Shape | Citation |
+|---|---|
+| `integer`/`int64` is `int64` with no `format` tag: a required and a nullable response field, and a required JSON body field (v2) | H resource.go:149, build.go:125, resource.go:199@8dd4897 (spec hypeman-ebac6953-openapi.yml:1966-1968, 2022-2024) |
+| `int64` in the query is `param.Field[int64]` with no tag (v1) | O tripsforlocation.go:364@f279718 (spec onebusaway-c42d3d0a-openapi.yml:701-706) |
+| `integer`/`int32` is `int64` with no tag (v1) | O scheduleforstop.go:208@f279718 (spec :2466-2468) |
+| `number`/`double` is `float64` with no tag: a response field (v2), a required query field (v1) | H resource.go:324@8dd4897 (spec :1864-1866); O arrivalsanddeparturesforlocation.go:438@f279718 (spec :480-486) |
+| `number`/`float` is `float64` with no tag (v1) | O tripsforlocation.go:360@f279718 (spec :657-663) |
+| `string`/`date-time` is `time.Time` tagged `format:"date-time"` after `json` and `api`: required, nullable (not a pointer) and optional response fields (v2) | H build.go:115, 123, 214@8dd4897 |
+| `string`/`date` is `time.Time` tagged `format:"date"`: a response field, a JSON body field and a query field (v1) | L authrulev2.go:9786, externalbankaccount.go:1324@008aeaf; O scheduleforroute.go:215@f279718 |
+| `string`/`byte` stays `string` tagged `format:"byte"`: a response field and a required params field (v2) | A message.go:135, 109@80df704 |
+| No field of the five pins carries a `format` tag for an integer or a number | the `format:"…"` tags of H, A, L, K and O's non-test files: `binary`, `byte`, `date`, `date-time`, `uri`, `uuid` only |
+
+**Written, and its basis.**
+- One table for both surfaces: each format's Go type, whether it keeps its tag, and the surfaces a pin shows it on.
+  `uuid` (v1, part 4) and `date-time` (v1, part 4) were already written on v1; `binary` keeps its tag on the multipart
+  file field (part 6).
+- A v2 params field takes an untagged format in any form (an optional `int64` is `param.Opt[int64]`, as an unformatted
+  integer is, H build.go:253@8dd4897), and a tagged format only as a required, non-nullable `string` in a JSON body (A's
+  `byte`).
+- The runtime already reads the tags: `apijson`, `apiquery` and `apiform` of both vendored runtimes encode a
+  `time.Time` by its `date-time` or `date` tag.
+
+**Still refused (no pin).**
+- On v2: a `time.Time` params field (H and A write `date-time` only in responses), an optional or query field with a
+  format tag, and `int32`, `float` and `date` (no v2 pin writes one from a spec).
+- On v1: `byte` and `uri` (L shows both, not written yet), and any format on a list's items (L's `[]string` of `uuid`
+  items).
+- Every other format.
+
+### Maps
+
+| Shape | Citation |
+|---|---|
+| A schema with only `additionalProperties` is `map[string]T` at each use, with no declaration: H's spec declares `Tags` (`maxProperties: 50`, string values) and H has no `type Tags` | H build.go:138@8dd4897; spec hypeman-ebac6953-openapi.yml:102-112 |
+| A response field: `Tags map[string]string \`json:"tags"\``; a map of `int64` values | H build.go:138, instance.go:695@8dd4897 (spec :1120-1128) |
+| A JSON body field: `json:"tags,omitzero"`, with `omitzero` as for any non-bare type | H device.go:195@8dd4897 |
+| A query field: `query:"tags,omitzero" json:"-"`, sent by the struct's nested format | H build.go:299-309@8dd4897 |
+| v1: a response map, required or nullable; a JSON body field `param.Field[map[string]string]` | L transaction.go:449, authrulev2.go:4657, 6281, transactionmonitoringcase.go:717@008aeaf |
+
+**Written, UNCONFIRMED** (each a composition of pinned rules; *dated 2026-12-05, task 636 fix round 1*):
+- map values of `bool` and `float64` (a plain or `double` number), and on v1 of `int32` and `float`: the surface's
+  pinned scalar rule (formats above) inside the pinned map rule; only `string` and `int64` values are pinned;
+- a required or nullable map on v2: v2's pinned field tags (H build.go:115, 123@8dd4897) on L's required and nullable
+  v1 maps (L transaction.go:449, authrulev2.go:6281@008aeaf); every H map field is optional;
+- object constraints change no Go type: H pins `maxProperties` only (`Tags`); `minProperties` is unpinned.
+
+**Still refused (no pin).** Nullable values (`nullable_map_items`); values with a tagged format, objects or declared
+models (H's `credentials`, a map of inline objects, is refused with inline objects); properties beside
+`additionalProperties`; a list of maps (`[]map[string]T`: no L, O or K field, and v2 lists take no object items); a v1
+map in the query string; a map in a multipart body or a header.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [10](go-output-observed-v1-10.md).
+- [F23](../02-spec/f23-go.md); [output parity](../04-migration/output-parity.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-12.md -->
+
+## Go output observed (v1, part 12): inline objects on v2
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[11](go-output-observed-v1-11.md). The key H (hypeman-go), the citation form and the provenance rule of part 1 apply.
+Everything is paraphrased, and nothing from the repository was executed.
+
+Task 636 part B (M7 fix round 1) writes the v2 inline objects H shows. The rule is
+`ResponseTypeService.toInlineObjectType`, `ParamTypeService`'s inline-object field rule and the structs
+`ResponseStructService` and `ParamStructService` write for them.
+
+### What the pin shows
+
+| Shape | Citation |
+|---|---|
+| A response field holding an inline object (a `$ref` to an unconfigured schema, or a direct object) is typed `<Owner><Field>`: `GPU InstanceGPU \`json:"gpu"\``, `Network InstanceNetwork \`json:"network"\`` | H instance.go:673, 687@8dd4897 (spec hypeman-ebac6953-openapi.yml:1033-1036, 1068-1069) |
+| The inline object's struct is a response struct like a model's, documented with the field's description, declared after its owner's methods, in field order with the owner's inline enums (`InstanceGPU`, then the enum `InstanceHypervisor`, then `InstanceNetwork`) | H instance.go:786-818@8dd4897 |
+| A JSON body field holding an inline object is typed `<Params><Field>`, tagged `json:"gpu,omitzero"` | H instance.go:1453, 1462@8dd4897 |
+| Its struct is a params struct (`paramObj`, shadow `MarshalJSON`, `UnmarshalJSON`), documented with the field's description and "The property X is required." as a params form is, declared after the params struct's methods in field order with its inline enums | H instance.go:1485-1640@8dd4897 |
+| In a JSON body, a nested inline object is named one level down, depth-first after its parent: `InstanceNewParamsNetwork`, then `InstanceNewParamsNetworkEgress`, then `InstanceNewParamsNetworkEgressEnforcement`. H's response inline objects are one level deep: `InstanceNetwork` holds no object | H instance.go:818-848, 1581, 1608, 1627@8dd4897 |
+| An enum inside a body inline object is a `string` field documented `Any of …`, with an `apijson.RegisterFieldValidator` in `init()` | H instance.go:1631, 1644-1648@8dd4897 |
+| A map of inline objects names its value struct in the singular: `Credentials map[string]InstanceNewParamsCredential` | H instance.go:1444, 1485@8dd4897 |
+
+### What is written, and its basis
+- Response and JSON-body inline objects, as the rows above show, with the body's nested objects depth-first.
+- **UNCONFIRMED** (compositions of pinned rules, *dated 2026-12-05*; corrected in the B1 review, which found H pins
+  nesting for bodies only):
+  - A nested inline object inside a response inline object, named `<Owner><Field><Field>` and declared depth-first
+    after its parent: the body's nesting rule (H instance.go:1581, 1608, 1627@8dd4897) composed with the response's
+    one-level `<Owner><Field>` rule (H instance.go:673, 687@8dd4897).
+  - An inline enum inside a response inline object, named and declared like the owner's own: H shows no enum inside
+    one.
+
+### What stays refused (F23 (M5))
+- A nullable inline object (no pin).
+- An enum inside a body inline object: H's `string` plus `init()` validator form is not written yet.
+- A map of inline objects: the singular value-struct name has one pin and its rule is UNCONFIRMED.
+- An inline object in the query string, a multipart body, or a declared model's params form, and on v1. (*Dated 2026-12-05: v1 response inline objects are written since task 636 B3-v1,
+  [part 15](go-output-observed-v1-15.md).*)
+
+### Related
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [11](go-output-observed-v1-11.md).
+- [F23](../02-spec/f23-go.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-13.md -->
+
+## Go output observed (v1, part 13): sub-resources and path fields
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[12](go-output-observed-v1-12.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), the citation form
+and the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the repositories was executed.
+The sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 636 B2 (M7 fix round 1) writes sub-resources on both surfaces and, on v2, the path parameters a method does not
+take positionally. The rules live in `listWrittenResources` and `listPathFields` (`go-written-scope.constant.ts`),
+`GoNamingService.toResourceTypePrefix`, `GoServiceRenderer` and `isWrittenPathFieldScope`
+(`go-params-scope.constant.ts`).
+
+### What the pins show
+
+#### Sub-resources
+
+| Shape | Citation |
+|---|---|
+| A resource's service struct holds one field per sub-resource, in config order, named after the sub-resource (`AutoStandby`, `Volumes`, `Snapshots`, `SnapshotSchedule`) and typed by its service | H instance.go:31-37@8dd4897 |
+| The parent's constructor builds each sub-service from the same options, `r.Volumes = NewInstanceVolumeService(opts...)` | H instance.go:42-50@8dd4897 |
+| On v1 the fields and constructors hold the sub-services by pointer: `Balances *CardBalanceService`, `r.Balances = NewCardBalanceService(opts...)` | L card.go:34-49@008aeaf |
+| A sub-resource's service, constructor, params types and file are named from the whole resource path, each name singular, joined: `InstanceVolumeService`, `NewInstanceVolumeService`, `InstanceVolumeAttachParams`, `instancevolume.go` | H instancevolume.go:24, 31, 69@8dd4897 |
+| A second level follows the same rule: `beta.messages.batches` is `BetaMessageBatchService` in `betamessagebatch.go` | A betamessagebatch.go:32@80df704 |
+| A sub-resource's models are declared in the sub-resource's file: `beta.messages` models in `betamessage.go`, `beta.messages.batches` models in `betamessagebatch.go` | A betamessage.go, betamessagebatch.go@80df704 |
+| Only top-level resources are fields of the client | H client.go:19-30@8dd4897 |
+
+#### Path parameters that are not positional (v2)
+
+| Shape | Citation |
+|---|---|
+| A method with two path parameters takes only the last positionally; the earlier one is a params field, `ID string \`path:"id" api:"required" json:"-"\`` | H instancevolume.go:38, 70@8dd4897 |
+| The path field is first in the params struct, ahead of the body fields | H instancevolume.go:69-75@8dd4897 |
+| A described path field keeps its description as its doc, and comes before the header fields | A betaskillversion.go:334-341@80df704 |
+| The empty checks follow path order, the path field's (`params.ID`) before the positional argument's, each naming its wire name; `fmt.Sprintf` fills the path in path order | H instancevolume.go:39-47@8dd4897 |
+| Beside body fields the argument is `params` and is sent | H instancevolume.go:38, 48@8dd4897 |
+| With only path fields the argument is `body`, the struct is the path field and `paramObj`, and `nil` is sent | H instancevolume.go:54, 65, 86-89@8dd4897 |
+| Beside header fields alone the argument is `params` and `nil` is sent, on a GET and a DELETE | A betaskillversion.go:62-78, 112-128@80df704 |
+| A sub-resource method with one path parameter keeps it positional | H instanceautostandby.go:45, instancesnapshot.go:39@8dd4897 |
+
+Which parameters are positional is the SDK model's rule: by default only the last path placeholder, unless the
+config's `positional_params` lists more (`MethodParameterService.listDefaultPositionalNames`). The Go writer follows
+`isPositional` and does not decide it.
+
+### What is written, and its basis
+- Sub-resources on v2 and v1, nested to any depth, as the rows above show. Each is a service and a file of its own,
+  and its models are declared in its file.
+- v2 path fields, with the argument name and the sent value the rows above pin: beside JSON body fields, beside
+  header fields, or alone on a DELETE.
+- **UNCONFIRMED** (compositions of pinned rules, *dated 2026-12-05*):
+  - A path field alone on a POST is named `body` and sent as `nil`: H's DELETE pin composed with the header-alone
+    rule, which names a POST's argument `body` (A betamessagebatch.go:153@80df704).
+  - A path field ahead of a required `param.Opt` field: the path-first rule composed with the required-`param.Opt`
+    run; no pin shows the two together.
+  - Three or more path parameters, two of them fields: the pinned two-parameter rule applied to each field.
+- **UNCONFIRMED** (compositions found in review, *dated 2026-12-05*, B3 round): the pins show a path field beside
+  JSON body fields only on a POST (H instancevolume.go:48, instancesnapshot.go:61@8dd4897), and beside header fields
+  only on a GET or a DELETE (A betaskillversion.go:76, 126@80df704). Two written cases compose the path-field rule
+  with the verb's own body or header rule, and no pin contradicts either:
+  - a path field beside JSON body fields on a PUT, PATCH or DELETE;
+  - a path field beside header fields on a POST.
+
+### What stays refused (F23 (M5))
+- A `standalone_api` sub-resource: its types drop the ancestors' names, and no Go pin shows one.
+- On v2, a path field beside query fields or a multipart body, or alone on a GET, PUT or PATCH: no pin shows one.
+- On v1, any path parameter that is not positional. L keeps both of a method's path parameters positional
+  (`Get(ctx, cardToken string, financialTransactionToken string, …)`, L cardfinancialtransaction.go:41@008aeaf),
+  which conflicts with H's v2 output; whether L's config lists both is not visible in the cache, so v1 does not
+  borrow v2's field form.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-14.md -->
+
+## Go output observed (v1, part 14): per-method response structs and camelCase wire names
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[13](go-output-observed-v1-13.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), O (OneBusAway
+go-sdk), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the
+repositories was executed. The sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 636 B3 (M7 fix round 1) writes, on v2, a method's response that no config model declares as the method's own
+struct, and splits camelCase wire names before the Go initialisms apply, on both surfaces. The rules live in
+`findMethodResponseObject` (`go-method-result.constant.ts`), `ResponseTypeService.toMethodResponse`,
+`GoNamingService.toMethodResponseTypeName` and `GoNamingService`'s camel-hump split.
+
+### What the pins show
+
+#### Per-method response structs
+
+| Shape | Citation |
+|---|---|
+| A response that is a `$ref` to a schema no config model declares (`Health`, hypeman-ebac6953-openapi.yml:2078) is the method's own struct, `HealthCheckResponse`, which the method returns (`res *HealthCheckResponse`) | H health.go:36, 43@8dd4897 |
+| Its fields, `JSON` metadata, `RawJSON` and `UnmarshalJSON` are a model struct's; its inline enum is `<Struct><Field>`, `HealthCheckResponseStatus`, with its `const` block | H health.go:43-64@8dd4897 |
+| The name follows the Go method name, as the params type does: `create` gives `BetaSkillNewResponse`, `retrieve` gives `BetaSkillGetResponse` | A betaskill.go:48, 60, 117, 166@80df704 |
+| The method structs follow the methods in method order, before the params types | A betaskillversion.go:131-305@80df704 |
+| On v1 the same name form: `AgencyGetResponse`, `CardProvisionResponse` | O agency.go:38, 49@f279718; L card.go:944@008aeaf |
+| On v1, in a file with declared models, the method structs follow the models and precede the params types | L card.go:375-943 (models), 944-1180 (method structs `CardProvisionResponse`, `CardWebProvisionResponse`), 1181 (params, `CardNewParams`)@008aeaf |
+
+#### camelCase wire names
+
+| Shape | Citation |
+|---|---|
+| A camelCase path parameter's local name splits at its hump, so the initialism applies: `volumeId` is `volumeID` | H instancevolume.go:38@8dd4897 |
+| The same for exported field names: `agencyId` is `AgencyID`, `fareUrl` is `FareURL`, `privateService` is `PrivateService` | O agencieswithcoverage.go:92, agency.go:101, 104@f279718 |
+| The error for an empty path argument keeps the wire name: `missing required volumeId parameter` | H instancevolume.go:45@8dd4897 |
+
+### What is written, and its basis
+- **v2 method response structs**, as the rows above show, for a JSON response decoded from the whole body (no
+  envelope) of a method that is not paged, when the object is plain (not a map, not nullable, nothing composed) and
+  every field is one v2 writes. The struct is the inline-object rule of [part 12](go-output-observed-v1-12.md) under
+  the name `<Prefix><Method>Response`.
+- **camelCase wire names**: `GoNamingService` splits a name where a lower-case letter or digit meets a capital before
+  the shared namer cases it, each word keeping its own casing, so the Go initialisms apply and a capital run stays one
+  word (`ETag`, `URLPath`). Enum constant names keep their own rule. TypeScript and Python names do not move: the
+  shared namer is unchanged.
+- **UNCONFIRMED** (*dated 2026-12-05*):
+  - On v2, where the method structs sit in a file that also declares models: after the models, as L shows on v1; no
+    v2 file shows both.
+  - A method struct carries no doc comment: neither H's `Health` schema nor A's skill schemas have a description, so
+    no pin shows one with a description.
+  - The seven responses A names after a model (`DeletedFile`, `FileMetadata`, `MessageTokensCount`,
+    `DeletedMessageBatch` and their beta forms, A betafile.go:74, 106, 122@80df704) are written as method structs
+    (`BetaFileDeleteResponse` and so on). Their spec schemas are `$ref`s no model of the derived compile config
+    declares, exactly as the skill schemas are; A's own config declares models for them. Nothing in the spec tells the
+    two apart, so the one rule applies, and the derived config's missing models show as a naming difference.
+  - A camelCase config key (`apiKey`) now gives `WithAPIKey`, as the split runs on every exported name, client
+    options included. A has `WithAPIKey` (A option/requestoption.go:272@80df704), but its setting is the snake_case
+    `api_key`, so the camelCase case is unpinned (task 636 B3 review).
+  - A method answering with an inline `object` schema (no `$ref`) is written as the method struct by the same rule.
+    Every pin above is a `$ref` to a schema no model declares; the inline case is a composition (task 636 B3 review).
+
+### What stays refused (F23 (M5))
+- On v2, a method response whose object is nullable, composed (`allOf`), or has a field v2 does not write.
+- On v1, every method response no model declares (*dated 2026-12-05: written since task 636 B3-v1, plain or
+  embedding one `allOf` model, [part 15](go-output-observed-v1-15.md)*). OneBusAway's 28 are `allOf` compositions of the `$shared`
+  `ResponseWrapper` with an inline `data` object holding `$shared` `References` (onebusaway-c42d3d0a-openapi.yml:47-55).
+  O writes them as `<Service><Method>Response` embedding `shared.ResponseWrapper` last, outside the `JSON` metadata
+  struct, with nested inline structs (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`, O agency.go:49-131@f279718).
+  That needs the v1 `shared` package (refused, [part 4](go-output-observed-v1-4.md); *dated 2026-12-05: written since task
+  636 B3-v1, [part 15](go-output-observed-v1-15.md)*), v1 inline objects (refused,
+  [part 12](go-output-observed-v1-12.md)) and `allOf` embedding, none written yet. L's plain v1 method struct
+  (`CardProvisionResponse`) is pinned but not written alone, as no Go fixture needs it without the rest.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-15.md -->
+
+## Go output observed (v1, part 15): OneBusAway's v1 responses
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[14](go-output-observed-v1-14.md). The keys O (OneBusAway go-sdk), L (lithic-go), K (knock-go), the citation form and
+the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the repositories was executed. The
+sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 636 B3-v1 (M7 fix round 1) writes, on the v1 surface, what OneBusAway's 28 responses need, in three steps: the
+v1 `shared` package, v1 inline objects, and a method response that composes a declared model by `allOf`.
+
+### 1. The v1 `shared` package
+
+#### What the pins show
+
+| Shape | Citation |
+|---|---|
+| The config's `$shared` models (`references`, `response_wrapper`) are written in `shared/shared.go`, package `shared`, whose only import is `internal/apijson` | O shared/shared.go:3-7@f279718 |
+| Each is a v1 response struct: fields, the `xxxJSON` metadata struct, `UnmarshalJSON` and `RawJSON`, as in a resource file; the models follow in name order (`References`, then `ResponseWrapper`) | O shared/shared.go:9-36, 513-537@f279718 |
+| No param embed aliases (`paramObj`, `paramUnion`): those are v2's | O shared/shared.go@f279718 |
+| `aliases.go` declares `type Error = apierror.Error`, then one alias per exported type of the file, in file order, each under "This is an alias to an internal type." | O aliases.go:10-61@f279718 |
+| A root file names a shared model `shared.<Name>`, and imports the package: `res *shared.ResponseWrapper` | O reportproblemwithstop.go:17, 40@f279718 |
+| L's shared package also holds string enums, whose constants are aliased under "This is an alias to an internal value.", and params forms (`AddressParam`) | L shared/shared.go:13, 69@008aeaf; L aliases.go:12-27@008aeaf |
+
+#### What is written, and its basis
+- On v1, a `$shared` model that is an object used only in responses is written in `shared/shared.go` by the v1
+  resource file writer, in name order (the v2 rule, [part 7](go-output-observed-v1-7.md)), with `apijson` the only
+  import, and aliased in `aliases.go` by the v2 alias rule. A root file's reference is `shared.<Name>`, and the file
+  imports `shared` when it holds one (the v2 rule, now shared by both surfaces).
+- **Refused on v1** (*dated 2026-12-05*): any other `$shared` model (an enum, a union, a model with a params form):
+  L shows them, but their alias forms and the params forms' qualification are not written yet; and, as on v2, a
+  shared model that uses a model of a resource.
+
+### 2. v1 inline objects
+
+#### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A response property holding a schema no model declares (`$ref`'d or inline) is the struct `<Owner><Property>`, a full v1 response struct with its metadata and methods: `Entry AgencyGetResponseDataEntry` | O agency.go:72, 94-131@f279718 |
+| The struct's doc comment is the object's description; the field's, the property's | O arrivalanddeparture.go:185-186, 239-240@f279718 |
+| A nullable one is the same struct, its field tagged `api:"nullable"` | O arrivalanddeparture.go:280-281, 346@f279718 |
+| A list of them is `[]<Owner><Singular>`, the item named after the property's singular: `Situations []ReferencesSituation`, `NearbyStopIDs []…DataEntryNearbyStopID` | O shared/shared.go:12, 116@f279718; O arrivalsanddeparturesforlocation.go:95@f279718 |
+| The item's own inline types are named under the plural: `ReferencesSituationsActiveWindow`, `ReferencesSituationsConsequencesConditionDetailsDiversionPath`; its inline enums too, `DocumentRequiredDocumentUploadsStatus` | O shared/shared.go:121, 229, 273@f279718; L shared/shared.go:175, 244@008aeaf |
+| The nested types follow their owner's methods, depth first, in field order | O shared/shared.go:116-402@f279718; O arrivalanddeparture.go:87-398@f279718 |
+| In `aliases.go`, a shared enum's constant is aliased under "This is an alias to an internal value." | L aliases.go:17-21@008aeaf |
+
+#### What is written, and its basis
+- On v1, a response property holding a plain inline object (properties, no additional properties, nothing composed),
+  nullable or not, or a list of non-nullable ones, is written as the rows above show (`V1InlineObjectService`), when
+  every response field of the object is one v1 writes. The rule applies in a resource file and in `shared/shared.go`,
+  and the shared constants' aliases take L's comment.
+- **UNCONFIRMED** (*dated 2026-12-05*): an inline object holding an inline enum outside a list item (a composition of
+  O's object rule and the enum rule), and an inline object in a declared model of a resource file (O's are in
+  `shared/shared.go` and in method responses). *Update 2026-12-05 (round 3):* the second is pinned, see
+  [part 16](go-output-observed-v1-16.md) section 3, and no longer UNCONFIRMED.
+- **Refused** (*dated 2026-12-05*): an inline object holding a union (no pin; its registration would be missed), a
+  list of nullable inline objects, an inline object in params (L writes `param.Field[…]` structs, not written yet),
+  and a map.
+- **Not written, a naming gap:** O and L write a plural initialism whole, `RouteIDs`, `StopIDs`, `PlayerIDs`
+  (O shared/shared.go:409@f279718; K and L, `player_ids`, `network_claim_ids`). The Go namer did not, so `routeIds`
+  was `RouteIds`; it is a naming rule of its own (a bare `ids` query field is already written `Ids`). *Update
+  2026-12-05 (round 3):* written now, see [part 16](go-output-observed-v1-16.md) section 1.
+
+### 3. A method response composed by `allOf`
+
+#### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A response that is an `allOf` of the `$shared` `ResponseWrapper` and an inline object (onebusaway-c42d3d0a-openapi.yml:47-56) is the method's own struct `<Service><Method>Response`, the method returning `res *AgencyGetResponse` | O agency.go:38, 49@f279718 |
+| Its fields are the inline object's own (`Data`), then `JSON xxxJSON`, then the composed model embedded, `shared.ResponseWrapper`, last | O agency.go:49-53@f279718 |
+| Its metadata struct lists only its own fields (`Data`), not the embedded model's | O agency.go:55-61@f279718 |
+| Its inline objects follow it, depth first (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`) | O agency.go:71-131@f279718 |
+| The method structs follow the methods in method order, after the models, before the params | O arrivalanddeparture.go:65, 399, 756@f279718; L card.go:375-943 (models), 944-1180 (method structs `CardProvisionResponse`, `CardWebProvisionResponse`), 1181 (params, `CardNewParams`)@008aeaf |
+| With nothing composed, a plain method struct: `CardProvisionResponse` | L card.go:944-949@008aeaf |
+
+#### What is written, and its basis
+- On v1, a JSON response decoded from the whole body (no envelope) of a method that is not paged, whose object no
+  model declares, is the method's own struct (`V1InlineObjectService.toMethodResponse`), named by part 14's rule:
+  its own properties as fields, each written as a v1 response field (inline objects by step 2), then `JSON`, then,
+  when the `allOf` composes one declared object model v1 writes as a response struct, that model embedded, as
+  `shared.<Name>` when shared. The struct, its metadata (own fields only) and its inline objects are written as the
+  rows above show, after the file's models and before its params.
+- **UNCONFIRMED** (*dated 2026-12-05*): a composed model of a resource (O's is shared; the same embedding, unqualified);
+  a method struct's doc comment, taken from the object's description (none of O's has one); the inline-object case
+  of part 14's `findMethodResponseObject` applies here too.
+- **Refused** (*dated 2026-12-05*): two or more composed models, a composed model that is not a non-nullable object
+  model v1 writes (an enum, a union, a request-only model), a nullable or merged object, an object with no own
+  property, and an own field v1 does not write (a constant, a union in an inline object). v2 keeps refusing every
+  composed response (part 14).
+
+### OneBusAway after B3-v1
+- Every `Unsupported/NotYetWritten` refusal is gone (36 before this round, 0 after). Its build still refuses on GO1, a
+  `Config/KeyNotApplicable` Error (its README `pagination` slot names an endpoint that is not paginated), so it reaches
+  no parity check yet; GO1 is outside this round.
+
+### Related
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [14](go-output-observed-v1-14.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-16.md -->
+
+## Go output observed (v1, part 16): plural id words, method order, inline objects of a declared model
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[15](go-output-observed-v1-15.md). The keys O (OneBusAway go-sdk), L (lithic-go), K (knock-go), H (hypeman-go), A
+(anthropic-sdk-go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`).
+
+Task 638 (M7 parity round 3, Go) settles three things the earlier rounds left open.
+
+### 1. Plural id words
+
+| Shape | Citation |
+|---|---|
+| A plural `ids` word after another word is written whole: `routeIds` is `RouteIDs`, `staticRouteIds` is `StaticRouteIDs`, `stopIds` is `StopIDs` | O shared/shared.go:409-410@f279718; O scheduleforroute.go:125@f279718 |
+| In the middle of a name too: the resource `route_ids_for_agency` is `RouteIDsForAgencyService`, `NewRouteIDsForAgencyService`, in `routeidsforagency.go`; a client field `RouteIDsForAgency` | O routeidsforagency.go:18-31@f279718; O client.go:33, 94@f279718 |
+| The same for a snake_case name: `player_ids` is `PlayerIDs`, `network_claim_ids` is `NetworkClaimIDs` | K recipientchanneldata.go:74@4b86a0d; L dispute.go:229@008aeaf |
+| The list item of such a property is singular, `NearbyStopID` | O arrivalsanddeparturesforlocation.go:95@f279718 |
+
+- **Written:** an exported name or a resource's type prefix in which a word `ids` has a word before it
+  (`GoNamingService`), at the end or inside the name.
+- **Not changed:** a bare `ids`. No pinned Go SDK writes one as a Go identifier, so it keeps the existing `Ids` of
+  stainlex's query snapshot (part 1's closed initialism list is for words, not their plurals). A leading `ids`
+  (`ids_filter`) and a local name (`routeIds` as an argument) are UNCONFIRMED and stay as written.
+
+### 2. The order of a resource's methods
+
+| Shape | Citation |
+|---|---|
+| Config `list`, `retrieve`: the file declares `Get`, then `List` | O arrivalanddeparture.go:42, 54@f279718, config test/fixtures/config/real/OneBusAway-sdk-config/stainless.yml:97-102 |
+| Config `list create get update delete standby restore fork start stop logs stat stats wait`: the file declares `New Update List Delete`, then `Fork Get LogsStreaming Restore Standby Start Stat Stats Stop Wait` | H instance.go@8dd4897, config test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:87-101 |
+| `New Get Update List Delete`, then `ConvertPhysical Embed GetEmbedHTML GetEmbedURL Provision Reissue Renew GetSignals GetSpendLimits SearchByPan WebProvision`; the config names `retrieve_signals`, `retrieve_spend_limits` are the Python SDK's | L card.go:53-363@008aeaf; lithic-python-0.130.0 api.md:307-317 |
+| `New Get List Delete`, then `Cancel ResultsStreaming` | A messagebatch.go@80df704 |
+| `List Delete`, then `AddSubscriptions DeleteSubscriptions Get GetChannelData GetPreferences ListMessages … Set …`: a method named `get` sits among the others | K object.go@4b86a0d |
+
+- **Rule, settled by the five SDKs:** `create`, `retrieve`, `update`, `list`, `delete` first, in that order, those the
+  resource has; then every other method by its config name, alphabetically (a method named `get` is one of them: H
+  and K). A paged method's `ListAutoPaging` and a streaming method's variant follow their base method.
+- stainlex wrote config order until this round. It applies the rule in `listWrittenMethods`, so the service, the
+  params and the response structs, the constants and the conformance driver all follow it.
+- UNCONFIRMED: the rule for a config that names two standard methods alike, and for a method name that sorts by
+  case; no pin shows either.
+
+### 3. Inline objects of a declared model, in a resource file
+
+L's `CardSpendLimits`, a declared model of `cards` that `GetSpendLimits` returns (L card.go:334, 402-426@008aeaf, listed
+as a type in lithic-python-0.130.0 api.md:295), has its object properties as `CardSpendLimitsAvailableSpendLimit`,
+`CardSpendLimitsSpendLimit` and `CardSpendLimitsSpendVelocity`, each written as a model struct right after it
+(L card.go:426, 457, 485@008aeaf). The name is part 15's `<Owner><Property>`. L's OpenAPI document is not in the
+cache, so the properties being inline is read from that name, which a `$ref`ed schema would not have. The rule
+therefore holds in a resource file as it does in `shared/shared.go` (part 15 section 2), and part 15's UNCONFIRMED label
+for it is dropped.
+
+### Related
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [15](go-output-observed-v1-15.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-17.md -->
+
+## Go output observed (v1, part 17): body objects, maps and lists of them, a raw body beside query params, leading method words
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[16](go-output-observed-v1-16.md). The keys H (hypeman-go), A (anthropic-sdk-go) and L (lithic-go), the citation form
+and the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the repositories was executed. The
+sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 639 (M7 parity round 4, Go) writes the shapes below, all on the v2 surface unless a row says otherwise.
+
+### 1. An enum inside a body object
+
+| Shape | Citation |
+|---|---|
+| An optional string enum inside a params inline object is a plain `string`, `json:"x,omitzero"`, documented with its description, a blank line and "Any of …" | H instance.go:1627-1632@8dd4897 (`Mode`, three objects deep); A messagebatch.go:670-678@80df704 (`ServiceTier`, two deep) |
+| Its values are registered in an `init()` right after the struct's two methods: one `apijson.RegisterFieldValidator` call, with the struct as its type argument, whose arguments are the wire name and the values on one line | H instance.go:1644-1648@8dd4897; A messagebatch.go:801-805@80df704 |
+| Two such fields share one `init()`, one call each, in the spec's property order (not the struct's field order) | A betamessagebatch.go:844-851@80df704 (`service_tier` before `speed`; the struct declares `Speed` first) |
+| An enum directly in the method's params struct keeps its own type, `<Params><Field>` | H instance.go:1460, 1571-1578@8dd4897 (`InstanceNewParamsHypervisor`) |
+
+Written: an optional, non-nullable string enum in any params inline object (`ParamInlineObjectService`). Refused: a
+required one (no pin shows one). Not changed: enums inside a declared model's params form, which follow the params-form
+scope rule.
+
+### 2. Lists and maps of inline objects in a JSON body
+
+| Shape | Citation |
+|---|---|
+| A list of inline objects is `[]<Owner><Singular>`; the item's struct does not take the field's description, which stays on the field | A messagebatch.go:491-493, 505-506@80df704 (`Requests []MessageBatchNewParamsRequest`); H instance.go:1487@8dd4897 (`Inject`) |
+| A map of inline objects is `map[string]<Owner><Singular>`, the same way | H instance.go:1440-1444, 1485-1486@8dd4897 (`Credentials map[string]InstanceNewParamsCredential`, H's one map of objects) |
+| The item's or value's own inline types are named under the singular, unlike v1's response list items (part 15), which use the plural | A messagebatch.go:534@80df704 (`MessageBatchNewParamsRequestParams`); H instance.go:1504-1548@8dd4897 (`InstanceNewParamsCredentialInjectAs`, `…CredentialSource`) |
+| A required inline object or list keeps `omitzero` beside `api:"required"` | H instance.go:1487-1488@8dd4897; A messagebatch.go:516@80df704 |
+
+UNCONFIRMED: a list item or map value whose own schema has a description (neither pin's has one); stainlex leaves the
+struct undocumented beyond its required-fields line. Refused: a list or map of nullable objects.
+
+### 3. A raw body beside query params
+
+| Shape | Citation |
+|---|---|
+| The method takes `body io.Reader` then `params <Method>Params`, and sends `params` to `requestconfig` after prepending `option.WithRequestBody(<media type>, body)` | H volume.go:76-82@8dd4897 |
+| The params struct holds the query fields and declares `MarshalMultipart()` (the multipart body the option overrides), a blank line, then the documented `URLQuery()` | H volume.go:185-222@8dd4897 |
+
+Written: a required binary or `text/*` body whose method's other parameters are path or query parameters. Refused, as
+before: a raw body beside header or body fields.
+
+### 4. Leading `create` and `retrieve` words
+
+| Shape | Citation |
+|---|---|
+| `create_from_archive` is `NewFromArchive`, and its params `VolumeNewFromArchiveParams` | H volume.go:76, 185@8dd4897 |
+| `retrieve_signals` is `GetSignals`; `retrieve_spend_limits` `GetSpendLimits` | L account.go:98@008aeaf (config names from lithic-python api.md:42-43) |
+| `retrieve_metadata` is `GetMetadata`, its params `BetaFileGetMetadataParams` | A betafile.go:106, 241@80df704 |
+
+No pin writes a `Create…` or `Retrieve…` method, so the whole-name renames of part 1 (`create` is `New`, `retrieve` is
+`Get`) now apply to the leading word of any method name.
+
+### 5. Headers the client sends itself
+
+| Shape | Citation |
+|---|---|
+| A's spec declares `anthropic-version` and `x-api-key` as header parameters of its operations | anthropic-04225437-openapi.yml:2358, 2469 |
+| No A params struct holds either; a method's params hold only its own header, `Betas` | A betafile.go:205-219@80df704 (`BetaFileListParams`) |
+| A sends the version from its runtime and the key through the client option | A internal/requestconfig/requestconfig.go:168@80df704; A option/requestoption.go:272-276@80df704 |
+
+Written (task 639): a header parameter the SDK model marks client-managed (a `client_settings.default_headers` key, a
+client option's `send_in_header`, or the client's auth header) is no params field and no method parameter on v2, the
+same rule the TypeScript and Python writers follow. The default header itself stays a client behaviour warning on Go,
+as before. v1 keeps refusing header parameters.
+
+### 6. Hypeman-go's check 1 when it first built (counts corrected)
+
+When hypeman-go first built (task 639 B5), its check 1 had 20 rows: 10 for `lib/cp_test.go` (9 symbols plus one
+"too many errors" line) and 10 writer rows (build 2, client 1, instance 2, schedule 2, resource 3). The B5 report
+first gave 11 and 9; the totals were right. The writer rows and the `lib/` rows are taken up in
+[part 18](go-output-observed-v1-18.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-18.md -->
+
+## Go output observed (v1, part 18): whole bodies, `CPUs` and `MB`, streams with no block, the custom code, the runtime's `any`
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[17](go-output-observed-v1-17.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), O (OneBusAway go-sdk)
+and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`). Task 639's Go part 4b (M7 parity round 4) writes the shapes below, on the v2 surface.
+
+### 1. A JSON body that is a declared model, held whole
+
+| Shape | Citation |
+|---|---|
+| The body of `instances.standby` is a `$ref` to `StandbyInstanceRequest`, which the config declares as a model | hypeman openapi.yaml `/instances/{id}/standby`; stainless.yaml:85@ebac695 |
+| The params struct holds one field, named for the model, typed as its params form, with no tag and no comment | H instance.go:1781-1784@8dd4897 (`StandbyInstanceRequest StandbyInstanceRequestParam`) |
+| `MarshalJSON` marshals that field as the body itself; `UnmarshalJSON` is the usual one | H instance.go:1786-1791@8dd4897 (`shimjson.Marshal(r.StandbyInstanceRequest)`) |
+| `internal/encoding/json` is imported as `shimjson` | H instance.go:17@8dd4897 |
+| The model is written in its params form only: no response struct `StandbyInstanceRequest` | H instance.go:1281-1298@8dd4897 |
+| The same for `SetSnapshotScheduleRequest` and `MemoryReclaimRequest` | H instancesnapshotschedule.go:83-93; resource.go:380-390@8dd4897; stainless.yaml:88, 185@ebac695 |
+| A body that is a `$ref` to a schema the config does not declare is flattened into fields | H `InstanceNewParams` for `CreateInstanceRequest`, and the other ten such bodies |
+
+Exactly H's three bodies that are a `$ref` to a declared model are held whole, and none of its others. A declares no
+body's schema as a model, so it has no counter-example. Written (task 639) on v2 for a JSON body. The SDK model records
+the model as `IMethodModel.bodyModelName` and still flattens the body for every writer, so no other target changes.
+The Go writer counts the model as request-used. **UNCONFIRMED:** a whole body beside query or header fields (no pin),
+v1 (no pin), and a model that a response also uses (it would get both forms).
+
+### 2. `CPUs` and `MB`
+
+| Shape | Citation |
+|---|---|
+| `cpus` is `CPUs` | H build.go:253@8dd4897 |
+| `memory_mb` is `MemoryMB`; `framebuffer_mb` is `FramebufferMB` | H build.go:267; resource.go:89@8dd4897 |
+| `vcpus` stays one word, `Vcpus`; `allocated_vcpus` is `AllocatedVcpus` | H instance.go:715, 903@8dd4897 |
+
+A, L and O name no `cpus` or `mb` word. `mb` joins the closed initialism list. `cpus` is a word override, as `pdfs` and
+`webp` are for enum values (part 1, "Naming"). It is not a plural-initialism rule: a bare `ids` still has no pin.
+Both are written on v1 too, UNCONFIRMED there, as the other v2-only words of the list are.
+
+### 3. A `text/event-stream` response with no `streaming` block
+
+| Shape | Citation |
+|---|---|
+| `instances.logs` and `builds.events` have no `streaming` block, and their spec responses are `text/event-stream` | stainless.yaml:106, 204@ebac695; hypeman openapi.yaml `/instances/{id}/logs`, `/builds/{id}/events` |
+| Go writes each as a method that always streams, `LogsStreaming` (`Stream[string]`) and `EventsStreaming` (`Stream[BuildEvent]`), with no plain twin | H instance.go:129-143; build.go:83-97@8dd4897 |
+| The TypeScript SDK streams both too | hypeman-ts src/resources/instances/instances.ts:128-136; builds.ts:50-58@22f83f9 |
+
+This contradicts MB-2, which reads such a response as binary. MB-2 is unchanged here. The SDK model now also records the
+stream beside the binary response (`IMethodModel.unconfiguredEventStream`), only when its event is a declared model or
+a plain `string`, and only the Go writer reads it. A plain `string` event is written as `Stream[string]`. Whether the
+other targets should follow hypeman-ts is a question for MB-2, not answered here.
+
+### 4. The custom code in `lib/`
+
+H's `lib/` is hand-written (part 1, "Generator-immune directories"). The Go parity route now lays the baseline's
+`lib/` over the new SDK before the checks, as the TypeScript route lays its custom code (P5; `customCodeDirectories`).
+Its tests and its surface then match. The laid `lib/` imports modules that the new SDK's `go.mod` does not require
+(go-containerregistry, gorilla/websocket; H go.mod@8dd4897 requires them and `replace`s docker/cli). Go resolves them,
+and the modules they need in turn, at the versions their own `go.mod` files ask for. Two of those transitive versions
+are not in the seeded module cache: docker/cli v29.0.3 (H `replace`s it with v29.2.0, go.mod:59) and otel v1.36.0 (H
+pins v1.38.0). So check 1 reports one row, "the baseline check". How a Go adoption carries the custom code's `go.mod`
+requirements is answered in [part 20](go-output-observed-v1-20.md), section 1.
+
+### 5. The runtime's empty interface
+
+| Runtime | Spelling | Citation |
+|---|---|---|
+| v1: O, L, K | `interface{}` in the client's request methods and `option.WithJSONSet` | O client.go:153, option/requestoption.go:171@f279718 (`go 1.22`); L client.go:171, option/requestoption.go:171@008aeaf (`go 1.22`); K client.go:111, option/requestoption.go:170@4b86a0d (`go 1.21`) |
+| v2: H, A | `any` | H client.go:113, option/requestoption.go:171@8dd4897 (`go 1.24.0`); A client.go:101, option/requestoption.go:171@80df704 (`go 1.23.0`) |
+
+The split follows the runtime generation, not the release date: O (2026-08-23) is later than H (2026-07-28).
+stainlex's common runtime keeps `any` on both surfaces, the same type. So OneBusAway's seven check-2 rows are a measured
+runtime difference, owned by phase 3.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-19.md -->
+
+## Go output observed (v1, part 19): the README sections and the `api.md` form
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[17](go-output-observed-v1-17.md). The keys H (hypeman-go), K (knock-go), O (OneBusAway), L (lithic-go) and A
+(anthropic-sdk-go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`).
+
+Task 467 (M5b) writes the shapes below. The part number 19 leaves 18 to the naming and params lane.
+
+### 1. README sections
+
+K and O are the v1 template and H the v2 one. A's README is customised (78 lines) and is not a template.
+
+| Shape | Citation |
+|---|---|
+| Order: title, Installation, Requirements, Usage, Request fields, Response objects, RequestOptions, Pagination, Errors, Timeouts, File uploads, Retries, raw response data, custom requests, Middleware, Semantic versioning, Contributing | K README.md:1-399@4b86a0d; O README.md:1-355@f279718 |
+| v2 adds `### Request unions` after Request fields and `### Response Unions` after Response objects | H README.md:128,219@8dd4897 (absent in K and O) |
+| Pagination, File uploads and the custom-requests sections are written even by an SDK with no paged list or upload, with their prose and no example | O README.md:158-165, 209-220@f279718 |
+| The text of Request fields, Response objects, File uploads and the undocumented-params block differs by surface (`param.Field[T]` and `F(...)` against `param.Opt[T]` and struct literals; `FileParam` against `File`; `interface{}` against `any`) | K README.md:74-143, 245-256, 328-341@4b86a0d; H README.md:70-257, 334-363, 427-440@8dd4897 |
+| The other sections read alike in K and H | K README.md:168-243, 258-300, 351-397@4b86a0d; H README.md:283-332, 365-400, 450-485@8dd4897 |
+| The README names the module and the package: `// imported as <package>`, `*<package>.Error`, the pkg.go.dev badge and options link | K README.md:3,16,205@4b86a0d; O README.md:3,16,170@f279718 |
+| The Go floor reads `This library requires Go 1.22+.` in H and O, and `1.18+` in K, whose `go.mod` says 1.21 | H README.md:40@8dd4897; O README.md:34@f279718; K README.md:34@4b86a0d |
+| The feedback link is `https://www.<module path>/issues`, for a module on github.com | K README.md:396@4b86a0d |
+| Sections that call one of the SDK's own methods pick it by a rule no pin states: K uses `Users.Get`, O `CurrentTime.Get`, H `Health.Check` | K README.md:56,212,237@4b86a0d; O README.md:55,177,202@f279718; H README.md:61,271@8dd4897 |
+
+Written: every row above, with `{package}`, the module path and the `go` directive substituted
+(`GoReadmeService`, over `goSharedReadmeText`, `goV1ReadmeText` and `goV2ReadmeText`).
+
+Not written, and so UNCONFIRMED:
+- **A code block that calls a method of the SDK**, and the Usage program: the method and its params literal come from
+  the rule in the last row. The prose is reworded where it pointed at the block (no trailing colon, no "for example"). One `Unsupported/ReadmeBlockOmitted` Note names the sections: Usage, RequestOptions, Pagination, Errors, Timeouts, Retries and Accessing raw response data (K README.md:36,145,168,202,226,258,280@4b86a0d).
+- **The `go get -u '<module>@v<version>'` pin**: the SDK model has no version (K README.md:25-29@4b86a0d).
+- **The Contributing section**: it links a `CONTRIBUTING.md` this target does not write yet (K README.md:399-401@4b86a0d).
+- **H's Development section** and the `option.WithDebugLog` sentence: K and O lack both, so whether either is v2 or
+  H-only is not shown (H README.md:279, 498-515@8dd4897).
+- **H's `:mango:` line**, which is H's own.
+- **The README's Go floor when `go_language_version` is set**: no pin sets it.
+
+### 2. `api.md`
+
+| Shape | Citation |
+|---|---|
+| No `# <Client>` title: the file starts at its first group | K api.md:1@4b86a0d; H api.md:1@8dd4897; O api.md:1@f279718; A api.md:1@80df704 |
+| A group is `# <Resource>`, then `Params Types:`, `Response Types:` and `Methods:`, each present only when it has entries; a sub-resource is one heading deeper | K api.md:12-28@4b86a0d (`# Recipients` at 12, `Params Types:` 14, `Response Types:` 19, `## Subscriptions` 24 with `Response Types:` alone at 26); H api.md:9-17,85-90@8dd4897 (`# Health` with `Response Types:` and `Methods:`; `## AutoStandby` with `Methods:` alone at 87) |
+| A type is `<package>.<Name>`, the package and the name each a pkg.go.dev link | K api.md:5@4b86a0d |
+| An object model is listed as `<Name>` under Response Types and `<Name>Param` under Params Types; a union model as `<Name>Union` and, on v1, `<Name>UnionParam` | K api.md:5,21@4b86a0d (`ConditionParam`; `Recipient`); K api.md:16-17,22@4b86a0d (`RecipientReferenceUnionParam`, `RecipientRequestUnionParam`; `RecipientReferenceUnion`) |
+| An enum model used on both sides is listed on both | L api.md Cards: `SpendLimitDuration` under both lists@008aeaf |
+| The lists follow model order, then each method's own response struct | L api.md Cards: `CardProvisionResponse` and `CardWebProvisionResponse` last@008aeaf |
+| A method is `client.<Resource>.<Method>(ctx context.Context, <path args> string, <params>) (*<Result>, error)`, titled by the verb and path, the method linking to `<Service>.<Method>` | H api.md:17@8dd4897; O api.md:24@f279718 |
+| The params argument is `body` for a body and `query` for a query on K and O; A names a query-only GET's `params`, and H a raw body's companion `params` | K api.md:79-80@4b86a0d; A api.md:240@80df704; H api.md:144@8dd4897 |
+| A method with no result is a bare `error`, with no parentheses | H api.md:29@8dd4897 |
+| A list result is `\*[]<package>.<Name>`; a page is `\*pagination.<Page>[<package>.<Item>]`, the page in `packages/pagination` | H api.md:28@8dd4897; L api.md:40@008aeaf |
+| A raw response is `\*http.Response`, unlinked; a raw body is `body io.Reader`, linked to the builtin page's `io.Reader` anchor | A api.md:532@80df704; H api.md:144@8dd4897 |
+| `<Method>Streaming` has no entry | A api.md: no `Streaming`@80df704 |
+
+Written: the rows above (`GoApiMdService`). Every name comes from the writer's own naming and result services, so
+an entry names what the SDK declares.
+
+Not written, and so UNCONFIRMED:
+- **The `$shared` group**: its form differs by pin, `# Shared` with both labels in K, `# Shared Response Types` in O,
+  and `# Shared Params Types` beside `# Shared Response Types` in H and A.
+- **A stream-only method's entry**: it is written as its `<Method>Streaming` twin alone, which no pin lists.
+- **K's value result** (`(knock.User, error)`): K's vintage returns a value, the writer's v1 returns a pointer as O does.
+
 <!-- source: 03-stainless-reference/go-output-observed-v1-2.md -->
 
 ## Go output observed (v1, continued)
@@ -1782,6 +2479,190 @@ UNCONFIRMED item 12 for the skeleton only. Whether Stainless ships the text is s
 
 **Count correction.** ON-25 says the skeleton ships ten UNCONFIRMED runtime files. By this table there are eleven.
 The decision's wording is unchanged.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-20.md -->
+
+## Go output observed (v1, part 20): the custom code's `go.mod` lines, `EscapeSJSONKey`, and hypeman's open rows
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[19](go-output-observed-v1-19.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
+O (OneBusAway go-sdk) and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is
+paraphrased, and nothing from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`). Task 639's Go part 4c (M7 parity round 4) acts on sections 1 and 2.
+
+### 1. A user's `go.mod` lines survive regeneration
+
+**What the pins show.** Each pin's `go.mod` requires what its generated code needs, plus what its own hand-written
+code needs:
+
+| Pin | Beyond `gjson`, `sjson` and `testify`, for example | Code that uses it |
+|---|---|---|
+| H | go-containerregistry v0.20.7, gorilla/websocket v1.5.3, and `replace` docker/cli v29.0.3 => v29.2.0 (go.mod:6-7, 59@8dd4897) | the hand-written `lib/` (part 18, section 4) |
+| A | the AWS SDK modules, oauth2 and the Google API client (go.mod@80df704) | its `bedrock/` and `vertex/` packages |
+| P | the Azure and AWS SDK modules (go.mod@e75e3aa) | its `azure/` and `bedrock/` packages |
+| L | standard-webhooks (go.mod:6@008aeaf) | the generated `webhook.go` (part 3) |
+| K, O | none (go.mod@4b86a0d, @f279718) | none |
+
+No spec names go-containerregistry or a `replace` of docker/cli, so H's lines come from H's maintainers. H is still
+regenerated by Stainless, so those lines survive regeneration.
+
+**What the docs say.**
+- Stainless commits each new output to `generated` and cherry-picks it onto the integrated branch with git, falling
+  back to an AST merge, then to a conflict PR ([raw 03](../99-method/raw/03-platform-and-workflow.md) section 3;
+  repo-and-release, "Custom-code merge algorithm"). A human's edit to any file, `go.mod` included, therefore stays
+  unless the generated change conflicts with it.
+- The Go page says only that a staging repository resolves imports of the production module path with a `replace`
+  directive in `go.mod` ([targets/go](targets/go.md)). It does not say that a user's `replace` survives
+  regeneration, so it is context here, not support.
+- K's CONTRIBUTING lists `lib/` and `examples/` as the directories the generator never touches (part 1,
+  "Generator-immune directories"). `go.mod` is not one of them, so the generator writes it and the merge keeps the
+  user's lines.
+
+**Reading.** `go.mod` is generated and then merged; it is not generator-owned in the sense of being overwritten. So
+carrying a user's `go.mod` lines belongs to the adoption merge, not to the writer. The writer never adds a
+dependency the generated code does not use.
+
+**What stainlex does (task 639, round 4c).** The Go parity route lays the baseline's `lib/` over the new SDK (part 18,
+section 4), and then carries into the new `go.mod`:
+- each baseline `require` line for a module the new `go.mod` does not require;
+- each baseline `replace` line for a module the new `go.mod` does not replace.
+
+A module both files require keeps the new `go.mod`'s version, because the generator owns that line. The lines carried
+are listed in `custom-code.json` beside the result.
+
+**Measured side effects (task 639 round 4c, fix round 1).** Under `-mod=mod` the carried `go.mod` differs from H's in
+two ways that no parity check measures, since no check compares `go.mod`:
+- `go mod edit -require` writes no `// indirect` marker, and `-mod=mod` does not restore one. For H, 41 of the 44
+  carried requirements were `// indirect` in H's `go.mod` (3 were direct), so 41 markers are dropped. The version Go
+  selects is the same either way.
+- Go raises the `go` line from the writer's default 1.22 (`defaultGoLanguageVersion`; hypeman's config sets no
+  `go_language_version`) to 1.24.0, because the carried modules require it. So hypeman's check 1 compiles the
+  generated code at language 1.24, and does not exercise the declared 1.22 floor. H's own `go 1.24.0` may come from
+  those same dependencies, so the difference is not counted against the writer.
+
+**UNCONFIRMED.** Which baseline lines a user wrote cannot be told without the generated `go.mod` they were made
+against, and no pin holds it. So every line the new `go.mod` lacks is carried. That reading composes the merge rule
+(raw 03) with the pins' `go.mod` files above; it is not checked against a real three-way merge.
+
+**Effect on hypeman-go.** With H's `replace` and its indirect pins carried, Go selects docker/cli v29.2.0 and otel
+v1.38.0, the versions in H's `go.sum`, which the D106 Go seed already holds. docker/cli v29.0.3 and otel v1.36.0
+(part 18, section 4) are no longer needed, so nothing was seeded. `go vet ./...` passes offline with `GOPROXY=off`.
+With the `go` line raised as above, hypeman's tests compile at H's own Go version. Check 1 passes. Two baseline tests
+fail on both trees on a Windows host, so they are listed as `failingOnBaseline`, not as differences:
+`TestSanitizePath`, whose cases expect Unix paths (`/dest/file.txt`, lib/cp_test.go:64-77@8dd4897), and
+`TestCpFromInstance_AbsoluteSymlinkTarget`, which needs the symlink privilege. Check 3 then runs, and its one row is
+the empty baseline recording that user decision D108 gives to phase 3.
+
+### 2. `EscapeSJSONKey` on v2
+
+A, H and P spell `packages/param.EscapeSJSONKey` on one line, with interpreted string literals:
+`strings.NewReplacer("\\", "\\\\", "|", "\\|", …, "?", "\\?").Replace` (A, H and P packages/param/encoder.go:20 at
+their pins). H's `internal/apijson/encoder.go:23@8dd4897` spells it the same way. stainlex's v2 runtime wrote the same
+replacer over several lines with raw string literals. The value was the same, but check 2 reads the declaration, so
+it reported a row. Both v2 files now spell it as the pins do (task 639, round 4c).
+
+### 3. Hypeman's open check-2 rows
+
+The 11 rows left come from the SDK model, and are recorded here with their evidence. None is fixed in round 4c.
+They were measured after merging p2-integration `3f9eb705` (2026-12-06): the 13 rows that round 4c measured, less
+the two that TypeScript round 4b removes (below).
+
+**`SnapshotSchedule2` and the two signatures that name it (3 rows).**
+- The SDK model renamed a declared model whose name is also a resource's class name
+  (`ModelDeclarationService.renameClassClashes`, M5c task 494; stainlex-own, UNCONFIRMED, D38). That rule was made for
+  TypeScript's namespaces and applies to every target.
+- TypeScript round 4b (task 639) keeps the name of a model named like its own top-level resource's class (H-M7 7,
+  [TypeScript observed, part 2](typescript-output-observed-2.md)), so `Resources` is written as H writes it
+  (resource.go:349@8dd4897), and hypeman-go's `Resources2` and `ResourceService#Get` rows went with that merge.
+- A model named like a sub-resource class of its own resource is still renamed, so `instances.snapshot_schedule`'s
+  `SnapshotSchedule` stays `SnapshotSchedule2`. H keeps the name, `type SnapshotSchedule struct`
+  (instance.go:1184@8dd4897) beside `InstanceSnapshotScheduleService`: a Go service is always `<Name>Service`, so
+  the two never clash in Go. hypeman-ts keeps it too (`class SnapshotSchedule`,
+  src/resources/instances/snapshot-schedule.ts:10, beside `interface SnapshotSchedule`,
+  src/resources/instances/instances.ts:670@22f83f9). TypeScript round 4b kept the rename because its type writers
+  cannot yet reach the model through the parent's namespace.
+- Keeping the name for Go alone needs the shared SDK model to stop renaming per target, so it waits on the
+  TypeScript writer or a ruling. Owner: F23 (M5), parity fix rounds.
+
+**`BuildPolicy` ×4 and `PortMapping` ×4 (8 rows).**
+- The config declares `builds.models.build_policy` and `instances.models.port_mapping` (hypeman stainless.yml@ebac695).
+  No `$ref` in the spec reaches either schema (`openapi.yml@ebac695` defines `PortMapping` and `BuildPolicy` and
+  references neither).
+- H writes neither model, nor its enum type: there is no `BuildPolicy` or `PortMapping` anywhere in H's tree. stainlex
+  writes both models and their enums (`BuildPolicyNetworkMode`, `PortMappingProtocol`).
+- hypeman-ts does write `BuildPolicy` (src/resources/builds.ts:157@22f83f9) and exports `PortMapping` (src/client.ts:102).
+- A candidate rule is that Go leaves out a declared model no method reaches. It rests on these two models of one pin,
+  so it is UNCONFIRMED. Writing it needs the SDK model to record whether a method reaches a model: today an unreached
+  model reads as `response` (`IModelDefinition.wireUse`). Owner: F23 (M5), parity fix rounds.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-21.md -->
+
+## Go output observed (v1, part 21): the Go SDK's `ci.yml`
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[20](go-output-observed-v1-20.md). The keys H (hypeman-go), O (OneBusAway go-sdk) and K (knock-go), the citation form and
+the provenance rule of part 1 apply. Everything is paraphrased, and nothing was executed. The three files are read in
+stainlex's pinned reference cache: `test/reference/.cache/{hypeman-go-0.21.0,onebusaway-go-1.16.0,knock-go-1.5.0}-source/.github/workflows/ci.yml`,
+pinned in each fixture's `reference.json` (include rule `^[.]github/workflows/ci[.]yml$`) by `pnpm reference:fetch`
+(M5b task 466, fix round 1). It corrects the recon summary of part 1 ("CI"), whose cited line ranges were not the
+files'.
+
+**Provenance, 2026-12-06.** The first draft of this page read the three files directly through the GitHub API, outside
+the pinned-fetch route. That read is replaced by the pinned fetch of the same date: the three fixtures were re-pinned
+with the new include rule, no existing file's SHA-256 moved, and the cached bytes are identical to the bytes first read,
+so no citation and no output changed.
+
+### 1. What the three files hold
+
+H and O are the same 82-line file but for the hosted repository's name and the quote style of the branch filters
+(H single quotes, O double). K is an older 43-line form.
+
+| Shape | H and O | K |
+|---|---|---|
+| Triggers | `push` on every branch but a list of excluded generator branches (`integrated/**`, `stl-preview-head/**`, `stl-preview-base/**`, `generated`, `codegen/**`, with `codegen/stl/**` re-included), and `pull_request` with `branches-ignore` of the two preview branches (O `:2-15@f279718`) | `push` with `branches-ignore` of `generated`, `codegen/**`, `integrated/**` and the two preview branches; no `pull_request` (K `:2-9@4b86a0d`) |
+| `build` job | uploads a tarball to the hosted package service with an OIDC token, only in the hosted generator's own repository (O `:18-48`) | none |
+| `lint` job | `timeout-minutes: 10`, `name: lint`, a runner that is a hosted runner in the hosted generator's repositories and `ubuntu-latest` elsewhere, and `if: github.event_name == 'push' \|\| github.event.pull_request.head.repo.fork`; then checkout, a step named `Setup go` on `actions/setup-go` with `go-version-file: ./go.mod`, and `Run lints` running `./scripts/lint` (O `:49-64`) | the same job with no `if:` (K `:12-26`) |
+| `test` job | the same head, then checkout, `Setup go`, `Bootstrap` running `./scripts/bootstrap` and `Run tests` running `./scripts/test` (O `:65-82`) | the same with no `if:` (K `:27-43`) |
+| Action references | pinned by commit: `actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2`, `actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0` (O `:56,59`) | tags: `actions/checkout@v4`, `actions/setup-go@v5` (K `:18,21`) |
+
+All three agree on the two jobs' names, `timeout-minutes: 10`, the `Setup go` step on Go read from `go.mod`, the step
+names and the scripts each step runs. None has a version matrix.
+
+### 2. What the Go target writes from it
+
+- **Written as H and O have it:** the `lint` and `test` jobs with `timeout-minutes: 10`, the fork `if:`, the
+  commit-pinned actions with their tag comments, the step names, and `ubuntu-latest`.
+- **Not written (P8):** the `build` job, its OIDC token and upload, and the hosted runner choice.
+- **Stainlex's own (UNCONFIRMED):** the branch filters. The excluded branches are the hosted generator's own working
+  branches; H and O exclude them and K excludes a subset. The Go target writes `push` on every branch and a bare
+  `pull_request`, as the Python target's `ci.yml` does (F22), so a customer branch named like one of them is still
+  tested. The alternatives are O's exact lists or K's `branches-ignore`.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-22.md -->
+
+## Go output observed (v1, part 22): a correction to UNCONFIRMED item 13
+
+**Stainlex** is the open-source SDK generator with the full functionality of Stainless. This is a dated note that
+corrects item 13 of [Go output observed](go-output-observed-v1.md), kept on its own page because that page is at its
+400-line budget. The original item is left as written.
+
+### Note, 2026-12-06 (M5b task 471)
+
+Item 13 recorded, from a raw diff of 2026-11-10, that K's and O's root `field.go` differ and so "only `internal/param`
+is shown identical". That diff was taken before normalising the module path and the root package name, which differ
+between SDKs. [Part 3](go-output-observed-v1-3.md), "The fixed-runtime re-diff" (2026-11-13), normalises both and
+re-diffs:
+- **K and O `field.go` are identical once normalised:** 0 lines, and L against O is 0 lines too. So are
+  `internal/param/field.go`, `internal/apijson/{field,port,registry}.go`, `internal/apiform/form.go` and
+  `internal/apiquery/query.go`.
+- **The other codecs still differ between K and O** (`apiform/{encoder,tag}.go` 4 and 28 lines, `apijson/{encoder,tag}.go`
+  20 and 28, `apijson/decoder.go` 6, `apiquery/{encoder,tag}.go` 21 and 6, `testutil` 4). Part 3 opens each: three
+  refactors and two behaviour changes, a vintage change that A and H share.
+- **L, an independent SDK of O's vintage, equals O in every v1 runtime file but `internal/apijson/decoder.go`** (8
+  lines, the strict-mode guard). So O's v1 runtime is admitted by identity under clause (a) of the
+  [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.2, and the question item 13 left open is answered.
+  The M5 design's index entry records the same: K and O `field.go` identical once normalised.
+- **Task 453 wrote the v1 runtime to O on that basis** (part 3, "The v1 runtime's evidence"; [F23](../02-spec/f23-go.md)).
 
 <!-- source: 03-stainless-reference/go-output-observed-v1-3.md -->
 
@@ -2210,8 +3091,10 @@ set aside, every response struct's groups in L and O are in wire-name order; par
 leads when a struct has both.
 
 **Still refused, UNCONFIRMED beyond the lines above.** A model of the `shared` package (`shared.CarrierParam`,
-L `card.go:1215`), since no `shared/shared.go` is written yet (*dated 2026-11-22, task 451: v2 now writes `shared/shared.go`, [part 7](go-output-observed-v1-7.md); v1 still refuses it*); the formats `date`, `uri` and `byte`; and lists of
-formatted items (`[]string` with `format:"uuid"`).
+L `card.go:1215`), since no `shared/shared.go` is written yet (*dated 2026-11-22, task 451: v2 now writes `shared/shared.go`, [part 7](go-output-observed-v1-7.md); v1 still refuses it; dated 2026-12-05, task 636 B3-v1: v1 writes `shared/shared.go` for a shared response object, [part 15](go-output-observed-v1-15.md), but still refuses a shared params form such as `shared.CarrierParam`*); the formats `date`, `uri` and `byte`; and lists of
+formatted items (`[]string` with `format:"uuid"`). *Dated 2026-12-04, task 636:* v1 now writes `date` (and the
+numeric formats `int64`, `int32`, `double`, `float`), and maps; `uri`, `byte` and formatted list items stay refused
+([part 11](go-output-observed-v1-11.md)).
 
 **Refused, UNCONFIRMED rule.**
 - **Unions of objects only.** L writes them as a flattened struct holding a private `union` field, with `AsUnion()`
@@ -2506,7 +3389,9 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
 - **A list of enums or of nullable items**, inline objects, maps, and formats other than a multipart file's
   `binary`. *Dated 2026-11-21 (task 450):* a JSON body list of an inline string enum is written
   (above); a list of a declared closed enum is refused (fix round 1, above), and a list of enums stays refused in the
-  query string and a multipart body.
+  query string and a multipart body. *Dated 2026-12-04 (task 636):* v2 params now write maps (JSON body and query
+  string) and the formats `int64`, `double` and a required JSON `byte` string; `time.Time` params, other tagged formats
+  and inline objects stay refused ([part 11](go-output-observed-v1-11.md)).
 - **An optional constant** (no pin shows one), and an optional single file (no pin; A's optional list of files,
   `Files []io.Reader`, A betaskill.go:298, is not written yet).
 - **In a multipart body**, anything but primitives and a required file.
@@ -4605,7 +5490,7 @@ Read from the pinned cache (`pnpm reference:fetch`, which now includes these thr
 ## Python output observed (v1, part 4: M5 evidence)
 
 This page continues [part 3](python-output-observed-v1-3.md), whose conventions and evidence letters apply (A =
-anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3`). It records the forms M5 task 480 writes.
+anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3`). It records the forms M5 task 480 writes, the docstring layout of task 432, and the method docstrings of task 432-M.
 
 ### An alias with classes, and an object with properties and a map (task 480, 2026-11-22)
 
@@ -4626,6 +5511,209 @@ their content at `5e36cd3` matches the 2.54.0 copies line for line below the ban
   (`A types/tool_param.py:9,12-34@40155da`). `A types/beta/beta_tool_param.py:11-30@40155da` shows the `Typed` class,
   the alias and `__all__` the same way, but has no `set_pydantic_config` line, though the pinned spec gives both the
   same schema. When Stainless writes that line is therefore UNCONFIRMED. No pinned SDK has a `Typed` model class.
+
+### The model and params docstring layout (task 432, 2026-11-28)
+
+Read from the pinned caches (A, I = isaacus-python `@12b6674`, O = OneBusAway python-sdk `@b90fe1f`). Every docstring
+below sits at four spaces, in a `types/` module. The text is the schema's `description`; what is recorded is the layout.
+Checked by rendering each spec description with the rules and comparing the result with the cache: all 178 class and
+field docstrings of I's `types/` from I's hash-verified spec, all 476 of O's from its cached spec, and 779 of A's 796
+from A's cached spec. The other 17 of A's hold text the cached spec does not, most of them JSON that A reformats inside a
+fence (`A types/beta/beta_message.py:39-63`). O's and A's specs cannot be tied to their SHAs, so their agreement
+corroborates the rules and does not pin them.
+
+**Where.**
+- A field's docstring is on the lines after the field (`O types/vehicles_for_agency_list_response.py:31-35`).
+- A class's docstring is its first statement, followed by a blank line (`:28-31`). That holds for a model, an inline
+  object's class, the `…Typed` class of an object with a map (`A types/tool_param.py:15-19`) and a model's params twin
+  (`A types/direct_caller.py:11`, `direct_caller_param.py:11`).
+- A method's params class has none (`I types/reranking_create_params.py:13`), and neither has a page's field
+  (`A pagination.py:13-17`).
+- A streaming split's discriminator field carries its docstring in both classes (`A types/message_create_params.py:317-330`).
+- A `TypeAlias` model has none, though its schema has a description (`A types/model.py:8`, `types/tool_choice_param.py:15`).
+- A field typed by a reference to a schema that is not a declared model carries the referenced schema's description, as
+  does that schema's class (`O types/vehicles_for_agency_list_response.py:49,172`).
+
+**One line or three.** A single paragraph of up to 79 characters is `"""…"""` (`A types/model_capabilities.py:37`,
+`I types/embedding_response.py:22`). At 80 characters it takes three lines: `"""`, the text and `"""`
+(`I types/extractions/qa/answer_extraction_response.py:30-32`).
+
+**Field docstrings.**
+- **Paragraphs.** Blocks are split at blank lines and written one blank line apart. Inside a paragraph every run of
+  whitespace becomes one space, and a table is reflowed as prose with the rest (`I types/ilgs/v1/person.py:102-103`).
+- **Wrapping.** Lines are filled greedily to 80 characters after the indent (`O types/vehicles_for_agency_list_response.py:63-67`).
+  A word longer than that overflows its own line (`A types/thinking_config_enabled_param.py:20-22`). A Markdown link is
+  never split (`I types/reranking_create_params.py:42-44`). A word such as `2.` never starts a line: the word before it
+  moves down with it (`I types/ilgs/v1/segment.py:87-88`).
+- **The opening line.** The first paragraph sits on the opening `"""` line when it is at most 81 characters and more
+  blocks follow (`I types/reranking_create_params.py:21-27`; 81 at `O types/trip_for_vehicle_retrieve_params.py:26`).
+  Otherwise the opening `"""` stands alone (82 at `I types/ilgs/v1/document.py:113-119`). The closing `"""` always has a line
+  of its own.
+- **The summary.** A first paragraph of more than 79 characters has its first sentence (up to `. `) split off as a
+  paragraph of its own when the sentence is at most 81 characters (`O types/trip_for_vehicle_retrieve_params.py:26-30`,
+  `A types/messages/message_batch.py:65-71`). O splits every such sentence of 81 characters or fewer and none of 83 or
+  more (`O :20-23`, 88 characters). I's spec has no case either way, so the rule rests on O and A only.
+- **Lists.** A `- ` item starts its own line, wrapped under a two-space hanging indent, with no blank line between items
+  (`A types/message_create_params.py:216-220`).
+- **Fences.** A fenced block keeps its lines (`A types/completion_create_params.py:47-49`), but A reformats JSON inside
+  one (`A types/beta/beta_message.py:39-63`).
+- **Escapes.** A backslash is written as the text has it: A writes `\n` (`A types/beta/beta_message.py:74`).
+
+**Class docstrings** keep each paragraph line for line and never wrap (`I types/extractions/qa/answer_extraction_response.py:60-62`,
+92 characters; `A types/beta/beta_container_upload_block_param.py:14-17`). They use the same one-line and opening-line rules:
+the first paragraph is on the opening line at 77 characters (`I types/ilgs/v1/span.py:9`) and alone at 175
+(`I types/ilgs/v1/date.py:13`). No class splits off a summary.
+
+**UNCONFIRMED.**
+- The class opening-line threshold between 78 and 174 characters; stainlex uses the field's 81.
+- What ends a sentence other than `. `.
+- List markers other than `- `, numbered lists, headings and block quotes.
+- The code formatting A applies inside a fence; stainlex keeps the fence as written.
+- How `"""`, a text ending in `"`, or a backslash that starts no Python escape (`\d`, a Windows path, `\x` without
+  two hex digits) is written: no pinned docstring holds one. stainlex escapes every `"` another `"` follows (and, on one
+  line, a last `"`), and doubles such a backslash and every `\N`, so the module loads under `-W error`; a backslash
+  that starts an escape is kept, as A keeps `\n`.
+- A class with a docstring and no field.
+
+### The method and wrapper-property docstrings (task 432-M, 2026-11-28)
+
+Read from the pinned caches (A, I, O; P at `5e36cd3`). Each sits at eight spaces, in a `resources/` module. What stainlex
+writes from these, and what stays UNCONFIRMED, is on the [F22 notes](../02-spec/f22-python-m5a.md#432-m-the-method-and-wrapper-property-docstrings-2026-11-28).
+
+- **Text.** The operation's `description` when it has one, else its `summary`: O writes the description where the
+  spec gives both (`O resources/agency.py:54-55`) and the summary where it gives only that (`O resources/block.py:54-55`).
+- **Forms.** `"""config"""` on one line for a method with no argument besides the request options
+  (`O resources/config.py:52`); a longer text wrapped at 80 under an opening `"""` of its own, with no `Args:`
+  (`O resources/agencies_with_coverage.py:52-55`). A first paragraph whose wrapped line holds a sentence end with more
+  text after it on that line goes on the opening line up to that sentence end, cut from the paragraph as already
+  wrapped (`A resources/messages/batches.py:100-108,143-149`; `P resources/files.py:73-77`, `resources/images.py:66-68`).
+  One whose first sentence ends a wrapped line is not cut (`P resources/images.py:619-621`, and `:745`, `:871`,
+  `:1624`, `:1750`, `:1876`). The rule is UNCONFIRMED: A's spec is not tied to its SHA and P's is not pinned.
+- **`Args:`.** Present for any argument besides the request options, even an undocumented path argument
+  (`O resources/agency.py:57-64`). One entry per documented argument in signature order, so a stream overload in its
+  own (`A resources/completions.py:111,209`), a header argument included (`A resources/models.py:65`), an undocumented
+  one left out (`O resources/routes_for_location.py:60-75`). An entry wraps at 80 not counting `name: `, later lines at
+  four more spaces (`I resources/embeddings.py:65-91`), with no summary split
+  (`O resources/arrivals_and_departures_for_location.py:80-81`, whose field docstring splits it,
+  `O types/arrivals_and_departures_for_location_list_params.py:29-32`). Four fixed request-option entries end it
+  (`O resources/agency.py:58-64`, `I resources/embeddings.py:93-99`).
+- **Overloads.** Every stream overload carries the docstring before `...`; the `@required_args` implementation has none
+  (`A resources/completions.py:69-152,367-386`).
+- **Path arguments.** A lists one (`A resources/models.py:63`); O lists none (`O resources/agency.py:57-64`) although its
+  cached spec describes the parameter. A's spec repeats the description on the parameter's schema and O's does not.
+  Neither spec is tied to its SHA, so the rule is UNCONFIRMED.
+- **Wrapper properties.** Fixed text with a README link on the SDK's own repository
+  (`I resources/embeddings.py:30-35,40-44`, `O resources/agency.py:26-31,36-40`, `A resources/models.py:27-32,37-41`).
+  The client's wrapper properties and the sub-resource accessors have none (`I _client.py:128-134`,
+  `I resources/classifications/classifications.py:20-22,73-75`).
+- **Unexplained.** A and P put a short one-sentence text on the opening line in some methods and not others of the same
+  file (`A resources/beta/files.py:80` against `:148`; `P resources/files.py:205` against `:165`).
+
+<!-- source: 03-stainless-reference/python-output-observed-v1-5.md -->
+
+## Python output observed (v1, part 5: query and body together, header parameters)
+
+This page continues [part 4](python-output-observed-v1-4.md). The conventions and evidence letters of
+[part 3](python-output-observed-v1-3.md) apply:
+- A = anthropic-sdk-python v0.90.0 `@40155da`;
+- I = isaacus-python `@12b6674`;
+- O = OneBusAway python-sdk v1.31.0 `@b90fe1f`;
+- H = honcho-python-core `@9be4f05`;
+- L = lumaai-python `@6360134`;
+- lithic = lithic-python v0.130.0 `@a345491`.
+
+lithic is pinned for its surface only: its cache holds one `resources/` file. openai-python v2.54.0 `@03b3ec4` carries
+the Castiron banner, so it never counts as evidence ([breaking changes observed](breaking-change-observed-v1.md) §1).
+It is named below as a lead only.
+
+Everything here was read from the pinned caches in `test/reference/.cache` (task py-writer-gaps, 2026-12-06). The
+search was mechanical:
+- every method of every pinned `resources/` module was scanned for a `query=` and a `body=` transform in one body;
+- every `extra_headers` merge was scanned for `strip_not_given`.
+
+### 1. Query and body parameters on one method
+
+**Where it is shown.** Among the Stainless pins, only H shows it. H has five methods, all paginated `POST` lists:
+- `workspaces.list` (`H resources/workspaces/workspaces.py:135-185`);
+- `workspaces.peers.list` (`resources/workspaces/peers/peers.py:120`);
+- `workspaces.peers.sessions.list` (`resources/workspaces/peers/sessions.py:47-105`);
+- `workspaces.sessions.messages.list` (`resources/workspaces/sessions/messages.py:185-246`);
+- `workspaces.sessions.list` (`resources/workspaces/sessions/sessions.py:131`);
+- the async twins of all five.
+
+A, I, O, L and the cached lithic file show none.
+
+**The rules H shows.**
+- **Signature.** Every argument is keyword-only, after `*`.
+  - A required keyword path parameter comes first.
+  - Then come the query arguments, alphabetical: `page, reverse, size`.
+  - Then come the body arguments: `filters`.
+  - Each optional argument is `T | Omit = omit` (`H resources/workspaces/sessions/messages.py:189-193`,
+    `resources/workspaces/peers/sessions.py:51-54`).
+  - Sorted as one list, `filters` would come first: `workspaces.list` writes `page, size, filters`
+    (`H resources/workspaces/workspaces.py:138-140`).
+- **One params type.** One `TypedDict` holds the keyword path field, then the query fields, then the body field, in
+  the signature's order (`H types/workspaces/sessions/message_list_params.py:11-23`,
+  `types/workspaces/peers/session_list_params.py:11-21`).
+- **The call.**
+  - The body fields go in a dict passed as the call's `body=maybe_transform({...}, x_params.XParams)`, after `page=`.
+  - The query fields go in their own dict, passed as `query=maybe_transform({...}, x_params.XParams)`. That is the last
+    argument of `make_request_options(...)`, after `timeout=timeout`.
+  - Both use the same params type (`H resources/workspaces/sessions/messages.py:229-243`,
+    `resources/workspaces/peers/sessions.py:88-101`).
+  - A keyword path parameter goes in neither dict.
+- **The async twin.** Being paginated, it is a plain `def` that returns its `AsyncPaginator` unawaited. Both transforms
+  are the plain `maybe_transform` (`H resources/workspaces/sessions/messages.py:453-461,495-511`,
+  `resources/workspaces/peers/sessions.py:128-135,167-182`). The module then imports `maybe_transform` alone
+  (`resources/workspaces/peers/sessions.py:10`).
+- **The docstring.** `Args:` follows the signature's order and leaves out the undocumented `filters`
+  (`H resources/workspaces/sessions/messages.py:203-213`), as for any other undocumented argument
+  ([part 2](python-output-observed-v1-2.md)).
+
+**What stainlex writes from this (task py-writer-gaps).**
+- `orderRequestFields` puts the body fields after the others in each group (required, then optional). It does so only
+  when the fields hold both query and body params, so every other method keeps its order.
+- `renderParamsTransforms` writes one transform per location.
+- Both go through the one params type.
+
+**UNCONFIRMED.**
+- **A call that is not paginated.** No Stainless pin shows one. Stainless writes `self._post(path, body=...,
+  options=make_request_options(..., query=...), cast_to=...)`, with `await async_maybe_transform` in the awaited async
+  twin. That is H's pairing composed with the single-location forms already cited
+  (`O resources/arrival_and_departure.py:78-97`, `I resources/embeddings.py:101-117,194-196`).
+- **A required body field beside a required query field.** H's methods have neither, only a required keyword path
+  parameter. The body-last split is therefore applied within each group.
+- **Still refused.** Query and body together beside a stream, or beside a body that is not JSON. No pin shows either
+  (`Unsupported/NotYetWritten`, `query and body parameters together`).
+- **H's own five methods are still refused by stainlex, for another reason.** Their body schema is a union of a model
+  and `null`, which the SDK model sends whole (`a body sent whole`). H writes that body's one property, `filters`, as
+  an argument. The writer rules above are tested on `test/fixtures/target-python/query-and-body`, an operation shaped
+  like `messages.list`, and on the conformance scenario `f19-query-and-body`.
+
+### 2. Header parameters
+
+**The one shown form is a list.** A's methods with a header parameter all take `betas`:
+- the argument is a list, `betas: List[AnthropicBetaParam] | Omit = omit` (`A resources/models.py:48`);
+- it is merged as `extra_headers = {**strip_not_given({"anthropic-beta": ",".join(str(e) for e in betas) if
+  is_given(betas) else not_given}), **(extra_headers or {})}` (`A resources/models.py:77-80`).
+
+Every A method with a header merge has this shape, across `resources/models.py`, `completions.py`, `beta/files.py`, `beta/models.py`,
+`beta/messages/batches.py`, `beta/messages/messages.py` and `beta/skills/*.py`. The beta files also add a fixed beta
+value to the join. The stainlex writer already writes this form (task 478).
+
+**No scalar header parameter is shown.**
+- I, O, H and L have no `strip_not_given` header merge at all. Their only `extra_headers` lines set a fixed `Accept` or
+  `Content-Type`, for example `L resources/generations/generations.py:231` and
+  `H resources/workspaces/sessions/messages.py:291`.
+- The cached lithic file has none.
+- openai-python v2.54.0 merges only the `openai-beta` list, in A's form (`resources/beta/responses/input_items.py:88-91`),
+  and is Castiron in any case.
+- No pinned SDK's generated tests pass a header keyword argument.
+
+So a scalar header parameter, such as lumaai's synthetic regeneration patch 07 (`X-Adoption-Trace`, an optional
+string) or the conformance fixture's `x-trace-id`, stays refused as `a header parameter` (UNCONFIRMED, owner F22). That
+covers how its value is converted, its merge form, its argument name and its place in the signature. The list form
+must not be extended to a scalar without a pin that shows one.
 
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
@@ -5233,8 +6321,16 @@ no recent history with `main`, so only tree equality and date proximity are evid
 | knock-go `4b86a0d6` | 5 within 3 days; no common ancestor with the pin | pin is a `next` commit | Public pair, but `generated` is unrelated history |
 | OneBusAway python-sdk `b90fe1f1` | branch exists, 0 commits within 3 days | exists, 0 within 3 days | **Not public at the pin**: layout constructed (ON-13 item 3) |
 | OneBusAway go-sdk `f279718b` | exists, 0 within 3 days | 9 within 3 days; none with the pin's tree; pin is 3 commits ahead of `next` | **Not public at the pin**: layout constructed |
+| lumaai-python `6360134a` (added 2026-12-06) | public, head `0fbb20a3` | public, head `23f1a89b` | **Public pair**; whether the pin lies on either branch is UNCONFIRMED: layout constructed (ON-13 item 3) |
 
 The Anthropic parity fixtures were not checked: they are not adoption fixtures.
+
+*Note (2026-12-06, task py-adopt fix round 1).* The lumaai row comes from one read-only `git ls-remote` of
+`lumalabs/lumaai-python`, approved by the user and run by the controller (retrieved 2026-12-06T01:52:36Z). It lists the
+branches `generated` (`0fbb20a3`), `next` (`23f1a89b`), `main` (`a58d384e`, also tag `v1.21.0`) and
+`release-please--branches--main--changes--next` (`937bd8eb`), and the tag `v1.18.2` at `899e6f9c`. The pin `6360134a`
+is no branch head. Whether it is an ancestor of `next` or `generated`, and how it relates to `v1.18.2`, was not checked,
+because that needs a fetch, which was not approved. Unlike the rows above, no commit counts within three days were read.
 
 ### 5. The real `kernel/hypeman` revisions after `ebac6953`
 
@@ -5310,6 +6406,54 @@ config bytes are identical at `5b1e6b17` (task 600's pairing) and `5834633b`; th
 spec are at one commit. The SDK repositories are Apache-2.0 (GitHub licence API), which permits pinning their files
 (hashes of them) and reading them as data; the config repositories stay licence-undeclared, which is why their bytes
 are fetch-only. The unconfirmed item in §7 about an unstated licence is unchanged.
+
+### 9. Append 2026-12-06: lumaai-python as an adoption fixture (M7, task py-adopt)
+
+**The inputs are the pinned SDK commit's.** All read from the pinned caches, no network beyond `pnpm reference:fetch`:
+
+| Evidence | Value | Equals |
+|---|---|---|
+| MD5 of the pinned spec `lumaai-api@5834633b` `openapi.yaml` | `0d7c51a7879bd64af744873592265d4b` | `openapi_spec_hash` in `.stats.yml@6360134a` |
+| MD5 of the pinned config `lumaai-api@5834633b` `openapi.stainless.yml` | `8017bd140eecc6eedb1d788d7b0edb3b` | `config_hash` in `.stats.yml@6360134a` |
+| SHA-256 of the pinned spec | `d1f79351570e22aabbc239b2ae4a855aef2695fdeae5c07275219399d28e446f` | the hash in `.stats.yml@6360134a`'s `openapi_spec_url` file name |
+| stainlex's own build of the two (`StatsFileService`) | `.stats.yml` with `configured_endpoints: 13`, the same two hashes | `.stats.yml@6360134a` line for line |
+| `stainlex adopt` of the pinned tree with the pinned config's own bytes, rungs 1 to 3 | rung 2 `pinned` (both MD5s equal, and the `openapi_spec_url` SHA-256 matches), rung 3 `passed` (13 endpoints) | — |
+
+The matrix row is set `adopt: true`, on the hash pairing above and the public pair of §4 (the lumaai row, filled by
+fix round 1). Whether the pin lies on `generated` or `next` is UNCONFIRMED, so the adoption layout is constructed
+(ON-13 item 3).
+
+**Release files re-pinned at the same commit.** `reference.json` now includes `.release-please-manifest.json` (root
+package `1.18.2`), `release-please-config.json` (`release-type: python`, `extra-files: ["src/lumaai/_version.py"]`)
+and `CHANGELOG.md` (newest entry `1.18.2 (2025-12-19)`). The re-pin listed the commit's tree afresh: the 90 earlier
+SHA-256s did not move, and 3 files were added (93 in all).
+
+<!-- source: 03-stainless-reference/release-please-implicit-version-files-v1.md -->
+
+## release-please implicit version files (task 597-Q, 2026-12-05)
+
+Sibling of [release workflow observed](release-workflow-observed-v1.md), §9 (note).
+
+`strategies/python.ts`, `strategies/node.ts` and the updaters they call are now pinned at `ea20bc26` (the
+`release-please-ea20bc26` fixture's include list, fetched with `pnpm reference:fetch`; no earlier pin moved).
+Citations are `src/<file>:<line>@ea20bc26`.
+
+| `release-type` | Files bumped without an `extra-files` entry | Source |
+|---|---|---|
+| `node` | `package-lock.json` and `npm-shrinkwrap.json`: top-level `version`, plus `packages[""].version` when `lockfileVersion` is 2 or 3 | `strategies/node.ts:36-46`; `updaters/node/package-lock-json.ts:39-50` |
+| `node` | `samples/package.json`: `dependencies[<name in package.json>]` becomes `^<version>`, only when it is present | `strategies/node.ts:48-55`; `updaters/node/samples-package-json.ts:44-55` |
+| `node` | `package.json`: `version` set to the new version | `strategies/node.ts:67-74`; `updaters/node/package-json.ts:51-54` |
+| `python` | `setup.cfg`: first `version = X.Y.Z[-word]` | `strategies/python.ts:68-74`; `updaters/python/setup-cfg.ts:27-30` |
+| `python` | `setup.py`: first quoted `version = "X.Y.Z[-word]"` | `strategies/python.ts:76-82`; `updaters/python/setup-py.ts:27-30` |
+| `python` | `pyproject.toml`: `version` of the `[project]` table, else `[tool.poetry]`; a `dynamic` version is skipped with a warning | `strategies/python.ts:84-104`; `updaters/python/pyproject-toml.ts:51-73` |
+| `python` | `<name>/__init__.py` and `src/<name>/__init__.py` for the project name and its `-` to `_` spelling: `__version__ = "X.Y.Z[-word]"` | `strategies/python.ts:106-121`; `updaters/python/python-file-with-version.ts:26-31` |
+| `python` | every `version.py` found in the repository, same pattern | `strategies/python.ts:123-138` |
+
+Not settled by the pin, so not written: `replaceTomlValue` (`util/toml-edit`, how the TOML edit keeps its layout),
+`ChangelogJson` (the machine-readable `changelog.json`, `python.ts:140-154`, `node.ts:76-89`), the Python
+`component` that names the project when `pyproject.toml` has none (`python.ts:88`), and the `go` strategy.
+Version dependency updates in `package.json` and the lock files read a `versionsMap`, which is empty for one
+package (`strategies/base.ts:576-580`). Every cached Python SDK carries the released version in `pyproject.toml` (the F38 page's 597-P note), which the `python` strategy's unconditional `pyproject.toml` update explains.
 
 <!-- source: 03-stainless-reference/release-workflow-observed-v1.md -->
 
@@ -5695,6 +6839,8 @@ text, the `$schema` URL.
   `948c291`, one commit earlier.
 - **OneBusAway** (`oba-py`, `oba-go`) is not used: its release files carry owner edits (SHA-pinned checkout,
   an upstream `$schema`), so it fails the provenance rule for these files.
+
+**Note, 2026-12-05 (task 597-Q).** `strategies/python.ts` and `node.ts` are pinned at `ea20bc26`: see [implicit version files](release-please-implicit-version-files-v1.md).
 
 <!-- source: 03-stainless-reference/repo-and-release.md -->
 
@@ -6173,6 +7319,81 @@ Stainlex's runtime re-implements rows 1 to 6 and 8 to 9 typed, with no `any` and
 parameters: switching them to `path` would change request bytes, so it is owned by F21 (phase 2), ruling
 OM-12. Following row 7, the writer now always writes `resources/top-level.ts`, as an empty module
 (`export {};`) when no client method has types of its own; that it always does so is UNCONFIRMED.
+
+### Runtime internals the baselines' tests pin (2026-12-05, M7 task 636)
+
+Read in the installed AN 0.85.0 `src/` and in hypeman-ts `22f83f9d` (`test/reference/.cache`), with no
+network, while classifying parity rows H1 (hypeman) and A3 (anthropic). Both pins carry every row, so these
+were a divergence of stainlex's runtime from its own cited edition, not a version difference. Paraphrased.
+
+| Row | Observed behaviour | Location (AN 0.85.0; hypeman has the same) |
+|---|---|---|
+| AN-M7 1 | `toBase64` takes text, bytes, `null` or `undefined` (the last two give `''`); `fromBase64` decodes to bytes | `internal/utils/base64.ts:6`, `:24` |
+| AN-M7 2 | `findDoubleNewlineIndex` gives the index after the first `\n\n`, `\r\r` or `\r\n\r\n`, else -1. The line decoder holds a line ended by `\r` until a later `\r` or `\n` arrives | `internal/decoders/line.ts:106`, `:20-75` |
+| AN-M7 3 | `ReadableStreamFrom` streams an iterable or async iterable; the client sends an async iterable, or an iterator with its own `next`, through it, with no body headers | `internal/shims.ts:38`; `client.ts:1028-1034` |
+| AN-M7 4 | `ResponseLike` is `{ url, blob() }`. `toFile` checks `File` first, reads a string as contents, and for anything else says `Unexpected data type: <type>; constructor: <name>; props: [...]` | `internal/to-file.ts:57`, `:83-160` (`:146`) |
+| AN-M7 5 | `createForm(body, fetch)` and `multipartFormRequestOptions(opts, fetch)` take the client or a `fetch`; a missing `File` says `` `File` is not defined as a global, which is required for file uploads. `` | `internal/uploads.ts:83-126`, `:14-25` |
+| AN-M7 6 | `stringifyQuery(query)` takes one argument | `internal/utils/query.ts:8` |
+| AN-M7 7 | A bad log level warns `<source> was set to "<value>", expected one of [...]`; a parsed body logs the debug line `[<id>] response parsed` | `internal/utils/log.ts:36`; `internal/parse.ts:63-72` |
+| AN-M7 8 | The SSE decoder dispatches an event that has data **or** a non-empty `event:` line, so `event: ping` with no data is dispatched with empty data | `core/streaming.ts:304` |
+
+Stainlex follows each row in its own idiom (task 636). Where it keeps its own behaviour: the parsed-body
+debug line prints neither the body nor the URL, a data-less event still reaches no `Stream` handler, and
+the `File` message adds an upgrade hint only on Node.js older than 20. **Not followed:** hypeman also vendors
+neoqs as `internal/qs` (`src/internal/qs/README.md`), which AN does not; M2-Q38 chose not to vendor it, and
+what makes Stainless vendor it is UNCONFIRMED (hypeman has deepObject query parameters, AN and believe have
+only primitive ones).
+
+**Note, 2026-12-05 (M7 parity round 2).** qs is now followed for an SDK with a non-primitive query parameter, on
+the trigger above (still UNCONFIRMED): hypeman-ts `22f83f9d` `src/internal/qs/` and `src/internal/utils/query.ts`
+(`qs.stringify(query, { arrayFormat: 'comma' })`); believe-typescript `e335bef3` `src/internal/utils/query.ts` (a
+primitive-only encoder, no qs). See [F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md).
+
+### Public surface the hypeman baseline pins (2026-12-05, M7 task 639)
+
+Read from the hash-checked reference cache, no network, while working hypeman-ts check 2 (rows H4 and H5).
+"H" is hypeman-ts `22f83f9d`; AN is anthropic-sdk-typescript 0.85.0 `43686025`; G is grid-js-sdk `f876a478`; I is
+isaacus-typescript `3c85fd30`; B is believe-typescript (`253f2634` before, `e335bef3` after its "enable tree
+shaking" commit); K, C and F are keycard-ts `85b7fd2e`, chunkify-typescript `79c40f39` and finch-api-node
+`12469f56`; CF is cloudflare-typescript `6dbe1fc4`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 1 | The client's hooks name their parameters `buildRequest(inputOptions, { retryCount = 0 })`, `prepareOptions(options)`, `prepareRequest(request, { url, options })` and `validateHeaders({ values, nulls })`, in H and AN alike | H `src/client.ts:295,351,359,673`; AN `src/client.ts:453,558,566,928` |
+| H-M7 2 | A positional path argument is the wire name camelCased with its initialisms upper-cased, a camelCase wire name included: `{snapshotId}` is `snapshotID`, `{volumeId}` is `volumeID` | H `src/resources/snapshots.ts:35,52`, `src/resources/instances/volumes.ts:22,42` |
+| H-M7 3 | `static toFile = Uploads.toFile;` carries no type annotation. Reading the source, that types the static as the function; the published declarations (the M2 parity check's reference) say `typeof toFile`, as stainlex's annotated static does. The two are the same type, so it is a difference of the surface readers, not of the API; stainlex keeps its annotation, which the M2 check pins (task 639) | H `src/client.ts:805` |
+| H-M7 4 | A raw `application/gzip` request body (`type: string`) is typed `string \| ArrayBuffer \| ArrayBufferView \| Blob \| DataView` (the `BlobPart` union), not `Uploadable`, and is sent as is; the method's own example passes `fs.createReadStream(...)`, which that type does not accept | H `src/resources/volumes.ts:61-79`, `src/internal/uploads.ts:6` |
+| H-M7 5 | A `text/event-stream` success response with no `streaming` block is still a stream: `APIPromise<Stream<BuildEvent>>`, `Accept: text/event-stream`, `stream: true`, and the query argument `\| undefined = {}` (no `\| null`). An event schema of `type: string` is declared as `InstanceLogsResponse = string`. Hypeman-go streams the same two methods | H `src/resources/builds.ts:50-61`, `src/resources/instances/instances.ts:128-139,790`; hypeman-go `build.go:89`, `instance.go:135` |
+| H-M7 6 | An inline object held as a map's values in a params type is declared in the params namespace under the property's name, with its own nested objects under it: `credentials?: { [key: string]: InstanceCreateParams.Credentials }`, then `Credentials.Inject`, `Inject.As`, `Credentials.Source` | H `src/resources/instances/instances.ts:822,915-960` |
+| H-M7 7 | A model named like a resource class keeps its name. In the resource's own file the class and the interface share it (`class Resources` and `interface Resources`, declaration merging), and the namespace re-exports the type. A model named like a sub-resource class of its resource (`SnapshotSchedule` beside `instances.snapshot_schedule`) keeps the name in the parent's namespace; the sub-resource class is then neither assigned (`Instances.X = X`) nor exported there, and its file reaches the model as `InstancesAPI.SnapshotSchedule` | H `src/resources/resources.ts:7,281,316-330`; `src/resources/instances/instances.ts:7-8,23,670,1136-1195`; `src/resources/instances/snapshot-schedule.ts:4,36`; `src/resources/instances/index.ts` |
+| H-M7 8 | A declared model used in both a request and a response is one type: `AutoStandbyPolicy` types `Instance.auto_standby` and `InstanceCreateParams.auto_standby` alike. No `…Param` type is declared in H, G, I, B, K, C or F; only CF declares pairs from one schema (`CORSHeaders`/`CORSHeadersParam`) | H `src/resources/instances/instances.ts:245,388,808`; CF `src/resources/zero-trust/access/applications/applications.ts:2574,2617` |
+| H-M7 9 | With one security scheme, `authHeaders` returns its header inline and there is no per-scheme helper (H, I, B); with two or more, each scheme has a protected helper (AN, G, K, C, F) | H `src/client.ts:299-301`; I `src/client.ts:213-215`; B `src/client.ts:359-361@e335bef`; G `src/client.ts:355-373` |
+| H-M7 10 | A config with one environment writes no `environment` option and no `environments` map; `#baseURLOverridden` compares with the one URL (H, I, G) | H `src/client.ts:287-289`; I `src/client.ts:202`; G `src/client.ts:343` |
+| H-M7 11 | `getAPIList` and `requestAPIList` are written only beside pagination: H and I (no `pagination.ts`) have neither; AN, G, B, C and F have both | G `src/client.ts:652`; B `src/client.ts:623@e335bef` |
+| H-M7 12 | `_options` is `private` in H, G, I, B (both pins), K, C and F; AN has it `protected`, and so does OA `cf810ed5` (H-M7 16), which this row first missed | G `src/client.ts:255`; I `src/client.ts:129`; OA `src/client.ts:395` |
+| H-M7 13 | No `Base<Client>` class: the client class holds the request loop itself in H, I, G, K, C, F and B before tree shaking; `BaseBelieve` appears with tree shaking (`src/tree-shakable.ts`), and AN has `BaseAnthropic` with no `tree-shakable.ts`. What makes AN split is UNCONFIRMED | AN `src/client.ts:352,1072`; B `src/client.ts:247@253f263` |
+| H-M7 14 | Errors carry no `requestID` and `APIPromise` resolves to `T`, not `WithRequestID<T>`, in H, I, G and B; AN has both, and so does OA `cf810ed5` (H-M7 16), which this row first missed; no spec of these declares a `request-id` header, so the trigger is UNCONFIRMED | AN `src/core/error.ts`; OA `src/core/error.ts:24,30` |
+
+### The conflict rows against editions and dates (2026-12-05, M7 task 639, round 4b)
+
+Read from the hash-checked caches, no network but `pnpm reference:fetch openai-node-7.0.0`. OA is openai-node 7.0.0
+`cf810ed5` (its `client.ts`, `core/` and `internal/` only, as its pin includes). Generation dates are the pins'
+`CHANGELOG.md` heads or the dates recorded in [reference SDKs v2](reference-sdks-v2.md) and
+[typescript-output-observed](typescript-output-observed.md): I `3c85fd30` 2026-02-04, G `f876a478` 2026-02-05, AN
+`43686025` 2026-04-07, H `22f83f9d` 2026-04-08, OA `cf810ed5` 2026-07-27, CF `6dbe1fc4` 2026-10-03. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 15 | The conflict rows (H-M7 8, 12, 13, 14) do not follow the config `edition`. Only three TS pins have a public config: H and G name `edition: 2025-10-10` with `typescript.2025-10-10`, and I names none (so `2025-10-08`). All three agree on all four rows across those two editions, and no top-level or TypeScript edition in [editions](editions.md) touches the client class, `_options`, `requestID` or the `…Param` types. AN's config is derived by stainlex and OA's and CF's are not public, so their editions are unknown | `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:6,28`; `lightsparkdev-grid-api-30fbd622/stainless.yml:6,24`; `isaacus-dev-openapi/stainless.yml` |
+| H-M7 16 | OA, the newest TS pin that carries `client.ts` and `core/`, writes `export class OpenAI` with no base class and no `tree-shakable.ts`, `protected _options`, errors with a `requestID` read from `x-request-id`, and `APIPromise<T> extends Promise<WithRequestID<T>>`. The files carry the Stainless banner, but the `_options`, `requestID` and `WithRequestID` lines' authorship was not checked line by line (no git history offline; f11 already refused one human-patched line of this `client.ts`), so those three are UNCONFIRMED as generator output; AN agrees on all three | OA `src/client.ts:378,395`, `src/core/error.ts:24,30`, `src/core/api-promise.ts:17` |
+| H-M7 17 | An SDK with no pagination ships neither `src/core/pagination.ts` nor `src/pagination.ts`, and its client has no `getAPIList` or `requestAPIList` (H-M7 11) | H and I `src/core/` (`api-promise.ts`, `error.ts`, `resource.ts`, `streaming.ts` in H, `uploads.ts`) |
+
+Stainlex follows these, by controller ruling 3 of task 639 round 4b (newest pin for the latest edition, the older forms
+recorded as measured version differences): no `Base<Client>` without `enable_treeshaking` (OA, H, I, G, K, C, F; B
+splits only with tree shaking, AN is the older form); `protected _options` and `requestID` stay (OA, AN, UNCONFIRMED per H-M7 16; H, I, G and B
+are the older form); the `…Param` pairs stay (CF, the newest pin with resource files; H, G, I, B, K, C and F are the
+older form). The dates do not order these forms either (AN and H are a day apart), so whether Stainless decided them
+per customer rather than per generator version is UNCONFIRMED; no pinned file says.
 
 ### Related
 
