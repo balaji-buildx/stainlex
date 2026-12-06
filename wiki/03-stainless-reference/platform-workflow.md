@@ -242,6 +242,14 @@ exist on npm.
 the guess and are not read again afterwards (config reference example). Stainlex's equivalent is
 [F9](../02-spec/f09-config-bootstrap.md).
 
+**`guess_config` input (read 2026-12-06 from the `build` sub-action's `action.yml`, [A]).** Description: "If true,
+update the existing Stainless config file based on the OpenAPI spec." It "cannot be specified if `config_path` is
+specified". `required: false`, `default: false`. The text was read through a page fetch, not a pinned copy, and the
+upstream README does not mention the input (it points to `action.yml`). The README summary lists it under `build`
+only, so whether the other sub-actions take it is UNCONFIRMED. Upstream's wording says it updates an existing config,
+which differs from [F40](../02-spec/f40-preview-builds-and-ci.md)'s fallback to `stainlex init`; what upstream does
+when no config exists is UNCONFIRMED.
+
 ## Organisation management
 
 - **GitHub member sync.** Full-org sync is a paid feature. Members gain access within about a minute, and

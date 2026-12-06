@@ -13,6 +13,8 @@ import {
   type IBuildRequest,
   type IDiffOutcome,
   type IDiffRequest,
+  type IInitOutcome,
+  type IInitRequest,
 } from '@stainlex/core';
 import {
   createDiagnosticsModule,
@@ -112,6 +114,10 @@ class CountingCore {
   diff(request: IDiffRequest): Promise<IDiffOutcome> {
     this.diffs += 1;
     return this.core.diff(request);
+  }
+
+  init(request: IInitRequest): Promise<IInitOutcome> {
+    return this.core.init(request);
   }
 }
 

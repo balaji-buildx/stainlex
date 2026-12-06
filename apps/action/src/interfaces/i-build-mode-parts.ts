@@ -1,4 +1,6 @@
+import type { WorkspaceDiscoveryService } from '@stainlex/config';
 import type { IStainlexCore } from '@stainlex/core';
+import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type { GitRepositoryService } from '@stainlex/repo';
 
 import type { ActionInputService } from '../services/action-input.service.js';
@@ -8,8 +10,12 @@ import type { ComputedCommitMessageService } from '../services/computed-commit-m
  * What the `build` mode runs on (F40; M6 design §3.2.9).
  */
 export interface IBuildModeParts {
-  /** Builds with `--integrate --push`. */
-  stainlexCore: Pick<IStainlexCore, 'build'>;
+  /** Builds with `--integrate --push`, and drafts a config with `init` for `guess_config`. */
+  stainlexCore: Pick<IStainlexCore, 'build' | 'init'>;
+  /** Tells whether the checkout has a config, with the discovery the build itself runs. */
+  workspaceDiscoveryService: Pick<WorkspaceDiscoveryService, 'discover'>;
+  /** Makes the collector discovery records into. */
+  diagnosticsModule: Pick<IDiagnosticsModule, 'createCollector'>;
   /** Raises the Notes for set inputs build mode does not use, and connects to the forge. */
   actionInputService: ActionInputService;
   /** Computes each generated commit's message from the SDK-model diff (F38, task 574). */

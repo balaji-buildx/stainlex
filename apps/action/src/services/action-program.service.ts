@@ -44,7 +44,7 @@ export class ActionProgramService {
         throw new ActionModeNotYetAvailableException(mode);
       }
       const outcome = await runner.run(inputs, environment);
-      const ordered = this.reportDiagnostics(inputs, outcome);
+      const ordered = this.reportDiagnostics(inputs, mode, outcome);
       if (outcome.error !== null) {
         throw outcome.error;
       }
@@ -63,10 +63,11 @@ export class ActionProgramService {
    */
   private reportDiagnostics(
     inputs: IActionInputs,
+    mode: ActionMode,
     outcome: IActionModeOutcome,
   ): readonly IDiagnostic[] {
     const collector = this.diagnosticsModule.createCollector();
-    [...this.actionInputService.toInputNotes(inputs), ...outcome.diagnostics].forEach(
+    [...this.actionInputService.toInputNotes(inputs, mode), ...outcome.diagnostics].forEach(
       (diagnostic) => collector.add(diagnostic),
     );
     const ordered = collector.list();
