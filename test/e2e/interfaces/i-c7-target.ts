@@ -37,7 +37,7 @@ export interface IC7Target {
   readonly targetConfig: string;
   /** The release-please `release-type`. */
   readonly releaseType: string;
-  /** The files the release PR bumps; none when the target's version file is not JSON. */
+  /** The files the release PR bumps (release-please `extra-files`): a JSON or TOML entry, or a marker file. */
   readonly extraFiles: readonly ReleaseExtraFile[];
   /** Publishes the released tree to the target's registry fake. */
   publish(request: IC7PublishRequest): Promise<IC7Publication>;

@@ -1,7 +1,7 @@
 ---
 title: M5 design (v1) — targets
 version: 1
-status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-16); pending the user's review; 2026-12-05: the Python writer is shipped (520-P), Go stays preview until 472
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-16); pending the user's review; 2026-12-05: the Python writer is shipped (520-P); 2026-12-06: the Go writer is shipped (520-G) and the M5 proof is written, [m5-proof-v1](m5-proof-v1.md)
 milestone: M5
 ---
 
@@ -326,14 +326,14 @@ and the mock, README and `api.md`** are specified in [appendix](m5-design-append
 | F22-1 | The F20 suite has 0 fail, sync and async, on 3.9 and 3.14 × Pydantic v2 and v1 (v1 skipped on 3.14). Exceptions are listed | 425, 426. Met: [M5a proof](m5a-proof-v1.md) |
 | F22-2 | A structural checklist **retargeted** to the pinned fixtures, because lithic-python is not pinned: anthropic v0.90.0, isaacus and OneBusAway module names, `Client`/`AsyncClient`, `<PREFIX>_API_KEY`, the exception names, auto-paging, the wrappers, `with_options` and `extra_*`. F22's text is corrected | 428, 432. Met: [M5a proof](m5a-proof-v1.md) |
 | F22-4 | The emitted script and `pyproject.toml` text is Rye with no edition and uv under `python.2025-11-20` (Rye is not installed or seeded, so the text is asserted, not run) | 429. Met: [M5a proof](m5a-proof-v1.md) |
-| F22-5 | pyright 1.1.399 strict and mypy 1.17 report 0 errors on every fixture SDK and on the Anthropic-spec SDK | 427. Open until the user runs the pyright and nox seeds: [M5a proof](m5a-proof-v1.md) |
+| F22-5 | pyright 1.1.399 strict and mypy 1.17 report 0 errors on every fixture SDK and on the Anthropic-spec SDK | 427. Met (merged `0a32fea8`, after the pyright and nox seeds): [M5a proof](m5a-proof-v1.md), [M5 proof](m5-proof-v1.md) |
 | F23-1 | 0 fail on v1 and v2, at Go 1.22 (the seeded toolchain) and 1.27.3 | 463–465. Met: [M5b proof](m5b-proof-v1.md) |
 | F23-2 | A checklist retargeted from lithic-go and openai-go (unpinned, or Castiron) to hypeman-go and anthropic-go (v2), and OneBusAway and knock (v1) | 469, 471. Met: [M5b proof](m5b-proof-v1.md) |
 | F23-4 | `go vet ./...` and `go build ./...` clean, and `gofmt -l` empty, on every fixture SDK on both surfaces | 468. Met: [M5b proof](m5b-proof-v1.md) |
 | F23-5 | `Go/ModulePathConflict` names both keys | 443. Met: [M5b proof](m5b-proof-v1.md) |
 | F20-4 | An edition-overlay unit test builds the `client-core` Go SDK under each of the four Go editions and asserts no default timeout is set; `timeouts/f12-acceptance-6` runs unchanged for Go (its per-method timeout fires, and `cards.retrieve` survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned (decision 5) | 470. Met: [M5b proof](m5b-proof-v1.md) |
 | M5c | Every row of §3.3 is built, or re-owned on its F-page with a reason. The Cloudflare benchmark and TS parity gate are unchanged except for the measured 492 delta. Met 2026-11-14: [M5c proof](m5c-proof-v1.md) | 490–517 |
-| M5 gate | `pnpm check` green on Windows; `check:matrix` recorded; `verify-wiki` and `check-phase-gate`; one manual ubuntu CI run, asked first; the proof and names pages | 520 |
+| M5 gate | `pnpm check` green on Windows; `check:matrix` recorded; `verify-wiki` and `check-phase-gate`; one manual ubuntu CI run, asked first; the proof and names pages | 520. [M5 proof](m5-proof-v1.md); the CI run is deferred to the M7 close |
 
 F21-3/4, F22-3/4 and F23-3 (output parity) are M7a, unchanged.
 

@@ -10,6 +10,11 @@ import { typescriptTarget } from '@stainlex/config';
  * pins compose (a camelCase body field, a map-of-scalars response); 12 Errors remain from shapes no
  * pinned Python SDK shows (an integer positional path parameter, a `$shared` params twin, an alias
  * on a formatted value, a path parameter named like a body field), each owned by F22. Python joins
- * this list once F22 writes them. Stainlex's own choice, UNCONFIRMED against Stainless.
+ * this list once F22 writes them. Go is shipped (task 520-G) and left out for the same reason: the
+ * Petstore with Go enabled measured 15 `Unsupported/NotYetWritten` Errors on v1 (the default surface)
+ * and 21 on v2 (2026-12-06), from shapes no pinned Go SDK shows (an integer path parameter, a header
+ * parameter, a form body, a map-of-scalars response, a shared model on v1), each owned by F23. Go
+ * would also need a module path, which `init` cannot take from a spec without inventing it.
+ * Stainlex's own choice, UNCONFIRMED against Stainless.
  */
 export const initTargets: readonly string[] = [typescriptTarget];

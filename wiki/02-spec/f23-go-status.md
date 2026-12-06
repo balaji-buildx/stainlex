@@ -131,14 +131,15 @@ Go writes streaming on v2 and refuses it on v1.
 
 - **Acceptance 1, v2 surface, on Go 1.27.3: met at the evidence ceiling.** The gate is
   `test/e2e/m5-go-conformance.e2e.spec.ts`, test `f23-acceptance-1 (v2, 1.27.3)`, run with `--build-variant v2`. Of
-  121 scenarios:
+  122 scenarios (121 when written; `f19-query-and-body` joined on its fixture's refusal on 2026-12-06, task 520-G
+  count fix):
 
   | Outcome | Count |
   |---|---|
   | pass | 44 |
   | divergence | 14 |
   | notApplicable | 4 |
-  | notWritten | 59 |
+  | notWritten | 60 |
   | fail | 0 |
 
   - The floor is the evidence ceiling, `pass + divergence` = 58, not the planned 101 ([D105](../06-decisions/decision-log-phase-2.md)).
@@ -146,8 +147,8 @@ Go writes streaming on v2 and refuses it on v1.
 - **The `notWritten` scenarios:**
   - the 11 webhook and 4 WebSocket scenarios (phase 3);
   - `f11-shared-header`;
-  - the 40 pagination, serialisation and uploads scenarios on the nine fixtures refused on v2, re-owned to phase 3
-    (D105). The task 463 evidence survey judged each fixture: every one holds a shape that no pinned Stainless Go SDK
+  - the 41 pagination, serialisation and uploads scenarios on the nine fixtures refused on v2, re-owned to phase 3
+    (D105; 40 when written, before `f19-query-and-body` joined). The task 463 evidence survey judged each fixture: every one holds a shape that no pinned Stainless Go SDK
     shows on v2.
     - The pins are v1 only: cursor_id (L), and the query list, object and date-time (K, L, O).
     - Offset, page_number, cursor_url, the form body and the multipart inline object have no pin at all.
@@ -362,6 +363,10 @@ This collects what the build changed against the main page and the plan. The tex
   - **A** is refused at 39 shapes (at `ffb2ba51`) and is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).
   - **K** is not built, because no spec revision reproduces its `openapi_spec_hash`. Owner: phase 3, re-check on new evidence.
   - **The runtime packages' own `_test.go` files** (11 in H, 5 in O) are not written. Owner: phase 3.
+- **The scenario count is 122 (2026-12-06, task 520-G).** `f19-query-and-body` joined on its fixture's refusal, so each
+  surface now has 122 results: v2 44 pass, 14 divergence, 4 notApplicable, 60 notWritten; v1 31 pass, 11 divergence,
+  4 notApplicable, 76 notWritten (the constants of `test/e2e/m5-go-conformance.e2e.spec.ts`). The task 464 table above
+  (121 results, 30 pass) and the task 464-P line (75 notWritten) are as written at their dates.
 - **The v1 floor is the evidence ceiling, not 87.** Plan correction 3 held 87 only once the controller confirmed it, and
   D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
   divergence` = 42); Go 1.22.12 gives the same counts (task 468).
@@ -387,7 +392,11 @@ This collects what the build changed against the main page and the plan. The tex
   | `escape_html_in_json` | Task 457's slot ([part 9](../03-stainless-reference/go-output-observed-v1-9.md)) | F23 (M5) |
   | NDJSON bodies, path-parameter escaping | No page here records a change; `path_param_encoding` reports once set off `true` (460 above) | Phase 3 (design §5) |
   | Digit-leading enum values | `Go/NameNotAllowed` Note and the shape refused (plan correction 5; 450-N, 460 above) | Phase 3 |
-  | The 40 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
+  | The 41 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
 
   v1 enum lists (task 457-E) and Go round 4d (D113, unreached declared models omitted, in the phase 2 decision log) are
   in progress on other branches and are not claimed here.
+
+## Update, 2026-12-06: the Go writer is shipped (task 520-G)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-06-the-go-writer-is-shipped-task-520-g) to keep this page under its budget.

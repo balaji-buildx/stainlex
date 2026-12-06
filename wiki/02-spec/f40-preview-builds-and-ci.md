@@ -14,8 +14,8 @@ open_in_later_phase:
     owner: 569-W
     reason: `ConfigBranchService.mergeIntoParent` copies with no post-merge vetting, and no command or action mode calls it
   - criterion: Acceptance 1 to 5 on Python and Go
-    owner: Python, a follow-up task after 520-P (the writer is shipped and `preview` writes it); Go, task 472 then 520
-    reason: the e2e runs TypeScript; the Go writer is `releaseState` preview, so `build` and `preview` do not write Go
+    owner: Python, a follow-up task after 520-P; Go, a follow-up task after 520-G (both writers are shipped, and `build` and `preview` write them)
+    reason: the e2e runs TypeScript
   - criterion: Studio links in the preview comment
     owner: F43
     reason: the Studio is phase 3

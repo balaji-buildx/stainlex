@@ -50,10 +50,9 @@ import { criterionTargets } from './m6-success-criterion-7-targets.js';
  *   merge the release PR -> `release` on the merged PR (tag and release) -> the released tree's own
  *   publish step against the target's registry fake.
  *
- * One flow, run for each target of `criterionTargets`. TypeScript and Python run (Python shipped in
- * task 520-P). Go is skipped with the writer's own reason: it is registered
- * (`target-build.wiring.ts`) but its `releaseState` is `preview`, so `diff` does not list it. The skip
- * lifts by itself when the state changes; its publish step is UNCONFIRMED until then.
+ * One flow, run for each target of `criterionTargets`. TypeScript, Python (shipped in task 520-P) and
+ * Go (shipped in task 520-G) run. A target whose writer is in the `preview` release state is skipped
+ * with the writer's own reason, because `diff` does not list it.
  *
  * Not run: the workflows' YAML and the forge's own merge. The scripted API does not merge, so the PR
  * is marked merged and git merges the branches. The npm step runs the released `bin/publish-npm`
@@ -79,11 +78,11 @@ const releaseVersion = '1.2.4';
  * Finds out whether the target's writer is shipped: a diff of a renamed model lists the target only
  * when the core builds it. A writer in the `preview` release state is registered but not built.
  *
- * @param target - the target's name.
+ * @param target - the target, whose own config the probe enables (a Go target needs its module path).
  * @returns whether the diff names the target.
  * @throws Error when the CLI is not built or the probe diff fails.
  */
-function isTargetShipped(target: string): boolean {
+function isTargetShipped(target: IC7Target): boolean {
   if (!existsSync(cliPath)) {
     throw new Error(`The CLI is not built at ${cliPath}. Run pnpm build first.`);
   }
@@ -92,7 +91,7 @@ function isTargetShipped(target: string): boolean {
     cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), directory, { recursive: true });
     const configPath = join(directory, 'stainless.yml');
     const config = readFileSync(configPath, 'utf8');
-    writeFileSync(configPath, `${config}  ${target}: { package_name: acme }\n`);
+    writeFileSync(configPath, `${config}  ${target.target}: ${target.targetConfig}\n`);
     git(directory, ['init', '--quiet', '--initial-branch=main']);
     git(directory, ['add', '--all']);
     git(directory, ['commit', '--quiet', '-m', 'baseline']);
@@ -102,10 +101,12 @@ function isTargetShipped(target: string): boolean {
       encoding: 'utf8',
     });
     if (probe.status !== 0) {
-      throw new Error(`The ${target} probe diff exited ${String(probe.status)}: ${probe.stderr}`);
+      throw new Error(
+        `The ${target.target} probe diff exited ${String(probe.status)}: ${probe.stderr}`,
+      );
     }
     return (JSON.parse(probe.stdout) as IDiffJsonReport).targets.some(
-      (entry) => entry.target === target,
+      (entry) => entry.target === target.target,
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -243,7 +244,7 @@ describe('success criterion 7 against the fakes (M6 task 597)', () => {
   }
 
   for (const target of criterionTargets) {
-    const isShipped = isTargetShipped(target.target);
+    const isShipped = isTargetShipped(target);
     const reason = `skipped until the ${target.target} writer is shipped: its releaseState is preview, so diff does not list it`;
     it.skipIf(!isShipped)(
       `${target.target}: a spec change reaches the registry fake${isShipped ? '' : ` [${reason}]`}`,

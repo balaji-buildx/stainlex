@@ -5,6 +5,7 @@ import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
 import type { V1PaginationSchemeService } from '../services/v1-pagination-scheme.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
+import type { GoWriter } from '../services/go.writer.js';
 
 /**
  * The writer's services the driver's `calls.go` is written with, so it names, types and selects
@@ -25,4 +26,6 @@ export interface IGoDriverFileParts {
   goStreamingMethodService: GoStreamingMethodService;
   /** Selects the surface the SDK is written on. */
   surfaceSelectionService: SurfaceSelectionService;
+  /** Turns the SDK model into the one the SDK is written from (`GoWriter.toWrittenModel`). */
+  goWriter: GoWriter;
 }

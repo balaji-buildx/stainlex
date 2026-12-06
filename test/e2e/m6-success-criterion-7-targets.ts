@@ -69,9 +69,11 @@ async function publishToPypiFake(request: IC7PublishRequest): Promise<IC7Publica
 }
 
 /**
- * Puts the release tag's module into a fake Go proxy and reads back what the proxy lists. UNCONFIRMED
- * and unrun: the Go writer's `releaseState` is still `preview` (520-P promotes Python only), so the
- * case is skipped. Go versions are tags, so the released version is the tag.
+ * Puts the release tag's module into a fake Go proxy and reads back what the proxy lists. The Go
+ * writer is shipped (task 520-G), so the case runs. The released version is the tree's
+ * `internal/version.go` `PackageVersion`, which the release PR bumps through its
+ * `x-release-please-version` marker; the published one is the proxy's newest version, the tag less
+ * its `v` (Go publishes by tag, F39).
  */
 async function publishToGoProxyFake(request: IC7PublishRequest): Promise<IC7Publication> {
   const proxyRoot = join(request.root, 'go-proxy');
@@ -88,9 +90,13 @@ async function publishToGoProxyFake(request: IC7PublishRequest): Promise<IC7Publ
   try {
     const response = await fetch(`${proxy.proxyUrl}/${modulePath}/@v/list`);
     const listed = (await response.text()).split('\n').filter((line) => line !== '');
+    const versionFile = readFileSync(join(repositoryDirectory, 'internal/version.go'), 'utf8');
     return {
-      released: { name: modulePath, version: request.tag },
-      published: { name: modulePath, version: listed.at(-1) ?? '' },
+      released: {
+        name: modulePath,
+        version: /PackageVersion\s*=\s*"(?<value>[^"]+)"/u.exec(versionFile)?.groups?.value ?? '',
+      },
+      published: { name: modulePath, version: listed.at(-1)?.replace(/^v/u, '') ?? '' },
     };
   } finally {
     await proxy.stop();
@@ -107,7 +113,7 @@ const pyprojectExtraFile = {
   jsonpath: '$.project.version',
 } as const;
 
-/** The targets of the success criterion 7 flow; Python runs since 520-P; Go runs once its writer ships. */
+/** The targets of the success criterion 7 flow; Python runs since 520-P and Go since 520-G. */
 export const criterionTargets: readonly IC7Target[] = [
   {
     target: 'typescript',
@@ -127,7 +133,8 @@ export const criterionTargets: readonly IC7Target[] = [
     target: 'go',
     targetConfig: `{ package_name: acme, ${productionRepo} }`,
     releaseType: 'go',
-    extraFiles: [],
+    // As hypeman-go's pinned release-please-config.json lists it (`H release-please-config.json`@8dd4897).
+    extraFiles: ['internal/version.go'],
     publish: publishToGoProxyFake,
   },
 ];

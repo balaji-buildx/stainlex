@@ -106,11 +106,44 @@ targets:
 `;
 }
 
+/**
+ * A `text/event-stream` response with no `streaming` block, which the v2 writer streams as
+ * `LogsStreaming` (task 639, GH1; H:instance.go:129@8dd4897) though the SDK model does not.
+ */
+const logsSpec = `openapi: 3.0.3
+info: { title: Hosts API, version: 1.0.0 }
+paths:
+  /instances/{id}/logs:
+    get:
+      operationId: getInstanceLogs
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Log stream (SSE)
+          content:
+            text/event-stream:
+              schema: { type: string }
+`;
+
+/** The logs config on v2, with no `streaming` block. */
+const logsConfig = `organization: { name: hostco }
+environments:
+  production: https://api.hosts.conformance.invalid
+resources:
+  instances:
+    methods:
+      logs: get /instances/{id}/logs
+targets:
+  go: { package_name: hostco, options: { go_module_path_override: example.invalid/hostco-go, enable_v2: true } }
+`;
+
 /** The scripted server's bodies by `<METHOD> <path>`; any other target is answered `{"id":"g3"}`. */
 const scriptedBodies = new Map([
   ['GET /gadgets', '[{"id":"g1"},{"id":"g2"}]'],
   ['GET /accounts', '{"data":[{"id":"a1"},{"id":"a2"}],"next_cursor":"a2","has_more":true}'],
   ['GET /accounts?after=a2', '{"data":[{"id":"a3"}],"next_cursor":"","has_more":false}'],
+  ['GET /instances/i1/logs', 'data: "line 1"\n\ndata: "line 2"\n\n'],
 ]);
 
 /** The shared pagination conformance fixture, whose `accounts.list` (`cursor_page`) Go writes on v2. */
@@ -419,6 +452,43 @@ describe('the generated Go conformance driver compiles and runs on both surfaces
         ],
         logs: [],
       });
+    },
+  );
+  it(
+    'on v2, streams an event-stream response with no streaming block as the written SDK does (task 639)',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const fixtureDirectory = join(root, 'fixture-logs');
+      mkdirSync(fixtureDirectory, { recursive: true });
+      writeFileSync(join(fixtureDirectory, 'openapi.yml'), logsSpec);
+      writeFileSync(join(fixtureDirectory, 'stainless.yml'), logsConfig);
+      const directory = await buildFixtureDriver(fixtureDirectory, 'logs');
+      received.length = 0;
+
+      const report = await runDriver(directory, {
+        serverOrigin,
+        fixtureHostSuffix: '.conformance.invalid',
+        clientOptions: {},
+        calls: [
+          { target: 'instances.logs', args: { id: 'i1' }, mode: 'consumeStream' },
+          { target: 'instances.logs', args: { id: 'i1' }, mode: 'await' },
+        ],
+      });
+
+      expect(readFileSync(join(directory, 'sdk-go/instance.go'), 'utf8')).toContain(
+        'func (r *InstanceService) LogsStreaming(',
+      );
+      expect(readFileSync(join(directory, 'conformance/calls.go'), 'utf8')).toContain(
+        'client.Instances.LogsStreaming(',
+      );
+      expect(report).toMatchObject({
+        faults: [
+          'call 1: the Go driver runs instances.logs only in the consumeStream mode, as its call streams',
+        ],
+        outcomes: [{ result: ['line 1', 'line 2'] }, {}],
+      });
+      expect(received.map(({ target }) => target)).toEqual(['GET /instances/i1/logs']);
     },
   );
 });

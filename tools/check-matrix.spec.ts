@@ -37,7 +37,7 @@ function requireLeg(name: string): IMatrixLeg {
 }
 
 describe('pnpm check:matrix (M4 task 327, M5 task 426)', () => {
-  it('declares the lowest and highest Python × Pydantic v2 and v1 on the Python conformance gate, and the Go directive version and 1.27.3, each × v1 and v2', () => {
+  it('declares the lowest and highest Python × Pydantic v2 and v1 on the Python conformance gate, and the Go directive version and 1.27.3, each × v1 and v2 on the Go conformance gate (520-G)', () => {
     expect(
       matrixLegs.map(({ name, specPath, environment, skipReason }) => ({
         name,
@@ -72,25 +72,25 @@ describe('pnpm check:matrix (M4 task 327, M5 task 426)', () => {
       },
       {
         name: 'Go 1.22.12 × v1',
-        specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
+        specPath: 'test/e2e/m5-go-conformance.e2e.spec.ts',
         environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_SURFACE: 'v1' },
         skipReason: '',
       },
       {
         name: 'Go 1.22.12 × v2',
-        specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
+        specPath: 'test/e2e/m5-go-conformance.e2e.spec.ts',
         environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_SURFACE: 'v2' },
         skipReason: '',
       },
       {
         name: 'Go 1.27.3 × v1',
-        specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
+        specPath: 'test/e2e/m5-go-conformance.e2e.spec.ts',
         environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_SURFACE: 'v1' },
         skipReason: '',
       },
       {
         name: 'Go 1.27.3 × v2',
-        specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
+        specPath: 'test/e2e/m5-go-conformance.e2e.spec.ts',
         environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_SURFACE: 'v2' },
         skipReason: '',
       },
