@@ -6,6 +6,10 @@ area: core
 phase: 1
 depends_on: [F1, F6, F7]
 stainless_keys: [x-stainless-override-schema, x-stainless-only]
+open_in_later_phase:
+  - criterion: `x-stainless-param: false`: no source
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F8 — `x-stainless-*` OpenAPI extensions

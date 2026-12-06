@@ -8,7 +8,7 @@ depends_on: [F4, F34, F42]
 stainless_keys: ["targets.*.production_repo", "targets.*.keep_files", organization.github_org]
 open_in_later_phase:
   - criterion: Acceptance 4, a resolution on a config branch is not reopened on `next`
-    owner: F37, phase 3
+    owner: phase 3
     reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
   - criterion: Config branches in the action's `build` mode
     owner: 569-W

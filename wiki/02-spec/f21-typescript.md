@@ -11,11 +11,17 @@ open_in_later_phase:
     owner: phase 2
     reason: Node 20 runs 118 of 120 and Deno 119 of 120 (2026-11-10, M5c task 499; the Deno driver now starts: it was a missing permission, not module resolution). The gaps are the two browser WebSocket scenarios on Node 20 (no global WebSocket before Node 22) and `f14-websocket-browser-reconnect` on Deno (cause not found, UNCONFIRMED); Bun was not installed locally and is recorded only from CI run 4 (120 of 120); D72, D96
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
-    owner: phase 2
-    reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86
+    owner: phase 3
+    reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
   - criterion: Must-do, NDJSON request bodies
     owner: phase 2
     reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody); evidence found (R5 §1), so it is the M5c TypeScript build row (M4 task 308)
+  - criterion: `nullable-model-alias` (3): one instance, no rule
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `resource-namespace-omits-model` (2): observed with no rule
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F21 — TypeScript target

@@ -6,6 +6,22 @@ area: target
 phase: 2
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
 stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response, readme.example_requests.python.raw_streaming_response.type, readme.example_requests.python.raw_streaming_response.endpoint, readme.example_requests.python.raw_streaming_response.params, readme.example_requests.python.raw_streaming_response.assign_to, readme.example_requests.python.raw_streaming_response.response_property]
+open_in_later_phase:
+  - criterion: The config choosing library delegation or a hand-written webhook check; the default names of the webhooks extra and the WebSocket extra
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: Whether `unwrap` and `verify_signature` are fixed output or come from method config; WebSocket reconnect, ping or backoff and naming
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: `{var}` server variables, per-environment variables and the OAuth client credentials shape
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: `use_eager_iterables` and the README organisation files, `MIGRATION.md` and `scripts/mock-spec.json`
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: The 10 check 2 rows on lumaai-python, additive optional keyword arguments from a newer runtime vintage
+    owner: phase 3
+    reason: re-check on new evidence (D109, 2026-12-06)
 ---
 
 # F22 — Python target

@@ -6,6 +6,13 @@ area: runtime
 phase: 1
 depends_on: [F6, F8, F12, F19]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: A file inside a declared model: no source, the refusal stays
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: Go NDJSON request bodies: Go sends multipart, which is UNCONFIRMED as intended
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F15 — File uploads, multipart and binary responses
