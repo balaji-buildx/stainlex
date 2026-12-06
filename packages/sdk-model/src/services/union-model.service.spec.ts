@@ -65,6 +65,7 @@ async function typeUnion(
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
     modelNamesByDuplicatePointer: new Map(),
+    propertyOnlyNullableReferences: new Set<string>(),
     isVariantTitleFirst: true,
     namingOverrideCarriers: new Map(),
     sharedTypes: null,

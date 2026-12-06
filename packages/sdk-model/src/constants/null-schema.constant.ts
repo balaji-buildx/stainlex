@@ -1,9 +1,6 @@
 import type { IJsonObject } from '@stainlex/config';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
-import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import type { TypeReference } from '../interfaces/i-type-reference.js';
-
 /**
  * Tells whether a union entry is `{type: 'null'}`, or 3.1's `{type: ['null']}`: it makes the union
  * nullable rather than being a variant.
@@ -26,9 +23,8 @@ export const isNullSchema = (entry: OpenApiSchemaNode | IJsonObject): boolean =>
  * @param schema - the schema, as the spec writes it.
  * @returns `true` for a nullable schema.
  * @remarks
- * A component that is itself nullable is declared without `null`, and each property that `$ref`s it
- * takes `null` (parity round 5, task ants5); other positions are UNCONFIRMED and keep the reference as
- * written: AN 0.85.0 writes `type BetaIterationsUsage = Array<…>` with
+ * A component that is itself nullable, and used only as object properties, is declared without
+ * `null`, and each property takes it (parity round 5, task ants5; `nullable-component.constant.ts`): AN 0.85.0 writes `type BetaIterationsUsage = Array<…>` with
  * `iterations: BetaIterationsUsage | null` (`src/resources/beta/messages/messages.ts:1163,1572`),
  * hypeman-ts `interface GPUResourceStatus` with `gpu?: GPUResourceStatus | null`
  * (`src/resources/resources.ts:88,299`), anthropic-sdk-python 0.90.0 `BetaIterationsUsage =
@@ -42,25 +38,3 @@ export const isNullableSchema = (schema: IOpenApiSchema): boolean => {
     [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])].some(isNullSchema)
   );
 };
-
-/**
- * Makes a property that `$ref`s a component that is itself nullable take the `null` its model's
- * declaration leaves out (`ModelDefinitionService.buildFields`).
- *
- * @param type - the property's type.
- * @param target - the schema at the end of the property's `$ref` chain, or `null` for a property
- *   that is no `$ref`.
- * @returns the type, nullable when it names a model whose schema is nullable.
- * @remarks
- * Only a property use takes it, the one position the four pins show (AN, hypeman-ts,
- * anthropic-sdk-python, hypeman-go; typescript output observed 2, AN-M7 9). A response, a union
- * variant or an array item keeps the reference as written: what Stainless writes there is
- * UNCONFIRMED (parity round 5, fix round 1).
- */
-export const applyComponentNullability = (
-  type: TypeReference,
-  target: IOpenApiSchema | null,
-): TypeReference =>
-  type.kind === TypeReferenceKind.model && target !== null && isNullableSchema(target)
-    ? { ...type, isNullable: true }
-    : type;

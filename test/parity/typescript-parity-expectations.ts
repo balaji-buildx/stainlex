@@ -83,8 +83,9 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * AN-M7 9), in the shared model. Every other check 2 row is absorbed by the M3 list's configInput, phase2 and
  * versionDifference classes; none is an unclassed fix row.
  *
- * Parity round 5, fix round 1 (2026-12-06): the null is scoped to property uses, the one position the pins show; a
- * response, union variant or array item keeps the reference as written (UNCONFIRMED). No count moves. By user
+ * Parity round 5, fix rounds 1 and 2 (2026-12-06): the rule applies only to a nullable component used solely as
+ * object properties, the one case the pins show. A component with any other use keeps the form before round 5 (its
+ * declaration nullable, no use doubling it; UNCONFIRMED), so no position loses its null. No count moves. By user
  * decision D111, anthropic's open rows are owned by phase 3: its check 1 cannot be cleared by a stainlex fix, `nock`
  * is not seeded, and hypeman-ts stays the tier A TypeScript fixture.
  */

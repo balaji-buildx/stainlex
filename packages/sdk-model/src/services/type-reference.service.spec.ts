@@ -84,6 +84,7 @@ async function loadContext(
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
     modelNamesByDuplicatePointer: new Map(),
+    propertyOnlyNullableReferences: new Set<string>(),
     isVariantTitleFirst: false,
     namingOverrideCarriers: new Map(),
     sharedTypes: null,

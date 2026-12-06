@@ -5,6 +5,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
@@ -246,6 +247,7 @@ export class SdkModelBuilderService {
           ]),
         ),
       ),
+      propertyOnlyNullableReferences: listPropertyOnlyNullableReferences(source.spec),
       ownModelPointer: null,
       direction: null,
       isMultipartBody: false,

@@ -7,7 +7,7 @@ import {
 } from '@stainlex/openapi';
 
 import { emptyObject } from '../constants/empty-object.constant.js';
-import { applyComponentNullability } from '../constants/null-schema.constant.js';
+import { applyComponentNullability } from '../constants/nullable-component.constant.js';
 import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { mergeStrictestConstraints } from '../constants/value-constraint-merge.constant.js';
@@ -316,7 +316,11 @@ export class ObjectModelService {
         return {
           wireName,
           specPointer: propertyWalk.jsonPointer,
-          type: applyComponentNullability(builder.buildType(node, context, propertyWalk), target),
+          type: applyComponentNullability(
+            builder.buildType(node, context, propertyWalk),
+            typeof node === 'object' ? (node.$ref ?? null) : null,
+            context.propertyOnlyNullableReferences,
+          ),
           isRequired: required.includes(wireName),
           isReadOnly,
           isWriteOnly,
