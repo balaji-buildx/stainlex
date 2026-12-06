@@ -39,6 +39,7 @@ import type { IActionModeOutcome } from '../interfaces/i-action-mode-outcome.js'
 import type { IPullRequestEventPull } from '../interfaces/i-pull-request-event.js';
 import { ActionInputService } from './action-input.service.js';
 import { CommitMessageBlockService } from './commit-message-block.service.js';
+import { ComputedCommitMessageService } from './computed-commit-message.service.js';
 import { MergeModeService } from './merge-mode.service.js';
 import { PreviewCommentService } from './preview-comment.service.js';
 
@@ -199,7 +200,7 @@ beforeEach(async () => {
     stainlexCore: core,
     actionInputService: new ActionInputService(),
     commitMessageBlockService: blocks,
-    previewCommentService,
+    computedCommitMessageService: new ComputedCommitMessageService(core, previewCommentService),
     startDirectory: root,
   });
   writeEvent({ ...sameRepositoryBranches, number: 7, merged: true, merge_commit_sha: mergeCommit });

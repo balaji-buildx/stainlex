@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { DiffBuildFailedException } from '@stainlex/core';
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -189,7 +189,16 @@ describe('PreviewModeService', () => {
   });
 
   it('returns a diff that fails as the outcome error, with the Notes collected so far, and packs nothing', async () => {
-    const failure = new DiffBuildFailedException('head', null, ['the spec does not parse']);
+    const failure = new DiffBuildFailedException('head', null, [
+      {
+        code: 'Spec/ParseFailed',
+        severity: DiagnosticSeverity.fatal,
+        message: 'the spec does not parse',
+        location: { spec: null, config: null, surface: null },
+        target: null,
+        fix: null,
+      },
+    ]);
     core.diffFailure = failure;
 
     const outcome = await service.run(

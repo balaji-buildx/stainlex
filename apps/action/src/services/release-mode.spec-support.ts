@@ -29,7 +29,7 @@ export const typescriptEntryAtRelease =
   'export function create(name: string): string {\n  return name;\n}\n';
 
 /** A release-please config with the observed fields and three changelog sections. */
-const releaseConfigText = `${JSON.stringify(
+export const releaseConfigText = `${JSON.stringify(
   {
     packages: { '.': {} },
     $schema: 'https://example.invalid/schema.json',

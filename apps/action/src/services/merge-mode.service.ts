@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import type { IBuildRequest, IDiffOutcome, ITargetOutputPath } from '@stainlex/core';
+import type { IBuildRequest, ITargetOutputPath } from '@stainlex/core';
 import { DiagnosticSeverity, DomainException } from '@stainlex/diagnostics';
 import { GithubGitHost, RevisionNotFoundException } from '@stainlex/repo';
 
@@ -176,47 +176,39 @@ export class MergeModeService implements IActionModeRunner, IMergedPullRequestRu
   ): Promise<ReadonlyMap<string, string>> {
     const names = targets.map(({ target }) => target);
     const messageByTarget = this.pickEditedMessages(names, basis.blocks);
-    const missing = names.filter((target) => !messageByTarget.has(target));
-    if (missing.length === 0) {
+    if (names.every((target) => messageByTarget.has(target))) {
       return messageByTarget;
     }
-    const outcome = await this.diffFromMergeBase(targets, basis);
-    for (const target of missing) {
-      const messageTarget = basis.isPerTarget ? target : null;
-      messageByTarget.set(
-        target,
-        this.parts.previewCommentService.writeCommitMessage(outcome, messageTarget),
-      );
+    const computed = await this.computeFromMergeBase(targets, basis);
+    for (const [target, message] of computed) {
+      if (!messageByTarget.has(target)) {
+        messageByTarget.set(target, message);
+      }
     }
     return messageByTarget;
   }
 
   /**
-   * Diffs the merge commit's first parent against the checkout as preview diffed the pull request,
-   * each target's baseline compile check reading its own SDK repository, so a computed footer
-   * matches the one the preview proposed.
+   * Computes every built target's message from the merge commit's first parent to the checkout, as
+   * preview diffed the pull request, so a computed message matches the one the preview proposed.
    *
    * @param targets - the built targets and their clones.
-   * @param basis - the request and the merge commit.
-   * @returns the diff.
+   * @param basis - the request, the merge commit and whether a message is the target's own.
+   * @returns the computed message of every built target, by target.
    * @throws MergeBaseMissingException when the first parent is not in the checkout, in place of the
    *   pipeline's own revision error, so the fix is named.
    */
-  private async diffFromMergeBase(
+  private async computeFromMergeBase(
     targets: readonly ITargetOutputPath[],
     basis: IMergeMessageBasis,
-  ): Promise<IDiffOutcome> {
+  ): Promise<ReadonlyMap<string, string>> {
     const base = `${basis.mergeCommit}${firstParentSuffix}`;
     try {
-      return await this.parts.stainlexCore.diff({
-        ...basis.request,
+      return await this.parts.computedCommitMessageService.writeMessages({
+        request: basis.request,
+        targets,
         base,
-        head: null,
-        isBreaking: true,
-        sdkRepository: null,
-        sdkRepositoryByTarget: new Map(
-          targets.map(({ target, outputPath }) => [target, outputPath]),
-        ),
+        isPerTarget: basis.isPerTarget,
       });
     } catch (error) {
       if (error instanceof RevisionNotFoundException && error.revision === base) {
