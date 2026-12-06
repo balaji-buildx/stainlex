@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
@@ -13,6 +13,7 @@ import { createTypescriptModule } from '@stainlex/target-typescript';
 import { TargetCheckStep } from '@stainlex/writer-kit';
 
 import type { ICheckTsconfig } from './interfaces/i-check-tsconfig.js';
+import type { ITypesVersionsManifest } from './interfaces/i-types-versions-manifest.js';
 
 /** The target the writer check is the type-check of. */
 const typescriptTarget = 'typescript';
@@ -147,6 +148,97 @@ function isCheckTsconfig(value: unknown): value is ICheckTsconfig {
   return typeof value === 'object' && value !== null;
 }
 
+/** The `typesVersions` range that applies to every TypeScript version, the one read here. */
+const anyTypeScriptVersion = '*';
+
+/**
+ * Lists the packages installed at the top of a `node_modules`, a scope's packages by their scoped
+ * name (`@modelcontextprotocol/sdk`), in sorted order.
+ *
+ * @param baselineModules - the baseline toolchain's `node_modules`.
+ * @returns each package's name.
+ */
+function listInstalledPackages(baselineModules: string): string[] {
+  if (!existsSync(baselineModules)) {
+    return [];
+  }
+  return (
+    readdirSync(baselineModules, { withFileTypes: true })
+      // pnpm's isolated layout links each top-level package, so a link counts as a directory.
+      .filter(
+        (entry) => (entry.isDirectory() || entry.isSymbolicLink()) && !entry.name.startsWith('.'),
+      )
+      .flatMap(({ name }) =>
+        name.startsWith('@')
+          ? readdirSync(join(baselineModules, name)).map((scoped) => `${name}/${scoped}`)
+          : [name],
+      )
+      .sort()
+  );
+}
+
+/**
+ * Maps each installed package's `typesVersions` subpath patterns for every TypeScript version
+ * (`"*": { "*": ["./dist/esm/*"] }`) to the toolchain, so a subpath import resolves as a
+ * `node_modules` lookup resolves it in the baseline's own repository.
+ *
+ * @param baselineModules - the baseline toolchain's `node_modules`.
+ * @returns each `<package>/<pattern>` and its absolute targets.
+ * @remarks
+ * The catch-all `*` mapping substitutes a plain file path, and TypeScript never reads the package's
+ * `typesVersions` for a path-mapped module, so `@modelcontextprotocol/sdk/types.js` did not resolve
+ * under AN 0.85.0's own `moduleResolution: node` (its pinned `tsconfig.json`), which a
+ * `node_modules` lookup resolves to `dist/esm/types.d.ts` (parity round 5, task ants5). Only the
+ * `*` range is read: no package the baselines install declares another.
+ */
+function mapTypesVersions(baselineModules: string): Record<string, string[]> {
+  return Object.fromEntries(
+    listInstalledPackages(baselineModules).flatMap((name) => {
+      const manifestPath = join(baselineModules, name, 'package.json');
+      if (!existsSync(manifestPath)) {
+        return [];
+      }
+      const patterns = readAnyVersionPatterns(readFileSync(manifestPath, 'utf8'));
+      return Object.entries(patterns).map(([pattern, targets]): [string, string[]] => [
+        `${name}/${pattern}`,
+        targets.map((target) => join(baselineModules, name, target)),
+      ]);
+    }),
+  );
+}
+
+/**
+ * Reads the `typesVersions` patterns an installed package's `package.json` declares for every
+ * TypeScript version.
+ *
+ * @param text - its text.
+ * @returns each pattern and its targets; none when the field is absent or not the documented shape
+ *   (an object of string arrays), which TypeScript would not apply either.
+ */
+function readAnyVersionPatterns(text: string): Record<string, string[]> {
+  const parsed: unknown = JSON.parse(text);
+  const patterns = isTypesVersionsManifest(parsed)
+    ? parsed.typesVersions?.[anyTypeScriptVersion]
+    : undefined;
+  return typeof patterns === 'object' &&
+    patterns !== null &&
+    Object.values(patterns).every(
+      (targets) => Array.isArray(targets) && targets.every((target) => typeof target === 'string'),
+    )
+    ? patterns
+    : {};
+}
+
+/**
+ * Says whether a parsed `package.json` is an object, whose `typesVersions` the check reads.
+ *
+ * @param value - the parsed file.
+ * @returns `true` for an object.
+ */
+function isTypesVersionsManifest(value: unknown): value is ITypesVersionsManifest {
+  return typeof value === 'object' && value !== null;
+}
+
 /**
  * Lets the check resolve every package the baseline's tests import from the baseline's installed
  * test toolchain (633's carried ruling: a baseline-only devDependency is environment, never a
@@ -169,6 +261,8 @@ export function mapBaselinePackages(
     }
     const checkTsconfig = readTsconfig(file.bytes.toString('utf8'));
     const paths = {
+      ...mapTypesVersions(baselineModules),
+      // The SDK's own mappings win over a toolchain package's.
       ...readPathMappings(checkTsconfig, sdkPath),
       '*': [join(baselineModules, '*'), join(baselineModules, '@types', '*')],
     };

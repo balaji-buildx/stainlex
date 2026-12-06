@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel } from '@stainlex/sdk-model';
@@ -8,6 +11,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
 
+/** Declared models whose schema is another declared model; `PrimaryCard`, nullable, is a response. */
+const modelAliasesFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/model-aliases/', import.meta.url),
+);
 /** The conformance fixture whose schemes the pagination specs write. */
 const paginationFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
@@ -262,6 +269,26 @@ describe('PythonWriter', () => {
         UnwritableSdkModelException,
       );
     });
+  });
+
+  it('parity round 5 fix round 1: a nullable component used as a method response still builds', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-python-aliases-'));
+    try {
+      copyFileSync(
+        join(modelAliasesFixtureDirectory, 'openapi.yml'),
+        join(directory, 'openapi.yml'),
+      );
+      const config = readFileSync(join(modelAliasesFixtureDirectory, 'stainless.yml'), 'utf8');
+      writeFileSync(
+        join(directory, 'stainless.yml'),
+        config.replace('targets:\n', 'targets:\n  python: { package_name: aliases }\n'),
+      );
+      const aliasModel = await buildFixtureModel(directory, ['python']);
+
+      expect(pythonWriter.inspect(aliasModel).shapes).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('refuses to write a model with a shape inspect lists, as an internal guard', async () => {

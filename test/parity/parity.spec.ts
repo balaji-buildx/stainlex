@@ -53,9 +53,14 @@ const referenceDirectory = fileURLToPath(new URL('./anthropic-0.85.0/', import.m
  * `Anthropic#apiKeyAuth`, a config input (the derived config has one security scheme, so the client sends its
  * header inline, H-M7 9); it loses `ClientOptions#environment` (one environment writes no option, H-M7 10) and
  * the seven `BaseAnthropic#…` member rows the split carried.
+ *
+ * Re-pinned 2026-12-06 (M7 parity round 5; 1614 to 1611 rows, 3 removed, none added or reclassed): a nullable
+ * component is declared without `null` and each `$ref` use of it takes it (typescript output observed 2, AN-M7 9),
+ * so the three `nullable-model-alias` rows (`BetaIterationsUsage`, `BetaUsage#iterations`,
+ * `BetaMessageDeltaUsage#iterations`) go, and the rule with them.
  */
 const m3SurfaceDifferencesSha256 =
-  'af2d0e0d5f9afec92ab8dfe5a36ca2b797149f38f61cd392ac7275794a66fab4';
+  '60324807e70c1464a293ba4ec39bb7a92fa2b6537f74488cdd835c8cdc248eef';
 
 /** The targets the full derivation configures, all enabled and all written. */
 const derivedTargets = ['typescript', 'python', 'go'];

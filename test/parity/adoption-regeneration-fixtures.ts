@@ -62,8 +62,9 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictedRegenerations: [9],
     conflictVerdict: ConflictMeasurementVerdict.thin,
     implicitVersionFile: 'package.json',
-    // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 82 }],
+    // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1); 82 → 81
+    // (parity round 5, `Resources#gpu`).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 81 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2",
   },

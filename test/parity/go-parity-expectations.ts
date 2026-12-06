@@ -1,7 +1,7 @@
 import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { phase3Owner, wireReownedReason } from './parity-run-support.js';
+import { anthropicGoReownedReason, phase3Owner, wireReownedReason } from './parity-run-support.js';
 
 /** The owner of the Go writer's open rows: the Go target feature and the rounds that fix its rows. */
 const goWriterOwner = 'F23 (M5), parity fix rounds';
@@ -131,6 +131,9 @@ const runtimeSpellingReason =
  * 13 of round 4c less those two). Measured side effects of the carry under `-mod=mod`, which no check
  * compares: Go raises the head's `go` line from 1.22 to 1.24.0, and the 41 carried requirements H
  * marks `// indirect` lose that marker (go-output-observed-v1-20 section 1).
+ *
+ * Parity round 5, fix round 1 (2026-12-06): by user decision D112, anthropic-go is owned by phase 3. Its 91 refusals
+ * stay recorded; writing them would still leave check 1 failing on hand edits inside generated files.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -138,8 +141,8 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 91 }],
     checkStatuses: [],
     differenceCounts: [],
-    owner: goWriterOwner,
-    ownerReason: goWriterReason,
+    owner: phase3Owner,
+    ownerReason: anthropicGoReownedReason,
     checkOwners: [],
   },
   {
