@@ -3,10 +3,13 @@ import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
+import type { GoExampleTestService } from '../services/go-example-test.service.js';
+import type { GoPackageFilesService } from '../services/go-package-files.service.js';
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import type { GoStreamHandlerRenderer } from '../services/go-stream-handler-renderer.service.js';
 import type { GoStreamingMethodService } from '../services/go-streaming-method.service.js';
+import type { GoTestFileService } from '../services/go-test-file.service.js';
 import type { GoUnwritableShapeFinder } from '../services/go-unwritable-shape-finder.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ModulePathService } from '../services/module-path.service.js';
@@ -25,7 +28,7 @@ export interface IGoWriterParts {
   modulePathService: ModulePathService;
   /** Selects the Go surface. */
   surfaceSelectionService: SurfaceSelectionService;
-  /** Writes `go.mod`, the version, the aliases and the client slots. */
+  /** Writes the version, the aliases and the client slots. */
   goClientFileService: GoClientFileService;
   /** Writes each resource's file on v2. */
   goResourceFileService: GoResourceFileService;
@@ -47,6 +50,12 @@ export interface IGoWriterParts {
   goStreamingMethodService: GoStreamingMethodService;
   /** Records the request use of the models v2 holds a body whole as (task 639). */
   modelWireUseService: ModelWireUseService;
+  /** Writes `go.mod`, the scripts and the CI file (task 466). */
+  goPackageFilesService: GoPackageFilesService;
+  /** Writes the endpoint tests and lists what they leave out (task 466). */
+  goTestFileService: GoTestFileService;
+  /** Writes `client_test.go` and `usage_test.go` from the README examples (task 466). */
+  goExampleTestService: GoExampleTestService;
   /** The target's language profile. */
   goLanguageProfile: ILanguageProfile;
 }

@@ -1,42 +1,4 @@
 /**
- * The lines every `scripts/*` shell script opens with: the shebang, `set -e` and a `cd` to the
- * repository root, so a script runs from any directory (`O scripts/bootstrap:1-5@b90fe1f`, the same in
- * `scripts/format`, `scripts/lint`, `scripts/mock` and `scripts/test`, and in A).
- */
-export const scriptOpeningLines: readonly string[] = [
-  '#!/usr/bin/env bash',
-  '',
-  'set -e',
-  '',
-  'cd "$(dirname "$0")/.."',
-  '',
-];
-
-/**
- * The optional Homebrew step of `scripts/bootstrap`: on macOS, from a terminal, with a `Brewfile` whose
- * formulae are missing, it asks before running `brew bundle` (`O scripts/bootstrap:7-20@b90fe1f`).
- * `SKIP_BREW=1` skips it. O's `${SKIP_BREW:-}` form is kept over A's bare `$SKIP_BREW`, which fails under
- * `set -u` (`A scripts/bootstrap:7@40155da`).
- */
-export const brewBootstrapLines: readonly string[] = [
-  `if [ -f "Brewfile" ] && [ "$(uname -s)" = "Darwin" ] && [ "\${SKIP_BREW:-}" != "1" ] && [ -t 0 ]; then`,
-  '  brew bundle check >/dev/null 2>&1 || {',
-  '    echo -n "==> Install Homebrew dependencies? (y/N): "',
-  '    read -r response',
-  '    case "$response" in',
-  '      [yY][eE][sS]|[yY])',
-  '        brew bundle',
-  '        ;;',
-  '      *)',
-  '        ;;',
-  '    esac',
-  '    echo',
-  '  }',
-  'fi',
-  '',
-];
-
-/**
  * The Rye form of `scripts/bootstrap` after the Homebrew step: Rye is told to install through uv, then
  * syncs every feature, which resolves `requirements.lock` and `requirements-dev.lock` on the user's machine
  * (`O scripts/bootstrap:22-27@b90fe1f`, `I scripts/bootstrap:25-27@12b6674`).

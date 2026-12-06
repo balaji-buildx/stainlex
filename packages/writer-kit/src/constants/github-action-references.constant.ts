@@ -26,6 +26,14 @@ export const observedCheckoutActionReference = 'actions/checkout@v6';
 export const observedSetupNodeActionReference = 'actions/setup-node@v3';
 
 /**
+ * `actions/setup-go` at tag `v5`, reading Go from `go.mod`, as the Go breaking-change workflow is
+ * observed (`an-go .github/workflows/detect-breaking-changes.yml:24-26@80df704`, task 531). The Go
+ * SDK's own `ci.yml` uses the same setup (go-output-observed-v1, "CI"); its tag there is UNCONFIRMED,
+ * as no pinned cache holds that file.
+ */
+export const observedSetupGoActionReference = 'actions/setup-go@v5';
+
+/**
  * `actions/checkout`, pinned by the commit tag `v6` resolved to on 2026-11-11 (release workflow
  * observed, §6). The tag is itself UNCONFIRMED as Stainless-origin (§1: it arrived in release
  * squashes; the bot-authored earlier shape is `@v4`).

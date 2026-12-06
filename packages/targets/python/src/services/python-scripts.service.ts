@@ -1,32 +1,32 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { buildCommentBlock, type IOutputFile } from '@stainlex/writer-kit';
+import {
+  brewBootstrapLines,
+  buildShellScript,
+  type IOutputFile,
+  renderMockScriptLines,
+  renderValidatorFlags,
+  stampScriptFileHeader,
+} from '@stainlex/writer-kit';
 
 import { renderCiWorkflowLines } from '../constants/ci-workflow.constant.js';
 import {
-  renderMockScriptLines,
   renderTestPreludeLines,
   pydanticV1UnsupportedMinor,
   renderUvTestRunLines,
-  renderValidatorFlags,
   ryeTestRunLines,
 } from '../constants/mock-test-scripts.constant.js';
 import {
-  brewBootstrapLines,
   renderRyeLintLines,
   renderUvLintLines,
   ryeBootstrapLines,
   ryeFormatLines,
-  scriptOpeningLines,
   uvBootstrapLines,
   uvFormatLines,
 } from '../constants/package-scripts.constant.js';
-import { defaultRequiresPython, pythonCommentMarker } from '../constants/python-target.constant.js';
+import { defaultRequiresPython } from '../constants/python-target.constant.js';
 import { ruffenDocsLines } from '../constants/ruffen-docs-script.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonVersionRangeService } from './python-version-range.service.js';
-
-/** The first line of a script that names its interpreter. */
-const shebangPrefix = '#!';
 
 /**
  * Writes the Python repository's `scripts/` and `.github/workflows/ci.yml` (F22, M5 task 420).
@@ -75,22 +75,22 @@ export class PythonScriptsService {
       model.querySettings.nestedFormat,
     );
     const scripts: IOutputFile[] = [
-      this.buildScript('scripts/bootstrap', [
+      buildShellScript('scripts/bootstrap', [
         ...brewBootstrapLines,
         ...(isUv ? uvBootstrapLines : ryeBootstrapLines),
       ]),
-      this.buildScript('scripts/format', isUv ? uvFormatLines : ryeFormatLines),
-      this.buildScript(
+      buildShellScript('scripts/format', isUv ? uvFormatLines : ryeFormatLines),
+      buildShellScript(
         'scripts/lint',
         isUv ? renderUvLintLines(packageName) : renderRyeLintLines(packageName),
       ),
-      this.buildScript('scripts/mock', renderMockScriptLines(validatorFlags)),
-      this.buildScript('scripts/test', [
+      buildShellScript('scripts/mock', renderMockScriptLines(validatorFlags)),
+      buildShellScript('scripts/test', [
         ...renderTestPreludeLines(validatorFlags),
         ...(isUv ? this.renderUvTestRunLines(model) : ryeTestRunLines),
       ]),
-    ].map((file) => this.stampFileHeader(file, model.client.fileHeader));
-    const docsFormatter = this.stampFileHeader(
+    ].map((file) => stampScriptFileHeader(file, model.client.fileHeader));
+    const docsFormatter = stampScriptFileHeader(
       { path: 'scripts/utils/ruffen-docs.py', content: `${ruffenDocsLines.join('\n')}\n` },
       model.client.fileHeader,
     );
@@ -99,17 +99,6 @@ export class PythonScriptsService {
       ...scripts,
       docsFormatter,
     ];
-  }
-
-  /**
-   * A shell script: the opening every script shares, then its own lines.
-   */
-  private buildScript(path: string, lines: readonly string[]): IOutputFile {
-    return {
-      path,
-      content: `${[...scriptOpeningLines, ...lines].join('\n')}\n`,
-      isExecutable: true,
-    };
   }
 
   /**
@@ -125,28 +114,5 @@ export class PythonScriptsService {
       `>=3.${highestMinor}.0`,
       highestMinor >= pydanticV1UnsupportedMinor,
     );
-  }
-
-  /**
-   * Writes `settings.file_header` at the top of a script as `#` comments.
-   *
-   * @param file - a script.
-   * @param fileHeader - `settings.file_header`, or `null` when the config sets none.
-   * @returns the script unchanged when there is no header. Otherwise the header block: after the
-   *   shebang when the first line is one, so the interpreter still finds it, else first.
-   */
-  private stampFileHeader(file: IOutputFile, fileHeader: string | null): IOutputFile {
-    const block = buildCommentBlock(fileHeader, pythonCommentMarker);
-    if (block === '') {
-      return file;
-    }
-    if (!file.content.startsWith(shebangPrefix)) {
-      return { ...file, content: `${block}\n${file.content}` };
-    }
-    const [shebang = '', ...body] = file.content.split('\n');
-    return {
-      ...file,
-      content: `${shebang}\n\n${block}\n${body.join('\n').replace(/^\n+/, '')}`,
-    };
   }
 }
