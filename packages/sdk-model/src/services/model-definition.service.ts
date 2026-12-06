@@ -121,8 +121,10 @@ export class ModelDefinitionService {
    * @remarks
    * A schema that is a lone `allOf` of another model with a `required` beside it is typed as an
    * object composing that model (`ObjectConstraintService.requireProperties`). At a declared model's
-   * root it stays the alias D56 writes (`type X = Model`, `| null` when nullable), and the names it
-   * requires stay in `objectConstraints.composedRequired` for its test values (D2 N1).
+   * root it stays the alias D56 writes (`type X = Model`), and the names it requires stay in
+   * `objectConstraints.composedRequired` for its test values (D2 N1). A model is declared without
+   * `null` even when its schema is nullable: each `$ref` use of it takes the `null` instead
+   * (`isNullableSchema`, parity round 5).
    */
   private buildFields(
     declaredModel: IDeclaredModel,
@@ -132,11 +134,14 @@ export class ModelDefinitionService {
       return { ...noObjectFields, nonObjectType: null };
     }
     const ownModelPointer = declaredModel.reference.slice('#'.length);
-    const type = this.parts.typeReferenceService.buildTypeReference(
-      declaredModel.schema,
-      { ...context, ownModelPointer },
-      this.parts.specPointerService.parse(ownModelPointer) ?? [],
-    );
+    const type = {
+      ...this.parts.typeReferenceService.buildTypeReference(
+        declaredModel.schema,
+        { ...context, ownModelPointer },
+        this.parts.specPointerService.parse(ownModelPointer) ?? [],
+      ),
+      isNullable: false,
+    };
     const scope = this.parts.nestedTypeNamingService.createNestedScope(
       declaredModel.name,
       declaredModel.location,
@@ -188,7 +193,8 @@ export class ModelDefinitionService {
 
   /**
    * Finds the model an object only composes to require names of it (`composedRequired`): such an
-   * object at a declared model's root stays the alias D56 writes, nullable as the object is.
+   * object at a declared model's root stays the alias D56 writes, never nullable: a use of the model
+   * takes the `null` of a nullable schema (`buildFields`).
    *
    * @returns the model reference, or `null` for any other object.
    */
@@ -197,7 +203,7 @@ export class ModelDefinitionService {
     const required = type.objectConstraints?.composedRequired ?? [];
     return onlyModel === undefined || !this.isOnlyComposition(type) || required.length === 0
       ? null
-      : { ...onlyModel, isNullable: type.isNullable };
+      : { ...onlyModel, isNullable: false };
   }
 
   /** Whether an object is one composed model and nothing else: no field, no other part. */

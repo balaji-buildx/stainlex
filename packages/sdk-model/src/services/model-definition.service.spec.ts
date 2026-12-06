@@ -97,12 +97,15 @@ afterAll(() => {
  * @param modelLines - the `models:` entries of an `accounts` resource, already indented.
  * @param specPath - the spec to resolve against; the acme M0 spec by default.
  * @param otherResourceLines - further resources after `accounts`, already indented.
+ * @param isReferenceNamed - whether a `$ref` to a declared model names it, as the builder's context
+ *   does; by default every `$ref` is expanded.
  * @returns the declared models, their definitions and every diagnostic raised.
  */
 async function resolveModels(
   modelLines: string,
   specPath = acmeSpecPath,
   otherResourceLines = '',
+  isReferenceNamed = false,
 ): Promise<IResolveOutcome> {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(
@@ -139,7 +142,13 @@ async function resolveModels(
   const declaredModels = modelDeclarationService.resolveDeclaredModels(declarationContext);
   const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, {
     ...declarationContext,
-    modelNamesByReference: new Map<string, string>(),
+    modelNamesByReference: new Map<string, string>(
+      isReferenceNamed
+        ? declaredModels.flatMap(({ name, reference }) =>
+            reference === null ? [] : [[reference, name] as const],
+          )
+        : [],
+    ),
     modelNamesByDuplicatePointer: new Map<string, string>(),
     isVariantTitleFirst: false,
     namingOverrideCarriers: new Map(),
@@ -581,5 +590,70 @@ describe('ModelDefinitionService', () => {
     const { definitions } = await resolveModels('      {}\n', specPath);
 
     expect(definitions.map(({ name }) => name)).toEqual(['Second', 'First']);
+  });
+});
+
+describe('ModelDefinitionService: nullable components (M7 parity round 5)', () => {
+  it('task ants5: a nullable component is declared without null, and each $ref use of it takes null', async () => {
+    const specPath = join(temporaryDirectory, 'nullable-components.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    IterationsUsage:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    GpuStatus:',
+        '      type: object',
+        '      nullable: true',
+        '      properties: { mode: { type: string } }',
+        '    Usage:',
+        '      type: object',
+        '      required: [iterations]',
+        '      properties:',
+        "        iterations: { $ref: '#/components/schemas/IterationsUsage' }",
+        "        gpu: { $ref: '#/components/schemas/GpuStatus' }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      iterations_usage: IterationsUsage\n      gpu_status: GpuStatus\n      usage: Usage\n',
+      specPath,
+      '',
+      true,
+    );
+
+    const byName = new Map(definitions.map((definition) => [definition.name, definition]));
+    expect(byName.get('IterationsUsage')?.nonObjectType).toMatchObject({
+      kind: TypeReferenceKind.array,
+      isNullable: false,
+    });
+    expect(byName.get('Usage')?.properties.map(({ wireName, type }) => [wireName, type])).toEqual([
+      [
+        'iterations',
+        {
+          kind: TypeReferenceKind.model,
+          name: 'IterationsUsage',
+          isNullable: true,
+          isEmptyObject: false,
+        },
+      ],
+      [
+        'gpu',
+        {
+          kind: TypeReferenceKind.model,
+          name: 'GPUStatus',
+          isNullable: true,
+          isEmptyObject: false,
+        },
+      ],
+    ]);
   });
 });

@@ -62,13 +62,28 @@ const compileFailedStatuses: readonly ParityCheckStatus[] = [
  * `Anthropic#apiKeyAuth` (its derived config has one security scheme, a config input), less 3 (its
  * `ClientOptions#environment` and two `BaseAnthropic` member rows the split carried). The rest of hypeman's check 2
  * is listed in the task-639 TS round 4b report and rows H-M7 12 to 17.
+ *
+ * Parity round 5 (task ants5, 2026-12-06): anthropic's check 1 drops from 41 to 39. The harness's catch-all `*` path
+ * mapping never applied a package's `typesVersions`, which AN's own `moduleResolution: node` applies on a
+ * `node_modules` lookup, so `@modelcontextprotocol/sdk/types.js` now resolves through it; the generated tsconfig
+ * already names AN's `module: commonjs` and `moduleResolution: node` (AN-M7 11). `src/tools` is laid as custom code
+ * (AN-M7 10). Neither unmasked a row. The 39 left cannot reach 0 by a stainlex fix: 12 are AN's hand-written members
+ * inside generated files (`stream`, `parse`, `toolRunner`, `ToolError`, `BetaToolRunner`, `APIError#type`; AN-M7 12,
+ * M3 rules `hand-written-methods` and `error-type-field`) and 16 the implicit-`any` rows that cascade from them; 8 are
+ * names only the real config gives (`BetaRawMessageStreamEvent`, `BetaMessageParam`, `BetaToolUnion`,
+ * `BetaToolResultBlockParam`, `completions`; `api-md-name-without-component`, OD-51.1); and 3 are `nock`, which D106
+ * did not ratify, and its two implicit-`any` rows. So check 3 still does not run.
+ * Check 2 drops by 3 (1963 to 1960) and hypeman's by 1 (80 to 79): a component that is itself nullable is declared
+ * without `null` and each `$ref` use of it takes it (AN, hypeman-ts, anthropic-sdk-python and hypeman-go agree,
+ * AN-M7 9), in the shared model. Every other check 2 row is absorbed by the M3 list's configInput, phase2 and
+ * versionDifference classes; none is an unclassed fix row.
  */
 export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [41, 1963, 0],
+    differenceCounts: [39, 1960, 0],
     owner: null,
     ownerReason: null,
   },
@@ -87,7 +102,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 80, 1],
+    differenceCounts: [0, 79, 1],
     owner: null,
     ownerReason: null,
   },

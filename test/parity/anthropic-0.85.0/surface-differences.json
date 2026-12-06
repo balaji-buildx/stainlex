@@ -1629,15 +1629,6 @@
     "differenceClass": "configInput"
   },
   {
-    "symbol": "Anthropic.Beta.BetaMessageDeltaUsage#iterations",
-    "aspect": "memberNullable",
-    "reference": "null",
-    "generated": "neither",
-    "module": "resources/beta/messages/messages",
-    "ruleId": "nullable-model-alias",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.Beta.BetaMessageParam",
     "aspect": "export",
     "reference": "interface",
@@ -2176,15 +2167,6 @@
     "module": "resources/beta/messages/messages",
     "ruleId": "api-md-name-without-component",
     "differenceClass": "configInput"
-  },
-  {
-    "symbol": "Anthropic.Beta.BetaUsage#iterations",
-    "aspect": "memberNullable",
-    "reference": "null",
-    "generated": "neither",
-    "module": "resources/beta/messages/messages",
-    "ruleId": "nullable-model-alias",
-    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.BetaWebFetchBlock",
@@ -6343,15 +6325,6 @@
     "module": "resources/beta/messages/messages",
     "ruleId": "api-md-name-without-component",
     "differenceClass": "configInput"
-  },
-  {
-    "symbol": "Anthropic.Beta.Messages.BetaIterationsUsage",
-    "aspect": "type",
-    "reference": "Array<BetaCompactionIterationUsage | BetaMessageIterationUsage>",
-    "generated": "Array<BetaCompactionIterationUsage | BetaMessageIterationUsage> | null",
-    "module": "resources/beta/messages/messages",
-    "ruleId": "nullable-model-alias",
-    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.Messages.BetaMCPToolResultBlock",

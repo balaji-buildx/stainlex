@@ -32,7 +32,9 @@ const writerPromotionOwner = 'Task 472: promote the Go writer to shipped';
  * The layout is constructed (ON-13 item 3: the branches are not fetched; no network beyond localhost).
  * `pinnedTreeRefusals` is what a real `adopt` of the pinned tree raises on 5571e391 (observed
  * 2026-12-05, 142 before the TypeScript check-2 work merged): 126 public-surface items the TypeScript
- * writer does not match yet.
+ * writer does not match yet. Re-observed in parity round 5 (2026-12-06): 81. The 126 predates task 639's
+ * TypeScript round 4b merge (hypeman check 2 124 to 80), which this count was not re-recorded for; round 5
+ * then writes the `| null` of `Resources#gpu`, a use of the nullable component `GPUResourceStatus`.
  */
 export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
   {
@@ -46,7 +48,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     overlayLanguage: 'typescript',
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     implicitVersionFile: 'package.json',
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 126 }],
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 81 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2",
   },
