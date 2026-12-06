@@ -14,7 +14,7 @@ const goWriterReason =
  * Why `goWriterOwner` owns hypeman's check-2 rows: none is a writer shape yet, each is an SDK model
  * reading the pins contradict, recorded in go-output-observed-v1-20 section 3 (task 639 round 4c).
  */
-const hypemanReason = `${goWriterReason} Hypeman's 13 check-2 rows come from the SDK model: the class-clash rename (Resources2, SnapshotSchedule2 and the three signatures naming them), which H and hypeman-ts both contradict and which needs a ruling, as it is shared with TypeScript; and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-20, section 3).`;
+const hypemanReason = `${goWriterReason} Hypeman's check-2 rows come from the SDK model, not the Go writer: a model named like a sub-resource class of its own resource is still renamed (SnapshotSchedule2 and the signatures naming it), which H keeps and TypeScript cannot yet write (task 639 TS round 4b); and the declared models no method reaches (BuildPolicy, PortMapping and their enums), which H leaves out (go-output-observed-v1-20, section 3).`;
 
 /**
  * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
@@ -124,6 +124,13 @@ const runtimeSpellingReason =
  * first time and finds one row, the empty baseline recording that D108 gives to phase 3 (0 to 1).
  * `packages/param.EscapeSJSONKey` is spelled on one line as A, H and P spell it (encoder.go:20 at
  * their pins), so check 2 loses it (14 to 13).
+ *
+ * Fix round 4c, fix round 1 (task 639, 2026-12-06), re-measured after merging p2-integration
+ * `3f9eb705`, which brings TS 4b's rule that a model named like its own top-level resource's class
+ * keeps its name: hypeman-go's `Resources2` and `ResourceService#Get` rows go, so check 2 is 11 (the
+ * 13 of round 4c less those two). Measured side effects of the carry under `-mod=mod`, which no check
+ * compares: Go raises the head's `go` line from 1.22 to 1.24.0, and the 41 carried requirements H
+ * marks `// indirect` lose that marker (go-output-observed-v1-20 section 1).
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
@@ -141,7 +148,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     // Builds since task 639 (2026-12-05). Check 1 passes and check 3 runs since round 4c
     // (2026-12-06); check 3's one row is the empty baseline recording, phase 3's under D108.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 13, 1],
+    differenceCounts: [0, 11, 1],
     owner: goWriterOwner,
     ownerReason: hypemanReason,
     checkOwners: [
