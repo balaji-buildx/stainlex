@@ -171,11 +171,15 @@ export class GoWriter implements ITargetWriter {
   }
 
   /**
-   * Turns the SDK model into the one the writer and the shape finder read: the model as Go writes
-   * it (the profile's `applyNamingOverrides`: Go's model names, without the declared models Go does
-   * not write, D113), then read as the surface writes it.
+   * Turns the SDK model into the one the SDK is written from, which the writer, the shape finder and
+   * the conformance driver read: the model as Go writes it (the profile's `applyNamingOverrides`:
+   * Go's model names, without the declared models Go does not write, D113), then read as the surface
+   * writes it (`toV2Model`).
+   *
+   * @param model - the SDK model.
+   * @returns the written model.
    */
-  private toWrittenModel(model: ISdkModel): ISdkModel {
+  toWrittenModel(model: ISdkModel): ISdkModel {
     return this.toV2Model(this.parts.goLanguageProfile.applyNamingOverrides(model));
   }
 

@@ -157,14 +157,23 @@ type itemStream[T any] interface {
 	Close() error
 }
 
-// streamResult reports a stream's items by the JSON the API sent for each, read with Next and
-// Current until the stream ends or breakAfter items are read, when it is not zero; the stream is
-// then closed, which releases a connection left unread.
-func streamResult[T interface{ RawJSON() string }](stream itemStream[T], breakAfter int) callOutcome {
+// streamResult reports a stream's items by the JSON the API sent for each, or as Go encodes an item
+// that keeps none (a plain string event), read with Next and Current until the stream ends or
+// breakAfter items are read, when it is not zero; the stream is then closed, which releases a
+// connection left unread.
+func streamResult[T any](stream itemStream[T], breakAfter int) callOutcome {
 	defer stream.Close()
 	items := []string{}
 	for (breakAfter == 0 || len(items) < breakAfter) && stream.Next() {
-		items = append(items, stream.Current().RawJSON())
+		if model, isModel := any(stream.Current()).(interface{ RawJSON() string }); isModel {
+			items = append(items, model.RawJSON())
+			continue
+		}
+		text, err := json.Marshal(stream.Current())
+		if err != nil {
+			return callOutcome{fault: err.Error()}
+		}
+		items = append(items, string(text))
 	}
 	if err := stream.Err(); err != nil {
 		return errorOutcome(err)

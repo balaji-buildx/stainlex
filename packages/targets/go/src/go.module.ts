@@ -92,7 +92,7 @@ export function createGoModule(
   return {
     goWriter,
     goConformanceDriver: createConformanceDriver(
-      { ...shared, surfaceSelectionService },
+      { ...shared, surfaceSelectionService, goWriter },
       modulePathService,
       goToolchain,
     ),
@@ -342,7 +342,8 @@ function createResourceFileServices(
 /**
  * Builds the conformance driver, with the writer of its `calls.go` and its call cases (M5 task 461).
  *
- * @param parts - the writer's naming, result-type and surface services, and its source service.
+ * @param parts - the writer's naming, result-type and surface services, its source service, and
+ *   the writer, whose written model `calls.go` is written from.
  * @param modulePathService - names the SDK's module.
  * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on.
  * @returns the driver.

@@ -42,15 +42,16 @@ export class GoDriverFileService {
   /**
    * Writes `calls.go`.
    *
-   * @param model - the SDK model of the fixture's SDK, read with the model names Go keeps
-   *   (`GoNamingService.restoreClassClashNames`), as the writer reads it.
+   * @param model - the SDK model of the fixture's SDK, read as the model the SDK is written from
+   *   (`GoWriter.toWrittenModel`), so each call names the method and the shape the SDK writes.
    * @param modulePath - the SDK's module path, which the driver imports as `sdk`.
    * @returns the file's content.
    */
   buildCallsFile(model: ISdkModel, modulePath: string): string {
+    const writtenModel = this.parts.goWriter.toWrittenModel(model);
     const context: IGoTypeContext = {
-      model: this.parts.goNamingService.restoreClassClashNames(model),
-      namingContext: this.parts.surfaceSelectionService.resolveNamingContext(model),
+      model: writtenModel,
+      namingContext: this.parts.surfaceSelectionService.resolveNamingContext(writtenModel),
     };
     const callCases = this.goDriverCallService.buildCallCases(context);
     const environmentCase = this.buildEnvironmentCase(context);
