@@ -242,6 +242,20 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
     },
   );
 
+  it('raises one Unsupported/ReadmeBlockOmitted Note naming the README sections left without a code example', async () => {
+    const { warnings } = goWriter.inspect(await buildGadgetsModel(gadgetsSpec, ''));
+
+    expect(warnings.filter(({ code }) => code === 'Unsupported/ReadmeBlockOmitted')).toEqual([
+      {
+        code: 'Unsupported/ReadmeBlockOmitted',
+        severity: DiagnosticSeverity.note,
+        specPointer: null,
+        description:
+          'README sections Usage, RequestOptions, Pagination, Errors, Timeouts, Retries, Accessing raw response data: the code example is left out, because no pinned README states which method it calls',
+      },
+    ]);
+  });
+
   it.each([
     ['v1', '', ['model Gadget: property interval']],
     ['v2', ', enable_v2: true', ['model Gadget: property interval']],

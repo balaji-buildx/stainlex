@@ -232,7 +232,10 @@ describe('ClientCoreTestFileService', () => {
 
     expect(content).toContain('variableName: "ACME_BASE_URL", isRequired: false');
     expect(content).toContain('baseURL: "https://api.acme.example"');
-    expect(content).toContain('options: { environment: "production" }');
+    // One environment has no `environment` option to select it (H-M7 10).
+    expect(content).toContain(
+      '{ options: {}, baseURL: "https://api.acme.example", isDefault: true }',
+    );
     expect(content).toContain('variableName: "ACME_API_KEY"');
     expect(content).toContain('isRequired: true');
     expect(content).toContain('readOption: (client) => client.apiKey');

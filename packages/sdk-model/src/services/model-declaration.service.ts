@@ -4,6 +4,7 @@ import type { IOpenApiSchema } from '@stainlex/openapi';
 
 import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { reservedNamePrefix } from '../constants/reserved-resource-names.constant.js';
+import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDeclarationParts } from '../interfaces/i-model-declaration-parts.js';
@@ -289,7 +290,8 @@ export class ModelDeclarationService {
    * TypeScript parent namespace and index export both, so the build would fail at `tsc` (M5c task
    * 494). The model takes the next free `<name><n>` from 2 and raises `Name/Collision` (Warning),
    * as a nested type does; the class keeps its name, which the config's resource key gives.
-   * Renaming the model, not the class, is stainlex-own: UNCONFIRMED (D38).
+   * Renaming the model, not the class, is stainlex-own: UNCONFIRMED (D38). A model named like its own
+   * resource's class keeps its name, as the pins do (`isNameKeptBesideClass`, H-M7 7).
    *
    * @param models - the declared models, in source order.
    * @param context - the declaration context.
@@ -312,7 +314,10 @@ export class ModelDeclarationService {
       const findClassFamily = (name: string): string | undefined =>
         families.find((family) => classNames.get(family)?.has(name) === true);
       const clashFamily = findClassFamily(model.name);
-      if (clashFamily === undefined) {
+      if (
+        clashFamily === undefined ||
+        this.isNameKeptBesideClass(model, families, classNames, context.casing)
+      ) {
         return model;
       }
       let name = model.name;
@@ -335,6 +340,44 @@ export class ModelDeclarationService {
       });
       return { ...model, name };
     });
+  }
+
+  /**
+   * Says whether a model named like a resource class keeps its name: when its resource is a top-level
+   * one and the only class it shares a name with is that resource's own. Hypeman's `Resources` (beside
+   * the top-level resource `resources`) keeps its
+   * name in hypeman-ts `22f83f9d` and hypeman-go 0.21.0 alike (H-M7 7); TypeScript merges the class and
+   * the interface in the one file. A model named like a sub-resource class of its own resource keeps
+   * its name in both pins too (`SnapshotSchedule`), but TypeScript would have to reach it through the
+   * parent's module namespace from the sub-resource's file, which its type writers cannot yet name, so
+   * it is still renamed (task 639 TS round 4b, recorded). A nested model named like its own
+   * sub-resource's class is renamed too: no pin shows that merge, and the parent's namespace would
+   * export the name twice (review finding 1). Any other clash is renamed as before.
+   *
+   * @param model - the declared model.
+   * @param families - its families, parent's first.
+   * @param classNames - every resource's class name, by family.
+   * @param casing - the SDK's casing, which cases the model's resource name as a class name.
+   * @returns `true` when the model keeps its name.
+   */
+  private isNameKeptBesideClass(
+    model: IDeclaredModel,
+    families: readonly string[],
+    classNames: ReadonlyMap<string, ReadonlySet<string>>,
+    casing: ICasingModel,
+  ): boolean {
+    if (model.resourcePath.length !== 1) {
+      return false;
+    }
+    const ownFamily = model.resourcePath.join('.');
+    const ownResourceName = model.resourcePath.at(-1);
+    const ownClassName =
+      ownResourceName === undefined
+        ? null
+        : this.parts.modelNamingService.toPascalCase(ownResourceName, casing);
+    return families
+      .filter((family) => classNames.get(family)?.has(model.name) === true)
+      .every((family) => family !== ownFamily && ownClassName === model.name);
   }
 
   /**

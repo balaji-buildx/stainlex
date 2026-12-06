@@ -177,3 +177,20 @@ snake_case name's are: `{snapshotId}` is `snapshotID` (hypeman-ts `22f83f9d` `sr
 `src/resources/instances/volumes.ts:22`). The split is the TypeScript writer's (`TypeScriptNamingService.toParameterName`),
 as the Go writer's is; the shared namer is unchanged. The runtime's client hooks name their parameters as AN 0.85.0
 does (observed H-M7 1).
+
+**2026-12-05 (M7 task 639, parity round 4b, controller rulings).** Evidence in [observed, H-M7 7 to 17](../03-stainless-reference/typescript-output-observed-2.md).
+- **TypeScript-only, pinned (H, I, G):** one environment writes no `environment` option and no `environments` map,
+  and `#baseURLOverridden` compares with its URL; one security scheme returns its header from `authHeaders` with no
+  per-scheme helper; an SDK with no pagination writes no `getAPIList`/`requestAPIList`, ships no
+  `core/pagination.ts` or `src/pagination.ts`, and leaves the page type out of `WithRequestID` (this narrows N1,
+  which read AN, an SDK that pages). `buildRequest` copies its options as the pins do, and hands the caller's own to
+  `buildHeaders`, so the idempotency key still survives retries.
+- **Shared model (F7):** a model named like its own resource's class keeps its name (H and hypeman-go both keep
+  `Resources`); TypeScript merges the class and the interface, re-exports the name once and assigns no class to
+  the client for it. The sub-resource clash (`SnapshotSchedule`) is still renamed: TypeScript would have to reach the
+  model through the parent's module namespace, which its type writers cannot name per file yet.
+- **Pin conflicts (ruling 3):** none follows the config `edition` (H-M7 15), so stainlex follows the newest pin that
+  carries the file. Without `enable_treeshaking` no `Base<Client>` is written: the client base template is the client
+  class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN; UNCONFIRMED, as OA's lines were not checked line by line), and so do the
+  `…Param` pairs (CF). AN's split is a measured version difference in the re-pinned M3 list; hypeman's older forms
+  are recorded with its verdict.

@@ -287,7 +287,9 @@ export class ApiMdFileService {
   private renderGroup(group: IApiMdGroup): string {
     return [
       `${'#'.repeat(group.depth)} ${group.heading}`,
-      ...(group.typeLines.length === 0 ? [] : [this.renderList('Types:', group.typeLines)]),
+      ...(group.typeLines.length === 0
+        ? []
+        : [this.renderList(this.languageProfile.apiMdTypesLabel, group.typeLines)]),
       ...(group.methodLines.length === 0 ? [] : [this.renderList('Methods:', group.methodLines)]),
     ].join('\n\n');
   }
@@ -295,11 +297,11 @@ export class ApiMdFileService {
   /**
    * Renders a labelled list.
    *
-   * @param label - `Types:` or `Methods:`.
+   * @param label - `Types:` or `Methods:`, or `null` for lines that carry their own labels.
    * @param lines - the entries.
-   * @returns the label, a blank line, then the entries.
+   * @returns the label, a blank line, then the entries; the lines alone when there is no label.
    */
-  private renderList(label: string, lines: readonly string[]): string {
-    return [label, '', ...lines].join('\n');
+  private renderList(label: string | null, lines: readonly string[]): string {
+    return (label === null ? lines : [label, '', ...lines]).join('\n');
   }
 }

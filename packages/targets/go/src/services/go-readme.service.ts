@@ -1,0 +1,151 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { ReadmeSectionKind } from '@stainlex/writer-kit';
+
+import { goDocumentationHost } from '../constants/go-api-md-link.constant.js';
+import { goSharedReadmeText } from '../constants/go-shared-readme-text.constant.js';
+import { goV1ReadmeText } from '../constants/go-v1-readme-text.constant.js';
+import { goV2ReadmeText } from '../constants/go-v2-readme-text.constant.js';
+import { derivedModuleHost } from '../constants/go-target.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
+import type { ModulePathService } from './module-path.service.js';
+import type { SurfaceSelectionService } from './surface-selection.service.js';
+
+/** The README text of each surface, whose sections differ (`goV1ReadmeText`, `goV2ReadmeText`). */
+const surfaceReadmeText: Readonly<
+  Record<GoSurface, Readonly<Partial<Record<ReadmeSectionKind, readonly string[]>>>>
+> = {
+  [GoSurface.v1]: goV1ReadmeText,
+  [GoSurface.v2]: goV2ReadmeText,
+};
+
+/** The sentence that points to the full API, as K, O and H write it under Usage. */
+const apiMdSentence = 'The full API of this library can be found in [api.md](api.md).';
+
+/**
+ * Writes the Go README's sections (F34, F23), from the template the observed Go SDKs share: H
+ * (hypeman-go `8dd4897`) on v2, K (knock-go `4b86a0d`) and O (OneBusAway `f279718`) on v1.
+ *
+ * @remarks
+ * The plan is `GoLanguageProfile.readmeSectionPlan`; a section the surface has no feature for, the
+ * request and response unions of v1, is `null`. Every text is the pinned one with the SDK's names
+ * substituted, but for what no pin lets the writer derive (UNCONFIRMED), which is left out:
+ * - the code block of a section that calls one of the SDK's own methods, and the Usage program, whose
+ *   method and params the template picks by a rule no pin states;
+ * - the `go get -u '<module>@v<version>'` pin, because the SDK model carries no version;
+ * - the Contributing section, which links a `CONTRIBUTING.md` this target does not write yet;
+ * - H's Development section, which K and O lack and which names Stainless's preview branches.
+ * The version in `This library requires Go <version>+` is the `go` directive of `go.mod`: H and O
+ * agree with it for the default, K's `1.18` does not, and a configured `go_language_version` is
+ * UNCONFIRMED against a README.
+ */
+export class GoReadmeService {
+  /**
+   * @param modulePathService - resolves the module path, package name and `go` directive.
+   * @param surfaceSelectionService - selects the surface the README is written for.
+   */
+  constructor(
+    private readonly modulePathService: ModulePathService,
+    private readonly surfaceSelectionService: SurfaceSelectionService,
+  ) {}
+
+  /**
+   * Writes one README section.
+   *
+   * @param kind - a kind of the profile's plan.
+   * @param model - the SDK model.
+   * @returns the section, or `null` when the surface has none.
+   */
+  renderSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
+    const identity = this.modulePathService.requireModuleIdentity(model.goTarget);
+    const surface = this.surfaceSelectionService.selectSurface(model.goTarget);
+    const text = this.renderDynamicSection(kind, model, identity);
+    if (text !== undefined) {
+      return text;
+    }
+    const lines = surfaceReadmeText[surface][kind] ?? goSharedReadmeText[kind];
+    return lines === undefined ? null : this.fillPlaceholders(lines.join('\n'), identity);
+  }
+
+  /**
+   * Writes a section whose text holds more than the module's names: the introduction, the
+   * installation, the requirements, the usage and the versioning, whose feedback link names the
+   * repository.
+   *
+   * @param kind - a kind of the plan.
+   * @param model - the SDK model.
+   * @param identity - the module's package, path and `go` directive.
+   * @returns the section, or `undefined` for a kind whose text is fixed.
+   */
+  private renderDynamicSection(
+    kind: ReadmeSectionKind,
+    model: ISdkModel,
+    identity: IGoModuleIdentity,
+  ): string | undefined {
+    const { packageName, modulePath, goVersion } = identity;
+    const dynamicSections: Readonly<Partial<Record<ReadmeSectionKind, () => string>>> = {
+      [ReadmeSectionKind.introduction]: () =>
+        this.buildIntroduction(model.client.className, model.docsUrl, modulePath),
+      [ReadmeSectionKind.installation]: () =>
+        [
+          '## Installation',
+          '<!-- x-release-please-start-version -->',
+          ['```go', 'import (', `\t"${modulePath}" // imported as ${packageName}`, ')', '```'].join(
+            '\n',
+          ),
+          '<!-- x-release-please-end -->',
+        ].join('\n\n'),
+      [ReadmeSectionKind.requirements]: () =>
+        `## Requirements\n\nThis library requires Go ${goVersion}+.`,
+      [ReadmeSectionKind.usage]: () => `## Usage\n\n${apiMdSentence}`,
+      [ReadmeSectionKind.versioning]: () => this.buildVersioning(identity),
+    };
+    return dynamicSections[kind]?.();
+  }
+
+  /**
+   * Writes the title, the pkg.go.dev badge and the description (`K README.md:1-6@4b86a0d`).
+   *
+   * @param className - the client's name.
+   * @param docsUrl - `organization.docs`, or `null`.
+   * @param modulePath - the module path the badge links to.
+   * @returns the section. The REST API is a link to the docs when the config gives them.
+   */
+  private buildIntroduction(className: string, docsUrl: string | null, modulePath: string): string {
+    const restApi =
+      docsUrl === null ? `${className} REST API` : `[${className} REST API](${docsUrl})`;
+    return [
+      `# ${className} Go API Library`,
+      `<a href="${goDocumentationHost}/${modulePath}"><img src="${goDocumentationHost}/badge/${modulePath}.svg" alt="Go Reference"></a>`,
+      `The ${className} Go library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
+    ].join('\n\n');
+  }
+
+  /**
+   * Writes the semantic-versioning section, with the feedback paragraph only for a module hosted
+   * where its issues are at `<module>/issues` (`K README.md:396@4b86a0d`).
+   *
+   * @param identity - the module's identity.
+   * @returns the section.
+   */
+  private buildVersioning(identity: IGoModuleIdentity): string {
+    const lines = goSharedReadmeText[ReadmeSectionKind.versioning] ?? [];
+    const text = this.fillPlaceholders(lines.join('\n'), identity);
+    return identity.modulePath.startsWith(`${derivedModuleHost}/`)
+      ? `${text}\n\nWe are keen for your feedback; please open an [issue](https://www.${identity.modulePath}/issues) with questions, bugs, or suggestions.`
+      : text;
+  }
+
+  /**
+   * Substitutes the module's names for the placeholders of a template text.
+   *
+   * @param text - the text.
+   * @param identity - the module's identity.
+   * @returns the text with `{{package}}` and `{{importPath}}` replaced.
+   */
+  private fillPlaceholders(text: string, identity: IGoModuleIdentity): string {
+    return text
+      .replaceAll('{{package}}', identity.packageName)
+      .replaceAll('{{importPath}}', identity.modulePath);
+  }
+}

@@ -9,4 +9,9 @@ export interface IRuntimePlaceholder {
   prefix: string;
   /** Written after the client class name, for example `Error`. */
   suffix: string;
+  /**
+   * Whether the placeholder names `Base<Client>`, which only an SDK with `enable_treeshaking` splits
+   * off: without it the prefix is dropped and the placeholder names the client class (H-M7 13).
+   */
+  isClientBase: boolean;
 }
