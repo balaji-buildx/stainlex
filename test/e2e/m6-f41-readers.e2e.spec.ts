@@ -124,8 +124,8 @@ interface IReaderTarget {
   /** The milestone whose task ships the target's writer, named in the writer cases' titles. */
   writerOwner: string;
   /**
-   * The target's config entry for the writer cases. A placeholder: a real writer may need more (the
-   * Go `module_path` is UNCONFIRMED), to be settled when the writer ships.
+   * The target's config entry for the writer cases. The Go writer needs a module path (F23), so the Go
+   * entry names one through `go_module_path_override` (settled when Go shipped, task 520-G).
    */
   targetConfig: string;
 }
@@ -341,7 +341,8 @@ const targets: readonly IReaderTarget[] = [
       'Fill the module cache: run `go mod download` in test/reference/.cache/hypeman-go-0.21.0-source once (needs the network), or use the M5b Go seed',
     baselineCheckOwner: 'Go module cache, M5b seed',
     writerOwner: 'M5b',
-    targetConfig: '{ package_name: acme }',
+    targetConfig:
+      '{ package_name: acme, options: { go_module_path_override: example.invalid/acme-go } }',
   },
 ];
 

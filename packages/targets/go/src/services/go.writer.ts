@@ -57,10 +57,11 @@ export class GoWriter implements ITargetWriter {
   readonly target = goTarget;
 
   /**
-   * A walking skeleton: built only by a run that names `go`, such as `stainlex conformance --target
-   * go`; any other run keeps the behaviour of a target with no writer (ON-22).
+   * Shipped (ruling ON-22, task 520-G, 2026-12-06): `build`, `lint`, `watch` and the action write an
+   * enabled `targets.go`, as well as `stainlex conformance --target go`. It was `preview` until the
+   * M5b gate (the Go lane proof, task 472) was met.
    */
-  readonly releaseState = TargetReleaseState.preview;
+  readonly releaseState = TargetReleaseState.shipped;
 
   readonly reservedTypeNames: readonly string[] = [];
 

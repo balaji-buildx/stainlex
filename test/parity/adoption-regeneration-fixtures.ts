@@ -3,25 +3,18 @@ import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regen
 import type { IUnadoptedFixture } from './interfaces/i-unadopted-fixture.js';
 import { phase3Owner, referenceCache } from './parity-run-support.js';
 
-/** Why a Go fixture writes no T1: `adopt` builds only shipped targets, and the Go writer is preview. */
-const previewWriterReason =
-  'stainlex adopt and build --integrate build only shipped targets; the Go writer is still releaseState preview, so step 3 writes no T1 (Adoption/NoRegeneratedTree, exit 1) and build --integrate writes no tree.';
-
 /**
- * Why a Python fixture is not adopted now that the Python writer is shipped (520-P, checked
- * 2026-12-06 for task 642): its pinned tree holds no `.release-please-manifest.json` and no
+ * Why a fixture is not adopted though its writer is shipped (Python 520-P, Go 520-G; checked
+ * 2026-12-06): its pinned tree holds no `.release-please-manifest.json` and no
  * `release-please-config.json`, so there is no release state to adopt or continue from, and a
  * manifest and config written for the test would be invented, not observed.
  */
-const pythonNoReleaseStateReason =
-  'The Python writer is shipped (520-P), but the pinned tree holds no .release-please-manifest.json and no release-please-config.json, so adoption has no release state to carry across and the release PR has no manifest to continue from; writing them for the test would invent them.';
+const noReleaseStateReason =
+  'The writer is shipped (Python 520-P, Go 520-G), but the pinned tree holds no .release-please-manifest.json and no release-please-config.json, so adoption has no release state to carry across and the release PR has no manifest to continue from; writing them for the test would invent them.';
 
-/** Who supplies a Python pin that carries its release files. */
-const pythonReleaseStateOwner =
-  'Fixture re-pin (M7 close): pin a Python SDK commit that holds its release-please files, then add it here';
-
-/** Who promotes the Go writer. */
-const writerPromotionOwner = 'Task 472: promote the Go writer to shipped';
+/** Who supplies a pin that carries its release files. */
+const releaseStateOwner =
+  'Fixture re-pin (M7 close): pin an SDK commit that holds its release-please files, then add it here';
 
 /**
  * The adoption fixtures task 641 adopts and regenerates 10 times: every matrix row marked `adopt`
@@ -45,6 +38,9 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'kernel/hypeman-ts',
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
+    // Its config also has a `go` target (kernel/hypeman-go), which this repository does not hold and
+    // which `build --integrate` builds since the Go writer shipped (520-G).
+    selectedTargets: ['typescript'],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: [
       'README.md',
@@ -65,7 +61,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1).
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 82 }],
     layoutNote:
-      "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2",
+      "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2. G0's build and every regeneration take --target typescript (D110; since 520-G, 2026-12-06)",
   },
   {
     fixtureId: 'lumaai-python-6360134a',
@@ -118,18 +114,20 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
 export const unadoptedFixtures: IUnadoptedFixture[] = [
   {
     fixtureId: 'onebusaway-python-1.31.0',
-    reason: pythonNoReleaseStateReason,
-    owner: pythonReleaseStateOwner,
+    reason: noReleaseStateReason,
+    owner: releaseStateOwner,
   },
   {
     fixtureId: 'onebusaway-go-1.16.0',
-    reason: previewWriterReason,
-    owner: writerPromotionOwner,
+    reason: noReleaseStateReason,
+    owner: releaseStateOwner,
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
-    reason: `Its build still refuses (4 Unsupported/NotYetWritten), and its real regenerations.json revisions are hashes whose specs are not cached (fetching them needs the network). ${previewWriterReason}`,
-    owner: `Go writer fix rounds (task 639), then ${writerPromotionOwner}`,
+    reason:
+      'The Go writer is shipped (520-G), and a probe on 2026-12-06 took the constructed layout through adopt (exit 0), the build mode, the release PR (release: 0.21.1), its merge and the tag v0.21.1. It is not measured here: this suite and the custom-code overlay assume a src/ source root and a leading-slash path string, where a Go module sits at its root and writes path := "health"; the released version is written into G0 only at a `version` key, where Go keeps it as PackageVersion in internal/version.go (an extra-file, not an implicit version file); and its real regenerations.json revisions are hashes whose specs are not cached.',
+    owner:
+      'A follow-up task (owner F46): generalise the source root, the overlay path placeholder and the version-file rule, measure the 10 regenerations, then add it here and run the success criterion 7 Go leg on it',
   },
   {
     fixtureId: 'isaacus-python-12b6674c',

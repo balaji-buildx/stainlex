@@ -224,8 +224,8 @@ export async function publishToPypiFake(
 
 /**
  * Builds hypeman-go at the spec change through the preview route (`createPreviewBuildService`, the
- * route the M7 Go parity proof builds with), because `stainlex adopt` and the action's `build` mode
- * build only shipped writers and the Go writer is still preview (task 472).
+ * route the M7 Go parity proof builds with), because hypeman-go is not an adoption fixture yet, so no
+ * adopted repository runs the action's `build` mode (see the Go leg's note in the spec).
  *
  * @param root - the scratch directory.
  * @returns the built SDK's directory.

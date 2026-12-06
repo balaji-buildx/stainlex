@@ -8,8 +8,8 @@ depends_on: [F4, F37, F41, F42]
 stainless_keys: [codeflow, codeflow.reviewers, "targets.*.publish.release.branch", "targets.*.publish.release.prerelease"]
 open_in_later_phase:
   - criterion: Acceptance 1 to 5 on Python and Go histories
-    owner: Python, a follow-up task after 520-P (the writer is shipped; the success criterion 7 Python case runs one spec-change history); Go, task 472 then 520
-    reason: the e2e runs TypeScript histories; the Go writer is still `releaseState` preview
+    owner: Python, a follow-up task after 520-P; Go, a follow-up task after 520-G (both writers are shipped; the success criterion 7 Python and Go cases each run one spec-change history)
+    reason: the e2e runs TypeScript histories
 ---
 
 # F38 — Versioning, changelog and release PRs

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// `pnpm check:matrix`: the Python conformance gate and the Go walking skeleton across the runtime matrix
-// (M4 task 327; M5 tasks 426 and 465 make its cells green). It is not part of `pnpm check` or the pre-push
+// `pnpm check:matrix`: the Python and Go conformance gates across the runtime matrix (M4 task 327; M5
+// tasks 426 and 465 make its cells green; task 520-G moves the Go cells off the M4 skeleton). It is not part of `pnpm check` or the pre-push
 // hook, which run one version per language (the defaults of the specs: Python 3.14 × Pydantic v2, and the
 // Go on `PATH`, 1.27.3).
 //
@@ -13,8 +13,11 @@
 //   and `STAINLEX_PYDANTIC_MAJOR` (proposed names), which `@stainlex/core` reads.
 // - Go: the `go` directive a new SDK declares (`1.22`, `defaultGoLanguageVersion`), at its patch release
 //   1.22.12 (M5 Go plan, task 465), and the pinned 1.27.3 (`pinnedGoVersion`), each on the v1 and the v2 Go
-//   SDK surface (`enable_v2` picks it; `code_style` only agrees or conflicts). The surface reaches the spec
-//   in `STAINLEX_MATRIX_GO_SURFACE` (a proposed name, for the user to confirm).
+//   SDK surface (`enable_v2` picks it; `code_style` only agrees or conflicts). Each cell runs the M5b Go
+//   conformance gate of its surface, `f23-acceptance-1` (gate 463 on v2, 464 on v1), whose counts and
+//   exception lists are the same at both versions (task 468). The surface reaches the spec in
+//   `STAINLEX_MATRIX_GO_SURFACE` (a proposed name, for the user to confirm), which runs that surface's
+//   gate only.
 //
 // Each cell runs its spec in its own Vitest process, with the cell in `STAINLEX_PYTHON_VERSION` and
 // `STAINLEX_PYDANTIC_MAJOR`, or `STAINLEX_MATRIX_GO` and `STAINLEX_MATRIX_GO_SURFACE`. Before that the cell's interpreter is looked up,
@@ -46,7 +49,7 @@ import {
 } from './check-toolchains.mjs';
 
 const pythonSpec = 'test/e2e/m5-python-conformance.e2e.spec.ts';
-const goSpec = 'test/e2e/m4-go-skeleton.e2e.spec.ts';
+const goSpec = 'test/e2e/m5-go-conformance.e2e.spec.ts';
 
 /**
  * One Python cell.

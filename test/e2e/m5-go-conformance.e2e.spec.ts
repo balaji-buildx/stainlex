@@ -16,7 +16,7 @@ import { repositoryRoot } from './e2e-support.js';
  * M5b gates 463 and 464, end to end (`f23-acceptance-1`, v2 then v1): `stainlex conformance
  * --target go --build-variant <v2|v1>` over every shipped scenario, offline from the seeded module
  * proxy, on the `go` on `PATH` (1.27.3), or the `GOTOOLCHAIN` a `pnpm check:matrix` cell names in
- * `STAINLEX_MATRIX_GO`. These remarks are v2's; v1's are on its `describe`.
+ * `STAINLEX_MATRIX_GO`, on the surface it names in `STAINLEX_MATRIX_GO_SURFACE` (both when unset). These remarks are v2's; v1's are on its `describe`.
  *
  * @remarks
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
@@ -37,6 +37,19 @@ import { repositoryRoot } from './e2e-support.js';
  *   times, and otherwise fails as inconclusive (F12 note of 2026-12-04). The band is not widened
  *   (ruling 6 on task 463).
  */
+
+/**
+ * The one surface a `pnpm check:matrix` cell runs, from `STAINLEX_MATRIX_GO_SURFACE`; unset runs both,
+ * as `pnpm test:e2e` and the 1.22 matrix rerun of `m5-go-checks.e2e.spec.ts` do.
+ */
+const matrixGoSurface = readEnvironmentVariable('STAINLEX_MATRIX_GO_SURFACE');
+if (!['', 'v1', 'v2'].includes(matrixGoSurface)) {
+  throw new Error(
+    `STAINLEX_MATRIX_GO_SURFACE is ${matrixGoSurface}; it takes v1 or v2, or is unset.`,
+  );
+}
+const isV2Skipped = matrixGoSurface === 'v1';
+const isV1Skipped = matrixGoSurface === 'v2';
 
 /** How long the conformance run may take: about thirty Go fixtures each build an SDK and a driver. */
 const conformanceTimeoutMs = 1_800_000;
@@ -246,7 +259,7 @@ async function runGoConformance(
   });
 }
 
-describe('M5b gate 463: Go v2 conformance green', () => {
+describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
   let core: IStainlexCore;
   let report: IConformanceReport;
 
@@ -299,7 +312,7 @@ describe('M5b gate 463: Go v2 conformance green', () => {
  * - **`divergence` (11):** v2's 14 less the three whose scenarios are notWritten on v1. Each scenario
  *   file cites O for v1 too.
  */
-describe('M5b gate 464: Go v1 conformance green', () => {
+describe.skipIf(isV1Skipped)('M5b gate 464: Go v1 conformance green', () => {
   let core: IStainlexCore;
   let report: IConformanceReport;
 
