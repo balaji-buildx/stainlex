@@ -13,7 +13,7 @@ sources:
 retrieved: 2026-12-06
 ---
 
-# Go output observed (v1, part 21): Go keeps a model's name beside a resource class; declared models no method reaches
+# Go output observed (v1, part 21): Go keeps a declared model's name beside a resource class; declared models no method reaches
 
 This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
 [20](go-output-observed-v1-20.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
@@ -22,7 +22,7 @@ paraphrased, and nothing from the repositories was executed. The sources were re
 (`test/reference/.cache`) and the committed real configs (`test/fixtures/config/real`). Task 639's Go part 4d (M7
 parity round 4) acts on section 1. Section 2 is recorded, not acted on.
 
-## 1. Go never takes the class-clash rename
+## 1. Go never takes the class-clash rename of a declared model
 
 **What stainlex did.** The SDK model renames a declared model whose name is also a resource's class name
 (`ModelDeclarationService.renameClassClashes`, M5c task 494; stainlex-own, UNCONFIRMED, D38). TypeScript needs that
@@ -57,6 +57,8 @@ output was searched.
   language profile (`applyNamingOverrides`, so `api.md` agrees) and the conformance driver all read the renamed model.
 - The SDK model's `Name/Collision` warning for the rename is still raised on a Go-only build. It is right for
   TypeScript, and the SDK model is shared.
+- Only declared models are restored. An inferred method type name or a normalizer V2 shared name numbered against a
+  resource class (F7, M5c task 494) keeps its number in Go too. No pin shows either case, so it is unmeasured.
 
 ## 2. Declared models no method reaches: one pin, not confirmed
 

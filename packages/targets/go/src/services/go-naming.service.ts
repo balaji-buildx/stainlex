@@ -100,7 +100,8 @@ export class GoNamingService {
    * - a model declared on a sub-resource and named like its own class: `type ChannelData struct`
    *   beside `RecipientChannelDataService` (K:recipientchanneldata.go:20, 34@4b86a0d).
    * The SDK model's `Name/Collision` warning for the rename is still raised: it is right for
-   * TypeScript, and the SDK model is shared.
+   * TypeScript, and the SDK model is shared. Only declared models are restored: an inferred method
+   * type name or a V2 shared name numbered against a class keeps its number (no pin shows either).
    *
    * @param model - the SDK model.
    * @returns the model as Go names it: the same model when nothing was renamed.
