@@ -54,8 +54,10 @@ export class ModelWireUseService {
    * - Pagination sets only each method's page, so the tree before paging gives the same uses.
    * - `isMethodReached` is either use, plus a model a request names before its `param_model` swap,
    *   so a model whose twin is sent stays reached, and a method's body model, flattened or not (H
-   *   writes `StandbyInstanceRequestParam` for one, H:instance.go:1281@8dd4897). An alias is
-   *   reached when its target is (UNCONFIRMED: no pin shows an unreached alias, D113).
+   *   writes `StandbyInstanceRequestParam` for one, H:instance.go:1281@8dd4897), and the event of a
+   *   `text/event-stream` response no `streaming` block configures (H streams `BuildEvent`,
+   *   H:build.go:83, 165@8dd4897), neither of which changes `wireUse`. An alias is reached when
+   *   its target is (UNCONFIRMED: no pin shows an unreached alias, D113).
    *
    * @param tree - every built method: the client's and each resource's, at any depth.
    * @param models - every model definition, the `$shared` ones included.
@@ -90,6 +92,9 @@ export class ModelWireUseService {
         ...responseNames,
         ...this.listRequestTypes(tree, resources).flatMap((type) => this.listNamedModels(type)),
         ...this.listBodyModelNames(tree, resources),
+        ...this.listUnconfiguredStreamTypes(tree, resources).flatMap((type) =>
+          this.listNamedModels(type),
+        ),
       ],
       definitions,
     );
@@ -129,6 +134,17 @@ export class ModelWireUseService {
   private listBodyModelNames(tree: IResourceTree, resources: readonly IResourceModel[]): string[] {
     return [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)].flatMap(
       ({ bodyModelName }) => (bodyModelName === null ? [] : [bodyModelName]),
+    );
+  }
+
+  /** Lists the event types of the `text/event-stream` responses no `streaming` block configures. */
+  private listUnconfiguredStreamTypes(
+    tree: IResourceTree,
+    resources: readonly IResourceModel[],
+  ): TypeReference[] {
+    return [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)].flatMap(
+      ({ unconfiguredEventStream }) =>
+        unconfiguredEventStream === null ? [] : [unconfiguredEventStream.eventType],
     );
   }
 
