@@ -715,4 +715,89 @@ describe('ModelDefinitionService: nullable components (M7 parity round 5)', () =
       ],
     ]);
   });
+  it('fix round 3: a property or a component named properties does not make its items a property use', async () => {
+    const specPath = join(temporaryDirectory, 'properties-named-properties.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Tags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Labels:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Foo:',
+        '      type: object',
+        '      properties:',
+        "        properties: { type: array, items: { $ref: '#/components/schemas/Tags' } }",
+        '    properties:',
+        '      type: array',
+        "      items: { $ref: '#/components/schemas/Labels' }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      tags: Tags\n      labels: Labels\n      foo: Foo\n',
+      specPath,
+      '',
+      true,
+    );
+
+    const byName = new Map(definitions.map((definition) => [definition.name, definition]));
+    expect(byName.get('Tags')?.nonObjectType).toMatchObject({ isNullable: true });
+    expect(byName.get('Labels')?.nonObjectType).toMatchObject({ isNullable: true });
+    expect(byName.get('Foo')?.properties[0]?.type).toMatchObject({
+      kind: TypeReferenceKind.array,
+      items: { kind: TypeReferenceKind.model, name: 'Tags', isNullable: false },
+    });
+  });
+  it('fix round 3: a nullable model that also covers deduplicate entries keeps its null on the declaration', async () => {
+    const specPath = join(temporaryDirectory, 'deduplicated-nullable-component.yml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: t, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Tags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    LegacyTags:',
+        '      anyOf:',
+        '        - type: array',
+        '          items: { type: string }',
+        '        - type: "null"',
+        '    Foo:',
+        '      type: object',
+        '      properties:',
+        "        tags: { $ref: '#/components/schemas/Tags' }",
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions } = await resolveModels(
+      '      tags: { openapi_uri: Tags, deduplicate: [LegacyTags] }\n      foo: Foo\n',
+      specPath,
+      '',
+      true,
+    );
+
+    expect(definitions.find(({ name }) => name === 'Tags')?.nonObjectType).toMatchObject({
+      isNullable: true,
+    });
+  });
 });

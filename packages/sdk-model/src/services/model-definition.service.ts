@@ -139,9 +139,12 @@ export class ModelDefinitionService {
       { ...context, ownModelPointer },
       this.parts.specPointerService.parse(ownModelPointer) ?? [],
     );
-    const type = context.propertyOnlyNullableReferences.has(declaredModel.reference)
-      ? { ...builtType, isNullable: false }
-      : builtType;
+    // A model that also covers `deduplicate` entries may be used through them anywhere, so it keeps the
+    // form before round 5 (fix round 3).
+    const isPropertyOnly =
+      declaredModel.duplicateReferences.length === 0 &&
+      context.propertyOnlyNullableReferences.has(declaredModel.reference);
+    const type = isPropertyOnly ? { ...builtType, isNullable: false } : builtType;
     const scope = this.parts.nestedTypeNamingService.createNestedScope(
       declaredModel.name,
       declaredModel.location,
