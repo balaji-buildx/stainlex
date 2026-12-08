@@ -14,14 +14,18 @@ custom code intact.
 | 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 46 features. The index doubles as the build tracker |
 | 5 | [`wiki/07-implementation/conventions/code-conventions-v1.md`](wiki/07-implementation/conventions/code-conventions-v1.md) | **Where a file goes, how big it may get, what fails if you get it wrong.** Adopted from Amethyst |
 | 6 | [`wiki/07-implementation/conventions/naming-conventions-v1.md`](wiki/07-implementation/conventions/naming-conventions-v1.md) | Plain words (SDK model, target writer), verbs, exempt abbreviations |
-| 7 | [`wiki/07-implementation/phase-1-plan-v1.md`](wiki/07-implementation/phase-1-plan-v1.md) | The current plan, and §7, the engineering standards |
+| 7 | [`wiki/07-implementation/phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md) | The current plan; §7 of [phase 1's](wiki/07-implementation/phase-1-plan-v1.md) engineering standards still applies |
 | 8 | [`wiki/07-implementation/architecture-v2.md`](wiki/07-implementation/architecture-v2.md) | Packages, ports, the composition root |
 
-**Status: phase 1 is closed (D96, 2026-11-10); M3 is on branch `m3-close`.** Decisions
-D1–D96 are in the [decision log](wiki/06-decisions/decision-log.md), its
-[phase 1 continuation](wiki/06-decisions/decision-log-phase-1.md) and
-[phase 1, M2](wiki/06-decisions/decision-log-phase-1-m2.md). The phase 1 plan's §10 names were
-confirmed in D25.
+**Status: phase 2 is built, sign-off pending (D127 draft, 2026-12-08); integration branch `p2-integration`.**
+Phase 1 closed with D96 (2026-11-10). Decisions D1–D96 are in the [decision log](wiki/06-decisions/decision-log.md),
+its [phase 1 continuation](wiki/06-decisions/decision-log-phase-1.md) and
+[phase 1, M2](wiki/06-decisions/decision-log-phase-1-m2.md). Phase 2's are in the
+[phase 2 decision log](wiki/06-decisions/decision-log-phase-2.md) (D97–D113) and
+[phase 2, close](wiki/06-decisions/decision-log-phase-2-close.md) (D114–D127). Phase 2 builds the Python (F22) and
+Go (F23) targets and the repo workflow (F37–F41, F46, F9); its plan is
+[`phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md), and the items it re-owned are listed per F-page
+for phase 3.
 
 ---
 
