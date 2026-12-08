@@ -1368,6 +1368,14 @@ SDK is exactly one wire difference, for TypeScript (the token `js`, read from th
 difference each. The recordings are scripted, so the test shows the comparison catches it; it does not rebuild a
 writer without the header. Python's and Go's tokens come from the cited baselines (see the spec's header comment).
 
+**Note (2026-12-06, H5): the 1021 config-input rows.** The pass condition is met on the rules a real config can
+trigger. By user decision of 2026-12-06 (closing triage B-9a), the seven Anthropic-only rules are re-owned to phase 3,
+because only Anthropic's private config can trigger them. The last fix row, hypeman-ts's `InstanceLogsResponse`
+(`api-md-name-without-component`), is cleared because TypeScript now streams a `text/event-stream` response with no
+`streaming` block, as hypeman-ts does (H-M7 5 and 18 in
+[TypeScript output observed 2](../03-stainless-reference/typescript-output-observed-2.md)). hypeman-ts moves from
+`[0, 79, 1]` to `[0, 73, 1]`; its check 2 remains open, so criterion 1 is still not met.
+
 **Where each count came from.** `m7-parity.spec.ts` runs the fixture matrix, and the three
 `*-parity-expectations.ts` files pin each verdict, so a count that moves fails the spec until the file is updated.
 

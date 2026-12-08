@@ -362,3 +362,17 @@ field is additive. Why: it keeps ON-29's protection where callers construct the 
 everywhere else. Cost if wrong: a params struct with no wrapper fields at all is judged like a response struct.
 
 Rulings ON-35 onward continue in [overnight decisions, part 2](overnight-decisions-2026-11-11.md).
+
+---
+
+## Still open for the user at the phase 2 close (2026-12-08)
+
+Carried forward at M7 task 660. None of these has been confirmed or overturned, so none has moved into a decision
+log. The [phase 2 sign-off draft (D127)](decision-log-phase-2-close.md) lists them for the user.
+- **This page:** ON-1 to ON-32 and ON-34, and the names awaiting the user above.
+- **[Part 2](overnight-decisions-2026-11-11.md):** ON-35 to ON-58.
+- **[Part 3](overnight-decisions-2026-11-13.md):** ON-59 to ON-67 and ON-70.
+- **Not open:** ON-33 has no section on any page. ON-68 and ON-69 record the user's own approvals of 2026-11-14,
+  not rulings.
+- The [digest](overnight-rulings-digest-v1.md) has one row per ruling from ON-1 to ON-66; ON-67 and ON-70 are only on
+  part 3.

@@ -10,7 +10,7 @@ Stainless and native `stainless.yml` migration, is built. Pages are **versioned*
 
 | Page | What it covers |
 |---|---|
-| [Phase 2 plan v1](phase-2-plan-v1.md) | **Current.** Phase 2, Python, Go and migration: the recon, four milestones (M4 evidence and seams, M5 targets, M6 workflow, M7 migration and close), standards, the acceptance coverage table, the decisions each design settles, and risks. Approved (D101). |
+| [Phase 2 plan v1](phase-2-plan-v1.md) | **Current.** Phase 2, Python, Go and migration: the recon, four milestones (M4 evidence and seams, M5 targets, M6 workflow, M7 migration and close), standards, the acceptance coverage table, the decisions each design settles, and risks. Approved (D101). Built; sign-off pending (2026-12-08, [D127](../06-decisions/decision-log-phase-2-close.md), a draft). |
 | [Phase 2 milestone pages](phase-2/index.md) | The phase 2 milestone designs and task plans. |
 | [Phase 1 plan v1](phase-1-plan-v1.md) | Closed (D96). Milestones M0–M3 (walking skeleton, pipeline to spec, runtime contract plus the TypeScript target, close the phase), engineering standards, verification, risks, names awaiting confirmation, and the spec corrections made alongside it. |
 | [Phase 1 task plans](phase-1/index.md) | The task-level, test-first plans for M0: foundations (tasks 1–5) and generation (tasks 6–11). |
