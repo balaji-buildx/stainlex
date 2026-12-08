@@ -203,7 +203,11 @@ jobs:
   # ---------------------------------------------------------------------------
 
   # Builds the fixture list with the built CLI and uploads `determinism-<os>.json` (tree hash and a
-  # POSIX path -> SHA-256 map per fixture; nothing machine-specific). Independent of `e2e`.
+  # POSIX path -> SHA-256 map per fixture; nothing machine-specific). The list covers the TypeScript,
+  # Python and Go targets and the output of `stainlex init` (M7 task 652). Independent of `e2e`.
+  # The M7 acceptance specs (`f09-acceptance-*`, `f46-acceptance-*`, criterion 7) are `unit` specs under
+  # `packages/*/src` and `apps/cli/src`, so `build-and-unit` runs them with the toolchains it installs; the
+  # e2e specs the milestone added (`m7-wire-header`, `m7-releases-flow`) are in the `rest` and `python-go` shards.
   determinism:
     name: Determinism manifest
     needs: build-and-unit
