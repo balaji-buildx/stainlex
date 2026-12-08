@@ -137,7 +137,15 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     sourcePathPattern: /\.go$/u,
     // Its config also has a `typescript` target (kernel/hypeman-ts), which this workspace does not map.
     selectedTargets: ['go'],
-    specPatchVariants: [],
+    // User decision 2026-12-06 (M7 close triage B-6), extended to Go: lumaai's patch 07 variant.
+    specPatchVariants: [
+      {
+        replacedFile: '07-add-optional-header.yml',
+        variantFile: 'python/07-add-optional-query-flag.yml',
+        reason:
+          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Go SDK shows, so the Go writer refuses it ("header parameter X-Adoption-Trace", F23, 1 Unsupported/NotYetWritten); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6), extended to Go, hypeman-go takes a comparable request-side addition in a shape a pin shows and the Go writer writes: an optional boolean query parameter, as BuildEventsParams.Follow in hypeman-go shows (build.go:311-314@8dd4897f).',
+      },
+    ],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: ['README.md', 'lib/cp.go', 'lib/push.go', 'lib/adoption_greeting.go'],
     // Observed 2026-12-06 (task go-regens): the merge vet raises no Repo/MergeVetEnvironment. Every
@@ -148,20 +156,21 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // unresolved-module list does not hold; the picks land unvetted.
     unresolvedPackages: [],
     checkerPythonMinor: null,
-    // Patch 08 never lands (regeneration 8 is refused), so it is unobserved.
-    isOperationDescriptionWritten: null,
-    // Patch 10 never lands either.
-    isOperationDeprecationWritten: null,
-    // Observed 2026-12-06 (task go-regens): from patch 07 the Go writer refuses the anchor operation
-    // health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer does. The
-    // patches are cumulative, so regenerations 7 to 10 build nothing and the overlay's patch 09 edit
-    // (the Image description line in image.go) is laid but never reached.
-    regenerationRefusal: {
-      fromRegeneration: 7,
-      codes: [{ code: 'Unsupported/NotYetWritten', count: 1 }],
-    },
-    conflictedRegenerations: [],
-    conflictVerdict: ConflictMeasurementVerdict.noConflicts,
+    // Observed 2026-12-08 (task go-regens round 2): patch 08 changes no .go file. The Go writer
+    // writes no method doc from an operation's description (the SDK model carries none, as
+    // GoServiceRenderer's notes say), as the TypeScript writer writes none.
+    isOperationDescriptionWritten: false,
+    // Observed 2026-12-08 (task go-regens round 2): patch 10 changes no .go file. The Go writer writes
+    // no method deprecation; it raises Unsupported/BehaviourNotWritten (a Warning, F23's M5 work).
+    isOperationDeprecationWritten: false,
+    // Observed 2026-12-06 (task go-regens): from the shared patch 07 the Go writer refused the anchor
+    // operation health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer
+    // did, and regenerations 7 to 10 built nothing. Since round 2 (2026-12-08) hypeman-go takes the
+    // Go variant of patch 07 (specPatchVariants above), so all 10 build and patch 09 conflicts on the
+    // overlay's edited line (the Image description in image.go), as on hypeman-ts and lumaai.
+    regenerationRefusal: null,
+    conflictedRegenerations: [9],
+    conflictVerdict: ConflictMeasurementVerdict.thin,
     // Observed 2026-12-06: 45 are lib's public items (the pinned tree as G0 carries the custom lib/,
     // which T1 lacks); 2 are check 1's compile errors (missing go.sum entries for tidwall/gjson and
     // tidwall/sjson against the new SDK).

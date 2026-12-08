@@ -152,6 +152,13 @@ deterministic).
 F46's criterion "adoption and 10 regenerations on Python and Go fixtures" is therefore **not met**: Python 6 of 10 on
 one fixture, Go 6 of 10 on one fixture (updated 2026-12-06, task go-regens; both stop at synthetic patch 07's header).
 
+**Note (2026-12-08): both now 10 of 10.** By the user decision of 2026-12-06 (M7 close triage B-6), lumaai (task
+patch07) and hypeman-go (task go-regens round 2) take an optional boolean query flag in place of the shared patch 07's
+scalar header, which no Python or Go pin shows; that refusal stays, owned by phase 3. Each now builds 10 of 10 with 0
+custom lines lost, and patch 09's conflict opens one PR that is merged and landed (D15 `thin` on all three fixtures).
+hypeman-go's merge-vet gap (picks landing unvetted, above) was not re-measured; its fix is on branch `p2-go-vet-env`.
+The criterion is met on one fixture per language; the rows above are left as measured.
+
 **The release continuation.**
 - hypeman-ts (task 642, constructed `main` at v0.2.2): a lone adoption commit and a `fix` give `release: 0.2.3`, `feat`
   0.3.0, `feat!` before 1.0 stays 0.3.0; merge tags v0.3.0 with one release; a person's `release: 1.0.0` retitle gives

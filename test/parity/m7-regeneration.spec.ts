@@ -263,7 +263,8 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       }
       // 04 (a response field) and 10 (a deprecation) change a file that carries a custom edit, away
       // from the edited line; the pick merges and the custom line survives (the invariant above).
-      // Where the writer writes no operation deprecation (Python, observed), 10 changes no source file.
+      // Where the writer writes no operation deprecation (Python and Go, observed), 10 changes no
+      // source file.
       expect(patch04?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
       if (fixture.isOperationDeprecationWritten === true) {
         expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
