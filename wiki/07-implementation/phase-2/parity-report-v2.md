@@ -210,3 +210,8 @@ None of these is in the numbers above.
 After these merge, task 657 re-reads the expectation files. The expected state is hypeman-ts `[0, 79, 1]`,
 onebusaway-python `[0, 0, 0]`, hypeman-go `[0, 0, 1]`, and unchanged lumaai, onebusaway-go and anthropic-py. That is
 an expectation, not a result.
+
+*Note (2026-12-08, task 657): the counts re-read.* At `566c6af6` the expectation files give hypeman-ts `[0, 73, 1]`
+(H5 and D124), anthropic-ts `[39, 1960, 0]`, onebusaway-python `[0, 0, 0]`, hypeman-go `[0, 0, 1]` and anthropic-go
+81 refusals; lumaai, onebusaway-go and anthropic-py are unchanged. The tables above are left as measured at
+`2061e0cf`. The current table is in the [M7 proof](m7-design-notes-v1.md).
