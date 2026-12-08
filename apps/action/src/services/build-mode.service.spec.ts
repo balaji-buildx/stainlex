@@ -50,7 +50,7 @@ import { ActionInputInvalidException } from '../exceptions/action-input-invalid.
 import type { IActionInputs } from '../interfaces/i-action-inputs.js';
 import { ActionInputService } from './action-input.service.js';
 import { BuildModeService } from './build-mode.service.js';
-import { ComputedCommitMessageService } from './computed-commit-message.service.js';
+import { CommitMessageFromDiffService } from './commit-message-from-diff.service.js';
 import { PreviewCommentService } from './preview-comment.service.js';
 
 const emptyOutcome: IBuildOutcome = {
@@ -209,7 +209,7 @@ function createService(core: RecordingCore): BuildModeService {
     workspaceDiscoveryService: discovery,
     diagnosticsModule: createDiagnosticsModule(),
     actionInputService: new ActionInputService(),
-    computedCommitMessageService: new ComputedCommitMessageService(core, previewCommentService),
+    commitMessageFromDiffService: new CommitMessageFromDiffService(core, previewCommentService),
     gitRepositoryService: gitRepository,
     gitHistoryService: gitRepository,
     startDirectory: '/checkout',

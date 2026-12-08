@@ -560,10 +560,10 @@ export const isSharedModel = ({
  * @returns whether Go writes it.
  */
 export const isWrittenModel = ({
-  isMethodReached,
-  isForcedReached,
-}: Pick<IModelDefinition, 'isMethodReached' | 'isForcedReached'>): boolean =>
-  isMethodReached || isForcedReached;
+  isReachedByMethod,
+  isReachedByForcedModel,
+}: Pick<IModelDefinition, 'isReachedByMethod' | 'isReachedByForcedModel'>): boolean =>
+  isReachedByMethod || isReachedByForcedModel;
 
 /**
  * The type of the parameter a method's refusal names alone, exactly `<location> parameter <wire

@@ -40,7 +40,7 @@ import type { ActionInputService } from './services/action-input.service.js';
 import { ArtefactPackService } from './services/artefact-pack.service.js';
 import { BuildModeService } from './services/build-mode.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
-import { ComputedCommitMessageService } from './services/computed-commit-message.service.js';
+import { CommitMessageFromDiffService } from './services/commit-message-from-diff.service.js';
 import { GitlabPreviewNoteService } from './services/gitlab-preview-note.service.js';
 import { MergeModeService } from './services/merge-mode.service.js';
 import { PreviewCommentRendererService } from './services/preview-comment-renderer.service.js';
@@ -142,11 +142,11 @@ export function createReleaseModeParts(
  * @param stainlexCore - the pipeline, which diffs.
  * @returns the service.
  */
-function createComputedCommitMessageService(
+function createCommitMessageFromDiffService(
   stainlexCore: Pick<IStainlexCore, 'diff'>,
-): ComputedCommitMessageService {
+): CommitMessageFromDiffService {
   const { diagnosticJsonService } = createDiagnosticsModule();
-  return new ComputedCommitMessageService(
+  return new CommitMessageFromDiffService(
     stainlexCore,
     new PreviewCommentService(
       new DiagnosticsDeltaService(diagnosticJsonService),
@@ -180,7 +180,7 @@ export function createBuildModeRunner(
       .workspaceDiscoveryService,
     diagnosticsModule: createDiagnosticsModule(),
     actionInputService,
-    computedCommitMessageService: createComputedCommitMessageService(stainlexCore),
+    commitMessageFromDiffService: createCommitMessageFromDiffService(stainlexCore),
     gitRepositoryService,
     gitHistoryService: gitRepositoryService.history,
     startDirectory,
@@ -206,7 +206,7 @@ export function createMergeModeRunner(
     stainlexCore,
     actionInputService,
     commitMessageBlockService: new CommitMessageBlockService(),
-    computedCommitMessageService: createComputedCommitMessageService(stainlexCore),
+    commitMessageFromDiffService: createCommitMessageFromDiffService(stainlexCore),
     startDirectory,
   });
 }

@@ -71,7 +71,7 @@
       "referencePath": "test/reference/grid-js-sdk-f876a478/reference.json",
       "cacheRoot": "test/reference/.cache",
       "fetchCommand": "pnpm reference:fetch grid-js-sdk-f876a478",
-      "unseeded": "D107 re-owns grid to phase 3; pnpm refuses tsc-multi@1.1.9 in its pinned pnpm-lock.yaml (ERR_PNPM_MISSING_TARBALL_INTEGRITY), and the pinned lockfile is not edited (controller ruling, 2026-12-04)."
+      "unseededBaselines": "D107 re-owns grid to phase 3; pnpm refuses tsc-multi@1.1.9 in its pinned pnpm-lock.yaml (ERR_PNPM_MISSING_TARBALL_INTEGRITY), and the pinned lockfile is not edited (controller ruling, 2026-12-04)."
     }
   ]
 }

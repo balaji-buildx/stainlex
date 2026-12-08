@@ -283,12 +283,12 @@ export class GoLanguageProfile implements ILanguageProfile {
    *
    * @remarks
    * Go: the model as Go writes it, which the writer reads too: each model under the name Go keeps
-   * (`GoNamingService.restoreClassClashNames`), and without the declared models Go does not write
+   * (`GoNamingService.toModelWithDeclaredClassNames`), and without the declared models Go does not write
    * (`isWrittenModel`, D113). The Go writer refuses a naming override on a model instead of
    * honouring it.
    */
   applyNamingOverrides(model: ISdkModel): ISdkModel {
-    const named = this.goNamingService.restoreClassClashNames(model);
+    const named = this.goNamingService.toModelWithDeclaredClassNames(model);
     return { ...named, models: named.models.filter(isWrittenModel) };
   }
 

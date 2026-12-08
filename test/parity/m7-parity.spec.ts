@@ -115,10 +115,10 @@ function listChecksWithRows(expectation: IParityExpectation): ParityCheckKind[] 
  *
  * @param expectation - the recorded verdict.
  * @param check - the check.
- * @returns whether `checkOwners` names the check.
+ * @returns whether `ownersByCheck` names the check.
  */
 function hasCheckOwner(expectation: IParityExpectation, check: ParityCheckKind): boolean {
-  return expectation.checkOwners.some((checkOwner) => checkOwner.check === check);
+  return expectation.ownersByCheck.some((checkOwner) => checkOwner.check === check);
 }
 
 describe('M7 parity owners (task 639 round 4c)', () => {
@@ -130,7 +130,7 @@ describe('M7 parity owners (task 639 round 4c)', () => {
     ];
     const misnamed = expectations
       .filter((expectation) => {
-        const named = expectation.checkOwners.map(({ check }) => check);
+        const named = expectation.ownersByCheck.map(({ check }) => check);
         const withRows = listChecksWithRows(expectation);
         return named.join() !== withRows.filter((check) => named.includes(check)).join();
       })

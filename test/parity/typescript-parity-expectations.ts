@@ -105,7 +105,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [39, 1960, 0],
     owner: phase3Owner,
     ownerReason: anthropicTypescriptReownedReason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
@@ -116,7 +116,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'hypeman-ts-22f83f9d',
@@ -126,7 +126,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 73, 1],
     owner: null,
     ownerReason: null,
-    checkOwners: [
+    ownersByCheck: [
       { check: ParityCheckKind.wire, owner: phase3Owner, ownerReason: wireReownedReason },
     ],
   },
@@ -142,6 +142,6 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
 ];
