@@ -1,7 +1,7 @@
-# stainlex
+# stainlex: the open-source Stainless alternative
 
-**Open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
-`stainless.yml`, unchanged, and get idiomatic, publish-ready SDKs.**
+**An open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
+`stainless.yml`, unchanged, and get idiomatic, publish-ready TypeScript, Python and Go SDKs.**
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
@@ -25,6 +25,9 @@ your own CI. It needs no account and sends no telemetry.
 
 ## Contents
 
+- [Why stainlex](#why-stainlex)
+- [How complete it is](#how-complete-it-is)
+- [Compared with alternatives](#compared-with-alternatives)
 - [Targets](#targets)
 - [Quick start](#quick-start)
 - [Commands](#commands)
@@ -34,6 +37,72 @@ your own CI. It needs no account and sends no telemetry.
 - [Project status](#project-status)
 - [Contributing](#contributing)
 - [Licence](#licence)
+
+## Why stainlex
+
+Where stainlex excels. The detail, with evidence and limits, is in
+[Where stainlex excels](wiki/00-orientation/where-stainlex-excels.md).
+
+1. **Your `stainless.yml` is the config, unchanged.** Nothing is translated into another tool's format, so the
+   names, shapes and packaging your users depend on stay fixed. Every documented Stainless key is mapped, and a key
+   stainlex can't honour yet is reported, never dropped.
+2. **It adopts the repository you already have.** `stainlex adopt` takes over a Stainless-generated SDK repo, and
+   `build --integrate` keeps your hand-written code through every regeneration. A conflict becomes one pull request.
+   In ten regenerations each on three real SDKs, all 30 built and 0 lines of custom code were lost.
+3. **Parity is measured, not claimed.** A parity suite compiles each pinned Stainless SDK's own tests against
+   stainlex's output and diffs the public surface. 122 language-neutral conformance scenarios run against every
+   runtime, on Node 20–24, Python 3.9–3.14 with Pydantic v1 and v2, and Go 1.22–1.27.
+4. **The SDKs you generate are yours.** Stainlex is AGPL-3.0, but its
+   [generated-output exception](LICENSE-EXCEPTION) licenses every SDK under your config's licence, or Apache-2.0.
+   No copyleft on your SDK, and no licence token.
+5. **Local-first.** It runs on your machine and in your CI, with your tokens. No account, no hosted service, no
+   telemetry, no paid tier. Releases publish to npm (OIDC), PyPI (trusted publishing) and the Go module proxy.
+6. **Deterministic and loud.** The same inputs give the same bytes. A problem is a diagnostic with a code, a
+   location and usually a fix. A shape it can't generate is refused, never written broken.
+
+## How complete it is
+
+As of December 2026, counted from the 46 features in the [specification](wiki/02-spec/index.md):
+
+| Measure | Done |
+|---|---|
+| Features built (every acceptance criterion passes) | **52%** (24 of 46) |
+| Features working, including 8 with named phase 3 follow-ups | **70%** (32 of 46) |
+| SDK languages | **3 of 8**: TypeScript, Python, Go |
+| Roadmap phases | **2 of 5** |
+
+**Next:**
+- **Phase 3:** a self-hosted Studio and a VS Code language server.
+- **Phase 4:** Java, Kotlin, Ruby, PHP and C#.
+- **Phase 5:** Terraform, a CLI, an MCP server and a docs site.
+
+## Compared with alternatives
+
+The generators a Stainless customer most often weighs, against what a migration needs. These facts come from each
+project's own material where available, as researched in the
+[build-vs-buy record](wiki/06-decisions/build-vs-buy.md) and re-checked in November 2026. "Not documented" means
+we found no statement either way. Corrections are welcome as an issue with a link to the vendor's page.
+
+| Tool | Reads `stainless.yml` | Adopts repos, keeps custom code | Licence and hosting | Languages |
+|---|---|---|---|---|
+| **stainlex** | **Yes, unchanged** | **Yes** | AGPL-3.0, self-hosted; SDKs under your licence | TypeScript, Python, Go; more planned |
+| Stainless | The original format | Yes | Hosted; wound down 2026-05-18 | Many |
+| Speakeasy | No (its own `gen.yaml`) | Not documented | Generator AGPL-3.0 since 2026-09; output AGPL-3.0 or a commercial licence | Many, including Terraform, CLI, MCP |
+| Fern (Postman) | No | Not documented | Apache-2.0 repo, open core | TypeScript, Python, Go, Java, Ruby, C#, PHP |
+| Scalar | Imports it | Not documented | Closed, hosted | TypeScript, Python, Go, Java, Kotlin, Ruby, CLI |
+| liblab (Postman) | No | Not documented | Commercial, hosted | Many |
+| APIMatic | Manual translation | Claimed; mechanism not documented | Commercial, hosted | Many |
+| OpenAPI Generator | No | No | Apache-2.0 | 50+ |
+| Cloudflare Forge | No | Not described | Apache-2.0 | CLI, docs, MCP; SDKs announced |
+| stainful | Yes | No adoption flow | MIT | Python, TypeScript |
+
+**Where others lead today:**
+- **Language count:** OpenAPI Generator and the commercial tools support far more languages.
+- **Terraform, CLI and MCP output:** Speakeasy and Forge ship these.
+- **Hosted dashboards and docs portals:** the hosted tools have them.
+- **Paid support:** the commercial vendors offer it.
+
+Stainlex closes the first three in phases 3 to 5.
 
 ## Targets
 
