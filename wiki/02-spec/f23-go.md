@@ -16,6 +16,9 @@ open_in_later_phase:
   - criterion: NDJSON bodies, path-parameter escaping and digit-leading enum values
     owner: phase 3
     reason: re-check on new evidence (the F23 status note, 2026-11-28)
+  - criterion: A scalar header parameter (refused, `Unsupported/NotYetWritten`)
+    owner: phase 3
+    reason: no pinned Go SDK shows one; the refusal stays by the user decision of 2026-12-06 (M7 close triage B-6), and hypeman-go's regeneration 7 takes an optional query flag in its place (F46, 2026-12-08)
   - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
     owner: phase 3
     reason: re-check on new evidence (D108, 2026-12-06)

@@ -14,6 +14,9 @@ const overlayRoot = join(repositoryRoot, 'test/fixtures/adoption/custom-code-ove
 /** The overlay's own description, never copied into N0. */
 const overlayFile = 'overlay.yml';
 
+/** Git's own directory in a checkout, never searched: a Go module's source root is the checkout's root. */
+const gitDirectory = '.git';
+
 /**
  * Lays an adoption fixture's custom code over G0's tree in a working directory: the real C0
  * directories, the overlay's files, its generated-line edit and its README line.
@@ -43,10 +46,11 @@ export function layCustomCode(workingPath: string, source: ICustomCodeSource): v
     typeof after === 'string' ? after : null,
   );
   const operationDirectory = String(overlay.getIn(['operationFileLine', 'directory']));
-  const pathText = String(overlay.getIn(['operationFileLine', 'pathPattern'])).replace(
-    '{path}',
-    source.anchorOperationPath,
-  );
+  // `{path}` is the anchor operation's path as the spec writes it; `{relativePath}` drops its
+  // leading `/`, as a Go writer's `path := "…"` does.
+  const pathText = String(overlay.getIn(['operationFileLine', 'pathPattern']))
+    .replace('{path}', source.anchorOperationPath)
+    .replace('{relativePath}', source.anchorOperationPath.replace(/^\//u, ''));
   editFirstLine(
     join(workingPath, operationDirectory),
     pathText,
@@ -128,6 +132,7 @@ function listFiles(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(directory, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+    .filter((path) => !path.startsWith(`${gitDirectory}/`))
     .sort();
 }
 

@@ -7,6 +7,10 @@
 # (H resources/workspaces/workspaces.py:138-140@9be4f05: `page`, `size`, then the body's `filters`) and an
 # optional boolean query argument beside a body (H resources/workspaces/sessions/messages.py:189-193@9be4f05:
 # `reverse: Optional[bool]` beside `filters`); python output observed, part 5.
+# hypeman-go takes this same patch in place of 07 too (the user decision of 2026-12-06, B-6, extended to
+# Go): no pinned Stainless Go SDK shows a scalar header, so the Go writer refuses it (F23; that refusal
+# stays, owned by phase 3), and hypeman-go shows an optional boolean query parameter, BuildEventsParams's
+# Follow (hypeman-go build.go:311-314@8dd4897f).
 summary: add an optional query flag
 edits:
   - target: anchorOperation

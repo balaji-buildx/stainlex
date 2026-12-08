@@ -73,10 +73,12 @@ export interface IAdoptionRegenerationFixture {
    */
   pinnedTreeRefusals: IExpectedRefusingCode[];
   /**
-   * The file the release type bumps with no `extra-files` entry (task 597-Q), carrying `version`: the
-   * package manifest (`package.json`, `pyproject.toml`), where G0 and T1 carry the manifest's version.
+   * Which of the SDK's paths are its source: `src/…` for TypeScript and Python, every `.go` file for a
+   * Go module, whose source sits at the repository's root beside `README.md`, `api.md` and
+   * `.stats.yml`. The overlay's edits, the patch 04, 08 and 10 checks and the new endpoint's files
+   * are counted among these paths only.
    */
-  implicitVersionFile: string;
+  sourcePathPattern: RegExp;
   /** How the layout was built, as the report labels it. */
   layoutNote: string;
 }

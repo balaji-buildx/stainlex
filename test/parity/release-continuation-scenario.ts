@@ -263,24 +263,27 @@ export class ReleaseContinuationScenario {
       .listPulls()
       .filter(({ state, head }) => state === 'open' && head.ref.startsWith('release-please--'));
     const hasHead = this.repository.readMirrorTip(releaseHead) !== null;
+    const version = open[0]?.title.replace('release: ', '') ?? null;
     return {
       label,
       openPullTitles: open.map(({ title }) => title),
-      version: open[0]?.title.replace('release: ', '') ?? null,
+      version,
       headManifestVersion: hasHead ? this.readManifestVersion(releaseHead) : null,
-      headImplicitVersion: hasHead ? this.readImplicitVersion(releaseHead) : null,
+      headStaleVersionPaths: hasHead ? this.listStaleVersionPaths(version ?? '') : null,
       releaseBranchManifestVersion: this.readManifestVersion(releaseBranch),
     };
   }
 
   /**
-   * Reads the implicit version file's first `version` at a branch on the mirror.
+   * Lists the paths that carry the manifest's version in G0 whose text on the release PR's head
+   * branch does not hold it.
    *
-   * @param branch - the branch.
-   * @returns the version, or `null` when the file carries none.
+   * @param version - the version they must hold.
+   * @returns those paths.
    */
-  private readImplicitVersion(branch: string): string | null {
-    const text = this.readFile(branch, this.fixture.implicitVersionFile);
-    return /"?version"?\s*[=:]\s*"([^"]+)"/u.exec(text)?.[1] ?? null;
+  private listStaleVersionPaths(version: string): string[] {
+    return this.repository.versionedPaths.filter(
+      (path) => !this.readFile(releaseHead, path).includes(version),
+    );
   }
 }

@@ -1340,6 +1340,11 @@ checks 1 to 3 with zero failures. What is closed, and what is not:
 | Go | anthropic-go (B) | build refuses, 91 `Unsupported/NotYetWritten` | Not closed |
 | Go | onebusaway-go (C) | `[0, 7, 0]`, check 3 not run (tier C). The 7 rows are the v1 runtime's `interface{}` against `any` | Measured version difference; phase 3 re-check |
 
+**Note (2026-12-06, follow-up 481-T, Python).** onebusaway-python moves from `[4, 36, 0]` to `[0, 0, 0]`: checks 1 and 2
+pass, and check 3 is not run (tier C). Every one of its 40 rows was the plural `IDs` of `route_ids_for_agency` and
+`stop_ids_for_agency`, which Python now writes as O does ([F22 surface notes](../02-spec/f22-python-surface-2.md)).
+anthropic-py and lumaai-python do not move.
+
 So F22 acceptance 3 closes on lumaai-python under D109. F23 acceptance 3 is not closed: hypeman-go's 11 check 2 rows are
 in-progress (Go round 4d, task 639) and its wire equality is re-owned to phase 3 under D108. F21 acceptance 4's wire part is re-owned the
 same way. The tier A rule's one exception, D109, is recorded in the section 7 note on the main page.

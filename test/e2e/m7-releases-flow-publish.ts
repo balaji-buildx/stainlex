@@ -2,14 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Ajv, type JSONSchemaType, type ValidateFunction } from 'ajv';
 
 import { EnvService, ToolchainService } from '../../packages/core/src/index.js';
 import { ToolchainKind } from '../../packages/writer-kit/src/index.js';
 import { resolvePythonEnvironment } from '../../tools/lib/python-environment.mjs';
-import { applySpecPatches } from '../parity/adoption-spec-patches.js';
-import { createPreviewBuildService } from '../parity/preview-build-pipeline.js';
 import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
 import { startFakePypiIndex } from '../support/fake-pypi-index.mts';
 import { addGoModuleFromTag, startFakeGoProxy } from '../support/go-proxy-from-tag.mts';
@@ -21,7 +18,6 @@ import type {
   IM7Publication,
   IM7ServedPackument,
 } from './interfaces/i-m7-releases-flow.js';
-import { git } from './m6-f38-release-support.js';
 import { specChangePath } from './m7-releases-flow-support.js';
 import { runPublishScriptAgainstFake } from './m6-f39-publishing-support.js';
 
@@ -81,12 +77,6 @@ const pypiCheckUrl = 'https://pypi.org/simple/';
 
 /** The Python minor of the seeded interpreter the PyPI leg builds with. */
 const seededPythonMinor = '3.9';
-
-/** hypeman-go's pinned inputs: the committed real config and the spec that match the SDK by MD5. */
-const hypemanGoInputs = {
-  configPath: 'test/fixtures/config/real/kernel-hypeman-ebac6953/stainless.yml',
-  specPath: 'test/reference/.cache/hypeman-ebac6953-openapi.yml',
-};
 
 /**
  * Lists the committed files of a released repository that name the spec change's new path: proof
@@ -223,70 +213,25 @@ export async function publishToPypiFake(
 }
 
 /**
- * Builds hypeman-go at the spec change through the preview route (`createPreviewBuildService`, the
- * route the M7 Go parity proof builds with), because hypeman-go is not an adoption fixture yet, so no
- * adopted repository runs the action's `build` mode (see the Go leg's note in the spec).
+ * Puts a released Go repository's tag into a Go proxy directory with M6's harness
+ * (`addGoModuleFromTag`), serves it on loopback (`startFakeGoProxy`) and resolves `<module>@<tag>`
+ * through it with the real `go mod download`, in a fresh module cache. Go publishes by tag (F39), so
+ * the tag the release mode pushed is what is published.
  *
- * @param root - the scratch directory.
- * @returns the built SDK's directory.
- * @throws Error when the build fails or writes no Go SDK.
- */
-export async function buildHypemanGo(root: string): Promise<string> {
-  const workspace = join(root, 'go-workspace');
-  mkdirSync(workspace, { recursive: true });
-  const inputs = applySpecPatches(
-    {
-      specText: readFileSync(join(repositoryRoot, hypemanGoInputs.specPath), 'utf8'),
-      configText: readFileSync(join(repositoryRoot, hypemanGoInputs.configPath), 'utf8'),
-    },
-    1,
-  );
-  writeFileSync(join(workspace, 'openapi.yml'), inputs.specText);
-  writeFileSync(join(workspace, 'stainless.yml'), inputs.configText);
-  const outputRoot = join(workspace, 'output');
-  const outcome = await createPreviewBuildService('go').build({
-    startDirectory: workspace,
-    configOverride: 'stainless.yml',
-    specOverrides: ['openapi.yml'],
-    isVerbose: false,
-    allowRemoteRefs: false,
-    failOn: FailOnThreshold.error,
-    isTestStepSkipped: true,
-    isIntegrating: false,
-    isPushing: false,
-    isResuming: false,
-    scratchOutputRoot: outputRoot,
-  });
-  if (outcome.isFailing || !outcome.writtenTargets.some(({ target }) => target === 'go')) {
-    const codes = outcome.diagnostics.map(({ code }) => code).join(', ');
-    throw new Error(`the hypeman-go build wrote no Go SDK: ${codes}`);
-  }
-  return join(outputRoot, 'go');
-}
-
-/**
- * Commits a Go SDK, tags it, puts the tag into a Go proxy directory with M6's harness
- * (`addGoModuleFromTag`), serves it on loopback (`startFakeGoProxy`) and resolves
- * `<module>@<tag>` through it with the real `go mod download`, in a fresh module cache.
- *
- * @param sdkDirectory - the built SDK.
- * @param tag - the tag.
+ * @param releasedTree - the clone at the release tag.
+ * @param tag - the release tag.
  * @param root - the scratch directory.
  * @returns what the proxy served: the version `go mod download` resolved.
  */
 export async function publishToGoProxyFake(
-  sdkDirectory: string,
+  releasedTree: string,
   tag: string,
   root: string,
 ): Promise<IM7Publication> {
-  git(sdkDirectory, ['init', '--quiet', '--initial-branch=main']);
-  git(sdkDirectory, ['add', '--all']);
-  git(sdkDirectory, ['commit', '--quiet', '-m', `release: ${tag.slice(1)}`]);
-  git(sdkDirectory, ['tag', tag]);
-  const goMod = readFileSync(join(sdkDirectory, 'go.mod'), 'utf8');
+  const goMod = readFileSync(join(releasedTree, 'go.mod'), 'utf8');
   const modulePath = /^module\s+(?<value>\S+)/mu.exec(goMod)?.groups?.value ?? '';
   const proxyRoot = join(root, 'go-proxy');
-  await addGoModuleFromTag(proxyRoot, { repositoryDirectory: sdkDirectory, modulePath, tag });
+  await addGoModuleFromTag(proxyRoot, { repositoryDirectory: releasedTree, modulePath, tag });
   const proxy = await startFakeGoProxy(proxyRoot);
   try {
     const download = await runTool(
@@ -313,7 +258,7 @@ export async function publishToGoProxyFake(
       output: download.output,
       served: [`${resolved.Path}@${resolved.Version}`],
       requestCount: proxy.requests.length,
-      changedFiles: listSpecChangeFiles(sdkDirectory),
+      changedFiles: listSpecChangeFiles(releasedTree),
     };
   } finally {
     await proxy.stop();

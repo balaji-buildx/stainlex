@@ -1,16 +1,21 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import { createStainlexCore } from '@stainlex/core';
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticCollector, diagnosticCatalogue, FailOnThreshold } from '@stainlex/diagnostics';
+import { YamlSourceService } from '@stainlex/source-positions';
+import type { IOutputFile } from '@stainlex/writer-kit';
 import { parseDocument } from 'yaml';
 
+import { pythonProjectManifestPath } from '../../packages/release/src/constants/implicit-version-files.constant.js';
+import { releaseConfigFileName } from '../../packages/release/src/constants/release-files.constant.js';
+import { ExtraFilesUpdaterService } from '../../packages/release/src/services/extra-files-updater.service.js';
+import { ImplicitVersionFilesService } from '../../packages/release/src/services/implicit-version-files.service.js';
+import { ReleaseConfigService } from '../../packages/release/src/services/release-config.service.js';
+import { ReleaseJsonService } from '../../packages/release/src/services/release-json.service.js';
 import type { IAdoptionInputs } from './interfaces/i-adoption-inputs.js';
 import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regeneration-fixture.js';
 import { repositoryRoot } from './parity-run-support.js';
-
-/** The version stainlex writes into a new SDK, which G0 carries at the manifest's version instead. */
-const firstVersion = '0.1.0-alpha.1';
 
 /**
  * Reads a fixture's pinned spec and config, both their own bytes: what G0, adopt, the rebuild and
@@ -86,21 +91,69 @@ export async function buildBaseline(
 }
 
 /**
- * Writes the released version into G0's package manifest (`package.json`, `pyproject.toml`), where
- * T1 writes the manifest's version too: its `version` key's value, `"version": "…"` or
- * `version = "…"`. Other files that carry stainlex's first version keep it, as T1's do: their
- * extra-files entries have no version marker (`Release/ExtraFileNotUpdated`, observed on the first
- * adoption run).
+ * Writes the released version into G0's tree wherever the pinned release config puts it, as T1's
+ * release-managed paths take the manifest's version (`AdoptionReleasePathService`), with the release
+ * package's own services: the files the `release-type` bumps with no `extra-files` entry
+ * (`ImplicitVersionFilesService`: `package.json` for `node`, `pyproject.toml` and every `version.py`
+ * for `python`, nothing for `go`), then each `extra-files` entry G0 holds (`ExtraFilesUpdaterService`:
+ * a string entry's marked lines, so hypeman-go's `internal/version.go` `PackageVersion` and its
+ * README's marked block). An entry with no marked line keeps stainlex's first version, as T1's does
+ * (`Release/ExtraFileNotUpdated`; TypeScript's `src/version.ts` carries no marker). The pinned configs
+ * hold no `version-file`, which the release package does not read.
  *
- * @param manifestPath - the package manifest in G0's tree.
+ * @param g0Tree - G0's tree.
+ * @param pinnedTree - the pinned tree, whose `release-please-config.json` names the files.
  * @param version - the released version.
- * @throws Error when the manifest's `version` key does not hold stainlex's first version.
+ * @returns the paths that took the version, sorted.
+ * @throws Error when no file took it.
  */
-export function writeReleasedVersion(manifestPath: string, version: string): void {
-  const manifest = readFileSync(manifestPath, 'utf8');
-  const versionKey = /("?version"?\s*[=:]\s*)"([^"]*)"/u;
-  if (versionKey.exec(manifest)?.[2] !== firstVersion) {
-    throw new Error(`${manifestPath} has no version key holding ${firstVersion}`);
+export function writeReleasedVersion(
+  g0Tree: string,
+  pinnedTree: string,
+  version: string,
+): string[] {
+  const json = new ReleaseJsonService();
+  const yamlSources = new YamlSourceService();
+  const extraFilesUpdater = new ExtraFilesUpdaterService(json, yamlSources);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const { releaseType, extraFiles } = new ReleaseConfigService(json, yamlSources).read(
+    readFileSync(join(pinnedTree, releaseConfigFileName), 'utf8'),
+    releaseConfigFileName,
+    collector,
+  );
+  const readG0 = (path: string): IOutputFile[] =>
+    existsSync(join(g0Tree, path))
+      ? [{ path, content: readFileSync(join(g0Tree, path), 'utf8') }]
+      : [];
+  const g0Files = readdirSync(g0Tree, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(g0Tree, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+  const implicitFiles = new ImplicitVersionFilesService(json, extraFilesUpdater);
+  const candidatePaths = implicitFiles.listCandidatePaths(
+    releaseType,
+    readG0(pythonProjectManifestPath)[0]?.content ?? null,
+    g0Files,
+  );
+  const written = new Map(
+    implicitFiles
+      .update(releaseType, candidatePaths.flatMap(readG0), version)
+      .map(({ path, content }) => [path, content]),
+  );
+  for (const extraFile of extraFiles) {
+    const path = typeof extraFile === 'string' ? extraFile : extraFile.path;
+    for (const file of readG0(path)) {
+      const before = written.get(path) ?? file.content;
+      const after = extraFilesUpdater.update(extraFile, before, version, collector);
+      if (after !== file.content) {
+        written.set(path, after);
+      }
+    }
   }
-  writeFileSync(manifestPath, manifest.replace(versionKey, `$1"${version}"`));
+  if (written.size === 0) {
+    throw new Error(`no file of ${g0Tree} took the released version ${version}`);
+  }
+  for (const [path, content] of written) {
+    writeFileSync(join(g0Tree, path), content);
+  }
+  return [...written.keys()].sort();
 }

@@ -77,11 +77,13 @@ export class AdoptionRegenerationRepository {
    * @param root - the fixture's scratch directory.
    * @param fixture - the fixture.
    * @param api - the scripted GitHub API, the forge.
+   * @param versionedPaths - the paths of G0 that carry the manifest's version.
    */
   private constructor(
     private readonly root: string,
     private readonly fixture: IAdoptionRegenerationFixture,
     private readonly api: IScriptedGithubApi,
+    readonly versionedPaths: readonly string[],
   ) {
     [this.owner = '', this.repo = ''] = fixture.productionRepo.split('/');
     this.workingPath = join(root, this.owner, this.repo);
@@ -119,14 +121,12 @@ export class AdoptionRegenerationRepository {
     const inputs = readPinnedInputs(fixture);
     const pinnedTree = join(repositoryRoot, fixture.pinnedTree);
     let g0Tree = pinnedTree;
+    let versionedPaths: string[] = [];
     if (baseline === AdoptionBaseline.constructed) {
       g0Tree = await buildBaseline(join(root, 'baseline'), inputs, fixture);
-      writeReleasedVersion(
-        join(g0Tree, fixture.implicitVersionFile),
-        readManifestVersion(pinnedTree),
-      );
+      versionedPaths = writeReleasedVersion(g0Tree, pinnedTree, readManifestVersion(pinnedTree));
     }
-    const repository = new AdoptionRegenerationRepository(root, fixture, api);
+    const repository = new AdoptionRegenerationRepository(root, fixture, api, versionedPaths);
     repository.before = writeBranches(
       {
         root,

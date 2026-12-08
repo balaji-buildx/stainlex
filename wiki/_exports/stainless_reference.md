@@ -2583,6 +2583,8 @@ the two that TypeScript round 4b removes (below).
   cannot yet reach the model through the parent's namespace.
 - Keeping the name for Go alone needs the shared SDK model to stop renaming per target, so it waits on the
   TypeScript writer or a ruling. Owner: F23 (M5), parity fix rounds.
+- Ruled and fixed in Go 4d (2026-12-06): Go keeps the name, TypeScript keeps its rename
+  ([part 23](go-output-observed-v1-23.md), section 1).
 
 **`BuildPolicy` ×4 and `PortMapping` ×4 (8 rows).**
 - The config declares `builds.models.build_policy` and `instances.models.port_mapping` (hypeman stainless.yml@ebac695).
@@ -2594,6 +2596,8 @@ the two that TypeScript round 4b removes (below).
 - A candidate rule is that Go leaves out a declared model no method reaches. It rests on these two models of one pin,
   so it is UNCONFIRMED. Writing it needs the SDK model to record whether a method reaches a model: today an unreached
   model reads as `response` (`IModelDefinition.wireUse`). Owner: F23 (M5), parity fix rounds.
+- Go 4d (2026-12-06) searched every pin with a committed config and spec for a second case and found none; not
+  implemented ([part 23](go-output-observed-v1-23.md), section 2).
 
 <!-- source: 03-stainless-reference/go-output-observed-v1-21.md -->
 
@@ -2663,6 +2667,117 @@ re-diffs:
   [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.2, and the question item 13 left open is answered.
   The M5 design's index entry records the same: K and O `field.go` identical once normalised.
 - **Task 453 wrote the v1 runtime to O on that basis** (part 3, "The v1 runtime's evidence"; [F23](../02-spec/f23-go.md)).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-23.md -->
+
+## Go output observed (v1, part 23): Go keeps a declared model's name beside a resource class; Go leaves out a declared model no method reaches
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[22](go-output-observed-v1-22.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
+O (OneBusAway go-sdk) and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is
+paraphrased, and nothing from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`) and the committed real configs (`test/fixtures/config/real`). Task 639's Go part 4d (M7
+parity round 4) acts on section 1, and its fix round 1 on section 2 (D113).
+
+### 1. Go never takes the class-clash rename of a declared model
+
+**What stainlex did.** The SDK model renames a declared model whose name is also a resource's class name
+(`ModelDeclarationService.renameClassClashes`, M5c task 494; stainlex-own, UNCONFIRMED, D38). TypeScript needs that
+rename, because a parent namespace would export the name twice. TypeScript round 4b (task 639) exempts only a model
+named like its own top-level resource's class, so part 20 section 3 left three hypeman-go rows: `SnapshotSchedule2`
+and the two `InstanceSnapshotScheduleService` signatures that return it.
+
+**What the Go pins show.** A Go service is always `<Name>Service`, so a model never shares a resource's Go name. The
+pins keep the model's name in both shapes the rename covers:
+- A model declared on a resource and named like that resource's sub-resource class. H declares
+  `instances.models.snapshot_schedule` beside the sub-resource `instances.subresources.snapshot_schedule`
+  (hypeman stainless.yml:86, 125@ebac695). H writes `type SnapshotSchedule struct` (instance.go:1184@8dd4897) beside
+  `type InstanceSnapshotScheduleService struct` (instancesnapshotschedule.go:24@8dd4897).
+- A model declared on a sub-resource and named like that sub-resource's own class. knock's config declares
+  `recipients.subresources.channel_data.models.channel_data` (knocklabs/docs data/specs/api/stainless.yml@7f0146c, and
+  @a8ce496 alike). K writes `type ChannelData struct` (recipientchanneldata.go:34@4b86a0d) beside
+  `type RecipientChannelDataService struct` (recipientchanneldata.go:20@4b86a0d). This is supporting evidence only:
+  K's config hash is not matched to either committed config.
+- No Go pin (A, H, K, L, O, P) writes a type `<X>2` beside a service `…<X>Service`.
+
+O's and H's other declared models clash with no resource class. A, L and P have no committed config, so only their
+output was searched.
+
+**Controller ruling (2026-12-06).** Go keeps the original name where the Go pins show it; TypeScript keeps its rename.
+
+**What stainlex does now (task 639 Go 4d).**
+- The SDK model records the name a model had before the rename, `IModelDefinition.nameBeforeClassRename` (`null` when
+  it was not renamed). Its `name` and TypeScript's and Python's output are unchanged.
+- The Go target renames each such model back everywhere the model is named
+  (`GoNamingService.restoreClassClashNames`, through writer-kit's `ModelRenameService`). That covers references,
+  aliases, `param_model` links, compositions, union variants and nested-name roots. The writer, the shape finder, the
+  language profile (`applyNamingOverrides`, so `api.md` agrees) and the conformance driver all read the renamed model.
+- The SDK model's `Name/Collision` warning for the rename is still raised on a Go-only build. It is right for
+  TypeScript, and the SDK model is shared.
+- Only declared models are restored. An inferred method type name or a normalizer V2 shared name numbered against a
+  resource class (F7, M5c task 494) keeps its number in Go too. No pin shows either case, so it is unmeasured.
+
+### 2. Declared models no method reaches: one pin, adopted for Go (D113)
+
+**What H shows.** hypeman's config declares `builds.models.build_policy` and `instances.models.port_mapping`
+(stainless.yml:196, 90@ebac695), so they are not spec-only schemas. No `$ref` from any configured method reaches
+either schema (hypeman openapi.yml@ebac695). H writes neither model nor its enum. stainlex writes both, which makes 8
+check-2 rows.
+
+**The search for a second source (2026-12-06).** For each pin with a committed config and a pinned spec, the configured
+methods' `$ref` closure was compared with the declared models:
+
+| Pin | Declared models | Unreached | Unreached written? |
+|---|---|---|---|
+| H (Go), config and spec `ebac695` | 48 | `BuildPolicy`, `PortMapping` | no |
+| hypeman-ts (TypeScript), config and spec `9f6b1712` | 40 | the same two | **yes** (src/resources/builds.ts:157; src/client.ts:102@22f83f9) |
+| O (Go) and onebusaway-python | 2 | none | — |
+| isaacus TypeScript and Python | 19 | none | — |
+| grid-js-sdk (TypeScript) | 58 | none | — |
+| honcho-python | 12 | none | — |
+| lumaai-python | 1 | none | — |
+
+- K is tier D: its spec is not pinned, so reachability cannot be read.
+- A's compile config is derived from its TypeScript `api.md` (its header says so), so it is no evidence.
+- L and P have no committed config.
+- No `force_generation` is set on either hypeman model.
+
+The config reference describes `resources.*.models.*.force_generation` as generating a model even when no endpoint uses
+it ([config reference, resources](config-reference-resources.md)), which implies that some target leaves such a model
+out by default. hypeman-ts writes both models anyway, so the default is not the same in every target.
+
+**Status.** "Go leaves out a declared model no method reaches" rests on two models of one pin, so it is UNCONFIRMED.
+
+**Ruled and built (2026-12-06, [D113](../06-decisions/decision-log-phase-2.md), task 639 Go 4d fix round 1).** The user
+adopted the rule for Go, with a phase 3 re-check against more Go pins.
+- **The fact.** The SDK model records `IModelDefinition.isMethodReached` beside `wireUse`
+  (`ModelWireUseService.recordWireUse`). A model is reached when any of these holds:
+  - a request or response type of some method names it, at any depth;
+  - a request names it before its `param_model` swap;
+  - it is a method's body model, flattened or not, which keeps H's `StandbyInstanceRequestParam`;
+  - it is the event of a `text/event-stream` response no `streaming` block configures, which keeps H's `BuildEvent`
+    (build.go:83, 165@8dd4897);
+  - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias);
+  - a bound operation names it anywhere in the spec (its path item's parameters, an error response, an envelope
+    `unwrap_response_fields` removes, or a schema the model's `deduplicate` lists as its copy, fix round 3) (fix round 2 ruling, conservative: no pin shows either case, so Go writes such a model as before D113;
+    UNCONFIRMED, for the phase 3 re-check).
+- **Unlisted webhook operations.** A webhook operation that `event_types` does not list is not bound, so the models
+  only it names are unreached and Go leaves them out. UNCONFIRMED; owner phase 3, re-checked with D113.
+- **Forced closure (fix round 2).** `isForcedReached` is the same closure from each `force_generation: true` model, so
+  a model only a forced model names is written with it, as before D113; a forced alias seeds the walk with its target.
+- **Go.** The writer drops a declared model that neither a method nor a forced model reaches (`isWrittenModel`)
+  before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
+  same rule, so `api.md` agrees.
+- **`force_generation`.** It was already read (`IModelDefinition.isForced`, an honoured key) and changed no output.
+  Go now honours it: a forced model is written though unreached.
+- **Other targets.** TypeScript and Python read neither fact and write every model, as hypeman-ts does.
+- **Result.** hypeman-go's check 2 goes from 8 to 0.
+- **A side effect on anthropic-sdk-go, which stays refused.** stainlex's derived anthropic config links no
+  `stream_event_model`, so `MessageStreamEvent`, its six member events, and the deltas only they reach are unreached
+  and left out. Their 10 refusals go (91 to 81). A writes those types (for example `type MessageStreamEventUnion`).
+  Its real config is not published, so whether it links them is unknown. If the derived config is ever built for
+  parity, it would need a `stream_event_model` taken from evidence, or those types would be missing. **Owner:** phase 3,
+  re-checked with D113 against the real config if it is ever published (anthropic-go is phase 3's under D112).
 
 <!-- source: 03-stainless-reference/go-output-observed-v1-3.md -->
 
@@ -3240,6 +3355,27 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
   UNCONFIRMED, so each is refused, never renamed.
 - **A non-string, nullable or nominal constant, and one whose value has no Go name** (digit-leading, ON-50).
 - **Arrays of enums, and arrays of inline unions.** The doc form and the singular name are not shown.
+  *Update, 2026-12-06 (457-E):* v1 shows both for a list of inline string enums, and v1 writes it now. The type is
+  `[]<Owner><Singular>`, the item named after the field's singular, in a query (`EventTypes
+  param.Field[[]EventListParamsEventType]` tagged `query:"event_types"`, L event.go:776@008aeaf) and in a JSON body
+  (`[]EventSubscriptionNewParamsEventType`, L eventsubscription.go:236@008aeaf). A census of the v1 pins finds 22
+  such params fields (L 11, K 11, O none), all named this way; `status` keeps its form (`MessageListParamsStatus`, K message.go:1389,
+  1454@4b86a0d), and a params form names it under the model (`ScheduleRepeatRuleDay`, K schedule.go:247@4b86a0d).
+  The response side names it the same way (`StatusReasons []AccountHolderStatusReason`, L accountholder.go:287@008aeaf)
+  but stays refused. The field keeps its own description. The enum takes the items' description (L event.go:775,
+  794-922@008aeaf) or has none (K message.go:1388, 1454@4b86a0d). The SDK model carries no items' description, so
+  stainlex writes the enum undocumented, which differs from L's documented items. A query list is sent in the query
+  settings' array format (L event.go:786-792@008aeaf). Still refused: a list of nullable enums (no pin), and a field
+  whose list item takes the name of another inline enum of its struct (`kind` beside `kinds`). On v2, such a list
+  stays `[]string` (part 6).
+  *Fix round 1, 2026-12-06 (457-E):* a model used on both sides with a request-only (`writeOnly`) inline enum, or list
+  of them, is refused (`property <name>: an inline enum only its params form declares`, owner F23). Its `<Model>Param`
+  named an enum only the response struct declares, and the response struct leaves the property out, so `go vet`
+  failed (`undefined`). No v1 pin shows a request-only property on a model of both sides: every `<Model>Param` of L,
+  K and O was compared with its response struct, and none has a field the response lacks.
+  *Open item (owner F7, sdk-model):* the shared singular rule gives `statuses` → `statuse`, while L writes
+  `RuleFeaturePaymentVelocityFeatureFiltersIncludeStatus` (L authrulev2.go:6888@008aeaf). The rule is shared with
+  TypeScript and Python, so it is not changed here.
 - **An enum or union as a whole method response.**
 
 ### Related
@@ -3392,6 +3528,8 @@ Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
   query string and a multipart body. *Dated 2026-12-04 (task 636):* v2 params now write maps (JSON body and query
   string) and the formats `int64`, `double` and a required JSON `byte` string; `time.Time` params, other tagged formats
   and inline objects stay refused ([part 11](go-output-observed-v1-11.md)).
+  *Dated 2026-12-06 (457-E):* v1 writes a list of inline enums in the query string and a JSON body as
+  `[]<Owner><Singular>` ([part 5](go-output-observed-v1-5.md#what-stays-refused)); v2 is unchanged.
 - **An optional constant** (no pin shows one), and an optional single file (no pin; A's optional list of files,
   `Files []io.Reader`, A betaskill.go:298, is not written yet).
 - **In a multipart body**, anything but primitives and a required file.
@@ -5715,6 +5853,21 @@ string) or the conformance fixture's `x-trace-id`, stays refused as `a header pa
 covers how its value is converted, its merge form, its argument name and its place in the signature. The list form
 must not be extended to a scalar without a pin that shows one.
 
+### `id` words in type names (follow-up 481-T, 2026-12-06)
+
+Read from the pinned caches. The writer's rule is in the [F22 surface notes](../02-spec/f22-python-surface-2.md).
+
+| Observation | Evidence |
+|---|---|
+| A plural `ids` word after another word is written `IDs`, in the resource classes, the response type and its nested class | O `resources/route_ids_for_agency.py:23`, `types/route_ids_for_agency_list_response.py:11,14,22`, `resources/stop_ids_for_agency.py:23`@b90fe1f |
+| The same in `types/__init__`, the `api.md` headings, the client imports and the generated test classes | O `types/__init__.py:36,38`, `api.md:115,151`, `_client.py:90,92`, `tests/api_resources/test_route_ids_for_agency.py:17,59`@b90fe1f |
+| The singular in a camelCase wire word is `ID`: the item of `nearbyStopIds` is `…DataEntryNearbyStopID` | O `types/arrivals_and_departures_for_location_list_response.py:277`@b90fe1f |
+| The module keeps `ids` as one snake_case word | O `types/route_ids_for_agency_list_response.py`@b90fe1f |
+| No class name has an `Id` or `Ids` word after another word, and none has another plural initialism (`Urls`, `URLs`, `Apis`) | A, I, O, L, lithic and H, their whole `src/` trees |
+
+Go writes the same words the same way ([Go part 16](go-output-observed-v1-16.md)). A leading or bare `ids`, and any
+other plural initialism, are shown by no pin (UNCONFIRMED).
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)
@@ -7394,6 +7547,19 @@ splits only with tree shaking, AN is the older form); `protected _options` and `
 are the older form); the `…Param` pairs stay (CF, the newest pin with resource files; H, G, I, B, K, C and F are the
 older form). The dates do not order these forms either (AN and H are a day apart), so whether Stainless decided them
 per customer rather than per generator version is UNCONFIRMED; no pinned file says.
+
+### Nullable components and the anthropic check 1 rows (2026-12-06, M7 parity round 5)
+
+Read from the hash-checked caches with no network: AN is the installed `@anthropic-ai/sdk` 0.85.0 `src/` (tests
+pinned at `43686025`), H is hypeman-ts `22f83f9d`, PY is anthropic-sdk-python `40155dac`, HG is hypeman-go
+`8dd4897f`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| AN-M7 9 | A component that is itself nullable is declared without `null`, and each object property that `$ref`s it takes `null`. AN's only nullable component, `BetaIterationsUsage` (`anyOf` of an array and `type: null`), is `type BetaIterationsUsage = Array<…>`, and both uses read `iterations: BetaIterationsUsage \| null`. H's `GPUResourceStatus` (an object with `nullable: true`) is an `interface`, and its use reads `gpu?: GPUResourceStatus \| null`. PY and HG put the null at the use too (`Optional[BetaIterationsUsage]` over a non-optional alias; `api:"nullable"` on `GPU`). Every pin's nullable component is used only as object properties. Stainlex follows the rule in the shared model for exactly that case (parity round 5, its fix rounds 1 and 2). A nullable component with any other use (a method response, a request body, a union variant, an array item) keeps the form before round 5: the declaration carries the `null` and no use doubles it. That mixed-use form is kept because no pin shows one (UNCONFIRMED). The same holds for a declared model that also covers `deduplicate` entries, and for any use the spec walk cannot place by position (fix round 3) | AN `src/resources/beta/messages/messages.ts:1163,1572,3027`; H `src/resources/resources.ts:88,299@22f83f9d`, spec `hypeman-9f6b1712-openapi.yaml:1306-1309,1677`; PY `src/anthropic/types/beta/beta_iterations_usage.py:16`, `beta_usage.py:30`, `beta_message_delta_usage.py:22@40155dac`; HG `resource.go:357-358@8dd4897f` |
+| AN-M7 10 | AN's `src/tools/memory/node.ts` carries no generated-file banner, so it is custom code (D103 item 2), beside `src/lib`, `src/helpers` and `src/_vendor`. Every other banner-less AN file is one of the runtime files stainlex already writes | AN `src/tools/memory/node.ts:1` |
+| AN-M7 11 | AN's `tsconfig.json` compiles with `module: commonjs` and `moduleResolution: node`, as the TypeScript writer's own tsconfig does. Under it a subpath import of a package with a catch-all `typesVersions` (`@modelcontextprotocol/sdk` 1.24.2 maps `*` to `./dist/esm/*`) resolves through that map on a `node_modules` lookup; a `paths` mapping to the same directory does not apply it | AN `tsconfig.json:7-8@43686025`; `packages/targets/typescript/src/constants/sdk-compiler-options.constant.ts:17` |
+| AN-M7 12 | Members that AN adds by hand inside banner-carrying generated files: `messages.stream` and `.parse`, `beta.messages.stream`, `.parse` and `.toolRunner` with the `BetaToolRunner` and `ToolError` re-exports, and `APIError#type` (typed by the shared `ErrorType`). The baseline's tests use them, so check 1 fails without them; stainlex writes none (M3 rules `hand-written-methods` and `error-type-field`, phase 2) | AN `src/resources/messages/messages.ts:124,154`; `src/resources/beta/messages/messages.ts:19-23,163,183,226-236,4118`; `src/core/error.ts:22-23` |
 
 ### Related
 

@@ -15,8 +15,12 @@ export interface IReleaseContinuationStage {
   version: string | null;
   /** The root version in `.release-please-manifest.json` on the PR's head branch. */
   headManifestVersion: string | null;
-  /** The `version` in `package.json` on the PR's head branch (the implicit version file), or `null`. */
-  headImplicitVersion: string | null;
+  /**
+   * The paths that carry the manifest's version in G0 (the implicit version file and the marked
+   * `extra-files`, read from the release config) whose text on the PR's head branch does not hold the
+   * PR's version; `null` when no PR head exists.
+   */
+  headStaleVersionPaths: string[] | null;
   /** The root version in `.release-please-manifest.json` on the release branch. */
   releaseBranchManifestVersion: string;
 }

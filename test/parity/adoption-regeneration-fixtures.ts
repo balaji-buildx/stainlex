@@ -18,7 +18,8 @@ const releaseStateOwner =
 
 /**
  * The adoption fixtures task 641 adopts and regenerates 10 times: every matrix row marked `adopt`
- * whose target `stainlex adopt` builds today (lumaai since task py-adopt, 2026-12-06).
+ * whose target `stainlex adopt` builds today (lumaai since task py-adopt, hypeman-go since task
+ * go-regens, both 2026-12-06).
  *
  * @remarks
  * hypeman-ts's real C0 is `src/lib/` (`cp.ts`, `push.ts`, `index.ts`, laid from the pin); the TypeScript
@@ -38,6 +39,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'kernel/hypeman-ts',
     realCustomDirectories: ['src/lib'],
     overlayLanguage: 'typescript',
+    sourcePathPattern: /^src\//u,
     // Its config also has a `go` target (kernel/hypeman-go), which this repository does not hold and
     // which `build --integrate` builds since the Go writer shipped (520-G).
     selectedTargets: ['typescript'],
@@ -60,7 +62,6 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // Patch 09 changes the line the overlay edited, by design.
     conflictedRegenerations: [9],
     conflictVerdict: ConflictMeasurementVerdict.thin,
-    implicitVersionFile: 'package.json',
     // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1); 82 → 81
     // (parity round 5, `Resources#gpu`); 81 → 75 (H5, 2026-12-06: `instances.logs` and `builds.events` stream, and
     // `InstanceLogsResponse` is exported, as the pinned tree has them).
@@ -77,6 +78,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     productionRepo: 'lumalabs/lumaai-python',
     realCustomDirectories: ['src/lumaai/lib', 'src/luma_ai/lib'],
     overlayLanguage: 'python',
+    sourcePathPattern: /^src\//u,
     // Its config also has a `node` target (lumalabs/lumaai-node), which this repository does not hold.
     selectedTargets: ['python'],
     // User decision 2026-12-06 (M7 close triage B-6 (a)): patch 07 is the Python variant.
@@ -119,9 +121,62 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictVerdict: ConflictMeasurementVerdict.thin,
     // Observed 2026-12-06 with the checker venv: exactly check 2's 10 runtime vintage rows.
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 10 }],
-    implicitVersionFile: 'pyproject.toml',
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and the pinned config's own bytes with --target python (D110: the workspace holds only this clone), at the manifest version 1.18.2; N0 is G0 plus the real lib/ directories (only their .keep files) and the synthetic Python overlay, then the pinned release files, tagged v1.18.2. Adopt and every regeneration read the same bytes, the regenerations with --target python",
+  },
+  {
+    fixtureId: 'hypeman-go-0.21.0',
+    // The spec and config that match the pin by MD5 (the Go parity proof's inputs).
+    specPath: `${referenceCache}/hypeman-ebac6953-openapi.yml`,
+    configPath: 'test/fixtures/config/real/kernel-hypeman-ebac6953/stainless.yml',
+    pinnedTree: `${referenceCache}/hypeman-go-0.21.0-source`,
+    target: 'go',
+    productionRepo: 'kernel/hypeman-go',
+    realCustomDirectories: ['lib'],
+    overlayLanguage: 'go',
+    // A Go module's source sits at the repository's root: every .go file.
+    sourcePathPattern: /\.go$/u,
+    // Its config also has a `typescript` target (kernel/hypeman-ts), which this workspace does not map.
+    selectedTargets: ['go'],
+    // User decision 2026-12-06 (M7 close triage B-6), extended to Go: lumaai's patch 07 variant.
+    specPatchVariants: [
+      {
+        replacedFile: '07-add-optional-header.yml',
+        variantFile: 'python/07-add-optional-query-flag.yml',
+        reason:
+          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Go SDK shows, so the Go writer refuses it ("header parameter X-Adoption-Trace", F23, 1 Unsupported/NotYetWritten); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6), extended to Go, hypeman-go takes a comparable request-side addition in a shape a pin shows and the Go writer writes: an optional boolean query parameter, as BuildEventsParams.Follow in hypeman-go shows (build.go:311-314@8dd4897f).',
+      },
+    ],
+    releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
+    expectedCustomPaths: ['README.md', 'lib/cp.go', 'lib/push.go', 'lib/adoption_greeting.go'],
+    // Observed 2026-12-08 (task go-regens round 2, after the Go merge-vet fix 530de485): every vetted
+    // pick raises Repo/MergeVetEnvironment, naming go's offline "missing go.sum entry for module
+    // providing package" for these two (G0's go.sum lacks them). Before the fix it raised none. Each
+    // pick still lands unvetted as Repo/MergeVetAlreadyFailing, as on hypeman-ts: `go vet ./...`
+    // on next still fails once those errors are left out.
+    unresolvedPackages: ['github.com/tidwall/gjson', 'github.com/tidwall/sjson'],
+    checkerPythonMinor: null,
+    // Observed 2026-12-08 (task go-regens round 2): patch 08 changes no .go file. The Go writer
+    // writes no method doc from an operation's description (the SDK model carries none, as
+    // GoServiceRenderer's notes say), as the TypeScript writer writes none.
+    isOperationDescriptionWritten: false,
+    // Observed 2026-12-08 (task go-regens round 2): patch 10 changes no .go file. The Go writer writes
+    // no method deprecation; it raises Unsupported/BehaviourNotWritten (a Warning, F23's M5 work).
+    isOperationDeprecationWritten: false,
+    // Observed 2026-12-06 (task go-regens): from the shared patch 07 the Go writer refused the anchor
+    // operation health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer
+    // did, and regenerations 7 to 10 built nothing. Since round 2 (2026-12-08) hypeman-go takes the
+    // Go variant of patch 07 (specPatchVariants above), so all 10 build and patch 09 conflicts on the
+    // overlay's edited line (the Image description in image.go), as on hypeman-ts and lumaai.
+    regenerationRefusal: null,
+    conflictedRegenerations: [9],
+    conflictVerdict: ConflictMeasurementVerdict.thin,
+    // Observed 2026-12-06: 45 are lib's public items (the pinned tree as G0 carries the custom lib/,
+    // which T1 lacks); 2 are check 1's compile errors (missing go.sum entries for tidwall/gjson and
+    // tidwall/sjson against the new SDK).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 47 }],
+    layoutNote:
+      "constructed: G0 is stainlex's own build of the pinned spec and config with --target go, at the manifest version 0.21.0 (written where the pinned release config puts it: internal/version.go and README.md, its extra-files); N0 is G0 plus the real lib/ and the synthetic Go overlay, then the pinned release files, tagged v0.21.0",
   },
 ];
 
@@ -139,13 +194,6 @@ export const unadoptedFixtures: IUnadoptedFixture[] = [
     fixtureId: 'onebusaway-go-1.16.0',
     reason: noReleaseStateReason,
     owner: releaseStateOwner,
-  },
-  {
-    fixtureId: 'hypeman-go-0.21.0',
-    reason:
-      'The Go writer is shipped (520-G), and a probe on 2026-12-06 took the constructed layout through adopt (exit 0), the build mode, the release PR (release: 0.21.1), its merge and the tag v0.21.1. It is not measured here: this suite and the custom-code overlay assume a src/ source root and a leading-slash path string, where a Go module sits at its root and writes path := "health"; the released version is written into G0 only at a `version` key, where Go keeps it as PackageVersion in internal/version.go (an extra-file, not an implicit version file); and its real regenerations.json revisions are hashes whose specs are not cached.',
-    owner:
-      'A follow-up task (owner F46): generalise the source root, the overlay path placeholder and the version-file rule, measure the 10 regenerations, then add it here and run the success criterion 7 Go leg on it',
   },
   {
     fixtureId: 'isaacus-python-12b6674c',

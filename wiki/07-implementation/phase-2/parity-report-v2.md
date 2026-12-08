@@ -147,7 +147,8 @@ that name what only Anthropic has are re-owned to phase 3, because only Anthropi
 hypeman-ts. hypeman-ts moves from `[0, 79, 1]` to `[0, 73, 1]`, and its pinned-tree adoption refusal from 81 to 75
 `Adoption/PublicSurfaceDrift`; anthropic-ts and every Python and Go verdict do not move.
 
-**The D15 table (task 643): inconclusive.** Only hypeman-ts regenerates, and it conflicts in 1 of 10 regenerations,
+**The D15 table (task 643): inconclusive.** (2026-12-06: hypeman-go and lumaai regenerate 6 times each with no
+conflict; the table below is unchanged.) Only hypeman-ts conflicts, in 1 of 10 regenerations,
 on one path (`src/resources/images.ts`: README 0, lib 0, examples 0, scripts 0, other 1). That conflict is
 constructed by design (the overlay's generated-line edit meets patch 09), so it says nothing about where real
 customers' edits fall. Every other adoption row is `notMeasured` for task 641's reasons. Below 5 conflicted paths, the
@@ -160,11 +161,20 @@ deterministic).
 |---|---|---|---|---|
 | hypeman-ts | Yes, constructed G0 (a real adoption of the pinned tree refuses: 142 `Adoption/PublicSurfaceDrift`, 126 after the TS merge); synthetic patches | 10 of 10 | **0** | 1 to 1 (patch 09), merged keeping the custom side, landed by the next build |
 | lumaai-python | Yes, constructed layout (pairing by hash; whether the pin lies on the public `generated` or `next` is UNCONFIRMED) | **6 of 10** (7 to 10: a scalar header parameter that no pin shows stays refused) | 0 on 1 to 6 | 0, patch 09 not reached |
-| onebusaway-python, onebusaway-go, hypeman-go | No | Not run | n/a | Python and Go writers were preview at 641; hypeman-go's build refused then and its real revisions' specs are not cached |
+| hypeman-go (2026-12-06, task go-regens) | Yes, constructed G0 (a real adoption of the pinned tree refuses: 47 `Adoption/PublicSurfaceDrift`, 45 of them the pin's custom `lib/`); synthetic patches | **6 of 10** (7 to 10: the Go writer refuses the synthetic header parameter, F23) | 0 on 1 to 6 | 0, patch 09 not reached; every pick landed unvetted (`Repo/MergeVetAlreadyFailing`: go's offline missing-module message is not classed as environment) |
+| onebusaway-python, onebusaway-go | No | Not run | n/a | Their pins hold no release-please files |
 | isaacus (both), grid, honcho | No | Not run | n/a | Phase 3 (D107) |
 
 F46's criterion "adoption and 10 regenerations on Python and Go fixtures" is therefore **not met**: Python 6 of 10 on
-one fixture, Go none.
+one fixture, Go 6 of 10 on one fixture (updated 2026-12-06, task go-regens; both stop at synthetic patch 07's header).
+
+**Note (2026-12-08): both now 10 of 10.** By the user decision of 2026-12-06 (M7 close triage B-6), lumaai (task
+patch07) and hypeman-go (task go-regens round 2) take an optional boolean query flag in place of the shared patch 07's
+scalar header, which no Python or Go pin shows; that refusal stays, owned by phase 3. Each now builds 10 of 10 with 0
+custom lines lost, and patch 09's conflict opens one PR that is merged and landed (D15 `thin` on all three fixtures).
+After the Go merge-vet fix (`530de485`), hypeman-go's picks raise `Repo/MergeVetEnvironment`
+(missing `go.sum` entries for tidwall/gjson and sjson) but still land unvetted as `Repo/MergeVetAlreadyFailing`, as hypeman-ts's do.
+The criterion is met on one fixture per language; the rows above are left as measured.
 
 **The release continuation.**
 - hypeman-ts (task 642, constructed `main` at v0.2.2): a lone adoption commit and a `fix` give `release: 0.2.3`, `feat`
@@ -177,6 +187,12 @@ one fixture, Go none.
   1.18.3 on the PyPI fake (a `uv` shim, labelled), the Go leg a labelled closest path (hypeman-go `v0.21.1`, constructed
   tag, `go mod download` through a local proxy), since task 472 blocks the full Go path. A sentinel finds no egress.
   Both versions are patches because build mode commits the spec change as `chore`, a recorded bug (section 5).
+  **Update (2026-12-06, task go-regens):** with build mode's computed commit messages merged, the npm and PyPI legs
+  release minors (0.3.0, 1.19.0). The Go leg is now the full path: adopted hypeman-go through the `build` mode and
+  `release: 0.22.0` to the tag, whose clone `go mod download` resolves as `v0.22.0` through the Go proxy fake (4/4).
+- hypeman-go from 0.21.0 (task go-regens): adoption alone and `fix` give 0.21.1, `feat` and `feat!` 0.22.0; merge tags
+  v0.22.0; then 0.22.1, the person's 1.0.0, 1.0.1, 1.1.0, 2.0.0. Manifest and `internal/version.go` equal the PR
+  version at every stage.
 
 ## 5. In flight, pending merge
 
