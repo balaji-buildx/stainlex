@@ -27,6 +27,7 @@ pages can be read against each other.
 - **D121** records success metric M4 as not met at phase 2 (B-8, 2026-12-06).
 - **D122** judges the 1021 config-input rows only on the rules a real config can trigger (B-9, 2026-12-06).
 - **D123** keeps the config-branch build's no-push rule and moves the fresh-runner merge to phase 3 (2026-12-08).
+- **D124** re-owns hypeman-ts's 73 check 2 rows to phase 3 (2026-12-08).
 
 ---
 
@@ -58,7 +59,7 @@ The user's decision (2026-12-06), on M7 close triage B-3.
 - A writer gap that no pinned Stainless SDK shows is re-owned to **phase 3** on [F22](../02-spec/f22-python.md) and
   [F23](../02-spec/f23-go.md), with its refusal or diagnostic kept ([P1](../01-principles/principles.md)).
 - **F22 moves to `built`.** **F23 moves to `built`** once task 520-G shipped the Go writer, which it has
-  (2026-12-06; 457-E and Go round 4d are merged too, `1ac6430b` and `4f41c32c`).
+  ([F23 notes](../02-spec/f23-go-notes.md), update of 2026-12-06; 457-E and Go round 4d are merged too, `1ac6430b` and `4f41c32c`).
 - Two owners the regenerations surfaced:
   - **`deprecated: true` on an operation.** Python writes nothing for it, and Go writes no method deprecation (it raises
     `Unsupported/BehaviourNotWritten`, a Warning). No pinned Python or Go SDK shows a deprecated operation's marker.
@@ -123,8 +124,7 @@ The user's decision (2026-12-06), on M7 close triage B-8.
   | Go | 1: hypeman-go | 0 | no other Go SDK reaches both hashes (ON-12); hypeman-go is `[0, 0, 1]`, its check 3 row phase 3 (D108) |
 
 - **The anthropic baselines do not count toward M4.** anthropic-sdk-typescript and anthropic-sdk-go are tier B
-  (derived config), which counts on check 1 only. They are phase 3 by D111 and D112, but tier A would be short
-  without them too.
+  (derived config), which counts on check 1 only. They are phase 3 by D111 and D112.
 
 ### D122 — The 1021 config-input rows: judged on the real-config rules
 
@@ -145,3 +145,10 @@ The user's decision (2026-12-08).
 - The **no-push rule stays**. The fresh-runner merge goes to **phase 3**, on
   [F37](../02-spec/f37-custom-code-preservation.md) and [F40](../02-spec/f40-preview-builds-and-ci.md). Until then the
   branches are pushed by hand.
+
+### D124 — hypeman-ts's 73 check 2 rows go to phase 3
+
+The user's decision (2026-12-08).
+- hypeman-ts (tier A) is `[0, 73, 1]`. Its 73 check 2 (public surface) rows had no owner: [D121](#d121--success-metric-m4-is-not-met-at-phase-2)
+  names them only as a reason M4 is not met.
+- They stay **open**, unclassified, and are re-owned to a **phase 3** re-check. Its check 3 row is phase 3 by D108.
